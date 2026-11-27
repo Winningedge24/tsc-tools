@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f14">
+  <meta name="description" content="Free futures position size calculator. Enter your account, risk, and trade levels to see how many contracts to trade, your dollar risk and reward, and the reward-to-risk ratio.">
+  <title>TSC Futures Position Size Calculator</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --bg-elev: #121820;
+      --bg-input: #0e141b;
+      --line: #1e2833;
+      --line-strong: #2a3644;
+      --text: #e8edf2;
+      --muted: #8b98a5;
+      --dim: #6a7682;
+      --green: #3dcf8e;
+      --green-bg: rgba(61, 207, 142, 0.12);
+      --red: #f07167;
+      --red-bg: rgba(240, 113, 103, 0.12);
+      --amber: #e6b450;
+      --amber-bg: rgba(230, 180, 80, 0.12);
+      --accent: #5b9fd4;
+      --radius: 14px;
+      --shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 8px 24px rgba(0,0,0,0.28);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      min-height: 100%;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      padding: 24px 16px 48px;
+    }
+
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 22px;
+    }
+
+    .kicker {
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+
+    .lede {
+      color: var(--muted);
+      font-size: 0.95rem;
+      max-width: 40em;
+    }
+
+    section {
+      background: var(--bg-elev);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px 18px 16px;
+      margin-bottom: 14px;
+    }
+
+    h2 {
+      font-size: 0.82rem;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .field.full { grid-column: 1 / -1; }
+
+    label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    input, select {
+      width: 100%;
+      background: var(--bg-input);
+      color: var(--text);
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 16px;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    select {
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%238b98a5' d='M1 1l5 5 5-5'/></svg>");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 32px;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(91, 159, 212, 0.2);
+    }
+
+    input::-webkit-outer-spin-button,
+    input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: var(--bg-input);
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      padding: 4px;
+      margin: 12px 0;
+    }
+
+    .segmented button {
+      background: transparent;
+      color: var(--muted);
+      border: 0;
+      border-radius: 9px;
+      padding: 9px 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .segmented button[aria-pressed="true"] {
+      background: #1a2530;
+      color: var(--text);
+      box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset, 0 1px 3px rgba(0,0,0,0.3);
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .metric {
+      background: var(--bg-input);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+      min-width: 0;
+    }
+
+    .metric .val {
+      font-size: 1.35rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      word-break: break-word;
+    }
+
+    .metric .lbl {
+      margin-top: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .metric .det {
+      margin-top: 2px;
+      font-size: 0.78rem;
+      color: var(--dim);
+    }
+
+    .metric.danger .val { color: var(--red); }
+    .metric.success .val { color: var(--green); }
+    .metric.long .det { color: var(--green); }
+    .metric.short .det { color: var(--red); }
+
+    .callout {
+      margin-top: 12px;
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 0.9rem;
+    }
+
+    .callout.warn { background: var(--amber-bg); color: #f0d08a; }
+    .callout.danger { background: var(--red-bg); color: #f7a8a2; }
+
+    .props {
+      display: grid;
+      gap: 0;
+    }
+
+    .prop {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 0.92rem;
+    }
+
+    .prop:last-child { border-bottom: 0; }
+
+    .prop dt { color: var(--muted); }
+    .prop dd {
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      font-weight: 550;
+    }
+
+    .note {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    details {
+      background: var(--bg-elev);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 6px 18px 6px;
+      margin-bottom: 14px;
+    }
+
+    summary {
+      cursor: pointer;
+      list-style: none;
+      padding: 12px 0;
+      font-size: 0.82rem;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    summary::-webkit-details-marker { display: none; }
+
+    summary::after {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-right: 2px solid var(--muted);
+      border-bottom: 2px solid var(--muted);
+      transform: rotate(45deg);
+      transition: transform 0.15s ease;
+      margin-left: 8px;
+    }
+
+    details[open] summary::after { transform: rotate(225deg); }
+    details[open] { padding-bottom: 14px; }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 8px 10px 8px 0;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+
+    th {
+      color: var(--dim);
+      font-weight: 600;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    td:nth-child(3), td:nth-child(4), td:nth-child(5),
+    th:nth-child(3), th:nth-child(4), th:nth-child(5) {
+      text-align: right;
+    }
+
+    tr:last-child td { border-bottom: 0; }
+
+    footer {
+      color: var(--dim);
+      font-size: 0.82rem;
+      text-align: center;
+      margin-top: 8px;
+      padding: 8px 8px 0;
+    }
+
+    @media (max-width: 560px) {
+      body { padding: 18px 12px 40px; }
+      h1 { font-size: 1.35rem; }
+      .grid { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .metric .val { font-size: 1.15rem; }
+      section, details { padding-left: 14px; padding-right: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <p class="kicker">Traders Support Collective</p>
+      <h1>TSC Futures Position Size Calculator</h1>
+      <p class="lede">Enter your account, risk, and trade levels to see how many contracts to trade, your dollar risk and reward, and the reward-to-risk ratio. Direction is inferred from the stop versus the entry. Target is optional.</p>
+    </header>
+
+    <section>
+      <h2>Trade setup</h2>
+      <div class="grid">
+        <div class="field">
+          <label for="sym">Contract</label>
+          <select id="sym"></select>
+        </div>
+        <div class="field">
+          <label for="account">Account size ($)</label>
+          <input id="account" type="number" inputmode="decimal" step="any" min="0" value="50000">
+        </div>
+      </div>
+
+      <div class="segmented" role="tablist" aria-label="Risk mode">
+        <button type="button" id="mode-pct" aria-pressed="true">Risk as %</button>
+        <button type="button" id="mode-usd" aria-pressed="false">Risk as $</button>
+      </div>
+
+      <div class="grid">
+        <div class="field" id="risk-field">
+          <label for="risk" id="risk-label">Risk per trade (%)</label>
+          <input id="risk" type="number" inputmode="decimal" step="any" min="0" value="1">
+        </div>
+        <div class="field">
+          <label for="entry">Entry price</label>
+          <input id="entry" type="number" inputmode="decimal" step="any" value="21000">
+        </div>
+        <div class="field">
+          <label for="stop">Stop price</label>
+          <input id="stop" type="number" inputmode="decimal" step="any" value="20975">
+        </div>
+        <div class="field">
+          <label for="target">Target price (optional)</label>
+          <input id="target" type="number" inputmode="decimal" step="any" value="21050">
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Result</h2>
+      <div id="result"></div>
+    </section>
+
+    <section>
+      <h2>Breakdown</h2>
+      <div id="breakdown"></div>
+      <p class="note">Contracts are rounded down so you never go over your risk budget. Commissions and slippage are not included.</p>
+    </section>
+
+    <details>
+      <summary>Contract specs</summary>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Contract</th>
+              <th>$ per point</th>
+              <th>Tick</th>
+              <th>$ per tick</th>
+            </tr>
+          </thead>
+          <tbody id="specs-body"></tbody>
+        </table>
+      </div>
+    </details>
+
+    <footer>Educational tool, not financial advice.</footer>
+  </div>
+
+  <script>
+    const SPECS = {
+      ES:  { name: "E-mini S&P 500",           pv: 50,    tick: 0.25 },
+      MES: { name: "Micro E-mini S&P 500",     pv: 5,     tick: 0.25 },
+      NQ:  { name: "E-mini Nasdaq-100",        pv: 20,    tick: 0.25 },
+      MNQ: { name: "Micro E-mini Nasdaq-100",  pv: 2,     tick: 0.25 },
+      RTY: { name: "E-mini Russell 2000",      pv: 50,    tick: 0.1 },
+      M2K: { name: "Micro E-mini Russell 2000",pv: 5,     tick: 0.1 },
+      YM:  { name: "E-mini Dow",               pv: 5,     tick: 1 },
+      MYM: { name: "Micro E-mini Dow",         pv: 0.5,   tick: 1 },
+      CL:  { name: "Crude Oil",                pv: 1000,  tick: 0.01 },
+      MCL: { name: "Micro Crude Oil",          pv: 100,   tick: 0.01 },
+      GC:  { name: "Gold",                     pv: 100,   tick: 0.1 },
+      MGC: { name: "Micro Gold",               pv: 10,    tick: 0.1 },
+      SI:  { name: "Silver",                   pv: 5000,  tick: 0.005 },
+      NG:  { name: "Natural Gas",              pv: 10000, tick: 0.001 }
+    };
+
+    const usd = (n) => (n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const num = (s) => { const v = parseFloat(s); return isFinite(v) ? v : NaN; };
+
+    let mode = "pct";
+    let riskPct = "1";
+    let riskUsd = "500";
+
+    const $sym = document.getElementById("sym");
+    const $account = document.getElementById("account");
+    const $risk = document.getElementById("risk");
+    const $riskLabel = document.getElementById("risk-label");
+    const $entry = document.getElementById("entry");
+    const $stop = document.getElementById("stop");
+    const $target = document.getElementById("target");
+    const $result = document.getElementById("result");
+    const $breakdown = document.getElementById("breakdown");
+    const $btnPct = document.getElementById("mode-pct");
+    const $btnUsd = document.getElementById("mode-usd");
+
+    for (const k of Object.keys(SPECS)) {
+      const opt = document.createElement("option");
+      opt.value = k;
+      opt.textContent = k + " · " + SPECS[k].name;
+      $sym.appendChild(opt);
+    }
+    $sym.value = "MNQ";
+
+    const specsBody = document.getElementById("specs-body");
+    for (const k of Object.keys(SPECS)) {
+      const s = SPECS[k];
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + k + "</td><td>" + s.name + "</td><td>" + usd(s.pv) + "</td><td>" + String(s.tick) + "</td><td>" + usd(s.pv * s.tick) + "</td>";
+      specsBody.appendChild(tr);
+    }
+
+    function setMode(next) {
+      if (mode === "pct") riskPct = $risk.value;
+      else riskUsd = $risk.value;
+      mode = next;
+      $btnPct.setAttribute("aria-pressed", mode === "pct" ? "true" : "false");
+      $btnUsd.setAttribute("aria-pressed", mode === "usd" ? "true" : "false");
+      $riskLabel.textContent = mode === "pct" ? "Risk per trade (%)" : "Risk per trade ($)";
+      $risk.value = mode === "pct" ? riskPct : riskUsd;
+      calc();
+    }
+
+    $btnPct.addEventListener("click", () => setMode("pct"));
+    $btnUsd.addEventListener("click", () => setMode("usd"));
+
+    function calc() {
+      const sym = $sym.value;
+      const s = SPECS[sym];
+      const acct = num($account.value);
+      const e = num($entry.value);
+      const st = num($stop.value);
+      const t = num($target.value);
+      const budget = mode === "pct" ? acct * num($risk.value) / 100 : num($risk.value);
+      const stopPts = Math.abs(e - st);
+      const tgtPts = Math.abs(t - e);
+      const riskPer = stopPts * s.pv;
+      const rewardPer = tgtPts * s.pv;
+      const valid = isFinite(budget) && budget > 0 && isFinite(stopPts) && stopPts > 0;
+      const contracts = valid ? Math.floor(budget / riskPer) : 0;
+      const long = e > st;
+      const targetSide = isFinite(t) && (long ? t > e : t < e);
+      const stopTicks = stopPts / s.tick;
+      const tgtTicks = tgtPts / s.tick;
+      const totalRisk = contracts * riskPer;
+      const totalReward = contracts * rewardPer;
+      const rr = stopPts > 0 ? tgtPts / stopPts : NaN;
+      const pctAcct = isFinite(acct) && acct > 0 ? (contracts * riskPer) / acct * 100 : NaN;
+
+      if (!valid) {
+        $result.innerHTML = '<div class="callout warn">Enter a risk amount above zero and a stop that differs from your entry.</div>';
+      } else {
+        const toneContracts = contracts === 0 ? " danger" : "";
+        const toneRr = targetSide ? (rr >= 2 ? " success" : rr < 1 ? " danger" : "") : "";
+        const dirClass = long ? " long" : " short";
+        let html = '<div class="metrics">';
+        html += metric(String(contracts), "Contracts to trade", long ? "Long" : "Short", toneContracts + dirClass);
+        html += metric(usd(totalRisk), "Dollar risk", isFinite(pctAcct) ? pctAcct.toFixed(2) + "% of account" : "", "");
+        html += metric(targetSide ? usd(totalReward) : "—", "Dollar reward", "", "");
+        html += metric(targetSide && isFinite(rr) ? rr.toFixed(2) + " : 1" : "—", "Reward to risk", "", toneRr);
+        html += "</div>";
+        if (contracts === 0) {
+          html += '<div class="callout danger">One ' + sym + " contract risks " + usd(riskPer) + ", which is more than your " + usd(budget) + " budget. Try the micro contract or a tighter stop.</div>";
+        }
+        if (!targetSide && $target.value.trim() !== "") {
+          html += '<div class="callout warn">The target is on the wrong side of the entry for a ' + (long ? "long" : "short") + " trade.</div>";
+        }
+        $result.innerHTML = html;
+      }
+
+      const rows = [
+        ["Risk budget", isFinite(budget) ? usd(budget) : "—"],
+        ["Stop distance", isFinite(stopPts) ? stopPts.toFixed(2) + " pts · " + stopTicks.toFixed(0) + " ticks" : "—"],
+        ["Target distance", isFinite(tgtPts) ? tgtPts.toFixed(2) + " pts · " + tgtTicks.toFixed(0) + " ticks" : "—"],
+        ["Risk per contract", isFinite(riskPer) ? usd(riskPer) : "—"],
+        ["Reward per contract", isFinite(rewardPer) ? usd(rewardPer) : "—"],
+        [sym + " point value", usd(s.pv) + " per point · tick " + s.tick + " = " + usd(s.pv * s.tick)]
+      ];
+      $breakdown.innerHTML = '<dl class="props">' + rows.map(function (row) {
+        return '<div class="prop"><dt>' + row[0] + "</dt><dd>" + row[1] + "</dd></div>";
+      }).join("") + "</dl>";
+    }
+
+    function metric(val, label, detail, cls) {
+      return '<div class="metric' + cls + '"><div class="val">' + val + '</div><div class="lbl">' + label + "</div>" +
+        (detail ? '<div class="det">' + detail + "</div>" : "") + "</div>";
+    }
+
+    ["change", "input"].forEach(function (ev) {
+      [$sym, $account, $risk, $entry, $stop, $target].forEach(function (el) {
+        el.addEventListener(ev, calc);
+      });
+    });
+
+    calc();
+  </script>
+</body>
+</html>
