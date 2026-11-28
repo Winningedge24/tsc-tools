@@ -405,7 +405,7 @@
     }
 
 
-    #prop-fields[hidden], #prop-note[hidden] { display: none; }
+    #prop-fields[hidden], #prop-note[hidden], #point-fields[hidden], #price-fields[hidden] { display: none; }
 
     .prop-note {
       margin: 0 0 12px;
@@ -430,7 +430,7 @@
     <header>
       <p class="kicker">Traders Support Collective</p>
       <h1>TSC Futures Position Size Calculator</h1>
-      <p class="lede">Enter your account, risk, and trade levels to see how many contracts to trade, your dollar risk and reward, and the reward-to-risk ratio. Direction is inferred from the stop versus the entry. Target is optional.</p>
+      <p class="lede">Enter your account, risk, and how many points your stop and target are to see how many contracts to trade, your dollar risk and reward, and the reward-to-risk ratio. You can also switch to prices. Target is optional.</p>
     </header>
 
     <div class="explainer">
@@ -489,6 +489,25 @@
           <label for="risk" id="risk-label">Risk per trade (%)</label>
           <input id="risk" type="number" inputmode="decimal" step="any" min="0" value="1">
         </div>
+      </div>
+
+      <div class="segmented" role="tablist" aria-label="Input type">
+        <button type="button" id="level-points" aria-pressed="true">Points</button>
+        <button type="button" id="level-prices" aria-pressed="false">Prices</button>
+      </div>
+
+      <div class="grid" id="point-fields">
+        <div class="field">
+          <label for="stop-pts">Stop (points)</label>
+          <input id="stop-pts" type="number" inputmode="decimal" step="any" min="0" value="10">
+        </div>
+        <div class="field">
+          <label for="target-pts">Target (points, optional)</label>
+          <input id="target-pts" type="number" inputmode="decimal" step="any" min="0" value="30">
+        </div>
+      </div>
+
+      <div class="grid" id="price-fields" hidden>
         <div class="field">
           <label for="entry">Entry price</label>
           <input id="entry" type="number" inputmode="decimal" step="any" value="21000">
@@ -571,26 +590,30 @@
         accountType: "personal",
         sym: "MNQ", mode: "pct", account: "5000", riskPct: "1", riskUsd: "50",
         entry: "20000", stop: "19990", target: "20030",
-        note: "This is a buy (long) on micro Nasdaq. You trade 2 contracts. If the stop hits you lose $40. If the target hits you make $120, which is 3 to 1."
+        stopPts: "10", targetPts: "30",
+        note: "This is a buy (long) on micro Nasdaq with a 10-point stop and a 30-point target. You trade 2 contracts. If the stop hits you lose $40. If the target hits you make $120, which is 3 to 1."
       },
       B: {
         accountType: "personal",
         sym: "ES", mode: "pct", account: "25000", riskPct: "1", riskUsd: "250",
         entry: "6000", stop: "6004", target: "5990",
-        note: "This is a sell (short) on E-mini S&P. You trade 1 contract. If the stop hits you lose $200. If the target hits you make $500, which is 2.5 to 1."
+        stopPts: "4", targetPts: "10",
+        note: "This is a sell (short) on E-mini S&P with a 4-point stop and a 10-point target. You trade 1 contract. If the stop hits you lose $200. If the target hits you make $500, which is 2.5 to 1."
       },
       C: {
         accountType: "personal",
         sym: "MGC", mode: "pct", account: "10000", riskPct: "1", riskUsd: "100",
         entry: "2650", stop: "2645", target: "2665",
-        note: "This is a buy (long) on micro gold. You trade 2 contracts. If the stop hits you lose $100. If the target hits you make $300, which is 3 to 1."
+        stopPts: "5", targetPts: "15",
+        note: "This is a buy (long) on micro gold with a 5-point stop and a 15-point target. You trade 2 contracts. If the stop hits you lose $100. If the target hits you make $300, which is 3 to 1."
       },
       D: {
         accountType: "prop",
         sym: "MNQ", mode: "pct", account: "50000", riskPct: "10", riskUsd: "200",
         drawdown: "2000", daily: "1000",
         entry: "20000", stop: "19990", target: "20030",
-        note: "This is a prop firm account. The account is $50,000, but you can only lose $2,000. You size off the $2,000, not the $50,000. You trade 10 MNQ contracts. If the stop hits you lose $200. If the target hits you make $600, which is 3 to 1. You could take 10 losses before max drawdown, or 5 before the daily limit."
+        stopPts: "10", targetPts: "30",
+        note: "This is a prop firm account with a 10-point MNQ stop and a 30-point target. The account is $50,000, but you can only lose $2,000. You size off the $2,000, not the $50,000. You trade 10 MNQ contracts. If the stop hits you lose $200. If the target hits you make $600, which is 3 to 1. You could take 10 losses before max drawdown, or 5 before the daily limit."
       }
     };
 
@@ -601,6 +624,13 @@
     const $entry = document.getElementById("entry");
     const $stop = document.getElementById("stop");
     const $target = document.getElementById("target");
+    const $stopPts = document.getElementById("stop-pts");
+    const $tgtPts = document.getElementById("target-pts");
+    const $pointFields = document.getElementById("point-fields");
+    const $priceFields = document.getElementById("price-fields");
+    const $btnPoints = document.getElementById("level-points");
+    const $btnPrices = document.getElementById("level-prices");
+    let levelMode = "points";
     const $result = document.getElementById("result");
     const $breakdown = document.getElementById("breakdown");
     const $btnPct = document.getElementById("mode-pct");
@@ -624,6 +654,49 @@
       $propFields.hidden = accountType !== "prop";
       $propNote.hidden = accountType !== "prop";
       $riskLabel.textContent = riskLabelText();
+    }
+
+    function tickDecimals(tick) {
+      const s = String(tick);
+      const i = s.indexOf(".");
+      return i === -1 ? 0 : s.length - i - 1;
+    }
+
+    function fmtPts(n, tick) {
+      return Number(n.toFixed(tickDecimals(tick)));
+    }
+
+    function prettyPts(n, tick) {
+      return fmtPts(n, tick).toFixed(tickDecimals(tick));
+    }
+
+    function onTick(pts, tick) {
+      if (!isFinite(pts) || !isFinite(tick) || tick <= 0) return false;
+      const q = pts / tick;
+      return Math.abs(q - Math.round(q)) < 1e-8;
+    }
+
+    function snapPts(pts, tick) {
+      return fmtPts(Math.round(pts / tick) * tick, tick);
+    }
+
+    function applyLevelModeUI() {
+      $btnPoints.setAttribute("aria-pressed", levelMode === "points" ? "true" : "false");
+      $btnPrices.setAttribute("aria-pressed", levelMode === "prices" ? "true" : "false");
+      $pointFields.hidden = levelMode !== "points";
+      $priceFields.hidden = levelMode !== "prices";
+    }
+
+    function setLevelMode(next) {
+      if (levelMode === "prices" && next === "points") {
+        const tick = SPECS[$sym.value].tick;
+        const e = num($entry.value), st = num($stop.value), tg = num($target.value);
+        if (isFinite(e) && isFinite(st) && Math.abs(e - st) > 0) $stopPts.value = String(fmtPts(Math.abs(e - st), tick));
+        if (isFinite(e) && isFinite(tg) && Math.abs(tg - e) > 0) $tgtPts.value = String(fmtPts(Math.abs(tg - e), tick));
+      }
+      levelMode = next;
+      applyLevelModeUI();
+      calc();
     }
 
     function setAccountType(next) {
@@ -671,6 +744,8 @@
     $btnUsd.addEventListener("click", () => setMode("usd"));
     $btnPersonal.addEventListener("click", () => setAccountType("personal"));
     $btnProp.addEventListener("click", () => setAccountType("prop"));
+    $btnPoints.addEventListener("click", () => setLevelMode("points"));
+    $btnPrices.addEventListener("click", () => setLevelMode("prices"));
 
     function calc() {
       const sym = $sym.value;
@@ -683,14 +758,31 @@
       const daily = num($daily.value);
       const base = (accountType === "prop" && mode === "pct") ? dd : acct;
       const budget = mode === "pct" ? base * num($risk.value) / 100 : num($risk.value);
-      const stopPts = Math.abs(e - st);
-      const tgtPts = Math.abs(t - e);
+      const tickNotes = [];
+      let stopPts, tgtPts, long, targetSide;
+      if (levelMode === "points") {
+        const stopRaw = num($stopPts.value);
+        const tgtRaw = num($tgtPts.value);
+        stopPts = (isFinite(stopRaw) && stopRaw > 0) ? snapPts(stopRaw, s.tick) : stopRaw;
+        tgtPts = (isFinite(tgtRaw) && tgtRaw > 0) ? snapPts(tgtRaw, s.tick) : tgtRaw;
+        if (isFinite(stopRaw) && stopRaw > 0 && !onTick(stopRaw, s.tick)) {
+          tickNotes.push("Stop " + prettyPts(stopRaw, s.tick) + " is not a whole tick. Using " + prettyPts(stopPts, s.tick) + " points (tick is " + s.tick + ").");
+        }
+        if (isFinite(tgtRaw) && tgtRaw > 0 && !onTick(tgtRaw, s.tick)) {
+          tickNotes.push("Target " + prettyPts(tgtRaw, s.tick) + " is not a whole tick. Using " + prettyPts(tgtPts, s.tick) + " points (tick is " + s.tick + ").");
+        }
+        long = null;
+        targetSide = isFinite(tgtPts) && tgtPts > 0;
+      } else {
+        stopPts = Math.abs(e - st);
+        tgtPts = Math.abs(t - e);
+        long = e > st;
+        targetSide = isFinite(t) && (long ? t > e : t < e);
+      }
       const riskPer = stopPts * s.pv;
       const rewardPer = tgtPts * s.pv;
       const valid = isFinite(budget) && budget > 0 && isFinite(stopPts) && stopPts > 0;
       const contracts = valid ? Math.floor(budget / riskPer) : 0;
-      const long = e > st;
-      const targetSide = isFinite(t) && (long ? t > e : t < e);
       const stopTicks = stopPts / s.tick;
       const tgtTicks = tgtPts / s.tick;
       const totalRisk = contracts * riskPer;
@@ -707,13 +799,15 @@
         const missingDD = accountType === "prop" && mode === "pct" && !(isFinite(dd) && dd > 0);
         $result.innerHTML = '<div class="callout warn">' + (missingDD
           ? "Enter a max drawdown above zero. In prop firm mode, risk % is based on the drawdown, not the account size."
-          : "Enter a risk amount above zero and a stop that differs from your entry.") + "</div>";
+          : (levelMode === "points"
+            ? "Enter a risk amount above zero and a stop in points that is larger than zero."
+            : "Enter a risk amount above zero and a stop that differs from your entry.")) + "</div>";
       } else {
         const toneContracts = contracts === 0 ? " danger" : "";
         const toneRr = targetSide ? (rr >= 2 ? " success" : rr < 1 ? " danger" : "") : "";
-        const dirClass = long ? " long" : " short";
+        const dirClass = long === true ? " long" : long === false ? " short" : "";
         let html = '<div class="metrics">';
-        html += metric(String(contracts), "Contracts to trade", long ? "Long" : "Short", toneContracts + dirClass);
+        html += metric(String(contracts), "Contracts to trade", long === true ? "Long" : long === false ? "Short" : "", toneContracts + dirClass);
         html += metric(usd(totalRisk), "Dollar risk", isFinite(pctBase) ? pctBase.toFixed(2) + " " + pctLabel : "", "");
         html += metric(targetSide ? usd(totalReward) : "—", "Dollar reward", "", "");
         html += metric(targetSide && isFinite(rr) ? rr.toFixed(2) + " : 1" : "—", "Reward to risk", "", toneRr);
@@ -727,11 +821,14 @@
         if (contracts === 0) {
           html += '<div class="callout danger">One ' + sym + " contract risks " + usd(riskPer) + ", which is more than your " + usd(budget) + " budget. Try the micro contract or a tighter stop.</div>";
         }
-        if (!targetSide && $target.value.trim() !== "") {
+        if (levelMode === "prices" && !targetSide && $target.value.trim() !== "") {
           html += '<div class="callout warn">The target is on the wrong side of the entry for a ' + (long ? "long" : "short") + " trade.</div>";
         }
         if (isFinite(lossesDD) && lossesDD < 5) {
           html += '<div class="callout warn">Fewer than 5 losses would blow the drawdown. That is a tight cushion. Consider trading fewer contracts.</div>';
+        }
+        for (let i = 0; i < tickNotes.length; i++) {
+          html += '<div class="callout warn">' + tickNotes[i] + "</div>";
         }
         $result.innerHTML = html;
       }
@@ -797,6 +894,10 @@
       $entry.value = ex.entry;
       $stop.value = ex.stop;
       $target.value = ex.target;
+      $stopPts.value = ex.stopPts != null ? ex.stopPts : "";
+      $tgtPts.value = ex.targetPts != null ? ex.targetPts : "";
+      levelMode = "points";
+      applyLevelModeUI();
       if (ex.drawdown != null) $drawdown.value = ex.drawdown;
       if (ex.daily != null) $daily.value = ex.daily;
       loadingExample = false;
@@ -809,7 +910,7 @@
     document.getElementById("ex-d").addEventListener("click", function () { loadExample("D"); });
 
     ["change", "input"].forEach(function (ev) {
-      [$sym, $account, $risk, $entry, $stop, $target, $drawdown, $daily].forEach(function (el) {
+      [$sym, $account, $risk, $entry, $stop, $target, $stopPts, $tgtPts, $drawdown, $daily].forEach(function (el) {
         el.addEventListener(ev, function () {
           if (!loadingExample && activeExample) {
             activeExample = null;
