@@ -356,41 +356,6 @@
       color: var(--text);
     }
 
-    .examples {
-      margin-bottom: 14px;
-    }
-
-    .examples-label {
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 8px;
-    }
-
-    .example-btns {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .example-btns button {
-      background: var(--bg-elev);
-      color: var(--text);
-      border: 1px solid var(--line-strong);
-      border-radius: 999px;
-      padding: 8px 14px;
-      font-size: 0.88rem;
-      font-weight: 600;
-      font-family: inherit;
-      cursor: pointer;
-    }
-
-    .example-btns button:hover,
-    .example-btns button[aria-pressed="true"] {
-      border-color: var(--accent);
-      background: #1a2530;
-    }
-
     .summary-line {
       margin-top: 14px;
       font-size: 1.02rem;
@@ -398,11 +363,6 @@
       line-height: 1.45;
     }
 
-    .example-note {
-      margin-top: 10px;
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
 
 
     #prop-fields[hidden], #prop-note[hidden], #point-fields[hidden], #price-fields[hidden] { display: none; }
@@ -460,17 +420,6 @@
       <h2>What this does</h2>
       <p>It tells you how many contracts to trade so that if your stop gets hit, you only lose the amount you chose.</p>
     </div>
-
-    <div class="examples">
-      <p class="examples-label">Try an example to see how it works</p>
-      <div class="example-btns">
-        <button type="button" id="ex-a" aria-pressed="false">Load example A · Long MNQ</button>
-        <button type="button" id="ex-b" aria-pressed="false">Load example B · Short ES</button>
-        <button type="button" id="ex-c" aria-pressed="false">Load example C · Long MGC</button>
-        <button type="button" id="ex-d" aria-pressed="false">Load example D · Prop MNQ</button>
-      </div>
-    </div>
-
 
     <section>
       <h2>Trade setup</h2>
@@ -614,40 +563,6 @@
     let riskPctPersonal = "1";
     let riskPctProp = "10";
     let riskUsd = "500";
-    let activeExample = null;
-    let loadingExample = false;
-
-    const EXAMPLES = {
-      A: {
-        accountType: "personal",
-        sym: "MNQ", mode: "pct", account: "5000", riskPct: "1", riskUsd: "50",
-        entry: "20000", stop: "19990", target: "20030",
-        stopPts: "10", targetPts: "30",
-        note: "This is a buy (long) on micro Nasdaq with a 10-point stop and a 30-point target. You trade 2 contracts. If the stop hits you lose $40. If the target hits you make $120, which is 3 to 1."
-      },
-      B: {
-        accountType: "personal",
-        sym: "ES", mode: "pct", account: "25000", riskPct: "1", riskUsd: "250",
-        entry: "6000", stop: "6004", target: "5990",
-        stopPts: "4", targetPts: "10",
-        note: "This is a sell (short) on E-mini S&P with a 4-point stop and a 10-point target. You trade 1 contract. If the stop hits you lose $200. If the target hits you make $500, which is 2.5 to 1."
-      },
-      C: {
-        accountType: "personal",
-        sym: "MGC", mode: "pct", account: "10000", riskPct: "1", riskUsd: "100",
-        entry: "2650", stop: "2645", target: "2665",
-        stopPts: "5", targetPts: "15",
-        note: "This is a buy (long) on micro gold with a 5-point stop and a 15-point target. You trade 2 contracts. If the stop hits you lose $100. If the target hits you make $300, which is 3 to 1."
-      },
-      D: {
-        accountType: "prop",
-        sym: "MNQ", mode: "pct", account: "50000", riskPct: "10", riskUsd: "200",
-        drawdown: "2000", daily: "1000",
-        entry: "20000", stop: "19990", target: "20030",
-        stopPts: "10", targetPts: "30",
-        note: "This is a prop firm account with a 10-point MNQ stop and a 30-point target. The account is $50,000, but you can only lose $2,000. You size off the $2,000, not the $50,000. You trade 10 MNQ contracts. If the stop hits you lose $200. If the target hits you make $600, which is 3 to 1. You could take 10 losses before max drawdown, or 5 before the daily limit."
-      }
-    };
 
     const $sym = document.getElementById("sym");
     const $account = document.getElementById("account");
@@ -675,7 +590,6 @@
     const $propNote = document.getElementById("prop-note");
     const $drawdown = document.getElementById("drawdown");
     const $daily = document.getElementById("daily-limit");
-    const $exBtns = ["ex-a", "ex-b", "ex-c", "ex-d"].map(function (id) { return document.getElementById(id); });
 
     function riskLabelText() {
       if (mode === "usd") return "Risk per trade ($)";
@@ -877,9 +791,6 @@
           extra += '<p class="summary-line">Trade ' + contracts + " contract" + (contracts === 1 ? "" : "s") + ". If your stop hits you lose " + usd(totalRisk) + ".</p>";
         }
       }
-      if (activeExample && EXAMPLES[activeExample]) {
-        extra += '<p class="example-note">' + EXAMPLES[activeExample].note + "</p>";
-      }
       if (extra) $result.innerHTML += extra;
 
       $plan.innerHTML = buildPlan({
@@ -998,52 +909,9 @@
       return html;
     }
 
-    function loadExample(key) {
-      const ex = EXAMPLES[key];
-      loadingExample = true;
-      activeExample = key;
-      $exBtns.forEach(function (btn, i) {
-        btn.setAttribute("aria-pressed", ["A", "B", "C", "D"][i] === key ? "true" : "false");
-      });
-      accountType = ex.accountType || "personal";
-      riskPct = ex.riskPct;
-      if (accountType === "prop") riskPctProp = ex.riskPct;
-      else riskPctPersonal = ex.riskPct;
-      riskUsd = ex.riskUsd;
-      mode = ex.mode;
-      $btnPct.setAttribute("aria-pressed", mode === "pct" ? "true" : "false");
-      $btnUsd.setAttribute("aria-pressed", mode === "usd" ? "true" : "false");
-      applyAccountTypeUI();
-      $sym.value = ex.sym;
-      $account.value = ex.account;
-      $risk.value = mode === "pct" ? ex.riskPct : ex.riskUsd;
-      $entry.value = ex.entry;
-      $stop.value = ex.stop;
-      $target.value = ex.target;
-      $stopPts.value = ex.stopPts != null ? ex.stopPts : "";
-      $tgtPts.value = ex.targetPts != null ? ex.targetPts : "";
-      levelMode = "points";
-      applyLevelModeUI();
-      if (ex.drawdown != null) $drawdown.value = ex.drawdown;
-      if (ex.daily != null) $daily.value = ex.daily;
-      loadingExample = false;
-      calc();
-    }
-
-    document.getElementById("ex-a").addEventListener("click", function () { loadExample("A"); });
-    document.getElementById("ex-b").addEventListener("click", function () { loadExample("B"); });
-    document.getElementById("ex-c").addEventListener("click", function () { loadExample("C"); });
-    document.getElementById("ex-d").addEventListener("click", function () { loadExample("D"); });
-
     ["change", "input"].forEach(function (ev) {
       [$sym, $account, $risk, $winrate, $entry, $stop, $target, $stopPts, $tgtPts, $drawdown, $daily].forEach(function (el) {
-        el.addEventListener(ev, function () {
-          if (!loadingExample && activeExample) {
-            activeExample = null;
-            $exBtns.forEach(function (btn) { btn.setAttribute("aria-pressed", "false"); });
-          }
-          calc();
-        });
+        el.addEventListener(ev, calc);
       });
     });
 
