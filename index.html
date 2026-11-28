@@ -415,6 +415,29 @@
 
     .segmented.account-type { margin-top: 0; }
 
+
+    .plan-lead, .plan-ev {
+      font-size: 1.02rem;
+      line-height: 1.55;
+      margin-bottom: 10px;
+    }
+
+    .plan-ev { margin-top: 4px; }
+
+    .good { color: var(--green); font-weight: 650; }
+    .bad { color: var(--red); font-weight: 650; }
+
+    .plan-table { margin-top: 8px; }
+
+    .plan-table td:nth-child(2),
+    .plan-table td:nth-child(3),
+    .plan-table td:nth-child(4),
+    .plan-table th:nth-child(2),
+    .plan-table th:nth-child(3),
+    .plan-table th:nth-child(4) {
+      text-align: right;
+    }
+
     @media (max-width: 560px) {
       body { padding: 18px 12px 40px; }
       h1 { font-size: 1.35rem; }
@@ -489,6 +512,10 @@
           <label for="risk" id="risk-label">Risk per trade (%)</label>
           <input id="risk" type="number" inputmode="decimal" step="any" min="0" value="1">
         </div>
+        <div class="field">
+          <label for="winrate">Win rate %</label>
+          <input id="winrate" type="number" inputmode="decimal" step="any" min="0" max="100" value="40">
+        </div>
       </div>
 
       <div class="segmented" role="tablist" aria-label="Input type">
@@ -526,6 +553,11 @@
     <section>
       <h2>Result</h2>
       <div id="result"></div>
+    </section>
+
+    <section>
+      <h2>Your plan</h2>
+      <div id="plan"></div>
     </section>
 
     <section>
@@ -632,7 +664,9 @@
     const $btnPrices = document.getElementById("level-prices");
     let levelMode = "points";
     const $result = document.getElementById("result");
+    const $plan = document.getElementById("plan");
     const $breakdown = document.getElementById("breakdown");
+    const $winrate = document.getElementById("winrate");
     const $btnPct = document.getElementById("mode-pct");
     const $btnUsd = document.getElementById("mode-usd");
     const $btnPersonal = document.getElementById("acct-personal");
@@ -848,6 +882,13 @@
       }
       if (extra) $result.innerHTML += extra;
 
+      $plan.innerHTML = buildPlan({
+        valid: valid, contracts: contracts, sym: sym,
+        stopPts: stopPts, tgtPts: tgtPts, targetSide: targetSide,
+        budget: budget, totalRisk: totalRisk, totalReward: totalReward,
+        acct: acct, lossesDD: lossesDD, lossesDaily: lossesDaily
+      });
+
       const rows = [
         ["Risk budget", isFinite(budget) ? usd(budget) : "—"],
         ["Stop distance", isFinite(stopPts) ? stopPts.toFixed(2) + " pts · " + stopTicks.toFixed(0) + " ticks" : "—"],
@@ -870,6 +911,91 @@
     function metric(val, label, detail, cls) {
       return '<div class="metric' + cls + '"><div class="val">' + val + '</div><div class="lbl">' + label + "</div>" +
         (detail ? '<div class="det">' + detail + "</div>" : "") + "</div>";
+    }
+
+    function usdDelta(n) {
+      if (!isFinite(n)) return "—";
+      return (n > 0 ? "+" : "") + usd(n);
+    }
+
+    function compactNum(n) {
+      if (!isFinite(n)) return "—";
+      return String(Math.round(n * 1e8) / 1e8);
+    }
+
+    function compactCount(n) {
+      if (!isFinite(n)) return "—";
+      return String(Math.round(n * 10) / 10);
+    }
+
+    function buildPlan(p) {
+      if (!p.valid) {
+        return "<p>Fill in your risk and stop to see your plan.</p>";
+      }
+      if (p.contracts === 0) {
+        return "<p>This size does not fit your risk budget, so there is no plan to show yet.</p>";
+      }
+
+      const riskBit = mode === "pct"
+        ? "risking " + compactNum(num($risk.value)) + "% (" + usd(p.budget) + ")"
+        : "risking " + usd(p.budget);
+      const stopBit = compactNum(p.stopPts) + " pts stop";
+      const tgtBit = p.targetSide ? " / " + compactNum(p.tgtPts) + " pts target" : "";
+      const cword = p.contracts === 1 ? "contract" : "contracts";
+
+      let html = '<p class="plan-lead">You\'re trading ' + stopBit + tgtBit + " on " + p.sym + ", " + riskBit +
+        ". That's " + p.contracts + " " + cword + " (" + usd(p.totalRisk) + " actual risk). ";
+      if (accountType === "prop") {
+        if (isFinite(p.lossesDD)) {
+          html += "You can take " + p.lossesDD + " losses in a row before you hit max drawdown.";
+        }
+        if (isFinite(p.lossesDaily)) {
+          html += " You can take " + p.lossesDaily + " losses before your daily limit.";
+        }
+      } else if (isFinite(p.acct) && p.acct > 0 && p.totalRisk > 0) {
+        html += "You can take " + Math.floor(p.acct / p.totalRisk) + " losses in a row before your account is gone.";
+      }
+      html += "</p>";
+
+      if (!p.targetSide) {
+        html += "<p>Add a target to see how this plan might play out over a sample of trades.</p>";
+        return html;
+      }
+
+      const wrPct = num($winrate.value);
+      if (!isFinite(wrPct) || wrPct < 0 || wrPct > 100) {
+        html += "<p>Enter a win rate between 0 and 100 to see the expected result.</p>";
+        return html;
+      }
+
+      const wr = wrPct / 100;
+      const ev = wr * p.totalReward - (1 - wr) * p.totalRisk;
+      const evClass = ev > 0 ? "good" : ev < 0 ? "bad" : "";
+      const be = p.totalRisk / (p.totalRisk + p.totalReward);
+      const wrClass = wr > be ? "good" : wr < be ? "bad" : "";
+      const cmp = wr > be ? "above" : wr < be ? "below" : "equal to";
+      const cmpTail = wr > be
+        ? ", so this plan has a positive edge if your win rate holds."
+        : wr < be
+          ? ", so you'd need a higher win rate or a bigger target to have an edge."
+          : ".";
+
+      html += '<p class="plan-ev">With a ' + compactNum(wrPct) + "% win rate, over 10 trades you'd expect about <span class=\"" + evClass + "\">" + usdDelta(ev * 10) + "</span>; over 20, <span class=\"" + evClass + "\">" + usdDelta(ev * 20) + "</span>; over 50, <span class=\"" + evClass + "\">" + usdDelta(ev * 50) + "</span>. That's <span class=\"" + evClass + "\">" + usdDelta(ev) + "</span> per trade.</p>";
+      html += "<p>Break-even win rate is <span class=\"" + wrClass + "\">" + (be * 100).toFixed(2) + "%</span>. Your " + compactNum(wrPct) + "% win rate is <span class=\"" + wrClass + "\">" + cmp + " that</span>" + cmpTail + "</p>";
+
+      html += '<div class="table-wrap plan-table"><table><thead><tr><th>Trades</th><th>Expected wins</th><th>Expected losses</th><th>Net $</th></tr></thead><tbody>';
+      const samples = [10, 20, 50];
+      for (let i = 0; i < samples.length; i++) {
+        const n = samples[i];
+        const wins = n * wr;
+        const losses = n * (1 - wr);
+        const net = ev * n;
+        const netClass = net > 0 ? "good" : net < 0 ? "bad" : "";
+        html += "<tr><td>" + n + "</td><td>" + compactCount(wins) + "</td><td>" + compactCount(losses) + "</td><td class=\"" + netClass + "\">" + usdDelta(net) + "</td></tr>";
+      }
+      html += "</tbody></table></div>";
+      html += '<p class="note">This is the average. Real results swing; losing streaks happen even with an edge.</p>';
+      return html;
     }
 
     function loadExample(key) {
@@ -910,7 +1036,7 @@
     document.getElementById("ex-d").addEventListener("click", function () { loadExample("D"); });
 
     ["change", "input"].forEach(function (ev) {
-      [$sym, $account, $risk, $entry, $stop, $target, $stopPts, $tgtPts, $drawdown, $daily].forEach(function (el) {
+      [$sym, $account, $risk, $winrate, $entry, $stop, $target, $stopPts, $tgtPts, $drawdown, $daily].forEach(function (el) {
         el.addEventListener(ev, function () {
           if (!loadingExample && activeExample) {
             activeExample = null;
