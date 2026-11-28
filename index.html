@@ -404,6 +404,17 @@
       font-size: 0.92rem;
     }
 
+
+    #prop-fields[hidden], #prop-note[hidden] { display: none; }
+
+    .prop-note {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .segmented.account-type { margin-top: 0; }
+
     @media (max-width: 560px) {
       body { padding: 18px 12px 40px; }
       h1 { font-size: 1.35rem; }
@@ -433,12 +444,19 @@
         <button type="button" id="ex-a" aria-pressed="false">Load example A · Long MNQ</button>
         <button type="button" id="ex-b" aria-pressed="false">Load example B · Short ES</button>
         <button type="button" id="ex-c" aria-pressed="false">Load example C · Long MGC</button>
+        <button type="button" id="ex-d" aria-pressed="false">Load example D · Prop MNQ</button>
       </div>
     </div>
 
 
     <section>
       <h2>Trade setup</h2>
+      <div class="segmented account-type" role="tablist" aria-label="Account type">
+        <button type="button" id="acct-personal" aria-pressed="true">Personal account</button>
+        <button type="button" id="acct-prop" aria-pressed="false">Prop firm</button>
+      </div>
+      <p class="prop-note" id="prop-note" hidden>Prop firms give you a big account but only a small amount you can lose. Size off what you can lose, not the account size.</p>
+
       <div class="grid">
         <div class="field">
           <label for="sym">Contract</label>
@@ -447,6 +465,17 @@
         <div class="field">
           <label for="account">Account size ($)</label>
           <input id="account" type="number" inputmode="decimal" step="any" min="0" value="50000">
+        </div>
+      </div>
+
+      <div class="grid" id="prop-fields" hidden>
+        <div class="field">
+          <label for="drawdown">Max drawdown ($)</label>
+          <input id="drawdown" type="number" inputmode="decimal" step="any" min="0" value="2000">
+        </div>
+        <div class="field">
+          <label for="daily-limit">Daily loss limit ($, optional)</label>
+          <input id="daily-limit" type="number" inputmode="decimal" step="any" min="0" value="">
         </div>
       </div>
 
@@ -529,26 +558,39 @@
     const num = (s) => { const v = parseFloat(s); return isFinite(v) ? v : NaN; };
 
     let mode = "pct";
+    let accountType = "personal";
     let riskPct = "1";
+    let riskPctPersonal = "1";
+    let riskPctProp = "10";
     let riskUsd = "500";
     let activeExample = null;
     let loadingExample = false;
 
     const EXAMPLES = {
       A: {
+        accountType: "personal",
         sym: "MNQ", mode: "pct", account: "5000", riskPct: "1", riskUsd: "50",
         entry: "20000", stop: "19990", target: "20030",
         note: "This is a buy (long) on micro Nasdaq. You trade 2 contracts. If the stop hits you lose $40. If the target hits you make $120, which is 3 to 1."
       },
       B: {
+        accountType: "personal",
         sym: "ES", mode: "pct", account: "25000", riskPct: "1", riskUsd: "250",
         entry: "6000", stop: "6004", target: "5990",
         note: "This is a sell (short) on E-mini S&P. You trade 1 contract. If the stop hits you lose $200. If the target hits you make $500, which is 2.5 to 1."
       },
       C: {
+        accountType: "personal",
         sym: "MGC", mode: "pct", account: "10000", riskPct: "1", riskUsd: "100",
         entry: "2650", stop: "2645", target: "2665",
         note: "This is a buy (long) on micro gold. You trade 2 contracts. If the stop hits you lose $100. If the target hits you make $300, which is 3 to 1."
+      },
+      D: {
+        accountType: "prop",
+        sym: "MNQ", mode: "pct", account: "50000", riskPct: "10", riskUsd: "200",
+        drawdown: "2000", daily: "1000",
+        entry: "20000", stop: "19990", target: "20030",
+        note: "This is a prop firm account. The account is $50,000, but you can only lose $2,000. You size off the $2,000, not the $50,000. You trade 10 MNQ contracts. If the stop hits you lose $200. If the target hits you make $600, which is 3 to 1. You could take 10 losses before max drawdown, or 5 before the daily limit."
       }
     };
 
@@ -563,6 +605,40 @@
     const $breakdown = document.getElementById("breakdown");
     const $btnPct = document.getElementById("mode-pct");
     const $btnUsd = document.getElementById("mode-usd");
+    const $btnPersonal = document.getElementById("acct-personal");
+    const $btnProp = document.getElementById("acct-prop");
+    const $propFields = document.getElementById("prop-fields");
+    const $propNote = document.getElementById("prop-note");
+    const $drawdown = document.getElementById("drawdown");
+    const $daily = document.getElementById("daily-limit");
+    const $exBtns = ["ex-a", "ex-b", "ex-c", "ex-d"].map(function (id) { return document.getElementById(id); });
+
+    function riskLabelText() {
+      if (mode === "usd") return "Risk per trade ($)";
+      return accountType === "prop" ? "Risk per trade (% of drawdown)" : "Risk per trade (%)";
+    }
+
+    function applyAccountTypeUI() {
+      $btnPersonal.setAttribute("aria-pressed", accountType === "personal" ? "true" : "false");
+      $btnProp.setAttribute("aria-pressed", accountType === "prop" ? "true" : "false");
+      $propFields.hidden = accountType !== "prop";
+      $propNote.hidden = accountType !== "prop";
+      $riskLabel.textContent = riskLabelText();
+    }
+
+    function setAccountType(next) {
+      if (mode === "pct") {
+        if (accountType === "prop") riskPctProp = $risk.value;
+        else riskPctPersonal = $risk.value;
+      }
+      accountType = next;
+      if (mode === "pct") {
+        riskPct = accountType === "prop" ? riskPctProp : riskPctPersonal;
+        $risk.value = riskPct;
+      }
+      applyAccountTypeUI();
+      calc();
+    }
 
     for (const k of Object.keys(SPECS)) {
       const opt = document.createElement("option");
@@ -586,13 +662,15 @@
       mode = next;
       $btnPct.setAttribute("aria-pressed", mode === "pct" ? "true" : "false");
       $btnUsd.setAttribute("aria-pressed", mode === "usd" ? "true" : "false");
-      $riskLabel.textContent = mode === "pct" ? "Risk per trade (%)" : "Risk per trade ($)";
+      $riskLabel.textContent = riskLabelText();
       $risk.value = mode === "pct" ? riskPct : riskUsd;
       calc();
     }
 
     $btnPct.addEventListener("click", () => setMode("pct"));
     $btnUsd.addEventListener("click", () => setMode("usd"));
+    $btnPersonal.addEventListener("click", () => setAccountType("personal"));
+    $btnProp.addEventListener("click", () => setAccountType("prop"));
 
     function calc() {
       const sym = $sym.value;
@@ -601,7 +679,10 @@
       const e = num($entry.value);
       const st = num($stop.value);
       const t = num($target.value);
-      const budget = mode === "pct" ? acct * num($risk.value) / 100 : num($risk.value);
+      const dd = num($drawdown.value);
+      const daily = num($daily.value);
+      const base = (accountType === "prop" && mode === "pct") ? dd : acct;
+      const budget = mode === "pct" ? base * num($risk.value) / 100 : num($risk.value);
       const stopPts = Math.abs(e - st);
       const tgtPts = Math.abs(t - e);
       const riskPer = stopPts * s.pv;
@@ -615,25 +696,42 @@
       const totalRisk = contracts * riskPer;
       const totalReward = contracts * rewardPer;
       const rr = stopPts > 0 ? tgtPts / stopPts : NaN;
-      const pctAcct = isFinite(acct) && acct > 0 ? (contracts * riskPer) / acct * 100 : NaN;
+      const pctBase = (accountType === "prop")
+        ? (isFinite(dd) && dd > 0 ? (contracts * riskPer) / dd * 100 : NaN)
+        : (isFinite(acct) && acct > 0 ? (contracts * riskPer) / acct * 100 : NaN);
+      const pctLabel = accountType === "prop" ? "% of drawdown" : "% of account";
+      const lossesDD = (accountType === "prop" && isFinite(dd) && dd > 0 && totalRisk > 0) ? Math.floor(dd / totalRisk) : NaN;
+      const lossesDaily = (accountType === "prop" && isFinite(daily) && daily > 0 && totalRisk > 0) ? Math.floor(daily / totalRisk) : NaN;
 
       if (!valid) {
-        $result.innerHTML = '<div class="callout warn">Enter a risk amount above zero and a stop that differs from your entry.</div>';
+        const missingDD = accountType === "prop" && mode === "pct" && !(isFinite(dd) && dd > 0);
+        $result.innerHTML = '<div class="callout warn">' + (missingDD
+          ? "Enter a max drawdown above zero. In prop firm mode, risk % is based on the drawdown, not the account size."
+          : "Enter a risk amount above zero and a stop that differs from your entry.") + "</div>";
       } else {
         const toneContracts = contracts === 0 ? " danger" : "";
         const toneRr = targetSide ? (rr >= 2 ? " success" : rr < 1 ? " danger" : "") : "";
         const dirClass = long ? " long" : " short";
         let html = '<div class="metrics">';
         html += metric(String(contracts), "Contracts to trade", long ? "Long" : "Short", toneContracts + dirClass);
-        html += metric(usd(totalRisk), "Dollar risk", isFinite(pctAcct) ? pctAcct.toFixed(2) + "% of account" : "", "");
+        html += metric(usd(totalRisk), "Dollar risk", isFinite(pctBase) ? pctBase.toFixed(2) + " " + pctLabel : "", "");
         html += metric(targetSide ? usd(totalReward) : "—", "Dollar reward", "", "");
         html += metric(targetSide && isFinite(rr) ? rr.toFixed(2) + " : 1" : "—", "Reward to risk", "", toneRr);
+        if (isFinite(lossesDD)) {
+          html += metric(String(lossesDD), "Losses in a row before you hit max drawdown", "", lossesDD < 5 ? " danger" : "");
+        }
+        if (isFinite(lossesDaily)) {
+          html += metric(String(lossesDaily), "Losses before daily limit", "", "");
+        }
         html += "</div>";
         if (contracts === 0) {
           html += '<div class="callout danger">One ' + sym + " contract risks " + usd(riskPer) + ", which is more than your " + usd(budget) + " budget. Try the micro contract or a tighter stop.</div>";
         }
         if (!targetSide && $target.value.trim() !== "") {
           html += '<div class="callout warn">The target is on the wrong side of the entry for a ' + (long ? "long" : "short") + " trade.</div>";
+        }
+        if (isFinite(lossesDD) && lossesDD < 5) {
+          html += '<div class="callout warn">Fewer than 5 losses would blow the drawdown. That is a tight cushion. Consider trading fewer contracts.</div>';
         }
         $result.innerHTML = html;
       }
@@ -661,6 +759,12 @@
         ["Reward per contract", isFinite(rewardPer) ? usd(rewardPer) : "—"],
         [sym + " point value", usd(s.pv) + " per point · tick " + s.tick + " = " + usd(s.pv * s.tick)]
       ];
+      if (accountType === "prop") {
+        rows.push(["Max drawdown", isFinite(dd) && dd > 0 ? usd(dd) : "—"]);
+        rows.push(["Daily loss limit", isFinite(daily) && daily > 0 ? usd(daily) : "—"]);
+        if (isFinite(lossesDD)) rows.push(["Losses in a row before you hit max drawdown", String(lossesDD)]);
+        if (isFinite(lossesDaily)) rows.push(["Losses before daily limit", String(lossesDaily)]);
+      }
       $breakdown.innerHTML = '<dl class="props">' + rows.map(function (row) {
         return '<div class="prop"><dt>' + row[0] + "</dt><dd>" + row[1] + "</dd></div>";
       }).join("") + "</dl>";
@@ -675,21 +779,26 @@
       const ex = EXAMPLES[key];
       loadingExample = true;
       activeExample = key;
-      document.getElementById("ex-a").setAttribute("aria-pressed", key === "A" ? "true" : "false");
-      document.getElementById("ex-b").setAttribute("aria-pressed", key === "B" ? "true" : "false");
-      document.getElementById("ex-c").setAttribute("aria-pressed", key === "C" ? "true" : "false");
+      $exBtns.forEach(function (btn, i) {
+        btn.setAttribute("aria-pressed", ["A", "B", "C", "D"][i] === key ? "true" : "false");
+      });
+      accountType = ex.accountType || "personal";
       riskPct = ex.riskPct;
+      if (accountType === "prop") riskPctProp = ex.riskPct;
+      else riskPctPersonal = ex.riskPct;
       riskUsd = ex.riskUsd;
       mode = ex.mode;
       $btnPct.setAttribute("aria-pressed", mode === "pct" ? "true" : "false");
       $btnUsd.setAttribute("aria-pressed", mode === "usd" ? "true" : "false");
-      $riskLabel.textContent = mode === "pct" ? "Risk per trade (%)" : "Risk per trade ($)";
+      applyAccountTypeUI();
       $sym.value = ex.sym;
       $account.value = ex.account;
       $risk.value = mode === "pct" ? ex.riskPct : ex.riskUsd;
       $entry.value = ex.entry;
       $stop.value = ex.stop;
       $target.value = ex.target;
+      if (ex.drawdown != null) $drawdown.value = ex.drawdown;
+      if (ex.daily != null) $daily.value = ex.daily;
       loadingExample = false;
       calc();
     }
@@ -697,15 +806,14 @@
     document.getElementById("ex-a").addEventListener("click", function () { loadExample("A"); });
     document.getElementById("ex-b").addEventListener("click", function () { loadExample("B"); });
     document.getElementById("ex-c").addEventListener("click", function () { loadExample("C"); });
+    document.getElementById("ex-d").addEventListener("click", function () { loadExample("D"); });
 
     ["change", "input"].forEach(function (ev) {
-      [$sym, $account, $risk, $entry, $stop, $target].forEach(function (el) {
+      [$sym, $account, $risk, $entry, $stop, $target, $drawdown, $daily].forEach(function (el) {
         el.addEventListener(ev, function () {
           if (!loadingExample && activeExample) {
             activeExample = null;
-            document.getElementById("ex-a").setAttribute("aria-pressed", "false");
-            document.getElementById("ex-b").setAttribute("aria-pressed", "false");
-            document.getElementById("ex-c").setAttribute("aria-pressed", "false");
+            $exBtns.forEach(function (btn) { btn.setAttribute("aria-pressed", "false"); });
           }
           calc();
         });
