@@ -337,6 +337,73 @@
       padding: 8px 8px 0;
     }
 
+
+    .explainer {
+      background: var(--green-bg);
+      border: 1px solid rgba(61, 207, 142, 0.28);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+
+    .explainer h2 {
+      color: var(--green);
+      margin-bottom: 6px;
+    }
+
+    .explainer p {
+      font-size: 1rem;
+      color: var(--text);
+    }
+
+    .examples {
+      margin-bottom: 14px;
+    }
+
+    .examples-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .example-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .example-btns button {
+      background: var(--bg-elev);
+      color: var(--text);
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .example-btns button:hover,
+    .example-btns button[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: #1a2530;
+    }
+
+    .summary-line {
+      margin-top: 14px;
+      font-size: 1.02rem;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+
+    .example-note {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
     @media (max-width: 560px) {
       body { padding: 18px 12px 40px; }
       h1 { font-size: 1.35rem; }
@@ -354,6 +421,21 @@
       <h1>TSC Futures Position Size Calculator</h1>
       <p class="lede">Enter your account, risk, and trade levels to see how many contracts to trade, your dollar risk and reward, and the reward-to-risk ratio. Direction is inferred from the stop versus the entry. Target is optional.</p>
     </header>
+
+    <div class="explainer">
+      <h2>What this does</h2>
+      <p>It tells you how many contracts to trade so that if your stop gets hit, you only lose the amount you chose.</p>
+    </div>
+
+    <div class="examples">
+      <p class="examples-label">Try an example to see how it works</p>
+      <div class="example-btns">
+        <button type="button" id="ex-a" aria-pressed="false">Load example A · Long MNQ</button>
+        <button type="button" id="ex-b" aria-pressed="false">Load example B · Short ES</button>
+        <button type="button" id="ex-c" aria-pressed="false">Load example C · Long MGC</button>
+      </div>
+    </div>
+
 
     <section>
       <h2>Trade setup</h2>
@@ -449,6 +531,26 @@
     let mode = "pct";
     let riskPct = "1";
     let riskUsd = "500";
+    let activeExample = null;
+    let loadingExample = false;
+
+    const EXAMPLES = {
+      A: {
+        sym: "MNQ", mode: "pct", account: "5000", riskPct: "1", riskUsd: "50",
+        entry: "20000", stop: "19990", target: "20030",
+        note: "This is a buy (long) on micro Nasdaq. You trade 2 contracts. If the stop hits you lose $40. If the target hits you make $120, which is 3 to 1."
+      },
+      B: {
+        sym: "ES", mode: "pct", account: "25000", riskPct: "1", riskUsd: "250",
+        entry: "6000", stop: "6004", target: "5990",
+        note: "This is a sell (short) on E-mini S&P. You trade 1 contract. If the stop hits you lose $200. If the target hits you make $500, which is 2.5 to 1."
+      },
+      C: {
+        sym: "MGC", mode: "pct", account: "10000", riskPct: "1", riskUsd: "100",
+        entry: "2650", stop: "2645", target: "2665",
+        note: "This is a buy (long) on micro gold. You trade 2 contracts. If the stop hits you lose $100. If the target hits you make $300, which is 3 to 1."
+      }
+    };
 
     const $sym = document.getElementById("sym");
     const $account = document.getElementById("account");
@@ -536,6 +638,21 @@
         $result.innerHTML = html;
       }
 
+      let extra = "";
+      if (valid) {
+        if (contracts === 0) {
+          extra += '<p class="summary-line">Do not take this trade at this size. One contract would risk ' + usd(riskPer) + ", which is more than the " + usd(budget) + " you chose to risk.</p>";
+        } else if (targetSide && isFinite(rr)) {
+          extra += '<p class="summary-line">Trade ' + contracts + " contract" + (contracts === 1 ? "" : "s") + ". If your stop hits you lose " + usd(totalRisk) + "; if your target hits you make " + usd(totalReward) + " (" + rr.toFixed(2) + " : 1).</p>";
+        } else {
+          extra += '<p class="summary-line">Trade ' + contracts + " contract" + (contracts === 1 ? "" : "s") + ". If your stop hits you lose " + usd(totalRisk) + ".</p>";
+        }
+      }
+      if (activeExample && EXAMPLES[activeExample]) {
+        extra += '<p class="example-note">' + EXAMPLES[activeExample].note + "</p>";
+      }
+      if (extra) $result.innerHTML += extra;
+
       const rows = [
         ["Risk budget", isFinite(budget) ? usd(budget) : "—"],
         ["Stop distance", isFinite(stopPts) ? stopPts.toFixed(2) + " pts · " + stopTicks.toFixed(0) + " ticks" : "—"],
@@ -554,9 +671,44 @@
         (detail ? '<div class="det">' + detail + "</div>" : "") + "</div>";
     }
 
+    function loadExample(key) {
+      const ex = EXAMPLES[key];
+      loadingExample = true;
+      activeExample = key;
+      document.getElementById("ex-a").setAttribute("aria-pressed", key === "A" ? "true" : "false");
+      document.getElementById("ex-b").setAttribute("aria-pressed", key === "B" ? "true" : "false");
+      document.getElementById("ex-c").setAttribute("aria-pressed", key === "C" ? "true" : "false");
+      riskPct = ex.riskPct;
+      riskUsd = ex.riskUsd;
+      mode = ex.mode;
+      $btnPct.setAttribute("aria-pressed", mode === "pct" ? "true" : "false");
+      $btnUsd.setAttribute("aria-pressed", mode === "usd" ? "true" : "false");
+      $riskLabel.textContent = mode === "pct" ? "Risk per trade (%)" : "Risk per trade ($)";
+      $sym.value = ex.sym;
+      $account.value = ex.account;
+      $risk.value = mode === "pct" ? ex.riskPct : ex.riskUsd;
+      $entry.value = ex.entry;
+      $stop.value = ex.stop;
+      $target.value = ex.target;
+      loadingExample = false;
+      calc();
+    }
+
+    document.getElementById("ex-a").addEventListener("click", function () { loadExample("A"); });
+    document.getElementById("ex-b").addEventListener("click", function () { loadExample("B"); });
+    document.getElementById("ex-c").addEventListener("click", function () { loadExample("C"); });
+
     ["change", "input"].forEach(function (ev) {
       [$sym, $account, $risk, $entry, $stop, $target].forEach(function (el) {
-        el.addEventListener(ev, calc);
+        el.addEventListener(ev, function () {
+          if (!loadingExample && activeExample) {
+            activeExample = null;
+            document.getElementById("ex-a").setAttribute("aria-pressed", "false");
+            document.getElementById("ex-b").setAttribute("aria-pressed", "false");
+            document.getElementById("ex-c").setAttribute("aria-pressed", "false");
+          }
+          calc();
+        });
       });
     });
 
