@@ -1,41 +1,8 @@
 {
-  "updated_at": "2026-11-29T12:31:18-08:00",
+  "updated_at": "2026-11-29T12:32:05-08:00",
   "source": "ApeWisdom r/wallstreetbets",
   "timezone": "America/Los_Angeles",
   "tickers": [
-    {
-      "ticker": "GME",
-      "name": "GameStop",
-      "mentions": 5,
-      "mentions_24h_ago": 1,
-      "mention_growth": 4.0,
-      "upvotes": 263,
-      "wsb_rank": 21,
-      "rank_24h_ago": 49,
-      "price": 26.34,
-      "change_pct": -2.34,
-      "volume": 3052500,
-      "avg_volume_20d": 6982340,
-      "rel_volume": 0.44,
-      "market_cap": 13288556153,
-      "short_percent_of_float": 8.83,
-      "score": 15.7305,
-      "flags": [
-        "surging"
-      ],
-      "rank": 1,
-      "is_new": false,
-      "stage": "early_buzz",
-      "stage_label": "Early buzz",
-      "hype_vs_reality": "talk_without_volume",
-      "hype_vs_reality_label": "Talk without volume",
-      "hype": 86,
-      "mention_history": [
-        1,
-        5
-      ],
-      "blurb": "Talk jumped 400% vs yesterday, but volume is only 0.4\u00d7 average \u2014 lots of chatter, not much trade."
-    },
     {
       "ticker": "GOOGL",
       "name": "Alphabet (Google)",
@@ -56,7 +23,7 @@
       "flags": [
         "surging"
       ],
-      "rank": 2,
+      "rank": 1,
       "is_new": false,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
@@ -64,7 +31,7 @@
       "hype_vs_reality_label": "Talk without volume",
       "hype": 79,
       "mention_history": [
-        1,
+        4,
         4
       ],
       "blurb": "Talk jumped 300% vs yesterday, but volume is only 0.5\u00d7 average \u2014 lots of chatter, not much trade."
@@ -89,7 +56,7 @@
       "flags": [
         "surging"
       ],
-      "rank": 3,
+      "rank": 2,
       "is_new": false,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
@@ -97,6 +64,7 @@
       "hype_vs_reality_label": "Talk without volume",
       "hype": 79,
       "mention_history": [
+        3,
         3
       ],
       "blurb": "Talk jumped 300% vs yesterday, but volume is only 0.9\u00d7 average \u2014 lots of chatter, not much trade."
@@ -121,7 +89,7 @@
       "flags": [
         "surging"
       ],
-      "rank": 4,
+      "rank": 3,
       "is_new": false,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
@@ -129,7 +97,7 @@
       "hype_vs_reality_label": "Talk is building",
       "hype": 72,
       "mention_history": [
-        1,
+        3,
         3
       ],
       "blurb": "Mentions are up 200% vs yesterday, with 3 mentions in the current window."
@@ -154,7 +122,7 @@
       "flags": [
         "surging"
       ],
-      "rank": 5,
+      "rank": 4,
       "is_new": false,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
@@ -162,7 +130,7 @@
       "hype_vs_reality_label": "Talk without volume",
       "hype": 69,
       "mention_history": [
-        1,
+        3,
         3
       ],
       "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.8\u00d7 average \u2014 lots of chatter, not much trade."
@@ -187,7 +155,7 @@
       "flags": [
         "surging"
       ],
-      "rank": 6,
+      "rank": 5,
       "is_new": false,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
@@ -195,7 +163,7 @@
       "hype_vs_reality_label": "Talk without volume",
       "hype": 69,
       "mention_history": [
-        1,
+        3,
         3
       ],
       "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.6\u00d7 average \u2014 lots of chatter, not much trade."
@@ -220,7 +188,7 @@
       "flags": [
         "surging"
       ],
-      "rank": 7,
+      "rank": 6,
       "is_new": false,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
@@ -228,10 +196,43 @@
       "hype_vs_reality_label": "Talk without volume",
       "hype": 68,
       "mention_history": [
-        1,
+        3,
         3
       ],
       "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.5\u00d7 average \u2014 lots of chatter, not much trade."
+    },
+    {
+      "ticker": "GME",
+      "name": "GameStop",
+      "mentions": 5,
+      "mentions_24h_ago": 2,
+      "mention_growth": 1.5,
+      "upvotes": 263,
+      "wsb_rank": 21,
+      "rank_24h_ago": 49,
+      "price": 26.34,
+      "change_pct": -2.34,
+      "volume": 3052500,
+      "avg_volume_20d": 6982340,
+      "rel_volume": 0.44,
+      "market_cap": 13288556153,
+      "short_percent_of_float": 8.83,
+      "score": 8.4805,
+      "flags": [
+        "surging"
+      ],
+      "rank": 7,
+      "is_new": false,
+      "stage": "early_buzz",
+      "stage_label": "Early buzz",
+      "hype_vs_reality": "talk_without_volume",
+      "hype_vs_reality_label": "Talk without volume",
+      "hype": 65,
+      "mention_history": [
+        5,
+        5
+      ],
+      "blurb": "Talk jumped 150% vs yesterday, but volume is only 0.4\u00d7 average \u2014 lots of chatter, not much trade."
     },
     {
       "ticker": "CROX",
@@ -259,6 +260,7 @@
       "hype_vs_reality_label": "Talk without volume",
       "hype": 65,
       "mention_history": [
+        2,
         2
       ],
       "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.3\u00d7 average \u2014 lots of chatter, not much trade."
@@ -291,7 +293,7 @@
       "hype_vs_reality_label": "Talk without volume",
       "hype": 65,
       "mention_history": [
-        8,
+        14,
         14
       ],
       "blurb": "Talk jumped 75% vs yesterday, but volume is only 0.6\u00d7 average \u2014 lots of chatter, not much trade."
@@ -322,7 +324,7 @@
       "hype_vs_reality_label": "Hype fading",
       "hype": 63,
       "mention_history": [
-        63,
+        42,
         42
       ],
       "blurb": "Mentions are down 33% from yesterday. The crowd is backing off."
@@ -355,7 +357,7 @@
       "hype_vs_reality_label": "Talk without volume",
       "hype": 60,
       "mention_history": [
-        5,
+        9,
         9
       ],
       "blurb": "Talk jumped 80% vs yesterday, but volume is only 0.3\u00d7 average \u2014 lots of chatter, not much trade."
@@ -388,7 +390,7 @@
       "hype_vs_reality_label": "Talk without volume",
       "hype": 59,
       "mention_history": [
-        4,
+        7,
         7
       ],
       "blurb": "Talk jumped 75% vs yesterday, but volume is only 0.7\u00d7 average \u2014 lots of chatter, not much trade."
@@ -397,8 +399,8 @@
       "ticker": "MU",
       "name": "Micron Technology",
       "mentions": 15,
-      "mentions_24h_ago": 14,
-      "mention_growth": 0.0714,
+      "mentions_24h_ago": 16,
+      "mention_growth": -0.0625,
       "upvotes": 43,
       "wsb_rank": 3,
       "rank_24h_ago": 10,
@@ -409,7 +411,7 @@
       "rel_volume": 0.73,
       "market_cap": 734245767649,
       "short_percent_of_float": 2.12,
-      "score": 6.5744,
+      "score": 6.3424,
       "flags": [],
       "rank": 13,
       "is_new": false,
@@ -417,9 +419,9 @@
       "stage_label": "Peak frenzy",
       "hype_vs_reality": "steady",
       "hype_vs_reality_label": "Steady tape",
-      "hype": 56,
+      "hype": 55,
       "mention_history": [
-        14,
+        15,
         15
       ],
       "blurb": "15 mentions, and the latest session is up 7.6%."
@@ -450,7 +452,7 @@
       "hype_vs_reality_label": "Steady tape",
       "hype": 54,
       "mention_history": [
-        8,
+        11,
         11
       ],
       "blurb": "11 mentions, roughly in line with yesterday's buzz."
@@ -481,7 +483,7 @@
       "hype_vs_reality_label": "Talk without volume",
       "hype": 52,
       "mention_history": [
-        1,
+        2,
         2
       ],
       "blurb": "Talk jumped 100% vs yesterday, but volume is only 0.6\u00d7 average \u2014 lots of chatter, not much trade."
@@ -512,7 +514,7 @@
       "hype_vs_reality_label": "Talk without volume",
       "hype": 50,
       "mention_history": [
-        1,
+        2,
         2
       ],
       "blurb": "Talk jumped 100% vs yesterday, but volume is only 0.3\u00d7 average \u2014 lots of chatter, not much trade."
@@ -543,7 +545,7 @@
       "hype_vs_reality_label": "Talk without volume",
       "hype": 50,
       "mention_history": [
-        1,
+        2,
         2
       ],
       "blurb": "Talk jumped 100% vs yesterday, but volume is only 0.3\u00d7 average \u2014 lots of chatter, not much trade."
@@ -574,7 +576,7 @@
       "hype_vs_reality_label": "Steady tape",
       "hype": 49,
       "mention_history": [
-        5,
+        6,
         6
       ],
       "blurb": "6 mentions, and the latest session is up 5.2%."
@@ -605,7 +607,7 @@
       "hype_vs_reality_label": "Steady tape",
       "hype": 48,
       "mention_history": [
-        10,
+        8,
         8
       ],
       "blurb": "8 mentions, roughly in line with yesterday's buzz."
@@ -636,7 +638,7 @@
       "hype_vs_reality_label": "Hype fading",
       "hype": 41,
       "mention_history": [
-        10,
+        6,
         6
       ],
       "blurb": "Mentions are down 40% from yesterday. The crowd is backing off."
@@ -667,7 +669,7 @@
       "hype_vs_reality_label": "Hype fading",
       "hype": 41,
       "mention_history": [
-        27,
+        6,
         6
       ],
       "blurb": "Mentions are down 78% from yesterday. The crowd is backing off."
@@ -698,7 +700,7 @@
       "hype_vs_reality_label": "Hype fading",
       "hype": 39,
       "mention_history": [
-        13,
+        5,
         5
       ],
       "blurb": "Mentions are down 62% from yesterday. The crowd is backing off."
@@ -707,8 +709,8 @@
       "ticker": "NP",
       "name": "Neenah",
       "mentions": 6,
-      "mentions_24h_ago": 30,
-      "mention_growth": -0.8,
+      "mentions_24h_ago": 28,
+      "mention_growth": -0.7857,
       "upvotes": 38,
       "wsb_rank": 18,
       "rank_24h_ago": 7,
@@ -719,7 +721,7 @@
       "rel_volume": 0.25,
       "market_cap": 3939277992,
       "short_percent_of_float": 7.1,
-      "score": 3.9065,
+      "score": 3.9123,
       "flags": [],
       "rank": 23,
       "is_new": false,
@@ -729,10 +731,10 @@
       "hype_vs_reality_label": "Hype fading",
       "hype": 39,
       "mention_history": [
-        30,
+        6,
         6
       ],
-      "blurb": "Mentions are down 80% from yesterday. The crowd is backing off."
+      "blurb": "Mentions are down 79% from yesterday. The crowd is backing off."
     },
     {
       "ticker": "GOOG",
@@ -760,7 +762,7 @@
       "hype_vs_reality_label": "Steady tape",
       "hype": 37,
       "mention_history": [
-        5,
+        4,
         4
       ],
       "blurb": "4 mentions, roughly in line with yesterday's buzz."
@@ -769,8 +771,8 @@
       "ticker": "SNDK",
       "name": "Sandisk",
       "mentions": 3,
-      "mentions_24h_ago": 10,
-      "mention_growth": -0.7,
+      "mentions_24h_ago": 13,
+      "mention_growth": -0.7692,
       "upvotes": 9,
       "wsb_rank": 36,
       "rank_24h_ago": 12,
@@ -781,7 +783,7 @@
       "rel_volume": 0.87,
       "market_cap": 97166561571,
       "short_percent_of_float": 3.75,
-      "score": 3.4315,
+      "score": 3.4038,
       "flags": [],
       "rank": 25,
       "is_new": false,
@@ -791,10 +793,10 @@
       "hype_vs_reality_label": "Hype fading",
       "hype": 35,
       "mention_history": [
-        10,
+        3,
         3
       ],
-      "blurb": "Mentions are down 70% from yesterday. The crowd is backing off."
+      "blurb": "Mentions are down 77% from yesterday. The crowd is backing off."
     }
   ]
 }
