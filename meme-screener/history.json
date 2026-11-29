@@ -89,6 +89,36 @@
         "NP": 6,
         "AMD": 5
       }
+    },
+    {
+      "updated_at": "2026-11-29T14:15:44-08:00",
+      "mentions": {
+        "GME": 5,
+        "FRMI": 5,
+        "DELL": 3,
+        "GLD": 3,
+        "CVNA": 3,
+        "BYND": 3,
+        "META": 3,
+        "CBOE": 3,
+        "MRNA": 3,
+        "BULL": 2,
+        "CROX": 2,
+        "NVDA": 47,
+        "TSLA": 6,
+        "AGI": 7,
+        "IQ": 10,
+        "MU": 15,
+        "MAGA": 10,
+        "CD": 2,
+        "GOOG": 5,
+        "AAPL": 7,
+        "MSTR": 5,
+        "NBIS": 7,
+        "ASTS": 4,
+        "NP": 6,
+        "AMD": 5
+      }
     }
   ]
 }
