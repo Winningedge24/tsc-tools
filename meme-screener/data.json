@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-29T15:19:31-08:00",
+  "updated_at": "2026-11-29T15:29:53-08:00",
   "source": "ApeWisdom r/wallstreetbets",
   "timezone": "America/Los_Angeles",
   "talk_status": {
@@ -37,11 +37,12 @@
       "mention_history": [
         5,
         5,
+        5,
         5
       ],
       "blurb": "Talk jumped 400% vs yesterday, but volume is only 0.3\u00d7 average \u2014 lots of chatter, not much trade.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "early_buzz",
+      "previous_stage_label": "Early buzz",
       "stage_changed": false,
       "talk": {
         "reddit": {
@@ -123,11 +124,12 @@
       "mention_history": [
         3,
         3,
+        3,
         3
       ],
       "blurb": "Talk jumped 300% vs yesterday, but volume is only 0.6\u00d7 average \u2014 lots of chatter, not much trade.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "early_buzz",
+      "previous_stage_label": "Early buzz",
       "stage_changed": false,
       "talk": {
         "reddit": {
@@ -141,16 +143,16 @@
           "symbol": "GLD",
           "title": "SPDR Gold Shares ETF",
           "instrument_class": "ExchangeTradedFund",
-          "watchers": 97646,
+          "watchers": 97647,
           "recent": 30,
-          "bull": 10,
+          "bull": 11,
           "bear": 0,
-          "unlabeled": 20,
+          "unlabeled": 19,
           "users": [
             {
               "username": "NatoshiSakomato",
               "followers": 116,
-              "posts": 6
+              "posts": 5
             },
             {
               "username": "CUPandHANDLE_CHARTS",
@@ -158,8 +160,8 @@
               "posts": 3
             },
             {
-              "username": "EpicComeback",
-              "followers": 336,
+              "username": "OwensAssetFund",
+              "followers": 1740,
               "posts": 2
             },
             {
@@ -209,11 +211,12 @@
       "mention_history": [
         3,
         3,
+        3,
         3
       ],
       "blurb": "Talk jumped 300% vs yesterday, but volume is only 0.4\u00d7 average \u2014 lots of chatter, not much trade.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "early_buzz",
+      "previous_stage_label": "Early buzz",
       "stage_changed": false,
       "talk": {
         "reddit": {
@@ -293,11 +296,12 @@
       "hype_vs_reality_label": "Talk without volume",
       "hype": 77,
       "mention_history": [
+        3,
         3
       ],
       "blurb": "Talk jumped 300% vs yesterday, but volume is only 0.3\u00d7 average \u2014 lots of chatter, not much trade.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "early_buzz",
+      "previous_stage_label": "Early buzz",
       "stage_changed": false,
       "talk": {
         "reddit": {
@@ -319,7 +323,7 @@
           "users": [
             {
               "username": "StocktwitsEarnings",
-              "followers": 134811,
+              "followers": 134814,
               "posts": 4
             },
             {
@@ -381,11 +385,12 @@
         3,
         3,
         3,
+        3,
         3
       ],
       "blurb": "Mentions are up 200% vs yesterday, with 3 mentions in the current window.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "early_buzz",
+      "previous_stage_label": "Early buzz",
       "stage_changed": false,
       "talk": {
         "reddit": {
@@ -416,6 +421,11 @@
               "posts": 4
             },
             {
+              "username": "Yahrick",
+              "followers": 24,
+              "posts": 3
+            },
+            {
               "username": "openclassaction2",
               "followers": 93,
               "posts": 2
@@ -423,11 +433,6 @@
             {
               "username": "thombo1893",
               "followers": 78,
-              "posts": 2
-            },
-            {
-              "username": "Yahrick",
-              "followers": 24,
               "posts": 2
             }
           ],
@@ -443,7 +448,7 @@
       "mentions": 3,
       "mentions_24h_ago": 1,
       "mention_growth": 2.0,
-      "upvotes": 10,
+      "upvotes": 9,
       "wsb_rank": 36,
       "rank_24h_ago": 439,
       "price": 628.96,
@@ -469,11 +474,12 @@
         3,
         3,
         3,
+        3,
         3
       ],
       "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.6\u00d7 average \u2014 lots of chatter, not much trade.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "early_buzz",
+      "previous_stage_label": "Early buzz",
       "stage_changed": false,
       "talk": {
         "reddit": {
@@ -487,7 +493,7 @@
           "symbol": "META",
           "title": "Meta Platforms Inc",
           "instrument_class": "Stock",
-          "watchers": 620517,
+          "watchers": 620518,
           "recent": 30,
           "bull": 5,
           "bear": 3,
@@ -531,7 +537,7 @@
       "mentions": 3,
       "mentions_24h_ago": 1,
       "mention_growth": 2.0,
-      "upvotes": 240,
+      "upvotes": 241,
       "wsb_rank": 31,
       "rank_24h_ago": 96,
       "price": 351.12,
@@ -557,11 +563,12 @@
         3,
         3,
         3,
+        3,
         3
       ],
       "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.5\u00d7 average \u2014 lots of chatter, not much trade.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "early_buzz",
+      "previous_stage_label": "Early buzz",
       "stage_changed": false,
       "talk": {
         "reddit": {
@@ -588,7 +595,7 @@
             },
             {
               "username": "howardlindzon",
-              "followers": 401311,
+              "followers": 401312,
               "posts": 5
             },
             {
@@ -614,6 +621,93 @@
       }
     },
     {
+      "ticker": "NVDA",
+      "name": "NVIDIA",
+      "mentions": 54,
+      "mentions_24h_ago": 53,
+      "mention_growth": 0.0189,
+      "upvotes": 393,
+      "wsb_rank": 2,
+      "rank_24h_ago": 1,
+      "price": 150.49,
+      "change_pct": 0.8,
+      "volume": 185759600,
+      "avg_volume_20d": 350980045,
+      "rel_volume": 0.53,
+      "market_cap": 3633882162643,
+      "short_percent_of_float": 1.32,
+      "score": 8.7074,
+      "flags": [],
+      "rank": 8,
+      "is_new": false,
+      "stage": "peak_frenzy",
+      "stage_label": "Peak frenzy",
+      "hype_vs_reality": "steady",
+      "hype_vs_reality_label": "Steady tape",
+      "hype": 66,
+      "mention_history": [
+        42,
+        42,
+        47,
+        47,
+        52,
+        54
+      ],
+      "blurb": "54 mentions, roughly in line with yesterday's buzz.",
+      "previous_stage": "peak_frenzy",
+      "previous_stage_label": "Peak frenzy",
+      "stage_changed": false,
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "NVDA",
+          "title": "NVIDIA Corp",
+          "instrument_class": "Stock",
+          "watchers": 697186,
+          "recent": 30,
+          "bull": 12,
+          "bear": 2,
+          "unlabeled": 16,
+          "users": [
+            {
+              "username": "AlertsAndNews",
+              "followers": 28124,
+              "posts": 2
+            },
+            {
+              "username": "Freddynyc",
+              "followers": 11,
+              "posts": 2
+            },
+            {
+              "username": "BullseyeGains",
+              "followers": 12561,
+              "posts": 1
+            },
+            {
+              "username": "CUPandHANDLE_CHARTS",
+              "followers": 10832,
+              "posts": 1
+            },
+            {
+              "username": "NicholasABrown",
+              "followers": 6141,
+              "posts": 1
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/NVDA"
+        },
+        "breadth": "broad_crowd",
+        "breadth_label": "Broad crowd"
+      }
+    },
+    {
       "ticker": "BULL",
       "name": "Webull",
       "mentions": 2,
@@ -631,7 +725,7 @@
       "short_percent_of_float": 7.35,
       "score": 8.5853,
       "flags": [],
-      "rank": 8,
+      "rank": 9,
       "is_new": false,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
@@ -641,11 +735,12 @@
       "mention_history": [
         2,
         2,
+        2,
         2
       ],
       "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.5\u00d7 average \u2014 lots of chatter, not much trade.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "early_buzz",
+      "previous_stage_label": "Early buzz",
       "stage_changed": false,
       "talk": {
         "reddit": {
@@ -698,92 +793,6 @@
       }
     },
     {
-      "ticker": "NVDA",
-      "name": "NVIDIA",
-      "mentions": 52,
-      "mentions_24h_ago": 53,
-      "mention_growth": -0.0189,
-      "upvotes": 395,
-      "wsb_rank": 2,
-      "rank_24h_ago": 1,
-      "price": 150.49,
-      "change_pct": 0.8,
-      "volume": 185759600,
-      "avg_volume_20d": 350980045,
-      "rel_volume": 0.53,
-      "market_cap": 3633882162643,
-      "short_percent_of_float": 1.32,
-      "score": 8.5709,
-      "flags": [],
-      "rank": 9,
-      "is_new": false,
-      "stage": "peak_frenzy",
-      "stage_label": "Peak frenzy",
-      "hype_vs_reality": "steady",
-      "hype_vs_reality_label": "Steady tape",
-      "hype": 66,
-      "mention_history": [
-        42,
-        42,
-        47,
-        47,
-        52
-      ],
-      "blurb": "52 mentions, roughly in line with yesterday's buzz.",
-      "previous_stage": null,
-      "previous_stage_label": null,
-      "stage_changed": false,
-      "talk": {
-        "reddit": {
-          "status": "blocked",
-          "posts": [],
-          "subreddit_mix": [],
-          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
-        },
-        "stocktwits": {
-          "status": "ok",
-          "symbol": "NVDA",
-          "title": "NVIDIA Corp",
-          "instrument_class": "Stock",
-          "watchers": 697186,
-          "recent": 30,
-          "bull": 11,
-          "bear": 2,
-          "unlabeled": 17,
-          "users": [
-            {
-              "username": "ScalperAmos1",
-              "followers": 358,
-              "posts": 2
-            },
-            {
-              "username": "Natedawg32",
-              "followers": 46,
-              "posts": 2
-            },
-            {
-              "username": "The_Titan_Traders",
-              "followers": 13121,
-              "posts": 1
-            },
-            {
-              "username": "BullseyeGains",
-              "followers": 12561,
-              "posts": 1
-            },
-            {
-              "username": "CUPandHANDLE_CHARTS",
-              "followers": 10832,
-              "posts": 1
-            }
-          ],
-          "url": "https://stocktwits.com/symbol/NVDA"
-        },
-        "breadth": "broad_crowd",
-        "breadth_label": "Broad crowd"
-      }
-    },
-    {
       "ticker": "TSLA",
       "name": "Tesla",
       "mentions": 6,
@@ -815,11 +824,12 @@
         6,
         6,
         6,
+        6,
         6
       ],
       "blurb": "Talk jumped 100% vs yesterday, but volume is only 0.8\u00d7 average \u2014 lots of chatter, not much trade.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "early_buzz",
+      "previous_stage_label": "Early buzz",
       "stage_changed": false,
       "talk": {
         "reddit": {
@@ -833,11 +843,11 @@
           "symbol": "TSLA",
           "title": "Tesla Inc",
           "instrument_class": "Stock",
-          "watchers": 1076710,
+          "watchers": 1076709,
           "recent": 30,
           "bull": 6,
-          "bear": 5,
-          "unlabeled": 19,
+          "bear": 6,
+          "unlabeled": 18,
           "users": [
             {
               "username": "EconomyEngine",
@@ -850,11 +860,6 @@
               "posts": 2
             },
             {
-              "username": "openclassaction2",
-              "followers": 93,
-              "posts": 2
-            },
-            {
               "username": "BullishAaFf",
               "followers": 47,
               "posts": 2
@@ -863,6 +868,11 @@
               "username": "TheComedian1111",
               "followers": 12,
               "posts": 2
+            },
+            {
+              "username": "StageAnalysis",
+              "followers": 46915,
+              "posts": 1
             }
           ],
           "url": "https://stocktwits.com/symbol/TSLA"
@@ -903,11 +913,12 @@
         7,
         7,
         7,
+        7,
         7
       ],
       "blurb": "Talk jumped 75% vs yesterday, but volume is only 0.7\u00d7 average \u2014 lots of chatter, not much trade.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "heating_up",
+      "previous_stage_label": "Heating up",
       "stage_changed": false,
       "talk": {
         "reddit": {
@@ -965,7 +976,7 @@
       "mentions": 16,
       "mentions_24h_ago": 13,
       "mention_growth": 0.2308,
-      "upvotes": 66,
+      "upvotes": 62,
       "wsb_rank": 4,
       "rank_24h_ago": 6,
       "price": 646.95,
@@ -989,11 +1000,12 @@
         15,
         15,
         15,
+        16,
         16
       ],
       "blurb": "16 mentions, and the latest session is up 7.6%.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "peak_frenzy",
+      "previous_stage_label": "Peak frenzy",
       "stage_changed": false,
       "talk": {
         "reddit": {
@@ -1034,8 +1046,8 @@
               "posts": 2
             },
             {
-              "username": "TalkMarkets",
-              "followers": 32118,
+              "username": "BullseyeGains",
+              "followers": 12561,
               "posts": 1
             }
           ],
@@ -1051,7 +1063,7 @@
       "mentions": 2,
       "mentions_24h_ago": 1,
       "mention_growth": 1.0,
-      "upvotes": 5,
+      "upvotes": 6,
       "wsb_rank": 44,
       "rank_24h_ago": 186,
       "price": 316.96,
@@ -1075,11 +1087,12 @@
         3,
         3,
         3,
+        2,
         2
       ],
       "blurb": "Talk jumped 100% vs yesterday, but volume is only 0.9\u00d7 average \u2014 lots of chatter, not much trade.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "early_buzz",
+      "previous_stage_label": "Early buzz",
       "stage_changed": false
     },
     {
@@ -1089,7 +1102,7 @@
       "mentions_24h_ago": 7,
       "mention_growth": 0.2857,
       "upvotes": 15,
-      "wsb_rank": 8,
+      "wsb_rank": 9,
       "rank_24h_ago": 13,
       "price": 358.54,
       "change_pct": 0.83,
@@ -1112,11 +1125,12 @@
         6,
         7,
         7,
+        9,
         9
       ],
       "blurb": "9 mentions, roughly in line with yesterday's buzz.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "heating_up",
+      "previous_stage_label": "Heating up",
       "stage_changed": false
     },
     {
@@ -1125,8 +1139,8 @@
       "mentions": 9,
       "mentions_24h_ago": 7,
       "mention_growth": 0.2857,
-      "upvotes": 219,
-      "wsb_rank": 10,
+      "upvotes": 225,
+      "wsb_rank": 11,
       "rank_24h_ago": 28,
       "price": 0.497,
       "change_pct": -1.58,
@@ -1149,21 +1163,22 @@
         9,
         10,
         10,
+        9,
         9
       ],
       "blurb": "9 mentions, roughly in line with yesterday's buzz.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "heating_up",
+      "previous_stage_label": "Heating up",
       "stage_changed": false
     },
     {
       "ticker": "NBIS",
       "name": "Nebius Group",
-      "mentions": 9,
+      "mentions": 10,
       "mentions_24h_ago": 14,
-      "mention_growth": -0.3571,
-      "upvotes": 21,
-      "wsb_rank": 11,
+      "mention_growth": -0.2857,
+      "upvotes": 24,
+      "wsb_rank": 8,
       "rank_24h_ago": 18,
       "price": 89.46,
       "change_pct": 5.26,
@@ -1172,7 +1187,7 @@
       "rel_volume": 0.6,
       "market_cap": 26203048883,
       "short_percent_of_float": 21.27,
-      "score": 5.1673,
+      "score": 5.3865,
       "flags": [],
       "rank": 16,
       "is_new": false,
@@ -1180,17 +1195,18 @@
       "stage_label": "Cooling off",
       "hype_vs_reality": "hype_fading",
       "hype_vs_reality_label": "Hype fading",
-      "hype": 48,
+      "hype": 49,
       "mention_history": [
         14,
         14,
         7,
         7,
-        9
+        9,
+        10
       ],
-      "blurb": "Mentions are down 36% from yesterday. The crowd is backing off.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "blurb": "Mentions are down 29% from yesterday. The crowd is backing off.",
+      "previous_stage": "cooling_off",
+      "previous_stage_label": "Cooling off",
       "stage_changed": false
     },
     {
@@ -1223,11 +1239,12 @@
         5,
         5,
         5,
+        4,
         4
       ],
       "blurb": "4 mentions, roughly in line with yesterday's buzz.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "heating_up",
+      "previous_stage_label": "Heating up",
       "stage_changed": false
     },
     {
@@ -1260,11 +1277,12 @@
         8,
         5,
         5,
+        6,
         6
       ],
       "blurb": "Mentions are down 54% from yesterday. The crowd is backing off.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "cooling_off",
+      "previous_stage_label": "Cooling off",
       "stage_changed": false
     },
     {
@@ -1293,12 +1311,12 @@
       "hype_vs_reality_label": "Steady tape",
       "hype": 43,
       "mention_history": [
-        3,
+        4,
         4
       ],
       "blurb": "4 mentions, roughly in line with yesterday's buzz.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "heating_up",
+      "previous_stage_label": "Heating up",
       "stage_changed": false
     },
     {
@@ -1307,7 +1325,7 @@
       "mentions": 7,
       "mentions_24h_ago": 27,
       "mention_growth": -0.7407,
-      "upvotes": 23,
+      "upvotes": 24,
       "wsb_rank": 14,
       "rank_24h_ago": 4,
       "price": 424.54,
@@ -1331,11 +1349,12 @@
         6,
         5,
         5,
+        7,
         7
       ],
       "blurb": "Mentions are down 74% from yesterday. The crowd is backing off.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "cooling_off",
+      "previous_stage_label": "Cooling off",
       "stage_changed": false
     },
     {
@@ -1344,7 +1363,7 @@
       "mentions": 5,
       "mentions_24h_ago": 13,
       "mention_growth": -0.6154,
-      "upvotes": 15,
+      "upvotes": 17,
       "wsb_rank": 24,
       "rank_24h_ago": 15,
       "price": 94.395,
@@ -1366,11 +1385,12 @@
       "mention_history": [
         3,
         3,
+        5,
         5
       ],
       "blurb": "Mentions are down 62% from yesterday. The crowd is backing off.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "cooling_off",
+      "previous_stage_label": "Cooling off",
       "stage_changed": false
     },
     {
@@ -1379,7 +1399,7 @@
       "mentions": 7,
       "mentions_24h_ago": 11,
       "mention_growth": -0.3636,
-      "upvotes": 12,
+      "upvotes": 11,
       "wsb_rank": 16,
       "rank_24h_ago": 17,
       "price": 56.811,
@@ -1403,11 +1423,12 @@
         11,
         10,
         10,
+        7,
         7
       ],
       "blurb": "Mentions are down 36% from yesterday. The crowd is backing off.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "cooling_off",
+      "previous_stage_label": "Cooling off",
       "stage_changed": false
     },
     {
@@ -1438,11 +1459,12 @@
       "mention_history": [
         5,
         5,
+        5,
         5
       ],
       "blurb": "Mentions are down 55% from yesterday. The crowd is backing off.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "cooling_off",
+      "previous_stage_label": "Cooling off",
       "stage_changed": false
     },
     {
@@ -1473,11 +1495,12 @@
       "mention_history": [
         4,
         4,
+        4,
         4
       ],
       "blurb": "4 mentions, and the latest session is up 3.2%.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "early_buzz",
+      "previous_stage_label": "Early buzz",
       "stage_changed": false
     },
     {
@@ -1486,7 +1509,7 @@
       "mentions": 4,
       "mentions_24h_ago": 5,
       "mention_growth": -0.2,
-      "upvotes": 168,
+      "upvotes": 164,
       "wsb_rank": 25,
       "rank_24h_ago": 25,
       "price": 272.44,
@@ -1510,11 +1533,12 @@
         4,
         5,
         5,
+        4,
         4
       ],
       "blurb": "4 mentions, roughly in line with yesterday's buzz.",
-      "previous_stage": null,
-      "previous_stage_label": null,
+      "previous_stage": "cooling_off",
+      "previous_stage_label": "Cooling off",
       "stage_changed": false
     }
   ]
