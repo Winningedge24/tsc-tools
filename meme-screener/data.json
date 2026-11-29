@@ -1,25 +1,29 @@
 {
-  "updated_at": "2026-11-29T12:32:05-08:00",
+  "updated_at": "2026-11-29T14:13:20-08:00",
   "source": "ApeWisdom r/wallstreetbets",
   "timezone": "America/Los_Angeles",
+  "talk_status": {
+    "reddit": "blocked",
+    "stocktwits": "ok"
+  },
   "tickers": [
     {
-      "ticker": "GOOGL",
-      "name": "Alphabet (Google)",
-      "mentions": 4,
+      "ticker": "GME",
+      "name": "GameStop",
+      "mentions": 5,
       "mentions_24h_ago": 1,
-      "mention_growth": 3.0,
-      "upvotes": 12,
-      "wsb_rank": 27,
-      "rank_24h_ago": 71,
-      "price": 274.96,
-      "change_pct": 0.68,
-      "volume": 22623000,
-      "avg_volume_20d": 45476510,
-      "rel_volume": 0.5,
-      "market_cap": 3380358134948,
-      "short_percent_of_float": 1.34,
-      "score": 12.5271,
+      "mention_growth": 4.0,
+      "upvotes": 129,
+      "wsb_rank": 23,
+      "rank_24h_ago": 64,
+      "price": 26.34,
+      "change_pct": -2.34,
+      "volume": 3052500,
+      "avg_volume_20d": 6982340,
+      "rel_volume": 0.44,
+      "market_cap": 13288556153,
+      "short_percent_of_float": 8.83,
+      "score": 15.7305,
       "flags": [
         "surging"
       ],
@@ -29,12 +33,144 @@
       "stage_label": "Early buzz",
       "hype_vs_reality": "talk_without_volume",
       "hype_vs_reality_label": "Talk without volume",
-      "hype": 79,
+      "hype": 86,
       "mention_history": [
-        4,
-        4
+        5,
+        5,
+        5
       ],
-      "blurb": "Talk jumped 300% vs yesterday, but volume is only 0.5\u00d7 average \u2014 lots of chatter, not much trade."
+      "blurb": "Talk jumped 400% vs yesterday, but volume is only 0.4\u00d7 average \u2014 lots of chatter, not much trade.",
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "GME",
+          "title": "GameStop Corp",
+          "instrument_class": "Stock",
+          "watchers": 308193,
+          "recent": 30,
+          "bull": 14,
+          "bear": 4,
+          "unlabeled": 12,
+          "users": [
+            {
+              "username": "MikeyMcDermott",
+              "followers": 553,
+              "posts": 3
+            },
+            {
+              "username": "Millennial12345",
+              "followers": 1123,
+              "posts": 2
+            },
+            {
+              "username": "HailSkroob",
+              "followers": 30,
+              "posts": 2
+            },
+            {
+              "username": "Williaminvestor1983",
+              "followers": 14,
+              "posts": 2
+            },
+            {
+              "username": "TheComedian1111",
+              "followers": 12,
+              "posts": 2
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/GME"
+        },
+        "breadth": "broad_crowd",
+        "breadth_label": "Broad crowd"
+      }
+    },
+    {
+      "ticker": "FRMI",
+      "name": "Fermi Inc.",
+      "mentions": 5,
+      "mentions_24h_ago": 1,
+      "mention_growth": 4.0,
+      "upvotes": 1,
+      "wsb_rank": 24,
+      "rank_24h_ago": 502,
+      "price": 2.02,
+      "change_pct": 1.25,
+      "volume": 8452800,
+      "avg_volume_20d": 32737865,
+      "rel_volume": 0.26,
+      "market_cap": 1306845936,
+      "short_percent_of_float": 15.6,
+      "score": 15.5302,
+      "flags": [
+        "surging"
+      ],
+      "rank": 2,
+      "is_new": false,
+      "stage": "early_buzz",
+      "stage_label": "Early buzz",
+      "hype_vs_reality": "talk_without_volume",
+      "hype_vs_reality_label": "Talk without volume",
+      "hype": 86,
+      "mention_history": [
+        1,
+        5
+      ],
+      "blurb": "Talk jumped 400% vs yesterday, but volume is only 0.3\u00d7 average \u2014 lots of chatter, not much trade.",
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "FRMI",
+          "title": "Fermi LLC",
+          "instrument_class": "Stock",
+          "watchers": 6088,
+          "recent": 30,
+          "bull": 14,
+          "bear": 0,
+          "unlabeled": 16,
+          "users": [
+            {
+              "username": "Zerocool510",
+              "followers": 28,
+              "posts": 5
+            },
+            {
+              "username": "TFTnerd",
+              "followers": 5,
+              "posts": 5
+            },
+            {
+              "username": "ghfisch",
+              "followers": 247,
+              "posts": 4
+            },
+            {
+              "username": "StocksDeChava",
+              "followers": 35,
+              "posts": 3
+            },
+            {
+              "username": "BlndSqurrl",
+              "followers": 556,
+              "posts": 2
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/FRMI"
+        },
+        "breadth": "handful",
+        "breadth_label": "A handful of accounts"
+      }
     },
     {
       "ticker": "DELL",
@@ -42,9 +178,9 @@
       "mentions": 3,
       "mentions_24h_ago": null,
       "mention_growth": 3.0,
-      "upvotes": 6,
-      "wsb_rank": 30,
-      "rank_24h_ago": 193,
+      "upvotes": 7,
+      "wsb_rank": 34,
+      "rank_24h_ago": 188,
       "price": 316.96,
       "change_pct": 6.7,
       "volume": 9254700,
@@ -56,7 +192,7 @@
       "flags": [
         "surging"
       ],
-      "rank": 2,
+      "rank": 3,
       "is_new": false,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
@@ -65,9 +201,221 @@
       "hype": 79,
       "mention_history": [
         3,
+        3,
         3
       ],
-      "blurb": "Talk jumped 300% vs yesterday, but volume is only 0.9\u00d7 average \u2014 lots of chatter, not much trade."
+      "blurb": "Talk jumped 300% vs yesterday, but volume is only 0.9\u00d7 average \u2014 lots of chatter, not much trade.",
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "DELL",
+          "title": "Dell Technologies Inc",
+          "instrument_class": "Stock",
+          "watchers": 33470,
+          "recent": 30,
+          "bull": 14,
+          "bear": 0,
+          "unlabeled": 16,
+          "users": [
+            {
+              "username": "openclassaction2",
+              "followers": 93,
+              "posts": 7
+            },
+            {
+              "username": "Troopers",
+              "followers": 37,
+              "posts": 2
+            },
+            {
+              "username": "TalkMarkets",
+              "followers": 32118,
+              "posts": 1
+            },
+            {
+              "username": "BullseyeGains",
+              "followers": 12562,
+              "posts": 1
+            },
+            {
+              "username": "Honeystocks",
+              "followers": 5251,
+              "posts": 1
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/DELL"
+        },
+        "breadth": "broad_crowd",
+        "breadth_label": "Broad crowd"
+      }
+    },
+    {
+      "ticker": "GLD",
+      "name": "SSgA SPDR Gold Shares",
+      "mentions": 3,
+      "mentions_24h_ago": null,
+      "mention_growth": 3.0,
+      "upvotes": 8,
+      "wsb_rank": 37,
+      "rank_24h_ago": 296,
+      "price": 334.4,
+      "change_pct": 2.12,
+      "volume": 6707600,
+      "avg_volume_20d": 11210510,
+      "rel_volume": 0.6,
+      "market_cap": null,
+      "short_percent_of_float": null,
+      "score": 12.1776,
+      "flags": [
+        "surging"
+      ],
+      "rank": 4,
+      "is_new": false,
+      "stage": "early_buzz",
+      "stage_label": "Early buzz",
+      "hype_vs_reality": "talk_without_volume",
+      "hype_vs_reality_label": "Talk without volume",
+      "hype": 78,
+      "mention_history": [
+        3
+      ],
+      "blurb": "Talk jumped 300% vs yesterday, but volume is only 0.6\u00d7 average \u2014 lots of chatter, not much trade.",
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "GLD",
+          "title": "SPDR Gold Shares ETF",
+          "instrument_class": "ExchangeTradedFund",
+          "watchers": 97645,
+          "recent": 30,
+          "bull": 9,
+          "bear": 0,
+          "unlabeled": 21,
+          "users": [
+            {
+              "username": "NatoshiSakomato",
+              "followers": 116,
+              "posts": 5
+            },
+            {
+              "username": "CUPandHANDLE_CHARTS",
+              "followers": 10830,
+              "posts": 3
+            },
+            {
+              "username": "EpicComeback",
+              "followers": 336,
+              "posts": 2
+            },
+            {
+              "username": "TalkMarkets",
+              "followers": 32118,
+              "posts": 1
+            },
+            {
+              "username": "SamanthaLaDuc",
+              "followers": 14177,
+              "posts": 1
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/GLD"
+        },
+        "breadth": "broad_crowd",
+        "breadth_label": "Broad crowd"
+      }
+    },
+    {
+      "ticker": "CVNA",
+      "name": "Carvana",
+      "mentions": 3,
+      "mentions_24h_ago": null,
+      "mention_growth": 3.0,
+      "upvotes": 17,
+      "wsb_rank": 36,
+      "rank_24h_ago": 0,
+      "price": 70.08,
+      "change_pct": 3.3,
+      "volume": 4708100,
+      "avg_volume_20d": 11048925,
+      "rel_volume": 0.43,
+      "market_cap": 50647780572,
+      "short_percent_of_float": 13.68,
+      "score": 12.0091,
+      "flags": [
+        "surging"
+      ],
+      "rank": 5,
+      "is_new": false,
+      "stage": "early_buzz",
+      "stage_label": "Early buzz",
+      "hype_vs_reality": "talk_without_volume",
+      "hype_vs_reality_label": "Talk without volume",
+      "hype": 78,
+      "mention_history": [
+        3
+      ],
+      "blurb": "Talk jumped 300% vs yesterday, but volume is only 0.4\u00d7 average \u2014 lots of chatter, not much trade.",
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "CVNA",
+          "title": "Carvana Co.",
+          "instrument_class": "Stock",
+          "watchers": 41331,
+          "recent": 30,
+          "bull": 0,
+          "bear": 10,
+          "unlabeled": 20,
+          "users": [
+            {
+              "username": "Pentium",
+              "followers": 575,
+              "posts": 4
+            },
+            {
+              "username": "SIENWIN",
+              "followers": 16,
+              "posts": 4
+            },
+            {
+              "username": "SuperGreenToday",
+              "followers": 2172,
+              "posts": 2
+            },
+            {
+              "username": "Techdamentals",
+              "followers": 765,
+              "posts": 2
+            },
+            {
+              "username": "thegoverseas",
+              "followers": 2,
+              "posts": 2
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/CVNA"
+        },
+        "breadth": "broad_crowd",
+        "breadth_label": "Broad crowd"
+      }
     },
     {
       "ticker": "BYND",
@@ -76,8 +424,8 @@
       "mentions_24h_ago": 1,
       "mention_growth": 2.0,
       "upvotes": 4,
-      "wsb_rank": 31,
-      "rank_24h_ago": 218,
+      "wsb_rank": 35,
+      "rank_24h_ago": 213,
       "price": 4.62,
       "change_pct": 3.82,
       "volume": 2344100,
@@ -89,7 +437,7 @@
       "flags": [
         "surging"
       ],
-      "rank": 3,
+      "rank": 6,
       "is_new": false,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
@@ -98,42 +446,59 @@
       "hype": 72,
       "mention_history": [
         3,
-        3
-      ],
-      "blurb": "Mentions are up 200% vs yesterday, with 3 mentions in the current window."
-    },
-    {
-      "ticker": "DC",
-      "name": "Dakota Gold",
-      "mentions": 3,
-      "mentions_24h_ago": 1,
-      "mention_growth": 2.0,
-      "upvotes": 17,
-      "wsb_rank": 35,
-      "rank_24h_ago": 455,
-      "price": 4.02,
-      "change_pct": 11.36,
-      "volume": 1216600,
-      "avg_volume_20d": 1584440,
-      "rel_volume": 0.77,
-      "market_cap": 539475077,
-      "short_percent_of_float": 5.23,
-      "score": 9.4291,
-      "flags": [
-        "surging"
-      ],
-      "rank": 4,
-      "is_new": false,
-      "stage": "early_buzz",
-      "stage_label": "Early buzz",
-      "hype_vs_reality": "talk_without_volume",
-      "hype_vs_reality_label": "Talk without volume",
-      "hype": 69,
-      "mention_history": [
         3,
         3
       ],
-      "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.8\u00d7 average \u2014 lots of chatter, not much trade."
+      "blurb": "Mentions are up 200% vs yesterday, with 3 mentions in the current window.",
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "BYND",
+          "title": "Beyond Meat Inc",
+          "instrument_class": "Stock",
+          "watchers": 105376,
+          "recent": 30,
+          "bull": 7,
+          "bear": 5,
+          "unlabeled": 18,
+          "users": [
+            {
+              "username": "Todamoonsoon",
+              "followers": 10,
+              "posts": 4
+            },
+            {
+              "username": "Shortsqueezeinbound",
+              "followers": 2,
+              "posts": 4
+            },
+            {
+              "username": "Inlowwouthigh",
+              "followers": 1,
+              "posts": 3
+            },
+            {
+              "username": "openclassaction2",
+              "followers": 93,
+              "posts": 2
+            },
+            {
+              "username": "thombo1893",
+              "followers": 78,
+              "posts": 2
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/BYND"
+        },
+        "breadth": "broad_crowd",
+        "breadth_label": "Broad crowd"
+      }
     },
     {
       "ticker": "META",
@@ -141,9 +506,9 @@
       "mentions": 3,
       "mentions_24h_ago": 1,
       "mention_growth": 2.0,
-      "upvotes": 9,
-      "wsb_rank": 34,
-      "rank_24h_ago": 70,
+      "upvotes": 10,
+      "wsb_rank": 38,
+      "rank_24h_ago": 441,
       "price": 628.96,
       "change_pct": 3.13,
       "volume": 11143500,
@@ -155,7 +520,7 @@
       "flags": [
         "surging"
       ],
-      "rank": 5,
+      "rank": 7,
       "is_new": false,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
@@ -164,9 +529,59 @@
       "hype": 69,
       "mention_history": [
         3,
+        3,
         3
       ],
-      "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.6\u00d7 average \u2014 lots of chatter, not much trade."
+      "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.6\u00d7 average \u2014 lots of chatter, not much trade.",
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "META",
+          "title": "Meta Platforms Inc",
+          "instrument_class": "Stock",
+          "watchers": 620514,
+          "recent": 30,
+          "bull": 4,
+          "bear": 4,
+          "unlabeled": 22,
+          "users": [
+            {
+              "username": "openclassaction2",
+              "followers": 93,
+              "posts": 13
+            },
+            {
+              "username": "TheComedian1111",
+              "followers": 12,
+              "posts": 3
+            },
+            {
+              "username": "MountCapital",
+              "followers": 151,
+              "posts": 2
+            },
+            {
+              "username": "ElliottwaveForecast",
+              "followers": 48955,
+              "posts": 1
+            },
+            {
+              "username": "TalkMarkets",
+              "followers": 32118,
+              "posts": 1
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/META"
+        },
+        "breadth": "handful",
+        "breadth_label": "A handful of accounts"
+      }
     },
     {
       "ticker": "CBOE",
@@ -174,9 +589,9 @@
       "mentions": 3,
       "mentions_24h_ago": 1,
       "mention_growth": 2.0,
-      "upvotes": 197,
-      "wsb_rank": 28,
-      "rank_24h_ago": 57,
+      "upvotes": 222,
+      "wsb_rank": 32,
+      "rank_24h_ago": 97,
       "price": 351.12,
       "change_pct": -0.19,
       "volume": 570300,
@@ -188,7 +603,7 @@
       "flags": [
         "surging"
       ],
-      "rank": 6,
+      "rank": 8,
       "is_new": false,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
@@ -197,42 +612,220 @@
       "hype": 68,
       "mention_history": [
         3,
+        3,
         3
       ],
-      "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.5\u00d7 average \u2014 lots of chatter, not much trade."
+      "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.5\u00d7 average \u2014 lots of chatter, not much trade.",
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "CBOE",
+          "title": "Cboe Global Markets Inc",
+          "instrument_class": "Stock",
+          "watchers": 2657,
+          "recent": 30,
+          "bull": 5,
+          "bear": 1,
+          "unlabeled": 24,
+          "users": [
+            {
+              "username": "thesupine",
+              "followers": 36,
+              "posts": 7
+            },
+            {
+              "username": "howardlindzon",
+              "followers": 401312,
+              "posts": 5
+            },
+            {
+              "username": "alexsimonelis",
+              "followers": 187,
+              "posts": 3
+            },
+            {
+              "username": "ElliottwaveForecast",
+              "followers": 48955,
+              "posts": 2
+            },
+            {
+              "username": "AdamBrennan2",
+              "followers": 50,
+              "posts": 2
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/CBOE"
+        },
+        "breadth": "handful",
+        "breadth_label": "A handful of accounts"
+      }
     },
     {
-      "ticker": "GME",
-      "name": "GameStop",
-      "mentions": 5,
-      "mentions_24h_ago": 2,
-      "mention_growth": 1.5,
-      "upvotes": 263,
-      "wsb_rank": 21,
-      "rank_24h_ago": 49,
-      "price": 26.34,
-      "change_pct": -2.34,
-      "volume": 3052500,
-      "avg_volume_20d": 6982340,
-      "rel_volume": 0.44,
-      "market_cap": 13288556153,
-      "short_percent_of_float": 8.83,
-      "score": 8.4805,
+      "ticker": "MRNA",
+      "name": "Moderna",
+      "mentions": 3,
+      "mentions_24h_ago": 1,
+      "mention_growth": 2.0,
+      "upvotes": 22,
+      "wsb_rank": 33,
+      "rank_24h_ago": 166,
+      "price": 228.64,
+      "change_pct": 3.53,
+      "volume": 4058100,
+      "avg_volume_20d": 9588710,
+      "rel_volume": 0.42,
+      "market_cap": 92512539477,
+      "short_percent_of_float": 9.89,
+      "score": 9.0986,
       "flags": [
         "surging"
       ],
-      "rank": 7,
+      "rank": 9,
       "is_new": false,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
       "hype_vs_reality": "talk_without_volume",
       "hype_vs_reality_label": "Talk without volume",
-      "hype": 65,
+      "hype": 68,
       "mention_history": [
-        5,
-        5
+        1,
+        3
       ],
-      "blurb": "Talk jumped 150% vs yesterday, but volume is only 0.4\u00d7 average \u2014 lots of chatter, not much trade."
+      "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.4\u00d7 average \u2014 lots of chatter, not much trade.",
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "MRNA",
+          "title": "Moderna Inc",
+          "instrument_class": "Stock",
+          "watchers": 117778,
+          "recent": 30,
+          "bull": 8,
+          "bear": 0,
+          "unlabeled": 22,
+          "users": [
+            {
+              "username": "TrustButVerifii",
+              "followers": 28,
+              "posts": 5
+            },
+            {
+              "username": "BiotechSwings",
+              "followers": 545,
+              "posts": 4
+            },
+            {
+              "username": "55X_ROI_Q1_2026",
+              "followers": 507,
+              "posts": 4
+            },
+            {
+              "username": "CN545",
+              "followers": 73,
+              "posts": 3
+            },
+            {
+              "username": "Tradingistheway",
+              "followers": 949,
+              "posts": 2
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/MRNA"
+        },
+        "breadth": "handful",
+        "breadth_label": "A handful of accounts"
+      }
+    },
+    {
+      "ticker": "BULL",
+      "name": "Webull",
+      "mentions": 2,
+      "mentions_24h_ago": null,
+      "mention_growth": 2.0,
+      "upvotes": -4,
+      "wsb_rank": 56,
+      "rank_24h_ago": 496,
+      "price": 4.13,
+      "change_pct": 1.72,
+      "volume": 5657000,
+      "avg_volume_20d": 11760050,
+      "rel_volume": 0.48,
+      "market_cap": 2232973389,
+      "short_percent_of_float": 7.35,
+      "score": 8.5853,
+      "flags": [],
+      "rank": 10,
+      "is_new": false,
+      "stage": "early_buzz",
+      "stage_label": "Early buzz",
+      "hype_vs_reality": "talk_without_volume",
+      "hype_vs_reality_label": "Talk without volume",
+      "hype": 66,
+      "mention_history": [
+        2
+      ],
+      "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.5\u00d7 average \u2014 lots of chatter, not much trade.",
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "BULL",
+          "title": "Webull Corp",
+          "instrument_class": "Stock",
+          "watchers": 25082,
+          "recent": 30,
+          "bull": 16,
+          "bear": 2,
+          "unlabeled": 12,
+          "users": [
+            {
+              "username": "MadMaverick",
+              "followers": 10455,
+              "posts": 3
+            },
+            {
+              "username": "litethefuse",
+              "followers": 70,
+              "posts": 2
+            },
+            {
+              "username": "Gekkogordy",
+              "followers": 38,
+              "posts": 2
+            },
+            {
+              "username": "TheLionofwallstreet",
+              "followers": 913,
+              "posts": 1
+            },
+            {
+              "username": "iseeshit",
+              "followers": 394,
+              "posts": 1
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/BULL"
+        },
+        "breadth": "broad_crowd",
+        "breadth_label": "Broad crowd"
+      }
     },
     {
       "ticker": "CROX",
@@ -241,8 +834,8 @@
       "mentions_24h_ago": null,
       "mention_growth": 2.0,
       "upvotes": 12,
-      "wsb_rank": 42,
-      "rank_24h_ago": 0,
+      "wsb_rank": 45,
+      "rank_24h_ago": 211,
       "price": 162.02,
       "change_pct": 1.31,
       "volume": 436700,
@@ -252,7 +845,7 @@
       "short_percent_of_float": 10.46,
       "score": 8.4023,
       "flags": [],
-      "rank": 8,
+      "rank": 11,
       "is_new": false,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
@@ -261,50 +854,67 @@
       "hype": 65,
       "mention_history": [
         2,
+        2,
         2
       ],
-      "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.3\u00d7 average \u2014 lots of chatter, not much trade."
-    },
-    {
-      "ticker": "NBIS",
-      "name": "Nebius Group",
-      "mentions": 14,
-      "mentions_24h_ago": 8,
-      "mention_growth": 0.75,
-      "upvotes": 31,
-      "wsb_rank": 4,
-      "rank_24h_ago": 14,
-      "price": 89.46,
-      "change_pct": 5.26,
-      "volume": 20241600,
-      "avg_volume_20d": 33474325,
-      "rel_volume": 0.6,
-      "market_cap": 26203048883,
-      "short_percent_of_float": 21.27,
-      "score": 8.2961,
-      "flags": [
-        "surging"
-      ],
-      "rank": 9,
-      "is_new": false,
-      "stage": "heating_up",
-      "stage_label": "Heating up",
-      "hype_vs_reality": "talk_without_volume",
-      "hype_vs_reality_label": "Talk without volume",
-      "hype": 65,
-      "mention_history": [
-        14,
-        14
-      ],
-      "blurb": "Talk jumped 75% vs yesterday, but volume is only 0.6\u00d7 average \u2014 lots of chatter, not much trade."
+      "blurb": "Talk jumped 200% vs yesterday, but volume is only 0.3\u00d7 average \u2014 lots of chatter, not much trade.",
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "CROX",
+          "title": "Crocs Inc",
+          "instrument_class": "Stock",
+          "watchers": 9545,
+          "recent": 30,
+          "bull": 1,
+          "bear": 2,
+          "unlabeled": 27,
+          "users": [
+            {
+              "username": "openclassaction2",
+              "followers": 93,
+              "posts": 9
+            },
+            {
+              "username": "Nick_Drendel",
+              "followers": 4103,
+              "posts": 3
+            },
+            {
+              "username": "AdamBrennan2",
+              "followers": 50,
+              "posts": 3
+            },
+            {
+              "username": "ksobes",
+              "followers": 72,
+              "posts": 2
+            },
+            {
+              "username": "shoc24",
+              "followers": 70,
+              "posts": 2
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/CROX"
+        },
+        "breadth": "handful",
+        "breadth_label": "A handful of accounts"
+      }
     },
     {
       "ticker": "NVDA",
       "name": "NVIDIA",
-      "mentions": 42,
-      "mentions_24h_ago": 63,
-      "mention_growth": -0.3333,
-      "upvotes": 314,
+      "mentions": 47,
+      "mentions_24h_ago": 60,
+      "mention_growth": -0.2167,
+      "upvotes": 354,
       "wsb_rank": 2,
       "rank_24h_ago": 1,
       "price": 150.49,
@@ -314,53 +924,104 @@
       "rel_volume": 0.53,
       "market_cap": 3633882162643,
       "short_percent_of_float": 1.32,
-      "score": 8.027,
+      "score": 8.2936,
       "flags": [],
-      "rank": 10,
+      "rank": 12,
       "is_new": false,
-      "stage": "cooling_off",
-      "stage_label": "Cooling off",
-      "hype_vs_reality": "hype_fading",
-      "hype_vs_reality_label": "Hype fading",
-      "hype": 63,
+      "stage": "peak_frenzy",
+      "stage_label": "Peak frenzy",
+      "hype_vs_reality": "steady",
+      "hype_vs_reality_label": "Steady tape",
+      "hype": 65,
       "mention_history": [
         42,
-        42
+        42,
+        47
       ],
-      "blurb": "Mentions are down 33% from yesterday. The crowd is backing off."
+      "blurb": "47 mentions, roughly in line with yesterday's buzz.",
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "NVDA",
+          "title": "NVIDIA Corp",
+          "instrument_class": "Stock",
+          "watchers": 697175,
+          "recent": 30,
+          "bull": 12,
+          "bear": 7,
+          "unlabeled": 11,
+          "users": [
+            {
+              "username": "Iorgi",
+              "followers": 81,
+              "posts": 2
+            },
+            {
+              "username": "TheComedian1111",
+              "followers": 12,
+              "posts": 2
+            },
+            {
+              "username": "Steve_TheBull_Rogers",
+              "followers": 20140,
+              "posts": 1
+            },
+            {
+              "username": "PivotPoint_101Official",
+              "followers": 5396,
+              "posts": 1
+            },
+            {
+              "username": "Losing2Winning",
+              "followers": 1485,
+              "posts": 1
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/NVDA"
+        },
+        "breadth": "broad_crowd",
+        "breadth_label": "Broad crowd"
+      }
     },
     {
-      "ticker": "IQ",
-      "name": "iQIYI",
-      "mentions": 9,
-      "mentions_24h_ago": 5,
-      "mention_growth": 0.8,
-      "upvotes": 191,
-      "wsb_rank": 11,
-      "rank_24h_ago": 21,
-      "price": 0.497,
-      "change_pct": -1.58,
-      "volume": 2926100,
-      "avg_volume_20d": 10564950,
-      "rel_volume": 0.28,
-      "market_cap": 479617301,
-      "short_percent_of_float": 13.21,
-      "score": 7.2955,
+      "ticker": "TSLA",
+      "name": "Tesla",
+      "mentions": 6,
+      "mentions_24h_ago": 3,
+      "mention_growth": 1.0,
+      "upvotes": 20,
+      "wsb_rank": 16,
+      "rank_24h_ago": 27,
+      "price": 400.0,
+      "change_pct": 5.22,
+      "volume": 26634600,
+      "avg_volume_20d": 35570150,
+      "rel_volume": 0.75,
+      "market_cap": 1581103178400,
+      "short_percent_of_float": 1.96,
+      "score": 7.6312,
       "flags": [
         "surging"
       ],
-      "rank": 11,
+      "rank": 13,
       "is_new": false,
-      "stage": "heating_up",
-      "stage_label": "Heating up",
+      "stage": "early_buzz",
+      "stage_label": "Early buzz",
       "hype_vs_reality": "talk_without_volume",
       "hype_vs_reality_label": "Talk without volume",
-      "hype": 60,
+      "hype": 61,
       "mention_history": [
-        9,
-        9
+        6,
+        6,
+        6
       ],
-      "blurb": "Talk jumped 80% vs yesterday, but volume is only 0.3\u00d7 average \u2014 lots of chatter, not much trade."
+      "blurb": "Talk jumped 100% vs yesterday, but volume is only 0.8\u00d7 average \u2014 lots of chatter, not much trade."
     },
     {
       "ticker": "AGI",
@@ -368,9 +1029,9 @@
       "mentions": 7,
       "mentions_24h_ago": 4,
       "mention_growth": 0.75,
-      "upvotes": 32,
+      "upvotes": 37,
       "wsb_rank": 14,
-      "rank_24h_ago": 28,
+      "rank_24h_ago": 37,
       "price": 27.86,
       "change_pct": 6.01,
       "volume": 3569800,
@@ -382,7 +1043,7 @@
       "flags": [
         "surging"
       ],
-      "rank": 12,
+      "rank": 14,
       "is_new": false,
       "stage": "heating_up",
       "stage_label": "Heating up",
@@ -391,19 +1052,54 @@
       "hype": 59,
       "mention_history": [
         7,
+        7,
         7
       ],
       "blurb": "Talk jumped 75% vs yesterday, but volume is only 0.7\u00d7 average \u2014 lots of chatter, not much trade."
     },
     {
+      "ticker": "IQ",
+      "name": "iQIYI",
+      "mentions": 10,
+      "mentions_24h_ago": 6,
+      "mention_growth": 0.6667,
+      "upvotes": 209,
+      "wsb_rank": 8,
+      "rank_24h_ago": 29,
+      "price": 0.497,
+      "change_pct": -1.58,
+      "volume": 2926100,
+      "avg_volume_20d": 10564950,
+      "rel_volume": 0.28,
+      "market_cap": 479617301,
+      "short_percent_of_float": 13.21,
+      "score": 7.0995,
+      "flags": [
+        "surging"
+      ],
+      "rank": 15,
+      "is_new": false,
+      "stage": "heating_up",
+      "stage_label": "Heating up",
+      "hype_vs_reality": "talk_without_volume",
+      "hype_vs_reality_label": "Talk without volume",
+      "hype": 59,
+      "mention_history": [
+        9,
+        9,
+        10
+      ],
+      "blurb": "Talk jumped 67% vs yesterday, but volume is only 0.3\u00d7 average \u2014 lots of chatter, not much trade."
+    },
+    {
       "ticker": "MU",
       "name": "Micron Technology",
       "mentions": 15,
-      "mentions_24h_ago": 16,
-      "mention_growth": -0.0625,
-      "upvotes": 43,
-      "wsb_rank": 3,
-      "rank_24h_ago": 10,
+      "mentions_24h_ago": 17,
+      "mention_growth": -0.1176,
+      "upvotes": 58,
+      "wsb_rank": 4,
+      "rank_24h_ago": 7,
       "price": 646.95,
       "change_pct": 7.6,
       "volume": 26904900,
@@ -411,9 +1107,9 @@
       "rel_volume": 0.73,
       "market_cap": 734245767649,
       "short_percent_of_float": 2.12,
-      "score": 6.3424,
+      "score": 6.3203,
       "flags": [],
-      "rank": 13,
+      "rank": 16,
       "is_new": false,
       "stage": "peak_frenzy",
       "stage_label": "Peak frenzy",
@@ -422,6 +1118,7 @@
       "hype": 55,
       "mention_history": [
         15,
+        15,
         15
       ],
       "blurb": "15 mentions, and the latest session is up 7.6%."
@@ -429,12 +1126,12 @@
     {
       "ticker": "MAGA",
       "name": "ETF Series Solutions Trust - Point Bridge GOP Stock Tracker ETF",
-      "mentions": 11,
-      "mentions_24h_ago": 8,
-      "mention_growth": 0.375,
-      "upvotes": 9,
-      "wsb_rank": 9,
-      "rank_24h_ago": 31,
+      "mentions": 10,
+      "mentions_24h_ago": 7,
+      "mention_growth": 0.4286,
+      "upvotes": 13,
+      "wsb_rank": 10,
+      "rank_24h_ago": 18,
       "price": 56.811,
       "change_pct": 0.85,
       "volume": 100,
@@ -442,9 +1139,9 @@
       "rel_volume": 0.09,
       "market_cap": null,
       "short_percent_of_float": null,
-      "score": 6.1866,
+      "score": 6.168,
       "flags": [],
-      "rank": 14,
+      "rank": 17,
       "is_new": false,
       "stage": "heating_up",
       "stage_label": "Heating up",
@@ -453,9 +1150,10 @@
       "hype": 54,
       "mention_history": [
         11,
-        11
+        11,
+        10
       ],
-      "blurb": "11 mentions, roughly in line with yesterday's buzz."
+      "blurb": "10 mentions, roughly in line with yesterday's buzz."
     },
     {
       "ticker": "CD",
@@ -465,7 +1163,7 @@
       "mention_growth": 1.0,
       "upvotes": 5,
       "wsb_rank": 53,
-      "rank_24h_ago": 427,
+      "rank_24h_ago": 425,
       "price": 6.14,
       "change_pct": 8.29,
       "volume": 252500,
@@ -475,7 +1173,7 @@
       "short_percent_of_float": 5.28,
       "score": 5.8393,
       "flags": [],
-      "rank": 15,
+      "rank": 18,
       "is_new": false,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
@@ -484,267 +1182,20 @@
       "hype": 52,
       "mention_history": [
         2,
+        2,
         2
       ],
       "blurb": "Talk jumped 100% vs yesterday, but volume is only 0.6\u00d7 average \u2014 lots of chatter, not much trade."
     },
     {
-      "ticker": "EVER",
-      "name": "EverQuote",
-      "mentions": 2,
-      "mentions_24h_ago": 1,
-      "mention_growth": 1.0,
-      "upvotes": 3,
-      "wsb_rank": 49,
-      "rank_24h_ago": 365,
-      "price": 27.69,
-      "change_pct": 1.39,
-      "volume": 249500,
-      "avg_volume_20d": 790895,
-      "rel_volume": 0.32,
-      "market_cap": 982223326,
-      "short_percent_of_float": 25.18,
-      "score": 5.5137,
-      "flags": [],
-      "rank": 16,
-      "is_new": false,
-      "stage": "early_buzz",
-      "stage_label": "Early buzz",
-      "hype_vs_reality": "talk_without_volume",
-      "hype_vs_reality_label": "Talk without volume",
-      "hype": 50,
-      "mention_history": [
-        2,
-        2
-      ],
-      "blurb": "Talk jumped 100% vs yesterday, but volume is only 0.3\u00d7 average \u2014 lots of chatter, not much trade."
-    },
-    {
-      "ticker": "ECC",
-      "name": "Eagle Point Credit Company",
-      "mentions": 2,
-      "mentions_24h_ago": 1,
-      "mention_growth": 1.0,
-      "upvotes": 8,
-      "wsb_rank": 48,
-      "rank_24h_ago": 361,
-      "price": 2.54,
-      "change_pct": 0.79,
-      "volume": 574100,
-      "avg_volume_20d": 1869070,
-      "rel_volume": 0.31,
-      "market_cap": 338797894,
-      "short_percent_of_float": 0.0,
-      "score": 5.5023,
-      "flags": [],
-      "rank": 17,
-      "is_new": false,
-      "stage": "early_buzz",
-      "stage_label": "Early buzz",
-      "hype_vs_reality": "talk_without_volume",
-      "hype_vs_reality_label": "Talk without volume",
-      "hype": 50,
-      "mention_history": [
-        2,
-        2
-      ],
-      "blurb": "Talk jumped 100% vs yesterday, but volume is only 0.3\u00d7 average \u2014 lots of chatter, not much trade."
-    },
-    {
-      "ticker": "TSLA",
-      "name": "Tesla",
-      "mentions": 6,
-      "mentions_24h_ago": 5,
-      "mention_growth": 0.2,
-      "upvotes": 18,
-      "wsb_rank": 16,
-      "rank_24h_ago": 8,
-      "price": 400.0,
-      "change_pct": 5.22,
-      "volume": 26634600,
-      "avg_volume_20d": 35570150,
-      "rel_volume": 0.75,
-      "market_cap": 1581103178400,
-      "short_percent_of_float": 1.96,
-      "score": 5.3112,
-      "flags": [],
-      "rank": 18,
-      "is_new": false,
-      "stage": "heating_up",
-      "stage_label": "Heating up",
-      "hype_vs_reality": "steady",
-      "hype_vs_reality_label": "Steady tape",
-      "hype": 49,
-      "mention_history": [
-        6,
-        6
-      ],
-      "blurb": "6 mentions, and the latest session is up 5.2%."
-    },
-    {
-      "ticker": "MSTR",
-      "name": "MicroStrategy",
-      "mentions": 8,
-      "mentions_24h_ago": 10,
-      "mention_growth": -0.2,
-      "upvotes": 15,
-      "wsb_rank": 12,
-      "rank_24h_ago": 13,
-      "price": 81.62,
-      "change_pct": 2.08,
-      "volume": 16508800,
-      "avg_volume_20d": 21275550,
-      "rel_volume": 0.78,
-      "market_cap": 34725951281,
-      "short_percent_of_float": 6.8,
-      "score": 5.1794,
-      "flags": [],
-      "rank": 19,
-      "is_new": false,
-      "stage": "cooling_off",
-      "stage_label": "Cooling off",
-      "hype_vs_reality": "steady",
-      "hype_vs_reality_label": "Steady tape",
-      "hype": 48,
-      "mention_history": [
-        8,
-        8
-      ],
-      "blurb": "8 mentions, roughly in line with yesterday's buzz."
-    },
-    {
-      "ticker": "AAPL",
-      "name": "Apple",
-      "mentions": 6,
-      "mentions_24h_ago": 10,
-      "mention_growth": -0.4,
-      "upvotes": 12,
-      "wsb_rank": 15,
-      "rank_24h_ago": 18,
-      "price": 358.54,
-      "change_pct": 0.83,
-      "volume": 22683900,
-      "avg_volume_20d": 51544020,
-      "rel_volume": 0.44,
-      "market_cap": 5210368658456,
-      "short_percent_of_float": 0.99,
-      "score": 4.2788,
-      "flags": [],
-      "rank": 20,
-      "is_new": false,
-      "stage": "cooling_off",
-      "stage_label": "Cooling off",
-      "hype_vs_reality": "hype_fading",
-      "hype_vs_reality_label": "Hype fading",
-      "hype": 41,
-      "mention_history": [
-        6,
-        6
-      ],
-      "blurb": "Mentions are down 40% from yesterday. The crowd is backing off."
-    },
-    {
-      "ticker": "AMD",
-      "name": "AMD",
-      "mentions": 6,
-      "mentions_24h_ago": 27,
-      "mention_growth": -0.7778,
-      "upvotes": 18,
-      "wsb_rank": 17,
-      "rank_24h_ago": 4,
-      "price": 424.54,
-      "change_pct": 4.56,
-      "volume": 22329200,
-      "avg_volume_20d": 47114220,
-      "rel_volume": 0.47,
-      "market_cap": 702641552503,
-      "short_percent_of_float": 2.97,
-      "score": 4.1586,
-      "flags": [],
-      "rank": 21,
-      "is_new": false,
-      "stage": "cooling_off",
-      "stage_label": "Cooling off",
-      "hype_vs_reality": "hype_fading",
-      "hype_vs_reality_label": "Hype fading",
-      "hype": 41,
-      "mention_history": [
-        6,
-        6
-      ],
-      "blurb": "Mentions are down 78% from yesterday. The crowd is backing off."
-    },
-    {
-      "ticker": "ASML",
-      "name": "ASML",
-      "mentions": 5,
-      "mentions_24h_ago": 13,
-      "mention_growth": -0.6154,
-      "upvotes": 22,
-      "wsb_rank": 19,
-      "rank_24h_ago": 16,
-      "price": 1325.8199,
-      "change_pct": 1.75,
-      "volume": 1025300,
-      "avg_volume_20d": 1945560,
-      "rel_volume": 0.53,
-      "market_cap": 510994529997,
-      "short_percent_of_float": 0.4,
-      "score": 3.9753,
-      "flags": [],
-      "rank": 22,
-      "is_new": false,
-      "stage": "cooling_off",
-      "stage_label": "Cooling off",
-      "hype_vs_reality": "hype_fading",
-      "hype_vs_reality_label": "Hype fading",
-      "hype": 39,
-      "mention_history": [
-        5,
-        5
-      ],
-      "blurb": "Mentions are down 62% from yesterday. The crowd is backing off."
-    },
-    {
-      "ticker": "NP",
-      "name": "Neenah",
-      "mentions": 6,
-      "mentions_24h_ago": 28,
-      "mention_growth": -0.7857,
-      "upvotes": 38,
-      "wsb_rank": 18,
-      "rank_24h_ago": 7,
-      "price": 28.51,
-      "change_pct": 0.74,
-      "volume": 142700,
-      "avg_volume_20d": 577680,
-      "rel_volume": 0.25,
-      "market_cap": 3939277992,
-      "short_percent_of_float": 7.1,
-      "score": 3.9123,
-      "flags": [],
-      "rank": 23,
-      "is_new": false,
-      "stage": "cooling_off",
-      "stage_label": "Cooling off",
-      "hype_vs_reality": "hype_fading",
-      "hype_vs_reality_label": "Hype fading",
-      "hype": 39,
-      "mention_history": [
-        6,
-        6
-      ],
-      "blurb": "Mentions are down 79% from yesterday. The crowd is backing off."
-    },
-    {
       "ticker": "GOOG",
       "name": "Alphabet (Google)",
-      "mentions": 4,
-      "mentions_24h_ago": 5,
-      "mention_growth": -0.2,
-      "upvotes": 165,
-      "wsb_rank": 23,
-      "rank_24h_ago": 19,
+      "mentions": 5,
+      "mentions_24h_ago": 4,
+      "mention_growth": 0.25,
+      "upvotes": 170,
+      "wsb_rank": 19,
+      "rank_24h_ago": 26,
       "price": 272.44,
       "change_pct": 0.54,
       "volume": 14018400,
@@ -752,38 +1203,198 @@
       "rel_volume": 0.47,
       "market_cap": 3349377390014,
       "short_percent_of_float": null,
-      "score": 3.7168,
+      "score": 4.8864,
       "flags": [],
-      "rank": 24,
+      "rank": 19,
+      "is_new": false,
+      "stage": "heating_up",
+      "stage_label": "Heating up",
+      "hype_vs_reality": "steady",
+      "hype_vs_reality_label": "Steady tape",
+      "hype": 46,
+      "mention_history": [
+        4,
+        4,
+        5
+      ],
+      "blurb": "5 mentions, roughly in line with yesterday's buzz."
+    },
+    {
+      "ticker": "NBIS",
+      "name": "Nebius Group",
+      "mentions": 7,
+      "mentions_24h_ago": 14,
+      "mention_growth": -0.5,
+      "upvotes": 14,
+      "wsb_rank": 15,
+      "rank_24h_ago": 19,
+      "price": 89.46,
+      "change_pct": 5.26,
+      "volume": 20241600,
+      "avg_volume_20d": 33474325,
+      "rel_volume": 0.6,
+      "market_cap": 26203048883,
+      "short_percent_of_float": 21.27,
+      "score": 4.6639,
+      "flags": [],
+      "rank": 20,
+      "is_new": false,
+      "stage": "cooling_off",
+      "stage_label": "Cooling off",
+      "hype_vs_reality": "hype_fading",
+      "hype_vs_reality_label": "Hype fading",
+      "hype": 44,
+      "mention_history": [
+        14,
+        14,
+        7
+      ],
+      "blurb": "Mentions are down 50% from yesterday. The crowd is backing off."
+    },
+    {
+      "ticker": "AAPL",
+      "name": "Apple",
+      "mentions": 7,
+      "mentions_24h_ago": 9,
+      "mention_growth": -0.2222,
+      "upvotes": 12,
+      "wsb_rank": 12,
+      "rank_24h_ago": 13,
+      "price": 358.54,
+      "change_pct": 0.83,
+      "volume": 22683900,
+      "avg_volume_20d": 51544020,
+      "rel_volume": 0.44,
+      "market_cap": 5210368658456,
+      "short_percent_of_float": 0.99,
+      "score": 4.617,
+      "flags": [],
+      "rank": 21,
       "is_new": false,
       "stage": "cooling_off",
       "stage_label": "Cooling off",
       "hype_vs_reality": "steady",
       "hype_vs_reality_label": "Steady tape",
-      "hype": 37,
+      "hype": 44,
+      "mention_history": [
+        6,
+        6,
+        7
+      ],
+      "blurb": "7 mentions, roughly in line with yesterday's buzz."
+    },
+    {
+      "ticker": "MSTR",
+      "name": "MicroStrategy",
+      "mentions": 5,
+      "mentions_24h_ago": 11,
+      "mention_growth": -0.5455,
+      "upvotes": 3,
+      "wsb_rank": 22,
+      "rank_24h_ago": 14,
+      "price": 81.62,
+      "change_pct": 2.08,
+      "volume": 16508800,
+      "avg_volume_20d": 21275550,
+      "rel_volume": 0.78,
+      "market_cap": 34725951281,
+      "short_percent_of_float": 6.8,
+      "score": 4.2302,
+      "flags": [],
+      "rank": 22,
+      "is_new": false,
+      "stage": "cooling_off",
+      "stage_label": "Cooling off",
+      "hype_vs_reality": "hype_fading",
+      "hype_vs_reality_label": "Hype fading",
+      "hype": 41,
+      "mention_history": [
+        8,
+        8,
+        5
+      ],
+      "blurb": "Mentions are down 55% from yesterday. The crowd is backing off."
+    },
+    {
+      "ticker": "ASTS",
+      "name": "AST SpaceMobile",
+      "mentions": 4,
+      "mentions_24h_ago": 4,
+      "mention_growth": 0.0,
+      "upvotes": 14,
+      "wsb_rank": 28,
+      "rank_24h_ago": 32,
+      "price": 26.85,
+      "change_pct": 3.19,
+      "volume": 12346700,
+      "avg_volume_20d": 19998615,
+      "rel_volume": 0.62,
+      "market_cap": 8359742195,
+      "short_percent_of_float": 23.83,
+      "score": 3.9425,
+      "flags": [],
+      "rank": 23,
+      "is_new": false,
+      "stage": "early_buzz",
+      "stage_label": "Early buzz",
+      "hype_vs_reality": "steady",
+      "hype_vs_reality_label": "Steady tape",
+      "hype": 39,
       "mention_history": [
         4,
         4
       ],
-      "blurb": "4 mentions, roughly in line with yesterday's buzz."
+      "blurb": "4 mentions, and the latest session is up 3.2%."
     },
     {
-      "ticker": "SNDK",
-      "name": "Sandisk",
-      "mentions": 3,
-      "mentions_24h_ago": 13,
-      "mention_growth": -0.7692,
-      "upvotes": 9,
-      "wsb_rank": 36,
-      "rank_24h_ago": 12,
-      "price": 94.395,
-      "change_pct": -2.71,
-      "volume": 97928204,
-      "avg_volume_20d": 113079500,
-      "rel_volume": 0.87,
-      "market_cap": 97166561571,
-      "short_percent_of_float": 3.75,
-      "score": 3.4038,
+      "ticker": "NP",
+      "name": "Neenah",
+      "mentions": 6,
+      "mentions_24h_ago": 29,
+      "mention_growth": -0.7931,
+      "upvotes": 40,
+      "wsb_rank": 18,
+      "rank_24h_ago": 4,
+      "price": 28.51,
+      "change_pct": 0.74,
+      "volume": 142700,
+      "avg_volume_20d": 577680,
+      "rel_volume": 0.25,
+      "market_cap": 3939277992,
+      "short_percent_of_float": 7.1,
+      "score": 3.9093,
+      "flags": [],
+      "rank": 24,
+      "is_new": false,
+      "stage": "cooling_off",
+      "stage_label": "Cooling off",
+      "hype_vs_reality": "hype_fading",
+      "hype_vs_reality_label": "Hype fading",
+      "hype": 39,
+      "mention_history": [
+        6,
+        6,
+        6
+      ],
+      "blurb": "Mentions are down 79% from yesterday. The crowd is backing off."
+    },
+    {
+      "ticker": "AMD",
+      "name": "AMD",
+      "mentions": 5,
+      "mentions_24h_ago": 27,
+      "mention_growth": -0.8148,
+      "upvotes": 20,
+      "wsb_rank": 20,
+      "rank_24h_ago": 3,
+      "price": 424.54,
+      "change_pct": 4.56,
+      "volume": 22329200,
+      "avg_volume_20d": 47114220,
+      "rel_volume": 0.47,
+      "market_cap": 702641552503,
+      "short_percent_of_float": 2.97,
+      "score": 3.8355,
       "flags": [],
       "rank": 25,
       "is_new": false,
@@ -791,12 +1402,13 @@
       "stage_label": "Cooling off",
       "hype_vs_reality": "hype_fading",
       "hype_vs_reality_label": "Hype fading",
-      "hype": 35,
+      "hype": 38,
       "mention_history": [
-        3,
-        3
+        6,
+        6,
+        5
       ],
-      "blurb": "Mentions are down 77% from yesterday. The crowd is backing off."
+      "blurb": "Mentions are down 81% from yesterday. The crowd is backing off."
     }
   ]
 }

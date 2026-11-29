@@ -20,6 +20,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from talk_sources import attach_talk
+
 APEWISDOM_WSB = "https://apewisdom.io/api/v1.0/filter/wallstreetbets"
 APEWISDOM_ALL = "https://apewisdom.io/api/v1.0/filter/all-stocks"
 USER_AGENT = "TSC-Tools-Meme-Screener/1.0 (https://winningedge24.github.io/tsc-tools/meme-screener/)"
@@ -557,10 +559,12 @@ def build_payload(
     else:
         when = when.astimezone(PT)
     annotate_rows(ranked, history or [], when)
+    talk_status = attach_talk(ranked, kind="stock")
     return {
         "updated_at": when.isoformat(timespec="seconds"),
         "source": source,
         "timezone": "America/Los_Angeles",
+        "talk_status": talk_status,
         "tickers": ranked,
     }
 

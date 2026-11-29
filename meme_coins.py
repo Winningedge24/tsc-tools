@@ -23,6 +23,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from talk_sources import attach_talk
+
 PT = ZoneInfo("America/Los_Angeles")
 USER_AGENT = "TSC-Tools-Meme-Pit/1.0 (https://winningedge24.github.io/tsc-tools/meme-coins/)"
 CG_MARKETS = "https://api.coingecko.com/api/v3/coins/markets"
@@ -790,10 +792,12 @@ def build_payload(
     else:
         when = when.astimezone(PT)
     ranked = annotate_rows(rows, history or [], when)[:OUTPUT_LIMIT]
+    talk_status = attach_talk(ranked, kind="crypto")
     return {
         "updated_at": when.isoformat(timespec="seconds"),
         "source": source,
         "timezone": "America/Los_Angeles",
+        "talk_status": talk_status,
         "tickers": ranked,
     }
 

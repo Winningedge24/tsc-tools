@@ -34,7 +34,7 @@ jobs:
         run: pip install -r requirements-screener.txt
 
       - name: Run tests
-        run: python -m unittest test_meme_screener.py
+        run: python -m unittest test_meme_screener.py test_talk_sources.py
 
       - name: Refresh screener data
         run: python meme_screener.py --output meme-screener/data.json

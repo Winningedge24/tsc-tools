@@ -34,7 +34,7 @@ jobs:
         run: pip install -r requirements-coins.txt
 
       - name: Run tests
-        run: python -m unittest test_meme_coins.py
+        run: python -m unittest test_meme_coins.py test_talk_sources.py
 
       - name: Refresh pit data
         run: python meme_coins.py --output meme-coins/data.json --history meme-coins/history.json

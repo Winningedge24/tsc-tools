@@ -1,7 +1,11 @@
 {
-  "updated_at": "2026-11-29T13:55:17-08:00",
+  "updated_at": "2026-11-29T14:13:27-08:00",
   "source": "CoinGecko meme-token markets \u00b7 CoinGecko trending \u00b7 ApeWisdom crypto \u00b7 DexScreener boosts",
   "timezone": "America/Los_Angeles",
+  "talk_status": {
+    "reddit": "blocked",
+    "stocktwits": "ok"
+  },
   "tickers": [
     {
       "id": "cg:super-iguana",
@@ -9,9 +13,9 @@
       "symbol": "SI",
       "name": "Super Iguana",
       "price": 0.04571465,
-      "change_1h": 47.0379,
-      "change_24h": 1066.24167,
-      "change_7d": 4363.9666,
+      "change_1h": 420.3875,
+      "change_24h": 1066.54285,
+      "change_7d": 2500928.709,
       "volume_24h": 208320676.0,
       "market_cap": 45714648,
       "turnover": 4.557,
@@ -27,7 +31,7 @@
       "chain": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 30.7825,
+      "score": 31.8372,
       "hype": 97,
       "stage": "peak_frenzy",
       "stage_label": "Peak frenzy",
@@ -42,24 +46,39 @@
       "price_history": [
         0.04571465,
         0.04571465,
+        0.04571465,
         0.04571465
       ],
-      "blurb": "SI is up +1066% in 24 hours, with 4.6\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
-      "rank": 1
+      "blurb": "SI is up +1067% in 24 hours, with 4.6\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
+      "rank": 1,
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "mismatch",
+          "note": "StockTwits SI.X looks like a different asset, so it was skipped."
+        },
+        "breadth": "too_thin",
+        "breadth_label": "Too little chatter to tell"
+      }
     },
     {
       "id": "dex:solana:DfJiZgqHebN7zD9wtJ7kqmVdNeLJUCKEoh9pnrqDpump",
       "symbol": "MOONDOGE",
       "name": "MoonDoge",
-      "price": 0.0001575,
-      "change_1h": -47.39,
-      "change_24h": 343.0,
+      "price": 0.0001747,
+      "change_1h": -48.54,
+      "change_24h": 391.0,
       "change_7d": null,
-      "volume_24h": 1502069.05,
-      "market_cap": 157579,
-      "turnover": 9.5322,
-      "liquidity_usd": 28947.9,
-      "txns_24h": 60504,
+      "volume_24h": 1518404.82,
+      "market_cap": 174714,
+      "turnover": 8.6908,
+      "liquidity_usd": 30522.04,
+      "txns_24h": 61023,
       "boosts": 100,
       "chain": "solana",
       "url": "https://dexscreener.com/solana/hoobuwjpmd5blsmt48k81zg8usyrmnarebbkqapua4ku",
@@ -70,7 +89,7 @@
       "trending_rank": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 23.2308,
+      "score": 23.0779,
       "hype": 92,
       "stage": "peak_frenzy",
       "stage_label": "Peak frenzy",
@@ -93,68 +112,74 @@
       "price_history": [
         0.0001618,
         0.0001569,
-        0.0001575
+        0.0001575,
+        0.0001747
       ],
-      "blurb": "MOONDOGE is up +343% in 24 hours, with 9.5\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
-      "rank": 2
-    },
-    {
-      "id": "cg:pepe-intelligence",
-      "coingecko_id": "pepe-intelligence",
-      "symbol": "PEI",
-      "name": "Pepe Intelligence",
-      "price": 0.02284248,
-      "change_1h": 0.4679,
-      "change_24h": 359.04825,
-      "change_7d": null,
-      "volume_24h": 2941805.0,
-      "market_cap": 22842065,
-      "turnover": 0.1288,
-      "url": "https://www.coingecko.com/en/coins/pepe-intelligence",
-      "source": "coingecko",
-      "trending_rank": 1,
-      "mentions": 0,
-      "mentions_24h_ago": null,
-      "mention_growth": 0.0,
-      "liquidity_usd": null,
-      "txns_24h": null,
-      "boosts": 0,
-      "chain": null,
-      "volume_change_24h": null,
-      "is_new": false,
-      "score": 23.1627,
-      "hype": 92,
-      "stage": "peak_frenzy",
-      "stage_label": "Peak frenzy",
-      "hype_vs_reality": "talk_building",
-      "hype_vs_reality_label": "Talk is building",
-      "risk_flags": [
-        {
-          "id": "extreme_pump",
-          "label": "Extreme 24h pump \u2014 late, crowded, and fragile."
-        }
-      ],
-      "price_history": [
-        0.02271862,
-        0.02271862,
-        0.02284248
-      ],
-      "blurb": "PEI is up +359% in 24 hours, with 0.1\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
-      "rank": 3
+      "blurb": "MOONDOGE is up +391% in 24 hours, with 8.7\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
+      "rank": 2,
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "MOONDOGE.X",
+          "title": "MOONDOGE",
+          "instrument_class": "CRYPTO",
+          "watchers": 7,
+          "recent": 12,
+          "bull": 5,
+          "bear": 2,
+          "unlabeled": 5,
+          "users": [
+            {
+              "username": "Diamondpaw",
+              "followers": 173,
+              "posts": 4
+            },
+            {
+              "username": "_anth3m_",
+              "followers": 131,
+              "posts": 3
+            },
+            {
+              "username": "Jess_Inv",
+              "followers": 2797,
+              "posts": 2
+            },
+            {
+              "username": "Pajohnamo",
+              "followers": 68,
+              "posts": 1
+            },
+            {
+              "username": "OGBVenice",
+              "followers": 9,
+              "posts": 1
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/MOONDOGE.X"
+        },
+        "breadth": "handful",
+        "breadth_label": "A handful of accounts"
+      }
     },
     {
       "id": "dex:elysium:0x2449631e56494cfd6B54486cfaEEfb2E6473CF05",
       "symbol": "MELYON",
       "name": "Melyon",
-      "price": 0.0001532,
-      "change_1h": -12.73,
-      "change_24h": 3181.0,
+      "price": 0.0001843,
+      "change_1h": -10.19,
+      "change_24h": 3845.0,
       "change_7d": null,
-      "volume_24h": 588660.1,
-      "market_cap": 153296,
-      "turnover": 3.84,
-      "liquidity_usd": 47479.35,
-      "txns_24h": 4608,
+      "volume_24h": 593835.88,
+      "market_cap": 184344,
+      "turnover": 3.2213,
+      "liquidity_usd": 52494.52,
+      "txns_24h": 4656,
       "boosts": 30,
       "chain": "elysium",
       "url": "https://dexscreener.com/elysium/0xbb1184dc4ad6a043722b5614e31a594372ed93c858a72edd3110af635e56ac97",
@@ -165,59 +190,8 @@
       "trending_rank": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 19.7588,
+      "score": 19.4921,
       "hype": 89,
-      "stage": "peak_frenzy",
-      "stage_label": "Peak frenzy",
-      "hype_vs_reality": "thin_tape",
-      "hype_vs_reality_label": "The move is running on thin liquidity",
-      "risk_flags": [
-        {
-          "id": "tiny_cap",
-          "label": "Tiny market cap \u2014 moves can be violent and easy to fake."
-        },
-        {
-          "id": "thin_liquidity",
-          "label": "Thin liquidity \u2014 orders can slip hard."
-        },
-        {
-          "id": "extreme_pump",
-          "label": "Extreme 24h pump \u2014 late, crowded, and fragile."
-        }
-      ],
-      "price_history": [
-        0.0001533,
-        0.0001524,
-        0.0001532
-      ],
-      "blurb": "MELYON is up +3181% in 24 hours, with 3.8\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
-      "rank": 4
-    },
-    {
-      "id": "dex:solana:AvvXpCVph4PtJ5urfhetPkdZYh8o4uW7CawUA2MK8hFT",
-      "symbol": "STEADY",
-      "name": "Steady",
-      "price": 0.0006957,
-      "change_1h": 9.18,
-      "change_24h": 233.0,
-      "change_7d": null,
-      "volume_24h": 886843.48,
-      "market_cap": 693376,
-      "turnover": 1.279,
-      "liquidity_usd": 119082.86,
-      "txns_24h": 15245,
-      "boosts": 500,
-      "chain": "solana",
-      "url": "https://dexscreener.com/solana/fa2wage4wktwygtpmkaxsegnyze7anje4byzzlhymtka",
-      "source": "dexscreener",
-      "mentions": 0,
-      "mentions_24h_ago": null,
-      "mention_growth": 0.0,
-      "trending_rank": null,
-      "volume_change_24h": null,
-      "is_new": false,
-      "score": 18.2172,
-      "hype": 87,
       "stage": "peak_frenzy",
       "stage_label": "Peak frenzy",
       "hype_vs_reality": "thin_tape",
@@ -237,19 +211,33 @@
         }
       ],
       "price_history": [
-        0.0006742,
-        0.0006737,
-        0.0006957
+        0.0001533,
+        0.0001524,
+        0.0001532,
+        0.0001843
       ],
-      "blurb": "STEADY is up +233% in 24 hours, with 1.3\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
-      "rank": 5
+      "blurb": "MELYON is up +3845% in 24 hours, with 3.2\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
+      "rank": 3,
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "missing"
+        },
+        "breadth": "too_thin",
+        "breadth_label": "Too little chatter to tell"
+      }
     },
     {
       "id": "dex:elysium:0x575fEE62fB5c58d42CEF44687cf146003D94CCfa",
       "symbol": "MOONTRA",
       "name": "Moontra",
       "price": 2.218e-05,
-      "change_1h": -6.24,
+      "change_1h": -2.47,
       "change_24h": 489.0,
       "change_7d": null,
       "volume_24h": 30148.62,
@@ -290,23 +278,102 @@
       "price_history": [
         2.218e-05,
         2.218e-05,
+        2.218e-05,
         2.218e-05
       ],
       "blurb": "MOONTRA is up +489% in 24 hours, with 1.4\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
-      "rank": 6
+      "rank": 4,
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "missing"
+        },
+        "breadth": "too_thin",
+        "breadth_label": "Too little chatter to tell"
+      }
+    },
+    {
+      "id": "dex:solana:AvvXpCVph4PtJ5urfhetPkdZYh8o4uW7CawUA2MK8hFT",
+      "symbol": "STEADY",
+      "name": "Steady",
+      "price": 0.0006779,
+      "change_1h": 9.13,
+      "change_24h": 216.0,
+      "change_7d": null,
+      "volume_24h": 890987.87,
+      "market_cap": 675628,
+      "turnover": 1.3188,
+      "liquidity_usd": 117252.01,
+      "txns_24h": 15197,
+      "boosts": 500,
+      "chain": "solana",
+      "url": "https://dexscreener.com/solana/fa2wage4wktwygtpmkaxsegnyze7anje4byzzlhymtka",
+      "source": "dexscreener",
+      "mentions": 0,
+      "mentions_24h_ago": null,
+      "mention_growth": 0.0,
+      "trending_rank": null,
+      "volume_change_24h": null,
+      "is_new": false,
+      "score": 17.4261,
+      "hype": 86,
+      "stage": "peak_frenzy",
+      "stage_label": "Peak frenzy",
+      "hype_vs_reality": "thin_tape",
+      "hype_vs_reality_label": "The move is running on thin liquidity",
+      "risk_flags": [
+        {
+          "id": "tiny_cap",
+          "label": "Tiny market cap \u2014 moves can be violent and easy to fake."
+        },
+        {
+          "id": "low_liquidity",
+          "label": "Low liquidity \u2014 size will move the price."
+        },
+        {
+          "id": "extreme_pump",
+          "label": "Extreme 24h pump \u2014 late, crowded, and fragile."
+        }
+      ],
+      "price_history": [
+        0.0006742,
+        0.0006737,
+        0.0006957,
+        0.0006779
+      ],
+      "blurb": "STEADY is up +216% in 24 hours, with 1.3\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
+      "rank": 5,
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "missing"
+        },
+        "breadth": "too_thin",
+        "breadth_label": "Too little chatter to tell"
+      }
     },
     {
       "id": "cg:dogecoin",
       "coingecko_id": "dogecoin",
       "symbol": "DOGE",
       "name": "Dogecoin",
-      "price": 0.056808,
-      "change_1h": -0.3993,
-      "change_24h": 0.71191,
-      "change_7d": 5.0095,
-      "volume_24h": 331947439.0,
-      "market_cap": 8915869113,
-      "turnover": 0.0372,
+      "price": 0.056704,
+      "change_1h": -1.6662,
+      "change_24h": 0.28791,
+      "change_7d": 2.9896,
+      "volume_24h": 333452101.0,
+      "market_cap": 8896949077,
+      "turnover": 0.0375,
       "url": "https://www.coingecko.com/en/coins/dogecoin",
       "source": "coingecko",
       "trending_rank": null,
@@ -319,7 +386,7 @@
       "chain": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 15.0563,
+      "score": 15.0457,
       "hype": 81,
       "stage": "heating_up",
       "stage_label": "Heating up",
@@ -329,65 +396,76 @@
       "price_history": [
         0.056925,
         0.056925,
-        0.056808
+        0.056808,
+        0.056704
       ],
       "blurb": "DOGE is getting attention, but 24h turnover is still light \u2014 more chatter than trade.",
-      "rank": 7
-    },
-    {
-      "id": "cg:pepe",
-      "coingecko_id": "pepe",
-      "symbol": "PEPE",
-      "name": "Pepe",
-      "price": 3.41e-06,
-      "change_1h": -0.8143,
-      "change_24h": 1.94201,
-      "change_7d": 2.9862,
-      "volume_24h": 270234851.0,
-      "market_cap": 1434891455,
-      "turnover": 0.1883,
-      "url": "https://www.coingecko.com/en/coins/pepe",
-      "source": "coingecko",
-      "trending_rank": 13,
-      "mentions": 0,
-      "mentions_24h_ago": null,
-      "mention_growth": 0.0,
-      "liquidity_usd": null,
-      "txns_24h": null,
-      "boosts": 0,
-      "chain": null,
-      "volume_change_24h": null,
-      "is_new": false,
-      "score": 13.286,
-      "hype": 77,
-      "stage": "cooling_off",
-      "stage_label": "Cooling off",
-      "hype_vs_reality": "talk_building",
-      "hype_vs_reality_label": "Talk is building",
-      "risk_flags": [],
-      "price_history": [
-        3.42e-06,
-        3.42e-06,
-        3.41e-06
-      ],
-      "blurb": "PEPE is picking up mentions or trending attention, with the tape still catching up.",
-      "rank": 8
+      "rank": 6,
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "DOGE.X",
+          "title": "Dogecoin",
+          "instrument_class": "CRYPTO",
+          "watchers": 355261,
+          "recent": 30,
+          "bull": 18,
+          "bear": 0,
+          "unlabeled": 12,
+          "users": [
+            {
+              "username": "mspacmanbrrr",
+              "followers": 75,
+              "posts": 7
+            },
+            {
+              "username": "JDRebel",
+              "followers": 450,
+              "posts": 3
+            },
+            {
+              "username": "DigitalFarmer20",
+              "followers": 425,
+              "posts": 3
+            },
+            {
+              "username": "tradershadoww",
+              "followers": 162,
+              "posts": 3
+            },
+            {
+              "username": "StockPlaza",
+              "followers": 1842,
+              "posts": 1
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/DOGE.X"
+        },
+        "breadth": "broad_crowd",
+        "breadth_label": "Broad crowd"
+      }
     },
     {
       "id": "cg:pudgy-penguins",
       "coingecko_id": "pudgy-penguins",
       "symbol": "PENGU",
       "name": "Pudgy Penguins",
-      "price": 0.00429559,
-      "change_1h": -1.1171,
-      "change_24h": 0.96747,
-      "change_7d": 3.8975,
-      "volume_24h": 40558122.0,
-      "market_cap": 270001213,
-      "turnover": 0.1502,
+      "price": 0.00428042,
+      "change_1h": -2.4901,
+      "change_24h": 0.29557,
+      "change_7d": 1.1311,
+      "volume_24h": 43017571.0,
+      "market_cap": 268918627,
+      "turnover": 0.16,
       "url": "https://www.coingecko.com/en/coins/pudgy-penguins",
       "source": "coingecko",
-      "trending_rank": 6,
+      "trending_rank": 3,
       "mentions": 0,
       "mentions_24h_ago": null,
       "mention_growth": 0.0,
@@ -397,8 +475,8 @@
       "chain": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 11.7539,
-      "hype": 73,
+      "score": 12.9389,
+      "hype": 76,
       "stage": "cooling_off",
       "stage_label": "Cooling off",
       "hype_vs_reality": "talk_building",
@@ -407,23 +485,227 @@
       "price_history": [
         0.00430942,
         0.00430942,
-        0.00429559
+        0.00429559,
+        0.00428042
       ],
       "blurb": "PENGU is picking up mentions or trending attention, with the tape still catching up.",
-      "rank": 9
+      "rank": 7,
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "PENGU.X",
+          "title": "Pudgy Penguins",
+          "instrument_class": "CRYPTO",
+          "watchers": 4721,
+          "recent": 30,
+          "bull": 17,
+          "bear": 7,
+          "unlabeled": 6,
+          "users": [
+            {
+              "username": "Makessense",
+              "followers": 64,
+              "posts": 5
+            },
+            {
+              "username": "Die_Hard",
+              "followers": 290,
+              "posts": 4
+            },
+            {
+              "username": "needlestick",
+              "followers": 246,
+              "posts": 3
+            },
+            {
+              "username": "DreamEvenBigger",
+              "followers": 97,
+              "posts": 3
+            },
+            {
+              "username": "StockIt21",
+              "followers": 4064,
+              "posts": 2
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/PENGU.X"
+        },
+        "breadth": "handful",
+        "breadth_label": "A handful of accounts"
+      }
+    },
+    {
+      "id": "cg:pepe",
+      "coingecko_id": "pepe",
+      "symbol": "PEPE",
+      "name": "Pepe",
+      "price": 3.4e-06,
+      "change_1h": -2.4745,
+      "change_24h": 1.77433,
+      "change_7d": 0.2435,
+      "volume_24h": 271956728.0,
+      "market_cap": 1430855344,
+      "turnover": 0.1901,
+      "url": "https://www.coingecko.com/en/coins/pepe",
+      "source": "coingecko",
+      "trending_rank": null,
+      "mentions": 0,
+      "mentions_24h_ago": null,
+      "mention_growth": 0.0,
+      "liquidity_usd": null,
+      "txns_24h": null,
+      "boosts": 0,
+      "chain": null,
+      "volume_change_24h": null,
+      "is_new": false,
+      "score": 12.2141,
+      "hype": 74,
+      "stage": "cooling_off",
+      "stage_label": "Cooling off",
+      "hype_vs_reality": "steady",
+      "hype_vs_reality_label": "Steady tape",
+      "risk_flags": [],
+      "price_history": [
+        3.42e-06,
+        3.42e-06,
+        3.41e-06,
+        3.4e-06
+      ],
+      "blurb": "PEPE is a quieter print \u2014 no strong momentum burst right now.",
+      "rank": 8,
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "PEPE.X",
+          "title": "Pepe",
+          "instrument_class": "CRYPTO",
+          "watchers": 25343,
+          "recent": 30,
+          "bull": 21,
+          "bear": 2,
+          "unlabeled": 7,
+          "users": [
+            {
+              "username": "bobocouncil",
+              "followers": 20,
+              "posts": 13
+            },
+            {
+              "username": "RajatPatel",
+              "followers": 55,
+              "posts": 3
+            },
+            {
+              "username": "walfofwallstreet",
+              "followers": 18524,
+              "posts": 2
+            },
+            {
+              "username": "TracyyyJ",
+              "followers": 266,
+              "posts": 2
+            },
+            {
+              "username": "BennyandtheJEETS",
+              "followers": 11,
+              "posts": 2
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/PEPE.X"
+        },
+        "breadth": "handful",
+        "breadth_label": "A handful of accounts"
+      }
+    },
+    {
+      "id": "dex:solana:RecRFwNXRbTuDwDnvokNv5h4hLQubaDZMJwKfshpump",
+      "symbol": "MOSTO",
+      "name": "MOSTO",
+      "price": 5.03e-05,
+      "change_1h": 8.12,
+      "change_24h": 180.0,
+      "change_7d": null,
+      "volume_24h": 25015.06,
+      "market_cap": 50297,
+      "turnover": 0.4973,
+      "liquidity_usd": 14639.61,
+      "txns_24h": 1561,
+      "boosts": 50,
+      "chain": "solana",
+      "url": "https://dexscreener.com/solana/6mbvqnyjf3unm3wsl2ncjna9ijre7tfrct6yhdmd7qvr",
+      "source": "dexscreener",
+      "mentions": 0,
+      "mentions_24h_ago": null,
+      "mention_growth": 0.0,
+      "trending_rank": null,
+      "volume_change_24h": null,
+      "is_new": false,
+      "score": 11.2721,
+      "hype": 71,
+      "stage": "peak_frenzy",
+      "stage_label": "Peak frenzy",
+      "hype_vs_reality": "thin_tape",
+      "hype_vs_reality_label": "The move is running on thin liquidity",
+      "risk_flags": [
+        {
+          "id": "tiny_cap",
+          "label": "Tiny market cap \u2014 moves can be violent and easy to fake."
+        },
+        {
+          "id": "thin_liquidity",
+          "label": "Thin liquidity \u2014 orders can slip hard."
+        },
+        {
+          "id": "extreme_pump",
+          "label": "Extreme 24h pump \u2014 late, crowded, and fragile."
+        }
+      ],
+      "price_history": [
+        4.657e-05,
+        4.657e-05,
+        4.657e-05,
+        5.03e-05
+      ],
+      "blurb": "MOSTO is up +180% in 24 hours, with 0.5\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
+      "rank": 9,
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "missing"
+        },
+        "breadth": "too_thin",
+        "breadth_label": "Too little chatter to tell"
+      }
     },
     {
       "id": "cg:official-trump",
       "coingecko_id": "official-trump",
       "symbol": "TRUMP",
       "name": "Official Trump",
-      "price": 0.705249,
-      "change_1h": -1.9665,
-      "change_24h": -6.03099,
-      "change_7d": -19.6446,
-      "volume_24h": 98349238.0,
-      "market_cap": 207235537,
-      "turnover": 0.4746,
+      "price": 0.704011,
+      "change_1h": -1.7605,
+      "change_24h": -6.9566,
+      "change_7d": -21.2565,
+      "volume_24h": 97716224.0,
+      "market_cap": 206861679,
+      "turnover": 0.4724,
       "url": "https://www.coingecko.com/en/coins/official-trump",
       "source": "coingecko",
       "trending_rank": null,
@@ -436,7 +718,7 @@
       "chain": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 11.2129,
+      "score": 11.1884,
       "hype": 71,
       "stage": "cooling_off",
       "stage_label": "Cooling off",
@@ -446,125 +728,73 @@
       "price_history": [
         0.706539,
         0.706539,
-        0.705249
+        0.705249,
+        0.704011
       ],
       "blurb": "Volume is heavy at 0.5\u00d7 market cap in 24h volume, ahead of the social buzz.",
-      "rank": 10
-    },
-    {
-      "id": "dex:solana:RecRFwNXRbTuDwDnvokNv5h4hLQubaDZMJwKfshpump",
-      "symbol": "MOSTO",
-      "name": "MOSTO",
-      "price": 4.657e-05,
-      "change_1h": -1.67,
-      "change_24h": 154.0,
-      "change_7d": null,
-      "volume_24h": 24190.1,
-      "market_cap": 46572,
-      "turnover": 0.5194,
-      "liquidity_usd": 14068.13,
-      "txns_24h": 1539,
-      "boosts": 50,
-      "chain": "solana",
-      "url": "https://dexscreener.com/solana/6mbvqnyjf3unm3wsl2ncjna9ijre7tfrct6yhdmd7qvr",
-      "source": "dexscreener",
-      "mentions": 0,
-      "mentions_24h_ago": null,
-      "mention_growth": 0.0,
-      "trending_rank": null,
-      "volume_change_24h": null,
-      "is_new": false,
-      "score": 9.7724,
-      "hype": 66,
-      "stage": "peak_frenzy",
-      "stage_label": "Peak frenzy",
-      "hype_vs_reality": "thin_tape",
-      "hype_vs_reality_label": "The move is running on thin liquidity",
-      "risk_flags": [
-        {
-          "id": "tiny_cap",
-          "label": "Tiny market cap \u2014 moves can be violent and easy to fake."
+      "rank": 10,
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
         },
-        {
-          "id": "thin_liquidity",
-          "label": "Thin liquidity \u2014 orders can slip hard."
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "TRUMP.X",
+          "title": "Trump For President",
+          "instrument_class": "CRYPTO",
+          "watchers": 12870,
+          "recent": 30,
+          "bull": 4,
+          "bear": 13,
+          "unlabeled": 13,
+          "users": [
+            {
+              "username": "altinaygo",
+              "followers": 159,
+              "posts": 4
+            },
+            {
+              "username": "NatoshiSakomato",
+              "followers": 116,
+              "posts": 3
+            },
+            {
+              "username": "Dnice68",
+              "followers": 76,
+              "posts": 3
+            },
+            {
+              "username": "BennyandtheJEETS",
+              "followers": 11,
+              "posts": 3
+            },
+            {
+              "username": "doggo991",
+              "followers": 72,
+              "posts": 2
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/TRUMP.X"
         },
-        {
-          "id": "extreme_pump",
-          "label": "Extreme 24h pump \u2014 late, crowded, and fragile."
-        }
-      ],
-      "price_history": [
-        4.657e-05,
-        4.657e-05,
-        4.657e-05
-      ],
-      "blurb": "MOSTO is up +154% in 24 hours, with 0.5\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
-      "rank": 11
-    },
-    {
-      "id": "dex:solana:BeE2fepAq5JrovCruxGXQd5aHfbPFtk1JKS4a1M9pump",
-      "symbol": "XRP1000",
-      "name": "XRP1000",
-      "price": 0.000172,
-      "change_1h": -12.05,
-      "change_24h": 103.0,
-      "change_7d": null,
-      "volume_24h": 269687.47,
-      "market_cap": 172064,
-      "turnover": 1.5674,
-      "liquidity_usd": 29205.28,
-      "txns_24h": 10552,
-      "boosts": 100,
-      "chain": "solana",
-      "url": "https://dexscreener.com/solana/56yztoed2fafuakup6pcytvyw6quucngjerpcr9jxvfy",
-      "source": "dexscreener",
-      "mentions": 0,
-      "mentions_24h_ago": null,
-      "mention_growth": 0.0,
-      "trending_rank": null,
-      "volume_change_24h": null,
-      "is_new": false,
-      "score": 9.3794,
-      "hype": 65,
-      "stage": "peak_frenzy",
-      "stage_label": "Peak frenzy",
-      "hype_vs_reality": "thin_tape",
-      "hype_vs_reality_label": "The move is running on thin liquidity",
-      "risk_flags": [
-        {
-          "id": "tiny_cap",
-          "label": "Tiny market cap \u2014 moves can be violent and easy to fake."
-        },
-        {
-          "id": "thin_liquidity",
-          "label": "Thin liquidity \u2014 orders can slip hard."
-        },
-        {
-          "id": "extreme_pump",
-          "label": "Extreme 24h pump \u2014 late, crowded, and fragile."
-        }
-      ],
-      "price_history": [
-        0.0001715,
-        0.0001757,
-        0.000172
-      ],
-      "blurb": "XRP1000 is up +103% in 24 hours, with 1.6\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
-      "rank": 12
+        "breadth": "broad_crowd",
+        "breadth_label": "Broad crowd"
+      }
     },
     {
       "id": "cg:shiba-inu",
       "coingecko_id": "shiba-inu",
       "symbol": "SHIB",
       "name": "Shiba Inu",
-      "price": 3.55e-06,
-      "change_1h": -0.6555,
-      "change_24h": 0.25211,
-      "change_7d": 1.0755,
-      "volume_24h": 44915234.0,
-      "market_cap": 2094252626,
-      "turnover": 0.0214,
+      "price": 3.54e-06,
+      "change_1h": -1.8557,
+      "change_24h": -0.34903,
+      "change_7d": -0.6792,
+      "volume_24h": 45044460.0,
+      "market_cap": 2084054261,
+      "turnover": 0.0216,
       "url": "https://www.coingecko.com/en/coins/shiba-inu",
       "source": "coingecko",
       "trending_rank": null,
@@ -577,7 +807,7 @@
       "chain": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 8.9227,
+      "score": 8.9136,
       "hype": 63,
       "stage": "cooling_off",
       "stage_label": "Cooling off",
@@ -587,23 +817,73 @@
       "price_history": [
         3.56e-06,
         3.56e-06,
-        3.55e-06
+        3.55e-06,
+        3.54e-06
       ],
       "blurb": "SHIB is a quieter print \u2014 no strong momentum burst right now.",
-      "rank": 13
+      "rank": 11,
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "SHIB.X",
+          "title": "Shiba Inu",
+          "instrument_class": "CRYPTO",
+          "watchers": 192757,
+          "recent": 30,
+          "bull": 13,
+          "bear": 7,
+          "unlabeled": 10,
+          "users": [
+            {
+              "username": "tradershadoww",
+              "followers": 162,
+              "posts": 7
+            },
+            {
+              "username": "RajatPatel",
+              "followers": 55,
+              "posts": 5
+            },
+            {
+              "username": "mikesterz7",
+              "followers": 2314,
+              "posts": 1
+            },
+            {
+              "username": "Br331",
+              "followers": 285,
+              "posts": 1
+            },
+            {
+              "username": "Goldaltcoins",
+              "followers": 218,
+              "posts": 1
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/SHIB.X"
+        },
+        "breadth": "broad_crowd",
+        "breadth_label": "Broad crowd"
+      }
     },
     {
       "id": "cg:dogwifcoin",
       "coingecko_id": "dogwifcoin",
       "symbol": "WIF",
       "name": "dogwifhat",
-      "price": 0.13557,
-      "change_1h": -0.797,
-      "change_24h": -0.72455,
-      "change_7d": 15.0396,
-      "volume_24h": 43618153.0,
-      "market_cap": 135453558,
-      "turnover": 0.322,
+      "price": 0.134662,
+      "change_1h": -1.699,
+      "change_24h": -1.45694,
+      "change_7d": 12.7392,
+      "volume_24h": 43275102.0,
+      "market_cap": 134499957,
+      "turnover": 0.3217,
       "url": "https://www.coingecko.com/en/coins/dogwifcoin",
       "source": "coingecko",
       "trending_rank": null,
@@ -616,7 +896,7 @@
       "chain": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 8.528,
+      "score": 8.505,
       "hype": 61,
       "stage": "cooling_off",
       "stage_label": "Cooling off",
@@ -626,23 +906,125 @@
       "price_history": [
         0.135991,
         0.135991,
-        0.13557
+        0.13557,
+        0.134662
       ],
       "blurb": "WIF is a quieter print \u2014 no strong momentum burst right now.",
-      "rank": 14
+      "rank": 12,
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "ok",
+          "symbol": "WIF.X",
+          "title": "dogwifhat",
+          "instrument_class": "CRYPTO",
+          "watchers": 4022,
+          "recent": 30,
+          "bull": 11,
+          "bear": 14,
+          "unlabeled": 5,
+          "users": [
+            {
+              "username": "Nunya123456",
+              "followers": 49,
+              "posts": 14
+            },
+            {
+              "username": "Die_Hard",
+              "followers": 290,
+              "posts": 8
+            },
+            {
+              "username": "dallasqs",
+              "followers": 13,
+              "posts": 2
+            },
+            {
+              "username": "_StockFox_",
+              "followers": 356,
+              "posts": 1
+            },
+            {
+              "username": "TheBazaarTrades",
+              "followers": 323,
+              "posts": 1
+            }
+          ],
+          "url": "https://stocktwits.com/symbol/WIF.X"
+        },
+        "breadth": "one_loud_account",
+        "breadth_label": "One loud account"
+      }
+    },
+    {
+      "id": "dex:solana:BeE2fepAq5JrovCruxGXQd5aHfbPFtk1JKS4a1M9pump",
+      "symbol": "XRP1000",
+      "name": "XRP1000",
+      "price": 0.000179,
+      "change_1h": 0.29,
+      "change_24h": 85.88,
+      "change_7d": null,
+      "volume_24h": 267478.37,
+      "market_cap": 179039,
+      "turnover": 1.494,
+      "liquidity_usd": 29742.32,
+      "txns_24h": 10547,
+      "boosts": 100,
+      "chain": "solana",
+      "url": "https://dexscreener.com/solana/56yztoed2fafuakup6pcytvyw6quucngjerpcr9jxvfy",
+      "source": "dexscreener",
+      "mentions": 0,
+      "mentions_24h_ago": null,
+      "mention_growth": 0.0,
+      "trending_rank": null,
+      "volume_change_24h": null,
+      "is_new": false,
+      "score": 8.4924,
+      "hype": 61,
+      "stage": "peak_frenzy",
+      "stage_label": "Peak frenzy",
+      "hype_vs_reality": "thin_tape",
+      "hype_vs_reality_label": "The move is running on thin liquidity",
+      "risk_flags": [
+        {
+          "id": "tiny_cap",
+          "label": "Tiny market cap \u2014 moves can be violent and easy to fake."
+        },
+        {
+          "id": "thin_liquidity",
+          "label": "Thin liquidity \u2014 orders can slip hard."
+        },
+        {
+          "id": "hot_pump",
+          "label": "Sharp 24h pump \u2014 the easy part may already be done."
+        }
+      ],
+      "price_history": [
+        0.0001715,
+        0.0001757,
+        0.000172,
+        0.000179
+      ],
+      "blurb": "XRP1000 is running +86%, but liquidity is thin, so fills can slip.",
+      "rank": 13
     },
     {
       "id": "cg:constitutiondao",
       "coingecko_id": "constitutiondao",
       "symbol": "PEOPLE",
       "name": "ConstitutionDAO",
-      "price": 0.00474232,
-      "change_1h": -0.4884,
-      "change_24h": 1.00134,
-      "change_7d": 2.5325,
-      "volume_24h": 20935036.0,
-      "market_cap": 24032074,
-      "turnover": 0.8711,
+      "price": 0.00471897,
+      "change_1h": -2.0653,
+      "change_24h": 0.45335,
+      "change_7d": 0.1338,
+      "volume_24h": 20774633.0,
+      "market_cap": 23895510,
+      "turnover": 0.8694,
       "url": "https://www.coingecko.com/en/coins/constitutiondao",
       "source": "coingecko",
       "trending_rank": null,
@@ -655,7 +1037,7 @@
       "chain": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 7.7868,
+      "score": 7.7429,
       "hype": 58,
       "stage": "heating_up",
       "stage_label": "Heating up",
@@ -665,23 +1047,24 @@
       "price_history": [
         0.00474956,
         0.00474956,
-        0.00474232
+        0.00474232,
+        0.00471897
       ],
       "blurb": "Volume is heavy at 0.9\u00d7 market cap in 24h volume, ahead of the social buzz.",
-      "rank": 15
+      "rank": 14
     },
     {
       "id": "cg:cash-cat",
       "coingecko_id": "cash-cat",
       "symbol": "CASHCAT",
       "name": "Cash Cat",
-      "price": 0.04915518,
-      "change_1h": -0.0357,
-      "change_24h": 17.34845,
-      "change_7d": 13.6556,
-      "volume_24h": 16229129.0,
-      "market_cap": 48541698,
-      "turnover": 0.3343,
+      "price": 0.04894917,
+      "change_1h": -1.703,
+      "change_24h": 15.84015,
+      "change_7d": 11.7382,
+      "volume_24h": 16197839.0,
+      "market_cap": 48324906,
+      "turnover": 0.3352,
       "url": "https://www.coingecko.com/en/coins/cash-cat",
       "source": "coingecko",
       "trending_rank": null,
@@ -694,7 +1077,7 @@
       "chain": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 7.4004,
+      "score": 7.3244,
       "hype": 56,
       "stage": "heating_up",
       "stage_label": "Heating up",
@@ -704,23 +1087,24 @@
       "price_history": [
         0.04951207,
         0.04951207,
-        0.04915518
+        0.04915518,
+        0.04894917
       ],
-      "blurb": "CASHCAT is +17% over 24 hours, with no burst beyond that on this print.",
-      "rank": 16
+      "blurb": "CASHCAT is +16% over 24 hours, with no burst beyond that on this print.",
+      "rank": 15
     },
     {
       "id": "cg:peanut-the-squirrel",
       "coingecko_id": "peanut-the-squirrel",
       "symbol": "PNUT",
       "name": "Peanut the Squirrel",
-      "price": 0.02590556,
-      "change_1h": -0.3314,
-      "change_24h": 0.94922,
-      "change_7d": 0.2527,
-      "volume_24h": 17101721.0,
-      "market_cap": 25899574,
-      "turnover": 0.6603,
+      "price": 0.02575468,
+      "change_1h": -1.5273,
+      "change_24h": 0.10998,
+      "change_7d": -1.5154,
+      "volume_24h": 17122434.0,
+      "market_cap": 25744661,
+      "turnover": 0.6651,
       "url": "https://www.coingecko.com/en/coins/peanut-the-squirrel",
       "source": "coingecko",
       "trending_rank": null,
@@ -733,7 +1117,7 @@
       "chain": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 7.1419,
+      "score": 7.1091,
       "hype": 55,
       "stage": "cooling_off",
       "stage_label": "Cooling off",
@@ -743,23 +1127,24 @@
       "price_history": [
         0.02595552,
         0.02595552,
-        0.02590556
+        0.02590556,
+        0.02575468
       ],
       "blurb": "Volume is heavy at 0.7\u00d7 market cap in 24h volume, ahead of the social buzz.",
-      "rank": 17
+      "rank": 16
     },
     {
       "id": "cg:bonk",
       "coingecko_id": "bonk",
       "symbol": "BONK",
       "name": "Bonk",
-      "price": 2.05e-06,
-      "change_1h": -0.6864,
-      "change_24h": -0.82358,
-      "change_7d": 1.4782,
-      "volume_24h": 19174187.0,
-      "market_cap": 180015270,
-      "turnover": 0.1065,
+      "price": 2.04e-06,
+      "change_1h": -2.1773,
+      "change_24h": -1.35348,
+      "change_7d": -0.7217,
+      "volume_24h": 19166690.0,
+      "market_cap": 179260416,
+      "turnover": 0.1069,
       "url": "https://www.coingecko.com/en/coins/bonk",
       "source": "coingecko",
       "trending_rank": null,
@@ -772,7 +1157,7 @@
       "chain": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 6.5044,
+      "score": 6.4998,
       "hype": 51,
       "stage": "cooling_off",
       "stage_label": "Cooling off",
@@ -782,24 +1167,25 @@
       "price_history": [
         2.05e-06,
         2.05e-06,
-        2.05e-06
+        2.05e-06,
+        2.04e-06
       ],
       "blurb": "BONK is a quieter print \u2014 no strong momentum burst right now.",
-      "rank": 18
+      "rank": 17
     },
     {
       "id": "dex:solana:8J69rbLTzWWgUJziFY8jeu5tDwEPBwUz4pKBMr5rpump",
       "symbol": "WOJAK",
       "name": "Wojak",
-      "price": 0.001495,
-      "change_1h": -7.48,
-      "change_24h": 58.3,
+      "price": 0.001501,
+      "change_1h": -3.92,
+      "change_24h": 57.27,
       "change_7d": null,
-      "volume_24h": 1334860.82,
-      "market_cap": 1495169,
-      "turnover": 0.8928,
-      "liquidity_usd": 252216.35,
-      "txns_24h": 20275,
+      "volume_24h": 1339243.79,
+      "market_cap": 1501400,
+      "turnover": 0.892,
+      "liquidity_usd": 252197.54,
+      "txns_24h": 20347,
       "boosts": 10,
       "chain": "solana",
       "url": "https://dexscreener.com/solana/fdry5i5kuadz1ik8gps26qjj9rw9mpufxmeggc2hnsp7",
@@ -810,8 +1196,8 @@
       "trending_rank": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 6.345,
-      "hype": 51,
+      "score": 6.2978,
+      "hype": 50,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
       "hype_vs_reality": "volume_leading",
@@ -829,62 +1215,24 @@
       "price_history": [
         0.001477,
         0.001493,
-        0.001495
+        0.001495,
+        0.001501
       ],
       "blurb": "Volume is heavy at 0.9\u00d7 market cap in 24h volume, ahead of the social buzz.",
-      "rank": 19
-    },
-    {
-      "id": "cg:fartcoin",
-      "coingecko_id": "fartcoin",
-      "symbol": "FARTCOIN",
-      "name": "Fartcoin",
-      "price": 0.076579,
-      "change_1h": -0.5402,
-      "change_24h": 0.15399,
-      "change_7d": 0.6671,
-      "volume_24h": 13236450.0,
-      "market_cap": 76552782,
-      "turnover": 0.1729,
-      "url": "https://www.coingecko.com/en/coins/fartcoin",
-      "source": "coingecko",
-      "trending_rank": null,
-      "mentions": 0,
-      "mentions_24h_ago": null,
-      "mention_growth": 0.0,
-      "liquidity_usd": null,
-      "txns_24h": null,
-      "boosts": 0,
-      "chain": null,
-      "volume_change_24h": null,
-      "is_new": false,
-      "score": 5.9037,
-      "hype": 48,
-      "stage": "cooling_off",
-      "stage_label": "Cooling off",
-      "hype_vs_reality": "steady",
-      "hype_vs_reality_label": "Steady tape",
-      "risk_flags": [],
-      "price_history": [
-        0.076825,
-        0.076825,
-        0.076579
-      ],
-      "blurb": "FARTCOIN is a quieter print \u2014 no strong momentum burst right now.",
-      "rank": 20
+      "rank": 18
     },
     {
       "id": "cg:marscoin-4",
       "coingecko_id": "marscoin-4",
       "symbol": "MARSCOIN",
       "name": "MarsCoin",
-      "price": 0.03037086,
-      "change_1h": -1.2988,
-      "change_24h": 11.64359,
-      "change_7d": 1.7368,
-      "volume_24h": 8474671.0,
-      "market_cap": 30370100,
-      "turnover": 0.279,
+      "price": 0.03026547,
+      "change_1h": -3.1173,
+      "change_24h": 11.50898,
+      "change_7d": -0.487,
+      "volume_24h": 8517933.0,
+      "market_cap": 30266684,
+      "turnover": 0.2814,
       "url": "https://www.coingecko.com/en/coins/marscoin-4",
       "source": "coingecko",
       "trending_rank": null,
@@ -897,7 +1245,7 @@
       "chain": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 5.7819,
+      "score": 5.7886,
       "hype": 47,
       "stage": "heating_up",
       "stage_label": "Heating up",
@@ -906,10 +1254,11 @@
       "risk_flags": [],
       "price_history": [
         0.03037222,
-        0.03037086
+        0.03037086,
+        0.03026547
       ],
       "blurb": "MARSCOIN is +12% over 24 hours, with no burst beyond that on this print.",
-      "rank": 21
+      "rank": 19
     },
     {
       "id": "cg:ape-and-pepe",
@@ -917,12 +1266,12 @@
       "symbol": "APEPE",
       "name": "Ape and Pepe",
       "price": 1.46e-06,
-      "change_1h": -0.1569,
-      "change_24h": 0.09553,
-      "change_7d": 5.5706,
-      "volume_24h": 13679333.0,
-      "market_cap": 306263121,
-      "turnover": 0.0447,
+      "change_1h": -1.2723,
+      "change_24h": 0.11173,
+      "change_7d": 4.0488,
+      "volume_24h": 13628584.0,
+      "market_cap": 306245502,
+      "turnover": 0.0445,
       "url": "https://www.coingecko.com/en/coins/ape-and-pepe",
       "source": "coingecko",
       "trending_rank": null,
@@ -935,7 +1284,7 @@
       "chain": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 5.7336,
+      "score": 5.7268,
       "hype": 47,
       "stage": "cooling_off",
       "stage_label": "Cooling off",
@@ -944,24 +1293,65 @@
       "risk_flags": [],
       "price_history": [
         1.46e-06,
+        1.46e-06,
         1.46e-06
       ],
       "blurb": "APEPE is a quieter print \u2014 no strong momentum burst right now.",
-      "rank": 22
+      "rank": 20
+    },
+    {
+      "id": "cg:fartcoin",
+      "coingecko_id": "fartcoin",
+      "symbol": "FARTCOIN",
+      "name": "Fartcoin",
+      "price": 0.076258,
+      "change_1h": -2.367,
+      "change_24h": -4.60112,
+      "change_7d": -1.7405,
+      "volume_24h": 11347261.0,
+      "market_cap": 76232893,
+      "turnover": 0.1488,
+      "url": "https://www.coingecko.com/en/coins/fartcoin",
+      "source": "coingecko",
+      "trending_rank": null,
+      "mentions": 0,
+      "mentions_24h_ago": null,
+      "mention_growth": 0.0,
+      "liquidity_usd": null,
+      "txns_24h": null,
+      "boosts": 0,
+      "chain": null,
+      "volume_change_24h": null,
+      "is_new": false,
+      "score": 5.5154,
+      "hype": 46,
+      "stage": "cooling_off",
+      "stage_label": "Cooling off",
+      "hype_vs_reality": "steady",
+      "hype_vs_reality_label": "Steady tape",
+      "risk_flags": [],
+      "price_history": [
+        0.076825,
+        0.076825,
+        0.076579,
+        0.076258
+      ],
+      "blurb": "FARTCOIN is a quieter print \u2014 no strong momentum burst right now.",
+      "rank": 21
     },
     {
       "id": "dex:solana:5uuSiadvZCPZtCzy78ufJD8yw1hxH2JEDp1ychUHpump",
       "symbol": "EMMA",
       "name": "Emma AI",
-      "price": 2.251e-05,
-      "change_1h": -5.92,
-      "change_24h": -53.69,
+      "price": 2.728e-05,
+      "change_1h": 16.5,
+      "change_24h": -43.88,
       "change_7d": null,
-      "volume_24h": 214586.04,
-      "market_cap": 22519,
-      "turnover": 9.5291,
-      "liquidity_usd": 11811.31,
-      "txns_24h": 5629,
+      "volume_24h": 215631.96,
+      "market_cap": 27289,
+      "turnover": 7.9018,
+      "liquidity_usd": 13183.7,
+      "txns_24h": 5649,
       "boosts": 10,
       "chain": "solana",
       "url": "https://dexscreener.com/solana/eaxru2zzce5akejvkwx2p6slnu1dv1vlmgansjfw8rgj",
@@ -972,8 +1362,8 @@
       "trending_rank": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 5.125,
-      "hype": 43,
+      "score": 5.3726,
+      "hype": 45,
       "stage": "cooling_off",
       "stage_label": "Cooling off",
       "hype_vs_reality": "hype_fading",
@@ -990,9 +1380,47 @@
       ],
       "price_history": [
         2.251e-05,
-        2.251e-05
+        2.251e-05,
+        2.728e-05
       ],
-      "blurb": "The 24h tape is -54% and the crowd is backing off.",
+      "blurb": "The 24h tape is -44% and the crowd is backing off.",
+      "rank": 22
+    },
+    {
+      "id": "cg:spx6900",
+      "coingecko_id": "spx6900",
+      "symbol": "SPX",
+      "name": "SPX6900",
+      "price": 0.267532,
+      "change_1h": -1.8694,
+      "change_24h": 0.20935,
+      "change_7d": -5.0783,
+      "volume_24h": 3511843.0,
+      "market_cap": 249057405,
+      "turnover": 0.0141,
+      "url": "https://www.coingecko.com/en/coins/spx6900",
+      "source": "coingecko",
+      "trending_rank": 11,
+      "mentions": 0,
+      "mentions_24h_ago": null,
+      "mention_growth": 0.0,
+      "liquidity_usd": null,
+      "txns_24h": null,
+      "boosts": 0,
+      "chain": null,
+      "volume_change_24h": null,
+      "is_new": false,
+      "score": 5.0023,
+      "hype": 43,
+      "stage": "cooling_off",
+      "stage_label": "Cooling off",
+      "hype_vs_reality": "talk_without_volume",
+      "hype_vs_reality_label": "Talk without volume",
+      "risk_flags": [],
+      "price_history": [
+        0.267532
+      ],
+      "blurb": "SPX is getting attention, but 24h turnover is still light \u2014 more chatter than trade.",
       "rank": 23
     },
     {
@@ -1000,13 +1428,13 @@
       "coingecko_id": "mubarak",
       "symbol": "MUBARAK",
       "name": "Mubarak",
-      "price": 0.02296328,
-      "change_1h": -0.7683,
-      "change_24h": 4.60673,
-      "change_7d": 9.8334,
-      "volume_24h": 6684376.0,
-      "market_cap": 22962875,
-      "turnover": 0.2911,
+      "price": 0.02278224,
+      "change_1h": -1.1824,
+      "change_24h": 3.65575,
+      "change_7d": 9.049,
+      "volume_24h": 6706695.0,
+      "market_cap": 22798168,
+      "turnover": 0.2942,
       "url": "https://www.coingecko.com/en/coins/mubarak",
       "source": "coingecko",
       "trending_rank": null,
@@ -1019,7 +1447,7 @@
       "chain": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 5.0179,
+      "score": 4.9824,
       "hype": 43,
       "stage": "cooling_off",
       "stage_label": "Cooling off",
@@ -1028,7 +1456,8 @@
       "risk_flags": [],
       "price_history": [
         0.02296978,
-        0.02296328
+        0.02296328,
+        0.02278224
       ],
       "blurb": "MUBARAK is a quieter print \u2014 no strong momentum burst right now.",
       "rank": 24
@@ -1038,13 +1467,13 @@
       "coingecko_id": "ordinals",
       "symbol": "ORDI",
       "name": "ORDI",
-      "price": 2.49,
-      "change_1h": -0.4044,
-      "change_24h": -0.95452,
-      "change_7d": 0.2613,
-      "volume_24h": 8378359.0,
-      "market_cap": 52320815,
-      "turnover": 0.1601,
+      "price": 2.48,
+      "change_1h": -1.8302,
+      "change_24h": -1.85256,
+      "change_7d": -1.5393,
+      "volume_24h": 8279811.0,
+      "market_cap": 51984853,
+      "turnover": 0.1593,
       "url": "https://www.coingecko.com/en/coins/ordinals",
       "source": "coingecko",
       "trending_rank": null,
@@ -1057,8 +1486,8 @@
       "chain": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 4.9893,
-      "hype": 43,
+      "score": 4.9579,
+      "hype": 42,
       "stage": "cooling_off",
       "stage_label": "Cooling off",
       "hype_vs_reality": "steady",
@@ -1066,7 +1495,8 @@
       "risk_flags": [],
       "price_history": [
         2.5,
-        2.49
+        2.49,
+        2.48
       ],
       "blurb": "ORDI is a quieter print \u2014 no strong momentum burst right now.",
       "rank": 25
