@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import math
 import sys
 import time
@@ -24,6 +25,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from talk_sources import attach_talk
+from board_discord import mark_stage_changes, post_board
 
 PT = ZoneInfo("America/Los_Angeles")
 USER_AGENT = "TSC-Tools-Meme-Pit/1.0 (https://winningedge24.github.io/tsc-tools/meme-coins/)"
@@ -386,6 +388,7 @@ def append_snapshot(
                 "price": r.get("price"),
                 "volume": r.get("volume_24h"),
                 "symbol": r.get("symbol"),
+                "stage": r.get("stage"),
             }
             for r in coins
         },
@@ -792,6 +795,7 @@ def build_payload(
     else:
         when = when.astimezone(PT)
     ranked = annotate_rows(rows, history or [], when)[:OUTPUT_LIMIT]
+    mark_stage_changes(ranked, history or [])
     talk_status = attach_talk(ranked, kind="crypto")
     return {
         "updated_at": when.isoformat(timespec="seconds"),
@@ -807,6 +811,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", default="meme-coins/data.json")
     parser.add_argument("--history", default="meme-coins/history.json")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--post-discord",
+        action="store_true",
+        help="Post a compact Meme Pit print to COIN_SCREENER_WEBHOOK_URL. Never logs the URL.",
+    )
     args = parser.parse_args(argv)
 
     history_path = Path(args.history)
@@ -822,6 +831,12 @@ def main(argv: list[str] | None = None) -> int:
     path.write_text(text + "\n", encoding="utf-8")
     save_history(history_path, new_history)
     print(f"Wrote {len(payload.get('tickers') or [])} coins to {path}", file=sys.stderr)
+    if args.post_discord:
+        url = (os.environ.get("COIN_SCREENER_WEBHOOK_URL") or "").strip()
+        if not url:
+            raise SystemExit("COIN_SCREENER_WEBHOOK_URL is not set")
+        ids = post_board(url, "meme_pit", payload)
+        print(f"Posted The Meme Pit ({len(ids)} message)", file=sys.stderr)
     return 0
 
 

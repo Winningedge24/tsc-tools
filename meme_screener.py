@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import math
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -21,6 +22,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from talk_sources import attach_talk
+from board_discord import mark_stage_changes, post_board
 
 APEWISDOM_WSB = "https://apewisdom.io/api/v1.0/filter/wallstreetbets"
 APEWISDOM_ALL = "https://apewisdom.io/api/v1.0/filter/all-stocks"
@@ -479,6 +481,8 @@ def mention_series(
     series: list[int] = []
     for snap in history:
         value = (snap.get("mentions") or {}).get(ticker)
+        if isinstance(value, dict):
+            value = value.get("mentions")
         if value is not None:
             series.append(int(value))
     if not series and mentions_24h_ago is not None:
@@ -494,7 +498,13 @@ def append_snapshot(
 ) -> list[dict[str, Any]]:
     snap = {
         "updated_at": when_iso,
-        "mentions": {str(r["ticker"]): int(r.get("mentions") or 0) for r in tickers},
+        "mentions": {
+            str(r["ticker"]): {
+                "mentions": int(r.get("mentions") or 0),
+                "stage": r.get("stage"),
+            }
+            for r in tickers
+        },
     }
     out = list(history)
     if out and out[-1].get("updated_at") == when_iso:
@@ -559,6 +569,7 @@ def build_payload(
     else:
         when = when.astimezone(PT)
     annotate_rows(ranked, history or [], when)
+    mark_stage_changes(ranked, history or [])
     talk_status = attach_talk(ranked, kind="stock")
     return {
         "updated_at": when.isoformat(timespec="seconds"),
@@ -582,6 +593,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Rolling mention-history file used for sparklines and 'new today' badges",
     )
     parser.add_argument("--dry-run", action="store_true", help="Print JSON to stdout and do not write files")
+    parser.add_argument(
+        "--post-discord",
+        action="store_true",
+        help="Post a compact Hype Tape print to STOCK_SCREENER_WEBHOOK_URL. Never logs the URL.",
+    )
     args = parser.parse_args(argv)
 
     history_path = Path(args.history)
@@ -597,6 +613,12 @@ def main(argv: list[str] | None = None) -> int:
     path.write_text(text + "\n", encoding="utf-8")
     save_history(history_path, new_history)
     print(f"Wrote {len(payload.get('tickers') or [])} tickers to {path}", file=sys.stderr)
+    if args.post_discord:
+        url = (os.environ.get("STOCK_SCREENER_WEBHOOK_URL") or "").strip()
+        if not url:
+            raise SystemExit("STOCK_SCREENER_WEBHOOK_URL is not set")
+        ids = post_board(url, "hype_tape", payload)
+        print(f"Posted The Hype Tape ({len(ids)} message)", file=sys.stderr)
     return 0
 
 
