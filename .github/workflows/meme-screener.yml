@@ -49,4 +49,8 @@ jobs:
             exit 0
           fi
           git commit -m "Update meme screener data"
-          git push
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            sleep 4
+          done
+          exit 1
