@@ -119,6 +119,111 @@
         "NP": 6,
         "AMD": 5
       }
+    },
+    {
+      "updated_at": "2026-11-29T15:19:31-08:00",
+      "mentions": {
+        "FRMI": {
+          "mentions": 5,
+          "stage": "early_buzz"
+        },
+        "GLD": {
+          "mentions": 3,
+          "stage": "early_buzz"
+        },
+        "CVNA": {
+          "mentions": 3,
+          "stage": "early_buzz"
+        },
+        "HR": {
+          "mentions": 3,
+          "stage": "early_buzz"
+        },
+        "BYND": {
+          "mentions": 3,
+          "stage": "early_buzz"
+        },
+        "META": {
+          "mentions": 3,
+          "stage": "early_buzz"
+        },
+        "CBOE": {
+          "mentions": 3,
+          "stage": "early_buzz"
+        },
+        "BULL": {
+          "mentions": 2,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 52,
+          "stage": "peak_frenzy"
+        },
+        "TSLA": {
+          "mentions": 6,
+          "stage": "early_buzz"
+        },
+        "AGI": {
+          "mentions": 7,
+          "stage": "heating_up"
+        },
+        "MU": {
+          "mentions": 16,
+          "stage": "peak_frenzy"
+        },
+        "DELL": {
+          "mentions": 2,
+          "stage": "early_buzz"
+        },
+        "AAPL": {
+          "mentions": 9,
+          "stage": "heating_up"
+        },
+        "IQ": {
+          "mentions": 9,
+          "stage": "heating_up"
+        },
+        "NBIS": {
+          "mentions": 9,
+          "stage": "cooling_off"
+        },
+        "GME": {
+          "mentions": 4,
+          "stage": "heating_up"
+        },
+        "MSTR": {
+          "mentions": 6,
+          "stage": "cooling_off"
+        },
+        "RDDT": {
+          "mentions": 4,
+          "stage": "heating_up"
+        },
+        "AMD": {
+          "mentions": 7,
+          "stage": "cooling_off"
+        },
+        "SNDK": {
+          "mentions": 5,
+          "stage": "cooling_off"
+        },
+        "MAGA": {
+          "mentions": 7,
+          "stage": "cooling_off"
+        },
+        "ASML": {
+          "mentions": 5,
+          "stage": "cooling_off"
+        },
+        "ASTS": {
+          "mentions": 4,
+          "stage": "early_buzz"
+        },
+        "GOOG": {
+          "mentions": 4,
+          "stage": "cooling_off"
+        }
+      }
     }
   ]
 }
