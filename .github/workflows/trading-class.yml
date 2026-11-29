@@ -1,0 +1,75 @@
+name: Trading class
+
+on:
+  # Weekly schedule stays off until Sean approves a sample post.
+  # Monday 7:00 AM PT in PST is 15:00 UTC; during PDT this would run at 8:00 AM PT.
+  # schedule:
+  #   - cron: "0 15 * * 1"
+  workflow_dispatch:
+    inputs:
+      lesson:
+        description: "1-based lesson number to post (leave empty to use the start date)"
+        required: false
+        type: string
+      start_date:
+        description: "YYYY-MM-DD class start date (Monday). Overrides CLASS_START_DATE."
+        required: false
+        type: string
+  pull_request:
+    paths:
+      - "trading_class.py"
+      - "test_trading_class.py"
+      - "trading-class/**"
+      - ".github/workflows/trading-class.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trading-class
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run tests
+        run: python -m unittest test_trading_class.py
+
+  post:
+    if: github.event_name == 'workflow_dispatch'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLASS_START_DATE: "2026-12-07"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Post the weekly lesson
+        env:
+          TRADING_CLASS_WEBHOOK_URL: ${{ secrets.TRADING_CLASS_WEBHOOK_URL }}
+        run: |
+          args=(--post)
+          if [ -n "${{ inputs.start_date }}" ]; then
+            args+=(--start-date "${{ inputs.start_date }}")
+          fi
+          if [ -n "${{ inputs.lesson }}" ]; then
+            args+=(--lesson "${{ inputs.lesson }}")
+          fi
+          python trading_class.py "${args[@]}"
