@@ -107,6 +107,7 @@ class MessageTests(unittest.TestCase):
         self.assertIn("Retail talk versus the tape", text)
         self.assertIn("PT", text)
         self.assertIn("Top 8", text)
+        self.assertIn("https://winningedge24.github.io/tsc-tools/meme-screener/", text)
         self.assertIn("#1 T1", text)
         self.assertIn("Early buzz", text)
         self.assertIn("New today", text)
@@ -128,6 +129,7 @@ class MessageTests(unittest.TestCase):
         text = msgs[0]["content"]
         self.assertIn("**The Meme Pit**", text)
         self.assertIn("On-chain heat versus the tape", text)
+        self.assertIn("https://winningedge24.github.io/tsc-tools/meme-coins/", text)
         self.assertIn("SI", text)
         self.assertIn("Peak frenzy", text)
         self.assertIn("Extreme 24h pump", text)
@@ -141,6 +143,7 @@ class MessageTests(unittest.TestCase):
         msgs = build_board_messages("hype_tape", {"updated_at": "2026-11-29T14:15:44-08:00", "tickers": []})
         self.assertEqual(len(msgs), 1)
         self.assertIn("**The Hype Tape**", msgs[0]["content"])
+        self.assertIn("https://winningedge24.github.io/tsc-tools/meme-screener/", msgs[0]["content"])
         self.assertIn("No names", msgs[0]["content"])
         self.assertIn(FOOTER_TEXT, msgs[0]["content"])
 

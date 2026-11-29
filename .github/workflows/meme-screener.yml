@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: meme-screener
@@ -36,15 +36,23 @@ jobs:
       - name: Run tests
         run: python -m unittest test_meme_screener.py test_talk_sources.py test_board_discord.py
 
-      - name: Restore history cache
-        uses: actions/cache@v4
-        with:
-          path: /tmp/hype-tape-history.json
-          key: hype-tape-history-${{ github.run_id }}
-          restore-keys: |
-            hype-tape-history-
-
-      - name: Post The Hype Tape
+      - name: Refresh screener data
         env:
           STOCK_SCREENER_WEBHOOK_URL: ${{ secrets.STOCK_SCREENER_WEBHOOK_URL }}
-        run: python meme_screener.py --output /tmp/hype-tape-data.json --history /tmp/hype-tape-history.json --post-discord
+        run: python meme_screener.py --output meme-screener/data.json --history meme-screener/history.json --post-discord
+
+      - name: Commit if data changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add meme-screener/data.json meme-screener/history.json
+          if git diff --quiet --cached; then
+            echo "No data change"
+            exit 0
+          fi
+          git commit -m "Update meme screener data"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            sleep 4
+          done
+          exit 1

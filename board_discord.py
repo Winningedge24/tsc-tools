@@ -30,12 +30,14 @@ BOARDS = {
         "tagline": "Retail talk versus the tape.",
         "color": HYPE_TAPE_COLOR,
         "kind": "stock",
+        "page_url": "https://winningedge24.github.io/tsc-tools/meme-screener/",
     },
     "meme_pit": {
         "title": "The Meme Pit",
         "tagline": "On-chain heat versus the tape.",
         "color": MEME_PIT_COLOR,
         "kind": "crypto",
+        "page_url": "https://winningedge24.github.io/tsc-tools/meme-coins/",
     },
 }
 
@@ -307,6 +309,7 @@ def build_board_content(board: str, payload: dict[str, Any], limit: int = POST_L
         f"**{meta['title']}**",
         meta["tagline"],
         f"Issued **{issued}** · Top {len(tickers)}." if tickers else f"Issued **{issued}**.",
+        f"Full board: {meta['page_url']}",
     ]
 
     def pack(include_blurb: bool, include_voices: bool, include_risks: bool) -> str:
