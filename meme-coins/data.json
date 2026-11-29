@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-29T14:13:27-08:00",
+  "updated_at": "2026-11-29T14:14:17-08:00",
   "source": "CoinGecko meme-token markets \u00b7 CoinGecko trending \u00b7 ApeWisdom crypto \u00b7 DexScreener boosts",
   "timezone": "America/Los_Angeles",
   "talk_status": {
@@ -47,6 +47,7 @@
         0.04571465,
         0.04571465,
         0.04571465,
+        0.04571465,
         0.04571465
       ],
       "blurb": "SI is up +1067% in 24 hours, with 4.6\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
@@ -71,7 +72,7 @@
       "symbol": "MOONDOGE",
       "name": "MoonDoge",
       "price": 0.0001747,
-      "change_1h": -48.54,
+      "change_1h": -48.06,
       "change_24h": 391.0,
       "change_7d": null,
       "volume_24h": 1518404.82,
@@ -113,6 +114,7 @@
         0.0001618,
         0.0001569,
         0.0001575,
+        0.0001747,
         0.0001747
       ],
       "blurb": "MOONDOGE is up +391% in 24 hours, with 8.7\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
@@ -172,7 +174,7 @@
       "symbol": "MELYON",
       "name": "Melyon",
       "price": 0.0001843,
-      "change_1h": -10.19,
+      "change_1h": -10.65,
       "change_24h": 3845.0,
       "change_7d": null,
       "volume_24h": 593835.88,
@@ -214,6 +216,7 @@
         0.0001533,
         0.0001524,
         0.0001532,
+        0.0001843,
         0.0001843
       ],
       "blurb": "MELYON is up +3845% in 24 hours, with 3.2\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
@@ -279,6 +282,7 @@
         2.218e-05,
         2.218e-05,
         2.218e-05,
+        2.218e-05,
         2.218e-05
       ],
       "blurb": "MOONTRA is up +489% in 24 hours, with 1.4\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
@@ -301,15 +305,15 @@
       "id": "dex:solana:AvvXpCVph4PtJ5urfhetPkdZYh8o4uW7CawUA2MK8hFT",
       "symbol": "STEADY",
       "name": "Steady",
-      "price": 0.0006779,
-      "change_1h": 9.13,
+      "price": 0.0006782,
+      "change_1h": 9.18,
       "change_24h": 216.0,
       "change_7d": null,
-      "volume_24h": 890987.87,
-      "market_cap": 675628,
-      "turnover": 1.3188,
-      "liquidity_usd": 117252.01,
-      "txns_24h": 15197,
+      "volume_24h": 891096.99,
+      "market_cap": 675947,
+      "turnover": 1.3183,
+      "liquidity_usd": 117277.76,
+      "txns_24h": 15201,
       "boosts": 500,
       "chain": "solana",
       "url": "https://dexscreener.com/solana/fa2wage4wktwygtpmkaxsegnyze7anje4byzzlhymtka",
@@ -320,7 +324,7 @@
       "trending_rank": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 17.4261,
+      "score": 17.4274,
       "hype": 86,
       "stage": "peak_frenzy",
       "stage_label": "Peak frenzy",
@@ -344,7 +348,8 @@
         0.0006742,
         0.0006737,
         0.0006957,
-        0.0006779
+        0.0006779,
+        0.0006782
       ],
       "blurb": "STEADY is up +216% in 24 hours, with 1.3\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
       "rank": 5,
@@ -397,6 +402,7 @@
         0.056925,
         0.056925,
         0.056808,
+        0.056704,
         0.056704
       ],
       "blurb": "DOGE is getting attention, but 24h turnover is still light \u2014 more chatter than trade.",
@@ -486,6 +492,7 @@
         0.00430942,
         0.00430942,
         0.00429559,
+        0.00428042,
         0.00428042
       ],
       "blurb": "PENGU is picking up mentions or trending attention, with the tape still catching up.",
@@ -575,6 +582,7 @@
         3.42e-06,
         3.42e-06,
         3.41e-06,
+        3.4e-06,
         3.4e-06
       ],
       "blurb": "PEPE is a quieter print \u2014 no strong momentum burst right now.",
@@ -630,71 +638,6 @@
       }
     },
     {
-      "id": "dex:solana:RecRFwNXRbTuDwDnvokNv5h4hLQubaDZMJwKfshpump",
-      "symbol": "MOSTO",
-      "name": "MOSTO",
-      "price": 5.03e-05,
-      "change_1h": 8.12,
-      "change_24h": 180.0,
-      "change_7d": null,
-      "volume_24h": 25015.06,
-      "market_cap": 50297,
-      "turnover": 0.4973,
-      "liquidity_usd": 14639.61,
-      "txns_24h": 1561,
-      "boosts": 50,
-      "chain": "solana",
-      "url": "https://dexscreener.com/solana/6mbvqnyjf3unm3wsl2ncjna9ijre7tfrct6yhdmd7qvr",
-      "source": "dexscreener",
-      "mentions": 0,
-      "mentions_24h_ago": null,
-      "mention_growth": 0.0,
-      "trending_rank": null,
-      "volume_change_24h": null,
-      "is_new": false,
-      "score": 11.2721,
-      "hype": 71,
-      "stage": "peak_frenzy",
-      "stage_label": "Peak frenzy",
-      "hype_vs_reality": "thin_tape",
-      "hype_vs_reality_label": "The move is running on thin liquidity",
-      "risk_flags": [
-        {
-          "id": "tiny_cap",
-          "label": "Tiny market cap \u2014 moves can be violent and easy to fake."
-        },
-        {
-          "id": "thin_liquidity",
-          "label": "Thin liquidity \u2014 orders can slip hard."
-        },
-        {
-          "id": "extreme_pump",
-          "label": "Extreme 24h pump \u2014 late, crowded, and fragile."
-        }
-      ],
-      "price_history": [
-        4.657e-05,
-        4.657e-05,
-        4.657e-05,
-        5.03e-05
-      ],
-      "blurb": "MOSTO is up +180% in 24 hours, with 0.5\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
-      "rank": 9,
-      "talk": {
-        "reddit": {
-          "status": "blocked",
-          "posts": [],
-          "subreddit_mix": [],
-          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
-        },
-        "stocktwits": {
-          "status": "missing"
-        },
-        "breadth": "too_thin",
-        "breadth_label": "Too little chatter to tell"
-      }
-    },
-    {
       "id": "cg:official-trump",
       "coingecko_id": "official-trump",
       "symbol": "TRUMP",
@@ -729,10 +672,11 @@
         0.706539,
         0.706539,
         0.705249,
+        0.704011,
         0.704011
       ],
       "blurb": "Volume is heavy at 0.5\u00d7 market cap in 24h volume, ahead of the social buzz.",
-      "rank": 10,
+      "rank": 9,
       "talk": {
         "reddit": {
           "status": "blocked",
@@ -784,6 +728,72 @@
       }
     },
     {
+      "id": "dex:solana:RecRFwNXRbTuDwDnvokNv5h4hLQubaDZMJwKfshpump",
+      "symbol": "MOSTO",
+      "name": "MOSTO",
+      "price": 5.03e-05,
+      "change_1h": 8.12,
+      "change_24h": 172.0,
+      "change_7d": null,
+      "volume_24h": 24947.23,
+      "market_cap": 50297,
+      "turnover": 0.496,
+      "liquidity_usd": 14639.61,
+      "txns_24h": 1557,
+      "boosts": 50,
+      "chain": "solana",
+      "url": "https://dexscreener.com/solana/6mbvqnyjf3unm3wsl2ncjna9ijre7tfrct6yhdmd7qvr",
+      "source": "dexscreener",
+      "mentions": 0,
+      "mentions_24h_ago": null,
+      "mention_growth": 0.0,
+      "trending_rank": null,
+      "volume_change_24h": null,
+      "is_new": false,
+      "score": 10.8802,
+      "hype": 70,
+      "stage": "peak_frenzy",
+      "stage_label": "Peak frenzy",
+      "hype_vs_reality": "thin_tape",
+      "hype_vs_reality_label": "The move is running on thin liquidity",
+      "risk_flags": [
+        {
+          "id": "tiny_cap",
+          "label": "Tiny market cap \u2014 moves can be violent and easy to fake."
+        },
+        {
+          "id": "thin_liquidity",
+          "label": "Thin liquidity \u2014 orders can slip hard."
+        },
+        {
+          "id": "extreme_pump",
+          "label": "Extreme 24h pump \u2014 late, crowded, and fragile."
+        }
+      ],
+      "price_history": [
+        4.657e-05,
+        4.657e-05,
+        4.657e-05,
+        5.03e-05,
+        5.03e-05
+      ],
+      "blurb": "MOSTO is up +172% in 24 hours, with 0.5\u00d7 market cap in 24h volume \u2014 an extreme pump that can unwind just as fast.",
+      "rank": 10,
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "missing"
+        },
+        "breadth": "too_thin",
+        "breadth_label": "Too little chatter to tell"
+      }
+    },
+    {
       "id": "cg:shiba-inu",
       "coingecko_id": "shiba-inu",
       "symbol": "SHIB",
@@ -818,6 +828,7 @@
         3.56e-06,
         3.56e-06,
         3.55e-06,
+        3.54e-06,
         3.54e-06
       ],
       "blurb": "SHIB is a quieter print \u2014 no strong momentum burst right now.",
@@ -873,6 +884,72 @@
       }
     },
     {
+      "id": "dex:solana:BeE2fepAq5JrovCruxGXQd5aHfbPFtk1JKS4a1M9pump",
+      "symbol": "XRP1000",
+      "name": "XRP1000",
+      "price": 0.000179,
+      "change_1h": -2.46,
+      "change_24h": 89.23,
+      "change_7d": null,
+      "volume_24h": 267420.93,
+      "market_cap": 179039,
+      "turnover": 1.4936,
+      "liquidity_usd": 29742.32,
+      "txns_24h": 10545,
+      "boosts": 100,
+      "chain": "solana",
+      "url": "https://dexscreener.com/solana/56yztoed2fafuakup6pcytvyw6quucngjerpcr9jxvfy",
+      "source": "dexscreener",
+      "mentions": 0,
+      "mentions_24h_ago": null,
+      "mention_growth": 0.0,
+      "trending_rank": null,
+      "volume_change_24h": null,
+      "is_new": false,
+      "score": 8.646,
+      "hype": 62,
+      "stage": "peak_frenzy",
+      "stage_label": "Peak frenzy",
+      "hype_vs_reality": "thin_tape",
+      "hype_vs_reality_label": "The move is running on thin liquidity",
+      "risk_flags": [
+        {
+          "id": "tiny_cap",
+          "label": "Tiny market cap \u2014 moves can be violent and easy to fake."
+        },
+        {
+          "id": "thin_liquidity",
+          "label": "Thin liquidity \u2014 orders can slip hard."
+        },
+        {
+          "id": "hot_pump",
+          "label": "Sharp 24h pump \u2014 the easy part may already be done."
+        }
+      ],
+      "price_history": [
+        0.0001715,
+        0.0001757,
+        0.000172,
+        0.000179,
+        0.000179
+      ],
+      "blurb": "XRP1000 is running +89%, but liquidity is thin, so fills can slip.",
+      "rank": 12,
+      "talk": {
+        "reddit": {
+          "status": "blocked",
+          "posts": [],
+          "subreddit_mix": [],
+          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
+        },
+        "stocktwits": {
+          "status": "missing"
+        },
+        "breadth": "too_thin",
+        "breadth_label": "Too little chatter to tell"
+      }
+    },
+    {
       "id": "cg:dogwifcoin",
       "coingecko_id": "dogwifcoin",
       "symbol": "WIF",
@@ -907,110 +984,10 @@
         0.135991,
         0.135991,
         0.13557,
+        0.134662,
         0.134662
       ],
       "blurb": "WIF is a quieter print \u2014 no strong momentum burst right now.",
-      "rank": 12,
-      "talk": {
-        "reddit": {
-          "status": "blocked",
-          "posts": [],
-          "subreddit_mix": [],
-          "note": "Reddit refused the request (common from cloud or GitHub Actions IPs)."
-        },
-        "stocktwits": {
-          "status": "ok",
-          "symbol": "WIF.X",
-          "title": "dogwifhat",
-          "instrument_class": "CRYPTO",
-          "watchers": 4022,
-          "recent": 30,
-          "bull": 11,
-          "bear": 14,
-          "unlabeled": 5,
-          "users": [
-            {
-              "username": "Nunya123456",
-              "followers": 49,
-              "posts": 14
-            },
-            {
-              "username": "Die_Hard",
-              "followers": 290,
-              "posts": 8
-            },
-            {
-              "username": "dallasqs",
-              "followers": 13,
-              "posts": 2
-            },
-            {
-              "username": "_StockFox_",
-              "followers": 356,
-              "posts": 1
-            },
-            {
-              "username": "TheBazaarTrades",
-              "followers": 323,
-              "posts": 1
-            }
-          ],
-          "url": "https://stocktwits.com/symbol/WIF.X"
-        },
-        "breadth": "one_loud_account",
-        "breadth_label": "One loud account"
-      }
-    },
-    {
-      "id": "dex:solana:BeE2fepAq5JrovCruxGXQd5aHfbPFtk1JKS4a1M9pump",
-      "symbol": "XRP1000",
-      "name": "XRP1000",
-      "price": 0.000179,
-      "change_1h": 0.29,
-      "change_24h": 85.88,
-      "change_7d": null,
-      "volume_24h": 267478.37,
-      "market_cap": 179039,
-      "turnover": 1.494,
-      "liquidity_usd": 29742.32,
-      "txns_24h": 10547,
-      "boosts": 100,
-      "chain": "solana",
-      "url": "https://dexscreener.com/solana/56yztoed2fafuakup6pcytvyw6quucngjerpcr9jxvfy",
-      "source": "dexscreener",
-      "mentions": 0,
-      "mentions_24h_ago": null,
-      "mention_growth": 0.0,
-      "trending_rank": null,
-      "volume_change_24h": null,
-      "is_new": false,
-      "score": 8.4924,
-      "hype": 61,
-      "stage": "peak_frenzy",
-      "stage_label": "Peak frenzy",
-      "hype_vs_reality": "thin_tape",
-      "hype_vs_reality_label": "The move is running on thin liquidity",
-      "risk_flags": [
-        {
-          "id": "tiny_cap",
-          "label": "Tiny market cap \u2014 moves can be violent and easy to fake."
-        },
-        {
-          "id": "thin_liquidity",
-          "label": "Thin liquidity \u2014 orders can slip hard."
-        },
-        {
-          "id": "hot_pump",
-          "label": "Sharp 24h pump \u2014 the easy part may already be done."
-        }
-      ],
-      "price_history": [
-        0.0001715,
-        0.0001757,
-        0.000172,
-        0.000179
-      ],
-      "blurb": "XRP1000 is running +86%, but liquidity is thin, so fills can slip.",
       "rank": 13
     },
     {
@@ -1048,6 +1025,7 @@
         0.00474956,
         0.00474956,
         0.00474232,
+        0.00471897,
         0.00471897
       ],
       "blurb": "Volume is heavy at 0.9\u00d7 market cap in 24h volume, ahead of the social buzz.",
@@ -1088,6 +1066,7 @@
         0.04951207,
         0.04951207,
         0.04915518,
+        0.04894917,
         0.04894917
       ],
       "blurb": "CASHCAT is +16% over 24 hours, with no burst beyond that on this print.",
@@ -1128,6 +1107,7 @@
         0.02595552,
         0.02595552,
         0.02590556,
+        0.02575468,
         0.02575468
       ],
       "blurb": "Volume is heavy at 0.7\u00d7 market cap in 24h volume, ahead of the social buzz.",
@@ -1168,6 +1148,7 @@
         2.05e-06,
         2.05e-06,
         2.05e-06,
+        2.04e-06,
         2.04e-06
       ],
       "blurb": "BONK is a quieter print \u2014 no strong momentum burst right now.",
@@ -1178,14 +1159,14 @@
       "symbol": "WOJAK",
       "name": "Wojak",
       "price": 0.001501,
-      "change_1h": -3.92,
-      "change_24h": 57.27,
+      "change_1h": -3.59,
+      "change_24h": 55.62,
       "change_7d": null,
-      "volume_24h": 1339243.79,
+      "volume_24h": 1339243.58,
       "market_cap": 1501400,
       "turnover": 0.892,
       "liquidity_usd": 252197.54,
-      "txns_24h": 20347,
+      "txns_24h": 20345,
       "boosts": 10,
       "chain": "solana",
       "url": "https://dexscreener.com/solana/fdry5i5kuadz1ik8gps26qjj9rw9mpufxmeggc2hnsp7",
@@ -1196,7 +1177,7 @@
       "trending_rank": null,
       "volume_change_24h": null,
       "is_new": false,
-      "score": 6.2978,
+      "score": 6.2174,
       "hype": 50,
       "stage": "early_buzz",
       "stage_label": "Early buzz",
@@ -1216,6 +1197,7 @@
         0.001477,
         0.001493,
         0.001495,
+        0.001501,
         0.001501
       ],
       "blurb": "Volume is heavy at 0.9\u00d7 market cap in 24h volume, ahead of the social buzz.",
@@ -1255,6 +1237,7 @@
       "price_history": [
         0.03037222,
         0.03037086,
+        0.03026547,
         0.03026547
       ],
       "blurb": "MARSCOIN is +12% over 24 hours, with no burst beyond that on this print.",
@@ -1292,6 +1275,7 @@
       "hype_vs_reality_label": "Steady tape",
       "risk_flags": [],
       "price_history": [
+        1.46e-06,
         1.46e-06,
         1.46e-06,
         1.46e-06
@@ -1334,6 +1318,7 @@
         0.076825,
         0.076825,
         0.076579,
+        0.076258,
         0.076258
       ],
       "blurb": "FARTCOIN is a quieter print \u2014 no strong momentum burst right now.",
@@ -1381,6 +1366,7 @@
       "price_history": [
         2.251e-05,
         2.251e-05,
+        2.728e-05,
         2.728e-05
       ],
       "blurb": "The 24h tape is -44% and the crowd is backing off.",
@@ -1418,6 +1404,7 @@
       "hype_vs_reality_label": "Talk without volume",
       "risk_flags": [],
       "price_history": [
+        0.267532,
         0.267532
       ],
       "blurb": "SPX is getting attention, but 24h turnover is still light \u2014 more chatter than trade.",
@@ -1457,6 +1444,7 @@
       "price_history": [
         0.02296978,
         0.02296328,
+        0.02278224,
         0.02278224
       ],
       "blurb": "MUBARAK is a quieter print \u2014 no strong momentum burst right now.",
@@ -1496,6 +1484,7 @@
       "price_history": [
         2.5,
         2.49,
+        2.48,
         2.48
       ],
       "blurb": "ORDI is a quieter print \u2014 no strong momentum burst right now.",

@@ -519,6 +519,136 @@
           "symbol": "ORDI"
         }
       }
+    },
+    {
+      "updated_at": "2026-11-29T14:14:17-08:00",
+      "coins": {
+        "cg:super-iguana": {
+          "price": 0.04571465,
+          "volume": 208320676.0,
+          "symbol": "SI"
+        },
+        "dex:solana:DfJiZgqHebN7zD9wtJ7kqmVdNeLJUCKEoh9pnrqDpump": {
+          "price": 0.0001747,
+          "volume": 1518404.82,
+          "symbol": "MOONDOGE"
+        },
+        "dex:elysium:0x2449631e56494cfd6B54486cfaEEfb2E6473CF05": {
+          "price": 0.0001843,
+          "volume": 593835.88,
+          "symbol": "MELYON"
+        },
+        "dex:elysium:0x575fEE62fB5c58d42CEF44687cf146003D94CCfa": {
+          "price": 2.218e-05,
+          "volume": 30148.62,
+          "symbol": "MOONTRA"
+        },
+        "dex:solana:AvvXpCVph4PtJ5urfhetPkdZYh8o4uW7CawUA2MK8hFT": {
+          "price": 0.0006782,
+          "volume": 891096.99,
+          "symbol": "STEADY"
+        },
+        "cg:dogecoin": {
+          "price": 0.056704,
+          "volume": 333452101.0,
+          "symbol": "DOGE"
+        },
+        "cg:pudgy-penguins": {
+          "price": 0.00428042,
+          "volume": 43017571.0,
+          "symbol": "PENGU"
+        },
+        "cg:pepe": {
+          "price": 3.4e-06,
+          "volume": 271956728.0,
+          "symbol": "PEPE"
+        },
+        "cg:official-trump": {
+          "price": 0.704011,
+          "volume": 97716224.0,
+          "symbol": "TRUMP"
+        },
+        "dex:solana:RecRFwNXRbTuDwDnvokNv5h4hLQubaDZMJwKfshpump": {
+          "price": 5.03e-05,
+          "volume": 24947.23,
+          "symbol": "MOSTO"
+        },
+        "cg:shiba-inu": {
+          "price": 3.54e-06,
+          "volume": 45044460.0,
+          "symbol": "SHIB"
+        },
+        "dex:solana:BeE2fepAq5JrovCruxGXQd5aHfbPFtk1JKS4a1M9pump": {
+          "price": 0.000179,
+          "volume": 267420.93,
+          "symbol": "XRP1000"
+        },
+        "cg:dogwifcoin": {
+          "price": 0.134662,
+          "volume": 43275102.0,
+          "symbol": "WIF"
+        },
+        "cg:constitutiondao": {
+          "price": 0.00471897,
+          "volume": 20774633.0,
+          "symbol": "PEOPLE"
+        },
+        "cg:cash-cat": {
+          "price": 0.04894917,
+          "volume": 16197839.0,
+          "symbol": "CASHCAT"
+        },
+        "cg:peanut-the-squirrel": {
+          "price": 0.02575468,
+          "volume": 17122434.0,
+          "symbol": "PNUT"
+        },
+        "cg:bonk": {
+          "price": 2.04e-06,
+          "volume": 19166690.0,
+          "symbol": "BONK"
+        },
+        "dex:solana:8J69rbLTzWWgUJziFY8jeu5tDwEPBwUz4pKBMr5rpump": {
+          "price": 0.001501,
+          "volume": 1339243.58,
+          "symbol": "WOJAK"
+        },
+        "cg:marscoin-4": {
+          "price": 0.03026547,
+          "volume": 8517933.0,
+          "symbol": "MARSCOIN"
+        },
+        "cg:ape-and-pepe": {
+          "price": 1.46e-06,
+          "volume": 13628584.0,
+          "symbol": "APEPE"
+        },
+        "cg:fartcoin": {
+          "price": 0.076258,
+          "volume": 11347261.0,
+          "symbol": "FARTCOIN"
+        },
+        "dex:solana:5uuSiadvZCPZtCzy78ufJD8yw1hxH2JEDp1ychUHpump": {
+          "price": 2.728e-05,
+          "volume": 215631.96,
+          "symbol": "EMMA"
+        },
+        "cg:spx6900": {
+          "price": 0.267532,
+          "volume": 3511843.0,
+          "symbol": "SPX"
+        },
+        "cg:mubarak": {
+          "price": 0.02278224,
+          "volume": 6706695.0,
+          "symbol": "MUBARAK"
+        },
+        "cg:ordinals": {
+          "price": 2.48,
+          "volume": 8279811.0,
+          "symbol": "ORDI"
+        }
+      }
     }
   ]
 }
