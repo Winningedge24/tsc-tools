@@ -5,12 +5,21 @@ import unittest
 
 import pandas as pd
 
+from datetime import datetime
 from meme_screener import (
     DENYLIST,
+    PT,
+    annotate_rows,
+    append_snapshot,
     as_int,
     compute_flags,
     compute_score,
+    hype_meter,
+    hype_vs_reality,
+    is_new_today,
     mention_growth,
+    mention_series,
+    momentum_stage,
     parse_apewisdom,
     rank_rows,
     session_stats,
@@ -139,6 +148,66 @@ class SessionStatsTests(unittest.TestCase):
         stats = session_stats(pd.DataFrame())
         self.assertIsNone(stats["price"])
         self.assertIsNone(stats["rel_volume"])
+
+
+
+class StageAndTapeTests(unittest.TestCase):
+    def test_cooling_off_when_mentions_drop(self):
+        self.assertEqual(momentum_stage(40, -0.37, False, 40), "cooling_off")
+
+    def test_early_buzz_for_small_rising_name(self):
+        self.assertEqual(momentum_stage(5, 4.0, False, 40), "early_buzz")
+        self.assertEqual(momentum_stage(8, 2.0, True, 40), "early_buzz")
+
+    def test_heating_up_for_rising_established_name(self):
+        self.assertEqual(momentum_stage(14, 0.75, False, 40), "heating_up")
+
+    def test_peak_frenzy_for_loud_but_flattening_name(self):
+        self.assertEqual(momentum_stage(15, 0.07, False, 40), "peak_frenzy")
+
+    def test_hype_vs_reality_labels(self):
+        self.assertEqual(hype_vs_reality(1.0, 2.4, 5.0), "volume_confirming")
+        self.assertEqual(hype_vs_reality(1.0, 0.4, 1.0), "talk_without_volume")
+        self.assertEqual(hype_vs_reality(-0.4, 0.8, -1.0), "hype_fading")
+        self.assertEqual(hype_vs_reality(0.0, 2.5, 3.0), "volume_leading")
+        self.assertEqual(hype_vs_reality(0.8, 1.5, -4.0), "talk_while_selling")
+
+    def test_hype_meter_is_bounded(self):
+        self.assertEqual(hype_meter(0), 0)
+        self.assertGreater(hype_meter(10), hype_meter(4))
+        self.assertLessEqual(hype_meter(80), 100)
+
+    def test_new_today_needs_a_prior_day(self):
+        now = datetime(2026, 11, 27, 10, 0, tzinfo=PT)
+        history = [{"updated_at": "2026-11-26T12:30:00-08:00", "mentions": {"NVDA": 40, "GME": 1}}]
+        self.assertTrue(is_new_today("BYND", history, now))
+        self.assertFalse(is_new_today("NVDA", history, now))
+        self.assertFalse(is_new_today("BYND", [], now))
+
+    def test_mention_series_and_history_cap(self):
+        history = [
+            {"updated_at": "2026-11-25T10:00:00-08:00", "mentions": {"GME": 1}},
+            {"updated_at": "2026-11-26T10:00:00-08:00", "mentions": {"GME": 2, "NVDA": 9}},
+        ]
+        self.assertEqual(mention_series("GME", history, 5), [1, 2, 5])
+        self.assertEqual(mention_series("NEW", [], 8, mentions_24h_ago=2), [2, 8])
+        out = append_snapshot(history, "2026-11-27T10:00:00-08:00", [{"ticker": "GME", "mentions": 5}])
+        self.assertEqual(len(out), 3)
+        self.assertEqual(out[-1]["mentions"]["GME"], 5)
+
+    def test_annotate_adds_blurb_and_badges(self):
+        now = datetime(2026, 11, 27, 10, 0, tzinfo=PT)
+        history = [{"updated_at": "2026-11-26T12:30:00-08:00", "mentions": {"NVDA": 40}}]
+        rows = rank_rows([
+            {"ticker": "GME", "mentions": 5, "mention_growth": 4.0, "rel_volume": 0.4, "change_pct": -2.3, "name": "GameStop"},
+        ])
+        annotate_rows(rows, history, now)
+        self.assertTrue(rows[0]["is_new"])
+        self.assertEqual(rows[0]["stage"], "early_buzz")
+        self.assertEqual(rows[0]["hype_vs_reality"], "talk_without_volume")
+        self.assertIn("New to the tape", rows[0]["blurb"])
+        self.assertEqual(rows[0]["mention_history"], [5])
+        self.assertGreater(rows[0]["hype"], 0)
 
 
 if __name__ == "__main__":

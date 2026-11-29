@@ -26,6 +26,7 @@ USER_AGENT = "TSC-Tools-Meme-Screener/1.0 (https://winningedge24.github.io/tsc-t
 PT = ZoneInfo("America/Los_Angeles")
 ENRICH_CANDIDATES = 30
 OUTPUT_LIMIT = 25
+MAX_HISTORY = 40
 
 # Broad index products — not useful as "meme stock" names.
 INDEX_ETFS = {
@@ -314,6 +315,215 @@ def enrich_tickers(tickers: list[str]) -> dict[str, dict[str, Any]]:
     return result
 
 
+
+
+STAGE_LABELS = {
+    "early_buzz": "Early buzz",
+    "heating_up": "Heating up",
+    "peak_frenzy": "Peak frenzy",
+    "cooling_off": "Cooling off",
+}
+
+HYPE_LABELS = {
+    "volume_confirming": "Volume confirming the hype",
+    "talk_without_volume": "Talk without volume",
+    "hype_fading": "Hype fading",
+    "volume_leading": "Volume leading the talk",
+    "talk_while_selling": "Talk, but the price is sliding",
+    "talk_building": "Talk is building",
+    "steady": "Steady tape",
+}
+
+
+def hype_meter(score: float) -> int:
+    """Map a raw score onto a stable 0–100 hype meter."""
+    score = max(float(score or 0.0), 0.0)
+    return int(max(0, min(100, round(100 * (1 - math.exp(-score / 8.0))))))
+
+
+def momentum_stage(mentions: int, growth: float, is_new: bool, max_mentions: int) -> str:
+    """Label the mention trajectory for a momentum read."""
+    mentions = int(mentions or 0)
+    growth = float(growth or 0.0)
+    max_mentions = max(int(max_mentions or 0), 1)
+    share = mentions / max_mentions
+    if growth <= -0.25:
+        return "cooling_off"
+    loud = mentions >= 12 or share >= 0.55
+    if loud and growth <= 0.35:
+        return "peak_frenzy"
+    if (is_new or mentions <= 6) and growth >= 0.5:
+        return "early_buzz"
+    if growth >= 0.3:
+        return "heating_up"
+    if loud:
+        return "peak_frenzy"
+    if growth < 0:
+        return "cooling_off"
+    if is_new:
+        return "early_buzz"
+    return "heating_up" if growth > 0 else "early_buzz"
+
+
+def hype_vs_reality(growth: float, rel_volume: float | None, change_pct: float | None) -> str:
+    """Compare mention growth with what the tape (price and volume) is doing."""
+    growth = float(growth or 0.0)
+    rising = growth >= 0.5
+    fading = growth <= -0.25
+    heavy = rel_volume is not None and rel_volume >= 2.0
+    quiet = rel_volume is not None and rel_volume < 1.2
+    if rising and heavy:
+        return "volume_confirming"
+    if rising and quiet:
+        return "talk_without_volume"
+    if fading:
+        return "hype_fading"
+    if heavy and growth <= 0.15:
+        return "volume_leading"
+    if rising and change_pct is not None and change_pct <= -3:
+        return "talk_while_selling"
+    if rising:
+        return "talk_building"
+    return "steady"
+
+
+def one_liner(row: dict[str, Any]) -> str:
+    """Short plain-English read, generated from rules (no model per run)."""
+    mentions = int(row.get("mentions") or 0)
+    growth = float(row.get("mention_growth") or 0.0)
+    rvol = as_float(row.get("rel_volume"))
+    change = as_float(row.get("change_pct"))
+    vs = row.get("hype_vs_reality")
+    is_new = bool(row.get("is_new"))
+    pct = abs(growth) * 100
+    mention_word = "mention" if mentions == 1 else "mentions"
+    rvol_txt = f"{rvol:.1f}× average" if rvol is not None else None
+    if is_new and growth >= 0.5:
+        return f"New to the tape today — already {mentions} {mention_word} and rising fast."
+    if vs == "volume_confirming":
+        return f"Mentions are up {pct:.0f}% vs yesterday and volume is {rvol_txt} — the tape is confirming the buzz."
+    if vs == "talk_without_volume":
+        vol_bit = f", but volume is only {rvol_txt}" if rvol_txt else ", but volume is quiet"
+        return f"Talk jumped {pct:.0f}% vs yesterday{vol_bit} — lots of chatter, not much trade."
+    if vs == "hype_fading":
+        return f"Mentions are down {pct:.0f}% from yesterday. The crowd is backing off."
+    if vs == "volume_leading":
+        return f"Volume is heavy at {rvol_txt}, but the mention count isn't keeping up yet."
+    if vs == "talk_while_selling":
+        ch = f"{change:.1f}%" if change is not None else "down"
+        return f"Mentions are rising, but the price is {ch} — talk isn't showing up on the tape yet."
+    if vs == "talk_building":
+        return f"Mentions are up {pct:.0f}% vs yesterday, with {mentions} {mention_word} in the current window."
+    if change is not None and abs(change) >= 3:
+        direction = "up" if change > 0 else "down"
+        return f"{mentions} {mention_word}, and the latest session is {direction} {abs(change):.1f}%."
+    return f"{mentions} {mention_word}, roughly in line with yesterday's buzz."
+
+
+def parse_ts(value: Any) -> datetime | None:
+    if not value:
+        return None
+    text = str(value).replace("Z", "+00:00")
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=PT)
+    return dt
+
+
+def snapshot_date(snapshot: dict[str, Any]):
+    dt = parse_ts(snapshot.get("updated_at"))
+    return dt.astimezone(PT).date() if dt else None
+
+
+def load_history(path: Path | None) -> list[dict[str, Any]]:
+    if path is None or not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    if isinstance(data, dict):
+        snaps = data.get("snapshots") or []
+    elif isinstance(data, list):
+        snaps = data
+    else:
+        return []
+    return [s for s in snaps if isinstance(s, dict) and isinstance(s.get("mentions"), dict)]
+
+
+def save_history(path: Path, snapshots: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"snapshots": snapshots}, indent=2) + "\n", encoding="utf-8")
+
+
+def is_new_today(ticker: str, history: list[dict[str, Any]], now: datetime) -> bool:
+    """True when the ticker was not on the last pre-today snapshot. First run: not new."""
+    today = now.astimezone(PT).date()
+    prior = [s for s in history if snapshot_date(s) is not None and snapshot_date(s) < today]
+    if not prior:
+        return False
+    return ticker not in (prior[-1].get("mentions") or {})
+
+
+def mention_series(
+    ticker: str,
+    history: list[dict[str, Any]],
+    current_mentions: int,
+    mentions_24h_ago: int | None = None,
+) -> list[int]:
+    series: list[int] = []
+    for snap in history:
+        value = (snap.get("mentions") or {}).get(ticker)
+        if value is not None:
+            series.append(int(value))
+    if not series and mentions_24h_ago is not None:
+        series.append(int(mentions_24h_ago))
+    series.append(int(current_mentions or 0))
+    return series[-MAX_HISTORY:]
+
+
+def append_snapshot(
+    history: list[dict[str, Any]],
+    when_iso: str,
+    tickers: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    snap = {
+        "updated_at": when_iso,
+        "mentions": {str(r["ticker"]): int(r.get("mentions") or 0) for r in tickers},
+    }
+    out = list(history)
+    if out and out[-1].get("updated_at") == when_iso:
+        out[-1] = snap
+    else:
+        out.append(snap)
+    return out[-MAX_HISTORY:]
+
+
+def annotate_rows(
+    rows: list[dict[str, Any]],
+    history: list[dict[str, Any]],
+    now: datetime,
+) -> list[dict[str, Any]]:
+    max_mentions = max((int(r.get("mentions") or 0) for r in rows), default=1) or 1
+    for row in rows:
+        growth = float(row.get("mention_growth") or 0.0)
+        mentions = int(row.get("mentions") or 0)
+        rvol = as_float(row.get("rel_volume"))
+        change = as_float(row.get("change_pct"))
+        row["is_new"] = is_new_today(row["ticker"], history, now)
+        row["stage"] = momentum_stage(mentions, growth, row["is_new"], max_mentions)
+        row["stage_label"] = STAGE_LABELS[row["stage"]]
+        row["hype_vs_reality"] = hype_vs_reality(growth, rvol, change)
+        row["hype_vs_reality_label"] = HYPE_LABELS[row["hype_vs_reality"]]
+        row["hype"] = hype_meter(float(row.get("score") or 0.0))
+        row["mention_history"] = mention_series(row["ticker"], history, mentions, row.get("mentions_24h_ago"))
+        row["blurb"] = one_liner(row)
+    return rows
+
+
 def rank_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for row in rows:
         growth = float(row.get("mention_growth") or 0.0)
@@ -327,7 +537,10 @@ def rank_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
-def build_payload(now: datetime | None = None) -> dict[str, Any]:
+def build_payload(
+    now: datetime | None = None,
+    history: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     buzz, source = load_buzz()
     buzz.sort(key=lambda r: (-int(r.get("mentions") or 0), r["ticker"]))
     candidates = buzz[:ENRICH_CANDIDATES]
@@ -343,6 +556,7 @@ def build_payload(now: datetime | None = None) -> dict[str, Any]:
         when = when.replace(tzinfo=PT)
     else:
         when = when.astimezone(PT)
+    annotate_rows(ranked, history or [], when)
     return {
         "updated_at": when.isoformat(timespec="seconds"),
         "source": source,
@@ -352,16 +566,24 @@ def build_payload(now: datetime | None = None) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Refresh the TSC meme stock screener JSON")
+    parser = argparse.ArgumentParser(description="Refresh the TSC Hype Tape JSON")
     parser.add_argument(
         "--output",
         default="meme-screener/data.json",
         help="Path to write the JSON file",
     )
-    parser.add_argument("--dry-run", action="store_true", help="Print JSON to stdout and do not write a file")
+    parser.add_argument(
+        "--history",
+        default="meme-screener/history.json",
+        help="Rolling mention-history file used for sparklines and 'new today' badges",
+    )
+    parser.add_argument("--dry-run", action="store_true", help="Print JSON to stdout and do not write files")
     args = parser.parse_args(argv)
 
-    payload = build_payload()
+    history_path = Path(args.history)
+    history = load_history(history_path)
+    payload = build_payload(history=history)
+    new_history = append_snapshot(history, payload["updated_at"], payload["tickers"])
     text = json.dumps(payload, indent=2)
     if args.dry_run:
         print(text)
@@ -369,6 +591,7 @@ def main(argv: list[str] | None = None) -> int:
     path = Path(args.output)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text + "\n", encoding="utf-8")
+    save_history(history_path, new_history)
     print(f"Wrote {len(payload.get('tickers') or [])} tickers to {path}", file=sys.stderr)
     return 0
 
