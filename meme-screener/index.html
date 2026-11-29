@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f14">
+  <meta name="description" content="See which meme and retail-hype stocks are being discussed right now, ranked by mentions, rising buzz, and unusual volume.">
+  <title>TSC Meme Stock Screener</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --bg-elev: #121820;
+      --bg-input: #0e141b;
+      --line: #1e2833;
+      --line-strong: #2a3644;
+      --text: #e8edf2;
+      --muted: #8b98a5;
+      --dim: #6a7682;
+      --green: #3dcf8e;
+      --green-bg: rgba(61, 207, 142, 0.12);
+      --red: #f07167;
+      --red-bg: rgba(240, 113, 103, 0.12);
+      --amber: #e6b450;
+      --amber-bg: rgba(230, 180, 80, 0.12);
+      --accent: #5b9fd4;
+      --radius: 14px;
+      --shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 8px 24px rgba(0,0,0,0.28);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      min-height: 100%;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body { padding: 24px 16px 48px; }
+
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    header { margin-bottom: 18px; }
+
+    .kicker {
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .tool-links {
+      color: var(--dim);
+      font-size: 0.85rem;
+      margin: 0 0 10px;
+    }
+
+    .tool-links a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .tool-links a:hover { text-decoration: underline; }
+
+    .tool-links a[aria-current="page"] {
+      color: var(--text);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    h1 {
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+
+    .lede {
+      color: var(--muted);
+      font-size: 0.95rem;
+      max-width: 48em;
+    }
+
+    .meta {
+      margin-top: 10px;
+      color: var(--dim);
+      font-size: 0.85rem;
+    }
+
+    .meta strong { color: var(--muted); font-weight: 650; }
+
+    .explainer {
+      background: var(--green-bg);
+      border: 1px solid rgba(61, 207, 142, 0.28);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+
+    .explainer h2 {
+      font-size: 0.82rem;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--green);
+      margin-bottom: 6px;
+    }
+
+    .explainer p { font-size: 0.95rem; color: var(--text); }
+
+    section, details {
+      background: var(--bg-elev);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px 18px 16px;
+      margin-bottom: 14px;
+    }
+
+    h2, summary {
+      font-size: 0.82rem;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    section h2 { margin-bottom: 14px; }
+
+    details summary {
+      cursor: pointer;
+      list-style: none;
+    }
+
+    details summary::-webkit-details-marker { display: none; }
+
+    details[open] { padding-bottom: 14px; }
+
+    details[open] summary { margin-bottom: 12px; }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      margin: 0 0 12px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-input);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 0.75rem;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+
+    .pill.surge { background: var(--amber-bg); border-color: rgba(230, 180, 80, 0.28); color: #f0d08a; }
+    .pill.volume { background: var(--green-bg); border-color: rgba(61, 207, 142, 0.28); color: var(--green); }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px 10px 0;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    th {
+      color: var(--dim);
+      font-weight: 600;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    th.sortable:hover { color: var(--text); }
+
+    th.sortable .sort-ind {
+      display: inline-block;
+      width: 0.8em;
+      color: var(--accent);
+    }
+
+    tr:last-child td { border-bottom: 0; }
+
+    td.num, th.num { text-align: right; }
+    td.ticker-cell, th.ticker-col { position: sticky; left: 0; }
+
+    td.ticker-cell {
+      background: var(--bg-elev);
+      padding-right: 16px;
+      box-shadow: 8px 0 8px -8px rgba(0,0,0,0.45);
+    }
+
+    .ticker {
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .name {
+      display: block;
+      color: var(--dim);
+      font-size: 0.75rem;
+      font-weight: 500;
+      max-width: 16em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .up { color: var(--green); font-weight: 650; }
+    .down { color: var(--red); font-weight: 650; }
+
+    .muted { color: var(--dim); }
+
+    .status {
+      color: var(--muted);
+      font-size: 0.95rem;
+      padding: 8px 0;
+    }
+
+    .status.error { color: #f7a8a2; }
+
+    .glossary dt {
+      color: var(--text);
+      font-weight: 650;
+      margin-top: 10px;
+      font-size: 0.9rem;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .glossary dt:first-child { margin-top: 0; }
+
+    .glossary dd {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    footer {
+      color: var(--dim);
+      font-size: 0.82rem;
+      text-align: center;
+      margin-top: 8px;
+      padding: 8px 8px 0;
+    }
+
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 700px) {
+      body { padding: 18px 12px 40px; }
+      h1 { font-size: 1.35rem; }
+      section, details { padding-left: 14px; padding-right: 14px; }
+      th, td { padding-right: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <p class="kicker">Traders Support Collective</p>
+      <p class="tool-links">
+        <a href="../">Position calculator</a>
+        ·
+        <a href="./" aria-current="page">Meme stock screener</a>
+      </p>
+      <h1>Meme Stock Screener</h1>
+      <p class="lede">Names getting the most attention on Reddit’s r/wallstreetbets right now, ranked by how often they’re mentioned, how fast those mentions are rising, and whether volume is unusually high. Broad index ETFs and common false-positive tickers are left out.</p>
+      <p class="meta" id="meta">Loading the latest snapshot…</p>
+    </header>
+
+    <div class="explainer">
+      <h2>How to read this</h2>
+      <p>This is a buzz snapshot, not a buy list. A name can shoot up the ranks because people are talking about it, not because it is a good trade.</p>
+    </div>
+
+    <section>
+      <h2>Ranked names</h2>
+      <p class="legend">
+        <span class="pill surge">🔥 Surging mentions</span>
+        <span>talk is up a lot vs. yesterday</span>
+        <span class="pill volume">📈 Unusual volume</span>
+        <span>today’s volume is at least 2× the recent average</span>
+      </p>
+      <div id="status" class="status" hidden></div>
+      <div class="table-wrap">
+        <table id="screener">
+          <thead>
+            <tr>
+              <th class="sortable num" data-key="rank" data-type="num" aria-sort="ascending"># <span class="sort-ind">▲</span></th>
+              <th class="sortable ticker-col" data-key="ticker" data-type="text">Ticker <span class="sort-ind"></span></th>
+              <th class="sortable" data-key="flags" data-type="flags">Flags <span class="sort-ind"></span></th>
+              <th class="sortable num" data-key="price" data-type="num">Price <span class="sort-ind"></span></th>
+              <th class="sortable num" data-key="change_pct" data-type="num">Today <span class="sort-ind"></span></th>
+              <th class="sortable num" data-key="mentions" data-type="num">Mentions <span class="sort-ind"></span></th>
+              <th class="sortable num" data-key="mention_growth" data-type="num">Vs 24h <span class="sort-ind"></span></th>
+              <th class="sortable num" data-key="rel_volume" data-type="num">Rel vol <span class="sort-ind"></span></th>
+              <th class="sortable num" data-key="market_cap" data-type="num">Market cap <span class="sort-ind"></span></th>
+              <th class="sortable num" data-key="short_percent_of_float" data-type="num">Short % <span class="sort-ind"></span></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <details>
+      <summary>What the columns mean</summary>
+      <dl class="glossary">
+        <dt>#</dt>
+        <dd>Our rank, combining mentions, mention growth, and relative volume. Click any header to sort a different way.</dd>
+        <dt>Mentions</dt>
+        <dd>How many times the ticker was mentioned on r/wallstreetbets in ApeWisdom’s current window.</dd>
+        <dt>Vs 24h</dt>
+        <dd>How much those mentions are up or down compared with 24 hours earlier. A big jump gets a 🔥 flag.</dd>
+        <dt>Today</dt>
+        <dd>The latest session’s percent change versus the prior close.</dd>
+        <dt>Rel vol</dt>
+        <dd>Relative volume: today’s volume divided by the average of the prior 20 sessions. 1.0× is a normal day. 2.0× or more gets a 📈 flag.</dd>
+        <dt>Market cap</dt>
+        <dd>What the company is worth at the latest price (share price × shares). Useful to tell a mega-cap from a small name.</dd>
+        <dt>Short %</dt>
+        <dd>Short percent of float: the share of readily tradeable shares that are borrowed and sold short, when Yahoo Finance has the figure.</dd>
+      </dl>
+    </details>
+
+    <footer>Educational only, not financial advice. · <a href="../">Position calculator</a></footer>
+  </div>
+
+  <script>
+    (function () {
+      const $rows = document.getElementById("rows");
+      const $meta = document.getElementById("meta");
+      const $status = document.getElementById("status");
+      const $heads = document.querySelectorAll("th.sortable");
+      let rows = [];
+      let sortKey = "rank";
+      let sortDir = "asc";
+
+      function dash() { return '<span class="muted">—</span>'; }
+
+      function fmtPrice(n) {
+        if (n == null || !isFinite(n)) return dash();
+        return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+      }
+
+      function fmtPct(n, withSign) {
+        if (n == null || !isFinite(n)) return dash();
+        const sign = withSign && n > 0 ? "+" : "";
+        return sign + n.toFixed(1) + "%";
+      }
+
+      function fmtGrowth(n) {
+        if (n == null || !isFinite(n)) return dash();
+        return fmtPct(n * 100, true);
+      }
+
+      function fmtRvol(n) {
+        if (n == null || !isFinite(n)) return dash();
+        return n.toFixed(1) + "×";
+      }
+
+      function fmtCap(n) {
+        if (n == null || !isFinite(n) || n <= 0) return dash();
+        const abs = Math.abs(n);
+        if (abs >= 1e12) return "$" + (n / 1e12).toFixed(2) + "T";
+        if (abs >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
+        if (abs >= 1e6) return "$" + (n / 1e6).toFixed(1) + "M";
+        return "$" + Math.round(n).toLocaleString("en-US");
+      }
+
+      function flagsHtml(flags) {
+        if (!flags || !flags.length) return dash();
+        return flags.map(function (f) {
+          if (f === "surging") return '<span class="pill surge">🔥 Surging</span>';
+          if (f === "unusual_volume") return '<span class="pill volume">📈 High vol</span>';
+          return "";
+        }).join(" ");
+      }
+
+      function changeClass(n) {
+        if (n == null || !isFinite(n) || n === 0) return "";
+        return n > 0 ? "up" : "down";
+      }
+
+      function formatUpdated(iso) {
+        if (!iso) return "";
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return iso;
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone: "America/Los_Angeles",
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          hour12: true
+        }).formatToParts(d);
+        const get = function (type) {
+          const p = parts.find(function (x) { return x.type === type; });
+          return p ? p.value : "";
+        };
+        return get("weekday") + " " + get("month") + " " + get("day") + ", " +
+          get("hour") + ":" + get("minute") + " " + get("dayPeriod") + " PT";
+      }
+
+      function cmp(a, b, key, type) {
+        let av = a[key], bv = b[key];
+        if (type === "flags") {
+          av = (a.flags || []).length;
+          bv = (b.flags || []).length;
+        }
+        const aMissing = av == null || av === "" || (typeof av === "number" && !isFinite(av));
+        const bMissing = bv == null || bv === "" || (typeof bv === "number" && !isFinite(bv));
+        if (aMissing && bMissing) return 0;
+        if (aMissing) return 1;
+        if (bMissing) return -1;
+        if (type === "text") {
+          return String(av).localeCompare(String(bv));
+        }
+        return av - bv;
+      }
+
+      function sorted() {
+        const copy = rows.slice();
+        copy.sort(function (a, b) {
+          const d = cmp(a, b, sortKey, currentType());
+          if (d === 0) return a.rank - b.rank;
+          return sortDir === "asc" ? d : -d;
+        });
+        return copy;
+      }
+
+      function currentType() {
+        const th = document.querySelector('th[data-key="' + sortKey + '"]');
+        return th ? th.getAttribute("data-type") : "num";
+      }
+
+      function render() {
+        const list = sorted();
+        $rows.innerHTML = list.map(function (r) {
+          const ch = r.change_pct;
+          return "<tr>" +
+            '<td class="num">' + (r.rank != null ? r.rank : "—") + "</td>" +
+            '<td class="ticker-cell"><span class="ticker">' + escapeHtml(r.ticker || "") +
+              '</span><span class="name">' + escapeHtml(r.name || "") + "</span></td>" +
+            "<td>" + flagsHtml(r.flags) + "</td>" +
+            '<td class="num">' + fmtPrice(r.price) + "</td>" +
+            '<td class="num ' + changeClass(ch) + '">' + fmtPct(ch, true) + "</td>" +
+            '<td class="num">' + (r.mentions != null ? r.mentions : "—") + "</td>" +
+            '<td class="num ' + changeClass(r.mention_growth) + '">' + fmtGrowth(r.mention_growth) + "</td>" +
+            '<td class="num">' + fmtRvol(r.rel_volume) + "</td>" +
+            '<td class="num">' + fmtCap(r.market_cap) + "</td>" +
+            '<td class="num">' + fmtPct(r.short_percent_of_float, false) + "</td>" +
+            "</tr>";
+        }).join("");
+        $heads.forEach(function (th) {
+          const key = th.getAttribute("data-key");
+          const on = key === sortKey;
+          th.setAttribute("aria-sort", on ? (sortDir === "asc" ? "ascending" : "descending") : "none");
+          const ind = th.querySelector(".sort-ind");
+          if (ind) ind.textContent = on ? (sortDir === "asc" ? "▲" : "▼") : "";
+        });
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+        });
+      }
+
+      $heads.forEach(function (th) {
+        th.addEventListener("click", function () {
+          const key = th.getAttribute("data-key");
+          if (sortKey === key) {
+            sortDir = sortDir === "asc" ? "desc" : "asc";
+          } else {
+            sortKey = key;
+            sortDir = key === "ticker" || key === "rank" ? "asc" : "desc";
+          }
+          render();
+        });
+      });
+
+      function showError(msg) {
+        $status.hidden = false;
+        $status.classList.add("error");
+        $status.textContent = msg;
+        $meta.textContent = "Last updated: unavailable";
+      }
+
+      fetch("./data.json", { cache: "no-store" })
+        .then(function (res) {
+          if (!res.ok) throw new Error("Could not load data (" + res.status + ")");
+          return res.json();
+        })
+        .then(function (data) {
+          rows = data.tickers || [];
+          const when = formatUpdated(data.updated_at);
+          const source = data.source ? data.source : "ApeWisdom";
+          $meta.innerHTML = "<strong>Last updated:</strong> " + (when || "unknown") +
+            " · Buzz from " + escapeHtml(source) + " · Prices from Yahoo Finance";
+          if (!rows.length) {
+            $status.hidden = false;
+            $status.textContent = "No tickers in the latest snapshot.";
+            return;
+          }
+          render();
+        })
+        .catch(function () {
+          showError("Could not load the latest snapshot. Try refreshing in a moment.");
+        });
+    })();
+  </script>
+</body>
+</html>
