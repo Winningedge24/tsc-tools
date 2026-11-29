@@ -251,8 +251,16 @@ def _coin_stats(row: dict[str, Any]) -> str:
     return " · ".join(bits)
 
 
-def format_ticker_block(board: str, row: dict[str, Any]) -> str:
-    """One compact block for a name inside a grouped embed."""
+
+def format_ticker_block(
+    board: str,
+    row: dict[str, Any],
+    *,
+    include_blurb: bool = True,
+    include_voices: bool = True,
+    include_risks: bool = True,
+) -> str:
+    """One compact block for a name in the channel post."""
     meta = BOARDS[board]
     symbol = _symbol(row)
     rank = row.get("rank")
@@ -267,51 +275,86 @@ def format_ticker_block(board: str, row: dict[str, Any]) -> str:
     lead = [row.get("hype_vs_reality_label") or ""]
     if talk.get("breadth_label"):
         lead.append(talk["breadth_label"])
+    lead.append(_coin_stats(row) if meta["kind"] == "crypto" else _stock_stats(row))
     lines = [head, " · ".join(p for p in lead if p)]
-    lines.append(_coin_stats(row) if meta["kind"] == "crypto" else _stock_stats(row))
 
-    blurb = str(row.get("blurb") or "").strip()
-    if blurb:
-        lines.append(_clip(blurb, 160))
+    if include_blurb:
+        blurb = str(row.get("blurb") or "").strip()
+        if blurb:
+            lines.append(_clip(blurb, 120))
 
-    risks = _risk_lines(row)
-    if risks:
-        lines.append("⚠ " + " · ".join(_clip(r, 80) for r in risks[:2]))
+    if include_risks:
+        risks = _risk_lines(row)
+        if risks:
+            lines.append("⚠ " + " · ".join(_clip(r, 80) for r in risks[:2]))
 
-    voices = _voices(row, limit=3)
-    if voices:
-        lines.append("Voices: " + ", ".join(voices))
+    if include_voices:
+        voices = _voices(row, limit=3)
+        if voices:
+            lines.append("Voices: " + ", ".join(voices))
     return "\n".join(lines)
 
 
-def build_group_embed(board: str, rows: list[dict[str, Any]], *, footer: bool = False) -> dict[str, Any]:
+CONTENT_LIMIT = 2000
+
+
+def build_board_content(board: str, payload: dict[str, Any], limit: int = POST_LIMIT) -> str:
+    """Compact markdown for a single Discord message, within the 2000-character cap."""
     meta = BOARDS[board]
-    description = "\n\n".join(format_ticker_block(board, row) for row in rows)
-    embed: dict[str, Any] = {
-        "description": description[:4096],
-        "color": meta["color"],
-    }
-    if footer:
-        embed["footer"] = {"text": FOOTER_TEXT}
-    return embed
+    tickers = list(payload.get("tickers") or [])[:limit]
+    issued = format_issued_pt(payload.get("updated_at"))
+    header = [
+        f"**{meta['title']}**",
+        meta["tagline"],
+        f"Issued **{issued}** · Top {len(tickers)}." if tickers else f"Issued **{issued}**.",
+    ]
+
+    def pack(include_blurb: bool, include_voices: bool, include_risks: bool) -> str:
+        lines = list(header)
+        lines.append("")
+        if not tickers:
+            lines.append("No names in this print.")
+        else:
+            blocks = [
+                format_ticker_block(
+                    board,
+                    row,
+                    include_blurb=include_blurb,
+                    include_voices=include_voices,
+                    include_risks=include_risks,
+                )
+                for row in tickers
+            ]
+            lines.append("\n\n".join(blocks))
+        lines.append("")
+        lines.append(f"_{FOOTER_TEXT}_")
+        return "\n".join(lines).strip()
+
+    for include_blurb, include_voices, include_risks in (
+        (True, True, True),
+        (False, True, True),
+        (False, False, True),
+        (False, False, False),
+    ):
+        text = pack(include_blurb, include_voices, include_risks)
+        if len(text) <= CONTENT_LIMIT:
+            return text
+    # Last resort: clip, keeping the footer.
+    footer = f"\n_{FOOTER_TEXT}_"
+    budget = CONTENT_LIMIT - len(footer) - 1
+    return text[:budget].rstrip() + "…" + footer
 
 
 def build_board_messages(board: str, payload: dict[str, Any], limit: int = POST_LIMIT) -> list[dict[str, Any]]:
     """Return a single compact webhook message with allowed_mentions parse []."""
     if board not in BOARDS:
         raise ValueError(f"Unknown board: {board}")
-    tickers = list(payload.get("tickers") or [])[:limit]
-    header = build_header_embed(board, payload)
-    if not tickers:
-        header["description"] += "\nNo names in this print."
-        header["footer"] = {"text": FOOTER_TEXT}
-        embeds = [header]
-    else:
-        groups = [tickers[i:i + NAMES_PER_EMBED] for i in range(0, len(tickers), NAMES_PER_EMBED)]
-        embeds = [header]
-        for i, group in enumerate(groups):
-            embeds.append(build_group_embed(board, group, footer=(i == len(groups) - 1)))
-    return [{"allowed_mentions": {"parse": []}, "embeds": embeds}]
+    # Use message content, not embeds. Some server automod setups strip webhook embeds
+    # and would otherwise leave an empty post.
+    return [{
+        "content": build_board_content(board, payload, limit=limit),
+        "allowed_mentions": {"parse": []},
+    }]
 
 
 def post_messages(webhook_url: str, messages: list[dict[str, Any]]) -> list[str]:

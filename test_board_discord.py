@@ -5,9 +5,11 @@ import unittest
 from datetime import datetime
 
 from board_discord import (
+    CONTENT_LIMIT,
     FOOTER_TEXT,
     POST_LIMIT,
     PT,
+    build_board_content,
     build_board_messages,
     format_issued_pt,
     format_ticker_block,
@@ -56,7 +58,7 @@ def _coin(rank, symbol, **kwargs):
         "stage": "peak_frenzy",
         "stage_label": "Peak frenzy",
         "hype": 97,
-        "hype_vs_reality_label": "Volume leading the talk",
+        "hype_vs_reality_label": "Volume leading the tape",
         "blurb": f"{symbol} is up +1066% in 24 hours — an extreme pump that can unwind just as fast.",
         "price": 0.0457,
         "change_24h": 1066.2,
@@ -69,15 +71,6 @@ def _coin(rank, symbol, **kwargs):
     }
     row.update(kwargs)
     return row
-
-
-def _all_text(msgs):
-    chunks = []
-    for msg in msgs:
-        for embed in msg["embeds"]:
-            chunks.append(embed.get("title") or "")
-            chunks.append(embed.get("description") or "")
-    return "\n".join(chunks)
 
 
 class FormatTests(unittest.TestCase):
@@ -107,66 +100,58 @@ class MessageTests(unittest.TestCase):
         msgs = build_board_messages("hype_tape", payload)
         self.assertEqual(len(msgs), 1)
         self.assertEqual(msgs[0]["allowed_mentions"], {"parse": []})
-        embeds = msgs[0]["embeds"]
-        self.assertEqual(len(embeds), 3)  # header + two groups of 4
-        header = embeds[0]
-        self.assertEqual(header["title"], "The Hype Tape")
-        self.assertIn("Retail talk versus the tape", header["description"])
-        self.assertIn("PT", header["description"])
-        self.assertIn("Top 8", header["description"])
-        self.assertEqual(header["color"], 0xE0A15A)
-        self.assertNotIn("footer", header)
-        self.assertEqual(embeds[-1]["footer"]["text"], FOOTER_TEXT)
-        body = "\n".join(e["description"] for e in embeds[1:])
-        self.assertIn("#1 T1", body)
-        self.assertIn("Early buzz", body)
-        self.assertIn("New today", body)
-        self.assertIn("Talk without volume", body)
-        self.assertIn("Broad crowd", body)
-        self.assertIn("Hype 80", body)
-        self.assertIn("Alice", body)
-        self.assertIn("$26.34", body)
-        self.assertIn("0.44× rel vol", body)
-        self.assertIn("#8 T8", body)
-        self.assertNotIn("#9 T9", body)
-        self.assertNotIn("#10 T10", body)
-        for embed in embeds:
-            self.assertLessEqual(len(embed.get("description") or ""), 4096)
-        total = sum(len(e.get("title") or "") + len(e.get("description") or "") for e in embeds)
-        self.assertLessEqual(total, 6000)
+        self.assertNotIn("embeds", msgs[0])
+        text = msgs[0]["content"]
+        self.assertLessEqual(len(text), CONTENT_LIMIT)
+        self.assertIn("**The Hype Tape**", text)
+        self.assertIn("Retail talk versus the tape", text)
+        self.assertIn("PT", text)
+        self.assertIn("Top 8", text)
+        self.assertIn("#1 T1", text)
+        self.assertIn("Early buzz", text)
+        self.assertIn("New today", text)
+        self.assertIn("Talk without volume", text)
+        self.assertIn("Broad crowd", text)
+        self.assertIn("Hype 80", text)
+        self.assertIn("Alice", text)
+        self.assertIn("$26.34", text)
+        self.assertIn("0.44× rel vol", text)
+        self.assertIn("#8 T8", text)
+        self.assertNotIn("#9 T9", text)
+        self.assertNotIn("#10 T10", text)
+        self.assertIn(FOOTER_TEXT, text)
 
     def test_meme_pit_includes_risk_and_crypto_stats(self):
         payload = {"updated_at": "2026-11-29T14:14:17-08:00", "tickers": [_coin(1, "SI")]}
         msgs = build_board_messages("meme_pit", payload)
         self.assertEqual(len(msgs), 1)
-        header = msgs[0]["embeds"][0]
-        self.assertEqual(header["title"], "The Meme Pit")
-        self.assertIn("On-chain heat versus the tape", header["description"])
-        self.assertEqual(header["color"], 0xD4F07A)
-        body = msgs[0]["embeds"][1]["description"]
-        self.assertIn("SI", body)
-        self.assertIn("Peak frenzy", body)
-        self.assertIn("Extreme 24h pump", body)
-        self.assertIn("+1066% 24h", body)
-        self.assertIn("Turnover 4.56×", body)
-        self.assertIn("$208.0M", body)
-        self.assertEqual(msgs[0]["embeds"][-1]["footer"]["text"], FOOTER_TEXT)
+        text = msgs[0]["content"]
+        self.assertIn("**The Meme Pit**", text)
+        self.assertIn("On-chain heat versus the tape", text)
+        self.assertIn("SI", text)
+        self.assertIn("Peak frenzy", text)
+        self.assertIn("Extreme 24h pump", text)
+        self.assertIn("+1066% 24h", text)
+        self.assertIn("Turnover 4.56×", text)
+        self.assertIn("$208.0M", text)
+        self.assertIn(FOOTER_TEXT, text)
+        self.assertLessEqual(len(text), CONTENT_LIMIT)
 
     def test_empty_payload_still_has_header(self):
         msgs = build_board_messages("hype_tape", {"updated_at": "2026-11-29T14:15:44-08:00", "tickers": []})
         self.assertEqual(len(msgs), 1)
-        self.assertEqual(msgs[0]["embeds"][0]["title"], "The Hype Tape")
-        self.assertIn("No names", msgs[0]["embeds"][0]["description"])
-        self.assertEqual(msgs[0]["embeds"][0]["footer"]["text"], FOOTER_TEXT)
+        self.assertIn("**The Hype Tape**", msgs[0]["content"])
+        self.assertIn("No names", msgs[0]["content"])
+        self.assertIn(FOOTER_TEXT, msgs[0]["content"])
 
     def test_respects_post_limit(self):
         payload = {"updated_at": "2026-11-29T14:15:44-08:00", "tickers": [_stock(i, f"T{i}") for i in range(1, 20)]}
-        msgs = build_board_messages("hype_tape", payload)
-        text = _all_text(msgs)
+        text = build_board_content("hype_tape", payload)
         for i in range(1, POST_LIMIT + 1):
             self.assertIn(f"#{i} T{i}", text)
         self.assertNotIn(f"#{POST_LIMIT + 1} T{POST_LIMIT + 1}", text)
         self.assertEqual(POST_LIMIT, 8)
+        self.assertLessEqual(len(text), CONTENT_LIMIT)
 
     def test_marks_stage_change_from_last_print(self):
         rows = [_stock(1, "GME", stage="heating_up", stage_label="Heating up")]
@@ -186,6 +171,14 @@ class MessageTests(unittest.TestCase):
         }])
         self.assertFalse(unchanged[0]["stage_changed"])
         self.assertNotIn("←", format_ticker_block("hype_tape", unchanged[0]))
+
+    def test_content_fits_with_long_blurbs(self):
+        rows = [_stock(i, f"T{i}", blurb="X" * 400, talk={"breadth_label": "Broad crowd", "stocktwits": {"status": "ok", "users": [{"username": "AliceVeryLongName", "followers": 1, "posts": 1}]}}) for i in range(1, 9)]
+        text = build_board_content("hype_tape", {"updated_at": "2026-11-29T14:15:44-08:00", "tickers": rows})
+        self.assertLessEqual(len(text), CONTENT_LIMIT)
+        self.assertIn("**The Hype Tape**", text)
+        self.assertIn(FOOTER_TEXT, text)
+        self.assertIn("#8 T8", text)
 
 
 if __name__ == "__main__":
