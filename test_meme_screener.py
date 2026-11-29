@@ -191,9 +191,12 @@ class StageAndTapeTests(unittest.TestCase):
         ]
         self.assertEqual(mention_series("GME", history, 5), [1, 2, 5])
         self.assertEqual(mention_series("NEW", [], 8, mentions_24h_ago=2), [2, 8])
-        out = append_snapshot(history, "2026-11-27T10:00:00-08:00", [{"ticker": "GME", "mentions": 5}])
+        out = append_snapshot(history, "2026-11-27T10:00:00-08:00", [{"ticker": "GME", "mentions": 5, "stage": "early_buzz"}])
         self.assertEqual(len(out), 3)
-        self.assertEqual(out[-1]["mentions"]["GME"], 5)
+        self.assertEqual(out[-1]["mentions"]["GME"]["mentions"], 5)
+        self.assertEqual(out[-1]["mentions"]["GME"]["stage"], "early_buzz")
+        dict_history = [{"updated_at": "2026-11-26T10:00:00-08:00", "mentions": {"GME": {"mentions": 3, "stage": "heating_up"}}}]
+        self.assertEqual(mention_series("GME", dict_history, 4), [3, 4])
 
     def test_annotate_adds_blurb_and_badges(self):
         now = datetime(2026, 11, 27, 10, 0, tzinfo=PT)

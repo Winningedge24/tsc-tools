@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: meme-coins
@@ -34,23 +34,17 @@ jobs:
         run: pip install -r requirements-coins.txt
 
       - name: Run tests
-        run: python -m unittest test_meme_coins.py test_talk_sources.py
+        run: python -m unittest test_meme_coins.py test_talk_sources.py test_board_discord.py
 
-      - name: Refresh pit data
-        run: python meme_coins.py --output meme-coins/data.json --history meme-coins/history.json
+      - name: Restore history cache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/meme-pit-history.json
+          key: meme-pit-history-${{ github.run_id }}
+          restore-keys: |
+            meme-pit-history-
 
-      - name: Commit if data changed
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add meme-coins/data.json meme-coins/history.json
-          if git diff --quiet --cached; then
-            echo "No data change"
-            exit 0
-          fi
-          git commit -m "Update meme coin pit data"
-          for i in 1 2 3; do
-            git pull --rebase origin main && git push && exit 0
-            sleep 4
-          done
-          exit 1
+      - name: Post The Meme Pit
+        env:
+          COIN_SCREENER_WEBHOOK_URL: ${{ secrets.COIN_SCREENER_WEBHOOK_URL }}
+        run: python meme_coins.py --output /tmp/meme-pit-data.json --history /tmp/meme-pit-history.json --post-discord
