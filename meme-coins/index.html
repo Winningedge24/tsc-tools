@@ -375,6 +375,62 @@
     footer a { color: var(--chalk-dim); text-decoration: none; }
     footer a:hover { color: var(--chalk); text-decoration: underline; }
 
+
+    .talk {
+      grid-column: 1 / -1;
+      border-top: 1px dashed var(--edge);
+      padding: 10px 12px 10px 12px;
+    }
+
+    .talk summary {
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--chalk);
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .talk summary::-webkit-details-marker { display: none; }
+    .talk[open] summary { margin-bottom: 8px; }
+
+    .talk-note, .talk-meta, .talk-users, .talk-subs {
+      font-size: 0.82rem;
+      color: var(--mute);
+      margin: 0 0 6px;
+    }
+
+    .talk-note { color: var(--cool); }
+
+    .talk a { color: var(--chalk-dim); text-decoration: none; }
+    .talk a:hover { color: var(--chalk); text-decoration: underline; }
+
+    .talk-posts {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 8px 0 2px;
+    }
+
+    .talk-posts a.title {
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--foam);
+    }
+
+    .talk-posts .by {
+      display: block;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.66rem;
+      color: var(--mute);
+      margin-top: 1px;
+    }
+
     @media (max-width: 720px) {
       body { padding: 16px 10px 44px; }
       .ticket { grid-template-columns: 70px 1fr; }
@@ -431,6 +487,8 @@
         <dd>24h volume divided by market cap. 1.0× means a full market cap turned over in a day — very hot, and often fragile.</dd>
         <dt>Vol vs 24h</dt>
         <dd>How today’s volume compares with the volume we stored about a day ago. It fills in after the pit has been running for roughly 24 hours.</dd>
+        <dt>Who's talking</dt>
+        <dd>Open a coin to see recent voices. StockTwits supplies the recent post count, bull/bear split, and top accounts. Reddit, when it is reachable, adds the day's top posts and which subreddits are driving them. <strong>Broad crowd</strong> means many different accounts are posting; <strong>One loud account</strong> means the chatter is concentrated.</dd>
         <dt>Risk stamps</dt>
         <dd>Plain-English warnings for tiny market caps, thin or low liquidity, and extreme or sharp 24h pumps. They are not a complete risk list — meme coins can still go to zero without a stamp.</dd>
       </dl>
@@ -567,6 +625,93 @@
         return copy;
       }
 
+
+      function timeAgo(utc) {
+        if (utc == null || utc === "") return "";
+        var sec = (typeof utc === "number") ? utc : (Date.parse(utc) / 1000);
+        if (!isFinite(sec)) return "";
+        if (sec > 1e12) sec = sec / 1000;
+        var age = Math.max(0, (Date.now() / 1000) - sec);
+        if (age < 90) return "just now";
+        if (age < 3600) return Math.round(age / 60) + "m ago";
+        if (age < 86400) return Math.round(age / 3600) + "h ago";
+        return Math.round(age / 86400) + "d ago";
+      }
+
+      function fmtWatchers(n) {
+        if (n == null || !isFinite(n)) return "";
+        if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M watching";
+        if (n >= 1e3) return Math.round(n / 1000) + "k watching";
+        return Math.round(n).toLocaleString("en-US") + " watching";
+      }
+
+      function talkHtml(r) {
+        var t = r.talk;
+        if (!t) return "";
+        var label = t.breadth_label || "Who's talking";
+        var parts = [];
+        var rd = t.reddit || {};
+        var st = t.stocktwits || {};
+        if (rd.status === "blocked") {
+          parts.push('<p class="talk-note">Reddit posts were blocked on this run, which is common from GitHub Actions, so this board is using StockTwits when it is available.</p>');
+        } else if (rd.status === "error") {
+          parts.push('<p class="talk-note">Reddit did not return posts on this run.</p>');
+        }
+        if (st.status === "ok" || st.status === "empty") {
+          var bits = [];
+          if (st.recent) {
+            bits.push((st.bull || 0) + " bull / " + (st.bear || 0) + " bear of " + st.recent + " recent posts");
+          } else {
+            bits.push("No recent posts on the stream");
+          }
+          var watch = fmtWatchers(st.watchers);
+          if (watch) bits.push(watch);
+          var stLink = st.url
+            ? '<a href="' + escapeHtml(st.url) + '" target="_blank" rel="noopener noreferrer">StockTwits</a>'
+            : "StockTwits";
+          parts.push('<p class="talk-meta">' + stLink + " · " + bits.join(" · ") + "</p>");
+          if (st.users && st.users.length) {
+            var people = st.users.slice(0, 3).map(function (u) {
+              var href = "https://stocktwits.com/" + encodeURIComponent(u.username);
+              var fol = (u.followers != null) ? " (" + fmtWatchers(u.followers).replace(" watching", "") + ")" : "";
+              return '<a href="' + href + '" target="_blank" rel="noopener noreferrer">@' + escapeHtml(u.username) + "</a>" + fol;
+            });
+            parts.push('<p class="talk-users">Voices: ' + people.join(", ") + "</p>");
+          }
+        } else if (st.status === "mismatch") {
+          parts.push('<p class="talk-note">' + escapeHtml(st.note || "StockTwits ticker looks like a different asset, so it was skipped.") + "</p>");
+        } else if (st.status === "missing" || st.status === "error") {
+          if (rd.status !== "ok") {
+            parts.push('<p class="talk-note">No StockTwits stream for this name on this run.</p>');
+          }
+        }
+        if (rd.subreddit_mix && rd.subreddit_mix.length) {
+          var mix = rd.subreddit_mix.map(function (s) {
+            return "r/" + escapeHtml(s.name) + (s.posts > 1 ? " (" + s.posts + ")" : "");
+          });
+          parts.push('<p class="talk-subs">Communities: ' + mix.join(" · ") + "</p>");
+        }
+        if (rd.posts && rd.posts.length) {
+          var items = rd.posts.map(function (p) {
+            var meta = [];
+            if (p.author) meta.push("u/" + p.author);
+            if (p.subreddit) meta.push("r/" + p.subreddit);
+            if (p.score != null) meta.push(p.score + " pts");
+            if (p.comments != null) meta.push(p.comments + (p.comments === 1 ? " comment" : " comments"));
+            var age = timeAgo(p.created_utc);
+            if (age) meta.push(age);
+            return '<li><a class="title" href="' + escapeHtml(p.url || "#") + '" target="_blank" rel="noopener noreferrer">' +
+              escapeHtml(p.title || "") + '</a><span class="by">' + escapeHtml(meta.join(" · ")) + "</span></li>";
+          });
+          parts.push('<ul class="talk-posts">' + items.join("") + "</ul>");
+        }
+        if (!parts.length) {
+          parts.push('<p class="talk-note">No recent public posts turned up for this name.</p>');
+        }
+        return '<details class="talk"><summary>Who\'s talking · ' + escapeHtml(label) + "</summary>" +
+          parts.join("") + "</details>";
+      }
+
       function render() {
         $pit.innerHTML = sorted().map(function (r) {
           const hype = r.hype != null ? r.hype : 0;
@@ -599,7 +744,7 @@
             '<div class="stat"><div class="k">Turnover</div><div class="v">' + fmtTurn(r.turnover) + "</div></div>" +
             '<div class="stat"><div class="k">Vol vs 24h</div><div class="v ' + chgClass(r.volume_change_24h) + '">' + fmtPct((r.volume_change_24h == null ? null : r.volume_change_24h * 100), true) + "</div></div>" +
             '<div class="stat"><div class="k">Mcap</div><div class="v">' + fmtVol(r.market_cap) + "</div></div>" +
-            "</div></article>";
+            "</div>" + talkHtml(r) + "</article>";
         }).join("");
         $buttons.forEach(function (btn) {
           btn.setAttribute("aria-pressed", btn.getAttribute("data-key") === sortKey ? "true" : "false");
@@ -634,8 +779,12 @@
         .then(function (data) {
           rows = data.tickers || [];
           const when = formatUpdated(data.updated_at);
+          var talkNote = "";
+          if (data.talk_status && data.talk_status.reddit === "blocked") {
+            talkNote = " · Reddit blocked on this run; Who's talking uses StockTwits";
+          }
           $meta.innerHTML = "<strong>Issued</strong> " + (when || "unknown") +
-            " · " + escapeHtml(data.source || "Public market data");
+            " · " + escapeHtml(data.source || "Public market data") + talkNote;
           if (!rows.length) {
             $status.hidden = false;
             $status.textContent = "No coins in the latest print.";
