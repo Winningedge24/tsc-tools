@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a100d">
+  <meta name="description" content="The Meme Pit by Traders Support Collective. Crypto meme-coin heat versus the tape: what's early, what's confirming, and what's already extended.">
+  <title>The Meme Pit · Traders Support Collective</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --void: #0a100d;
+      --pit: #101816;
+      --ticket: #16211c;
+      --edge: #2a3b32;
+      --chalk: #d4f07a;
+      --chalk-dim: #9bb86a;
+      --foam: #e7f3e4;
+      --mute: #8aa090;
+      --confirm: #5fd0a5;
+      --risk: #ff6d7a;
+      --risk-ink: #ffd2d5;
+      --cool: #7ea39c;
+      --new: #ffe18a;
+      --hot: #ff8a4a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--void);
+      color: var(--foam);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      min-height: 100%;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(212, 240, 122, 0.015) 0 1px,
+          transparent 1px 48px
+        ),
+        var(--void);
+      padding: 28px 16px 56px;
+    }
+
+    .wrap { max-width: 880px; margin: 0 auto; }
+
+    .masthead {
+      background: var(--pit);
+      border: 2px solid var(--chalk);
+      padding: 18px 18px 16px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .kicker {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.66rem;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--chalk);
+      margin-bottom: 6px;
+    }
+
+    .tool-links {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.72rem;
+      color: var(--mute);
+      margin-bottom: 10px;
+    }
+
+    .tool-links a { color: var(--chalk-dim); text-decoration: none; }
+    .tool-links a:hover { text-decoration: underline; color: var(--chalk); }
+    .tool-links a[aria-current="page"] { color: var(--foam); font-weight: 600; text-decoration: none; }
+
+    .wordmark {
+      font-family: "Barlow Condensed", "Arial Narrow", Impact, sans-serif;
+      font-size: clamp(3rem, 12vw, 5.6rem);
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      line-height: 0.82;
+      text-transform: uppercase;
+      color: var(--foam);
+      text-shadow: 3px 3px 0 rgba(212, 240, 122, 0.22);
+    }
+
+    .tagline {
+      margin-top: 10px;
+      font-size: 0.98rem;
+      color: var(--chalk-dim);
+    }
+
+    .stamp {
+      margin-top: 10px;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--mute);
+    }
+
+    .stamp strong { color: var(--chalk-dim); font-weight: 600; }
+
+    .lede {
+      color: var(--mute);
+      font-size: 0.95rem;
+      max-width: 46em;
+      margin: 0 0 16px;
+    }
+
+    .sortbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .sortbar .lbl {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.66rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--mute);
+      margin-right: 2px;
+    }
+
+    .sortbar button {
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--foam);
+      background: transparent;
+      border: 1px solid var(--edge);
+      padding: 4px 9px;
+      cursor: pointer;
+    }
+
+    .sortbar button[aria-pressed="true"] {
+      color: var(--void);
+      background: var(--chalk);
+      border-color: var(--chalk);
+    }
+
+    .status { text-align: left; color: var(--mute); padding: 16px 4px; }
+    .status.error { color: var(--risk); }
+
+    .pit { display: flex; flex-direction: column; gap: 9px; }
+
+    .ticket {
+      display: grid;
+      grid-template-columns: 86px 1fr auto;
+      gap: 0 14px;
+      background: var(--ticket);
+      border: 1px solid var(--edge);
+      position: relative;
+    }
+
+    .stub {
+      background: #132019;
+      border-right: 1px dashed var(--edge);
+      padding: 12px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 100%;
+    }
+
+    .ticket.stage-early_buzz .stub { box-shadow: inset 4px 0 0 var(--new); }
+    .ticket.stage-heating_up .stub { box-shadow: inset 4px 0 0 var(--chalk); }
+    .ticket.stage-peak_frenzy .stub { box-shadow: inset 4px 0 0 var(--hot); }
+    .ticket.stage-cooling_off .stub { box-shadow: inset 4px 0 0 var(--cool); }
+
+    .rank {
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-weight: 800;
+      font-size: 1.6rem;
+      letter-spacing: 0.02em;
+      color: var(--chalk);
+      line-height: 1;
+    }
+
+    .therm {
+      width: 10px;
+      flex: 1;
+      min-height: 54px;
+      margin: 8px 0 6px;
+      background: #0d1612;
+      border: 1px solid var(--edge);
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .therm-fill { width: 100%; background: var(--chalk); }
+    .therm.heat-low .therm-fill { background: var(--cool); }
+    .therm.heat-mid .therm-fill { background: var(--chalk); }
+    .therm.heat-high .therm-fill { background: var(--hot); }
+    .therm.heat-hot .therm-fill { background: var(--risk); }
+
+    .hype-n {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.64rem;
+      font-weight: 600;
+      color: var(--mute);
+    }
+
+    .body { padding: 12px 4px 12px 0; min-width: 0; }
+    .topline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
+
+    .ticker {
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      line-height: 0.9;
+      text-transform: uppercase;
+    }
+
+    .name { color: var(--mute); font-size: 0.8rem; }
+
+    .chain {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--chalk-dim);
+      border: 1px solid var(--edge);
+      padding: 1px 5px;
+    }
+
+    .blurb {
+      margin: 7px 0 8px;
+      font-size: 0.98rem;
+      color: var(--foam);
+      line-height: 1.4;
+    }
+
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .badge {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid;
+      padding: 2px 6px;
+    }
+
+    .badge.new { color: var(--new); border-color: var(--new); }
+    .badge.early_buzz { color: var(--new); border-color: rgba(255, 225, 138, 0.5); }
+    .badge.heating_up { color: var(--chalk); border-color: rgba(212, 240, 122, 0.45); }
+    .badge.peak_frenzy { color: var(--hot); border-color: rgba(255, 138, 74, 0.55); }
+    .badge.cooling_off { color: var(--cool); border-color: rgba(126, 163, 156, 0.5); }
+    .badge.volume_confirming, .badge.volume_leading { color: var(--confirm); border-color: rgba(95, 208, 165, 0.5); }
+    .badge.talk_without_volume, .badge.talk_while_selling, .badge.talk_building { color: var(--chalk-dim); border-color: var(--edge); }
+    .badge.hype_fading, .badge.steady { color: var(--cool); border-color: var(--edge); }
+    .badge.thin_tape { color: var(--risk); border-color: rgba(255, 109, 122, 0.55); }
+
+    .risks { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+
+    .risk {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.72rem;
+      color: var(--risk-ink);
+      background: rgba(255, 109, 122, 0.1);
+      border-left: 3px solid var(--risk);
+      padding: 4px 8px;
+    }
+
+    .side {
+      padding: 12px 12px 12px 0;
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+
+    .price {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      font-size: 1.02rem;
+    }
+
+    .chg { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; font-weight: 600; font-size: 0.85rem; }
+    .up { color: var(--confirm); }
+    .down { color: var(--risk); }
+    .flat { color: var(--mute); }
+
+    .spark { display: block; color: var(--chalk); }
+    .spark.down { color: var(--cool); }
+    .spark.empty {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--mute);
+    }
+
+    .stats {
+      grid-column: 2 / -1;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px 10px;
+      border-top: 1px dashed var(--edge);
+      padding: 8px 12px 12px 0;
+    }
+
+    .stat .k {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.6rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--mute);
+    }
+
+    .stat .v {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+
+    .key {
+      margin-top: 22px;
+      border-top: 1px solid var(--edge);
+      padding-top: 14px;
+    }
+
+    .key summary {
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--mute);
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .key summary::-webkit-details-marker { display: none; }
+
+    .glossary { margin-top: 12px; }
+    .glossary dt {
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--foam);
+      margin-top: 12px;
+    }
+    .glossary dt:first-child { margin-top: 0; }
+    .glossary dd { color: var(--mute); font-size: 0.92rem; }
+
+    footer {
+      margin-top: 22px;
+      text-align: center;
+      color: var(--mute);
+      font-size: 0.8rem;
+    }
+    footer a { color: var(--chalk-dim); text-decoration: none; }
+    footer a:hover { color: var(--chalk); text-decoration: underline; }
+
+    @media (max-width: 720px) {
+      body { padding: 16px 10px 44px; }
+      .ticket { grid-template-columns: 70px 1fr; }
+      .stub { padding: 10px 6px; }
+      .side { grid-column: 2; grid-row: 1; padding: 12px 10px 0 0; }
+      .body { grid-column: 2; }
+      .stats { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-left: 12px; }
+      .ticker { font-size: 1.7rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="masthead">
+      <p class="kicker">Traders Support Collective</p>
+      <p class="tool-links">
+        <a href="../">Position calculator</a>
+        ·
+        <a href="../meme-screener/">The Hype Tape</a>
+        ·
+        <a href="./" aria-current="page">The Meme Pit</a>
+      </p>
+      <h1 class="wordmark">The Meme Pit</h1>
+      <p class="tagline">On-chain heat versus the tape.</p>
+      <p class="stamp" id="meta">Loading the latest print…</p>
+    </header>
+
+    <p class="lede">A momentum board of crypto meme coins, ranked by volume, turnover, and buzz from CoinGecko, DexScreener, and Reddit mentions when they line up. Risk stamps call out thin liquidity, tiny caps, and already-parabolic pumps.</p>
+
+    <div class="sortbar" role="toolbar" aria-label="Sort the pit">
+      <span class="lbl">Sort</span>
+      <button type="button" data-key="hype" data-dir="desc" aria-pressed="true">Hype</button>
+      <button type="button" data-key="change_24h" data-dir="desc" aria-pressed="false">24h</button>
+      <button type="button" data-key="change_1h" data-dir="desc" aria-pressed="false">1h</button>
+      <button type="button" data-key="volume_24h" data-dir="desc" aria-pressed="false">Volume</button>
+      <button type="button" data-key="turnover" data-dir="desc" aria-pressed="false">Turnover</button>
+      <button type="button" data-key="market_cap" data-dir="desc" aria-pressed="false">Mcap</button>
+      <button type="button" data-key="stage" data-dir="asc" aria-pressed="false">Stage</button>
+    </div>
+
+    <div id="status" class="status" hidden></div>
+    <div id="pit" class="pit"></div>
+
+    <details class="key">
+      <summary>How to read the pit</summary>
+      <dl class="glossary">
+        <dt>Hype meter</dt>
+        <dd>A 0–100 heat reading from 24h volume, turnover, price momentum, trending rank, Reddit mentions, and DexScreener boosts. It measures heat, not quality.</dd>
+        <dt>Momentum stage</dt>
+        <dd><strong>Early buzz</strong> is a new or smaller name that’s starting to run. <strong>Heating up</strong> means the move is building but not parabolic. <strong>Peak frenzy</strong> is already extended — a huge 24h pump or frantic turnover. <strong>Cooling off</strong> means the tape is fading or there’s no burst on this print.</dd>
+        <dt>Talk versus the tape</dt>
+        <dd><strong>Volume confirming the hype</strong> means buzz and heavy turnover are moving together. <strong>Talk without volume</strong> is attention without trade. <strong>Volume leading the talk</strong> is heavy trading before the crowd catches up. <strong>The move is running on thin liquidity</strong> means the pump may not survive real size.</dd>
+        <dt>Turnover</dt>
+        <dd>24h volume divided by market cap. 1.0× means a full market cap turned over in a day — very hot, and often fragile.</dd>
+        <dt>Vol vs 24h</dt>
+        <dd>How today’s volume compares with the volume we stored about a day ago. It fills in after the pit has been running for roughly 24 hours.</dd>
+        <dt>Risk stamps</dt>
+        <dd>Plain-English warnings for tiny market caps, thin or low liquidity, and extreme or sharp 24h pumps. They are not a complete risk list — meme coins can still go to zero without a stamp.</dd>
+      </dl>
+    </details>
+
+    <footer>Educational only, not financial advice. · <a href="../meme-screener/">The Hype Tape</a> · <a href="../">Position calculator</a></footer>
+  </div>
+
+  <script>
+    (function () {
+      const $pit = document.getElementById("pit");
+      const $meta = document.getElementById("meta");
+      const $status = document.getElementById("status");
+      const $buttons = document.querySelectorAll(".sortbar button");
+      const STAGE_ORDER = { early_buzz: 0, heating_up: 1, peak_frenzy: 2, cooling_off: 3 };
+      let rows = [];
+      let sortKey = "hype";
+      let sortDir = "desc";
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+        });
+      }
+
+      function fmtPrice(n) {
+        if (n == null || !isFinite(n)) return "—";
+        const abs = Math.abs(n);
+        let digits;
+        if (abs >= 1000) digits = 2;
+        else if (abs >= 1) digits = 4;
+        else if (abs >= 0.01) digits = 5;
+        else if (abs >= 0.0001) digits = 6;
+        else digits = 8;
+        return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: digits });
+      }
+
+      function fmtPct(n, withSign) {
+        if (n == null || !isFinite(n)) return "—";
+        const sign = withSign && n > 0 ? "+" : "";
+        const digits = Math.abs(n) >= 100 ? 0 : 1;
+        return sign + n.toFixed(digits) + "%";
+      }
+
+      function fmtVol(n) {
+        if (n == null || !isFinite(n) || n <= 0) return "—";
+        const abs = Math.abs(n);
+        if (abs >= 1e12) return "$" + (n / 1e12).toFixed(2) + "T";
+        if (abs >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
+        if (abs >= 1e6) return "$" + (n / 1e6).toFixed(1) + "M";
+        if (abs >= 1e3) return "$" + (n / 1e3).toFixed(0) + "K";
+        return "$" + Math.round(n).toLocaleString("en-US");
+      }
+
+      function fmtTurn(n) {
+        if (n == null || !isFinite(n)) return "—";
+        return n.toFixed(n >= 10 ? 1 : 2) + "×";
+      }
+
+      function fmtInt(n) {
+        if (n == null || !isFinite(n)) return "—";
+        return Math.round(n).toLocaleString("en-US");
+      }
+
+      function chgClass(n) {
+        if (n == null || !isFinite(n) || n === 0) return "flat";
+        return n > 0 ? "up" : "down";
+      }
+
+      function heatClass(h) {
+        if (h >= 75) return "heat-hot";
+        if (h >= 55) return "heat-high";
+        if (h >= 30) return "heat-mid";
+        return "heat-low";
+      }
+
+      function formatUpdated(iso) {
+        if (!iso) return "";
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return iso;
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone: "America/Los_Angeles",
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          hour12: true
+        }).formatToParts(d);
+        const get = function (type) {
+          const p = parts.find(function (x) { return x.type === type; });
+          return p ? p.value : "";
+        };
+        return get("weekday") + " " + get("month") + " " + get("day") + ", " +
+          get("hour") + ":" + get("minute") + " " + get("dayPeriod") + " PT";
+      }
+
+      function sparkline(values) {
+        if (!values || values.length < 2) {
+          return '<span class="spark empty">First print</span>';
+        }
+        const w = 84, h = 28, pad = 2;
+        const min = Math.min.apply(null, values);
+        const max = Math.max.apply(null, values);
+        const span = max - min || 1;
+        const pts = values.map(function (v, i) {
+          const x = pad + i * (w - 2 * pad) / (values.length - 1);
+          const y = h - pad - ((v - min) / span) * (h - 2 * pad);
+          return x.toFixed(1) + "," + y.toFixed(1);
+        }).join(" ");
+        const rising = values[values.length - 1] >= values[0];
+        return '<svg class="spark ' + (rising ? "up" : "down") + '" viewBox="0 0 ' + w + " " + h +
+          '" width="' + w + '" height="' + h + '" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.75" points="' + pts + '"/></svg>';
+      }
+
+      function sortValue(row, key) {
+        if (key === "stage") return STAGE_ORDER[row.stage] != null ? STAGE_ORDER[row.stage] : 99;
+        return row[key];
+      }
+
+      function sorted() {
+        const copy = rows.slice();
+        copy.sort(function (a, b) {
+          const av = sortValue(a, sortKey);
+          const bv = sortValue(b, sortKey);
+          const aMissing = av == null || av === "" || (typeof av === "number" && !isFinite(av));
+          const bMissing = bv == null || bv === "" || (typeof bv === "number" && !isFinite(bv));
+          if (aMissing && bMissing) return (a.rank || 0) - (b.rank || 0);
+          if (aMissing) return 1;
+          if (bMissing) return -1;
+          if (av === bv) return (a.rank || 0) - (b.rank || 0);
+          return sortDir === "asc" ? (av < bv ? -1 : 1) : (av > bv ? -1 : 1);
+        });
+        return copy;
+      }
+
+      function render() {
+        $pit.innerHTML = sorted().map(function (r) {
+          const hype = r.hype != null ? r.hype : 0;
+          const stage = r.stage || "steady";
+          const vs = r.hype_vs_reality || "steady";
+          const badges = (r.is_new ? '<span class="badge new">New today</span>' : "") +
+            '<span class="badge ' + escapeHtml(stage) + '">' + escapeHtml(r.stage_label || stage) + "</span>" +
+            '<span class="badge ' + escapeHtml(vs) + '">' + escapeHtml(r.hype_vs_reality_label || vs) + "</span>";
+          const risks = (r.risk_flags || []).map(function (f) {
+            return '<div class="risk">' + escapeHtml(f.label || f) + "</div>";
+          }).join("");
+          const chain = r.chain ? '<span class="chain">' + escapeHtml(r.chain) + "</span>" : "";
+          return '<article class="ticket stage-' + escapeHtml(stage) + '">' +
+            '<div class="stub"><div class="rank">' + (r.rank != null ? String(r.rank).padStart(2, "0") : "—") + "</div>" +
+            '<div class="therm ' + heatClass(hype) + '" role="img" aria-label="Hype meter ' + hype + ' of 100">' +
+            '<div class="therm-fill" style="height:' + hype + '%"></div></div>' +
+            '<div class="hype-n">' + hype + "</div></div>" +
+            '<div class="body"><div class="topline"><span class="ticker">' + escapeHtml(r.symbol || "") + "</span>" +
+            '<span class="name">' + escapeHtml(r.name || "") + "</span>" + chain + "</div>" +
+            '<p class="blurb">' + escapeHtml(r.blurb || "") + "</p>" +
+            '<div class="badges">' + badges + "</div>" +
+            (risks ? '<div class="risks">' + risks + "</div>" : "") + "</div>" +
+            '<div class="side"><div class="price">' + fmtPrice(r.price) + "</div>" +
+            '<div class="chg ' + chgClass(r.change_24h) + '">' + fmtPct(r.change_24h, true) + " 24h</div>" +
+            sparkline(r.price_history) + "</div>" +
+            '<div class="stats">' +
+            '<div class="stat"><div class="k">1h</div><div class="v ' + chgClass(r.change_1h) + '">' + fmtPct(r.change_1h, true) + "</div></div>" +
+            '<div class="stat"><div class="k">7d</div><div class="v ' + chgClass(r.change_7d) + '">' + fmtPct(r.change_7d, true) + "</div></div>" +
+            '<div class="stat"><div class="k">Volume</div><div class="v">' + fmtVol(r.volume_24h) + "</div></div>" +
+            '<div class="stat"><div class="k">Turnover</div><div class="v">' + fmtTurn(r.turnover) + "</div></div>" +
+            '<div class="stat"><div class="k">Vol vs 24h</div><div class="v ' + chgClass(r.volume_change_24h) + '">' + fmtPct((r.volume_change_24h == null ? null : r.volume_change_24h * 100), true) + "</div></div>" +
+            '<div class="stat"><div class="k">Mcap</div><div class="v">' + fmtVol(r.market_cap) + "</div></div>" +
+            "</div></article>";
+        }).join("");
+        $buttons.forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.getAttribute("data-key") === sortKey ? "true" : "false");
+        });
+      }
+
+      $buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const key = btn.getAttribute("data-key");
+          if (sortKey === key) {
+            sortDir = sortDir === "asc" ? "desc" : "asc";
+          } else {
+            sortKey = key;
+            sortDir = btn.getAttribute("data-dir") || "desc";
+          }
+          render();
+        });
+      });
+
+      function showError(msg) {
+        $status.hidden = false;
+        $status.classList.add("error");
+        $status.textContent = msg;
+        $meta.textContent = "Last issued: unavailable";
+      }
+
+      fetch("./data.json", { cache: "no-store" })
+        .then(function (res) {
+          if (!res.ok) throw new Error("Could not load data (" + res.status + ")");
+          return res.json();
+        })
+        .then(function (data) {
+          rows = data.tickers || [];
+          const when = formatUpdated(data.updated_at);
+          $meta.innerHTML = "<strong>Issued</strong> " + (when || "unknown") +
+            " · " + escapeHtml(data.source || "Public market data");
+          if (!rows.length) {
+            $status.hidden = false;
+            $status.textContent = "No coins in the latest print.";
+            return;
+          }
+          render();
+        })
+        .catch(function () {
+          showError("Could not load the latest print. Try refreshing in a moment.");
+        });
+    })();
+  </script>
+</body>
+</html>
