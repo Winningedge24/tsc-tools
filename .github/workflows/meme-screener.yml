@@ -1,0 +1,52 @@
+name: Meme stock screener
+
+on:
+  schedule:
+    # Every hour from 6:30 AM to 12:30 PM PT, Monday–Friday.
+    # Cron is UTC: 14:30–20:30 is 6:30 AM–12:30 PM PST.
+    # During PDT this runs 7:30 AM–1:30 PM PT, still inside regular hours.
+    - cron: "30 14-20 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: meme-screener
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-screener.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-screener.txt
+
+      - name: Run tests
+        run: python -m unittest test_meme_screener.py
+
+      - name: Refresh screener data
+        run: python meme_screener.py --output meme-screener/data.json
+
+      - name: Commit if data changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add meme-screener/data.json meme-screener/history.json
+          if git diff --quiet --cached; then
+            echo "No data change"
+            exit 0
+          fi
+          git commit -m "Update meme screener data"
+          git push

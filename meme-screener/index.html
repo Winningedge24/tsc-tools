@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16110b">
+  <meta name="description" content="The Hype Tape by Traders Support Collective. Retail talk versus the tape: which meme and momentum names are heating up, confirming, or fading.">
+  <title>The Hype Tape · Traders Support Collective</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,650;6..72,700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #16110b;
+      --ink-2: #1e1810;
+      --slip: #221c14;
+      --slip-edge: #3a3124;
+      --rule: #3f3528;
+      --cream: #f3ead8;
+      --cream-dim: #c9bba2;
+      --mute: #9a8c76;
+      --copper: #e0a15a;
+      --hot: #e35d3a;
+      --frenzy: #d94a3a;
+      --chalk: #8fbf6a;
+      --slide: #d26a5c;
+      --cool: #7e94a6;
+      --new: #f0d08a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--ink);
+      color: var(--cream);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      min-height: 100%;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background:
+        radial-gradient(ellipse 80% 40% at 50% -10%, rgba(224, 161, 90, 0.08), transparent 50%),
+        var(--ink);
+      padding: 28px 18px 56px;
+    }
+
+    .wrap { max-width: 860px; margin: 0 auto; }
+
+    .masthead {
+      text-align: center;
+      border-top: 2px solid var(--cream);
+      border-bottom: 2px solid var(--cream);
+      padding: 16px 8px 18px;
+      margin-bottom: 22px;
+    }
+
+    .kicker {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--copper);
+      margin-bottom: 6px;
+    }
+
+    .tool-links {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.72rem;
+      color: var(--mute);
+      margin-bottom: 10px;
+    }
+
+    .tool-links a { color: var(--copper); text-decoration: none; }
+    .tool-links a:hover { text-decoration: underline; }
+    .tool-links a[aria-current="page"] {
+      color: var(--cream);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .wordmark {
+      font-family: Newsreader, "Times New Roman", Times, serif;
+      font-size: clamp(2.4rem, 8vw, 4.4rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 0.9;
+      color: var(--cream);
+    }
+
+    .tagline {
+      margin-top: 12px;
+      font-family: Newsreader, "Times New Roman", Times, serif;
+      font-size: 1.08rem;
+      font-style: italic;
+      color: var(--cream-dim);
+    }
+
+    .stamp {
+      margin-top: 12px;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--mute);
+    }
+
+    .stamp strong { color: var(--cream-dim); font-weight: 600; }
+
+    .lede {
+      color: var(--cream-dim);
+      font-size: 0.95rem;
+      max-width: 40em;
+      margin: 0 auto 20px;
+      text-align: center;
+    }
+
+    .sortbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+    .sortbar .lbl {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--mute);
+      margin-right: 4px;
+    }
+
+    .sortbar button {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--cream-dim);
+      background: transparent;
+      border: 1px solid var(--rule);
+      padding: 5px 9px;
+      cursor: pointer;
+    }
+
+    .sortbar button[aria-pressed="true"] {
+      color: var(--ink);
+      background: var(--copper);
+      border-color: var(--copper);
+    }
+
+    .status {
+      text-align: center;
+      color: var(--mute);
+      padding: 20px 8px;
+    }
+
+    .status.error { color: var(--slide); }
+
+    .tape { display: flex; flex-direction: column; gap: 10px; }
+
+    .slip {
+      background: var(--slip);
+      border: 1px solid var(--slip-edge);
+      border-left: 4px solid var(--rule);
+      padding: 14px 16px 14px 14px;
+      display: grid;
+      grid-template-columns: 4.6rem 1fr auto;
+      gap: 8px 14px;
+      align-items: start;
+    }
+
+    .slip.stage-early_buzz { border-left-color: var(--new); }
+    .slip.stage-heating_up { border-left-color: var(--copper); }
+    .slip.stage-peak_frenzy { border-left-color: var(--frenzy); }
+    .slip.stage-cooling_off { border-left-color: var(--cool); }
+
+    .rankcol {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      color: var(--mute);
+      padding-top: 4px;
+    }
+
+    .rank {
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+    }
+
+    .ticker {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1;
+      color: var(--cream);
+    }
+
+    .name {
+      display: block;
+      margin-top: 5px;
+      color: var(--mute);
+      font-size: 0.78rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 16rem;
+    }
+
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+    .badge {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.64rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid;
+      padding: 2px 6px;
+      line-height: 1.3;
+    }
+
+    .badge.new { color: var(--new); border-color: var(--new); }
+    .badge.early_buzz { color: var(--new); border-color: rgba(240, 208, 138, 0.5); }
+    .badge.heating_up { color: var(--copper); border-color: rgba(224, 161, 90, 0.5); }
+    .badge.peak_frenzy { color: #f0a090; border-color: rgba(217, 74, 58, 0.55); }
+    .badge.cooling_off { color: var(--cool); border-color: rgba(126, 148, 166, 0.5); }
+    .badge.volume_confirming,
+    .badge.volume_leading { color: var(--chalk); border-color: rgba(143, 191, 106, 0.5); }
+    .badge.talk_without_volume,
+    .badge.talk_while_selling { color: var(--copper); border-color: rgba(224, 161, 90, 0.45); }
+    .badge.hype_fading { color: var(--cool); border-color: rgba(126, 148, 166, 0.45); }
+    .badge.talk_building,
+    .badge.steady { color: var(--cream-dim); border-color: var(--rule); }
+
+    .mid { min-width: 0; }
+
+    .blurb {
+      font-family: Newsreader, "Times New Roman", Times, serif;
+      font-size: 1.02rem;
+      line-height: 1.4;
+      color: var(--cream);
+      margin: 2px 0 10px;
+    }
+
+    .meter-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .meter-lbl {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.64rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--mute);
+      flex: 0 0 auto;
+    }
+
+    .meter {
+      flex: 1;
+      height: 7px;
+      background: #2a241a;
+      border: 1px solid #3a3124;
+      position: relative;
+    }
+
+    .meter-fill {
+      height: 100%;
+      background: var(--copper);
+      width: 0%;
+    }
+
+    .meter.heat-low .meter-fill { background: var(--cool); }
+    .meter.heat-mid .meter-fill { background: var(--copper); }
+    .meter.heat-high .meter-fill { background: #e07a3a; }
+    .meter.heat-hot .meter-fill { background: var(--hot); }
+
+    .meter-val {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--cream-dim);
+      min-width: 2ch;
+    }
+
+    .side {
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+
+    .price {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      font-size: 1.05rem;
+    }
+
+    .chg { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; font-weight: 600; font-size: 0.85rem; }
+    .up { color: var(--chalk); }
+    .down { color: var(--slide); }
+    .flat { color: var(--mute); }
+
+    .spark { display: block; color: var(--copper); }
+    .spark.down { color: var(--cool); }
+    .spark.empty {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.64rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--mute);
+    }
+
+    .stats {
+      grid-column: 2 / -1;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px 12px;
+      border-top: 1px dashed var(--rule);
+      padding-top: 10px;
+      margin-top: 2px;
+    }
+
+    .stat .k {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--mute);
+    }
+
+    .stat .v {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--cream);
+    }
+
+    .key {
+      margin: 22px 0 0;
+      border-top: 1px solid var(--rule);
+      padding-top: 16px;
+    }
+
+    .key summary {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--mute);
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .key summary::-webkit-details-marker { display: none; }
+
+    .glossary { margin-top: 12px; }
+
+    .glossary dt {
+      font-family: Newsreader, "Times New Roman", Times, serif;
+      font-size: 1.05rem;
+      font-weight: 650;
+      color: var(--cream);
+      margin-top: 12px;
+    }
+
+    .glossary dt:first-child { margin-top: 0; }
+
+    .glossary dd { color: var(--cream-dim); font-size: 0.92rem; }
+
+    footer {
+      margin-top: 22px;
+      text-align: center;
+      color: var(--mute);
+      font-size: 0.8rem;
+    }
+
+    footer a { color: var(--copper); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 700px) {
+      body { padding: 18px 12px 44px; }
+      .slip {
+        grid-template-columns: 1fr auto;
+        gap: 6px 10px;
+      }
+      .rankcol { grid-column: 1; padding-top: 0; }
+      .side { grid-column: 2; grid-row: 1; }
+      .mid, .stats { grid-column: 1 / -1; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="masthead">
+      <p class="kicker">Traders Support Collective</p>
+      <p class="tool-links">
+        <a href="../">Position calculator</a>
+        ·
+        <a href="./" aria-current="page">The Hype Tape</a>
+      </p>
+      <h1 class="wordmark">The Hype Tape</h1>
+      <p class="tagline">Retail talk versus the tape.</p>
+      <p class="stamp" id="meta">Loading the latest snapshot…</p>
+    </header>
+
+    <p class="lede">A momentum board of names getting attention on r/wallstreetbets right now. Ranked by mentions, how fast that talk is rising, and whether volume is actually showing up.</p>
+
+    <div class="sortbar" role="toolbar" aria-label="Sort the tape">
+      <span class="lbl">Sort</span>
+      <button type="button" data-key="hype" data-dir="desc" aria-pressed="true">Hype</button>
+      <button type="button" data-key="mentions" data-dir="desc" aria-pressed="false">Mentions</button>
+      <button type="button" data-key="mention_growth" data-dir="desc" aria-pressed="false">Vs 24h</button>
+      <button type="button" data-key="rel_volume" data-dir="desc" aria-pressed="false">Rel vol</button>
+      <button type="button" data-key="change_pct" data-dir="desc" aria-pressed="false">Today</button>
+      <button type="button" data-key="stage" data-dir="asc" aria-pressed="false">Stage</button>
+    </div>
+
+    <div id="status" class="status" hidden></div>
+    <div id="tape" class="tape"></div>
+
+    <details class="key">
+      <summary>How to read the tape</summary>
+      <dl class="glossary">
+        <dt>Hype meter</dt>
+        <dd>A 0–100 heat reading from mentions, mention growth, and relative volume. It measures buzz, not quality.</dd>
+        <dt>Momentum stage</dt>
+        <dd><strong>Early buzz</strong> is a smaller or newly listed name that’s rising fast. <strong>Heating up</strong> means talk is building on a name that’s already in play. <strong>Peak frenzy</strong> is a loud name whose mentions have stopped accelerating. <strong>Cooling off</strong> means mentions are falling versus yesterday.</dd>
+        <dt>Talk versus the tape</dt>
+        <dd><strong>Volume confirming the hype</strong> means mentions and unusual volume are moving together. <strong>Talk without volume</strong> is chatter that isn’t showing up in trading activity. <strong>Volume leading the talk</strong> is heavy trade before the mention count catches up. <strong>Hype fading</strong> means the crowd is backing off.</dd>
+        <dt>Mentions and vs 24h</dt>
+        <dd>How often the ticker was mentioned on r/wallstreetbets in ApeWisdom’s current window, and how that compares with 24 hours earlier.</dd>
+        <dt>Rel vol</dt>
+        <dd>Today’s volume divided by the average of the prior 20 sessions. 1.0× is a normal day. 2.0× or more is unusual.</dd>
+        <dt>The sparkline</dt>
+        <dd>Mention counts from the stored snapshots of this board, so you can see whether talk is building or rolling over.</dd>
+        <dt>Short %</dt>
+        <dd>Short percent of float, when Yahoo Finance has the figure — the share of readily tradeable shares sold short.</dd>
+      </dl>
+    </details>
+
+    <footer>Educational only, not financial advice. · <a href="../">Position calculator</a></footer>
+  </div>
+
+  <script>
+    (function () {
+      const $tape = document.getElementById("tape");
+      const $meta = document.getElementById("meta");
+      const $status = document.getElementById("status");
+      const $buttons = document.querySelectorAll(".sortbar button");
+      const STAGE_ORDER = { early_buzz: 0, heating_up: 1, peak_frenzy: 2, cooling_off: 3 };
+      let rows = [];
+      let sortKey = "hype";
+      let sortDir = "desc";
+
+      function dash() { return "—"; }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+        });
+      }
+
+      function fmtPrice(n) {
+        if (n == null || !isFinite(n)) return dash();
+        return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+      }
+
+      function fmtPct(n, withSign) {
+        if (n == null || !isFinite(n)) return dash();
+        const sign = withSign && n > 0 ? "+" : "";
+        return sign + n.toFixed(1) + "%";
+      }
+
+      function fmtGrowth(n) {
+        if (n == null || !isFinite(n)) return dash();
+        return fmtPct(n * 100, true);
+      }
+
+      function fmtRvol(n) {
+        if (n == null || !isFinite(n)) return dash();
+        return n.toFixed(1) + "×";
+      }
+
+      function fmtCap(n) {
+        if (n == null || !isFinite(n) || n <= 0) return dash();
+        const abs = Math.abs(n);
+        if (abs >= 1e12) return "$" + (n / 1e12).toFixed(2) + "T";
+        if (abs >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
+        if (abs >= 1e6) return "$" + (n / 1e6).toFixed(1) + "M";
+        return "$" + Math.round(n).toLocaleString("en-US");
+      }
+
+      function chgClass(n) {
+        if (n == null || !isFinite(n) || n === 0) return "flat";
+        return n > 0 ? "up" : "down";
+      }
+
+      function heatClass(h) {
+        if (h >= 75) return "heat-hot";
+        if (h >= 55) return "heat-high";
+        if (h >= 30) return "heat-mid";
+        return "heat-low";
+      }
+
+      function formatUpdated(iso) {
+        if (!iso) return "";
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return iso;
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone: "America/Los_Angeles",
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          hour12: true
+        }).formatToParts(d);
+        const get = function (type) {
+          const p = parts.find(function (x) { return x.type === type; });
+          return p ? p.value : "";
+        };
+        return get("weekday") + " " + get("month") + " " + get("day") + ", " +
+          get("hour") + ":" + get("minute") + " " + get("dayPeriod") + " PT";
+      }
+
+      function sparkline(values) {
+        if (!values || values.length < 2) {
+          return '<span class="spark empty">First print</span>';
+        }
+        const w = 84, h = 28, pad = 2;
+        const min = Math.min.apply(null, values);
+        const max = Math.max.apply(null, values);
+        const span = max - min || 1;
+        const pts = values.map(function (v, i) {
+          const x = pad + i * (w - 2 * pad) / (values.length - 1);
+          const y = h - pad - ((v - min) / span) * (h - 2 * pad);
+          return x.toFixed(1) + "," + y.toFixed(1);
+        }).join(" ");
+        const rising = values[values.length - 1] >= values[0];
+        return '<svg class="spark ' + (rising ? "up" : "down") + '" viewBox="0 0 ' + w + " " + h +
+          '" width="' + w + '" height="' + h + '" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.75" points="' + pts + '"/></svg>';
+      }
+
+      function sortValue(row, key) {
+        if (key === "stage") return STAGE_ORDER[row.stage] != null ? STAGE_ORDER[row.stage] : 99;
+        return row[key];
+      }
+
+      function sorted() {
+        const copy = rows.slice();
+        copy.sort(function (a, b) {
+          const av = sortValue(a, sortKey);
+          const bv = sortValue(b, sortKey);
+          const aMissing = av == null || av === "" || (typeof av === "number" && !isFinite(av));
+          const bMissing = bv == null || bv === "" || (typeof bv === "number" && !isFinite(bv));
+          if (aMissing && bMissing) return (a.rank || 0) - (b.rank || 0);
+          if (aMissing) return 1;
+          if (bMissing) return -1;
+          if (av === bv) return (a.rank || 0) - (b.rank || 0);
+          return sortDir === "asc" ? (av < bv ? -1 : 1) : (av > bv ? -1 : 1);
+        });
+        return copy;
+      }
+
+      function render() {
+        $tape.innerHTML = sorted().map(function (r) {
+          const hype = r.hype != null ? r.hype : 0;
+          const stage = r.stage || "steady";
+          const vs = r.hype_vs_reality || "steady";
+          const badges = (r.is_new ? '<span class="badge new">New today</span>' : "") +
+            '<span class="badge ' + escapeHtml(stage) + '">' + escapeHtml(r.stage_label || stage) + "</span>" +
+            '<span class="badge ' + escapeHtml(vs) + '">' + escapeHtml(r.hype_vs_reality_label || vs) + "</span>";
+          return '<article class="slip stage-' + escapeHtml(stage) + '">' +
+            '<div class="rankcol"><div class="rank">No. ' + (r.rank != null ? r.rank : "—") + "</div>" +
+            '<div class="ticker">' + escapeHtml(r.ticker || "") + "</div>" +
+            '<span class="name">' + escapeHtml(r.name || "") + "</span></div>" +
+            '<div class="mid"><p class="blurb">' + escapeHtml(r.blurb || "") + "</p>" +
+            '<div class="meter-row"><span class="meter-lbl">Hype</span>' +
+            '<div class="meter ' + heatClass(hype) + '" role="img" aria-label="Hype meter ' + hype + ' of 100">' +
+            '<div class="meter-fill" style="width:' + hype + '%"></div></div>' +
+            '<span class="meter-val">' + hype + "</span></div>" +
+            '<div class="badges">' + badges + "</div></div>" +
+            '<div class="side"><div class="price">' + fmtPrice(r.price) + "</div>" +
+            '<div class="chg ' + chgClass(r.change_pct) + '">' + fmtPct(r.change_pct, true) + "</div>" +
+            sparkline(r.mention_history) + "</div>" +
+            '<div class="stats">' +
+            '<div class="stat"><div class="k">Mentions</div><div class="v">' + (r.mentions != null ? r.mentions : "—") + "</div></div>" +
+            '<div class="stat"><div class="k">Vs 24h</div><div class="v ' + chgClass(r.mention_growth) + '">' + fmtGrowth(r.mention_growth) + "</div></div>" +
+            '<div class="stat"><div class="k">Rel vol</div><div class="v">' + fmtRvol(r.rel_volume) + "</div></div>" +
+            '<div class="stat"><div class="k">Mkt cap</div><div class="v">' + fmtCap(r.market_cap) + "</div></div>" +
+            '<div class="stat"><div class="k">Short %</div><div class="v">' + fmtPct(r.short_percent_of_float, false) + "</div></div>" +
+            "</div></article>";
+        }).join("");
+        $buttons.forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.getAttribute("data-key") === sortKey ? "true" : "false");
+        });
+      }
+
+      $buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const key = btn.getAttribute("data-key");
+          if (sortKey === key) {
+            sortDir = sortDir === "asc" ? "desc" : "asc";
+          } else {
+            sortKey = key;
+            sortDir = btn.getAttribute("data-dir") || "desc";
+          }
+          render();
+        });
+      });
+
+      function showError(msg) {
+        $status.hidden = false;
+        $status.classList.add("error");
+        $status.textContent = msg;
+        $meta.textContent = "Last issued: unavailable";
+      }
+
+      fetch("./data.json", { cache: "no-store" })
+        .then(function (res) {
+          if (!res.ok) throw new Error("Could not load data (" + res.status + ")");
+          return res.json();
+        })
+        .then(function (data) {
+          rows = data.tickers || [];
+          const when = formatUpdated(data.updated_at);
+          const source = data.source ? data.source : "ApeWisdom";
+          $meta.innerHTML = "<strong>Issued</strong> " + (when || "unknown") +
+            " · " + escapeHtml(source) + " · Yahoo Finance";
+          if (!rows.length) {
+            $status.hidden = false;
+            $status.textContent = "No tickers in the latest snapshot.";
+            return;
+          }
+          render();
+        })
+        .catch(function () {
+          showError("Could not load the latest snapshot. Try refreshing in a moment.");
+        });
+    })();
+  </script>
+</body>
+</html>
