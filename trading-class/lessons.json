@@ -9,17 +9,72 @@
   "disclaimer": "Educational only — not financial advice. Futures are leveraged; you can lose more than you deposit. Margins, hours, and prop-firm rules change — check CME Group, your broker, and any agreement you signed.",
   "lessons": [
     {
+      "id": 0,
+      "week": 0,
+      "unit": 0,
+      "unit_title": "Before You Start",
+      "title": "What Is Trading, Anyway?",
+      "summary": "How buying and selling works, before any trader words.",
+      "one_sentence": "Trading is buying and selling, and trying to make money if the price goes up or down.",
+      "takeaway": "A market is just people buying and selling. You can make or lose money when the price changes.",
+      "terms": [
+        {
+          "term": "Market",
+          "definition": "A place where people buy and sell something.",
+          "example": "A school snack stand is a tiny market. A stock exchange is a huge one."
+        },
+        {
+          "term": "Price",
+          "definition": "The amount of money buyers and sellers agree on right now.",
+          "example": "If many people want the same used game, the price often goes up."
+        }
+      ],
+      "diagram": null,
+      "hook": "Imagine you buy a used game for $20. A week later, a friend wants it and pays you $30. You made $10.\n\nThat is trading in its simplest form: you bought something, you sold it, and the price changed.",
+      "concept": "A market is just a place where people buy and sell. It can be a snack stand at school, an online shop, or a giant exchange on a computer.\n\nPrices move when more people want to buy than sell, or the other way around. News, excitement, and fear can all change people’s minds.\n\nYou make money if you sell for more than you paid. You lose money if you sell for less.\n\nYou can also try to make money if the price falls. Think of a friend who will buy your concert ticket at today’s price of $40. If tickets later cost $25, you can buy one for $25, give it to your friend at the $40 you already agreed, and keep the $15 difference. If tickets jump to $60, you lose $20, because you still owe your friend a ticket.\n\nThis class is about a kind of deal called a futures contract. We will get to that next. First, get comfortable with this: prices go up and down, and both can make or lose you money.",
+      "example": "You buy the used game at $20 and sell it at $30.\n\nStep 1: You spend $20.\nStep 2: You get $30 back.\nStep 3: $30 − $20 = $10 gain.\n\nIf no one wants the game and you sell it for $12:\n$12 − $20 = $8 loss.\n\nThe math is the same in later lessons. Only the product changes.",
+      "apply": "Before any new idea in this class, ask two questions: What am I agreeing to buy or sell? And how does the price have to change for me to make money?\n\nIf you cannot answer those in plain words, pause and reread.",
+      "mistake": "Thinking trading is a guaranteed way to make money, or that “the price always comes back.” Prices can go against you. You can lose money. That is why later lessons spend so much time on limits and rules.",
+      "homework": "Write one real example from your life of buying something and later selling it, or wishing you had waited. What was the buy price? What was the sell price? Did you gain or lose, and by how much?",
+      "sources": [
+        {
+          "name": "U.S. Commodity Futures Trading Commission, Learn & Protect",
+          "url": "https://www.cftc.gov/LearnAndProtect"
+        },
+        {
+          "name": "National Futures Association, Investor Best Practices",
+          "url": "https://www.nfa.futures.org/investors/investor-resources/files/investor-best-practices.html"
+        },
+        {
+          "name": "Futures Fundamentals (NFA, CME Group, FIA, and the Institute for Financial Markets)",
+          "url": "https://www.futuresfundamentals.org/"
+        }
+      ],
+      "quiz": {
+        "question": "You buy a used game for $20 and later sell it for $12. What happened?",
+        "answers": [
+          "A) You gained $12",
+          "B) You lost $8",
+          "C) You gained $20",
+          "D) You cannot lose money when you sell"
+        ],
+        "correct_index": 1,
+        "explanation": "B. $12 minus $20 is an $8 loss. Selling does not always make money. If the price dropped, you lose the difference.",
+        "duration_hours": 24
+      }
+    },
+    {
       "id": 1,
       "week": 1,
       "unit": 1,
-      "unit_title": "Futures Jargon",
-      "title": "A Contract Is a Promise, Not a Stock",
-      "hook": "If you “buy MNQ,” you did not buy Apple, Nvidia, or a slice of the Nasdaq. You made a deal about where the Nasdaq-100 index will be. Think of it like agreeing on a price now, and settling the cash later.",
-      "concept": "A futures contract is a standardized deal listed on CME Group. You can go long (you want the index up) or short (you want it down).\n\nMNQ, NQ, MES, and ES are cash-settled. Nobody delivers 100 stocks to your door. Each day the contract is marked to market, so the gain or loss hits your account in cash.\n\nYou can exit before the contract ends by trading the other side. Until you do, you are in the deal.",
-      "example": "Suppose MNQ is at 21,000. CME sets MNQ at $2 times the Nasdaq-100. So one contract has $21,000 × $2 = $42,000 of exposure. That $42,000 is the notional. You did not pay $42,000. You posted margin, which we cover in Lesson 3.\n\nIf MNQ rises 50 points to 21,050, that is 50 × $2 = $100 per contract. You get $100 if you are long. You lose $100 if you are short. The index only moved about 0.24%. Your result moved a lot more than 0.24% of the cash you posted. That jump is leverage, not magic.",
-      "apply": "Before you click buy or sell, write the notional: price × $2 × number of MNQ contracts. That is the size of the deal you are taking on.\n\nAlso write the contract month, not just “MNQ.” December and March are different contracts. Lesson 5 covers that.",
-      "mistake": "Treating MNQ like a stock you own, or like an option you can just walk away from. It is neither. Until you flatten the trade, daily wins and losses are real. Losses can be bigger than the margin you put up.",
-      "homework": "Open a quote screen and find the front-month MNQ. Write the contract month, the last price, the notional for 1 contract, and the notional for 3 contracts. Keep that note. You will use it next week.",
+      "unit_title": "How These Deals Work",
+      "title": "A Deal You Make Now, and Settle Later",
+      "hook": "Imagine a friend wants your concert ticket. You both agree, today, that the ticket is worth $40. You will settle up later, in cash, if the ticket’s price changes.\n\nIf the ticket jumps to $50, your friend owes you $10, because you locked in $40. If it falls to $30, you owe your friend $10.\n\nYou never had to hand over the actual ticket at the door. You just settled the difference in money. That is the everyday idea behind the deals in this class.",
+      "concept": "Traders can make a similar deal about a market index, which is a scoreboard for a group of companies. One famous scoreboard is the Nasdaq-100.\n\nYou are not buying Apple, Nvidia, or a slice of those companies. You are agreeing now on a price, and later you settle the difference in cash.\n\nYou can take the “I think the scoreboard will go up” side, or the “I think it will go down” side. Until you close the deal, each day your account can gain or lose cash as the price moves.\n\nThe smaller version of this Nasdaq-100 deal is called MNQ. We will use MNQ for almost every example in this class.",
+      "example": "Suppose the Nasdaq-100 number is 21,000. For MNQ, each full point of that number is worth $2.\n\nStep 1: Find the total value of one deal.\n21,000 × $2 = $42,000.\nThat $42,000 is the value you are tied to. You did not pay $42,000. You only put up a smaller deposit, which we cover in Lesson 3.\n\nStep 2: See what a 50-point rise does.\n50 × $2 = $100.\nIf you took the “price goes up” side, you gain $100. If you took the “price goes down” side, you lose $100.\n\nThe scoreboard only moved about 0.24%. Your $100 result is a much bigger swing than 0.24% of that $42,000, compared with the small deposit you posted. That boost cuts both ways.",
+      "apply": "Before you click buy or sell, write one line: price × $2 × how many MNQ deals.\n\nThat tells you how much value you are tied to. If you cannot say that number, you are not ready to choose a size.\n\nAlso write which month the deal belongs to, not just “MNQ.” December and March are different deals. Lesson 5 covers that.",
+      "mistake": "Thinking you now “own” the Nasdaq, like a stock, or that you can walk away like you canceled a ticket hold. Until you close the deal, daily gains and losses are real. You can lose more than the deposit you put up.",
+      "homework": "Open your trading platform and find the current MNQ deal (the one closest to ending is usually the one people trade). Write the month, the last price, the value of 1 deal (price × $2), and the value of 3 deals.",
       "sources": [
         {
           "name": "CME Group, Micro E-mini Nasdaq-100 contract specifications",
@@ -42,54 +97,46 @@
         "question": "If you buy 1 MNQ at 21,000, what do you actually hold?",
         "answers": [
           "A) $42,000 of Nasdaq-100 stocks",
-          "B) A cash-settled Nasdaq-100 futures contract",
-          "C) The right, but not the duty, to buy NQ",
+          "B) A deal on that price, settled later in cash",
+          "C) The right, but not the duty, to buy the bigger deal",
           "D) Shares of the 100 Nasdaq companies"
         ],
         "correct_index": 1,
-        "explanation": "B. MNQ is a cash-settled futures contract. At 21,000, one contract has $42,000 of index exposure ($2 × 21,000), but you do not own the stocks, and you do not hold an option.",
+        "explanation": "B. MNQ is a deal about the Nasdaq-100 price. You settle the difference in cash. At 21,000, one deal is tied to $42,000 of value ($2 × 21,000), but you do not own the stocks.",
         "duration_hours": 24
       },
-      "summary": "What you actually buy when you click MNQ.",
+      "summary": "You are not buying Apple or Nvidia. You are making a cash deal about a price.",
       "terms": [
         {
           "term": "Futures contract",
-          "definition": "A deal you agree to now, about a price later. You are not buying the stocks in the index."
+          "definition": "A deal you agree to now, about a price later. You settle in cash. You do not take home the stocks.",
+          "example": "It is closer to agreeing on a concert ticket price today, then paying the difference later, than to buying the ticket itself."
         },
         {
           "term": "MNQ",
-          "definition": "Micro E-mini Nasdaq-100 futures. A smaller contract tied to the Nasdaq-100 index."
-        },
-        {
-          "term": "Cash-settled",
-          "definition": "No one delivers stocks. The gain or loss is paid in cash."
-        },
-        {
-          "term": "Notional",
-          "definition": "The full dollar size of the contract (price × $2 on MNQ), not the cash you put up."
-        },
-        {
-          "term": "Marked to market",
-          "definition": "Each day, the gain or loss is added to or taken from your account in cash."
+          "definition": "A smaller deal tied to the Nasdaq-100, a list of 100 big tech and growth companies.",
+          "example": "If that list’s price moves 1 point, one MNQ deal is worth $2."
         }
       ],
       "diagram": {
         "type": "notional",
-        "caption": "At 21,000, one MNQ controls $42,000 of index exposure. The $2,000 is only a sample margin number, not a real quote."
-      }
+        "caption": "At 21,000, one MNQ deal is tied to $42,000 of value. The $2,000 box is only a sample deposit, not a live quote from a broker."
+      },
+      "one_sentence": "This kind of deal lets you agree on a price now, then settle up later in cash if the price moves.",
+      "takeaway": "When you “buy MNQ,” you made a deal about a price. You did not buy the companies in the Nasdaq."
     },
     {
       "id": 2,
       "week": 2,
       "unit": 1,
-      "unit_title": "Futures Jargon",
-      "title": "Tick, Point, and Why $2 Matters",
-      "hook": "People say “MNQ is $2” and then size a stop wrong, because they mixed up a point with a tick. $2 is one full point. The smallest step, the tick, is $0.50. That mix-up is like calling a quarter a dollar.",
-      "concept": "These contracts are quoted in index points. For MNQ, NQ, MES, and ES, the smallest step is 0.25 points.\n\nMNQ: $2 per point. One tick (0.25) = $0.50. Four ticks make one point.\nNQ: $20 per point. One tick = $5. Ten MNQ equal one NQ in dollars.\nMES: $5 per point. One tick = $1.25.\nES: $50 per point. One tick = $12.50. Ten MES equal one ES.\n\nThose numbers come from CME Group’s contract specs, not from a broker ad.",
-      "example": "You want a 30-point stop on MNQ. That is 30 × $2 = $60 per contract. You can also count 120 ticks × $0.50 = $60. Same answer if you do it right.\n\nNow you want to risk $120 on that stop. $120 ÷ $60 = 2 contracts.\n\nThe same 30-point stop on one NQ is 30 × $20 = $600. That is why many people start with MNQ. Same Nasdaq-100. One-tenth the dollar weight.",
-      "apply": "Write stops and targets in points first. Then convert: points × $2 × contracts. If you count ticks, divide by 4 to get MNQ points. Before the open, pick a stop you actually use and pre-compute the dollar risk for 1, 2, and 3 micros.",
-      "mistake": "Calling a 10-point MNQ move “$2” or “$5.” A 10-point move is $20 per MNQ contract. Another version: using NQ size habits on an MNQ chart, or the reverse, and being off by ten times.",
-      "homework": "Make a four-line cheat sheet for MNQ, NQ, MES, and ES: point value, tick size, tick value. Then compute a 25-point stop on 1 MNQ and on 1 NQ. If you do not get $50 and $500, redo it.",
+      "unit_title": "How These Deals Work",
+      "title": "The Smallest Step, and What It’s Worth",
+      "hook": "A thermometer might move in half-degrees, not only in full degrees. Four half-degree steps make two degrees.\n\nMNQ prices work the same way. The number can move in small steps, and a few small steps add up to one full point.",
+      "concept": "These deals are priced in points, like a scoreboard. For MNQ, the smallest allowed step is 0.25 of a point.\n\nOn MNQ, one full point is worth $2. So one small step is 0.25 × $2 = $0.50. Four small steps make one point.\n\nThere is also a larger version of the same Nasdaq deal. On that larger one, a point is worth $20, so ten small MNQ deals equal one large deal in dollars.\n\nThere are similar deals for the S&P 500 scoreboard: $5 per point on the small one, and $50 per point on the large one.",
+      "example": "You want to get out if the price goes 30 points against you on one MNQ deal.\n\nStep 1: 30 points × $2 = $60. That is how much one deal would lose.\n\nStep 2: You are willing to risk $120. $120 ÷ $60 = 2 deals.\n\nCheck with the tiny steps: 30 points is 120 small steps (because 30 × 4 = 120). 120 × $0.50 = $60. Same answer.\n\nOn the large Nasdaq deal, the same 30-point move is 30 × $20 = $600. That is why many people start with MNQ. Same scoreboard, one-tenth the money.",
+      "apply": "Write your exit and your goal in points first. Then turn points into dollars: points × $2 × number of deals.\n\nBefore the day starts, pick a 15-point, 25-point, or 40-point exit and pre-compute the dollar risk for 1, 2, and 3 MNQ deals.",
+      "mistake": "Calling a 10-point MNQ move “$2” or “$5.” A 10-point move is $20 on one MNQ deal. Another trap: using size habits from the large deal on the small deal, or the reverse, and being off by ten times.",
+      "homework": "Write a four-line cheat sheet: MNQ $2 per point and $0.50 a small step; the large Nasdaq deal $20 per point; the small S&P deal $5 per point (a small step is $1.25); the large S&P deal $50 per point (a small step is $12.50). Then compute a 25-point exit on 1 MNQ and on 1 large Nasdaq deal. You should get $50 and $500.",
       "sources": [
         {
           "name": "CME Group, Micro E-mini Nasdaq-100 contract specifications",
@@ -101,7 +148,7 @@
         }
       ],
       "quiz": {
-        "question": "How much is a 10-point move on 1 MNQ contract?",
+        "question": "How much is a 10-point move on 1 MNQ deal?",
         "answers": [
           "A) $0.50",
           "B) $2",
@@ -109,41 +156,41 @@
           "D) $50"
         ],
         "correct_index": 2,
-        "explanation": "C. A point on MNQ is $2, so 10 points is $20. The tick is 0.25 points, worth $0.50, not $2.",
+        "explanation": "C. One point on MNQ is $2, so 10 points is $20. The smallest step is 0.25 of a point, worth $0.50, not $2.",
         "duration_hours": 24
       },
-      "summary": "The tick is $0.50. The point is $2. Do not mix them up.",
+      "summary": "On MNQ, a tiny step is $0.50. A full point is $2.",
       "terms": [
         {
           "term": "Point",
-          "definition": "A 1.00 move in the index. On MNQ, one point is worth $2."
+          "definition": "A move of 1.00 in the index number.",
+          "example": "On MNQ, 1 point is worth $2."
         },
         {
           "term": "Tick",
-          "definition": "The smallest step the price can take. On MNQ, NQ, MES, and ES, that step is 0.25 points."
-        },
-        {
-          "term": "Tick value",
-          "definition": "How many dollars one tick is worth. On MNQ, 0.25 points × $2 = $0.50."
+          "definition": "The smallest step the price is allowed to take.",
+          "example": "On MNQ, that step is 0.25 of a point, which is $0.50."
         }
       ],
       "diagram": {
         "type": "tick-point",
-        "caption": "Four MNQ ticks of $0.50 make one point, which is $2. If someone says “MNQ is $2 a tick,” they have it backwards."
-      }
+        "caption": "Four tiny MNQ steps of $0.50 make one full point, which is $2. If someone says “MNQ is $2 a tick,” they have mixed up the small step with the full point."
+      },
+      "one_sentence": "On MNQ, the smallest price step is worth $0.50, and four of those steps make $2.",
+      "takeaway": "A 10-point MNQ move is $20 on one deal. $2 is one full point, not one tiny step."
     },
     {
       "id": 3,
       "week": 3,
       "unit": 1,
-      "unit_title": "Futures Jargon",
-      "title": "Margin Is Not the Cost of the Trade",
-      "hook": "Margin in futures is not a down payment. It is also not “the most you can lose.” It is a performance bond: a safety deposit so you can stand behind the deal. The NFA calls leverage a two-edged sword for a reason.",
-      "concept": "Initial margin is what your firm needs to open the position. Maintenance margin is the line your account can fall to before you have to add funds. That request is a margin call.\n\nExchange minimums can change, and your broker can ask for more. This class will not pretend today’s margin is a forever fact.\n\nLeverage is the gap between the contract’s notional size and the smaller margin. If the market goes your way, that gap boosts the result. If it goes against you, the same gap boosts the loss. You can lose more than the margin.",
-      "example": "MNQ at 21,000 still has a $42,000 notional. Suppose — and this is only a sample, not a live quote — your broker asks for $2,000 initial margin. That is about 21-to-1 leverage ($42,000 ÷ $2,000).\n\nA 2% index move is about 420 points. 420 × $2 = $840. That is 42% of the $2,000 deposit, from a 2% index change. A 5% move is about 1,050 points, or $2,100 — more than the margin you posted. Nasdaq can move like that.",
-      "apply": "Look up your broker’s current initial and maintenance margin for MNQ. Write notional ÷ initial margin. That ratio is your leverage today. Trade from your stop and your risk cap (Unit 2), not from “the margin is only $X, so this is small.”",
-      "mistake": "Thinking “I only put up $2,000, so $2,000 is my maximum loss.” It is not. Also: using the sample $2,000 from this lesson as if it were your broker’s real number.",
-      "homework": "Copy today’s MNQ initial and maintenance margin from your broker. Next to them, write the current notional ($2 × price) and the leverage ratio. Skip the $2,000 sample unless it actually matches your screen.",
+      "unit_title": "How These Deals Work",
+      "title": "The Deposit Is Not the Price",
+      "hook": "When you rent an apartment, you might pay a security deposit. That deposit is not the price of the building. It is a hold, in case something goes wrong. You can still owe more than the deposit.\n\nThe cash you put up to open one of these market deals works the same way.",
+      "concept": "To open the deal, your broker asks for a deposit. If your account falls too far, you may have to add cash.\n\nThat deposit amount can change, and your broker can ask for more than the exchange minimum. This class will not pretend today’s number is a forever fact.\n\nBecause the deposit is much smaller than the full value of the deal, small moves in the scoreboard can create large swings in your account. That boost is helpful when the price goes your way. It is painful when it does not. You can lose more than the deposit.",
+      "example": "MNQ is still 21,000, so one deal is tied to $42,000 of value (21,000 × $2).\n\nSuppose — and this is only a sample, not a live quote — your broker asks for a $2,000 deposit. $42,000 ÷ $2,000 is about 21 times. That is a lot of boost.\n\nA 2% move in the scoreboard is about 420 points.\n420 × $2 = $840.\n$840 is 42% of that $2,000 deposit, from only a 2% scoreboard change.\n\nA 5% move is about 1,050 points, or $2,100. That is more than the $2,000 you posted. Nasdaq can move like that.",
+      "apply": "Look up your broker’s current deposit numbers for MNQ. Write the full value of one deal (price × $2) divided by the deposit. That is your boost today.\n\nTrade from your exit distance and a money cap (Unit 2), not from “the deposit is only $X, so this is small.”",
+      "mistake": "Thinking “I only put up $2,000, so $2,000 is the most I can lose.” It is not. Also: using the sample $2,000 from this lesson as if it were your broker’s real number.",
+      "homework": "Copy today’s MNQ deposit numbers from your broker. Next to them, write the current deal value (price × $2) and the ratio. Skip the $2,000 sample unless it actually matches your screen.",
       "sources": [
         {
           "name": "National Futures Association, Opportunity and Risk: An Educational Guide to Trading Futures and Options on Futures",
@@ -167,53 +214,49 @@
         }
       ],
       "quiz": {
-        "question": "What is futures margin, in plain words?",
+        "question": "What is the deposit you post to open one of these deals?",
         "answers": [
           "A) The most you can lose on the trade",
           "B) A down payment that buys the index",
-          "C) A performance bond; losses can exceed it",
+          "C) A good-faith deposit; losses can exceed it",
           "D) A fee the exchange keeps if you lose"
         ],
         "correct_index": 2,
-        "explanation": "C. Margin is a performance bond, not a purchase price and not a loss cap. The NFA is blunt about this: leverage can magnify losses, and you may have to deposit more than you first committed.",
+        "explanation": "C. The deposit is a good-faith amount so you can keep the deal open. It is not the most you can lose. If the price moves far enough, losses can be larger than that deposit.",
         "duration_hours": 24
       },
-      "summary": "Margin is a safety deposit, not the most you can lose.",
+      "summary": "The cash you put up is a safety deposit, not the most you can lose.",
       "terms": [
         {
           "term": "Margin",
-          "definition": "A good-faith deposit, like a safety deposit, so you can stand behind the contract. It is not the purchase price."
-        },
-        {
-          "term": "Initial margin",
-          "definition": "What your broker requires to open the trade."
-        },
-        {
-          "term": "Maintenance margin",
-          "definition": "The floor your account can fall to before you must add cash. That request is a margin call."
+          "definition": "A safety deposit you post so you can make the deal. It is not the purchase price.",
+          "example": "Like a deposit on an apartment: you do not “buy the building,” and you can still owe more if things go wrong."
         },
         {
           "term": "Leverage",
-          "definition": "Controlling a big contract with a much smaller deposit. It can grow wins and losses."
+          "definition": "Controlling a large deal with a much smaller deposit. It can grow gains and losses.",
+          "example": "If a $42,000 deal needs a $2,000 deposit, a small move in the scoreboard can move a large part of that $2,000."
         }
       ],
       "diagram": {
         "type": "notional",
-        "caption": "The $2,000 figure is only an illustration. Look up your broker’s real MNQ margin. It changes."
-      }
+        "caption": "The $2,000 figure is only a sample. Look up your broker’s real deposit for MNQ. It changes."
+      },
+      "one_sentence": "The cash you post to open the deal is only a deposit, and you can lose more than that deposit.",
+      "takeaway": "The deposit is not a price tag, and it is not a maximum loss. Check your own broker’s number. It changes."
     },
     {
       "id": 4,
       "week": 4,
       "unit": 1,
-      "unit_title": "Futures Jargon",
-      "title": "RTH, ETH, and the Hour the Tape Goes Quiet",
-      "hook": "MNQ does not open at 9:30 a.m. New York and go home at 4:00. The electronic market runs almost all week, Sunday evening to Friday afternoon. Most of the usable volume still lives in the stock-market window.",
-      "concept": "CME Globex is the electronic marketplace. For MNQ and NQ, the week is usually Sunday 6:00 p.m. ET (3:00 p.m. PT) through Friday 5:00 p.m. ET (2:00 p.m. PT). There is a daily maintenance break from 5:00–6:00 p.m. ET (2:00–3:00 p.m. PT).\n\nTraders still split that week into Regular Trading Hours (RTH) and the rest (often called ETH). For equity-index futures, RTH on most charts means 9:30 a.m.–4:00 p.m. ET (6:30 a.m.–1:00 p.m. PT). That is when the underlying stocks are open, and the tape is usually thicker. CME may also pause briefly around the cash close (often 4:15–4:30 p.m. ET). Check the live listing.",
-      "example": "Overnight, a headline shoves MNQ up 80 points. That is $160 per contract if you were long, or a $160 hole if you were short. It can happen on a thin book with a wider spread.\n\nIn the morning you look at “yesterday’s high.” On an ETH chart, that spike may be part of last night. On an RTH chart, yesterday’s high and low may ignore the overnight entirely. Same market. Different lines. Different trades.",
-      "apply": "Write down when you are allowed to trade. For a momentum trader who is not scalping noise, RTH is usually the cleanest tape. If you use overnight only for context — last night’s high, the Sunday open — say so. If you trade the Sunday open with weekday size, you are volunteering for worse fills.",
-      "mistake": "Leaving a working order alive into the 5:00 p.m. ET break, or the Sunday reopen, as if the book were still deep. Or marking levels on an ETH chart and managing the trade as if they were RTH levels.",
-      "homework": "Open two MNQ charts: one RTH, one ETH (or full Globex). Mark prior-day high and low on both. Write your trading window in ET and in PT. Notice whether the levels even agree.",
+      "unit_title": "How These Deals Work",
+      "title": "When the Market Is Really Busy",
+      "hook": "A 24-hour grocery store is “open” at 3:00 a.m., but most shoppers still come in the afternoon. The aisles are quieter at night, and it can be harder to get what you want at a normal price.\n\nThese market deals work like that. They can trade almost all week, but most of the useful activity happens during the U.S. stock day.",
+      "concept": "The electronic market for MNQ usually runs from Sunday 6:00 p.m. New York time (3:00 p.m. Pacific) through Friday 5:00 p.m. New York time (2:00 p.m. Pacific). There is a daily pause, often 5:00–6:00 p.m. New York time (2:00–3:00 p.m. Pacific).\n\nTraders still talk about two parts of that week. Regular hours, on most charts, means 9:30 a.m. to 4:00 p.m. New York time, when the stocks themselves are open. The rest is overnight and weekend-open trading.\n\nAlways confirm hours on the exchange’s current page. Holidays change the schedule.",
+      "example": "Overnight, a news story shoves MNQ up 80 points. That is 80 × $2 = $160 on one deal if you were on the “up” side, or a $160 hole if you were on the “down” side. It can happen when fewer people are trading, so the gap between buy and sell prices can be wider.\n\nIn the morning you look at “yesterday’s high.” If your chart includes the overnight, that spike may be part of last night. If your chart shows only the U.S. stock day, yesterday’s high and low may ignore the overnight entirely. Same market. Different lines. Different decisions.",
+      "apply": "Write down when you are allowed to trade. For someone who is not trying to catch tiny overnight wiggles, the U.S. stock day is usually the cleanest time.\n\nIf you use overnight prices only as context — last night’s high, the Sunday open — say so in your notes. If you trade the Sunday open with weekday size, fills can be much worse.",
+      "mistake": "Leaving a working order sitting there into the daily pause, or into the Sunday reopen, as if the market were still busy. Or marking levels on an all-week chart and managing the trade as if they were stock-day levels.",
+      "homework": "Open two MNQ charts: one that shows only the U.S. stock day, and one that shows the whole electronic week. Mark yesterday’s high and low on both. Write your trading window in New York time and in Pacific time. Notice whether the levels even agree.",
       "sources": [
         {
           "name": "CME Group, holiday and trading hours",
@@ -229,53 +272,49 @@
         }
       ],
       "quiz": {
-        "question": "For MNQ, what do most traders mean by RTH?",
+        "question": "Which hours are usually the busiest for MNQ?",
         "answers": [
-          "A) Sunday 6 p.m. through Friday 5 p.m. ET",
-          "B) 9:30 a.m.–4:00 p.m. ET, the cash session",
-          "C) The 5:00–6:00 p.m. ET maintenance break",
+          "A) Sunday 6 p.m. through Friday 5 p.m. New York time",
+          "B) 9:30 a.m. to 4:00 p.m. New York, when stocks open",
+          "C) The 5:00 to 6:00 p.m. New York pause",
           "D) Only the first 30 minutes after the open"
         ],
         "correct_index": 1,
-        "explanation": "B. RTH for equity-index futures is the 9:30 a.m.–4:00 p.m. ET cash-equity window (6:30 a.m.–1:00 p.m. PT). The longer Sunday–Friday Globex session is the full electronic week, often called ETH.",
+        "explanation": "B. MNQ can trade almost around the clock on weekdays, but it is usually busiest when U.S. stocks are open: 9:30 a.m. to 4:00 p.m. New York time (6:30 a.m. to 1:00 p.m. Pacific).",
         "duration_hours": 24
       },
-      "summary": "The contract is open almost all week. The useful hours are shorter.",
+      "summary": "The deal can trade almost all week, but most activity happens during the U.S. stock day.",
       "terms": [
         {
-          "term": "Globex",
-          "definition": "CME’s electronic marketplace, where MNQ trades almost around the clock, Sunday evening to Friday afternoon."
+          "term": "Regular hours",
+          "definition": "The window when U.S. stocks are open: 9:30 a.m. to 4:00 p.m. New York time (6:30 a.m. to 1:00 p.m. Pacific time).",
+          "example": "This is when these deals are usually easiest to trade."
         },
         {
-          "term": "RTH",
-          "definition": "Regular Trading Hours. For these index futures, most platforms mean 9:30 a.m.–4:00 p.m. ET (6:30 a.m.–1:00 p.m. PT), when the stock market is open."
-        },
-        {
-          "term": "ETH",
-          "definition": "The rest of the electronic session, often called extended hours. It includes overnight and the Sunday open."
-        },
-        {
-          "term": "Maintenance break",
-          "definition": "A daily pause, usually 5:00–6:00 p.m. ET (2:00–3:00 p.m. PT), when the market is closed for about an hour."
+          "term": "Overnight hours",
+          "definition": "The rest of the nearly all-week electronic session, including nights and the Sunday evening open.",
+          "example": "Prices can still move, but fewer people are trading, so fills can be worse."
         }
       ],
       "diagram": {
         "type": "hours",
-        "caption": "RTH is the cash-stock window. ETH is the longer Globex week around it. Always confirm hours on CME’s current page. Holidays change."
-      }
+        "caption": "The long bar is the nearly all-week electronic session. The shorter green bar is the U.S. stock day, 9:30 a.m.–4:00 p.m. New York time (6:30 a.m.–1:00 p.m. Pacific). Holiday hours can change, so check the current calendar."
+      },
+      "one_sentence": "These deals can trade almost around the clock, but the busiest, clearest time is usually when U.S. stocks are open.",
+      "takeaway": "Write the hours you will trade. For most people in this class, that is the U.S. stock day, not the thin Sunday night session."
     },
     {
       "id": 5,
       "week": 5,
       "unit": 1,
-      "unit_title": "Futures Jargon",
-      "title": "Contract Months, Codes, and Rollover",
-      "hook": "There is no single “the MNQ.” There is a month. Trade the wrong one and you will still get a fill — just not in the market you thought you were in.",
-      "concept": "CME lists MNQ on a quarterly cycle: March (H), June (M), September (U), and December (Z). Several of those months can be listed at once. Traders write the code after the name, like MNQZ26 for December 2026.\n\nThese contracts are cash-settled. Trading in the expiring month usually ends at 9:30 a.m. ET on the third Friday of that month. For December 2026, that Friday is December 18.\n\nMost people do not sit through expiration. They roll: close the front month and open the next, when volume has already started to move. There is no magic Thursday CME requires. Watch the volume.",
-      "example": "You are long 2 MNQZ26 at 21,100. In expiration week, most volume has shifted to MNQH27, the March contract. To roll a long, you sell 2 Z26 and buy 2 H27. You are still long two micros, now in the new month.\n\nThe two prices will not match. That gap is the calendar spread. Your result on the roll is that spread, not a mystery fee. If you do nothing and hold into the final settlement, you are cashed out to a special opening quote of the index. That is a different process from the tape you trade day to day.",
-      "apply": "Every Monday, look at volume in the two nearest months. Trade the liquid one. If you are still in a trade as expiration week arrives, plan the roll or flatten it. Put the month on every ticket and every journal line.",
-      "mistake": "Leaving a working order in the old month after you have already switched. Or waking up on expiration Friday still long the contract that is about to stop trading.",
-      "homework": "On your platform, list the two nearest MNQ months, today’s volume on each, and the calendar spread. Write the month code you would actually trade this week, and the third Friday of that month.",
+      "unit_title": "How These Deals Work",
+      "title": "These Deals Have an End Date",
+      "hook": "A magazine subscription does not last forever. When this season’s issue run ends, you start the next one. If you keep paying the old account after it has closed, you are in the wrong place.\n\nThese market deals also have an end date. You always trade a specific month.",
+      "concept": "MNQ deals come out on a four-times-a-year schedule: March, June, September, and December. Traders often write a letter after the name, like MNQZ26 for December 2026. Z is just the letter for December.\n\nTrading in the ending month usually stops at 9:30 a.m. New York time on the third Friday of that month. For December 2026, that Friday is December 18.\n\nMost people do not sit through the very end. They switch: close the old month and open the next, once most trading has already moved. There is no magic weekday you must use. Watch which month has more trading.",
+      "example": "You are on the “up” side of 2 December MNQ deals at 21,100. In the week the December deal ends, you notice most trading has moved to the March deal.\n\nTo switch and stay on the “up” side, you close the 2 December deals and open 2 March deals. You are still in two small Nasdaq deals, now in the new month.\n\nThe two prices will not be exactly the same. That gap is normal. If you do nothing and hold all the way to the official end, the deal is settled in cash to a special opening number. That is a different process from the day-to-day prices you usually trade.",
+      "apply": "Every Monday, look at trading activity in the two nearest months. Trade the busy one. If you are still in a deal as the end week arrives, plan the switch or close it. Write the month on every note you keep.",
+      "mistake": "Leaving a working order in the old month after you have already switched. Or waking up on the end Friday still in the deal that is about to stop trading.",
+      "homework": "On your platform, list the two nearest MNQ months, how busy each one looks, and the price gap between them. Write the month you would actually trade this week, and the third Friday of that month.",
       "sources": [
         {
           "name": "CME Group, Micro E-mini Nasdaq-100 contract specifications",
@@ -287,50 +326,46 @@
         }
       ],
       "quiz": {
-        "question": "MNQ contract months use which quarterly codes?",
+        "question": "MNQ deals usually end in which months?",
         "answers": [
-          "A) F, G, H, J for Jan, Feb, Mar, Apr",
-          "B) H, M, U, Z for Mar, Jun, Sep, Dec",
-          "C) Only Z, because MNQ is December-only",
-          "D) E, S, N, Q, matching the symbols"
+          "A) January, February, March, and April",
+          "B) March, June, September, and December",
+          "C) Only December",
+          "D) A new month every calendar week"
         ],
         "correct_index": 1,
-        "explanation": "B. Equity-index micros use the March quarterly cycle: H (March), M (June), U (September), and Z (December). Expiration is typically the third Friday of that month, at 9:30 a.m. ET.",
+        "explanation": "B. These Nasdaq deals usually end in March, June, September, and December. As one month gets close to ending, most trading moves to the next one.",
         "duration_hours": 24
       },
-      "summary": "There is no single “the MNQ.” There is a month.",
+      "summary": "You always trade a specific month. When that month ends, people switch to the next one.",
       "terms": [
         {
           "term": "Contract month",
-          "definition": "The expiration month of the futures contract you are trading. MNQ uses March, June, September, and December."
-        },
-        {
-          "term": "Month codes",
-          "definition": "Letter codes for those months: H = March, M = June, U = September, Z = December. MNQZ26 means December 2026."
+          "definition": "The end-date month of the deal you are trading.",
+          "example": "MNQ uses March, June, September, and December."
         },
         {
           "term": "Rollover",
-          "definition": "Closing the expiring month and opening the next one, so you stay in the market without sitting through expiration."
-        },
-        {
-          "term": "Calendar spread",
-          "definition": "The price difference between two contract months."
+          "definition": "Closing the deal that is about to end and opening the next month, so you stay in the market.",
+          "example": "Like switching from this season’s pass to the next season’s pass, instead of letting the old one expire in your pocket."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "Each deal belongs to a month, and near the end date people close the old one and open the next one.",
+      "takeaway": "There is no single “the MNQ.” There is a month. Check the date and the volume before you trade."
     },
     {
       "id": 6,
       "week": 6,
       "unit": 1,
-      "unit_title": "Futures Jargon",
-      "title": "Bid, Ask, and the Spread You Actually Pay",
-      "hook": "The last price is a historical fact. The bid and the ask are the prices you can actually deal with right now. The gap between them is the first cost of getting in and getting out.",
-      "concept": "The bid is the highest price a buyer will pay. The ask (or offer) is the lowest price a seller will take. If you buy at the market, you pay the ask. If you sell at the market, you hit the bid.\n\nThe spread is ask minus bid. In a liquid RTH tape, MNQ often sits on a one-tick spread: 0.25 points, $0.50 a contract. Overnight, around news, or in a fast run, that spread can widen. A wide spread is the book saying liquidity got thin.",
-      "example": "MNQ is 21,000.00 bid, 21,000.25 ask. A market buy fills at 21,000.25. A market sell fills at 21,000.00. You are immediately one tick, $0.50, off the middle on the way in. A round trip at a one-tick spread is $1 per contract before the trade is even “right.”\n\nOn a planned 30-point momentum trade, $1 is a rounding error. On a 2-point scalp, $1 is a chunk of the target. That is one more reason this class is not a scalping class.",
-      "apply": "Read the bid and ask, not just the last print, before you send a market order. If the spread is wider than usual, shrink size or wait. If you use a limit order, you are choosing a side of that spread — and you may not get filled.",
-      "mistake": "Treating the last trade as a guaranteed next fill, especially after a spike, when the last print is already stale and the ask has jumped.",
-      "homework": "For one RTH hour and one hour after 4:00 p.m. ET, jot the MNQ bid, ask, and spread every 15 minutes. Write the widest spread you saw, and what was happening when it appeared.",
+      "unit_title": "How These Deals Work",
+      "title": "The Buy Price and the Sell Price",
+      "hook": "At a garage sale, someone may offer $10 (what they will pay), while the seller wants $12 (what they will take). The last item that sold for $11 is just history.\n\nA market works the same way. The useful prices are what buyers will pay and what sellers will take, right now.",
+      "concept": "The last price you see is only the most recent trade. It is not a promise of your next price.\n\nIf you buy right now, you pay the sellers’ price. If you sell right now, you get the buyers’ price.\n\nThe gap between those two prices is a small cost of getting in and getting out. When lots of people are trading during the U.S. stock day, that gap on MNQ is often one tiny step: $0.50. At night or around big news, the gap can get wider.",
+      "example": "Buyers will pay 21,000.00. Sellers want 21,000.25.\n\nIf you buy right now, you pay 21,000.25. If you sell right now, you get 21,000.00. You are immediately $0.50 away from the middle on the way in. In and out, that can be $1 on one deal, before the trade is even “right.”\n\nOn a planned 30-point trade, $1 is a rounding error (30 × $2 = $60). On a 2-point grab, $1 is a big chunk of the goal. That is one reason this class is not about tiny, quick grabs.",
+      "apply": "Read the buy price and the sell price, not just the last trade, before you send an order that says “right now.” If the gap is wider than usual, take a smaller size or wait. If you set a “only at this price or better” order, you may not get filled.",
+      "mistake": "Treating the last trade as a guaranteed next fill, especially after a sudden jump, when that last number is already old and sellers now want more.",
+      "homework": "For one hour during the U.S. stock day, and one hour after 4:00 p.m. New York time, jot the MNQ buy price, sell price, and the gap every 15 minutes. Write the widest gap you saw, and what was happening when it appeared.",
       "sources": [
         {
           "name": "CME Group education / CME Institute",
@@ -342,49 +377,49 @@
         }
       ],
       "quiz": {
-        "question": "If MNQ is 21,000.00 bid and 21,000.25 ask, a market buy fills where?",
+        "question": "Buyers will pay 21,000.00 and sellers want 21,000.25. If you buy right now, what do you pay?",
         "answers": [
-          "A) At 21,000.00, the bid",
-          "B) At 21,000.25, the ask",
-          "C) Always exactly at the last price",
-          "D) Midway, at 21,000.125"
+          "A) 21,000.00, the buyers’ price",
+          "B) 21,000.25, the sellers’ price",
+          "C) Always the last trade you saw",
+          "D) Halfway, at 21,000.125"
         ],
         "correct_index": 1,
-        "explanation": "B. A market buy lifts the ask. A market sell hits the bid. The last price is only the most recent trade, not a promise of your fill.",
+        "explanation": "B. If you buy right now, you pay what sellers are asking. The last trade is only history, not a promise.",
         "duration_hours": 24
       },
-      "summary": "The last price is history. The bid and ask are what you can trade now.",
+      "summary": "The last price is history. The prices you can actually use are what buyers will pay and what sellers will take.",
       "terms": [
         {
           "term": "Bid",
-          "definition": "The highest price a buyer is willing to pay right now."
+          "definition": "The highest price a buyer will pay right now.",
+          "example": "If buyers will pay 21,000.00, that is the bid."
         },
         {
           "term": "Ask",
-          "definition": "The lowest price a seller is willing to accept right now. Also called the offer."
-        },
-        {
-          "term": "Spread",
-          "definition": "The gap between the ask and the bid. It is the first cost of getting in and out."
+          "definition": "The lowest price a seller will take right now.",
+          "example": "If sellers want 21,000.25, that is the ask. The $0.50 gap is the spread."
         }
       ],
       "diagram": {
         "type": "spread",
-        "caption": "A market buy pays the ask. A market sell hits the bid. Here the spread is one tick, $0.50."
-      }
+        "caption": "A buy-right-now order pays 21,000.25. A sell-right-now order gets 21,000.00. Here the gap is one small step, $0.50."
+      },
+      "one_sentence": "Right now you can buy at the sellers’ price, or sell at the buyers’ price, and the small gap between them is a cost.",
+      "takeaway": "A market order to buy pays the sellers’ price, not the last trade you saw on the screen."
     },
     {
       "id": 7,
       "week": 7,
       "unit": 1,
-      "unit_title": "Futures Jargon",
-      "title": "Market, Limit, Stop, and Stop-Limit",
-      "hook": "An order type is just a set of instructions: how you are willing to get filled, or not filled. Most damage in this chapter comes from using the wrong instruction when the tape speeds up.",
-      "concept": "A market order says fill me now at the best available price. You get speed, not a promised price.\n\nA limit order says fill me only at this price or better (lower for a buy, higher for a sell). You get a price cap, not a promised fill.\n\nA stop order (stop-market) sits quiet until the stop price is touched. Then it becomes a market order. People use buy stops to enter a breakout, and sell stops to protect a long.\n\nA stop-limit becomes a limit order once triggered. It will not chase. In a fast drop, a sell stop-limit can stay unfilled while price leaves your level. Then your “protective stop” did not protect you.",
-      "example": "You are long 2 MNQ from 21,050, with a 30-point risk. The idea is wrong under 21,020. A sell stop at 21,020 becomes a market sell if 21,020 trades. In a calm tape you may get 21,020.00 or 21,019.75. In a news flush you might get 21,016. That worse fill is slippage (next lesson), but you are out.\n\nNow try a sell stop-limit at 21,020, with a limit of 21,019. Price gaps to 21,012 and trades there. Your limit never gets hit. You are still long, now 38 points in the hole instead of 30.",
-      "apply": "For a hard protective stop, a stop-market is the instruction that actually gets you out. Slippage is the cost. Use a limit when you are willing to miss the trade to own the price, like a buy limit on a pullback. If you enter with a buy stop above a hold, know the fill can be worse than the stop price.",
-      "mistake": "Parking a stop-limit as your only protection, then watching a fast move skip the limit. Or firing a market order into a clearly wide, news-driven spread when waiting would have cost less.",
-      "homework": "On a sim or a replay, place all four order types once each on MNQ. Write what happened: filled, partly filled, or not filled, and at what price. Watch a stop-limit during a fast 10-point burst.",
+      "unit_title": "How These Deals Work",
+      "title": "Four Ways to Place an Order",
+      "hook": "At a food counter you can say “just give me whatever is ready,” or “only if it’s still $8,” or “if the price drops to $8, then buy it.” Those are different instructions.\n\nOrders in this market are the same idea. Trouble often starts when you use the wrong instruction in a hurry.",
+      "concept": "“Right now” means fill me at the best available price. You get speed, not a promised number.\n\n“Only at this price or better” means you will wait. You may not get filled at all.\n\nA stop order waits for a trigger price, then becomes a “right now” order. People use this to enter after a break, or to get out if the price goes against them.\n\nA stop that then becomes a “only at this price” order will not chase. In a fast drop, the price can leap past your number, and you may still be in the deal. Then your “protection” did not protect you.",
+      "example": "You are on the “up” side of 2 MNQ deals from 21,050. You will get out if the idea is wrong under 21,020, which is 30 points. 30 × $2 × 2 = $120.\n\nA sell-when-triggered “right now” order at 21,020 should get you out if 21,020 trades. In a calm moment you might get 21,020.00 or 21,019.75. In a news rush you might get 21,016. That worse price is the topic of the next lesson, but you are out.\n\nIf instead the order becomes “sell only at 21,019 or better,” and the price jumps to 21,012, your order may never fill. You are still in the deal, now 38 points in the hole instead of 30.",
+      "apply": "For a hard “get me out” exit, use a trigger that becomes a right-now order. A worse fill is the cost of actually being out.\n\nUse a “only at this price” order when you are willing to miss the trade to own the price, like buying a pullback. If you enter after a trigger, know the fill can be worse than the trigger price.",
+      "mistake": "Using a “get me out, but only at this exact price” order as your only protection, then watching a fast move skip it. Or sending a right-now order into a clearly wide, news-driven gap when waiting would have cost less.",
+      "homework": "On a practice account or a replay, place all four kinds of orders once each on MNQ. Write what happened: filled, partly filled, or not filled, and at what price. Watch the “trigger, then only at a price” order during a fast 10-point burst.",
       "sources": [
         {
           "name": "CME Group education / CME Institute",
@@ -400,50 +435,46 @@
         }
       ],
       "quiz": {
-        "question": "Why can a stop-limit fail as a protective stop?",
+        "question": "Why can a “get me out, but only at this price” exit fail?",
         "answers": [
-          "A) It always fills two ticks worse than a market",
-          "B) After the trigger, the limit may never fill",
-          "C) CME does not allow stop-limits on MNQ",
-          "D) It turns into a market order and chases"
+          "A) It always fills two steps worse",
+          "B) After the trigger, it may never fill",
+          "C) This kind of order is not allowed",
+          "D) It always chases the price lower"
         ],
         "correct_index": 1,
-        "explanation": "B. Once triggered, a stop-limit is just a limit. If the market skips through that limit, you may still be in the trade. A stop-market becomes a market order and should get you out, possibly with slippage.",
+        "explanation": "B. Once triggered, that order is just “only at this price.” If the market skips that price, you may still be in the deal.",
         "duration_hours": 24
       },
-      "summary": "An order type is just the instruction for how you are willing to get filled.",
+      "summary": "An order is just your instruction: now, only at a price, or after a trigger.",
       "terms": [
         {
           "term": "Market order",
-          "definition": "Fill me now at the best available price. You get speed, not a price guarantee."
+          "definition": "An instruction to trade right now at the best available price.",
+          "example": "You get speed, not a promised price."
         },
         {
           "term": "Limit order",
-          "definition": "Fill me only at this price or better. You get a price cap, not a fill guarantee."
-        },
-        {
-          "term": "Stop order",
-          "definition": "A stop-market order waits for a trigger price, then becomes a market order."
-        },
-        {
-          "term": "Stop-limit",
-          "definition": "After the trigger, it becomes a limit order. If the market skips that limit, you may not get filled."
+          "definition": "An instruction to trade only at a price you set, or better.",
+          "example": "You get a price cap, but you might not get filled."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "You can ask to be filled right now, only at a set price, or only after a trigger price is reached.",
+      "takeaway": "A protective exit that must get you out should become a “right now” order once it is triggered, or you might still be in the deal."
     },
     {
       "id": 8,
       "week": 8,
       "unit": 1,
-      "unit_title": "Futures Jargon",
-      "title": "Slippage Is the Gap Between the Plan and the Fill",
-      "hook": "The price on your plan is a hope until it is a fill. Slippage is the difference, in points and in dollars. It is not a moral failure. It is a cost. It gets larger when the book is thin or the news is live.",
-      "concept": "Slippage happens when a market or stop-market order is filled worse than you intended: a buy higher than the stop, a sell lower than the stop. Limits can go the other way: you get no fill. That is a missed trade, not a worse price.\n\nIt gets worse around news, the Sunday reopen, the maintenance break, and sudden bursts, because orders in front of you clear more than one price. Size makes it worse too. Five contracts walk the book farther than one.",
-      "example": "Your buy stop is 21,100.00 on 3 MNQ. A news spike fills you at 21,101.50. That is 1.5 points of slippage: 1.5 × $2 × 3 = $9. On a 25-point target ($50 per contract, $150 on three) that is annoying, not fatal.\n\nProtective stop at 21,050, fill at 21,046: 4 extra points × $2 = $8 more loss per contract than you planned. If your “1R” was a 20-point, $40 risk, you just took 24 points, or $48 — a 1.2R loss. If your whole method is a 3-point scalp, $8 of slippage is a big part of the idea.",
-      "apply": "Budget a little slippage into the risk number, especially on stop entries and on exits during news. Cut size when the spread is already wide. Do not park your important trades on top of a major release unless that is the plan.",
-      "mistake": "Calling a filled stop “off by a few ticks, whatever,” and never measuring it. Then wondering why a method that looks good on clean chart prices leaks money live.",
-      "homework": "For the next five fills — live or sim — write intended price, fill price, contracts, and dollar slippage (points × $2 × contracts). Circle any fill that happened near news, a reopen, or a thin book.",
+      "unit_title": "How These Deals Work",
+      "title": "When Your Price and Your Fill Don’t Match",
+      "hook": "You walk up to buy the last cookie, marked $1.00. By the time you pay, the sign says $1.10. You still wanted the cookie, but it cost more than you planned.\n\nIn trading, that gap between the plan and the actual price is common. It is a cost, not a moral failure.",
+      "concept": "This happens most often with “right now” orders, or with trigger orders that become “right now.” You might buy higher than you wanted, or sell lower than you wanted.\n\nIf you used a “only at this price” order, the other problem can happen: you get no trade at all.\n\nGaps get worse around news, at the Sunday reopen, during the daily pause, and in sudden bursts. Bigger size can also make it worse, because you are moving through more of the available orders.",
+      "example": "You want to enter at 21,100.00 on 3 MNQ deals. A news spike fills you at 21,101.50.\n\nStep 1: The gap is 1.5 points.\nStep 2: 1.5 × $2 = $3 per deal.\nStep 3: $3 × 3 deals = $9.\nOn a 25-point goal (25 × $2 = $50 per deal, $150 on three), $9 is annoying, not fatal.\n\nNow a protective exit at 21,050 fills at 21,046. That is 4 extra points × $2 = $8 more loss per deal than you planned. If you thought you were risking 20 points, or $40, you actually lost 24 points, or $48.",
+      "apply": "Add a little room to the risk number you write down, especially on trigger entries and on exits during news. Take a smaller size when the buy/sell gap is already wide. Do not park your important trades on top of a major news release unless that is the plan.",
+      "mistake": "Saying “it was only a few steps off” and never measuring it. Then wondering why a method that looks good on clean chart prices leaks money in real life.",
+      "homework": "For the next five fills — live or practice — write the price you wanted, the price you got, the number of deals, and the dollar gap (points × $2 × deals). Circle any fill that happened near news, a reopen, or a quiet book.",
       "sources": [
         {
           "name": "National Futures Association, Opportunity and Risk: An Educational Guide to Trading Futures and Options on Futures",
@@ -459,42 +490,46 @@
         }
       ],
       "quiz": {
-        "question": "You plan a sell stop at 21,050 and fill at 21,046 on 1 MNQ. What is the slippage?",
+        "question": "You planned to sell at 21,050 and you got 21,046 on 1 MNQ deal. How much worse was that?",
         "answers": [
           "A) 4 points, which is $8",
-          "B) 4 ticks, which is $2",
+          "B) 4 tiny steps, which is $2",
           "C) 4 points, which is $2",
-          "D) None, because the stop was triggered"
+          "D) No gap, because the order triggered"
         ],
         "correct_index": 0,
-        "explanation": "A. Price filled 4 points worse than 21,050. On MNQ that is 4 × $2 = $8. Getting triggered is not the same as getting the stop price.",
+        "explanation": "A. The fill was 4 points worse than 21,050. On MNQ that is 4 × $2 = $8. Triggering is not the same as getting the price you wanted.",
         "duration_hours": 24
       },
-      "summary": "Slippage is the gap between the price you planned and the fill you got.",
+      "summary": "The price you planned is a hope until the trade actually happens.",
       "terms": [
         {
-          "term": "Slippage",
-          "definition": "The difference between the price you planned and the price you actually got. It is a cost, not a moral failure."
+          "term": "Fill",
+          "definition": "The price at which your order actually trades.",
+          "example": "You hoped for 21,050, but your fill was 21,046."
         },
         {
-          "term": "Fill",
-          "definition": "The price at which your order actually trades."
+          "term": "Slippage",
+          "definition": "The gap between the price you planned and the price you got.",
+          "example": "A 4-point worse fill on one MNQ deal is 4 × $2 = $8."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "Sometimes you get a worse price than you planned, especially when the market is moving fast or is quiet.",
+      "takeaway": "Build a little extra room into your planned risk, because the fill can be worse than the number on your plan."
     },
     {
       "id": 9,
       "week": 9,
       "unit": 1,
-      "unit_title": "Futures Jargon",
-      "title": "VWAP: The Average Price, Weighted by Volume",
-      "hook": "VWAP is not a crystal ball. It is a running average of the day’s trades, weighted by how much volume traded at each price. Big traders care because it is a benchmark: did they buy above the average, or at it?",
-      "concept": "Session VWAP starts where you tell the chart to start, usually at the RTH open (9:30 a.m. ET) or at the Globex open. Every trade updates it. A large print at 21,080 pulls VWAP more than a tiny print at 21,020.\n\nFor a momentum trader, VWAP is a location, not a signal machine. Price holding above a rising RTH VWAP can support a long bias. Losing VWAP after a push can mean the move is failing. That is context, not a reason to fade every touch.\n\nA different VWAP shows up in CME’s daily settlement. The lead E-mini Nasdaq-100 usually settles to a 30-second VWAP of trades from 3:59:30 to 4:00:00 p.m. ET, and MNQ settles to the same price as NQ. That tiny window marks the day. It is not the yellow line on your chart.",
-      "example": "RTH opens. MNQ trades up 20 points above VWAP on solid volume, pulls back to VWAP, holds, then runs. That hold is a location for a momentum long — stop under the hold, target at the next level — not a 1-minute scalp off the line.\n\nLater the same day, price chops through VWAP every two 15-minute bars. The line is still there. The location is no longer offering a hold. Standing aside is the trade.",
-      "apply": "Put RTH VWAP on your MNQ chart. Once the open exists, ask two questions: are we holding above or below it, and did the last pullback actually hold? If you also look at the daily settle, remember that settle is a 30-second average at 4:00 p.m. ET, not your session VWAP.",
-      "mistake": "Shorting just because price is below VWAP on a strong down-open that is already 80 points extended. Or flipping long mid-bar because price kissed VWAP in a messy lunch range.",
-      "homework": "For three RTH sessions, screenshot MNQ with VWAP at 10:00 a.m. ET, 12:00 p.m. ET, and 3:50 p.m. ET. Note whether price was holding, losing, or chopping the line, and whether a momentum trade was even there.",
+      "unit_title": "How These Deals Work",
+      "title": "The Day’s Average Price",
+      "hook": "Think about a class average. If 30 students score 80, and 2 students score 100, the class average is still close to 80. The big group counts more than the tiny group.\n\nThe market has a similar average for the day. Trades with more size pull the average more than tiny trades.",
+      "concept": "You can show this average on a chart, starting at the open of the U.S. stock day, or from Sunday evening when the week’s trading begins. Every trade updates it.\n\nFor someone trying to ride a move, that line is a useful reference, not a magic signal. If price stays above a rising average, that can support staying with the “up” side. If price falls through the average after a push, the move may be losing steam. That is context. It is not a reason to bet against every touch.\n\nThe exchange also uses a very short average, from the last 30 seconds before 4:00 p.m. New York time, to set the official end-of-day price. That is a different number than the running average on your chart. Do not mix them up.",
+      "example": "The U.S. stock day opens. MNQ trades 20 points above the day’s average on solid activity, comes back to that average, stays above it, then rises again. That is a place you might look for an “up” trade — with a plan for where you are wrong if price falls through the average, not a one-minute grab off the line.\n\nLater the same day, price chops back and forth through the average every half hour. The line is still there. It is no longer offering a clear stay-above. Standing aside is the trade.",
+      "apply": "Put the U.S. stock-day average on your MNQ chart. Once the open exists, ask only two questions: is price staying above or below it, and did the last dip actually stay on that side?\n\nIf you also look at the official end-of-day price, remember it comes from a 30-second average around 4:00 p.m. New York time, not from your all-day line.",
+      "mistake": "Selling just because price is below the average after a huge drop that is already extended. Or buying mid-bar because price kissed the line in a messy lunch range.",
+      "homework": "For three stock-market days, screenshot MNQ with the day’s average at 10:00 a.m., 12:00 p.m., and 3:50 p.m. New York time. Note whether price was staying above, falling through, or chopping through the line, and whether a clear trade was even there.",
       "sources": [
         {
           "name": "CME Group, Micro E-mini Equity Index Futures FAQ",
@@ -506,42 +541,41 @@
         }
       ],
       "quiz": {
-        "question": "What is the session VWAP on your MNQ chart?",
+        "question": "What is the running average on your chart for the trading day?",
         "answers": [
-          "A) The midpoint of the overnight high and low",
-          "B) A volume-weighted average of session trades",
-          "C) CME’s daily settlement price itself",
-          "D) The previous day’s 4:00 p.m. ET close"
+          "A) Halfway between last night’s high and low",
+          "B) The average price, with bigger trades counting more",
+          "C) The official end-of-day price itself",
+          "D) Yesterday’s 4:00 p.m. New York close"
         ],
         "correct_index": 1,
-        "explanation": "B. Session VWAP is the volume-weighted average of trades in the session you chose. CME’s daily NQ/MNQ settlement uses a different, 30-second VWAP around 4:00 p.m. ET. They are not the same number.",
+        "explanation": "B. It is the day’s average price, and bigger trades pull it more. The official end-of-day price uses a different, very short average around 4:00 p.m. New York time.",
         "duration_hours": 24
       },
-      "summary": "VWAP is a volume-weighted average price, not a crystal ball.",
+      "summary": "The day’s average price, where bigger trades count more, is a landmark, not a crystal ball.",
       "terms": [
         {
           "term": "VWAP",
-          "definition": "Volume-Weighted Average Price. A running average of the session’s trades, with bigger trades counting more."
-        },
-        {
-          "term": "Daily settlement",
-          "definition": "The official end-of-day price CME uses to mark the contract. For NQ and MNQ, it usually comes from a 30-second VWAP around 4:00 p.m. ET. That is not the VWAP line on your chart."
+          "definition": "The day’s average price, where bigger trades count more than tiny ones.",
+          "example": "If price keeps staying above that average after a rise, some traders treat it as a reason for staying with the “up” side."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "The day’s average price, counting bigger trades more, can show whether the current price is holding above or slipping below.",
+      "takeaway": "Use the day’s average as a landmark. It is not an automatic buy or sell signal, and it is not the official end-of-day price."
     },
     {
       "id": 10,
       "week": 10,
       "unit": 1,
-      "unit_title": "Futures Jargon",
-      "title": "Drawdown, Trailing Drawdown, and Prop-Firm Language",
-      "hook": "If you trade a personal account, drawdown is the hole in your equity. If you trade a prop evaluation, “drawdown” may mean something more specific, and more strict. The words sound similar. The rules are not.",
-      "concept": "Drawdown is a decline from a peak, or from a starting balance, depending on who is talking. Max drawdown is the largest drop you will allow, or that a firm will allow, before the game ends.\n\nA trailing drawdown follows the account to a new high and lifts the floor behind it. Some firms trail on closed trades at the end of the day (EOD trailing). Some trail on the intraday high of open equity, which can raise the floor during a trade that later comes back. A static or fixed drawdown stays put relative to the start.\n\nYou will also see daily loss limits and consistency rules. None of these are CME rules. They are the firm’s. Read the agreement you signed, not a recap from a chat.",
-      "example": "A $50,000 evaluation with a $1,500 trailing drawdown starts with a floor at $48,500. You make $800. The account is $50,800. An EOD-trailing floor may move to $49,300. A later $1,200 loss leaves you at $49,600, still above the floor.\n\nNow the ugly version: the firm trails intraday from open equity. You are up $1,000, the floor ratchets up $1,000, then the trade gives back $1,200. You flatten for a small result — and you may have breached the floor anyway. People call that “failing on a winner.” It is the rule doing what it says.\n\nOn a personal account, a $2,000 max-drawdown cap is just a fuse you set for yourself. Nobody lifts a floor for you. You have to.",
-      "apply": "Write your real limits in one sentence each: max daily loss, max drawdown, and, if a firm is involved, whether that drawdown is static, EOD trailing, or intraday trailing. Size trades so a normal losing streak cannot blow those fuses in one stubborn morning. Unit 2 does the math.",
-      "mistake": "Using someone else’s firm rules as if they were yours. Or treating a trailing floor like a static one, then giving back a large open profit you thought was locked. Also: calling any down day a “max drawdown breach.” Measure against the rule you actually have.",
-      "homework": "Copy the drawdown and daily-loss language from your own account or firm agreement, in their words. Then rewrite it in yours, with dollar numbers. If you trade only a personal account, write the fuses you will enforce anyway.",
+      "unit_title": "How These Deals Work",
+      "title": "How Big a Drop Can You Take?",
+      "hook": "In a video game, you might have a health bar. If it hits zero, you are done for that life. Some games even raise the “danger line” after you pick up extra health, so a later drop can still knock you out.\n\nTrading accounts have a similar idea: how big a drop you will allow before you must stop.",
+      "concept": "A drop can be measured from your starting balance, or from a high point you reached later. The biggest drop you will allow is a cap you set, or a cap a firm sets.\n\nSome caps stay still. Some follow you up when you do well, then act as a rising floor. A floor that updates at the end of the day uses the closing balance. A floor that can move during the day may rise with an open, unrealized gain. If that trade then gives money back, you can hit the floor even if you still finished slightly ahead.\n\nA daily loss cap is a smaller fuse: how much you will lose in one session before you stop. If a firm is involved, these are the firm’s rules, not exchange rules. Read the agreement you signed.",
+      "example": "A $50,000 practice or evaluation account has a $1,500 moving cap, so the first floor is $48,500. You make $800. The account is $50,800. If the floor updates at the end of the day, it may move to $49,300. A later $1,200 loss leaves you at $49,600, still above the floor.\n\nNow the stricter version: the floor can rise during an open trade. You are up $1,000, the floor rises $1,000, then the trade gives back $1,200. You close with only a small result — and you may have broken the floor anyway.\n\nOn a personal account, a $2,000 “I will not go past this drop” cap is a fuse you set for yourself. Nobody else will enforce it.",
+      "apply": "Write your real limits in one sentence each: max loss for the day, max drop overall, and, if a firm is involved, whether the floor stays still, updates at the end of the day, or can move during the day. Size trades so a normal losing streak cannot blow those fuses in one stubborn morning. Unit 2 does the math.",
+      "mistake": "Using someone else’s firm rules as if they were yours. Or treating a moving floor like a fixed one, then giving back a large open gain you thought was locked.",
+      "homework": "Copy the drop and daily-loss language from your own account or firm agreement, in their words. Then rewrite it in yours, with dollar numbers. If you trade only a personal account, write the fuses you will enforce anyway.",
       "sources": [
         {
           "name": "National Futures Association, Investor Best Practices",
@@ -553,57 +587,49 @@
         }
       ],
       "quiz": {
-        "question": "What does an intraday trailing drawdown do that an EOD trail often does not?",
+        "question": "What can a during-the-day moving floor do that an end-of-day floor often does not?",
         "answers": [
-          "A) It ignores profits and only trails losses",
-          "B) It can raise the floor on open, unrealized equity",
-          "C) It is a CME margin rule, not a firm rule",
-          "D) It resets to the starting balance every morning"
+          "A) It ignores gains and only follows losses",
+          "B) It can rise while a trade is still open",
+          "C) It is an exchange rule, not a firm rule",
+          "D) It resets to the start every morning"
         ],
         "correct_index": 1,
-        "explanation": "B. An intraday trail can lift the floor from the high of open equity, so a trade that gives back a big open profit can breach the limit. EOD trails usually update from the day’s closing balance. Always read your firm’s version.",
+        "explanation": "B. A during-the-day floor can rise with an open gain. If the trade then gives money back, you can hit the limit. An end-of-day floor usually uses the closing balance. Always read your own rule.",
         "duration_hours": 24
       },
-      "summary": "Drawdown words sound similar. The rules are not.",
+      "summary": "A drop limit is a rule about how deep a hole you will allow. The details depend on whose rule it is.",
       "terms": [
         {
           "term": "Drawdown",
-          "definition": "A decline from a peak, or from a starting balance, depending on who is talking."
+          "definition": "A drop in your account from a high point, or from where you started, depending on the rule.",
+          "example": "If you start at $10,000 and fall to $9,200, that is an $800 drop."
         },
         {
-          "term": "Trailing drawdown",
-          "definition": "A floor that follows the account to a new high and rises behind it."
-        },
-        {
-          "term": "EOD trailing",
-          "definition": "The floor updates from the day’s closing balance, not from the high of an open trade."
-        },
-        {
-          "term": "Intraday trailing",
-          "definition": "The floor can rise with the high of open, unrealized profit. A trade that gives back a big open win can still breach the limit."
-        },
-        {
-          "term": "Daily loss limit",
-          "definition": "A cap on how much you can lose in one session before you must stop."
+          "term": "Trailing limit",
+          "definition": "A floor that follows you up after a new high, then stays there if you fall.",
+          "example": "Some floors update only at the end of the day. Some can move up during an open trade."
         }
       ],
       "diagram": {
         "type": "trailing",
-        "caption": "When the account makes a new high, a trailing floor can move up with it. Read your own firm’s rule. They are not all the same."
-      }
+        "caption": "When the account makes a new high, a moving floor can rise with it. Read your own rule. They are not all the same."
+      },
+      "one_sentence": "A drop limit is a cap on how far your account can fall before the game stops, and some caps move up when you are winning.",
+      "takeaway": "Write your real limits in plain words and dollars. Someone else’s firm rules are not yours."
     },
     {
       "id": 11,
       "week": 11,
       "unit": 2,
-      "unit_title": "Risk Management",
-      "title": "Risk Capital First, Then Contract Size",
-      "hook": "The NFA’s first warning is not a secret entry. It is this: futures belong in risk capital — money you can afford to lose, above rent, emergencies, and the rest of your life. After that, size comes from the stop, not from how serious a contract count feels.",
-      "concept": "Risk capital is the pool you are actually willing to see shrink. Position size is then a math problem: the dollars you will risk on this trade, divided by the dollars the stop can take per contract.\n\nOn MNQ, dollars per contract = stop points × $2. Contracts = dollar risk ÷ dollars per contract, then round down to a whole number. If the answer is zero, the stop is too wide for the risk, or the risk is too small for that stop. You do not “just take one anyway” and pretend the math changed.",
-      "example": "You set aside $8,000 of risk capital and cap any one trade at 1%, which is $80. Your stop is 20 points under a hold. 20 × $2 = $40 per MNQ contract. $80 ÷ $40 = 2 contracts. Planned loss if the stop fills cleanly: $80.\n\nIf you “just take 5 micros, they’re only micros,” the same 20-point stop is $200, or 2.5% of that $8,000. Accounts rarely die from one unique idea. They die from size that does not match the stop, repeated.",
-      "apply": "Write three numbers on a card and keep them by the screen: risk capital, dollars (or percent) at risk per trade, and the formula points × $2 × contracts. Compute size after you know the stop, never before.",
-      "mistake": "Picking a contract count first because “two micros is conservative,” then placing a 60-point stop that turns that trade into a $240 risk you did not plan.",
-      "homework": "Write your risk capital (or sim size) and a 1% dollar risk. For a 15-point, 25-point, and 40-point MNQ stop, compute the whole-number contract size that fits. If a stop cannot fit even one micro, that stop does not get traded at this risk.",
+      "unit_title": "Protecting Your Money",
+      "title": "Only Risk Money You Can Afford to Lose",
+      "hook": "You would not spend next month’s rent on a carnival game. You might spend money that is truly extra, money you can afford to see disappear.\n\nTrading belongs in that extra pile, not in the money that pays for your life. After you name that pile, the exit — not a gut feeling — tells you how many deals to take.",
+      "concept": "First, name the money you are actually willing to see shrink. Then size is a math problem: the dollars you will risk on this trade, divided by the dollars one deal could lose if your exit is hit.\n\nOn MNQ, dollars per deal = exit points × $2. Number of deals = dollar risk ÷ dollars per deal, then round down to a whole number. If the answer is zero, the exit is too wide for the risk, or the risk is too small for that exit. You do not “just take one anyway” and pretend the math changed.",
+      "example": "You set aside $8,000 you can afford to lose, and you cap any one trade at 1%, which is $80.\n\nYour exit is 20 points away.\nStep 1: 20 × $2 = $40 per MNQ deal.\nStep 2: $80 ÷ $40 = 2 deals.\nIf the exit is hit cleanly, you lose $80.\n\nIf you “just take 5, they’re only the small ones,” the same 20-point exit is 20 × $2 × 5 = $200, or 2.5% of that $8,000. Accounts rarely die from one unique idea. They die from size that does not match the exit, repeated.",
+      "apply": "Write three numbers on a card and keep them by the screen: the money pile you can afford to lose, the dollars at risk per trade, and the formula points × $2 × number of deals. Compute size after you know the exit, never before.",
+      "mistake": "Picking a size first because “two of the small ones is conservative,” then placing a 60-point exit that turns that trade into a $240 risk you did not plan. 60 × $2 × 2 = $240.",
+      "homework": "Write your extra-money pile (or a practice size) and a 1% dollar risk. For a 15-point, 25-point, and 40-point MNQ exit, compute the whole-number size that fits. If an exit cannot fit even one deal, that exit does not get traded at this risk.",
       "sources": [
         {
           "name": "National Futures Association, Investor Best Practices",
@@ -618,87 +644,95 @@
         }
       ],
       "quiz": {
-        "question": "Risk capital is $8,000, risk is 1% ($80), stop is 20 MNQ points. What size fits?",
+        "question": "You will risk $80. Your exit is 20 MNQ points away. How many deals fit?",
         "answers": [
-          "A) 1 contract ($40 risk)",
-          "B) 2 contracts ($80 risk)",
-          "C) 5 contracts, because micros are small",
-          "D) 8 contracts ($80 × $2 is $160, then split)"
+          "A) 1 deal ($40 risk)",
+          "B) 2 deals ($80 risk)",
+          "C) 5 deals, because small ones feel safe",
+          "D) 8 deals, mixing $80 and $2"
         ],
         "correct_index": 1,
-        "explanation": "B. A 20-point MNQ stop is $40 per contract. $80 ÷ $40 = 2 contracts. “Micros feel small” is not a sizing method.",
+        "explanation": "B. A 20-point MNQ exit is 20 × $2 = $40 per deal. $80 ÷ $40 = 2 deals. “It feels small” is not a sizing method.",
         "duration_hours": 24
       },
-      "summary": "First pick money you can afford to lose. Then the stop tells you the size.",
+      "summary": "First pick money you can afford to lose. Then the exit tells you how many deals to take.",
       "terms": [
         {
           "term": "Risk capital",
-          "definition": "Money you can afford to lose, above rent, emergencies, and the rest of your life."
+          "definition": "Money you can afford to lose, after rent, food, and emergencies.",
+          "example": "If $8,000 is that pile, 1% of it is $80 on one trade."
         },
         {
           "term": "Position size",
-          "definition": "How many contracts you trade. It should come from your dollar risk and your stop, not from a number that “feels” serious."
+          "definition": "How many deals you take at once.",
+          "example": "If you will risk $80, and one MNQ deal would lose $40 at your exit, the size is 2."
         }
       ],
       "diagram": {
         "type": "sizing",
-        "caption": "You risk $80. A 20-point MNQ stop is $40 per contract. $80 ÷ $40 = 2 contracts. Round down if the math is not a whole number."
-      }
+        "caption": "You will risk $80. A 20-point MNQ exit is $40 per deal. $80 ÷ $40 = 2 deals. If the math is not a whole number, round down."
+      },
+      "one_sentence": "Only use money you can afford to lose, then choose size from that dollar cap and your exit distance.",
+      "takeaway": "How many deals you take comes from the math, not from a number that “feels” small."
     },
     {
       "id": 12,
       "week": 12,
       "unit": 2,
-      "unit_title": "Risk Management",
-      "title": "What 1R Actually Means",
-      "hook": "Van Tharp’s useful trick is almost too simple: call your planned risk 1R, then measure every result in R, not just in dollars or points. A 15-point win and a 40-point win can then be compared fairly.",
-      "concept": "1R is the dollar amount you accepted as a loss when you entered. If 1R is $80, a $160 winner is +2R, a $40 winner is +0.5R, and an $88 loser (stop plus slippage) is about −1.1R.\n\nR is not a personality trait. If you widen the stop after entry, you created a new, larger R. The old 1R is no longer the truth of the trade.",
-      "example": "You buy 2 MNQ at 21,050 with a stop at 21,030. That is 20 points × $2 × 2 = $80, so 1R = $80.\n\nTrade A stops out cleanly: −$80 = −1R.\nTrade B runs 15 points and you exit: +$60 = +0.75R.\nTrade C runs 40 points: +$160 = +2R.\nTrade D fills the stop 2 points worse: −22 points × $2 × 2 = −$88 = −1.1R.\n\nIf you only journal “I made $60, I made $160,” Trade C looks like a different sport. In R, you can see which days actually paid for the risk you took.",
-      "apply": "Define 1R before the click, write it on the ticket, and journal the result in R and in dollars. Use the same 1R all week unless you change your risk rule on purpose, in writing, before the session.",
-      "mistake": "Moving a 20-point stop to 45 points “just this once” and still calling the loss 1R. It was not. You took about 2.25R and then lied to the journal.",
-      "homework": "On the next 10 trades (live or sim), write planned 1R in dollars before entry, and the result in R after the exit. If you change the stop, write the new R. Do not edit it later to look tidier.",
+      "unit_title": "Protecting Your Money",
+      "title": "Your Planned Risk on One Trade",
+      "hook": "A basketball team does not only count total points. It also asks, “How many points did we need, and how did we do against that?”\n\nTrading is easier to review if you first name the money you were willing to lose on this one trade, then measure the result against that number — not only against raw dollars or points.",
+      "concept": "Your planned risk is the dollar amount you accepted as a loss when you entered. If that number is $80, a $160 gain is twice the planned risk. A $40 gain is half. An $88 loss (exit plus a worse fill) is a bit more than one planned risk.\n\nThis is not a personality trait. If you move the exit farther after you are in, you created a new, larger planned risk. The old number is no longer the truth of the trade.",
+      "example": "You buy 2 MNQ deals at 21,050 with an exit at 21,030.\n\nStep 1: The distance is 20 points.\nStep 2: 20 × $2 × 2 = $80. That $80 is your planned risk.\n\nTrade A hits the exit cleanly: −$80, or one full planned loss.\nTrade B runs 15 points and you exit: 15 × $2 × 2 = +$60, which is 60 ÷ 80 = 0.75 times planned risk.\nTrade C runs 40 points: 40 × $2 × 2 = +$160, which is 2 times planned risk.\nTrade D fills the exit 2 points worse: 22 × $2 × 2 = −$88, a bit more than one planned loss.\n\nIf you only write “I made $60, I made $160,” Trade C looks like a different sport. Measured against planned risk, you can compare them fairly.",
+      "apply": "Define the planned risk before you click, write it down, and record the result both in dollars and as a multiple of that number. Use the same planned risk all week unless you change the rule on purpose, in writing, before the session.",
+      "mistake": "Moving a 20-point exit to 45 points “just this once” and still calling the loss “one planned risk.” It was not. 45 ÷ 20 is about 2.25 times the plan.",
+      "homework": "On the next 10 trades (live or practice), write the planned risk in dollars before entry, and the result as a multiple after you exit. If you change the exit, write the new number. Do not edit it later to look tidier.",
       "sources": [
         {
           "name": "Van K. Tharp, Trade Your Way to Financial Freedom, and The Definitive Guide to Position Sizing"
         }
       ],
       "quiz": {
-        "question": "You risk $80 (1R) and exit a 2-MNQ long 40 points in your favor. That result is:",
+        "question": "You planned to risk $80, and 2 MNQ deals gain 40 points. What is the result?",
         "answers": [
-          "A) +0.5R, because 40 points is half of 80",
-          "B) +1R, because you followed the plan",
-          "C) +2R, because 40 points × $2 × 2 = $160",
-          "D) +40R, one R per point"
+          "A) Half, because 40 is half of 80",
+          "B) Even, because you followed the plan",
+          "C) $160, which is twice the planned risk",
+          "D) 40 times the planned risk"
         ],
         "correct_index": 2,
-        "explanation": "C. 40 points on 2 MNQ is 40 × $2 × 2 = $160, which is +2R when 1R was $80. Points are not R until you convert them through size and the $2 multiplier.",
+        "explanation": "C. 40 points on 2 MNQ deals is 40 × $2 × 2 = $160. If you planned to risk $80, that is twice the planned risk. Points are not the score until you turn them into dollars.",
         "duration_hours": 24
       },
-      "summary": "1R is the money you planned to risk. Measure wins and losses in R, not just points.",
+      "summary": "Give your planned risk a name, then measure every result against it.",
       "terms": [
         {
-          "term": "1R",
-          "definition": "The dollar amount you accepted as a loss when you entered: the planned stop, plus a little slippage if you are being honest."
+          "term": "Planned risk",
+          "definition": "The dollar amount you accepted as a loss when you entered, based on your exit.",
+          "example": "If 2 MNQ deals have a 20-point exit, that is 20 × $2 × 2 = $80."
         },
         {
-          "term": "R-multiple",
-          "definition": "The result of a trade divided by 1R. A $160 win on an $80 risk is +2R."
+          "term": "1R",
+          "definition": "A short name some traders use for that planned risk.",
+          "example": "If your planned risk is $80, a $160 gain is +2 times planned risk, and a $40 gain is +0.5."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "Call the money you planned to risk on one trade your “planned risk,” then score wins and losses as multiples of that amount.",
+      "takeaway": "If you move the exit farther after you are in, you changed the planned risk. Do not pretend it is still the same."
     },
     {
       "id": 13,
       "week": 13,
       "unit": 2,
-      "unit_title": "Risk Management",
-      "title": "Drawdown Math and Staying in the Game",
-      "hook": "An “edge” that cannot survive a normal losing streak is not an edge you get to keep. Survival is a position-sizing problem. Van Tharp has been pounding that table for decades.",
-      "concept": "Losing streaks are not a verdict on your character. They are what a win rate looks like in a short window. If you win 45% of the time, six losers in a row is unpleasant and entirely possible.\n\nIf you risk 1% per trade, a 10-loss streak is about 10%. If you risk 5%, the same streak is a career event. A hard cap — say a $2,000 max drawdown you will not cross — only has room for as many 1R losses as the cap can hold. Size so an ugly-but-normal cluster leaves you still trading.",
-      "example": "Two traders use the same setup: 40% wins, average win 1.5R, average loss 1R. Both will have some 6-loss streaks.\n\nTrader A risks $50 against a $2,000 cap. Six losers: −$300. Plenty of room.\nTrader B risks $400 against the same $2,000 cap. Six losers: −$2,400. Trader B is done, and they will say “the setup stopped working.” The setup never got a chance. The size used up the cap.",
-      "apply": "Take your 1R from last week and divide your max-drawdown cap by it. That is how many full 1R hits you can take before you are finished. If the answer is less than 10, your size is too proud for your cap. Shrink 1R, not the stop you actually need for the setup.",
-      "mistake": "Raising size after two winners to “put the gas on,” then meeting the losing streak at the new size. Or treating a prop-firm trail and a personal cap as if they gave you extra lives they do not.",
-      "homework": "Write: 1R in dollars, max drawdown in dollars, and the number of consecutive 1R losses that would hit the cap. If that number is under 10, cut 1R until it is at least 10. Keep the card on the desk for the rest of the class.",
+      "unit_title": "Protecting Your Money",
+      "title": "A Losing Streak, and the Climb Back",
+      "hook": "If a phone battery falls from 100% to 80%, you need a smaller charge to get back to full than if it falls to 50%. The deeper the drop, the harder the climb.\n\nA trading account works the same way. A losing streak is not just “money out.” It is a hole you have to climb out of with the money you still have.",
+      "concept": "Start with a simple picture. You have $1,000 of practice money. You lose 20%.\n\nStep 1: $1,000 × 0.20 = $200 gone. You have $800 left.\nStep 2: To get back to $1,000, you need $200 more.\nStep 3: $200 ÷ $800 = 0.25, so you now need a 25% gain on what is left.\n\nA 50% drop is harsher. You have $500 left, and you need $500 back — a 100% gain. The hole grew faster than the drop looked.\n\nThis is why a plan that “only risks a little” on each trade can still be too large: a normal streak of losses can dig a hole that is very hard to climb.",
+      "example": "Suppose your planned risk is $80, and a rough week gives you six losses in a row (it happens).\n\n6 × $80 = $480. On a $2,000 practice account, $480 is 24% of the starting amount. You would have $1,520 left, and you would need about a 32% gain to get back ($480 ÷ $1,520).\n\nIf you had instead risked $200 a trade, six losses would be $1,200 — 60% of the account. Climbing back from that is a much harder job, and some firm or personal caps would have already stopped you.",
+      "apply": "Before you enlarge a plan, write a worst-week number: “If I take six planned losses in a row, how much is left, and what percent climb would I need?” If that number feels like a crisis, shrink the planned risk. Staying in the game is part of the math.",
+      "mistake": "Treating a 20% drop as “I just need 20% back.” You need more than 20% on the money that is left. The other trap is raising size after a hole, which can make the next streak even harder to survive.",
+      "homework": "Pick a starting number, like $2,000. Compute what is left, and the percent climb back, after a 10%, 20%, and 50% drop. Then do the same for six planned losses at your usual risk. Keep the sheet.",
       "sources": [
         {
           "name": "Van K. Tharp, Trade Your Way to Financial Freedom, and The Definitive Guide to Position Sizing"
@@ -709,42 +743,41 @@
         }
       ],
       "quiz": {
-        "question": "A $2,000 max-drawdown cap and a $400 risk per trade leave room for how many full 1R losses?",
+        "question": "Your $1,000 practice account falls to $800. What climb gets you back to $1,000?",
         "answers": [
-          "A) 20 losses",
-          "B) 10 losses",
-          "C) 5 losses",
-          "D) Unlimited, if the setup has an edge"
+          "A) A 20% gain, the same as the drop",
+          "B) A 25% gain on the $800 that is left",
+          "C) An 8% gain",
+          "D) You cannot get back after a drop"
         ],
-        "correct_index": 2,
-        "explanation": "C. $2,000 ÷ $400 = 5. An edge does not add extra lives. If 5 is too thin for a normal losing streak, the 1R is too large for that cap.",
+        "correct_index": 1,
+        "explanation": "B. You need $200 back. $200 ÷ $800 = 0.25, a 25% gain on what is left — more than the 20% drop that created the hole.",
         "duration_hours": 24
       },
-      "summary": "If a normal losing streak ends the game, the size is too big.",
+      "summary": "A drop is easier than the climb back. Size the risk so a normal losing streak does not knock you out.",
       "terms": [
         {
-          "term": "Losing streak",
-          "definition": "A cluster of losers in a row. It is what a win rate looks like in a short window, not a verdict on your character."
-        },
-        {
-          "term": "Max drawdown cap",
-          "definition": "The largest hole you will allow in the account, or that a firm will allow, before you stop."
+          "term": "Drawdown",
+          "definition": "How far your account has fallen from its highest point.",
+          "example": "If a $1,000 practice account falls to $800, that is a $200 drop, or 20%."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "A fall from a high point is easier than the climb back, so keep each loss small enough to survive a normal streak.",
+      "takeaway": "If a normal losing streak would take you out of the game, the plan is too large — even if one trade looks small."
     },
     {
       "id": 14,
       "week": 14,
       "unit": 2,
-      "unit_title": "Risk Management",
-      "title": "The Daily Stop Is a Fuse, Not a Mood",
-      "hook": "A daily loss limit exists so one morning cannot become the month. Prop firms often enforce it for you. In a personal account, you have to be the firm. That is harder, which is why it has to be written down before the open.",
-      "concept": "Pick a daily cap in R and in dollars — many traders use something like −2R or −3R, or a fixed dollar ceiling. When it is hit, you are done for the session. Not “one more if it looks perfect.” The perfect one is how a −2R morning becomes −8R.\n\nThe daily stop is not your max drawdown. It is the smaller fuse. Max drawdown protects the year. The daily stop protects the day from you.",
-      "example": "1R is $80. You set a daily cap at −3R, or −$240. You take two clean losers (−$160) and a scratch that slipped (−$20). You are at −$180. There is a clean hold at prior-day high. It is also how people blow a fuse.\n\nYou flatten, walk away, and still have $60 of room you did not use. That unused room is not a wasted chance. It is the point of a fuse. Tomorrow’s 1R is still intact.",
-      "apply": "Write the daily stop in R and in dollars. Put an alert on the platform or a sticky on the monitor. Follow it for a full week, including in sim, especially on the day you feel you “need” one more trade.",
-      "mistake": "Moving the daily cap after it is hit because the next setup looks obvious. If it was a real fuse, it would already have blown. Also: ignoring losers you have not journaled yet and telling yourself you are “still green.”",
-      "homework": "Choose this week’s daily stop (for example −2R or −3R), write the dollar amount next to it, and log every session’s P&L against it. If you hit it, take zero more trades that day. Record whether you honored that.",
+      "unit_title": "Protecting Your Money",
+      "title": "A Daily Cap Protects the Week",
+      "hook": "A phone plan can have a daily data cap. When you hit it, the phone slows down. That is annoying in the moment, and it protects the rest of the month.\n\nA daily loss cap is the same idea. It is a fuse, not a judgment about whether you are “still sharp.”",
+      "concept": "Pick the cap before the open, in dollars or as a count of planned losses — for example, three planned losses, or $240 if each planned risk is $80. Write it down.\n\nWhen you reach it, you are done for the session. You do not take one more trade to “get back to even.” That extra trade is often larger, sloppier, and the one that turns a contained day into a hole (Lesson 13).\n\nA daily cap also gives a messy morning a clean ending. $0 after you stop is a better afternoon than four unplanned trades.",
+      "example": "Your planned risk is $80. Your daily cap is three planned losses, or $240.\n\nBy 8:10 a.m. Pacific you have two full losses and one loss that filled a little worse, about $250 total. The cap is hit. You close anything still open, and you stop.\n\nThe wrong version: you tell yourself the next idea is “too good to skip,” you raise size, and a fourth loss makes the day $400. The fuse was there. You rewired it mid-morning.",
+      "apply": "Write your daily cap on the same card as your planned risk. Include a rule for what you do when you hit it: close open trades, close the platform, walk away. If you use a firm that also has a daily floor, treat the tighter of the two as the real cap.",
+      "mistake": "Moving the cap after two losses because “today is different,” or turning the cap into a target you have to reach. The cap is a ceiling on harm, not a daily quota.",
+      "homework": "Write one daily cap for the coming week (a dollar amount or a count of planned losses). Use it every session, including practice. If you hit it, record the time you stopped and whether you took any trade after that. The honest answer is the assignment.",
       "sources": [
         {
           "name": "National Futures Association, Investor Best Practices",
@@ -758,122 +791,128 @@
         }
       ],
       "quiz": {
-        "question": "You are at −2.2R with a −3R daily cap and a great-looking setup appears. The plan is:",
+        "question": "You hit your daily loss cap at 8:10 a.m. Pacific. What is the plan?",
         "answers": [
-          "A) Take it, but cut the size in half",
-          "B) Take it, because leftover room is waste",
-          "C) Stop trading for the session",
-          "D) Reverse the last loser to get back to even"
+          "A) Take one more trade to get back to even",
+          "B) Stop for the session, even if you feel fine",
+          "C) Double the size and try once more",
+          "D) Raise the cap, because the day is young"
         ],
-        "correct_index": 2,
-        "explanation": "C. A daily cap is a fuse. “One more, smaller” or “one more, it’s perfect” is how −2R becomes a ruined day. Unused room is not a failure of the rule.",
+        "correct_index": 1,
+        "explanation": "B. A daily cap is a fuse you wrote before the day started. When it blows, you stop. Makeup trades and a raised cap are how a contained day becomes a hole.",
         "duration_hours": 24
       },
-      "summary": "A daily loss limit is a fuse. When it blows, you stop.",
+      "summary": "A daily cap is a fuse. When it blows, you stop, even if you still “feel fine.”",
       "terms": [
         {
-          "term": "Daily stop",
-          "definition": "A cap on how much you will lose in one session, in R or in dollars. When it is hit, you are done for the day."
+          "term": "Daily cap",
+          "definition": "A pre-written amount of loss that ends your trading for the day.",
+          "example": "If your planned risk is $80, a cap of three planned losses is $240."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "Pick a daily loss cap before the day starts, and stop when you hit it — no makeup trades.",
+      "takeaway": "The cap is there for the days you most want to ignore it. Stopping is the plan, not a mood."
     },
     {
       "id": 15,
       "week": 15,
       "unit": 3,
-      "unit_title": "Expectancy & Profit Factor",
-      "title": "Expectancy: The Only Average That Matters",
-      "hook": "A high win rate can still lose money. A lower win rate can still pay. Van Tharp’s expectancy number is how you see that before the month is over and you are guessing from vibes.",
-      "concept": "Expectancy is what you can expect, on average, from the next trade, if the sample is honest:\n\nExpectancy in R = (win rate × average winning R) − (loss rate × average losing R).\n\nIf that number is negative, doing the thing more often does not fix it. It just shrinks the account faster. If it is positive, your job is to execute it often enough, at a size that survives the bumps, and to include costs — commissions and slippage — in the averages.",
-      "example": "Method A: 60% winners, average win 0.6R, 40% losers, average loss 1R.\nExpectancy = 0.60 × 0.6 − 0.40 × 1.0 = 0.36 − 0.40 = −0.04R.\nYou were “right” most of the time. The account still leaks.\n\nMethod B: 45% winners, average win 2R, 55% losers at 1R.\nExpectancy = 0.45 × 2.0 − 0.55 × 1.0 = 0.90 − 0.55 = +0.35R.\nFewer trophies. Better business.\n\nMethod C, a tight target: you aim for $75 on a $150 risk (0.5R). Break-even win rate, before costs, is 1 ÷ (1 + 0.5) = 67%. It can work if that win rate is real after slippage. It does not work if the true win rate is 55% and you only remember the winners.",
-      "apply": "Compute expectancy in R on a real sample, not on a memory of your best week. If you use a target smaller than the risk, write the break-even win rate next to it and be honest about costs. Do not change the method mid-sample just to rescue the number.",
-      "mistake": "Trusting “I win a lot, so I’m fine” without doing the multiplication. Or counting only the clean winners and quietly dropping the scratched, slipped, or rule-broken trades.",
-      "homework": "From your last 20 journaled trades — or a 20-trade sim with one set of rules — compute win rate, average winning R, average losing R, and expectancy. If you do not have 20 trades, that is the drill: get 20 under the same rules.",
+      "unit_title": "Does This Add Up?",
+      "title": "The Average Result That Actually Matters",
+      "hook": "A bake-sale table sells 10 items. Six make $4 each, and four lose $8 each because of supplies that did not sell.\n\nYou won more often than you lost. Did you come out ahead? Not yet. You have to mix the wins and the losses, then divide by 10.",
+      "concept": "The average that matters is:\n\n(how often you win × average win) − (how often you lose × average loss).\n\nOr, even simpler: add up all the results, then divide by the number of trades.\n\nA plan that wins often with tiny wins, and loses less often with large losses, can still have a negative average. A plan that wins less often, but makes more on the wins than it gives back on the losses, can have a positive average. Frequency is not the whole story.",
+      "example": "Ten MNQ trades, each with $80 planned risk.\n\nSix wins of $40: 6 × $40 = $240.\nFour losses of $80: 4 × $80 = $320.\nNet: $240 − $320 = −$80.\nAverage per trade: −$80 ÷ 10 = −$8.\n\nYou won 60% of the time, and the average is still negative, because each win was only half of each loss.\n\nFlip the sizes: four wins of $160 and six losses of $80.\n4 × $160 = $640, and 6 × $80 = $480.\nNet: +$160. Average: +$16 per trade, even though you won only 40% of the time.",
+      "apply": "For any set of trades this week, add the results and divide by the number of trades. Write the average in dollars, and also as a multiple of planned risk (Lesson 12). Do not quote a win rate without the average.",
+      "mistake": "Saying “I’m a 70% trader” as if that were a complete review. If the 30% of trades that lose are large, the average can still be negative. The other trap is computing the average on three trades and treating it as a law.",
+      "homework": "Take 10 completed trades (practice is fine). List each result in dollars. Add them, divide by 10, and write one sentence: “The average trade was $____, and I won ____ of 10.” Keep the list.",
       "sources": [
         {
           "name": "Van K. Tharp, Trade Your Way to Financial Freedom, and The Definitive Guide to Position Sizing"
         }
       ],
       "quiz": {
-        "question": "Win rate 60%, average win 0.6R, average loss 1R. Expectancy is:",
+        "question": "You win 6 of 10 trades, but the average result is still negative. What does that mean?",
         "answers": [
-          "A) +0.60R, because you win 60% of the time",
-          "B) −0.04R: often right, still a leaking method",
-          "C) +0.20R: 0.6 minus 0.4",
-          "D) Zero, because 0.6R and 1R cancel"
+          "A) The math must be wrong, because you won more often",
+          "B) Losses were large enough to outweigh the wins",
+          "C) Win rate is the only number that matters",
+          "D) You should ignore averages on small sets of 10"
         ],
         "correct_index": 1,
-        "explanation": "B. 0.60 × 0.6 = 0.36, and 0.40 × 1.0 = 0.40. Expectancy is 0.36 − 0.40 = −0.04R. A high win rate does not save a method whose average win is too small.",
+        "explanation": "B. Winning more often is not enough if each loss is much larger than each win. The useful average mixes both. Ten trades is still a small set, but the average can already tell you the mix is off.",
         "duration_hours": 24
       },
-      "summary": "A high win rate can still lose money. Expectancy tells you the average trade.",
+      "summary": "The useful average is dollars per trade, after wins and losses, not “I won more often.”",
       "terms": [
         {
           "term": "Expectancy",
-          "definition": "What you can expect, on average, from the next trade in a series: (win rate × average winning R) − (loss rate × average losing R)."
+          "definition": "The average result of one trade, after you mix the wins and the losses.",
+          "example": "If 10 trades net +$80, the average is $8 per trade."
         },
         {
           "term": "Win rate",
-          "definition": "The share of trades that are winners. It is only half the story until you know how big the wins and losses are."
-        },
-        {
-          "term": "Break-even win rate",
-          "definition": "The win rate you need, before costs, to not lose money at a given reward-to-risk. For a 0.5R target, it is 67%."
+          "definition": "How often you win, as a share of all trades.",
+          "example": "6 wins in 10 trades is a 60% win rate. That number is incomplete by itself."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "A useful average mixes your wins and losses, then asks what one trade is worth on average.",
+      "takeaway": "Winning often is not enough if the losses are much larger than the wins."
     },
     {
       "id": 16,
       "week": 16,
       "unit": 3,
-      "unit_title": "Expectancy & Profit Factor",
-      "title": "Profit Factor, and the Math of a 0.5R Target",
-      "hook": "Profit factor asks a blunt question: for this sample, how many dollars did you make for each dollar you lost? Gross profits divided by gross losses. Above 1.0, the sample made money. Below 1.0, it did not. It does not care how confident you felt.",
-      "concept": "Profit factor = gross profits ÷ gross losses. A 1.20 means $1.20 made for every $1 lost in that set. It is not a forecast. A tiny sample can print a lucky 2.0. Used next to expectancy and win rate, it keeps you from romanticizing a method that only looks good in points.\n\nA target smaller than the risk — 0.5R, or $75 toward a $150 stop — is not automatically a bad idea. It just leaves less room for slippage, and it needs an honestly high win rate to keep profit factor above 1. If you sometimes size 2× on “high probability” trades, a single loss is 2R. That will show up whether you journal it that way or not.",
-      "example": "Twenty trades, 1R = $80. Fourteen winners at 0.5R ($40) = $560. Six losers at 1R ($80) = $480. Profit factor = 560 ÷ 480 = 1.17, with a 70% win rate. Playable, not a license to get casual.\n\nChange only the win rate: ten winners at $40 ($400) and ten losers at $80 ($800). Profit factor = 0.50. Same 0.5R target. Completely different business.\n\nNow take the first sample and make one of those six losses a 2×-size trade: that one loss is $160, gross losses become $560, and 560 ÷ 560 = 1.00. The extra size used up the edge in a single trade.",
-      "apply": "Compute profit factor on the same 20-trade set you used last week. Then recompute it two ways: (1) add a realistic slippage budget, and (2) treat any oversized trade as the R you actually took. See whether you stay above 1.0.",
-      "mistake": "Boasting about win rate while profit factor sits under 1. Or averaging away an oversized loser by saying “I usually trade one contract.” The ledger uses what you actually did.",
-      "homework": "Calculate profit factor on those 20 trades, then again with $8 of extra friction on every trade (about 4 MNQ points on one contract). Write both numbers in the journal. If the second one falls under 1.0, the live method is not as healthy as the clean chart suggested.",
+      "unit_title": "Does This Add Up?",
+      "title": "Dollars In Versus Dollars Out",
+      "hook": "At a bake sale, you count the cash in the box, then you count what you spent on supplies. If you took in $80 and spent $50, you made $1.60 for every $1 that went out.\n\nA set of trades has the same kind of score. It does not ask how often you won. It asks whether the dollars in outweigh the dollars out.",
+      "concept": "Add up every winning trade (dollars in). Add up every losing trade, using the positive amount lost (dollars out). Divide dollars in by dollars out.\n\nIf the answer is above 1, the wins made more than the losses took. If it is below 1, the losses are heavier. If there are no losses, the score is not meaningful yet — you do not have a full set.\n\nThis number pairs with the average from Lesson 15. A plan whose goal is smaller than the risk can still work, but only if you win often enough to keep dollars in ahead of dollars out.",
+      "example": "Same 10 trades as last lesson, $80 planned risk.\n\nSix wins of $40 and four losses of $80:\nDollars in: 6 × $40 = $240.\nDollars out: 4 × $80 = $320.\n$240 ÷ $320 = 0.75. You made only $0.75 for each $1 lost. The goal was half the risk, and 6 wins out of 10 was not enough.\n\nFour wins of $160 and six losses of $80:\nDollars in: 4 × $160 = $640.\nDollars out: 6 × $80 = $480.\n$640 ÷ $480 = 1.33. You made $1.33 for each $1 lost, even with fewer wins.",
+      "apply": "When you review a set, write three numbers: the average result, dollars in ÷ dollars out, and how often you won. If your usual goal is smaller than your risk, check that the win rate in that set is actually high enough. If it is not, the plan — not your mood that week — needs a look.",
+      "mistake": "Judging a plan only by how often it wins, or only by one handsome winner. A single large win can make dollars in look great for a week, then disappear in the next set. Use a written set, not a highlight reel.",
+      "homework": "Using the same 10 trades from Lesson 15, add dollars in, add dollars out, and divide. Write the three numbers side by side: average, dollars in vs dollars out, and wins out of 10. If your goal was smaller than the risk, add one sentence on whether the wins were frequent enough.",
       "sources": [
         {
           "name": "Van K. Tharp, Trade Your Way to Financial Freedom, and The Definitive Guide to Position Sizing"
         }
       ],
       "quiz": {
-        "question": "Gross profits $560, gross losses $480. What is the profit factor, and is the sample profitable?",
+        "question": "You made $240 on wins and lost $320 on losses. What is the fair read?",
         "answers": [
-          "A) 0.86, unprofitable",
-          "B) 1.17, profitable in this sample",
-          "C) 1.17, which guarantees next month",
-          "D) $80, the difference between the two"
+          "A) You are ahead, because $240 is a lot of wins",
+          "B) Losses outweighed wins: $240 is less than $320",
+          "C) The score is 240, so the plan is strong",
+          "D) You cannot compare money in with money out"
         ],
         "correct_index": 1,
-        "explanation": "B. 560 ÷ 480 = 1.17, so this sample made money. Profit factor is not a guarantee about the next month, and it can be knocked back to 1.0 by costs or one oversized loss.",
+        "explanation": "B. $240 ÷ $320 = 0.75, so you made only $0.75 for each $1 lost. The fair read is that the losses outweighed the wins, even if you won often.",
         "duration_hours": 24
       },
-      "summary": "Profit factor asks how many dollars you made for each dollar you lost.",
+      "summary": "Compare the dollars you made with the dollars you lost. A smaller goal needs more wins to keep the math healthy.",
       "terms": [
         {
           "term": "Profit factor",
-          "definition": "Gross profits divided by gross losses. Above 1.0, that sample made money. Below 1.0, it did not."
+          "definition": "Dollars made divided by dollars lost, for a set of trades.",
+          "example": "If you made $640 and lost $480, that is 640 ÷ 480 = 1.33, meaning $1.33 made per $1 lost."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "Add the money you made, divide by the money you lost, and see whether the wins are pulling their weight.",
+      "takeaway": "If your goal is smaller than your risk, you need to win often enough — or the math will not work."
     },
     {
       "id": 17,
       "week": 17,
       "unit": 3,
-      "unit_title": "Expectancy & Profit Factor",
-      "title": "Twenty Trades Are a Mood, Not a Proof",
-      "hook": "A good week can be luck. A bad week can be luck. Frequent trading also has a documented habit of making individual results worse after costs. That is not an insult. It is a reason to slow down and use a bigger sample.",
-      "concept": "Variance is lumpy. Twenty trades can print a handsome expectancy that vanishes over the next twenty, or the reverse. You need a written method, a slightly larger sample, and the discipline not to rewrite the rules every eight fills.\n\nThe research is mostly about hyperactive trading, not about MNQ momentum specifically — so do not overclaim it. Barber and Odean (2000) found that the most active individual stock investors earned less, after costs, than people who traded less. Studies of day traders in Taiwan (Barber, Lee, Liu, and Odean) and in Brazil (Chague, De-Losso, and Giovannetti) found that the large majority of active day traders lost money. Persistence did not magically flip that. The useful lesson: unstructured, high-frequency trading has a grim default. A slower, written, sized process is the point of this class.",
-      "example": "You take 12 trades in two days, change the stop twice, skip a planned setup after two losers, and then declare the method dead because the week was −2R. You do not have a method yet. You have a mood with fills.\n\nFlip it: you take 20 trades under the same rules, including the dull ones. Expectancy is +0.15R, profit factor is 1.12, and the equity curve is ugly in the middle. That is a real, small sample — still not proof, but it is information. The next 20, with the same rules, is the actual assignment.",
-      "apply": "Freeze the rules for a full 20-trade sample. No mid-sample “improvements.” Review expectancy, profit factor, and rule-following at the end, not after every loser. If you want to change one thing, write it down and start the next sample.",
-      "mistake": "Abandoning a plan on trade 8 because “it’s not working,” or doubling size after 8 winners because “it’s proven.” Both treat a short streak as a scientific result.",
-      "homework": "Keep the same entry, stop, and risk rules for the next 20 trades (sim is fine). Do not change them mid-way. At the end, compute expectancy and profit factor, and write one sentence on whether you followed the rules. Only then may you change one thing.",
+      "unit_title": "Does This Add Up?",
+      "title": "A Short Streak Doesn’t Prove Much",
+      "hook": "If you flip a coin twelve times and get eight heads, you have not proved the coin is magic. You have a short, noisy streak.\n\nTrading works the same way. A good week can be luck. A bad week can be luck. The fix is not to trade more frantically. It is to use a written plan and a larger set.",
+      "concept": "Results show up in lumps. Twenty trades can look handsome, then the next twenty can look ugly, or the reverse. You need a written method, a slightly larger set, and the discipline not to rewrite the rules every eight tries.\n\nResearchers have found that very frequent trading often makes individual results worse after costs. One well-known study of regular stock traders, and later studies of very active day traders in other countries, found that most active traders lost money. Those studies are not about this exact MNQ class, so do not overclaim them. The useful lesson is simple: jumping in and out all day, with no written plan, has a hard default. A slower, written, sized process is the point of this class.",
+      "example": "You take 12 trades in two days, change the exit twice, skip a planned idea after two losses, and then declare the method dead because the week was down two planned risks. You do not have a method yet. You have a mood with fills.\n\nFlip it: you take 20 trades under the same rules, including the dull ones. The average result is slightly positive, dollars made over dollars lost is 1.12, and the path is ugly in the middle. That is a real, small set — still not proof, but it is information. The next 20, with the same rules, is the actual assignment.",
+      "apply": "Freeze the rules for a full 20-trade set. No mid-set “improvements.” Review the average result, dollars made vs dollars lost, and whether you followed the rules at the end, not after every loss. If you want to change one thing, write it down and start the next set.",
+      "mistake": "Abandoning a plan on trade 8 because “it’s not working,” or doubling size after 8 wins because “it’s proven.” Both treat a short streak as a scientific result.",
+      "homework": "Keep the same entry, exit, and risk rules for the next 20 trades (practice is fine). Do not change them mid-way. At the end, do the math, and write one sentence on whether you followed the rules. Only then may you change one thing.",
       "sources": [
         {
           "name": "Barber and Odean, “Trading Is Hazardous to Your Wealth,” Journal of Finance (2000)",
@@ -892,42 +931,41 @@
         }
       ],
       "quiz": {
-        "question": "Why is a 12-trade losing week not enough to retire a written method?",
+        "question": "Why is a 12-trade losing week not enough to throw out a written plan?",
         "answers": [
-          "A) Because any written method is guaranteed",
-          "B) Short samples are noisy; streaks happen",
-          "C) Studies prove all day traders eventually win",
-          "D) Profit factor cannot be computed under 50 trades"
+          "A) Any written plan is guaranteed to work",
+          "B) Short sets are noisy; streaks happen",
+          "C) Studies prove all traders eventually win",
+          "D) You cannot do the math until 50 trades"
         ],
         "correct_index": 1,
-        "explanation": "B. Short samples are dominated by variance. The cited studies do not say you will eventually win; they show that hyperactive trading has a hard base rate. A written method still needs a larger, consistent sample before you judge it.",
+        "explanation": "B. Short sets are dominated by luck and streaks. The studies mentioned in the lesson do not say you will eventually win. A written plan still needs a larger, consistent set before you judge it.",
         "duration_hours": 24
       },
-      "summary": "Twenty trades can look like genius or garbage by luck. Do not rewrite the plan after eight fills.",
+      "summary": "A handful of trades can look great or terrible by luck. Don’t rewrite the plan after eight tries.",
       "terms": [
         {
           "term": "Sample size",
-          "definition": "How many trades you measure. A short sample is noisy. It can look great or terrible by luck."
-        },
-        {
-          "term": "Variance",
-          "definition": "The lumpy way results show up. Wins and losses cluster. A good week can be luck. A bad week can be luck too."
+          "definition": "How many trades you measure. A short set can look great or terrible by luck.",
+          "example": "Twelve trades in two days is a mood, not a proof."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "A short set of trades is noisy, so keep the same rules long enough to learn something real.",
+      "takeaway": "Freeze the rules for a full 20-trade set. Change at most one thing, in writing, after you review it."
     },
     {
       "id": 18,
       "week": 18,
       "unit": 4,
-      "unit_title": "Momentum Setups",
-      "title": "Momentum Is the Continuation, Not the First Tick",
-      "hook": "Momentum is not “it ticked up, so I bought.” It is the market showing a direction with participation, pausing, and then continuing. You do not need a 15-second chart to see that. The 15-second chart is usually how people talk themselves into noise.",
-      "concept": "A usable momentum idea has three parts: a direction you can already see on a slower chart, a pause that does not undo that direction, and a hold that tells you where the idea is wrong. The entry is after the hold, not on the first breakout tick, and not on the eighth green bar.\n\nThis class is built for traders who want that kind of move — points, not ticks — on MNQ. If a setup only works by grabbing 3 ticks and fleeing, it is a different sport. Slippage will eat it (Lessons 6 and 8).",
-      "example": "MNQ spends the morning in a 21,000–21,040 range. A 15-minute bar breaks 21,040 on wider range and better volume, then price holds above 21,040–21,042 instead of falling back in. You buy the hold at 21,046, stop under the hold at 21,024 — 22 points, $44 per contract — and look toward 21,100, a location, not a 4-tick scalp.\n\nIf instead you chase 21,088 after the run, your stop “under the bar” may be 30 points of noise, or 6 points of hope. That is not momentum trading. That is arriving late and negotiating with the tape.",
-      "apply": "On a 15-minute or 30-minute MNQ chart, wait for a clear break, then a pause that holds. Enter the hold. Put the stop where the idea is wrong (under the hold for a long). Aim at the next location. If there is no hold, there is no trade.",
-      "mistake": "Buying the breakout tick, getting knocked back into the range, and then chasing the next breakout with a wider stop “because now I’m sure.” Sure is not a location.",
-      "homework": "In replay or live RTH, mark three attempted range breaks this week. For each, write whether a hold actually formed, where 1R would have gone, and whether you would have been chasing mid-run. Take at most one of them.",
+      "unit_title": "Riding a Move",
+      "title": "Catching a Move After It Pauses",
+      "hook": "A soccer team scores, the other team does not immediately tie it, and then the first team scores again. The useful moment was not the first toe-poke. It was the pause that showed the other team could not get the ball back.\n\nA price move can work the same way. You are looking for a direction, a pause that holds, and then a continuation.",
+      "concept": "A usable idea has three parts: a direction you can already see on a slower chart, a pause that does not undo that direction, and a hold that tells you where the idea is wrong. The entry is after the hold, not on the first break, and not on the eighth green bar.\n\nThis class is built for people who want that kind of move — points, not tiny steps — on MNQ. If an idea only works by grabbing three tiny steps and fleeing, it is a different sport. Worse fills will eat it (Lessons 6 and 8).",
+      "example": "MNQ spends the morning between 21,000 and 21,040. A 15-minute bar breaks 21,040 with a wider range and more activity, then price holds above 21,040–21,042 instead of falling back in. You get in at 21,046, with an exit under the hold at 21,024.\n\nThe distance is 22 points. 22 × $2 = $44 per deal. You look toward 21,100, a landmark, not a 4-step grab.\n\nIf instead you chase 21,088 after the run, your exit “under the bar” may be 30 points of noise, or 6 points of hope. That is arriving late and arguing with the price.",
+      "apply": "On a 15-minute or 30-minute MNQ chart, wait for a clear break, then a pause that holds. Get in on the hold. Put the exit where the idea is wrong (under the hold if you are on the “up” side). Aim at the next landmark. If there is no hold, there is no trade.",
+      "mistake": "Buying the first break, getting knocked back into the range, and then chasing the next break with a wider exit “because now I’m sure.” Sure is not a landmark.",
+      "homework": "In a replay or during the U.S. stock day, mark three attempted range breaks this week. For each, write whether a hold actually formed, where your planned risk would have gone, and whether you would have been chasing mid-run. Take at most one of them.",
       "sources": [
         {
           "name": "CME Group education / CME Institute",
@@ -938,45 +976,49 @@
         }
       ],
       "quiz": {
-        "question": "In this class, a momentum long is best taken when:",
+        "question": "In this class, when is an “up” trade usually the best?",
         "answers": [
-          "A) The first tick breaks a range, no matter what",
-          "B) Price holds the break and stays above it",
-          "C) Price is already 40 points extended, no pause",
-          "D) A 15-second chart shows three green bars"
+          "A) On the first tick that breaks a range",
+          "B) After price holds the break and stays above it",
+          "C) After price has already run 40 points with no pause",
+          "D) After three green bars on a tiny chart"
         ],
         "correct_index": 1,
-        "explanation": "B. The usable idea is the hold after a directional break, with the stop under that hold. The first tick and the late chase are the two common ways to turn momentum into noise.",
+        "explanation": "B. The useful idea is the hold after a directional break, with the exit under that hold. The first tick and the late chase are the common ways to turn a move into noise.",
         "duration_hours": 24
       },
-      "summary": "Momentum is the continuation after a pause, not the first tick of a breakout.",
+      "summary": "A useful move shows a direction, pauses without falling apart, then continues.",
       "terms": [
         {
           "term": "Momentum",
-          "definition": "The market showing a direction with participation, pausing, and then continuing. It is not “it ticked up, so I bought.”"
+          "definition": "A direction that shows up with activity, pauses, and then continues.",
+          "example": "It is not “it ticked up, so I bought.”"
         },
         {
           "term": "Hold",
-          "definition": "A pause after a break that does not fall back into the old range. That hold is often the entry, and the stop belongs under it."
+          "definition": "A pause after a break that does not fall back into the old range.",
+          "example": "That hold is often the entry, and the exit belongs just beyond it."
         }
       ],
       "diagram": {
         "type": "momentum-hold",
-        "caption": "The trade is the hold after the break, not the first tick, and not a chase 40 points later."
-      }
+        "caption": "The useful entry is the hold after the break, not the first break, and not a chase 40 points later."
+      },
+      "one_sentence": "Wait for a direction, then a pause that holds, and only then get in — not on the first break, and not after a long chase.",
+      "takeaway": "If there is no hold, there is no trade. Chasing a move that already ran is not the same idea."
     },
     {
       "id": 19,
       "week": 19,
       "unit": 4,
-      "unit_title": "Momentum Setups",
-      "title": "Higher-Timeframe Bias, Then a Calmer Trigger",
-      "hook": "You can dislike scalping and still use a trigger. The bias should come from a slower chart. The trigger should not be allowed to invent a new bias of its own.",
-      "concept": "Higher-timeframe bias is the story: on the 30-minute or hourly, are we making higher lows, holding above VWAP, accepting price above a broken level? The trigger is just the door: a 5-minute or 15-minute hold that agrees with that story.\n\nIf you zoom into a 15-second chart after a two-trade hole, the trigger will start telling you a new story every 30 seconds. That is how a momentum trader quietly becomes a scalper without ever changing the label.",
-      "example": "By 10:15 a.m. ET (7:15 a.m. PT), the MNQ hourly has put in a higher low after the open and is holding above a rising RTH VWAP. Your only job for the next two hours is a 15-minute pullback that does not break that hourly higher low. You enter the hold, stop beyond the higher low, target the next hourly location.\n\nIf the 15-minute chart looks pretty but the hourly has already lost VWAP and the higher low, you pass. A pretty trigger against the bias is how people get two “good-looking” losers before lunch.",
-      "apply": "Before you trade, write the hourly (or 30-minute) bias in one sentence. Take a trigger only if it agrees. If the bias is unclear, stand aside. That is next week’s lesson in advance. One agreed-upon trigger is plenty.",
-      "mistake": "Opening a 1-minute or tick chart to “time the entry,” then taking a short against a clean hourly uptrend because the 1-minute looked extended for twelve seconds.",
-      "homework": "For five RTH sessions, write the hourly bias before 7:15 a.m. PT (10:15 a.m. ET). Take or sim at most one trigger that agrees with it. If the bias is messy, the assignment is zero trades, and that still counts as a completed day.",
+      "unit_title": "Riding a Move",
+      "title": "Look at the Bigger Picture First",
+      "hook": "You would not pick a picnic time from a 10-second wind gust. You would look at the afternoon forecast first, then step outside when there is a calm opening.\n\nTrading can work the same way. Get the direction from a slower chart. Use a smaller chart only to time the door.",
+      "concept": "The bigger picture is the story: on the 30-minute or hourly chart, are we making higher lows, holding above the day’s average, accepting price above a broken level? The trigger is just the door: a 5-minute or 15-minute hold that agrees with that story.\n\nIf you zoom into a 15-second chart after two losses, the trigger will start telling you a new story every 30 seconds. That is how someone who meant to ride a move quietly becomes a tiny-step chaser without ever changing the label.",
+      "example": "By 10:15 a.m. New York time (7:15 a.m. Pacific), the MNQ hourly chart has put in a higher low after the open and is holding above a rising stock-day average. Your only job for the next two hours is a 15-minute pullback that does not break that hourly higher low. You enter the hold, exit beyond the higher low, and aim at the next hourly landmark.\n\nIf the 15-minute chart looks pretty but the hourly has already lost the average and the higher low, you pass. A pretty door against the story is how people get two “good-looking” losses before lunch.",
+      "apply": "Before you trade, write the hourly (or 30-minute) direction in one sentence. Take a trigger only if it agrees. If the direction is unclear, stand aside. That is next week’s lesson in advance. One agreed-upon trigger is plenty.",
+      "mistake": "Opening a 1-minute chart to “time the entry,” then taking the “down” side against a clean hourly uptrend because the 1-minute looked stretched for twelve seconds.",
+      "homework": "For five stock-market days, write the hourly direction before 7:15 a.m. Pacific (10:15 a.m. New York). Take or practice at most one trigger that agrees with it. If the direction is messy, the assignment is zero trades, and that still counts as a completed day.",
       "sources": [
         {
           "name": "Mark Douglas, Trading in the Zone (New York Institute of Finance / Prentice Hall, 2000)"
@@ -986,42 +1028,46 @@
         }
       ],
       "quiz": {
-        "question": "You use a 15-minute hold as a trigger. Where should the bias come from?",
+        "question": "You use a 15-minute hold as your entry door. Where should the direction come from?",
         "answers": [
-          "A) The 15-second chart, for precision",
+          "A) A 15-second chart, for precision",
           "B) A slower chart, such as the 30-minute or hourly",
-          "C) The chat room’s most recent call",
-          "D) Whatever timeframe had the last winner"
+          "C) The most recent comment in a chat",
+          "D) Whatever chart had the last winner"
         ],
         "correct_index": 1,
-        "explanation": "B. Bias comes from a slower chart. The trigger is allowed to time the door, not to invent a new direction when you are already supposed to know the bias.",
+        "explanation": "B. The direction comes from a slower chart. The smaller chart may time the door. It should not invent a new direction.",
         "duration_hours": 24
       },
-      "summary": "Get the direction from a slower chart. Use a calmer trigger. Do not invent a new story on 15 seconds.",
+      "summary": "Get the direction from a slower chart. Use a calmer trigger. Don’t invent a new story on 15 seconds.",
       "terms": [
         {
           "term": "Bias",
-          "definition": "Your read of the direction on a slower chart, like the 30-minute or hourly: higher lows, holding above VWAP, accepting a broken level."
+          "definition": "Your read of the direction on a slower chart, such as the 30-minute or hourly.",
+          "example": "Higher lows, or holding above the day’s average, can support an “up” bias."
         },
         {
           "term": "Trigger",
-          "definition": "The smaller-chart door you use to enter, such as a 15-minute hold that agrees with the bias. It should not invent a new bias."
+          "definition": "The smaller-chart door you use to enter, such as a 15-minute hold that agrees with the bigger picture.",
+          "example": "It should not invent a new direction of its own."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "Decide the direction on a slower chart, then use a smaller chart only to time the door.",
+      "takeaway": "A pretty short-term signal against the bigger picture is often how people collect two “good-looking” losses before lunch."
     },
     {
       "id": 20,
       "week": 20,
       "unit": 4,
-      "unit_title": "Momentum Setups",
-      "title": "Locations That Matter More Than Opinions",
-      "hook": "A momentum trade from a real location has a place for the stop and a place for the target. A momentum trade from the middle of a range has a hope, and a tight stop that the noise will find.",
-      "concept": "Useful MNQ locations are not exotic: prior-day high and low, the RTH open, session VWAP, overnight (Globex) high and low, and obvious round numbers. They matter because other traders see them too. A hold or a failure at one of them tells you something the middle of the range does not.\n\nYou do not need all of them in play. You need one, plus a hold that agrees with your higher-timeframe bias.",
-      "example": "Prior-day high is 21,120. MNQ opens below it, trends up, tags 21,120, stumbles, then a 15-minute bar closes back above 21,120 and holds. That is a location. Stop under the hold. The idea is “we just accepted price above yesterday’s high.”\n\nA long from 21,070 “because it’s going up,” with a 12-point stop in the middle of the morning swing, is the same direction and a worse spot. The stop has no structure. You will feel like the market is out to get you when it is only doing what mid-range noise does.",
-      "apply": "Before the RTH open, write four numbers: overnight high, overnight low, prior-day high, prior-day low. After the open, add VWAP when it exists. Trade only if one of those locations is actually in play and a hold forms. If none of them show up, you are not “missing the move.” You are skipping the mush.",
-      "mistake": "Inventing a level after you are already in a trade so the stop has a story. Or forcing a trade at VWAP every day because it is on the chart, even when price is slicing through it.",
-      "homework": "Each day this week, before 6:30 a.m. PT, write those four pre-market prices. After the open, add VWAP. Journal whether a location actually came into play, and whether you traded only then.",
+      "unit_title": "Riding a Move",
+      "title": "Start From a Landmark, Not the Middle",
+      "hook": "It is easier to meet a friend at a named corner than “somewhere in the middle of the park.” In the middle, nobody knows where “wrong” is.\n\nA trade from a real landmark has a place for the exit and a place for the goal. A trade from the middle of a range has a hope, and a tight exit that noise will find.",
+      "concept": "Useful MNQ landmarks are not exotic: yesterday’s high and low, the stock-day open, the day’s average price, last night’s high and low, and obvious round numbers. They matter because other people see them too. A hold or a failure at one of them tells you something the middle of the range does not.\n\nYou do not need all of them in play. You need one, plus a hold that agrees with the bigger picture.",
+      "example": "Yesterday’s high is 21,120. MNQ opens below it, trends up, tags 21,120, stumbles, then a 15-minute bar closes back above 21,120 and holds. That is a landmark. The exit goes under the hold. The idea is “price just accepted a level above yesterday’s high.”\n\nA buy from 21,070 “because it’s going up,” with a 12-point exit in the middle of the morning swing, is the same direction and a worse spot. The exit has no structure. You will feel like the market is out to get you when it is only doing what mid-range noise does.",
+      "apply": "Before the stock-day open, write four numbers: last night’s high, last night’s low, yesterday’s high, yesterday’s low. After the open, add the day’s average when it exists. Trade only if one of those landmarks is actually in play and a hold forms. If none of them show up, you are not “missing the move.” You are skipping the mush.",
+      "mistake": "Inventing a level after you are already in a trade so the exit has a story. Or forcing a trade at the day’s average every day because it is on the chart, even when price is slicing through it.",
+      "homework": "Each day this week, before 6:30 a.m. Pacific, write those four pre-open prices. After the open, add the day’s average. Note whether a landmark actually came into play, and whether you traded only then.",
       "sources": [
         {
           "name": "CME Group education / CME Institute",
@@ -1029,46 +1075,41 @@
         }
       ],
       "quiz": {
-        "question": "Which of these is the best reason to take a momentum long?",
+        "question": "Which is the best reason to take an “up” trade in this class?",
         "answers": [
-          "A) Mid-range ticks up, no real location",
-          "B) A hold at a pre-marked level plus HTF bias",
-          "C) VWAP exists on the chart, so every touch is a trade",
-          "D) You missed the first move, so force one"
+          "A) Price is in the middle of a range and ticking up",
+          "B) A hold at a pre-written landmark",
+          "C) The day’s average is on the chart",
+          "D) You missed the first move, so you should force one"
         ],
         "correct_index": 1,
-        "explanation": "B. Locations — prior-day high/low, open, VWAP, overnight extremes — give the hold and the stop a place to live. Mid-range and “I need to be in” are opinions, not locations.",
+        "explanation": "B. Landmarks give the hold and the exit a place to live. Mid-range and “I need to be in” are opinions, not landmarks.",
         "duration_hours": 24
       },
-      "summary": "Trade from real locations, not from the middle of a range.",
+      "summary": "A real landmark gives your exit and your goal a place to live.",
       "terms": [
         {
-          "term": "Location",
-          "definition": "A price other traders also see, such as prior-day high or low, the RTH open, VWAP, or the overnight high or low. It gives the stop and the target a place to live."
-        },
-        {
-          "term": "Prior-day high / low",
-          "definition": "The highest and lowest prices of the previous regular session. Many traders watch them the next day."
-        },
-        {
-          "term": "Overnight high / low",
-          "definition": "The high and low made during the Globex session before the RTH open."
+          "term": "Landmark",
+          "definition": "A price other traders also see, such as yesterday’s high or low, the stock-day open, the day’s average, or last night’s high or low.",
+          "example": "A hold at yesterday’s high gives the exit a clear place to live."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "Trade from a price other people can also see, not from the middle of a range.",
+      "takeaway": "If none of your pre-written landmarks come into play, you are not “missing the move.” You are skipping the mush."
     },
     {
       "id": 21,
       "week": 21,
       "unit": 4,
-      "unit_title": "Momentum Setups",
-      "title": "When There Is No Trade",
-      "hook": "Part of a positive expected value is knowing when the edge is not present. Sitting out is not a lack of courage. It is a trading decision with a 0R result, which is often the best one on the sheet.",
-      "concept": "No-trade conditions are usually obvious when you are honest: conflicting hourly and 15-minute stories, a tight chop around VWAP, the middle of a range with no location, a major number minutes away if you are not a news trader, or a day when you have already hit the daily fuse.\n\nTaking four “little” momentum trades in that mess does not make you industrious. It spends 1R four times on setups you already knew were low quality.",
-      "example": "MNQ spends three hours oscillating about 18 points around VWAP. There is no hourly higher low, no hold at prior-day high or low, and the spread ticks wider into lunch. You could force a 5-minute long, get stopped, force a short, get stopped, and call it a “chop day” after the damage.\n\nThe professional version is one line in the journal: “No location, no hold, no trade.” P&L for the session: $0, plus commissions you did not pay. That day protects the week.",
-      "apply": "Write your no-trade rules in four bullets and put them with your risk card. If any of them is true, stand aside until a location and a hold agree with the bias. A zero-trade day still fulfills the homework.",
-      "mistake": "Tightening the chart until a 1-minute setup appears, or doubling size later to “make the day back” after you already knew the morning was mush. Both turn a no-trade day into a story you will not want to reread.",
-      "homework": "Add a “no-trade” line to the journal. This week, you must use it at least once on purpose when the conditions are messy — even if you could have forced something. Write what was missing: bias, location, or hold.",
+      "unit_title": "Riding a Move",
+      "title": "Some Days Have No Trade",
+      "hook": "A baseball batter does not have to swing at every pitch. Taking a bad pitch is a decision, not a lack of courage.\n\nTrading has the same idea. Sitting out is a result of $0, which is often the best one on the sheet.",
+      "concept": "No-trade conditions are usually obvious when you are honest: the slower chart and the smaller chart disagree, price is chopping around the day’s average, you are in the middle of a range with no landmark, a major news number is minutes away if you are not a news trader, or you have already hit the daily cap.\n\nTaking four “little” trades in that mess does not make you industrious. It can spend a full planned risk four times on ideas you already knew were low quality.",
+      "example": "MNQ spends three hours bouncing about 18 points around the day’s average. There is no hourly higher low, no stay-above at yesterday’s high or low, and the gap between the buy price and the sell price gets wider into lunch. You could force a short-term buy, hit your exit, force a sell, hit your exit again, and call it a “messy day” after the damage.\n\nThe better version is one line in your notes: “No landmark, no hold, no trade.” Result for the session: $0, plus fees you did not pay. That day protects the week.",
+      "apply": "Write your no-trade rules in four bullets and put them with your risk card. If any of them is true, stand aside until a landmark and a hold agree with the bigger picture. A zero-trade day still finishes the homework.",
+      "mistake": "Zooming into a 1-minute chart until a setup appears, or later doubling size to “make the day back” after you already knew the morning was mush. Both turn a no-trade day into a story you will not want to reread.",
+      "homework": "Add a “no-trade” line to your notes. This week, you must use it at least once on purpose when conditions are messy — even if you could have forced something. Write what was missing: direction, landmark, or hold.",
       "sources": [
         {
           "name": "Mark Douglas, Trading in the Zone (New York Institute of Finance / Prentice Hall, 2000)"
@@ -1082,37 +1123,40 @@
         }
       ],
       "quiz": {
-        "question": "Hourly bias is unclear and price is chopping around VWAP. The planned action is:",
+        "question": "The bigger picture is unclear, and price is chopping around the day’s average. What is the plan?",
         "answers": [
-          "A) Tighten the chart until a 1-minute setup appears",
-          "B) Stand aside until a location and a hold agree",
+          "A) Zoom in until a tiny setup appears",
+          "B) Stand aside until a landmark and a hold agree",
           "C) Double size later to make the day back",
-          "D) Fade every VWAP touch until one works"
+          "D) Bet against every touch of the average"
         ],
         "correct_index": 1,
-        "explanation": "B. Unclear bias plus chop is a no-trade. Zooming in, fading every touch, or sizing up later is how a 0R morning becomes a hole.",
+        "explanation": "B. Unclear direction plus chop is a no-trade. Zooming in, betting against every touch, or sizing up later is how a $0 morning becomes a hole.",
         "duration_hours": 24
       },
-      "summary": "Sitting out is a trading decision. A 0R day can be the best one on the sheet.",
+      "summary": "Sitting out is a decision. A day with no trade can protect the week.",
       "terms": [
         {
           "term": "No-trade",
-          "definition": "A planned decision to stand aside because the bias, the location, or the hold is missing. The result is 0R, which often protects the week."
+          "definition": "A planned decision to stand aside because the idea is not there.",
+          "example": "The result is $0, which often protects the week."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "If the direction, the landmark, or the hold is missing, the plan is to stand aside.",
+      "takeaway": "A zero-trade day still counts. Forcing four “little” trades in a mess can spend a full planned risk four times."
     },
     {
       "id": 22,
       "week": 22,
       "unit": 5,
-      "unit_title": "Trade Management",
-      "title": "Entry, Stop, and Target Before You Click",
-      "hook": "A momentum trade is three numbers, not a feeling with a stop added later. If you cannot name the entry, the invalidation, and at least one target while you are still flat, you are not in a planned trade yet.",
-      "concept": "The stop belongs where the idea is wrong, not at a round dollar amount that happens to look tidy. The target belongs at the next location — prior high, a measured move, a round number you already marked — not at “enough ticks to feel good.”\n\nYou can exit all-out at the target, or take a partial and leave a runner. Pick that while you are calm. If your personal style uses a target smaller than the risk, that is a 0.5R plan (Lessons 15 and 16). Write it that way, and keep the win-rate math honest. What you should not do is invent the target after the trade is already moving, or turn a planned 30-point stop into a 70-point argument.",
-      "example": "Long 2 MNQ at 21,050. The hold would be wrong under 21,020, so the stop is 30 points, $120 risk (1R = $120). Prior-day high is 21,085, which is +35 points, about +1.17R if both contracts exit there. That is a complete plan.\n\nTwo acceptable finishes: both off at 21,085, or one off at 21,085 and the second trailed under a new 15-minute higher low. An unacceptable finish: 21,020 gets close, you “give it room” to 20,980, and now 1R was a story you told at the open, not the trade you took.",
-      "apply": "Every trade this week, write the three numbers before the order: entry, stop, target (and size, which you already get from 1R). If you cannot write them, you do not take the trade. If you manage a runner, write that rule before the click too.",
-      "mistake": "Entry first, stop later, target “we’ll see.” Or moving the stop farther from price because you do not want this one to be a loser. That is not management. That is changing 1R in real time.",
+      "unit_title": "Managing a Trade",
+      "title": "Write Three Numbers Before You Start",
+      "hook": "You would not start a road trip with “we’ll figure out the destination later, and maybe change the gas budget halfway.” You would write the start, the “turn around if we miss this exit,” and the destination first.\n\nA trade needs the same three numbers, written while you are still out of the deal.",
+      "concept": "The exit belongs where the idea is wrong, not at a tidy round dollar amount. The goal belongs at the next landmark — yesterday’s high, or a round number you already marked — not at “enough to feel good.”\n\nYou can exit all at once at the goal, or take some off and leave a little on. Pick that while you are calm. If your style uses a goal smaller than the risk, write it that way, and keep the win-rate math honest (Lessons 15 and 16). What you should not do is invent the goal after the trade is already moving, or turn a planned 30-point exit into a 70-point argument.",
+      "example": "You get in on 2 MNQ deals at 21,050. The hold would be wrong under 21,020, so the exit is 30 points.\n30 × $2 × 2 = $120 planned risk.\nYesterday’s high is 21,085, which is 35 points, or 35 × $2 × 2 = $140 if both deals exit there. That is a complete plan.\n\nTwo acceptable finishes: both out at 21,085, or one out at 21,085 and the second trailed under a new 15-minute higher low. An unacceptable finish: 21,020 gets close, you “give it room” to 20,980, and now the $120 plan was a story you told at the open, not the trade you took.",
+      "apply": "Every trade this week, write the three numbers before the order: entry, exit, goal (and size, which you already get from planned risk). If you cannot write them, you do not take the trade. If you plan to leave a little on, write that rule before you click too.",
+      "mistake": "Entry first, exit later, goal “we’ll see.” Or moving the exit farther from the price because you do not want this one to be a loser. That is not management. That is changing the planned risk in real time.",
       "homework": "For every trade this week, screenshot or write the three numbers before entry. At the week’s end, count how many trades had all three written first. That count should match the number of trades.",
       "sources": [
         {
@@ -1123,46 +1167,46 @@
         }
       ],
       "quiz": {
-        "question": "When should the stop and the first target be decided?",
+        "question": "When should the exit and the first goal be decided?",
         "answers": [
           "A) After you see whether the trade goes your way",
-          "B) Before you click, while you are still flat",
-          "C) Only the stop; targets should always be instinct",
-          "D) At the 5:00 p.m. ET maintenance break"
+          "B) Before you click, while you are still out",
+          "C) Only the exit; goals should always be instinct",
+          "D) During the daily market pause"
         ],
         "correct_index": 1,
-        "explanation": "B. Entry, stop, and at least one target are decided while you are flat. After the click, you are managing a plan, not inventing one.",
+        "explanation": "B. Entry, exit, and at least one goal are decided while you are still out. After you click, you are managing a plan, not inventing one.",
         "duration_hours": 24
       },
-      "summary": "Write the entry, stop, and target while you are still flat.",
+      "summary": "If you cannot name the entry, the “I’m wrong” price, and a goal while you are still out, you do not have a plan yet.",
       "terms": [
         {
           "term": "Invalidation",
-          "definition": "The price where the trade idea is wrong. That is where the stop belongs, not at a tidy round dollar amount."
+          "definition": "The price where the idea is wrong. That is where the exit belongs.",
+          "example": "If a hold would be wrong under 21,020, that is the “I’m wrong” price."
         },
         {
           "term": "Target",
-          "definition": "A planned exit in your favor, usually at the next location you already marked."
-        },
-        {
-          "term": "Runner",
-          "definition": "A leftover piece of the trade you keep after taking a partial profit, with a stop moved under new structure."
+          "definition": "A planned exit in your favor, usually at the next landmark you already marked.",
+          "example": "Yesterday’s high at 21,085 can be a goal if you entered at 21,050."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "Write the entry, the exit, and at least one goal before you click — while you are still out of the deal.",
+      "takeaway": "After you click, you are managing a plan, not inventing one."
     },
     {
       "id": 23,
       "week": 23,
       "unit": 5,
-      "unit_title": "Trade Management",
-      "title": "Give the Trade Room, Without Donating the Gain",
-      "hook": "A momentum move often pulls back before it continues. A stop yanked to breakeven after five points will get you a story about “it always comes to get me.” Leaving the original stop in after a 40-point gift is how winners become losers. The work is to move the stop when the idea has actually changed, not when you are nervous.",
-      "concept": "A practical rule: do not move the stop just because you are green. Move it when price has accepted a new location in your favor — a new 15-minute higher low, a held break of prior-day high — and put the stop where that new structure would be wrong.\n\nIf the higher-timeframe structure that justified the trade is gone, you are done. That is not “giving room.” That is refusing to argue.",
-      "example": "Long at 21,050, original stop 21,020. Price runs to 21,110, pulls back to 21,080, holds, then continues. A breakeven stop at 21,050 would likely have been tagged on a normal pullback, and you would have been flattened on a trade that was still valid.\n\nOnce 21,080 has held, a stop under that hold is the new invalidation. If later the market loses 21,050 and the hourly structure with it, you are out — even if you “feel” it will come back. Feelings are not a higher low.",
-      "apply": "Write one management rule for the week and use it on every trade. Example: “I will not move to breakeven until a new 15-minute hold is in place; then the stop goes under that hold.” Do not improvise a second rule mid-trade.",
-      "mistake": "Two mirrors of the same mistake: tightening to entry-minus-one-tick after a small push, and refusing to move a stop at all after the market has already given you a new, obvious invalidation.",
-      "homework": "On two completed trades, mark on the chart where you moved the stop (or didn’t) and whether the original idea was actually invalid at that moment. One sentence per trade is enough. Be rude to yourself if you were negotiating.",
+      "unit_title": "Managing a Trade",
+      "title": "Give the Trade Room, But Don’t Give Back the Win",
+      "hook": "A good movie often has a quiet scene after a big moment, then the story continues. If you walked out during the quiet scene, you would miss the ending. If you never left after the story was clearly over, you would sit through the credits hoping for more.\n\nManaging a trade is the same balance. Give a real move some room. Do not donate a large gain back.",
+      "concept": "A practical rule: do not move the exit just because you are ahead. Move it when price has accepted a new landmark in your favor — a new 15-minute higher low, a held break of yesterday’s high — and put the exit where that new structure would be wrong.\n\nIf the bigger-picture structure that justified the trade is gone, you are done. That is not “giving room.” That is refusing to argue.",
+      "example": "You got in at 21,050, with the original exit at 21,020. Price runs to 21,110, pulls back to 21,080, holds, then continues. An “even” exit at 21,050 would likely have been tagged on a normal pullback, and you would have been taken out of a trade that was still valid.\n\nOnce 21,080 has held, an exit under that hold is the new “I’m wrong” price. If later the market loses 21,050 and the hourly structure with it, you are out — even if you “feel” it will come back. Feelings are not a higher low.",
+      "apply": "Write one management rule for the week and use it on every trade. Example: “I will not move to even until a new 15-minute hold is in place; then the exit goes under that hold.” Do not invent a second rule mid-trade.",
+      "mistake": "Two mirrors of the same mistake: tightening to “entry minus one tiny step” after a small push, and refusing to move an exit at all after the market has already given you a new, obvious “I’m wrong” price.",
+      "homework": "On two completed trades, mark on the chart where you moved the exit (or didn’t) and whether the original idea was actually invalid at that moment. One sentence per trade is enough. Be honest if you were negotiating.",
       "sources": [
         {
           "name": "Van K. Tharp, Trade Your Way to Financial Freedom, and The Definitive Guide to Position Sizing"
@@ -1172,38 +1216,41 @@
         }
       ],
       "quiz": {
-        "question": "When is it most reasonable to move a long’s stop up?",
+        "question": "When is it most reasonable to raise an “up” trade’s exit?",
         "answers": [
-          "A) As soon as the trade is five points green",
-          "B) After price holds a new location in your favor",
-          "C) Never; the original stop is sacred forever",
-          "D) Whenever you feel nervous, tick by tick"
+          "A) As soon as the trade is five points ahead",
+          "B) After price holds a new landmark in your favor",
+          "C) Never; the first exit is frozen forever",
+          "D) Whenever you feel nervous, step by step"
         ],
         "correct_index": 1,
-        "explanation": "B. Move the stop when a new hold or location has actually changed the invalidation. Nervousness after a few points, or never moving a stop after a large gift, are both ways to donate.",
+        "explanation": "B. Move the exit when a new hold or landmark has actually changed where the idea would be wrong. Nervousness after a few points, or never moving after a large gift, are both ways to donate.",
         "duration_hours": 24
       },
-      "summary": "Move the stop when the idea has changed, not when you are nervous.",
+      "summary": "Move the exit when the idea has changed, not when you are nervous.",
       "terms": [
         {
-          "term": "Breakeven stop",
-          "definition": "Moving the stop to your entry so a pullback cannot turn a winner into a loser. Too early, it can kick you out of a still-valid momentum trade."
+          "term": "Breakeven exit",
+          "definition": "Moving the exit to your entry so a pullback cannot turn a winner into a loser.",
+          "example": "Done too early, it can kick you out of a move that was still valid."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "Do not yank the exit to even after a tiny gain, and do not leave the original exit in after a large gift.",
+      "takeaway": "Move the exit when a new hold has actually changed where the idea would be wrong."
     },
     {
       "id": 24,
       "week": 24,
       "unit": 6,
-      "unit_title": "Psychology & Journaling",
-      "title": "You Do Not Have to Be Right",
-      "hook": "Mark Douglas’s core idea in Trading in the Zone is not a motivational poster. It is this: a single trade is one event in a series. You do not need to know what this one will do. You need to accept the risk, execute the next planned trade, and let the probabilities show up over a sample.",
-      "concept": "The need to be right is what makes people move stops, skip the next setup after two losers, or size up to get a loss back. All of those behaviors change the sample. You can have a positive expectancy on paper and still wreck it by refusing to take the third trade in a five-trade series.\n\nAccepting the risk means that a 1R loss was already okay before you clicked — you proved that in Unit 2 when you sized it. After the click, your job is to follow the plan, not to make this trade pay for the morning.",
-      "example": "You take the planned MNQ setup five times: −1R, −1R, +1.5R, −1R, +2R. Net +0.5R. Nothing in that sequence is a personal verdict.\n\nIf after trade 2 you skip trades 3 and 5 because you are “cold,” you keep −2R and decline the +3.5R that was sitting on the same rules. That leak did not come from the Nasdaq. It came from treating a streak as a story about you.",
-      "apply": "Before each trade, write one sentence you can stand behind: “I accept a 1R loss if this one is wrong.” If you cannot mean it — because size is too big, or you are already chasing the daily cap — skip the trade. That skip is also a Douglas-style decision.",
-      "mistake": "Needing this trade to be a winner: moving the stop, adding size mid-loss, or calling a valid 1R loser a “bad fill” so you do not have to count it. The market is not grading you.",
-      "homework": "For every planned trade this week, write the acceptance sentence before entry. Afterward, mark whether you followed the plan, independent of P&L. A followed plan with a loss is a successful execution. An improvised win still counts as a broken rule.",
+      "unit_title": "Your Head and Your Notes",
+      "title": "You Don’t Have to Be Right This Time",
+      "hook": "A basketball player can miss two shots and still take the next open shot. The job is not to make this one shot “prove” something. The job is to take good shots, over and over.\n\nA trader named Mark Douglas put the same idea in a book: you do not need to know what this one trade will do. You need to accept the risk, take the next planned trade, and let the math show up over a set.",
+      "concept": "The need to be right is what makes people move exits, skip the next idea after two losses, or raise size to get a loss back. All of those behaviors change the set. You can have a positive average on paper and still wreck it by refusing to take the third trade in a five-trade series.\n\nAccepting the risk means a full planned loss was already okay before you clicked — you proved that in Unit 2 when you sized it. After the click, your job is to follow the plan, not to make this trade pay for the morning.",
+      "example": "You take the planned MNQ idea five times: loss, loss, a 1.5-times win, loss, a 2-times win. Net, you are slightly ahead. Nothing in that sequence is a personal verdict.\n\nIf after trade 2 you skip trades 3 and 5 because you are “cold,” you keep the two losses and decline the wins that were sitting on the same rules. That leak did not come from the Nasdaq. It came from treating a streak as a story about you.",
+      "apply": "Before each trade, write one sentence you can stand behind: “I accept a full planned loss if this one is wrong.” If you cannot mean it — because size is too big, or you are already near the daily cap — skip the trade. That skip is also a good decision.",
+      "mistake": "Needing this trade to be a winner: moving the exit, adding size mid-loss, or calling a valid planned loss a “bad fill” so you do not have to count it. The market is not grading you.",
+      "homework": "For every planned trade this week, write the acceptance sentence before entry. Afterward, mark whether you followed the plan, no matter the dollars. A followed plan with a loss is a successful execution. An improvised win still counts as a broken rule.",
       "sources": [
         {
           "name": "Mark Douglas, Trading in the Zone (New York Institute of Finance / Prentice Hall, 2000)"
@@ -1213,38 +1260,41 @@
         }
       ],
       "quiz": {
-        "question": "After two planned 1R losers, the next valid setup appears. Douglas’s point is closest to:",
+        "question": "After two planned losses, the next valid idea appears. What is closest to the point of this lesson?",
         "answers": [
-          "A) Skip it; two losers mean the edge is gone today",
-          "B) Size up to get the dollars back on this one",
-          "C) Take it at planned size; one trade is not the sample",
-          "D) Move the stop farther so this one “has room”"
+          "A) Skip it; two losses mean the edge is gone today",
+          "B) Raise size to get the dollars back on this one",
+          "C) Take it at planned size; one trade is not the set",
+          "D) Move the exit farther so this one “has room”"
         ],
         "correct_index": 2,
-        "explanation": "C. One trade does not have to be right, and two losers do not retire the sample. Skipping, sizing up, or widening the stop are ways of refusing the risk you already claimed to accept.",
+        "explanation": "C. One trade does not have to be right, and two losses do not retire the set. Skipping, raising size, or widening the exit are ways of refusing the risk you already claimed to accept.",
         "duration_hours": 24
       },
-      "summary": "You do not need this one trade to be right. You need to run the next planned trade.",
+      "summary": "One trade is one event in a series. Your job is to take the next planned trade well.",
       "terms": [
         {
           "term": "Accepting the risk",
-          "definition": "Deciding, before you click, that a 1R loss is already okay. After the click, your job is to follow the plan, not to make this trade pay for the morning."
+          "definition": "Deciding, before you click, that a full planned loss is already okay.",
+          "example": "After you click, your job is to follow the plan, not to make this trade pay for the morning."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "Accept the planned risk before you click, then follow the plan. This one trade does not have to pay for the morning.",
+      "takeaway": "Skipping the next planned trades after two losses can keep the losses and decline the wins that were sitting on the same rules."
     },
     {
       "id": 25,
       "week": 25,
       "unit": 6,
-      "unit_title": "Psychology & Journaling",
-      "title": "Journal the Process, Then the Numbers",
-      "hook": "If the journal is only a list of winners and losers, it will flatter you on green days and insult you on red ones, and you will learn almost nothing. If it is only a diary of feelings, you will not see the math from Units 2 and 3. You need both: the process, then the numbers.",
-      "concept": "Minimum useful columns: date and session (RTH or ETH), setup name, higher-timeframe bias, planned entry / stop / target, fill and slippage, any management change, result in dollars and in R, and one line on whether you followed the plan. Optional but powerful: “no-trade” rows for the days you stood aside.\n\nDouglas gives you the why (execute a series). Tharp gives you the what to measure (R, expectancy, size). The journal is the meeting place. You cannot improve a rule you cannot see, and you should not judge a week by P&L alone.",
-      "example": "Two weeks, both −$200.\n\nWeek A: 8 planned trades, one broken rule, expectancy slightly negative in a small sample. Next step: finish a larger sample, maybe tighten the no-trade rule.\n\nWeek B: 3 planned trades and 9 impulse trades. Also −$200. Next step: not a new indicator. A process problem is sitting in the journal in plain sight — if you wrote down the impulse trades. If you only logged the three planned ones, Week B looks like Week A, and you will “fix” the wrong thing.",
-      "apply": "Build or clean a journal with those columns and use it for every trade, including the embarrassing ones. Once a week, compute win rate, expectancy, profit factor, and the percent of trades that followed the plan. That last number is often the most useful.",
-      "mistake": "Deleting losers, skipping impulse trades, or writing the plan after the exit so it matches the result. A journal that cannot embarrass you cannot teach you.",
-      "homework": "Set up the columns today. Fill them for every trade this week, plus at least one no-trade row if a session had no location or no hold. Do not wait for a “clean” week to start.",
+      "unit_title": "Your Head and Your Notes",
+      "title": "Write Down What You Did",
+      "hook": "If a school notebook only listed test scores, you would not know whether you studied, guessed, or copied. If it only listed feelings, you would not see the scores.\n\nA trading notebook needs both: what you planned, and what the numbers did.",
+      "concept": "Useful columns are simple: date and session, the idea’s name, the bigger-picture direction, planned entry / exit / goal, the fill and any worse-price gap, any change you made mid-trade, the result in dollars and as a multiple of planned risk, and one line on whether you followed the plan. Optional but powerful: “no-trade” rows for the days you stood aside.\n\nYou cannot improve a rule you cannot see. You should not judge a week by dollars alone.",
+      "example": "Two weeks, both −$200.\n\nWeek A: 8 planned trades, one broken rule, a slightly negative average in a small set. Next step: finish a larger set, maybe tighten the no-trade rule.\n\nWeek B: 3 planned trades and 9 impulse trades. Also −$200. Next step: not a new tool on the chart. A process problem is sitting in the notebook — if you wrote down the impulse trades. If you only logged the three planned ones, Week B looks like Week A, and you will “fix” the wrong thing.",
+      "apply": "Build or clean a notebook with those columns and use it for every trade, including the embarrassing ones. Once a week, compute how often you won, the average result, dollars made vs dollars lost, and the percent of trades that followed the plan. That last number is often the most useful.",
+      "mistake": "Deleting losses, skipping impulse trades, or writing the plan after the exit so it matches the result. A notebook that cannot embarrass you cannot teach you.",
+      "homework": "Set up the columns today. Fill them for every trade this week, plus at least one no-trade row if a session had no landmark or no hold. Do not wait for a “clean” week to start.",
       "sources": [
         {
           "name": "Mark Douglas, Trading in the Zone (New York Institute of Finance / Prentice Hall, 2000)"
@@ -1258,42 +1308,46 @@
         }
       ],
       "quiz": {
-        "question": "Two weeks are both −$200. What does a good journal help you see first?",
+        "question": "Two weeks are both down $200. What does a good notebook help you see first?",
         "answers": [
-          "A) That P&L is the only number that matters",
-          "B) Planned trades vs impulse trades that week",
-          "C) Which indicator to add next",
-          "D) That both weeks should be deleted as outliers"
+          "A) That dollars are the only number that matters",
+          "B) Whether it was planned trades or impulse trades",
+          "C) Which new chart tool to add next",
+          "D) That both weeks should be deleted as flukes"
         ],
         "correct_index": 1,
-        "explanation": "B. Same dollars can hide a clean, slightly negative sample or a pile of impulse trades. The journal’s job is to show the difference so you fix the right problem.",
+        "explanation": "B. The same dollars can hide a clean, slightly negative set or a pile of impulse trades. The notebook’s job is to show the difference so you fix the right problem.",
         "duration_hours": 24
       },
-      "summary": "A journal should show the process, then the numbers. Same P&L can hide two very different weeks.",
+      "summary": "A notebook should show the process, then the numbers. The same dollar result can hide two very different weeks.",
       "terms": [
         {
           "term": "Journal",
-          "definition": "A written record of each trade: the plan, the fill, the result in R, and whether you followed the rules. It should be able to embarrass you, or it cannot teach you."
+          "definition": "A written record of each trade: the plan, the fill, the result, and whether you followed the rules.",
+          "example": "It should also have a line for days with no trade."
         },
         {
           "term": "Rule-following rate",
-          "definition": "The share of trades where you actually followed the plan. Often the most useful weekly number."
+          "definition": "The share of trades where you actually followed the plan.",
+          "example": "Often the most useful weekly number, even more than whether the week was up or down."
         }
       ],
-      "diagram": null
+      "diagram": null,
+      "one_sentence": "Record the plan, the fill, the result, and whether you followed the rules — including the trades you are not proud of.",
+      "takeaway": "A notebook that cannot embarrass you cannot teach you. Same dollars can hide a clean set or a pile of impulse trades."
     },
     {
       "id": 26,
       "week": 26,
       "unit": 6,
-      "unit_title": "Psychology & Journaling",
-      "title": "A Weekly Process You Can Actually Run",
-      "hook": "The class does not make you a trader. The loop does. This last lesson is just the previous 25, put in an order you can run on a Monday morning without inventing a new personality.",
-      "concept": "A simple weekly loop:\n\nBefore the week: confirm the contract month and whether rollover is close, glance at current margin (it changes), and write this week’s 1R, daily stop, and max-drawdown room.\n\nEach RTH day: mark overnight and prior-day locations, write the higher-timeframe bias, take only planned trades at planned size, journal them, and honor the daily fuse — including no-trade days.\n\nEnd of week: compute win rate, expectancy, profit factor, and rule-following percent. Change at most one thing, in writing, for next week. If the sample is still tiny, the one change might be “no change yet.”",
-      "example": "Monday, you notice volume is already leaving the expiring MNQ month, so you switch to the next quarter (Lesson 5). 1R stays $80, daily cap −3R, 18 full 1R losses still fit inside your drawdown cap. During the week you take 7 planned trades and sit out Tuesday’s VWAP chop. Results: +0.2R expectancy, profit factor 1.08, 7/7 rule-following. You do not add a new indicator. You write “same rules, next 13 trades to finish a 20-trade sample.” That is a complete week of class, even if the dollar P&L was dull.",
-      "apply": "Put the loop on one page and run it once, all the way through, this coming week. The tools are already in this library: jargon so you know what you are looking at, risk so you can stay in the game, expectancy so you do not lie to yourself, and a momentum plan that does not require scalping. Use them.",
-      "mistake": "Collecting lessons like trading cards and not running the loop. Or running the loop but changing three rules every Sunday, which means you never have a sample, only a sequence of fresh starts.",
-      "homework": "Print or paste the loop into the front of the journal. Run it for one full week and keep the page. That is the graduation drill. If you missed a piece — rollover check, daily fuse, end-of-week math — add only that piece next week.",
+      "unit_title": "Your Head and Your Notes",
+      "title": "A Simple Weekly Loop",
+      "hook": "A school week has a rhythm: look at the assignments, do the work, then check what you learned before next Monday. You would not invent a new subject every Sunday.\n\nThis last lesson is just the previous ones, put in an order you can run without inventing a new personality.",
+      "concept": "A simple weekly loop:\n\nBefore the week: confirm the contract month and whether a switch is close, glance at the current deposit (it changes), and write this week’s planned risk, daily cap, and remaining room under your drop cap.\n\nEach stock-market day: mark last night’s and yesterday’s landmarks, write the bigger-picture direction, take only planned trades at planned size, write them down, and honor the daily fuse — including no-trade days.\n\nEnd of week: compute how often you won, the average result, dollars made vs dollars lost, and rule-following percent. Change at most one thing, in writing, for next week. If the set is still tiny, the one change might be “no change yet.”",
+      "example": "Monday, you notice most trading is already leaving the ending MNQ month, so you switch to the next one (Lesson 5). Planned risk stays $80, daily cap is three planned losses, and 18 full planned losses still fit inside your drop cap. During the week you take 7 planned trades and sit out Tuesday’s chop around the day’s average. The average result is slightly positive, dollars made vs dollars lost is 1.08, and you followed the rules on 7 of 7. You do not add a new tool. You write “same rules, next 13 trades to finish a 20-trade set.” That is a complete week of class, even if the dollar result was dull.",
+      "apply": "Put the loop on one page and run it once, all the way through, this coming week. The tools are already in this class: how the deals work, how to protect your money, how to check the math, and how to ride a move without chasing noise. Use them.",
+      "mistake": "Collecting lessons like cards and not running the loop. Or running the loop but changing three rules every Sunday, which means you never have a set, only a sequence of fresh starts.",
+      "homework": "Write the loop on the first page of your notebook. Run it for one full week and keep the page. If you missed a piece — month check, daily fuse, end-of-week math — add only that piece next week.",
       "sources": [
         {
           "name": "Van K. Tharp, Trade Your Way to Financial Freedom, and The Definitive Guide to Position Sizing"
@@ -1317,26 +1371,29 @@
       "quiz": {
         "question": "What is the most useful end-of-week review in this class?",
         "answers": [
-          "A) Only whether the week was green or red",
-          "B) Expectancy, profit factor, and rule-following",
-          "C) A new indicator if P&L was dull",
-          "D) Rewriting the entire plan after every losing week"
+          "A) Only whether the week was up or down",
+          "B) The average, the ratio, and if you followed the plan",
+          "C) A new chart tool if the dollars were dull",
+          "D) Rewriting the whole plan after every losing week"
         ],
         "correct_index": 1,
-        "explanation": "B. A useful review is the numbers that describe the sample — expectancy, profit factor, and whether you followed the plan — plus at most one written change. Green/red alone will fool you, and a full rewrite every week erases the sample.",
+        "explanation": "B. A useful review is the numbers that describe the set — the average result, dollars made vs dollars lost, and whether you followed the plan — plus at most one written change. Up or down alone will fool you, and a full rewrite every week erases the set.",
         "duration_hours": 24
       },
-      "summary": "The class does not make you a trader. The weekly loop does.",
+      "summary": "The class does not make you a trader. A simple weekly loop does.",
       "terms": [
         {
           "term": "Weekly loop",
-          "definition": "A simple cycle: plan the week, trade only the plan, then review expectancy, profit factor, and rule-following. Change at most one thing, in writing."
+          "definition": "A simple cycle: plan the week, trade only the plan, then review the numbers.",
+          "example": "Change at most one thing, in writing, for the next week."
         }
       ],
       "diagram": {
         "type": "loop",
-        "caption": "Plan, trade the plan, review. If the sample is still small, the one change might be “no change yet.”"
-      }
+        "caption": "Plan, trade the plan, review. If the set is still small, the one change might be “no change yet.”"
+      },
+      "one_sentence": "Plan the week, trade only the plan, then review the numbers and change at most one thing.",
+      "takeaway": "If the set is still small, the one change might be “no change yet.”"
     }
   ]
 }

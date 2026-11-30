@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 import tempfile
 import unittest
 from datetime import date, datetime
@@ -28,17 +29,24 @@ REQUIRED_LESSON_FIELDS = (
     "sources",
     "quiz",
     "summary",
+    "one_sentence",
+    "takeaway",
     "terms",
 )
 REQUIRED_QUIZ_FIELDS = ("question", "answers", "correct_index", "explanation", "duration_hours")
 EXPECTED_UNITS = {
-    1: "Futures Jargon",
-    2: "Risk Management",
-    3: "Expectancy & Profit Factor",
-    4: "Momentum Setups",
-    5: "Trade Management",
-    6: "Psychology & Journaling",
+    0: "Before You Start",
+    1: "How These Deals Work",
+    2: "Protecting Your Money",
+    3: "Does This Add Up?",
+    4: "Riding a Move",
+    5: "Managing a Trade",
+    6: "Your Head and Your Notes",
 }
+QUIZ_JARGON = (
+    r"\b(tape|marked to market|notional|front[- ]month|1R|"
+    r"flatten(?:ing|ed)?|cash-settled|profit factor|VWAP|RTH|ETH|Globex)\b"
+)
 
 
 class LibrarySchemaTests(unittest.TestCase):
@@ -47,16 +55,23 @@ class LibrarySchemaTests(unittest.TestCase):
         cls.library = tc.load_library(LIBRARY_PATH)
         cls.lessons = cls.library["lessons"]
 
-    def test_library_has_metadata_and_twenty_six_lessons(self) -> None:
+    def test_library_has_metadata_and_twenty_seven_lessons(self) -> None:
         self.assertEqual(self.library.get("title"), "TSC Trading Class")
         self.assertEqual(self.library.get("channel_id"), "1576743870258094264")
         self.assertTrue(self.library.get("disclaimer"))
-        self.assertEqual(len(self.lessons), 26)
+        self.assertEqual(len(self.lessons), 27)
+        weekly = tc.weekly_lessons(self.library)
+        self.assertEqual(len(weekly), 26)
+        self.assertTrue(all(int(lesson["id"]) >= 1 for lesson in weekly))
+        self.assertEqual(weekly[0]["id"], 1)
 
     def test_lesson_ids_are_unique_and_sequential(self) -> None:
         ids = [lesson["id"] for lesson in self.lessons]
-        self.assertEqual(ids, list(range(1, 27)))
+        self.assertEqual(sorted(ids), list(range(0, 27)))
+        self.assertEqual(len(set(ids)), 27)
         self.assertEqual([lesson["week"] for lesson in self.lessons], ids)
+        weekly = tc.weekly_lessons(self.library)
+        self.assertEqual([lesson["id"] for lesson in weekly], list(range(1, 27)))
 
     def test_every_lesson_has_required_fields_and_nonempty_text(self) -> None:
         for lesson in self.lessons:
@@ -73,12 +88,15 @@ class LibrarySchemaTests(unittest.TestCase):
     def test_units_cover_the_curriculum(self) -> None:
         titles = {lesson["unit"]: lesson["unit_title"] for lesson in self.lessons}
         self.assertEqual(titles, EXPECTED_UNITS)
-        self.assertEqual(self.lessons[0]["unit"], 1)
-        self.assertEqual(self.lessons[0]["unit_title"], "Futures Jargon")
-        # Unit 1 is the jargon block and comes first.
+        intro = next(lesson for lesson in self.lessons if lesson["id"] == 0)
+        self.assertEqual(intro["unit"], 0)
+        self.assertEqual(intro["unit_title"], "Before You Start")
+        first_weekly = next(lesson for lesson in self.lessons if lesson["id"] == 1)
+        self.assertEqual(first_weekly["unit"], 1)
+        self.assertEqual(first_weekly["unit_title"], "How These Deals Work")
         unit_one = [lesson for lesson in self.lessons if lesson["unit"] == 1]
         self.assertGreaterEqual(len(unit_one), 8)
-        self.assertTrue(all(lesson["id"] <= 10 for lesson in unit_one))
+        self.assertTrue(all(1 <= lesson["id"] <= 10 for lesson in unit_one))
 
     def test_every_lesson_has_a_valid_quiz(self) -> None:
         for lesson in self.lessons:
@@ -100,6 +118,16 @@ class LibrarySchemaTests(unittest.TestCase):
                     self.assertTrue(str(answer).strip())
                     self.assertLessEqual(len(str(answer)), tc.POLL_ANSWER_LIMIT)
 
+    def test_quiz_questions_and_answers_stay_jargon_free(self) -> None:
+        pattern = re.compile(QUIZ_JARGON, re.I)
+        for lesson in self.lessons:
+            quiz = lesson["quiz"]
+            blob = " ".join(
+                [quiz["question"], *quiz["answers"], quiz.get("explanation") or ""]
+            )
+            with self.subTest(lesson=lesson["id"]):
+                self.assertFalse(pattern.search(blob), pattern.findall(blob))
+
     def test_mnq_contract_math_is_stated_correctly(self) -> None:
         """Lock the CME multipliers so a later edit cannot silently change them."""
         facts = tc.CONTRACT_FACTS
@@ -107,8 +135,9 @@ class LibrarySchemaTests(unittest.TestCase):
         self.assertEqual(facts["NQ"], {"point": 20.0, "tick_size": 0.25, "tick_value": 5.00})
         self.assertEqual(facts["MES"], {"point": 5.0, "tick_size": 0.25, "tick_value": 1.25})
         self.assertEqual(facts["ES"], {"point": 50.0, "tick_size": 0.25, "tick_value": 12.50})
+        lesson = next(item for item in self.lessons if item["id"] == 2)
         lesson_two = " ".join(
-            str(self.lessons[1][field]) for field in ("concept", "example", "homework", "quiz")
+            str(lesson[field]) for field in ("concept", "example", "homework", "quiz")
         )
         # Lesson 2 is the contract-spec lesson and must teach these numbers.
         self.assertIn("$2 per point", lesson_two)
@@ -131,6 +160,9 @@ class LibrarySchemaTests(unittest.TestCase):
                 for term in terms:
                     self.assertTrue(str(term.get("term") or "").strip())
                     self.assertTrue(str(term.get("definition") or "").strip())
+                    self.assertTrue(str(term.get("example") or "").strip())
+                self.assertTrue(str(lesson["one_sentence"]).strip())
+                self.assertTrue(str(lesson["takeaway"]).strip())
 
     def test_known_diagram_types_are_supported_by_the_app(self) -> None:
         app = (Path(__file__).resolve().parent / "trading-class" / "app.js").read_text(encoding="utf-8")
@@ -163,15 +195,22 @@ class MessageLimitTests(unittest.TestCase):
                 self.assertEqual(errors, [], errors)
 
     def test_lesson_two_and_later_reveal_the_previous_answer(self) -> None:
-        lesson_one = tc.build_message(self.library, self.library["lessons"][0])
+        weekly = tc.weekly_lessons(self.library)
+        lesson_one = tc.build_message(self.library, weekly[0])
         self.assertNotIn("Last week's answer", lesson_one["embeds"][0]["description"])
-        previous = self.library["lessons"][0]
+        previous = weekly[0]
         correct = previous["quiz"]["answers"][previous["quiz"]["correct_index"]]
-        lesson_two = tc.build_message(self.library, self.library["lessons"][1])
+        lesson_two = tc.build_message(self.library, weekly[1])
         description = lesson_two["embeds"][0]["description"]
         self.assertIn("Last week's answer", description)
         self.assertIn(correct, description)
         self.assertIn(previous["quiz"]["explanation"].split(".")[0], description)
+
+
+    def test_previous_lesson_skips_the_web_intro(self) -> None:
+        weekly = tc.weekly_lessons(self.library)
+        self.assertIsNone(tc.previous_lesson(self.library, weekly[0]))
+        self.assertEqual(tc.previous_lesson(self.library, weekly[1])["id"], 1)
 
     def test_validate_message_catches_overlong_fields(self) -> None:
         bad = {
@@ -242,7 +281,7 @@ class WeekIndexTests(unittest.TestCase):
 class RenderAndCliTests(unittest.TestCase):
     def test_render_markdown_includes_embed_poll_and_hidden_answer(self) -> None:
         library = tc.load_library(LIBRARY_PATH)
-        lesson = library["lessons"][0]
+        lesson = tc.weekly_lessons(library)[0]
         message = tc.build_message(library, lesson)
         text = tc.render_markdown(library, lesson, message)
         self.assertIn("Local preview only", text)

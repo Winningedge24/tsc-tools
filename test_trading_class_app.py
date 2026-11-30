@@ -21,6 +21,7 @@ class TradingClassAppTests(unittest.TestCase):
     def test_footer_disclaimer_is_on_the_page(self) -> None:
         html = (APP / "index.html").read_text(encoding="utf-8")
         self.assertIn("Educational only, not financial advice", html)
+        self.assertIn("never traded", html.lower())
         self.assertIn("styles.css", html)
         self.assertIn("app.js", html)
         self.assertIn("viewport", html)
@@ -48,8 +49,13 @@ class TradingClassAppTests(unittest.TestCase):
 
     def test_library_is_the_same_file_the_app_loads(self) -> None:
         data = json.loads((APP / "lessons.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(data["lessons"]), 26)
+        self.assertEqual(len(data["lessons"]), 27)
+        ids = sorted(lesson["id"] for lesson in data["lessons"])
+        self.assertEqual(ids, list(range(0, 27)))
         self.assertTrue(all("quiz" in lesson and "summary" in lesson for lesson in data["lessons"]))
+        self.assertTrue(all("one_sentence" in lesson and "takeaway" in lesson for lesson in data["lessons"]))
+        intro = next(lesson for lesson in data["lessons"] if lesson["id"] == 0)
+        self.assertIn("Trading", intro["title"])
 
 
 if __name__ == "__main__":
