@@ -468,3 +468,62 @@ footer.page-foot {
   .lesson-row { grid-template-columns: auto 1fr; }
   .lesson-row .sum { grid-column: 2; }
 }
+
+.one-sentence, .takeaway {
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 12px 0 16px;
+  line-height: 1.45;
+}
+
+.one-sentence {
+  background: #efe6cf;
+  border-left: 4px solid var(--gold);
+}
+
+.takeaway {
+  background: var(--teal-bg);
+  border-left: 4px solid var(--teal);
+}
+
+.one-sentence span, .takeaway span {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.one-sentence span { color: var(--gold-deep); }
+.takeaway span { color: var(--teal); }
+
+.trader-word {
+  background: #fffdf7;
+  border: 1px solid var(--paper-edge);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  font-size: 0.95rem;
+}
+
+.trader-word .tag {
+  display: inline-block;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  padding: 2px 8px;
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+
+.trader-word .ex {
+  display: block;
+  color: var(--mute);
+  font-size: 0.86rem;
+  margin-top: 4px;
+}

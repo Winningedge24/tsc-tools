@@ -67,7 +67,20 @@
   }
 
   function lessons() {
-    return (state.library && state.library.lessons) || [];
+    var all = (state.library && state.library.lessons) || [];
+    return all.slice().sort(function (a, b) { return a.id - b.id; });
+  }
+
+  function lessonLabel(id) {
+    return id === 0 ? "Start here" : "Lesson " + id;
+  }
+
+  function neighborId(id, step) {
+    var ids = lessons().map(function (item) { return item.id; });
+    var index = ids.indexOf(id);
+    if (index < 0) return null;
+    var next = ids[index + step];
+    return next === undefined ? null : next;
   }
 
   function lessonById(id) {
@@ -96,11 +109,10 @@
     var all = lessons();
     var done = completedCount();
     var pct = all.length ? Math.round((done / all.length) * 100) : 0;
-    var start = state.progress.lastLesson
-      ? lessonById(state.progress.lastLesson) || nextIncomplete()
-      : nextIncomplete();
+    var last = state.progress.lastLesson;
+    var start = lessonById(last) || nextIncomplete();
     var startHref = start ? "#/lesson/" + start.id : "#/";
-    var startLabel = done === 0 ? "Start Lesson 1" : done === all.length ? "Review a lesson" : "Continue Lesson " + start.id;
+    var startLabel = done === 0 ? "Start here" : done === all.length ? "Review a lesson" : "Continue " + lessonLabel(start.id);
 
     var units = {};
     all.forEach(function (item) {
@@ -118,7 +130,7 @@
           '<a class="lesson-row' + (isDone(item.id) ? " done" : "") + '" href="#/lesson/' + item.id + '">' +
             '<span class="mark" aria-hidden="true">' + (isDone(item.id) ? "✓" : item.id) + "</span>" +
             "<div>" +
-              '<span class="num">Lesson ' + item.id + "</span>" +
+              '<span class="num">' + lessonLabel(item.id) + "</span>" +
               "<strong>" + escapeHtml(item.title) + "</strong>" +
               '<div class="sum">' + escapeHtml(item.summary || "") + "</div>" +
             "</div>" +
@@ -127,7 +139,7 @@
       }).join("");
       return (
         '<section class="unit-block">' +
-          '<p class="unit-label">Unit ' + key + "</p>" +
+          '<p class="unit-label">' + (key === "0" ? "Start here" : ("Unit " + key)) + "</p>" +
           "<h2>" + escapeHtml(unit.title) + "</h2>" +
           '<p class="unit-count">' + unitDone + " of " + unit.lessons.length + " done</p>" +
           '<div class="lesson-list">' + rows + "</div>" +
@@ -137,8 +149,8 @@
 
     document.getElementById("app").innerHTML =
       '<p class="kicker">Traders Support Collective</p>' +
-      "<h1>A 26-week futures class, in plain words.</h1>" +
-      '<p class="lede">Built for beginners — including if you are 15 and just trying to understand what MNQ even is. Short lessons, real dollar examples, and a quiz at the end of each one. Your progress stays on this device. There is no account.</p>' +
+      "<h1>A class for people who have never traded.</h1>" +
+      '<p class="lede">Start with how a market works, then learn these deals in everyday words. Short lessons, simple dollar math, and a quiz at the end of each one. Your progress stays on this device. There is no account.</p>' +
       '<div class="home-cta">' +
         '<a href="' + startHref + '">' + escapeHtml(startLabel) + "</a>" +
         '<a class="secondary" href="#/glossary">Open the glossary</a>' +
@@ -170,10 +182,20 @@
     return '<figure class="diagram">' + svg + caption + "</figure>";
   }
 
-  function defCards(terms) {
+  function traderWords(terms) {
     if (!terms || !terms.length) return "";
     return terms.map(function (term) {
-      return '<p class="def-card"><strong>' + escapeHtml(term.term) + "</strong> — " + escapeHtml(term.definition) + "</p>";
+      var example = term.example
+        ? '<span class="ex">Example: ' + escapeHtml(term.example) + "</span>"
+        : "";
+      return (
+        '<p class="trader-word">' +
+          '<span class="tag">Trader word</span> ' +
+          "<strong>" + escapeHtml(term.term) + "</strong> — " +
+          escapeHtml(term.definition) +
+          example +
+        "</p>"
+      );
     }).join("");
   }
 
@@ -188,28 +210,41 @@
     state.progress.lastLesson = lesson.id;
     saveProgress();
 
-    var prevId = lesson.id > 1 ? lesson.id - 1 : null;
-    var nextId = lesson.id < lessons().length ? lesson.id + 1 : null;
+    var prevId = neighborId(lesson.id, -1);
+    var nextId = neighborId(lesson.id, 1);
     var saved = state.progress.quiz[String(lesson.id)];
+    var weeklyCount = lessons().filter(function (item) { return item.id >= 1; }).length;
+    var crumb =
+      lesson.id === 0
+        ? '<p class="crumb"><a href="#/">Class map</a> · Start here</p>'
+        : '<p class="crumb"><a href="#/">Class map</a> · Lesson ' + lesson.id + " of " + weeklyCount + "</p>";
+    var kicker =
+      lesson.unit === 0
+        ? '<p class="kicker">Start here</p>'
+        : '<p class="kicker">Unit ' + lesson.unit + " — " + escapeHtml(lesson.unit_title) + "</p>";
+    var one = lesson.one_sentence || lesson.summary || "";
+    var takeaway = lesson.takeaway || "";
 
     var html =
-      '<p class="kicker">Unit ' + lesson.unit + " — " + escapeHtml(lesson.unit_title) + "</p>" +
+      kicker +
       '<div class="notebook">' +
-        '<p class="crumb"><a href="#/">Class map</a> · Lesson ' + lesson.id + " of " + lessons().length + "</p>" +
+        crumb +
         '<h1 class="lesson-title">' + escapeHtml(lesson.title) + "</h1>" +
+        (one ? '<p class="one-sentence"><span>In one sentence</span> ' + escapeHtml(one) + "</p>" : "") +
         '<div class="section">' + paragraphs(lesson.hook) + "</div>" +
-        defCards(lesson.terms) +
         renderDiagram(lesson.diagram) +
         '<div class="section"><h2>The idea</h2>' + paragraphs(lesson.concept) + "</div>" +
-        '<div class="section"><h2>On MNQ, with numbers</h2>' + paragraphs(lesson.example) + "</div>" +
-        '<div class="section"><h2>How to use this</h2>' + paragraphs(lesson.apply) + "</div>" +
+        traderWords(lesson.terms) +
+        '<div class="section"><h2>A simple example</h2>' + paragraphs(lesson.example) + "</div>" +
+        '<div class="section"><h2>What to do with this</h2>' + paragraphs(lesson.apply) + "</div>" +
         '<div class="section"><h2>Watch out for this</h2>' + paragraphs(lesson.mistake) + "</div>" +
-        '<div class="section"><h2>This week’s drill</h2>' + paragraphs(lesson.homework) + "</div>" +
+        '<div class="section"><h2>Try this</h2>' + paragraphs(lesson.homework) + "</div>" +
+        (takeaway ? '<p class="takeaway"><span>Remember this</span> ' + escapeHtml(takeaway) + "</p>" : "") +
         renderQuiz(lesson, saved) +
         renderSources(lesson.sources) +
         '<div class="pager">' +
-          (prevId ? '<a href="#/lesson/' + prevId + '">← Lesson ' + prevId + "</a>" : "<span></span>") +
-          (nextId ? '<a class="next" href="#/lesson/' + nextId + '">Lesson ' + nextId + " →</a>" : '<a class="next" href="#/">Back to the map</a>') +
+          (prevId !== null ? '<a href="#/lesson/' + prevId + '">← ' + lessonLabel(prevId) + "</a>" : "<span></span>") +
+          (nextId !== null ? '<a class="next" href="#/lesson/' + nextId + '">' + lessonLabel(nextId) + " →</a>" : '<a class="next" href="#/">Back to the map</a>') +
         "</div>" +
       "</div>";
 
@@ -291,6 +326,7 @@
         list.push({
           term: term.term,
           definition: term.definition,
+          example: term.example || "",
           lessonId: lesson.id,
           lessonTitle: lesson.title,
         });
@@ -316,6 +352,7 @@
             '<article class="glossary-item">' +
               "<h3>" + escapeHtml(item.term) + "</h3>" +
               "<p>" + escapeHtml(item.definition) + "</p>" +
+              (item.example ? '<p class="from">Example: ' + escapeHtml(item.example) + "</p>" : "") +
               '<p class="from">From <a href="#/lesson/' + item.lessonId + '">Lesson ' + item.lessonId + ": " + escapeHtml(item.lessonTitle) + "</a></p>" +
             "</article>"
           );

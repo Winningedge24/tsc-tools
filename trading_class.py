@@ -76,18 +76,24 @@ def week_index(today: date, start: date, lesson_count: int) -> int | None:
     return index
 
 
+def weekly_lessons(library: dict[str, Any]) -> list[dict[str, Any]]:
+    """Lessons that can go out on the weekly Discord schedule (id >= 1)."""
+    return [lesson for lesson in library["lessons"] if int(lesson.get("id") or 0) >= 1]
+
+
 def lesson_by_number(library: dict[str, Any], number: int) -> dict[str, Any]:
-    lessons = library["lessons"]
+    lessons = weekly_lessons(library)
     if number < 1 or number > len(lessons):
         raise ValueError(f"Lesson {number} is out of range (1–{len(lessons)}).")
     return lessons[number - 1]
 
 
 def previous_lesson(library: dict[str, Any], lesson: dict[str, Any]) -> dict[str, Any] | None:
-    idx = int(lesson["id"]) - 1
-    if idx <= 0:
+    current_id = int(lesson["id"])
+    if current_id <= 1:
         return None
-    return library["lessons"][idx - 1]
+    matches = [item for item in weekly_lessons(library) if int(item["id"]) == current_id - 1]
+    return matches[0] if matches else None
 
 
 def _join_sources(sources: list[dict[str, Any]]) -> str:
@@ -120,22 +126,30 @@ def compose_description(lesson: dict[str, Any], prev: dict[str, Any] | None) -> 
     parts.append(f"**Unit {lesson['unit']} — {lesson['unit_title']}**")
     parts.append(f"**Lesson {lesson['id']}: {lesson['title']}**")
     parts.append("")
+    one = str(lesson.get("one_sentence") or lesson.get("summary") or "").strip()
+    if one:
+        parts.append(f"**In one sentence:** {one}")
+        parts.append("")
     parts.append(str(lesson["hook"]).strip())
     parts.append("")
-    parts.append("**The idea, in plain words**")
+    parts.append("**The idea**")
     parts.append(str(lesson["concept"]).strip())
     parts.append("")
-    parts.append("**On MNQ, with numbers**")
+    parts.append("**A simple example**")
     parts.append(str(lesson["example"]).strip())
     parts.append("")
-    parts.append("**How to apply it**")
+    parts.append("**What to do with this**")
     parts.append(str(lesson["apply"]).strip())
     parts.append("")
-    parts.append("**The usual mistake**")
+    parts.append("**Watch out for this**")
     parts.append(str(lesson["mistake"]).strip())
     parts.append("")
-    parts.append("**This week's drill**")
+    parts.append("**Try this**")
     parts.append(str(lesson["homework"]).strip())
+    takeaway = str(lesson.get("takeaway") or "").strip()
+    if takeaway:
+        parts.append("")
+        parts.append(f"**Remember this:** {takeaway}")
     sources = _join_sources(list(lesson.get("sources") or []))
     if sources:
         parts.append("")
@@ -302,7 +316,7 @@ def resolve_lesson(
     start: date,
     today: date,
 ) -> tuple[dict[str, Any] | None, str]:
-    lessons = library["lessons"]
+    lessons = weekly_lessons(library)
     if lesson_number is not None:
         return lesson_by_number(library, lesson_number), f"lesson {lesson_number} (manual)"
     index = week_index(today, start, len(lessons))
