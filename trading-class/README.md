@@ -1,8 +1,18 @@
 # TSC Trading Class
 
-A 26-week pre-written class for Traders Support Collective, posted to `#🎓│trading-class`.
+A 26-week futures class for Traders Support Collective, written so a beginner (including a 15-year-old) can follow it.
 
-The source of truth is [`lessons.json`](lessons.json). [`trading_class.py`](../trading_class.py) picks the lesson from a start date (or a manual lesson number), builds one Discord embed plus a native 24-hour poll, and posts it. Nothing in the run calls an AI model or writes a commit.
+Live app: https://winningedge24.github.io/tsc-tools/trading-class/
+
+The app is static: `index.html`, `styles.css`, `app.js`, and [`lessons.json`](lessons.json). There is no account and no backend. Progress and quiz answers stay in `localStorage` on your device. A run never calls an AI model or a live data API.
+
+## What’s in the app
+
+- A course map by unit, with a progress bar
+- One page per lesson, in short sections, with a few simple diagrams
+- A tap-to-answer quiz after each lesson, with instant feedback
+- A searchable glossary of every jargon word introduced in class
+- A footer on every page: educational only, not financial advice
 
 ## Units
 
@@ -13,19 +23,10 @@ The source of truth is [`lessons.json`](lessons.json). [`trading_class.py`](../t
 5. Trade Management (lessons 22–23)
 6. Psychology & Journaling (lessons 24–26)
 
-## How to run a lesson
+## Discord posts (optional, off until approved)
 
-Dry run, no Discord post:
+[`trading_class.py`](../trading_class.py) can still post a weekly lesson to `#🎓│trading-class`. Each post will link to the matching lesson in this app. The GitHub Action is `workflow_dispatch` only. The weekly cron is commented out until a sample is approved. Do not turn it on without that approval.
 
 ```bash
 python trading_class.py --lesson 1 --render /tmp/lesson1.md
 ```
-
-The GitHub Action is `workflow_dispatch` only until a sample is approved. After that:
-
-1. Confirm `CLASS_START_DATE` in [`.github/workflows/trading-class.yml`](../.github/workflows/trading-class.yml) (Monday, `YYYY-MM-DD`).
-2. Uncomment the `schedule` cron. `0 15 * * 1` is 7:00 AM PT during PST and 8:00 AM PT during PDT.
-3. Set the `TRADING_CLASS_WEBHOOK_URL` repository secret if it is not already set.
-4. Dispatch the workflow, or wait for the next Monday run.
-
-Manual dispatch can post a specific lesson with the `lesson` input, which is the way to post Lesson 1 once the sample is approved.

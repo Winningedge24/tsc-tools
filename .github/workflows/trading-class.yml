@@ -19,6 +19,8 @@ on:
     paths:
       - "trading_class.py"
       - "test_trading_class.py"
+      - "test_trading_class_app.py"
+      - "index.html"
       - "trading-class/**"
       - ".github/workflows/trading-class.yml"
 
@@ -43,7 +45,7 @@ jobs:
           python-version: "3.12"
 
       - name: Run tests
-        run: python -m unittest test_trading_class.py
+        run: python -m unittest test_trading_class.py test_trading_class_app.py
 
   post:
     if: github.event_name == 'workflow_dispatch'

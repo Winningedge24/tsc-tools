@@ -27,6 +27,8 @@ REQUIRED_LESSON_FIELDS = (
     "homework",
     "sources",
     "quiz",
+    "summary",
+    "terms",
 )
 REQUIRED_QUIZ_FIELDS = ("question", "answers", "correct_index", "explanation", "duration_hours")
 EXPECTED_UNITS = {
@@ -118,6 +120,31 @@ class LibrarySchemaTests(unittest.TestCase):
         self.assertIn("$12.50", lesson_two)
 
 
+    def test_every_lesson_has_a_short_summary_and_glossary_terms(self) -> None:
+        for lesson in self.lessons:
+            with self.subTest(lesson=lesson["id"]):
+                self.assertTrue(str(lesson["summary"]).strip())
+                self.assertLessEqual(len(str(lesson["summary"])), 140)
+                terms = lesson["terms"]
+                self.assertIsInstance(terms, list)
+                self.assertGreaterEqual(len(terms), 1)
+                for term in terms:
+                    self.assertTrue(str(term.get("term") or "").strip())
+                    self.assertTrue(str(term.get("definition") or "").strip())
+
+    def test_known_diagram_types_are_supported_by_the_app(self) -> None:
+        app = (Path(__file__).resolve().parent / "trading-class" / "app.js").read_text(encoding="utf-8")
+        used = {
+            (lesson.get("diagram") or {}).get("type")
+            for lesson in self.lessons
+            if (lesson.get("diagram") or {}).get("type")
+        }
+        for diagram_type in used:
+            # The app registers each SVG under DIAGRAMS.<type> or "type": function
+            self.assertIn(diagram_type, app, f"diagram type {diagram_type} missing from app.js")
+
+
+
 class MessageLimitTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -128,6 +155,7 @@ class MessageLimitTests(unittest.TestCase):
             message = tc.build_message(self.library, lesson)
             with self.subTest(lesson=lesson["id"]):
                 self.assertEqual(message["allowed_mentions"], {"parse": []})
+                self.assertIn(tc.CLASS_APP_URL + "#/lesson/" + str(lesson["id"]), message.get("content") or "")
                 self.assertEqual(len(message["embeds"]), 1)
                 self.assertEqual(message["poll"]["duration"], 24)
                 self.assertFalse(message["poll"]["allow_multiselect"])

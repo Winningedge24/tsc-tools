@@ -36,6 +36,7 @@ POLL_MAX_ANSWERS = 4
 
 DEFAULT_LIBRARY = Path(__file__).resolve().parent / "trading-class" / "lessons.json"
 DEFAULT_COLOR = 0xE6B450
+CLASS_APP_URL = "https://winningedge24.github.io/tsc-tools/trading-class/"
 DEFAULT_START = date(2026, 12, 7)  # Monday; used only after the schedule is approved
 
 CONTRACT_FACTS = {
@@ -173,7 +174,10 @@ def build_message(library: dict[str, Any], lesson: dict[str, Any]) -> dict[str, 
     }
     if footer:
         embed["footer"] = {"text": footer}
+    app_url = CLASS_APP_URL + "#/lesson/" + str(lesson["id"])
+    content = f"Read this week's lesson, and take the quiz, in the class app: {app_url}"
     return {
+        "content": content,
         "allowed_mentions": {"parse": []},
         "embeds": [embed],
         "poll": build_poll(lesson),
