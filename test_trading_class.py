@@ -118,6 +118,25 @@ class LibrarySchemaTests(unittest.TestCase):
                     self.assertTrue(str(answer).strip())
                     self.assertLessEqual(len(str(answer)), tc.POLL_ANSWER_LIMIT)
 
+    def test_lesson_body_text_stays_short(self) -> None:
+        fields = (
+            "hook",
+            "concept",
+            "example",
+            "apply",
+            "mistake",
+            "homework",
+            "one_sentence",
+            "takeaway",
+            "summary",
+        )
+        for lesson in self.lessons:
+            blob = " ".join(str(lesson.get(field) or "") for field in fields)
+            count = len(blob.split())
+            with self.subTest(lesson=lesson["id"]):
+                self.assertGreaterEqual(count, 200, count)
+                self.assertLessEqual(count, 400, count)
+
     def test_quiz_questions_and_answers_stay_jargon_free(self) -> None:
         pattern = re.compile(QUIZ_JARGON, re.I)
         for lesson in self.lessons:

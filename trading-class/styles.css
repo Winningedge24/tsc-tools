@@ -527,3 +527,18 @@ footer.page-foot {
   font-size: 0.86rem;
   margin-top: 4px;
 }
+
+.section ul {
+  margin: 6px 0 0 1.15em;
+  padding: 0;
+}
+.section li {
+  margin: 0.28em 0;
+}
+.section p + ul,
+.section ul + p {
+  margin-top: 8px;
+}
+.section strong {
+  font-weight: 700;
+}

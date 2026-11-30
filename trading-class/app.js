@@ -36,12 +36,31 @@
       .replace(/"/g, "&quot;");
   }
 
+  function formatInline(text) {
+    return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  }
+
   function paragraphs(text) {
     return String(text || "")
       .trim()
       .split(/\n\n+/)
       .map(function (block) {
-        return "<p>" + escapeHtml(block).replace(/\n/g, "<br>") + "</p>";
+        var lines = block.split(/\n/).filter(function (line) { return line.trim(); });
+        var isList = lines.length > 0 && lines.every(function (line) {
+          return /^\s*[-•*]\s+/.test(line);
+        });
+        if (isList) {
+          return (
+            "<ul>" +
+            lines
+              .map(function (line) {
+                return "<li>" + formatInline(line.replace(/^\s*[-•*]\s+/, "")) + "</li>";
+              })
+              .join("") +
+            "</ul>"
+          );
+        }
+        return "<p>" + formatInline(block).replace(/\n/g, "<br>") + "</p>";
       })
       .join("");
   }
