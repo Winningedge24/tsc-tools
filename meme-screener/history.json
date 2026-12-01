@@ -329,6 +329,111 @@
           "stage": "cooling_off"
         }
       }
+    },
+    {
+      "updated_at": "2026-11-30T18:53:40-08:00",
+      "mentions": {
+        "GOOG": {
+          "mentions": 80,
+          "stage": "heating_up"
+        },
+        "GOOGL": {
+          "mentions": 74,
+          "stage": "early_buzz"
+        },
+        "CRWD": {
+          "mentions": 20,
+          "stage": "early_buzz"
+        },
+        "PANW": {
+          "mentions": 16,
+          "stage": "early_buzz"
+        },
+        "WMT": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        },
+        "MSFT": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        },
+        "MS": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "ECC": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "ET": {
+          "mentions": 35,
+          "stage": "early_buzz"
+        },
+        "TSLA": {
+          "mentions": 85,
+          "stage": "heating_up"
+        },
+        "MSCI": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "CRWV": {
+          "mentions": 25,
+          "stage": "early_buzz"
+        },
+        "HOOD": {
+          "mentions": 17,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 490,
+          "stage": "heating_up"
+        },
+        "COST": {
+          "mentions": 8,
+          "stage": "early_buzz"
+        },
+        "AES": {
+          "mentions": 7,
+          "stage": "early_buzz"
+        },
+        "BYD": {
+          "mentions": 7,
+          "stage": "early_buzz"
+        },
+        "AAPL": {
+          "mentions": 53,
+          "stage": "heating_up"
+        },
+        "META": {
+          "mentions": 12,
+          "stage": "heating_up"
+        },
+        "MSTR": {
+          "mentions": 39,
+          "stage": "heating_up"
+        },
+        "MU": {
+          "mentions": 105,
+          "stage": "heating_up"
+        },
+        "SNDK": {
+          "mentions": 52,
+          "stage": "heating_up"
+        },
+        "NBIS": {
+          "mentions": 43,
+          "stage": "heating_up"
+        },
+        "IREN": {
+          "mentions": 8,
+          "stage": "early_buzz"
+        },
+        "AMD": {
+          "mentions": 34,
+          "stage": "heating_up"
+        }
+      }
     }
   ]
 }
