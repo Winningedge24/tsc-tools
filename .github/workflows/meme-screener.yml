@@ -1,11 +1,12 @@
 name: Meme stock screener
 
 on:
-  schedule:
-    # Every hour from 6:30 AM to 12:30 PM PT, Monday–Friday.
-    # Cron is UTC: 14:30–20:30 is 6:30 AM–12:30 PM PST.
-    # During PDT this runs 7:30 AM–1:30 PM PT, still inside regular hours.
-    - cron: "30 14-20 * * 1-5"
+  # Scheduling is handled externally by cron-job.org.
+  # Every hour from 6:30 AM to 12:30 PM PT, Monday–Friday.
+  # Cron is UTC: 14:30–20:30 is 6:30 AM–12:30 PM PST.
+  # During PDT this runs 7:30 AM–1:30 PM PT, still inside regular hours.
+  # schedule:
+  #   - cron: "30 14-20 * * 1-5"
   workflow_dispatch:
 
 permissions:

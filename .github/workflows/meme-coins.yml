@@ -1,11 +1,12 @@
 name: Meme coin screener
 
 on:
-  schedule:
-    # Every 2 hours from 7 AM to 11 PM PT, all days.
-    # Cron is UTC: 01,03,05,07,15,17,19,21,23 is 7 AM–11 PM PST.
-    # During PDT this runs 8 AM–midnight PT.
-    - cron: "0 1,3,5,7,15,17,19,21,23 * * *"
+  # Scheduling is handled externally by cron-job.org.
+  # Every 2 hours from 7 AM to 11 PM PT, all days.
+  # Cron is UTC: 01,03,05,07,15,17,19,21,23 is 7 AM–11 PM PST.
+  # During PDT this runs 8 AM–midnight PT.
+  # schedule:
+  #   - cron: "0 1,3,5,7,15,17,19,21,23 * * *"
   workflow_dispatch:
 
 permissions:
