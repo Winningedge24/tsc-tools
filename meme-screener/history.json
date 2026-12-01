@@ -539,6 +539,111 @@
           "stage": "early_buzz"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-01T06:00:38-08:00",
+      "mentions": {
+        "RBRK": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "PANW": {
+          "mentions": 16,
+          "stage": "heating_up"
+        },
+        "DC": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        },
+        "CBRS": {
+          "mentions": 13,
+          "stage": "early_buzz"
+        },
+        "MS": {
+          "mentions": 11,
+          "stage": "heating_up"
+        },
+        "GOOG": {
+          "mentions": 92,
+          "stage": "heating_up"
+        },
+        "HOOD": {
+          "mentions": 20,
+          "stage": "heating_up"
+        },
+        "GOOGL": {
+          "mentions": 78,
+          "stage": "heating_up"
+        },
+        "CRWD": {
+          "mentions": 23,
+          "stage": "heating_up"
+        },
+        "ET": {
+          "mentions": 37,
+          "stage": "heating_up"
+        },
+        "AAPL": {
+          "mentions": 62,
+          "stage": "heating_up"
+        },
+        "ECC": {
+          "mentions": 10,
+          "stage": "heating_up"
+        },
+        "CRWV": {
+          "mentions": 26,
+          "stage": "heating_up"
+        },
+        "NVDA": {
+          "mentions": 553,
+          "stage": "heating_up"
+        },
+        "WMT": {
+          "mentions": 13,
+          "stage": "heating_up"
+        },
+        "COST": {
+          "mentions": 12,
+          "stage": "heating_up"
+        },
+        "MSFT": {
+          "mentions": 15,
+          "stage": "heating_up"
+        },
+        "NP": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "INTC": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "MU": {
+          "mentions": 89,
+          "stage": "heating_up"
+        },
+        "RDDT": {
+          "mentions": 22,
+          "stage": "early_buzz"
+        },
+        "NBIS": {
+          "mentions": 45,
+          "stage": "heating_up"
+        },
+        "AMZN": {
+          "mentions": 25,
+          "stage": "early_buzz"
+        },
+        "SNDK": {
+          "mentions": 47,
+          "stage": "heating_up"
+        },
+        "MSTR": {
+          "mentions": 31,
+          "stage": "heating_up"
+        }
+      }
     }
   ]
 }
