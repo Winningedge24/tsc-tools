@@ -644,6 +644,111 @@
           "stage": "heating_up"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-01T07:00:41-08:00",
+      "mentions": {
+        "RBRK": {
+          "mentions": 16,
+          "stage": "early_buzz"
+        },
+        "CBRS": {
+          "mentions": 18,
+          "stage": "early_buzz"
+        },
+        "PANW": {
+          "mentions": 17,
+          "stage": "heating_up"
+        },
+        "DC": {
+          "mentions": 16,
+          "stage": "early_buzz"
+        },
+        "GOOG": {
+          "mentions": 89,
+          "stage": "heating_up"
+        },
+        "GOOGL": {
+          "mentions": 76,
+          "stage": "heating_up"
+        },
+        "HOOD": {
+          "mentions": 20,
+          "stage": "heating_up"
+        },
+        "CRWD": {
+          "mentions": 23,
+          "stage": "heating_up"
+        },
+        "AAPL": {
+          "mentions": 61,
+          "stage": "heating_up"
+        },
+        "ECC": {
+          "mentions": 10,
+          "stage": "heating_up"
+        },
+        "NVDA": {
+          "mentions": 557,
+          "stage": "heating_up"
+        },
+        "RKLB": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "INTC": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "NP": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "ET": {
+          "mentions": 37,
+          "stage": "heating_up"
+        },
+        "AMZN": {
+          "mentions": 33,
+          "stage": "early_buzz"
+        },
+        "RDDT": {
+          "mentions": 23,
+          "stage": "early_buzz"
+        },
+        "MSFT": {
+          "mentions": 19,
+          "stage": "heating_up"
+        },
+        "CRWV": {
+          "mentions": 21,
+          "stage": "heating_up"
+        },
+        "MU": {
+          "mentions": 87,
+          "stage": "heating_up"
+        },
+        "SNDK": {
+          "mentions": 52,
+          "stage": "heating_up"
+        },
+        "WMT": {
+          "mentions": 11,
+          "stage": "heating_up"
+        },
+        "COST": {
+          "mentions": 11,
+          "stage": "heating_up"
+        },
+        "MRVL": {
+          "mentions": 13,
+          "stage": "early_buzz"
+        },
+        "NBIS": {
+          "mentions": 37,
+          "stage": "heating_up"
+        }
+      }
     }
   ]
 }
