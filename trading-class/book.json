@@ -682,6 +682,70 @@
           "icon": "coin"
         }
       ]
+    },
+    {
+      "id": "stocks-index-futures",
+      "number": 10,
+      "title": "Stocks, Index Funds & Futures",
+      "summary": "One company, a basket of companies, or the basket's price.",
+      "pages": [
+        {
+          "term": "Stock",
+          "scene": "stock",
+          "text": "When you buy a stock like AAPL, you own shares of one company. You pay the full price up front, and a $1 move equals $1 per share."
+        },
+        {
+          "term": "Index Fund (ETF)",
+          "scene": "index-fund",
+          "text": "An index fund like QQQ lets you own a basket of 100 Nasdaq companies in one share. You still pay full price up front, and a $1 move equals $1 per share."
+        },
+        {
+          "term": "Futures Contract",
+          "scene": "futures",
+          "text": "A futures contract like MNQ trades the price movement of that same 100-company basket without owning shares. You put down a small deposit (margin), and every point pays $2 on MNQ."
+        },
+        {
+          "term": "Side-by-Side Comparison",
+          "scene": "compare",
+          "text": "Index funds let you own the basket with full cash. Futures let you trade the basket's price with a small deposit and a set payout per point."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "compare",
+          "question": "Which one lets you trade the Nasdaq-100's price movement with a small deposit without owning the shares?",
+          "answers": [
+            "Stock (AAPL)",
+            "Index Fund (QQQ)",
+            "Futures Contract (MNQ)"
+          ],
+          "correct_index": 2,
+          "explanation": "MNQ is a futures contract. You trade the price with a small deposit and do not own the shares."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Stock",
+          "definition": "Shares of one company, paid in full up front.",
+          "example": "AAPL is one company. A $1 move is $1 per share.",
+          "category": "Shares",
+          "icon": "block"
+        },
+        {
+          "term": "Index fund",
+          "definition": "One share that owns a basket of many companies.",
+          "example": "QQQ owns the top 100 Nasdaq companies.",
+          "category": "Shares",
+          "icon": "grid"
+        },
+        {
+          "term": "ETF",
+          "definition": "An index fund that trades like a stock.",
+          "example": "QQQ is an ETF. You pay the full price up front.",
+          "category": "Shares",
+          "icon": "ticket"
+        }
+      ]
     }
   ]
 }

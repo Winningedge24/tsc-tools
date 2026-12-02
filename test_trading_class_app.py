@@ -45,7 +45,7 @@ class PictureBookAppTests(unittest.TestCase):
         self.assertNotIn('type="range"', js)
         self.assertNotIn("slider", js.lower())
         book = json.loads((APP / "book.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(book["chapters"]), 9)
+        self.assertEqual(len(book["chapters"]), 10)
         for chapter in book["chapters"]:
             self.assertEqual(len(chapter["quiz"]), 1)
             for item in chapter["pages"]:

@@ -75,6 +75,17 @@
     return '<svg class="scene" viewBox="0 0 640 300" role="img" aria-label="' + escapeHtml(label) + '">' + inner + "</svg>";
   }
 
+  function basketCells(originX, originY, cols, rows, size, gap) {
+    var colors = ["#5b9fd4", "#e6b450", "#1c7c66", "#b8862c"];
+    var cells = "";
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        cells += '<rect x="' + (originX + c * (size + gap)) + '" y="' + (originY + r * (size + gap)) + '" width="' + size + '" height="' + size + '" rx="' + Math.max(4, Math.round(size / 5)) + '" fill="' + colors[(r + c) % colors.length] + '"/>';
+      }
+    }
+    return cells;
+  }
+
   var SCENES = {
     "market": function () {
       return frame(
@@ -460,6 +471,71 @@
         "A temporary one hundred dollar margin deposit that opens one MNQ trade and comes back when you close."
       );
     },
+    "stock": function () {
+      return frame(
+        '<rect x="28" y="28" width="250" height="244" rx="18" fill="#1c7c66"/>' +
+        text(153, 132, "AAPL", "#fff", 42) +
+        text(153, 176, "— 1 Company", "#e6b450", 20) +
+        '<rect x="300" y="28" width="312" height="72" rx="14" fill="#efe6cf"/>' +
+        text(456, 72, "Own shares", "#1b2230", 22) +
+        '<rect x="300" y="114" width="312" height="72" rx="14" fill="#fff7e8" stroke="#e6b450" stroke-width="3"/>' +
+        text(456, 158, "Pay full price", "#1b2230", 22) +
+        '<rect x="300" y="200" width="312" height="72" rx="14" fill="#d7efe8"/>' +
+        text(456, 244, "$1 move = $1/share", "#1c7c66", 18),
+        "One company block for AAPL, labeled own shares, pay full price, and one dollar per share."
+      );
+    },
+    "index-fund": function () {
+      return frame(
+        '<rect x="28" y="28" width="250" height="244" rx="18" fill="#efe6cf" stroke="#1b2230" stroke-width="3"/>' +
+        text(153, 64, "QQQ", "#1b2230", 26) +
+        text(153, 90, "— Top 100 Nasdaq", "#6d6458", 15) +
+        basketCells(61, 108, 4, 3, 40, 8) +
+        '<rect x="300" y="28" width="312" height="72" rx="14" fill="#d7efe8"/>' +
+        text(456, 72, "Own the basket", "#1c7c66", 20) +
+        '<rect x="300" y="114" width="312" height="72" rx="14" fill="#fff7e8" stroke="#e6b450" stroke-width="3"/>' +
+        text(456, 158, "Pay full price", "#1b2230", 22) +
+        '<rect x="300" y="200" width="312" height="72" rx="14" fill="#d7efe8"/>' +
+        text(456, 244, "$1 move = $1/share", "#1c7c66", 18),
+        "A grid of companies for QQQ, the top 100 Nasdaq, labeled own the basket, pay full price, and one dollar per share."
+      );
+    },
+    "futures": function () {
+      return frame(
+        text(320, 26, "Trade the price — don't own shares", "#1b2230", 18) +
+        '<rect x="20" y="46" width="220" height="230" rx="16" fill="#efe6cf" stroke="#1b2230" stroke-width="3"/>' +
+        text(130, 74, "QQQ", "#1b2230", 16) +
+        text(130, 94, "Top 100 Nasdaq", "#6d6458", 12) +
+        basketCells(44, 108, 4, 3, 36, 8) +
+        '<path d="M252 160 H338" stroke="#1b2230" stroke-width="6"/>' +
+        '<path d="M322 144 L354 160 L322 176" fill="#1b2230"/>' +
+        '<rect x="368" y="46" width="252" height="230" rx="16" fill="#d7efe8" stroke="#1c7c66" stroke-width="4"/>' +
+        text(494, 110, "MNQ Contract", "#1c7c66", 22) +
+        text(494, 162, "Small margin deposit", "#1b2230", 16) +
+        text(494, 208, "$2 per point", "#1c7c66", 24),
+        "The same Nasdaq-100 basket connected by an arrow to an MNQ contract. Trade the price, do not own shares. Small margin deposit, two dollars per point."
+      );
+    },
+    "compare": function () {
+      function column(x, cap, ink, title, sub, lines) {
+        var body =
+          '<rect x="' + x + '" y="18" width="196" height="264" rx="16" fill="#fffdf8" stroke="#eadfca" stroke-width="3"/>' +
+          '<rect x="' + (x + 3) + '" y="21" width="190" height="56" rx="13" fill="' + cap + '"/>' +
+          '<rect x="' + (x + 3) + '" y="52" width="190" height="25" fill="' + cap + '"/>' +
+          text(x + 98, 46, title, ink, 16) +
+          text(x + 98, 68, sub, ink, 14);
+        for (var i = 0; i < lines.length; i++) {
+          body += text(x + 98, 116 + i * 38, lines[i], "#1b2230", 16);
+        }
+        return body;
+      }
+      return frame(
+        column(16, "#1c7c66", "#fff", "Stock", "AAPL", ["1 company", "Own it", "Full cash", "$1/share"]) +
+        column(222, "#5b9fd4", "#fff", "Index Fund", "QQQ", ["100 companies", "Own it", "Full cash", "$1/share"]) +
+        column(428, "#e6b450", "#1b2230", "Futures", "MNQ", ["100 companies", "Trade price", "Small deposit", "$2/point"]),
+        "Three columns comparing stock AAPL, index fund QQQ, and futures MNQ."
+      );
+    },
   };
 
   function icon(name) {
@@ -484,6 +560,8 @@
       wave: '<path d="M6 40 Q16 24 26 40 T46 40 T62 40" fill="none" stroke="#5b9fd4" stroke-width="4"/>',
       crowd: '<circle cx="18" cy="32" r="8" fill="#1c7c66"/><circle cx="34" cy="28" r="8" fill="#e6b450"/><circle cx="48" cy="34" r="8" fill="#b94a3c"/>',
       line: '<path d="M8 48 H56" stroke="#c4453c" stroke-width="4"/>',
+      block: '<rect x="16" y="16" width="32" height="32" rx="6" fill="#1c7c66"/>',
+      grid: '<rect x="12" y="14" width="16" height="16" rx="3" fill="#5b9fd4"/><rect x="34" y="14" width="16" height="16" rx="3" fill="#e6b450"/><rect x="12" y="36" width="16" height="16" rx="3" fill="#1c7c66"/><rect x="34" y="36" width="16" height="16" rx="3" fill="#b8862c"/>',
     };
     return '<svg class="mini" viewBox="0 0 64 64" aria-hidden="true">' + (art[name] || art.star) + "</svg>";
   }
