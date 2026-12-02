@@ -1589,6 +1589,111 @@
           "stage": "early_buzz"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-02T07:00:41-08:00",
+      "mentions": {
+        "MRVL": {
+          "mentions": 171,
+          "stage": "heating_up"
+        },
+        "GOAT": {
+          "mentions": 103,
+          "stage": "early_buzz"
+        },
+        "CRDO": {
+          "mentions": 52,
+          "stage": "heating_up"
+        },
+        "WB": {
+          "mentions": 46,
+          "stage": "early_buzz"
+        },
+        "OG": {
+          "mentions": 41,
+          "stage": "early_buzz"
+        },
+        "ALAB": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "MCD": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "KO": {
+          "mentions": 22,
+          "stage": "early_buzz"
+        },
+        "MSFT": {
+          "mentions": 49,
+          "stage": "heating_up"
+        },
+        "SLS": {
+          "mentions": 11,
+          "stage": "heating_up"
+        },
+        "LAES": {
+          "mentions": 13,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 394,
+          "stage": "cooling_off"
+        },
+        "AMD": {
+          "mentions": 60,
+          "stage": "heating_up"
+        },
+        "MU": {
+          "mentions": 115,
+          "stage": "peak_frenzy"
+        },
+        "ORCL": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "DJT": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "ET": {
+          "mentions": 45,
+          "stage": "peak_frenzy"
+        },
+        "SNDK": {
+          "mentions": 48,
+          "stage": "peak_frenzy"
+        },
+        "GOOGL": {
+          "mentions": 54,
+          "stage": "cooling_off"
+        },
+        "CBRS": {
+          "mentions": 22,
+          "stage": "heating_up"
+        },
+        "TSLA": {
+          "mentions": 46,
+          "stage": "peak_frenzy"
+        },
+        "PR": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        },
+        "NBIS": {
+          "mentions": 39,
+          "stage": "peak_frenzy"
+        },
+        "AMZN": {
+          "mentions": 30,
+          "stage": "peak_frenzy"
+        },
+        "INTC": {
+          "mentions": 16,
+          "stage": "heating_up"
+        }
+      }
     }
   ]
 }
