@@ -243,24 +243,24 @@
       "summary": "A tick, a point, and what a futures contract is.",
       "pages": [
         {
-          "term": "Tick",
-          "scene": "tick",
-          "text": "A tick is the smallest step price can move up or down. On MNQ, one tick (0.25) is $0.50."
-        },
-        {
           "term": "Point",
           "scene": "point",
-          "text": "A point is a bigger hop. Four ticks. On MNQ it is $2."
+          "text": "A point is 1 whole number on the chart — like 20,000 to 20,001. On MNQ, 1 point is $2.00."
+        },
+        {
+          "term": "Tick",
+          "scene": "tick",
+          "text": "1 point is split into 4 equal steps called ticks. Since 1 MNQ point is $2.00, each tick is a quarter of that: $0.50."
         },
         {
           "term": "Futures Contract",
           "scene": "contract",
-          "text": "A futures contract is a deal on a market price, like Nasdaq. You do not own the stocks."
+          "text": "A futures contract lets you trade the price movement of a larger amount of an asset without owning it. You only make or lose the difference between where you enter and exit."
         },
         {
           "term": "Contract Size",
           "scene": "contract-size",
-          "text": "One contract is one unit. More contracts multiply the gain and the loss per point."
+          "text": "1 MNQ contract trades the Nasdaq-100 index at ±$2 per point. Adding contracts multiplies both your wins and your losses (2 MNQ = ±$4 per point)."
         },
         {
           "term": "MNQ",
@@ -291,8 +291,8 @@
         },
         {
           "term": "Point",
-          "definition": "A bigger hop. On MNQ it is $2.",
-          "example": "One point is four ticks.",
+          "definition": "One whole number on the chart. On MNQ, 1 point is $2.00.",
+          "example": "From 20,000 to 20,001 is 1 point.",
           "category": "Steps",
           "icon": "hop"
         },
@@ -629,7 +629,7 @@
         {
           "term": "Margin",
           "scene": "margin",
-          "text": "Margin is the small deposit your broker holds so you can control a much bigger contract."
+          "text": "Because you don't buy the $40,000 asset — you only settle the profit or loss — your broker just holds a small deposit (margin) to cover price swings while the trade is open."
         }
       ],
       "quiz": [

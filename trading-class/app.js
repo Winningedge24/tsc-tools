@@ -156,12 +156,16 @@
     },
     "wick": function () {
       return frame(
-        '<line x1="230" y1="30" x2="230" y2="90" stroke="#b8862c" stroke-width="10"/>' +
-        '<rect x="190" y="90" width="80" height="90" rx="10" fill="#efe6cf" stroke="#1b2230" stroke-width="3"/>' +
-        '<line x1="230" y1="180" x2="230" y2="250" stroke="#b8862c" stroke-width="10"/>' +
-        text(430, 70, "Wick", "#b8862c", 28) +
-        text(430, 200, "Wick", "#b8862c", 28),
-        "Thin wicks above and below a candle body."
+        '<line x1="180" y1="28" x2="180" y2="88" stroke="#b8862c" stroke-width="10"/>' +
+        '<rect x="140" y="88" width="80" height="90" rx="10" fill="#efe6cf" stroke="#1b2230" stroke-width="3"/>' +
+        '<line x1="180" y1="178" x2="180" y2="248" stroke="#b8862c" stroke-width="10"/>' +
+        '<line x1="340" y1="58" x2="196" y2="58" stroke="#b8862c" stroke-width="3"/>' +
+        '<path d="M214 48 L188 58 L214 68" fill="#b8862c"/>' +
+        text(430, 66, "Wick", "#b8862c", 28) +
+        '<line x1="340" y1="213" x2="196" y2="213" stroke="#b8862c" stroke-width="3"/>' +
+        '<path d="M214 203 L188 213 L214 223" fill="#b8862c"/>' +
+        text(430, 221, "Wick", "#b8862c", 28),
+        "Arrows point from each Wick label to the upper wick and the lower wick."
       );
     },
     "bull-bear": function () {
@@ -204,27 +208,31 @@
         "Someone watching with no trade on."
       );
     },
-    "tick": function () {
-      return frame(
-        text(230, 64, "20,000.25", "#1b2230", 32) +
-        '<line x1="230" y1="84" x2="230" y2="188" stroke="#1c7c66" stroke-width="8"/>' +
-        '<path d="M230 72 L254 108 H206 Z" fill="#1c7c66"/>' +
-        text(450, 130, "1 tick = $0.50", "#1c7c66", 22) +
-        text(450, 164, "+0.25", "#1b2230", 22) +
-        text(230, 230, "20,000.00", "#1b2230", 32),
-        "Price stepping up one tick, 0.25 points, worth fifty cents on MNQ."
-      );
-    },
     "point": function () {
       return frame(
-        '<rect x="40" y="70" width="90" height="70" rx="10" fill="#efe6cf"/>' + text(85, 112, ".50", "#1b2230", 18) +
-        '<rect x="150" y="70" width="90" height="70" rx="10" fill="#efe6cf"/>' + text(195, 112, ".50", "#1b2230", 18) +
-        '<rect x="260" y="70" width="90" height="70" rx="10" fill="#efe6cf"/>' + text(305, 112, ".50", "#1b2230", 18) +
-        '<rect x="370" y="70" width="90" height="70" rx="10" fill="#efe6cf"/>' + text(415, 112, ".50", "#1b2230", 18) +
-        '<rect x="180" y="180" width="280" height="80" rx="16" fill="#1c7c66"/>' +
-        text(320, 230, "1 point = $2", "#fff", 28),
-        "Four tiny hops make one point worth two dollars."
+        text(220, 64, "20,001", "#1b2230", 40) +
+        '<line x1="220" y1="84" x2="220" y2="188" stroke="#1c7c66" stroke-width="8"/>' +
+        '<path d="M220 72 L244 108 H196 Z" fill="#1c7c66"/>' +
+        text(450, 140, "1 point = $2.00", "#1c7c66", 22) +
+        text(450, 172, "on MNQ", "#1b2230", 18) +
+        text(220, 230, "20,000", "#1b2230", 40),
+        "Price moving one whole point from 20,000 to 20,001."
       );
+    },
+    "tick": function () {
+      var marks = [".00", ".25", ".50", ".75", "1.00"];
+      var parts = [];
+      for (var i = 0; i < marks.length; i++) {
+        var x = 18 + i * 124;
+        parts.push('<rect x="' + x + '" y="78" width="100" height="64" rx="10" fill="#efe6cf" stroke="#1b2230" stroke-width="2"/>');
+        parts.push(text(x + 50, 118, marks[i], "#1b2230", 18));
+        if (i < marks.length - 1) {
+          parts.push('<path d="M' + (x + 104) + ' 110 L' + (x + 118) + ' 110" stroke="#1c7c66" stroke-width="3"/>');
+          parts.push('<path d="M' + (x + 112) + ' 102 L' + (x + 122) + ' 110 L' + (x + 112) + ' 118" fill="#1c7c66"/>');
+        }
+      }
+      parts.push(text(320, 200, "Each arrow: 1 tick = $0.50", "#1c7c66", 20));
+      return frame(parts.join(""), "One point split into four quarter steps. Each step is one tick worth fifty cents.");
     },
     "contract": function () {
       return frame(
