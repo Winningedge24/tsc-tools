@@ -3284,6 +3284,161 @@
           "stage": "heating_up"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-02T07:00:34-08:00",
+      "coins": {
+        "cg:super-inu": {
+          "price": 0.01934526,
+          "volume": 84804716.0,
+          "symbol": "SI",
+          "stage": "peak_frenzy"
+        },
+        "cg:memecoin-2": {
+          "price": 0.00071563,
+          "volume": 126557805.0,
+          "symbol": "MEME",
+          "stage": "peak_frenzy"
+        },
+        "dex:solana:7u5N2a6aRjL3EpmvFp5LL7dNBHqeC6EAhZ6MMsUspump": {
+          "price": 0.002125,
+          "volume": 1809291.8,
+          "symbol": "CATBOY",
+          "stage": "peak_frenzy"
+        },
+        "cg:official-trump": {
+          "price": 0.799009,
+          "volume": 428420217.0,
+          "symbol": "TRUMP",
+          "stage": "heating_up"
+        },
+        "cg:asenseai": {
+          "price": 0.01737165,
+          "volume": 21451006.0,
+          "symbol": "ASENSE",
+          "stage": "heating_up"
+        },
+        "dex:solana:GVzhPxhxLNBvV7jQJBBa5RvzGexxm6PxcE2NGohLpump": {
+          "price": 0.0002273,
+          "volume": 62103.06,
+          "symbol": "FUNNY",
+          "stage": "peak_frenzy"
+        },
+        "cg:claudia-2": {
+          "price": 0.01408344,
+          "volume": 14901928.0,
+          "symbol": "CLAUDIA",
+          "stage": "peak_frenzy"
+        },
+        "cg:dogecoin": {
+          "price": 0.059192,
+          "volume": 340555884.0,
+          "symbol": "DOGE",
+          "stage": "cooling_off"
+        },
+        "cg:pepe": {
+          "price": 3.49e-06,
+          "volume": 279698588.0,
+          "symbol": "PEPE",
+          "stage": "cooling_off"
+        },
+        "cg:pudgy-penguins": {
+          "price": 0.00450709,
+          "volume": 37417435.0,
+          "symbol": "PENGU",
+          "stage": "cooling_off"
+        },
+        "cg:peanut-the-squirrel": {
+          "price": 0.02932229,
+          "volume": 26210956.0,
+          "symbol": "PNUT",
+          "stage": "heating_up"
+        },
+        "cg:anime": {
+          "price": 0.00235357,
+          "volume": 29786246.0,
+          "symbol": "ANIME",
+          "stage": "heating_up"
+        },
+        "cg:shiba-inu": {
+          "price": 3.69e-06,
+          "volume": 49005870.0,
+          "symbol": "SHIB",
+          "stage": "cooling_off"
+        },
+        "cg:dogwifcoin": {
+          "price": 0.14023,
+          "volume": 28967084.0,
+          "symbol": "WIF",
+          "stage": "cooling_off"
+        },
+        "cg:cash-cat": {
+          "price": 0.055926,
+          "volume": 24817565.0,
+          "symbol": "CASHCAT",
+          "stage": "cooling_off"
+        },
+        "cg:bonk": {
+          "price": 2.19e-06,
+          "volume": 26486560.0,
+          "symbol": "BONK",
+          "stage": "cooling_off"
+        },
+        "cg:book-of-meme": {
+          "price": 0.00052247,
+          "volume": 12166515.0,
+          "symbol": "BOME",
+          "stage": "cooling_off"
+        },
+        "dex:robinhood:0xbD45e923DD225BCb1865557d92f08D0a51637F56": {
+          "price": 0.0001798,
+          "volume": 115537.09,
+          "symbol": "SANTA",
+          "stage": "early_buzz"
+        },
+        "cg:ordinals": {
+          "price": 2.72,
+          "volume": 10756045.0,
+          "symbol": "ORDI",
+          "stage": "cooling_off"
+        },
+        "cg:mubarak": {
+          "price": 0.0241034,
+          "volume": 8918091.0,
+          "symbol": "MUBARAK",
+          "stage": "cooling_off"
+        },
+        "cg:ape-and-pepe": {
+          "price": 1.5e-06,
+          "volume": 13474367.0,
+          "symbol": "APEPE",
+          "stage": "cooling_off"
+        },
+        "cg:useless-3": {
+          "price": 0.093388,
+          "volume": 12098522.0,
+          "symbol": "USELESS",
+          "stage": "cooling_off"
+        },
+        "dex:solana:FVzqGqRmr4UH1Fif6dewmwbJ1p4YUZCu8dcw4Efopump": {
+          "price": 0.0003812,
+          "volume": 245292.85,
+          "symbol": "HOGE",
+          "stage": "early_buzz"
+        },
+        "cg:mowcat": {
+          "price": 0.268834,
+          "volume": 10176524.0,
+          "symbol": "MOW",
+          "stage": "cooling_off"
+        },
+        "dex:solana:4jfRNGVvZCCe98hWLPtizGxMAGrCDCVgLzdBHgM2pump": {
+          "price": 0.0006785,
+          "volume": 149207.1,
+          "symbol": "XMAS",
+          "stage": "early_buzz"
+        }
+      }
     }
   ]
 }
