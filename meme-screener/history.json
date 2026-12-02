@@ -2114,6 +2114,111 @@
           "stage": "cooling_off"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-02T12:00:44-08:00",
+      "mentions": {
+        "GOAT": {
+          "mentions": 112,
+          "stage": "early_buzz"
+        },
+        "CRDO": {
+          "mentions": 48,
+          "stage": "heating_up"
+        },
+        "WB": {
+          "mentions": 56,
+          "stage": "early_buzz"
+        },
+        "OG": {
+          "mentions": 42,
+          "stage": "early_buzz"
+        },
+        "ALAB": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "MCD": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "BYND": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "MRVL": {
+          "mentions": 161,
+          "stage": "heating_up"
+        },
+        "BB": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "SNOW": {
+          "mentions": 19,
+          "stage": "early_buzz"
+        },
+        "PR": {
+          "mentions": 29,
+          "stage": "early_buzz"
+        },
+        "ORCL": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "KO": {
+          "mentions": 20,
+          "stage": "early_buzz"
+        },
+        "LAES": {
+          "mentions": 17,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 397,
+          "stage": "cooling_off"
+        },
+        "MU": {
+          "mentions": 121,
+          "stage": "peak_frenzy"
+        },
+        "DJT": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "GOOGL": {
+          "mentions": 52,
+          "stage": "peak_frenzy"
+        },
+        "SNDK": {
+          "mentions": 39,
+          "stage": "cooling_off"
+        },
+        "AMZN": {
+          "mentions": 33,
+          "stage": "peak_frenzy"
+        },
+        "ET": {
+          "mentions": 34,
+          "stage": "cooling_off"
+        },
+        "TSLA": {
+          "mentions": 33,
+          "stage": "cooling_off"
+        },
+        "GOOG": {
+          "mentions": 34,
+          "stage": "cooling_off"
+        },
+        "AMD": {
+          "mentions": 34,
+          "stage": "cooling_off"
+        },
+        "MSTR": {
+          "mentions": 21,
+          "stage": "peak_frenzy"
+        }
+      }
     }
   ]
 }
