@@ -41,12 +41,15 @@ class PictureBookAppTests(unittest.TestCase):
         self.assertIn("tsc-trading-academy-v1", js)
         self.assertIn("localStorage", js)
         self.assertIn("page-next", js)
-        self.assertIn("is-flipped", js)
+        self.assertIn("dict-card", js)
+        self.assertNotIn('type="range"', js)
+        self.assertNotIn("slider", js.lower())
         book = json.loads((APP / "book.json").read_text(encoding="utf-8"))
         self.assertEqual(len(book["chapters"]), 9)
         for chapter in book["chapters"]:
-            self.assertIn(f'"{chapter["play"]}"', js)
-            self.assertIn('data-play="' + chapter["play"] + '"', js)
+            self.assertEqual(len(chapter["quiz"]), 1)
+            for item in chapter["pages"]:
+                self.assertIn('"' + item["scene"] + '"', js)
         self.assertNotIn("coming_soon", js)
         self.assertNotIn("Coming soon", js)
 
