@@ -46,17 +46,6 @@ CONTRACT_FACTS = {
     "ES": {"point": 50.0, "tick_size": 0.25, "tick_value": 12.50},
 }
 
-PLAYS = (
-    "card-stand",
-    "candle",
-    "seesaw",
-    "stones",
-    "stall",
-    "castle",
-    "stars",
-    "sky",
-    "piggy",
-)
 
 
 def load_book(path: str | Path) -> dict[str, Any]:
@@ -91,23 +80,25 @@ def validate_book(book: dict[str, Any]) -> list[str]:
         elif chapter_id in seen:
             errors.append(f"{label}: duplicate id")
         seen.add(chapter_id)
-        if chapter.get("play") not in PLAYS:
-            errors.append(f"{label}: unknown play widget")
         for field in ("title", "summary"):
             if not str(chapter.get(field) or "").strip():
                 errors.append(f"{label}: {field} is required")
         pages = chapter.get("pages")
-        if not isinstance(pages, list) or not 3 <= len(pages) <= 5:
-            errors.append(f"{label}: needs 3 to 5 pages")
+        if not isinstance(pages, list) or not 2 <= len(pages) <= 5:
+            errors.append(f"{label}: needs 2 to 5 picture pages")
             pages = []
         for index, item in enumerate(pages, start=1):
-            text = str((item or {}).get("text") or "") if isinstance(item, dict) else ""
-            count = word_count(text)
-            if not 10 <= count <= 28:
-                errors.append(f"{label} page {index}: {count} words (need 10–28)")
+            if not isinstance(item, dict):
+                errors.append(f"{label} page {index}: not an object")
+                continue
+            if not str(item.get("term") or "").strip() or not str(item.get("scene") or "").strip():
+                errors.append(f"{label} page {index}: needs a term and a scene")
+            count = word_count(str(item.get("text") or ""))
+            if not 5 <= count <= 22:
+                errors.append(f"{label} page {index}: {count} words (need 5–22)")
         quiz = chapter.get("quiz")
-        if not isinstance(quiz, list) or not 2 <= len(quiz) <= 3:
-            errors.append(f"{label}: quiz needs 2 or 3 questions")
+        if not isinstance(quiz, list) or not 1 <= len(quiz) <= 2:
+            errors.append(f"{label}: practice needs 1 or 2 questions")
             quiz = []
         for q_index, question in enumerate(quiz, start=1):
             if not isinstance(question, dict):
@@ -204,9 +195,10 @@ def compose_description(book: dict[str, Any], chapter: dict[str, Any], prev: dic
     parts.append(f"**Chapter {chapter['number']}: {chapter['title']}**")
     parts.append("")
     for item in chapter["pages"]:
-        parts.append(str(item["text"]).strip())
+        parts.append(f"**{str(item.get('term') or '').strip()}**")
+        parts.append(str(item.get("text") or "").strip())
         parts.append("")
-    parts.append("The poll is question 1. Turn the rest of the pages in the picture book.")
+    parts.append("The poll is the short practice at the end of this chapter.")
     return "\n".join(parts).strip()
 
 

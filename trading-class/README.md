@@ -4,7 +4,7 @@ A picture book of beginner trading jargon for someone who has never traded.
 
 Live book: https://winningedge24.github.io/tsc-tools/trading-class/
 
-Open the cover and tap a chapter. Each chapter is a few big pages with one picture, one or two short sentences, and something you can slide or tap. The last page is a tiny quiz. The Picture Dictionary is a stack of cards you tap to flip.
+Open the cover and tap a chapter. Each page is one trading word: a big picture and one or two short sentences. A short practice shows up at the end of the chapter. The Picture Dictionary is one card per word.
 
 The app is static: `index.html`, `styles.css`, `app.js`, and [`book.json`](book.json). There is no account. Progress stays in `localStorage` on your device. Nothing calls an AI model or a live data API.
 

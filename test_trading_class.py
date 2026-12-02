@@ -51,30 +51,33 @@ class BookTests(unittest.TestCase):
         self.assertFalse((ROOT / "trading-class" / "academy.json").exists())
         self.assertFalse((ROOT / "trading-class" / "courses").exists())
 
-    def test_each_chapter_is_a_short_picture_with_a_play_widget(self) -> None:
+    def test_each_chapter_is_pictures_plus_one_practice(self) -> None:
         app = APP_JS.read_text(encoding="utf-8")
+        self.assertNotIn('type="range"', app)
+        self.assertNotIn("slider", app.lower())
         titles = [chapter["title"] for chapter in self.book["chapters"]]
         self.assertEqual(
             titles,
             [
-                "The Card Stand",
-                "The Candle",
-                "Bull and Bear",
-                "Tiny Steps",
-                "The Market Stall",
+                "Buy and Sell",
+                "Candles",
+                "Up and Down",
+                "Steps and Tickets",
+                "Buyers and Sellers",
                 "Shield and Treasure",
-                "Ten Stars",
-                "The Sky Clock",
+                "Wins and Losses",
+                "Busy and Quiet",
                 "The Piggy Bank",
             ],
         )
         for chapter in self.book["chapters"]:
             with self.subTest(chapter=chapter["id"]):
-                self.assertIn(f'"{chapter["play"]}"', app)
-                self.assertGreaterEqual(len(chapter["pages"]), 3)
+                self.assertGreaterEqual(len(chapter["pages"]), 2)
                 self.assertLessEqual(len(chapter["pages"]), 5)
-                self.assertGreaterEqual(len(chapter["quiz"]), 2)
-                self.assertLessEqual(len(chapter["quiz"]), 3)
+                self.assertEqual(len(chapter["quiz"]), 1)
+                for item in chapter["pages"]:
+                    self.assertIn(f'"{item["scene"]}"', app)
+                    self.assertNotIn("Slide", item["text"])
 
     def test_mnq_tick_and_point_dollars_stay_correct(self) -> None:
         self.assertEqual(tc.CONTRACT_FACTS["MNQ"]["point"], 2.0)
@@ -157,7 +160,7 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(tc.week_index(date(2026, 12, 7), start, 9), 0)
         self.assertEqual(tc.week_index(date(2026, 12, 14), start, 9), 1)
         chapter, reason = tc.resolve_chapter(book, lesson_number=1, start=start, today=date(2026, 1, 1))
-        self.assertEqual(chapter["id"], "card-stand")
+        self.assertEqual(chapter["id"], "buy-sell")
         self.assertIn("manual", reason)
         missed, before = tc.resolve_chapter(book, lesson_number=None, start=start, today=date(2026, 12, 1))
         self.assertIsNone(missed)
@@ -199,7 +202,7 @@ class CliTests(unittest.TestCase):
             code = tc.main(["--book", str(BOOK_PATH), "--lesson", "1", "--render", str(preview), "--json-out", str(payload)])
             self.assertEqual(code, 0)
             data = json.loads(payload.read_text(encoding="utf-8"))
-            self.assertIn("#/read/card-stand/0", data["content"])
+            self.assertIn("#/read/buy-sell/0", data["content"])
 
     def test_webhook_errors_hide_the_url(self) -> None:
         with self.assertRaises(RuntimeError) as ctx:
