@@ -1484,6 +1484,111 @@
           "stage": "cooling_off"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-02T06:00:45-08:00",
+      "mentions": {
+        "MRVL": {
+          "mentions": 160,
+          "stage": "heating_up"
+        },
+        "CRDO": {
+          "mentions": 48,
+          "stage": "heating_up"
+        },
+        "GOAT": {
+          "mentions": 101,
+          "stage": "early_buzz"
+        },
+        "WB": {
+          "mentions": 43,
+          "stage": "early_buzz"
+        },
+        "OG": {
+          "mentions": 41,
+          "stage": "early_buzz"
+        },
+        "MCD": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "ALAB": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "KO": {
+          "mentions": 21,
+          "stage": "early_buzz"
+        },
+        "SLS": {
+          "mentions": 14,
+          "stage": "heating_up"
+        },
+        "MSFT": {
+          "mentions": 50,
+          "stage": "heating_up"
+        },
+        "USO": {
+          "mentions": 12,
+          "stage": "heating_up"
+        },
+        "LAES": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "CBRS": {
+          "mentions": 29,
+          "stage": "heating_up"
+        },
+        "NVDA": {
+          "mentions": 372,
+          "stage": "cooling_off"
+        },
+        "AMD": {
+          "mentions": 61,
+          "stage": "heating_up"
+        },
+        "MU": {
+          "mentions": 104,
+          "stage": "peak_frenzy"
+        },
+        "SNDK": {
+          "mentions": 57,
+          "stage": "peak_frenzy"
+        },
+        "ET": {
+          "mentions": 53,
+          "stage": "heating_up"
+        },
+        "AMZN": {
+          "mentions": 35,
+          "stage": "heating_up"
+        },
+        "AVGO": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "GOOGL": {
+          "mentions": 52,
+          "stage": "cooling_off"
+        },
+        "NBIS": {
+          "mentions": 46,
+          "stage": "peak_frenzy"
+        },
+        "TSLA": {
+          "mentions": 46,
+          "stage": "peak_frenzy"
+        },
+        "INTC": {
+          "mentions": 17,
+          "stage": "heating_up"
+        },
+        "PR": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        }
+      }
     }
   ]
 }
