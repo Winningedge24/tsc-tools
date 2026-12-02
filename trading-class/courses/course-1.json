@@ -1,0 +1,1372 @@
+{
+  "id": "course-1",
+  "number": 1,
+  "title": "Beginner Trading Terms & Jargon",
+  "status": "live",
+  "start_date": "2026-12-07",
+  "summary": "The words traders say every day, explained as if you have never placed a trade.",
+  "description": "Nine short lessons for someone starting from zero. Plain words, a real-life example, and a quiz at the end of each one. By the last lesson, MNQ, stops, fills, and red days should sound like normal English.",
+  "sources": [
+    {
+      "name": "U.S. Commodity Futures Trading Commission, Learn & Protect",
+      "url": "https://www.cftc.gov/LearnAndProtect"
+    },
+    {
+      "name": "National Futures Association, Investor Best Practices",
+      "url": "https://www.nfa.futures.org/investors/investor-resources/files/investor-best-practices.html"
+    },
+    {
+      "name": "Futures Fundamentals (NFA, CME Group, FIA, and the Institute for Financial Markets)",
+      "url": "https://www.futuresfundamentals.org/"
+    }
+  ],
+  "modules": [
+    {
+      "id": "market-and-chart",
+      "title": "The Market and the Chart",
+      "blurb": "What you are looking at, and how a candle tells a short story."
+    },
+    {
+      "id": "taking-a-trade",
+      "title": "Taking a Trade",
+      "blurb": "Getting in, getting out, and what the dollars on the screen actually mean."
+    },
+    {
+      "id": "risk-and-the-day",
+      "title": "Risk, Results, and the Day",
+      "blurb": "How not to blow up, which stats matter, and when the market is awake."
+    }
+  ],
+  "lessons": [
+    {
+      "id": "what-trading-is",
+      "number": 1,
+      "module": "market-and-chart",
+      "title": "What Trading Actually Is",
+      "summary": "What a market is, how stocks differ from futures, and what MNQ means.",
+      "one_sentence": "Trading is getting in and getting out of a price, hoping the move pays you.",
+      "takeaway": "A ticker is a short nickname for a market. MNQ is the small Nasdaq futures contract people here talk about most.",
+      "diagram": {
+        "type": "three-markets",
+        "caption": "Three different shelves. This academy stays on futures, especially the smaller micro contracts."
+      },
+      "sections": [
+        {
+          "heading": "Trading is a buy, then a sell",
+          "body": "Trading means you get in, and later you get out. You are hoping the price moves your way while you are in.\n\nA **market** is any place people buy and sell. A snack table at school is a tiny market. A stock exchange is a giant one that lives on screens.\n\nThe **price** is the number buyers and sellers agree on right now. When more people want to buy than sell, the price usually rises. When more people want out, it usually falls.",
+          "callout": {
+            "kind": "example",
+            "title": "Real life",
+            "text": "You buy a used game for $20. A week later a friend pays you $30. You made $10. That is a trade. If they only pay $12, you lost $8. Markets are that same idea, just faster."
+          }
+        },
+        {
+          "heading": "Stocks, futures, and crypto",
+          "body": "You will hear three names all the time. They are not the same shelf.\n\n- **Stocks** are pieces of a company. Buy Apple stock and you own a tiny slice of Apple. People hold stocks for a day or for years.\n- **Futures** are a deal about a price. You do not take the company home. Cash moves based on how the price changed. The moves can be fast.\n- **Crypto** means coins such as Bitcoin. The big ones trade all day and all night.\n\nThis academy is about **futures**. That is the language in the TSC Discord.",
+          "callout": {
+            "kind": "watch",
+            "title": "Heads up",
+            "text": "Futures are leveraged. You post a deposit much smaller than the size of the deal. A small price move can become a real dollar gain or a real dollar loss. Smaller does not mean safe."
+          }
+        },
+        {
+          "heading": "Tickers are nicknames",
+          "body": "A **ticker** (people also say symbol) is the short code for what you are trading.\n\n- **AAPL** is Apple stock.\n- **NQ** is the big Nasdaq-100 futures contract.\n- **MNQ** is the micro version of that same market. Micro means smaller dollars.\n- **ES** is the big S&P 500 futures contract. **MES** is its micro version.\n\nThe **Nasdaq-100** is a list of 100 large companies, heavy on tech and growth. NQ and MNQ follow that list. The S&P 500 is a list of 500 large U.S. companies. ES and MES follow that list.\n\nWhen someone says they are in MNQ, they have a trade on the small Nasdaq futures contract."
+        },
+        {
+          "heading": "Why people trade futures",
+          "body": "Futures let you take a side on a whole list of companies without buying every stock in the list.\n\nYou can aim for the price to rise, or aim for it to fall. Both are normal here.\n\nMicros exist so a newer trader can watch the same market with smaller dollar steps. One full point on MNQ is worth $2. The same point on NQ is worth $20. The next contract lesson does the full math. Today, learn the nicknames until they feel ordinary.",
+          "callout": {
+            "kind": "try",
+            "title": "Try this",
+            "text": "Open a notes app. Write AAPL, NQ, MNQ, ES, and MES. Next to each one, add a single sentence a friend would understand."
+          }
+        }
+      ],
+      "terms": [
+        {
+          "term": "Market",
+          "definition": "Any place people buy and sell.",
+          "example": "A school snack table is a tiny market. A stock exchange is a huge one.",
+          "category": "Markets"
+        },
+        {
+          "term": "Price",
+          "definition": "The number buyers and sellers agree on right now.",
+          "example": "If lots of people want the same used game, the price usually goes up.",
+          "category": "Markets"
+        },
+        {
+          "term": "Stock",
+          "definition": "A piece of a company you can own.",
+          "example": "AAPL is a share of Apple, the company.",
+          "category": "Markets"
+        },
+        {
+          "term": "Futures",
+          "definition": "A cash deal about a price. You do not take the product or the company home.",
+          "example": "MNQ is a futures contract on the Nasdaq-100 list, not a share of one company.",
+          "category": "Markets"
+        },
+        {
+          "term": "Crypto",
+          "definition": "Digital coins, such as Bitcoin, that trade on crypto exchanges.",
+          "example": "Bitcoin can trade in the middle of the night, when the U.S. stock market is closed.",
+          "category": "Markets"
+        },
+        {
+          "term": "Ticker",
+          "definition": "The short code, or symbol, for the thing being traded.",
+          "example": "AAPL means Apple stock. MNQ means the micro Nasdaq futures contract.",
+          "category": "Markets"
+        },
+        {
+          "term": "Nasdaq-100",
+          "definition": "A list of 100 large companies, heavy on tech and growth.",
+          "example": "NQ and MNQ follow this list. They are not one company's stock.",
+          "category": "Markets"
+        },
+        {
+          "term": "NQ",
+          "definition": "The big Nasdaq-100 futures contract. One point is worth $20.",
+          "example": "Traders call this the mini. MNQ is the smaller version of the same market.",
+          "category": "Markets"
+        },
+        {
+          "term": "MNQ",
+          "definition": "The micro Nasdaq-100 futures contract. One point is worth $2.",
+          "example": "When someone says they are in MNQ, this is the contract they mean.",
+          "category": "Markets"
+        },
+        {
+          "term": "ES",
+          "definition": "The big S&P 500 futures contract. One point is worth $50.",
+          "example": "ES follows 500 large U.S. companies. MES is the smaller version.",
+          "category": "Markets"
+        },
+        {
+          "term": "MES",
+          "definition": "The micro S&P 500 futures contract. One point is worth $5.",
+          "example": "Same market as ES, with smaller dollars, the way MNQ is the small NQ.",
+          "category": "Markets"
+        },
+        {
+          "term": "Leverage",
+          "definition": "Controlling a big deal with a much smaller deposit.",
+          "example": "A small MNQ price move can change your account by real dollars because the deposit is only a fraction of the deal.",
+          "category": "Markets"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "You buy a used game for $20 and later sell it for $12. What happened?",
+          "answers": [
+            "You gained $12",
+            "You lost $8",
+            "You gained $20",
+            "Selling always makes money"
+          ],
+          "correct_index": 1,
+          "explanation": "You paid $20 and got $12 back. $12 minus $20 is an $8 loss. Getting out does not always make money."
+        },
+        {
+          "question": "Which of these is a piece of a company you can own?",
+          "answers": [
+            "MNQ",
+            "A stock",
+            "A futures contract",
+            "A ticker symbol"
+          ],
+          "correct_index": 1,
+          "explanation": "A stock is a slice of a company, like Apple. MNQ is a futures contract about a list of companies, not a share you own."
+        },
+        {
+          "question": "What is MNQ?",
+          "answers": [
+            "Apple stock",
+            "The small Nasdaq-100 futures contract",
+            "A crypto coin",
+            "The whole stock market"
+          ],
+          "correct_index": 1,
+          "explanation": "MNQ is the micro Nasdaq-100 futures contract. AAPL is Apple stock. They are different shelves."
+        },
+        {
+          "question": "Why do newer traders often pick MNQ instead of NQ?",
+          "answers": [
+            "MNQ is free to trade",
+            "Each point moves fewer dollars",
+            "MNQ cannot lose money",
+            "MNQ is a stock"
+          ],
+          "correct_index": 1,
+          "explanation": "MNQ is one-tenth the dollar size of NQ. The same price move costs or pays less. It can still lose money."
+        }
+      ]
+    },
+    {
+      "id": "reading-a-chart",
+      "number": 2,
+      "module": "market-and-chart",
+      "title": "Reading a Chart",
+      "summary": "Candles, open/high/low/close, wicks, and what 1m, 5m, and daily mean.",
+      "one_sentence": "A candlestick is a short story of price: where it started, how far it went, and where it finished.",
+      "takeaway": "Green means the close finished above the open. Red means it finished below. The timeframe is how long that story lasts.",
+      "diagram": {
+        "type": "candle",
+        "caption": "Left: the close finished above the open, so the body is green. Right: the close finished below the open, so the body is red. Wicks mark the high and the low."
+      },
+      "sections": [
+        {
+          "heading": "Four prices, one candle",
+          "body": "Each **candlestick** records four prices. Traders shorten them to **OHLC**.\n\n- **Open**: the first price in that slice of time.\n- **High**: the highest price touched.\n- **Low**: the lowest price touched.\n- **Close**: the last price, when the slice ended.\n\nThe thick block is the **body**. It runs from the open to the close. The thin lines are **wicks**. Wicks show prices the market visited and did not keep.",
+          "callout": {
+            "kind": "picture",
+            "title": "Picture it",
+            "text": "A tall wick on top means price ran up and got pushed back before the candle ended. The high was real. The market just did not stay there."
+          }
+        },
+        {
+          "heading": "Green and red describe the candle, not you",
+          "body": "A **green candle** means the close finished above the open. Buyers won that slice of time. Some charts draw this white or hollow. Same meaning.\n\nA **red candle** means the close finished below the open. Sellers won that slice. Some charts draw this black or filled.\n\nThe color is about that candle only. If you were betting on a fall, a green candle can hurt your trade. Your result depends on your position, which is the next lesson."
+        },
+        {
+          "heading": "Timeframes are the zoom",
+          "body": "The **timeframe** is how long one candle lasts.\n\n- **1m** means one minute. Fast, busy, and full of wiggles.\n- **5m** means five minutes. A common view for the trading day.\n- **15m** means fifteen minutes. A calmer look at the same day.\n- **1h** means one hour. The bigger shape of the session.\n- **Daily** means one candle is a whole day. The long story.\n\nSame market, different zoom. The 1-minute chart can look like noise while the 15-minute chart looks like one clean push.",
+          "callout": {
+            "kind": "try",
+            "title": "Try this",
+            "text": "Open any free chart of MNQ or ES. Flip from 1m to 15m to daily. Do not trade. Just notice that the story changes when the candle length changes."
+          }
+        }
+      ],
+      "terms": [
+        {
+          "term": "Candlestick",
+          "definition": "One bar on a chart that shows how price moved during a set amount of time.",
+          "example": "A 5-minute candle tells the story of those five minutes.",
+          "category": "Charts"
+        },
+        {
+          "term": "OHLC",
+          "definition": "Open, high, low, and close. The four prices inside one candle.",
+          "example": "Traders say OHLC instead of listing the four words every time.",
+          "category": "Charts"
+        },
+        {
+          "term": "Open",
+          "definition": "The first price in that candle's time.",
+          "example": "On a 5-minute candle, the open is the price at the start of those five minutes.",
+          "category": "Charts"
+        },
+        {
+          "term": "High",
+          "definition": "The highest price touched while that candle was forming.",
+          "example": "A wick often marks the high, above the body.",
+          "category": "Charts"
+        },
+        {
+          "term": "Low",
+          "definition": "The lowest price touched while that candle was forming.",
+          "example": "A wick often marks the low, below the body.",
+          "category": "Charts"
+        },
+        {
+          "term": "Close",
+          "definition": "The last price when that candle's time ended.",
+          "example": "The close decides whether the body is green or red.",
+          "category": "Charts"
+        },
+        {
+          "term": "Body",
+          "definition": "The thick part of a candle, from the open to the close.",
+          "example": "A tall body means the open and the close were far apart.",
+          "category": "Charts"
+        },
+        {
+          "term": "Wick",
+          "definition": "The thin line above or below the body. It shows prices that were touched but not kept.",
+          "example": "A long upper wick means buyers pushed up, then price fell back before the candle ended.",
+          "category": "Charts"
+        },
+        {
+          "term": "Green candle",
+          "definition": "A candle whose close finished above its open.",
+          "example": "Green does not automatically mean your trade made money.",
+          "category": "Charts"
+        },
+        {
+          "term": "Red candle",
+          "definition": "A candle whose close finished below its open.",
+          "example": "Red describes that candle. It is not a scoreboard of your account.",
+          "category": "Charts"
+        },
+        {
+          "term": "Timeframe",
+          "definition": "How long one candle represents, such as 1 minute, 5 minutes, or one day.",
+          "example": "Switching from 1m to 15m is zooming out, not changing markets.",
+          "category": "Charts"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "On a candlestick, the high is which price?",
+          "answers": [
+            "The first price",
+            "The highest price in that candle",
+            "The last price",
+            "Always the close"
+          ],
+          "correct_index": 1,
+          "explanation": "The high is the top price touched during that candle. The open is first. The close is last."
+        },
+        {
+          "question": "A red candle means what?",
+          "answers": [
+            "You personally lost money",
+            "The close finished below the open",
+            "The market is closed",
+            "The wick disappeared"
+          ],
+          "correct_index": 1,
+          "explanation": "Red means the close is under the open for that candle. It does not, by itself, mean your account lost money."
+        },
+        {
+          "question": "What does a 5m timeframe mean?",
+          "answers": [
+            "Five contracts",
+            "Each candle covers five minutes",
+            "Five dollars a point",
+            "The fifth month of the year"
+          ],
+          "correct_index": 1,
+          "explanation": "5m means each candle is five minutes long. It is a zoom setting, not a contract size."
+        },
+        {
+          "question": "The body of a candle connects which two prices?",
+          "answers": [
+            "High and low",
+            "Open and close",
+            "Bid and ask",
+            "Yesterday and today"
+          ],
+          "correct_index": 1,
+          "explanation": "The body runs from the open to the close. The wicks reach out to the high and the low."
+        }
+      ]
+    },
+    {
+      "id": "positions",
+      "number": 3,
+      "module": "taking-a-trade",
+      "title": "Buying, Selling, and Positions",
+      "summary": "Long, short, flat, entries, exits, scaling, and the two kinds of P&L.",
+      "one_sentence": "Long wants the price up, short wants it down, and flat means you are not in a trade.",
+      "takeaway": "You do not lock a result until you exit. Unrealized profit can vanish. Realized profit is the number after you are out.",
+      "diagram": {
+        "type": "long-short",
+        "caption": "Long needs higher prices. Short needs lower prices. Flat means neither trade is on."
+      },
+      "sections": [
+        {
+          "heading": "Long, short, and flat",
+          "body": "A **position** is a trade you still have open.\n\n- **Long** means you bought first. You want the price to rise, so you can sell higher.\n- **Short** means you sold first. You want the price to fall, so you can buy it back cheaper. In futures, this is as normal as buying.\n- **Flat** means no open trade. You are on the side, watching. Flat is a real choice, and often a good one.",
+          "callout": {
+            "kind": "example",
+            "title": "Real life",
+            "text": "Long is like buying a concert ticket you hope to resell for more. Short is like promising someone a ticket you still have to buy, hoping the price drops first. Flat is keeping the cash in your pocket."
+          }
+        },
+        {
+          "heading": "Getting in, getting out, and doing it in pieces",
+          "body": "The **entry** is the price where you get in. The **exit** is the price where you get out. A trade is those two events. In, then out.\n\n**Scaling in** means adding in pieces instead of all at once. **Scaling out** means closing in pieces: you take some off, and you leave some on.\n\nYou do not have to scale. One entry and one exit is a complete trade. Chunks are just an option."
+        },
+        {
+          "heading": "Profit and loss: still open, or already locked",
+          "body": "**P&L** means profit and loss. It is how much you are up or down.\n\n**Unrealized P&L** is the gain or loss while the trade is still open. It changes whenever the price changes. It is not money you have banked.\n\n**Realized P&L** is the result after you exit. That number is finished.",
+          "callout": {
+            "kind": "watch",
+            "title": "Heads up",
+            "text": "A big green unrealized number feels like a win. It is not a win yet. If price runs back to your entry before you get out, that number goes back to zero."
+          }
+        }
+      ],
+      "terms": [
+        {
+          "term": "Position",
+          "definition": "A trade that is still open.",
+          "example": "If you are long 1 MNQ, that open trade is your position.",
+          "category": "Positions"
+        },
+        {
+          "term": "Long",
+          "definition": "A position that needs the price to rise. You bought first.",
+          "example": "You buy MNQ at 21,000 and you want to sell it higher.",
+          "category": "Positions"
+        },
+        {
+          "term": "Short",
+          "definition": "A position that needs the price to fall. You sold first.",
+          "example": "You sell MNQ at 21,000 and you want to buy it back lower.",
+          "category": "Positions"
+        },
+        {
+          "term": "Flat",
+          "definition": "Having no open trade.",
+          "example": "You closed the MNQ trade. You are flat, even if the chart keeps moving.",
+          "category": "Positions"
+        },
+        {
+          "term": "Entry",
+          "definition": "The price where you get into a trade.",
+          "example": "Your entry was 21,000. That is the number your profit is measured from.",
+          "category": "Positions"
+        },
+        {
+          "term": "Exit",
+          "definition": "The price where you get out of a trade.",
+          "example": "You sold at 21,010. That sale is the exit.",
+          "category": "Positions"
+        },
+        {
+          "term": "Scaling in",
+          "definition": "Adding to a trade in pieces instead of all at once.",
+          "example": "You buy 1 MNQ, then add another only if the trade is already working.",
+          "category": "Positions"
+        },
+        {
+          "term": "Scaling out",
+          "definition": "Closing a trade in pieces, leaving some on.",
+          "example": "You sell one contract at the first target and keep the other contract open.",
+          "category": "Positions"
+        },
+        {
+          "term": "P&L",
+          "definition": "Profit and loss. How much you are up or down.",
+          "example": "A P&L of -$20 means the trade, or the day, is down twenty dollars.",
+          "category": "Positions"
+        },
+        {
+          "term": "Unrealized P&L",
+          "definition": "The open gain or loss on a trade you have not closed yet.",
+          "example": "You are up $20, but you are still in. That $20 can disappear before you exit.",
+          "category": "Positions"
+        },
+        {
+          "term": "Realized P&L",
+          "definition": "The gain or loss after you close the trade. It is locked in.",
+          "example": "You exited, and the account shows +$20. That result is realized.",
+          "category": "Positions"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "You buy MNQ because you think the price will rise. You are:",
+          "answers": [
+            "Short",
+            "Flat",
+            "Long",
+            "Scaling out"
+          ],
+          "correct_index": 2,
+          "explanation": "Buying first, because you want higher prices, is a long. Short wants lower prices. Flat means no trade."
+        },
+        {
+          "question": "Flat means:",
+          "answers": [
+            "You are losing money",
+            "You have no open trade",
+            "The candle is red",
+            "You doubled your size"
+          ],
+          "correct_index": 1,
+          "explanation": "Flat means nothing is open. You can be flat after a win, after a loss, or because you never entered."
+        },
+        {
+          "question": "Unrealized P&L is:",
+          "answers": [
+            "Profit you already locked in",
+            "The open gain or loss, still changing",
+            "Your broker fee",
+            "The high of the day"
+          ],
+          "correct_index": 1,
+          "explanation": "Unrealized P&L moves with the price while you are still in the trade. Realized P&L is the number after you exit."
+        },
+        {
+          "question": "Scaling out means:",
+          "answers": [
+            "Opening a brand-new market",
+            "Closing part now and leaving part on",
+            "Deleting the chart",
+            "Going flat by accident"
+          ],
+          "correct_index": 1,
+          "explanation": "Scaling out is closing the trade in pieces. Scaling in is the opposite: adding pieces."
+        }
+      ]
+    },
+    {
+      "id": "contracts-ticks-points",
+      "number": 4,
+      "module": "taking-a-trade",
+      "title": "Contracts, Ticks, and Points",
+      "summary": "Contracts, micros versus minis, ticks, points, and what each step pays.",
+      "one_sentence": "A contract is one futures deal. A tick is the smallest step, a point is a bigger step, and each step is worth set dollars.",
+      "takeaway": "On MNQ, one tick is $0.50 and one point is $2. On NQ, those dollars are ten times bigger. Know which one you clicked.",
+      "diagram": {
+        "type": "tick-point",
+        "caption": "Four MNQ ticks make one point, and that point is worth $2. Each tick is $0.50."
+      },
+      "sections": [
+        {
+          "heading": "A contract is one deal",
+          "body": "A **contract** is a single futures agreement. \"1 MNQ\" means one micro Nasdaq contract. \"3 MNQ\" means three of them, so the dollars are three times as big.\n\nYou are not buying shares of Apple. You are in a cash deal tied to an index. If the price moves your way, the account goes up. If it moves against you, the account goes down."
+        },
+        {
+          "heading": "Minis and micros",
+          "body": "A **mini** is the bigger contract. A **micro** is one-tenth the dollars of that mini. Same market. Smaller steps.\n\n- **NQ**, the mini Nasdaq-100, is **$20 per point**.\n- **MNQ**, the micro Nasdaq-100, is **$2 per point**.\n- **ES**, the mini S&P 500, is **$50 per point**.\n- **MES**, the micro S&P 500, is **$5 per point**.\n\nPeople learning the buttons usually start on the micro. The chart looks the same. The dollars do not.",
+          "callout": {
+            "kind": "math",
+            "title": "Dollar check",
+            "text": "MNQ rises from 21,000 to 21,010. That is 10 points. One MNQ contract: 10 x $2 = $20. The same 10 points on one NQ: 10 x $20 = $200."
+          }
+        },
+        {
+          "heading": "Ticks, points, and the ladder",
+          "body": "A **tick** is the smallest step the price is allowed to take. A **point** is one full number on the index, such as 21,000 to 21,001.\n\nOn NQ, MNQ, ES, and MES, the tick size is 0.25 points. Price steps 21,000.00, then 21,000.25, then 21,000.50, then 21,000.75, then 21,001.00. Four ticks make one point, because 0.25 x 4 = 1.\n\nWhat one tick is worth:\n\n- MNQ: **$0.50** per tick, so one point is $2.\n- NQ: **$5 per tick**, so one point is $20.\n- MES: **$1.25** per tick, so one point is $5.\n- ES: **$12.50** per tick, so one point is $50.\n\nThe exchange sets these dollars. They do not change just because the index price changed. Oil, gold, and currencies use different dollars. Read that contract's specs before you trade it.",
+          "callout": {
+            "kind": "watch",
+            "title": "Heads up",
+            "text": "The sentence \"it only moved a point\" is useless until you know the contract. A point can be $2 or $50."
+          }
+        }
+      ],
+      "terms": [
+        {
+          "term": "Contract",
+          "definition": "One futures agreement. More contracts means bigger dollar swings.",
+          "example": "2 MNQ moves twice as many dollars as 1 MNQ on the same price change.",
+          "category": "Contracts"
+        },
+        {
+          "term": "Mini",
+          "definition": "The bigger futures contract, such as NQ or ES.",
+          "example": "One point on the NQ mini is $20. The micro is one-tenth of that.",
+          "category": "Contracts"
+        },
+        {
+          "term": "Micro",
+          "definition": "The smaller futures contract, one-tenth the dollars of the mini.",
+          "example": "MNQ is the micro Nasdaq contract. MES is the micro S&P contract.",
+          "category": "Contracts"
+        },
+        {
+          "term": "Tick",
+          "definition": "The smallest price step a contract can take.",
+          "example": "NQ and MNQ step in ticks of 0.25 points, such as 21,000.00 to 21,000.25.",
+          "category": "Contracts"
+        },
+        {
+          "term": "Point",
+          "definition": "One full index number, made of four ticks on NQ, MNQ, ES, and MES.",
+          "example": "A move from 21,000 to 21,001 is one point.",
+          "category": "Contracts"
+        },
+        {
+          "term": "Tick value",
+          "definition": "How many dollars one tick is worth on that contract.",
+          "example": "One MNQ tick is $0.50. One ES tick is $12.50.",
+          "category": "Contracts"
+        },
+        {
+          "term": "Point value",
+          "definition": "How many dollars one full point is worth on that contract.",
+          "example": "MNQ is $2 per point. NQ is $20 per point. MES is $5 per point. ES is $50 per point.",
+          "category": "Contracts"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "One full point on MNQ is worth:",
+          "answers": [
+            "$0.50",
+            "$2",
+            "$20",
+            "$50"
+          ],
+          "correct_index": 1,
+          "explanation": "MNQ is $2 per point. $0.50 is one MNQ tick. $20 is one NQ point. $50 is one ES point."
+        },
+        {
+          "question": "How many ticks make one point on NQ or MNQ?",
+          "answers": [
+            "1",
+            "2",
+            "4",
+            "10"
+          ],
+          "correct_index": 2,
+          "explanation": "The tick is 0.25 points. Four of those steps equal one full point."
+        },
+        {
+          "question": "MNQ compared with NQ is:",
+          "answers": [
+            "Ten times bigger",
+            "One-tenth the dollar size",
+            "A share of Apple",
+            "The same dollar size"
+          ],
+          "correct_index": 1,
+          "explanation": "MNQ is the micro. Each point is $2 instead of $20, which is one-tenth the dollars."
+        },
+        {
+          "question": "A tick is:",
+          "answers": [
+            "A whole trading day",
+            "The smallest price step",
+            "Your profit target",
+            "A type of account"
+          ],
+          "correct_index": 1,
+          "explanation": "A tick is the smallest move the contract's price can make. On these index futures, that step is 0.25 points."
+        },
+        {
+          "question": "One full point on ES is worth:",
+          "answers": [
+            "$2",
+            "$5",
+            "$12.50",
+            "$50"
+          ],
+          "correct_index": 3,
+          "explanation": "ES is $50 per point. $12.50 is one ES tick. $5 is one MES point. $2 is one MNQ point."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CME Group, Micro E-mini Nasdaq-100 contract specifications",
+          "url": "https://www.cmegroup.com/markets/equities/nasdaq/micro-e-mini-nasdaq-100.contractSpecs.html"
+        },
+        {
+          "name": "CME Group, E-mini Nasdaq-100 contract specifications",
+          "url": "https://www.cmegroup.com/markets/equities/nasdaq/e-mini-nasdaq-100.contractSpecs.html"
+        },
+        {
+          "name": "CME Group, Micro E-mini S&P 500 contract specifications",
+          "url": "https://www.cmegroup.com/markets/equities/us-index/micro-e-mini-sandp500.contractSpecs.html"
+        },
+        {
+          "name": "CME Group, E-mini S&P 500 contract specifications",
+          "url": "https://www.cmegroup.com/markets/equities/us-index/e-mini-sandp500.contractSpecs.html"
+        }
+      ]
+    },
+    {
+      "id": "orders-and-execution",
+      "number": 5,
+      "module": "taking-a-trade",
+      "title": "Orders and Execution",
+      "summary": "Market, limit, and stop orders, plus bid, ask, spread, fill, and slippage.",
+      "one_sentence": "An order is the instruction you send. The fill is the trade you actually get, and those prices can differ.",
+      "takeaway": "Market means do it now. Limit means only at my price or better. The spread is the gap between the bid and the ask.",
+      "diagram": {
+        "type": "spread",
+        "caption": "Buyers bid 21,000.00. Sellers ask 21,000.25. That one-tick gap is the spread: $0.50 on one MNQ."
+      },
+      "sections": [
+        {
+          "heading": "Three orders you will hear every day",
+          "body": "An **order** is the instruction you send when you want in or out.\n\n- A **market order** says: buy or sell right now, at the best price available. You usually get filled. You might not love the price.\n- A **limit order** says: only fill me at this price or better. A buy limit waits at your price or lower. You might not get filled. That is the deal you make for naming your price.\n- A **stop order** waits until price reaches your level, then it fires. Traders use stops to get in if price breaks a level, and to get out if a trade goes wrong. The get-out version is the stop-loss in the next lesson."
+        },
+        {
+          "heading": "Bid, ask, and the gap",
+          "body": "The **bid** is the best price buyers are offering right now. The **ask** is the best price sellers will take right now. People also call the ask the offer.\n\nThe **spread** is the ask minus the bid. It is the gap you cross when you demand a trade immediately.",
+          "callout": {
+            "kind": "picture",
+            "title": "Picture it",
+            "text": "The bid is 21,000.00 and the ask is 21,000.25. The spread is one tick. On MNQ that gap is $0.50. A market buy pays the ask. A market sell hits the bid."
+          }
+        },
+        {
+          "heading": "Fills and slippage",
+          "body": "A **fill** means your order was matched. You are in, or you are out. \"Filled\" means it actually happened, not that you clicked.\n\n**Slippage** is the difference between the price you expected and the price you got. It shows up most on market orders when price is moving fast, or when few people are trading.",
+          "callout": {
+            "kind": "watch",
+            "title": "Heads up",
+            "text": "Seeing 21,000 on the screen does not promise a fill at 21,000. In a fast move, a market order can fill worse. That gap is slippage, and it costs real dollars."
+          }
+        }
+      ],
+      "terms": [
+        {
+          "term": "Order",
+          "definition": "The instruction you send to enter or exit a trade.",
+          "example": "A market order and a limit order are two different instructions.",
+          "category": "Orders"
+        },
+        {
+          "term": "Market order",
+          "definition": "An order to buy or sell immediately at the best available price.",
+          "example": "You click buy market and you pay whatever the ask is right then.",
+          "category": "Orders"
+        },
+        {
+          "term": "Limit order",
+          "definition": "An order that only fills at your price or better.",
+          "example": "A buy limit at 21,000 will not pay 21,000.25. It waits.",
+          "category": "Orders"
+        },
+        {
+          "term": "Stop order",
+          "definition": "An order that waits until price hits your level, then turns into a live order.",
+          "example": "A stop can get you in on a break, or get you out when a trade goes bad.",
+          "category": "Orders"
+        },
+        {
+          "term": "Bid",
+          "definition": "The best price buyers are willing to pay right now.",
+          "example": "If the bid is 21,000.00, that is the highest current buy offer.",
+          "category": "Orders"
+        },
+        {
+          "term": "Ask",
+          "definition": "The best price sellers are willing to take right now. Also called the offer.",
+          "example": "If the ask is 21,000.25, a market buy pays that price.",
+          "category": "Orders"
+        },
+        {
+          "term": "Spread",
+          "definition": "The gap between the bid and the ask.",
+          "example": "Bid 21,000.00 and ask 21,000.25 is a one-tick spread, $0.50 on MNQ.",
+          "category": "Orders"
+        },
+        {
+          "term": "Fill",
+          "definition": "The moment your order is matched and the trade happens.",
+          "example": "You were filled at 21,000.25. The click and the fill can be different prices.",
+          "category": "Orders"
+        },
+        {
+          "term": "Slippage",
+          "definition": "Getting a worse price than the one you expected when the order filled.",
+          "example": "You aimed to sell at 21,000 and the market sell filled at 20,999.50. That half point is slippage.",
+          "category": "Orders"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "A market order tells the broker to:",
+          "answers": [
+            "Wait for your exact price",
+            "Buy or sell now at the best price",
+            "Cancel every working order",
+            "Trade only at the close"
+          ],
+          "correct_index": 1,
+          "explanation": "A market order wants a fill now, at the best price available. A limit order is the one that waits for your price."
+        },
+        {
+          "question": "The ask is:",
+          "answers": [
+            "The best price buyers offer",
+            "The best price sellers will take",
+            "Your stop-loss",
+            "Yesterday's close"
+          ],
+          "correct_index": 1,
+          "explanation": "The ask is the lowest price a seller will accept right now. The bid is the buyer's side."
+        },
+        {
+          "question": "The spread is:",
+          "answers": [
+            "Your locked-in profit",
+            "The gap between the bid and the ask",
+            "The high of the day",
+            "A kind of futures contract"
+          ],
+          "correct_index": 1,
+          "explanation": "Spread is ask minus bid. A market order crosses that gap to get filled immediately."
+        },
+        {
+          "question": "Slippage is:",
+          "answers": [
+            "A green candle",
+            "A fill worse than the price you wanted",
+            "A free commission",
+            "The size of one tick"
+          ],
+          "correct_index": 1,
+          "explanation": "Slippage is the disappointing gap between the price you expected and the fill you got. Fast markets cause more of it."
+        }
+      ]
+    },
+    {
+      "id": "risk-and-reward",
+      "number": 6,
+      "module": "risk-and-the-day",
+      "title": "Risk and Reward Basics",
+      "summary": "Stops, targets, risk-to-reward, drawdown, and how many contracts to trade.",
+      "one_sentence": "Before you get in, know where you are wrong, where you get paid, and how many dollars you can lose.",
+      "takeaway": "Risk-to-reward compares what you can lose with what you are trying to make. Position size keeps that loss inside a number you chose.",
+      "diagram": {
+        "type": "sizing",
+        "caption": "$40 of risk, divided by $20 of risk on one MNQ, is 2 contracts. A third contract would break the $40 budget."
+      },
+      "sections": [
+        {
+          "heading": "The stop and the target",
+          "body": "A **stop-loss** is the exit you plan for when the trade is wrong. Price gets here, and you are out. The argument is over.\n\nA **take-profit** is the exit you plan for when the trade is right. People call it the target. It is where you get paid instead of hoping for a little more.\n\nYou can place both as orders. Then a fast few seconds do not depend on a perfect click.",
+          "callout": {
+            "kind": "example",
+            "title": "Real life",
+            "text": "You buy a jacket you are allowed to return. The last day to return it is the stop. The price you hope to resell it for is the target. With neither plan, you are just hoping the closet works out."
+          }
+        },
+        {
+          "heading": "Risk-to-reward",
+          "body": "**Risk-to-reward** compares the distance to your stop with the distance to your target. People write it as R:R.\n\nRisk 10 points to try to make 30, and the ratio is 1 to 3. You are putting up 1 to try to make 3. Risk 10 to make 20, and it is 1 to 2.\n\nA handsome ratio does not make the trade good. Price still has to be able to reach the target. Entering with no ratio at all is guessing with the account."
+        },
+        {
+          "heading": "Drawdown, blowing up, and size",
+          "body": "**Drawdown** is how far the account has fallen from a high. Peak at $3,000, now at $2,400: the drawdown is $600.\n\n**Blowing an account** means the account is finished. On your own money, the balance may be gone. At a prop firm, you may have broken their loss rule and they shut it off.\n\n**Position sizing** is choosing how many contracts to trade so a hit stop loses about the dollars you already agreed to risk.",
+          "callout": {
+            "kind": "math",
+            "title": "Dollar check",
+            "text": "You will risk $40. The stop is 10 points away on MNQ, and each point is $2, so one contract risks $20. $40 divided by $20 is 2. You trade 2 MNQ. A third contract would risk $60."
+          }
+        }
+      ],
+      "terms": [
+        {
+          "term": "Stop-loss",
+          "definition": "A planned exit if the trade goes against you.",
+          "example": "You are long at 21,000 with a stop at 20,990. If price trades there, you are out.",
+          "category": "Risk"
+        },
+        {
+          "term": "Take-profit",
+          "definition": "A planned exit if the trade goes your way. Also called the target.",
+          "example": "Your target is 21,020. If price trades there, the winner is closed.",
+          "category": "Risk"
+        },
+        {
+          "term": "Risk-to-reward",
+          "definition": "How much you are risking compared with how much you are trying to make. Often written R:R.",
+          "example": "Risk $10 to try to make $20, and the risk-to-reward is 1 to 2.",
+          "category": "Risk"
+        },
+        {
+          "term": "Drawdown",
+          "definition": "How far an account has dropped from a high point.",
+          "example": "From a $3,000 peak to $2,400 is a $600 drawdown.",
+          "category": "Risk"
+        },
+        {
+          "term": "Blowing an account",
+          "definition": "Losing so much that the account is finished, or a firm shuts it off.",
+          "example": "Hitting a prop firm's loss limit can end the account even if you still see a big balance on the screen.",
+          "category": "Risk"
+        },
+        {
+          "term": "Position sizing",
+          "definition": "Choosing the number of contracts so a stop costs only the dollars you planned to risk.",
+          "example": "A $40 risk budget and $20 of risk per MNQ means 2 contracts, not 5.",
+          "category": "Risk"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "A stop-loss is:",
+          "answers": [
+            "The price where you take profit",
+            "A planned exit if the trade goes against you",
+            "The bid",
+            "Proof the day is green"
+          ],
+          "correct_index": 1,
+          "explanation": "The stop-loss is the planned 'I am wrong' exit. The take-profit is the planned 'I got paid' exit."
+        },
+        {
+          "question": "You risk 10 points to try to make 20. The risk-to-reward is:",
+          "answers": [
+            "2 to 1, risk bigger than reward",
+            "1 to 2",
+            "10 to 1",
+            "1 to 1"
+          ],
+          "correct_index": 1,
+          "explanation": "Ten points of risk and twenty points of reward is 1 to 2. You put up 1 to try to make 2."
+        },
+        {
+          "question": "Drawdown is:",
+          "answers": [
+            "The gap between bid and ask",
+            "How far the account fell from a high",
+            "A winning streak",
+            "The dollar value of a tick"
+          ],
+          "correct_index": 1,
+          "explanation": "Drawdown measures the drop from a peak. It is not the spread, and it is not a winning streak."
+        },
+        {
+          "question": "Position sizing means:",
+          "answers": [
+            "Guessing the high of the day",
+            "Picking size so a stop hits your dollar limit",
+            "Trading every single candle",
+            "Closing the app after a loss"
+          ],
+          "correct_index": 1,
+          "explanation": "You pick the contract count so the stop, if hit, costs about the dollars you already chose. The example in this lesson risked $40 on 2 MNQ."
+        }
+      ]
+    },
+    {
+      "id": "trading-stats",
+      "number": 7,
+      "module": "risk-and-the-day",
+      "title": "Trading Stats That Matter",
+      "summary": "Win rate, profit factor, expectancy, green days, red days, and tilt.",
+      "one_sentence": "Win rate is how often you win. Expectancy is whether the math makes money over many trades, not one lucky screenshot.",
+      "takeaway": "A high win rate can still lose money if the losses are huge. A lower win rate can make money if the winners are bigger than the losers.",
+      "diagram": {
+        "type": "win-rate",
+        "caption": "Four winners out of ten trades is a 40% win rate. The dollars on those ten trades decide if you actually made money."
+      },
+      "sections": [
+        {
+          "heading": "Win rate is a batting average",
+          "body": "**Win rate** is winning trades divided by all your trades.\n\nTen trades and four winners is a 40% win rate. That number can be fine, or it can be terrible. You cannot tell until you know how big the wins were and how big the losses were.",
+          "callout": {
+            "kind": "example",
+            "title": "Real life",
+            "text": "A basketball player can miss more than half their shots and still score a lot, if the made shots are worth enough. A trading record works the same way."
+          }
+        },
+        {
+          "heading": "Profit factor and expectancy",
+          "body": "**Profit factor** divides the dollars you won by the dollars you lost. Above 1 means the winners paid more than the losers took.\n\nBook $150 of wins and $100 of losses. 150 divided by 100 is 1.5. You made $1.50 in wins for every $1 you gave back.\n\n**Expectancy** is the average dollars you expect per trade if you keep following the same plan. A positive average is an **edge**. Edge is not a vibe that this one looks good. Edge is the average over a pile of trades.\n\nA negative expectancy means the plan tends to lose even when you follow it. Excitement will not repair that. You change the plan, or you stop trading it."
+        },
+        {
+          "heading": "Green days, red days, and tilt",
+          "body": "A **green day** closed in profit. A **red day** closed at a loss. One of either is almost no evidence.\n\n**Tilt** is trading while angry, scared, or desperate. The plan leaves. The clicks get faster.\n\n**Revenge trading** is the famous version of tilt. You take a loss, then jump straight back in to make it back right now. A small red day becomes a much bigger one.",
+          "callout": {
+            "kind": "watch",
+            "title": "Heads up",
+            "text": "One green day does not prove an edge. One red day does not prove the plan is broken. Stats need a pile of trades. A screenshot is a story."
+          }
+        }
+      ],
+      "terms": [
+        {
+          "term": "Win rate",
+          "definition": "Winning trades divided by all trades, usually shown as a percent.",
+          "example": "4 winners out of 10 trades is a 40% win rate.",
+          "category": "Stats"
+        },
+        {
+          "term": "Profit factor",
+          "definition": "Gross winning dollars divided by gross losing dollars.",
+          "example": "$150 of wins and $100 of losses is a profit factor of 1.5.",
+          "category": "Stats"
+        },
+        {
+          "term": "Expectancy",
+          "definition": "The average result you expect per trade if you repeat the plan many times.",
+          "example": "A plan that averages +$8 a trade has positive expectancy. One lucky trade is not the average.",
+          "category": "Stats"
+        },
+        {
+          "term": "Edge",
+          "definition": "A positive expectancy. The plan tends to make money over many trades.",
+          "example": "Feeling confident on one setup is not an edge. The record of many trades is.",
+          "category": "Stats"
+        },
+        {
+          "term": "Green day",
+          "definition": "A day that finished with a profit.",
+          "example": "You closed the day at +$60. That day was green, even if one trade inside it was red.",
+          "category": "Stats"
+        },
+        {
+          "term": "Red day",
+          "definition": "A day that finished with a loss.",
+          "example": "You closed the day at -$40. One red day is not a verdict on the whole plan.",
+          "category": "Stats"
+        },
+        {
+          "term": "Tilt",
+          "definition": "Trading from anger, fear, or desperation instead of the plan.",
+          "example": "After two losses you start clicking faster and skipping the stop. That is tilt.",
+          "category": "Stats"
+        },
+        {
+          "term": "Revenge trading",
+          "definition": "Jumping back in right away to try to win a loss back.",
+          "example": "You lose $20 and immediately double the size to 'get it back.' That is revenge trading.",
+          "category": "Stats"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "Win rate is:",
+          "answers": [
+            "Your dollar profit today",
+            "Winning trades divided by all trades",
+            "The bid-ask spread",
+            "How long you held"
+          ],
+          "correct_index": 1,
+          "explanation": "Win rate counts how often you won. It does not, by itself, say whether the dollars added up."
+        },
+        {
+          "question": "A profit factor above 1 means:",
+          "answers": [
+            "You won every single trade",
+            "Winning dollars beat losing dollars",
+            "You never had a red day",
+            "Your stop never got hit"
+          ],
+          "correct_index": 1,
+          "explanation": "Profit factor compares winner dollars with loser dollars. Above 1 means the winners paid more than the losers cost. You can still have losing trades."
+        },
+        {
+          "question": "Expectancy is:",
+          "answers": [
+            "One lucky trade",
+            "The average result you expect per trade",
+            "The high of the session",
+            "The margin on MNQ"
+          ],
+          "correct_index": 1,
+          "explanation": "Expectancy is the average over many trades if you follow the plan. One winner is a story. The average is the stat."
+        },
+        {
+          "question": "Revenge trading means:",
+          "answers": [
+            "Writing down what happened",
+            "Jumping back in to win a loss back fast",
+            "Taking the stop you planned",
+            "Staying flat for the day"
+          ],
+          "correct_index": 1,
+          "explanation": "Revenge trading is re-entering right away to undo a loss. It is a form of tilt, not a plan."
+        }
+      ]
+    },
+    {
+      "id": "sessions",
+      "number": 8,
+      "module": "risk-and-the-day",
+      "title": "Market Sessions and Activity",
+      "summary": "RTH versus overnight, volume, liquidity, volatility, and chop versus trend.",
+      "one_sentence": "The same market acts differently at the open, midday, and overnight, mostly because of how many people are trading.",
+      "takeaway": "RTH is 9:30 a.m. to 4:00 p.m. Eastern. ETH is the rest, including overnight. Chop is a box. A trend is a push that keeps going.",
+      "diagram": {
+        "type": "sessions",
+        "caption": "Index futures trade most of the week. The brighter block is RTH, 9:30 a.m. to 4:00 p.m. Eastern, when the stock market is open."
+      },
+      "sections": [
+        {
+          "heading": "The daytime session, and the rest of the clock",
+          "body": "U.S. stock-index futures, including MNQ and ES, trade almost all week. They are not limited to stock-market hours. There is a short break in the evening, and they close over the weekend.\n\n- **RTH** means regular trading hours: **9:30 a.m. to 4:00 p.m. Eastern**, the same window as the U.S. stock market. A lot of the day's volume shows up here.\n- **ETH** means extended hours. It is everything outside that window, including the **overnight**. It can be quiet, and it can still jump on news.\n- **Pre-market** is the time before the 9:30 open. Stock trading is just warming up. Futures are already moving.\n- **The open** is the first minutes after 9:30. It is often fast.\n- **The close** is the last minutes into 4:00 p.m. Eastern. It often gets busy again.",
+          "callout": {
+            "kind": "picture",
+            "title": "Clock check",
+            "text": "9:30 a.m. Eastern is 6:30 a.m. Pacific. If you are on the West Coast, the open is early. The market does not wait for a convenient alarm."
+          }
+        },
+        {
+          "heading": "Volume, liquidity, and volatility",
+          "body": "**Volume** is how many contracts changed hands. High volume means a crowd showed up.\n\n**Liquidity** is how easy it is to get in and out without shoving the price. Lots of waiting orders and a tight spread means a more liquid market. Thin liquidity means your order can move the price, and slippage gets worse.\n\n**Volatility** is how fast and how far price is swinging. High volatility means big candles. Low volatility means a quiet chart.\n\nThe open is often busy and wild at the same time. Parts of the overnight are the other way: fewer people, so a smaller order moves price more."
+        },
+        {
+          "heading": "Chop and trend",
+          "body": "**Chop** means price is bouncing around without picking a direction. People also call that a range. It is easy to get teased into a trade that goes nowhere.\n\nA **trend** means price is pushing one way and actually making progress. An uptrend keeps working on higher highs. A downtrend keeps working on lower lows.\n\nNeither one is the \"right\" market. They ask for different behavior. Being able to say \"this is chop\" or \"this is a trend\" is the skill. Naming it is the win for this lesson.",
+          "callout": {
+            "kind": "watch",
+            "title": "Heads up",
+            "text": "A quiet overnight chart can wake up in one candle when news hits. Thin liquidity plus a surprise is a slippage machine. If you are new, the regular daytime session is the simpler room to watch."
+          }
+        }
+      ],
+      "terms": [
+        {
+          "term": "RTH",
+          "definition": "Regular trading hours. For these U.S. index futures, 9:30 a.m. to 4:00 p.m. Eastern.",
+          "example": "The stock market is open during RTH, and a lot of futures volume shows up then too.",
+          "category": "Sessions"
+        },
+        {
+          "term": "ETH",
+          "definition": "Extended trading hours. The electronic session outside RTH, including overnight.",
+          "example": "A move at 8 p.m. Eastern happened during ETH, not during the regular stock-market day.",
+          "category": "Sessions"
+        },
+        {
+          "term": "Overnight",
+          "definition": "The hours after the daytime session and before the next morning's open.",
+          "example": "Overnight is part of ETH. Fewer people are often trading, so moves can be jumpy.",
+          "category": "Sessions"
+        },
+        {
+          "term": "Pre-market",
+          "definition": "The hours before the 9:30 a.m. Eastern stock open, while futures are already trading.",
+          "example": "Futures can move a long way in the pre-market before the opening bell.",
+          "category": "Sessions"
+        },
+        {
+          "term": "The open",
+          "definition": "The first minutes after 9:30 a.m. Eastern. Often fast.",
+          "example": "The open is a busy window, not a single magic price.",
+          "category": "Sessions"
+        },
+        {
+          "term": "The close",
+          "definition": "The last minutes heading into 4:00 p.m. Eastern. Often busy again.",
+          "example": "Volume frequently picks up into the close as people finish the day.",
+          "category": "Sessions"
+        },
+        {
+          "term": "Volume",
+          "definition": "How many contracts traded during a stretch of time.",
+          "example": "A candle with huge volume means a lot of contracts changed hands, not just that the candle was tall.",
+          "category": "Sessions"
+        },
+        {
+          "term": "Liquidity",
+          "definition": "How easy it is to enter and exit without moving the price yourself.",
+          "example": "A tight spread and lots of orders usually means better liquidity and less slippage.",
+          "category": "Sessions"
+        },
+        {
+          "term": "Volatility",
+          "definition": "How fast and how far price is moving.",
+          "example": "Big candles mean higher volatility. A chart that barely leaves a small box is quiet.",
+          "category": "Sessions"
+        },
+        {
+          "term": "Chop",
+          "definition": "Price bouncing back and forth without a clear direction. Also called a range.",
+          "example": "Three fake breakouts in a row that all fall back into the box is classic chop.",
+          "category": "Sessions"
+        },
+        {
+          "term": "Trend",
+          "definition": "Price pushing one direction and making progress.",
+          "example": "Higher highs, over and over, is an uptrend. Lower lows is a downtrend.",
+          "category": "Sessions"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "RTH for these U.S. index futures lines up with:",
+          "answers": [
+            "Only the overnight hours",
+            "9:30 a.m. to 4:00 p.m. Eastern",
+            "Saturday and Sunday",
+            "Crypto markets only"
+          ],
+          "correct_index": 1,
+          "explanation": "RTH is the regular session, 9:30 a.m. to 4:00 p.m. Eastern. Overnight belongs to ETH."
+        },
+        {
+          "question": "Volume measures:",
+          "answers": [
+            "Your profit and loss",
+            "How many contracts traded",
+            "The tick size",
+            "Your win rate"
+          ],
+          "correct_index": 1,
+          "explanation": "Volume counts contracts traded. A tall candle can still have light volume, and a small candle can have heavy volume."
+        },
+        {
+          "question": "Liquidity is about:",
+          "answers": [
+            "How easy it is to get in and out",
+            "Whether the candle is green",
+            "Your account password",
+            "A guaranteed profit"
+          ],
+          "correct_index": 0,
+          "explanation": "Liquidity is how easily you can trade without shoving the price. It is not a promise of profit."
+        },
+        {
+          "question": "Chop means:",
+          "answers": [
+            "A strong one-direction push",
+            "Price bouncing with no clear direction",
+            "The market is closed for good",
+            "You got a perfect fill"
+          ],
+          "correct_index": 1,
+          "explanation": "Chop, or a range, is back-and-forth price with no clean direction. A trend is the one-direction push."
+        },
+        {
+          "question": "ETH includes:",
+          "answers": [
+            "Only 9:30 a.m. to 4:00 p.m.",
+            "Overnight and other hours outside RTH",
+            "Just the weekend shutdown",
+            "Only stock shares"
+          ],
+          "correct_index": 1,
+          "explanation": "ETH is the extended session around RTH, including overnight. The weekend shutdown is when futures are closed, not a name for ETH."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CME Group, E-mini S&P 500 contract specifications (includes trading hours)",
+          "url": "https://www.cmegroup.com/markets/equities/us-index/e-mini-sandp500.contractSpecs.html"
+        }
+      ]
+    },
+    {
+      "id": "accounts",
+      "number": 9,
+      "module": "risk-and-the-day",
+      "title": "Accounts and Getting Started",
+      "summary": "Sim, live, funded accounts, evals, max drawdown, and margin.",
+      "one_sentence": "Sim is practice money, live is your money, and a funded account is a firm's money with rules that can end it.",
+      "takeaway": "Learn the buttons in sim first. Margin is the deposit that lets you hold a futures trade. It is not the full size of the deal.",
+      "diagram": {
+        "type": "margin",
+        "caption": "Example only: at a price of 21,000, one MNQ is tied to $42,000 of index value (21,000 x $2). Margin is just the deposit your broker requires, and that number changes."
+      },
+      "sections": [
+        {
+          "heading": "Practice money, your money, and a firm's money",
+          "body": "**Sim** is short for simulation. People also call it **paper trading**. The prices can be the real market. The money is fake. This is where you learn the buttons without paying tuition to the market.\n\nA **live account** uses your money at a broker. Losses leave. So do wins, after fees.\n\nA **funded account**, also called a **prop account**, means a firm lets you trade the firm's money after you pass their test. You follow their rules. If there is a profit, it is shared the way the agreement says.\n\nAn **eval** is that test. You usually need a profit target without breaking a loss rule. Pass, and they may fund you. Fail, and they do not.",
+          "callout": {
+            "kind": "example",
+            "title": "Real life",
+            "text": "Sim is a flight simulator. Live trading is the plane. An eval is a checkride with a printed rule list. Doing fine in the simulator does not make the checkride casual."
+          }
+        },
+        {
+          "heading": "The line you cannot cross, and the deposit",
+          "body": "On many prop accounts, **max drawdown** is the most the account may fall before you fail. Cross it and the account is over, even if price would have come back a few minutes later.\n\nA screen that says $50,000, with a $2,000 max drawdown, is not an invitation to lose $50,000. The $2,000 is the real budget.\n\n**Margin** is the deposit a broker sets aside so you can hold the futures trade. It is not the full size of the contract. It is also not a gift, and it is not a cap on your loss by itself.",
+          "callout": {
+            "kind": "math",
+            "title": "Dollar check",
+            "text": "Say MNQ is priced at 21,000. One contract is tied to 21,000 x $2 = $42,000 of index value. You do not pay $42,000. You post margin, a much smaller deposit. Your broker posts the current number. That gap is the leverage from Lesson 1."
+          }
+        },
+        {
+          "heading": "A sane order of operations",
+          "body": "You do not need a live account to learn this language.\n\n- Get the words in this course until they feel ordinary.\n- Use sim until orders, stops, and P&L make sense on the screen.\n- Before any real trade, write the contract, the stop, and the dollar risk.\n- If you ever take an eval, read the drawdown rule twice.\n\nNothing here is a signal to buy or sell. It is the vocabulary, so the rest of the Discord sounds like English.",
+          "callout": {
+            "kind": "try",
+            "title": "Try this",
+            "text": "On paper, not with real money, write one pretend MNQ trade: entry, stop, target, and how many contracts keep the stop inside a $40 risk. Use $2 per point from the contract lesson."
+          }
+        }
+      ],
+      "terms": [
+        {
+          "term": "Sim",
+          "definition": "A practice account. Prices can be real, and the money is not.",
+          "example": "You place a stop in sim to learn the button. A loss there does not take your rent money.",
+          "category": "Accounts"
+        },
+        {
+          "term": "Paper trading",
+          "definition": "Another name for sim. Practicing without real money.",
+          "example": "Paper trading an order is a rehearsal, not a result you can spend.",
+          "category": "Accounts"
+        },
+        {
+          "term": "Live account",
+          "definition": "A brokerage account that uses your real money.",
+          "example": "A live fill can help or hurt the actual balance. Sim cannot.",
+          "category": "Accounts"
+        },
+        {
+          "term": "Funded account",
+          "definition": "An account where you trade a firm's money under that firm's rules, usually after a test.",
+          "example": "A funded account is not a gift of cash. Break the rules and it can be closed.",
+          "category": "Accounts"
+        },
+        {
+          "term": "Prop account",
+          "definition": "Short for proprietary account. The same idea as a funded account: the firm's money, their rules.",
+          "example": "Traders say 'prop' when they mean a firm-backed account with a drawdown rule.",
+          "category": "Accounts"
+        },
+        {
+          "term": "Eval",
+          "definition": "The test a firm gives you before it lets you trade a funded account.",
+          "example": "An eval might ask for a profit target without breaking a daily loss limit.",
+          "category": "Accounts"
+        },
+        {
+          "term": "Max drawdown",
+          "definition": "The largest drop a prop account is allowed before you fail.",
+          "example": "A $2,000 max drawdown means falling past that line can end the account, no matter the big balance on the header.",
+          "category": "Accounts"
+        },
+        {
+          "term": "Margin",
+          "definition": "The deposit a broker requires so you can hold a futures position. It is not the full contract value.",
+          "example": "At a price of 21,000, one MNQ is tied to $42,000 of index value, but you only post the margin deposit.",
+          "category": "Accounts"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "Paper trading (sim) uses:",
+          "answers": [
+            "Your real money",
+            "Practice money",
+            "A firm's profit split",
+            "Only crypto coins"
+          ],
+          "correct_index": 1,
+          "explanation": "Sim, or paper trading, uses practice money. A live account uses yours. A funded account uses the firm's, with rules."
+        },
+        {
+          "question": "An eval is:",
+          "answers": [
+            "The 4:00 p.m. stock close",
+            "A test before some firms fund you",
+            "A kind of candlestick",
+            "The bid-ask spread"
+          ],
+          "correct_index": 1,
+          "explanation": "An eval is a firm's test. Pass it, under their rules, and they may give you a funded account."
+        },
+        {
+          "question": "Margin on a futures trade is:",
+          "answers": [
+            "The full contract value, paid in cash",
+            "A deposit that lets you hold the trade",
+            "Your take-profit price",
+            "A promise you cannot lose"
+          ],
+          "correct_index": 1,
+          "explanation": "Margin is a deposit, not the full size of the deal. At 21,000, one MNQ is tied to $42,000 of index value. You do not pay that $42,000 up front."
+        },
+        {
+          "question": "A prop max drawdown of $2,000 means:",
+          "answers": [
+            "You can lose the whole headline balance",
+            "Falling past that line can end the account",
+            "You must make $2,000 every day",
+            "Stop-losses are banned"
+          ],
+          "correct_index": 1,
+          "explanation": "Max drawdown is a failure line. A big number at the top of the screen does not raise that line."
+        }
+      ],
+      "sources": [
+        {
+          "name": "National Futures Association, Opportunity and Risk: An Educational Guide to Trading Futures",
+          "url": "https://www.nfa.futures.org/investors/index.html"
+        }
+      ]
+    }
+  ],
+  "preview": []
+}

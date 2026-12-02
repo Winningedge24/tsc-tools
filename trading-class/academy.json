@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "title": "TSC Trading Academy",
+  "tagline": "Short courses for people who have never traded.",
+  "intro": {
+    "headline": "Learn the words. Then learn the craft.",
+    "lede": "Three short courses for someone who has never traded. Course 1 is open: plain words, a quiz after every lesson, and a glossary you can search. Courses 2 and 3 are on the way. Your progress stays on this device."
+  },
+  "channel_name": "🎓│trading-class",
+  "channel_id": "1576743870258094264",
+  "embed_color": 15119440,
+  "default_start_date": "2026-12-07",
+  "cadence": "weekly",
+  "poll_duration_hours": 24,
+  "disclaimer": "Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit. Margins, hours, and prop-firm rules change. Check CME Group, your broker, and any agreement you signed.",
+  "sources": [
+    {
+      "name": "U.S. Commodity Futures Trading Commission, Learn & Protect",
+      "url": "https://www.cftc.gov/LearnAndProtect"
+    },
+    {
+      "name": "National Futures Association, Investor Best Practices",
+      "url": "https://www.nfa.futures.org/investors/investor-resources/files/investor-best-practices.html"
+    }
+  ],
+  "courses": [
+    "courses/course-1.json",
+    "courses/course-2.json",
+    "courses/course-3.json"
+  ]
+}

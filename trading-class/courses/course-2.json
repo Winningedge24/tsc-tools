@@ -1,0 +1,36 @@
+{
+  "id": "course-2",
+  "number": 2,
+  "title": "Most Used Indicators & Tools",
+  "status": "coming_soon",
+  "summary": "The lines and numbers people put on a chart, and what each one is actually saying.",
+  "description": "Not open yet. When it opens, you will learn the chart tools people mention every day: what each one measures, and what it does not.",
+  "preview": [
+    {
+      "title": "EMAs",
+      "blurb": "A moving average that reacts faster to new prices. Why traders talk about the 9 and the 21, in plain words."
+    },
+    {
+      "title": "VWAP",
+      "blurb": "The average price for the day, weighted by how much traded at each price. Why the day often treats it like a magnet."
+    },
+    {
+      "title": "RSI",
+      "blurb": "A speed gauge for how stretched a push is. Useful context. Not a magic buy or sell button."
+    },
+    {
+      "title": "Keltner Channels",
+      "blurb": "A band around price that shows what has been normal lately, and what counts as stretched."
+    },
+    {
+      "title": "Volume tools",
+      "blurb": "Volume bars and relative volume, so you can see when the crowd actually showed up."
+    },
+    {
+      "title": "Using a tool without obeying it",
+      "blurb": "How to read an indicator as a clue, not a boss. Price still comes first."
+    }
+  ],
+  "modules": [],
+  "lessons": []
+}
