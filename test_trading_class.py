@@ -59,15 +59,15 @@ class BookTests(unittest.TestCase):
         self.assertEqual(
             titles,
             [
-                "Buy and Sell",
-                "Candles",
-                "Up and Down",
-                "Steps and Tickets",
-                "Buyers and Sellers",
-                "Shield and Treasure",
-                "Wins and Losses",
-                "Busy and Quiet",
-                "The Piggy Bank",
+                "Buy, Sell & Profit",
+                "Candlesticks",
+                "Long, Short, Bull & Bear",
+                "Ticks, Points & Contracts",
+                "Bid, Ask & Orders",
+                "Stop-Loss, Take-Profit & Risk",
+                "Win Rate & Profit Factor",
+                "Market Sessions & Volatility",
+                "Accounts & Drawdown",
             ],
         )
         for chapter in self.book["chapters"]:

@@ -12,8 +12,8 @@
     {
       "id": "buy-sell",
       "number": 1,
-      "title": "Buy and Sell",
-      "summary": "Tags, coins, and the stand.",
+      "title": "Buy, Sell & Profit",
+      "summary": "Buying, selling, and the money you keep or lose.",
       "pages": [
         {
           "term": "Market",
@@ -83,8 +83,8 @@
     {
       "id": "candles",
       "number": 2,
-      "title": "Candles",
-      "summary": "Pictures of the price.",
+      "title": "Candlesticks",
+      "summary": "Green, red, the body, and the wicks.",
       "pages": [
         {
           "term": "Candlestick",
@@ -161,8 +161,8 @@
     {
       "id": "up-down",
       "number": 3,
-      "title": "Up and Down",
-      "summary": "Bulls, bears, and watching.",
+      "title": "Long, Short, Bull & Bear",
+      "summary": "Wanting the price up, down, or just watching.",
       "pages": [
         {
           "term": "Bull and Bear",
@@ -239,8 +239,8 @@
     {
       "id": "steps",
       "number": 4,
-      "title": "Steps and Tickets",
-      "summary": "Tiny hops and bigger hops.",
+      "title": "Ticks, Points & Contracts",
+      "summary": "Tiny price hops, bigger hops, and one ticket.",
       "pages": [
         {
           "term": "Tick",
@@ -310,8 +310,8 @@
     {
       "id": "stall",
       "number": 5,
-      "title": "Buyers and Sellers",
-      "summary": "Two prices, and the gap.",
+      "title": "Bid, Ask & Orders",
+      "summary": "The buyers' price, the sellers' price, and how you get in.",
       "pages": [
         {
           "term": "Bid and Ask",
@@ -395,8 +395,8 @@
     {
       "id": "safety",
       "number": 6,
-      "title": "Shield and Treasure",
-      "summary": "A way out, and a prize.",
+      "title": "Stop-Loss, Take-Profit & Risk",
+      "summary": "Where you get out, and the money you might lose or win.",
       "pages": [
         {
           "term": "Stop-Loss",
@@ -466,8 +466,8 @@
     {
       "id": "stars",
       "number": 7,
-      "title": "Wins and Losses",
-      "summary": "How often, and how big.",
+      "title": "Win Rate & Profit Factor",
+      "summary": "How often you win, and whether the wins are bigger.",
       "pages": [
         {
           "term": "Win Rate",
@@ -520,8 +520,8 @@
     {
       "id": "sky",
       "number": 8,
-      "title": "Busy and Quiet",
-      "summary": "The day bell and the box.",
+      "title": "Market Sessions & Volatility",
+      "summary": "When the market is busy, quiet, bouncing, or pushing.",
       "pages": [
         {
           "term": "Day Bell",
@@ -591,8 +591,8 @@
     {
       "id": "piggy",
       "number": 9,
-      "title": "The Piggy Bank",
-      "summary": "Play coins, real coins, and a red line.",
+      "title": "Accounts & Drawdown",
+      "summary": "Practice, real money, and how far you can fall.",
       "pages": [
         {
           "term": "Practice",
