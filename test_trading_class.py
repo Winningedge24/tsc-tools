@@ -41,12 +41,12 @@ class BookTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.book = tc.load_book(BOOK_PATH)
 
-    def test_one_picture_book_of_nine_chapters(self) -> None:
+    def test_one_picture_book_of_ten_chapters(self) -> None:
         self.assertEqual(self.book["title"], "Trading Words")
         self.assertEqual(self.book["channel_id"], "1576743870258094264")
         self.assertIn("not financial advice", self.book["disclaimer"].lower())
         self.assertEqual(self.book["start_date"], "2026-12-07")
-        self.assertEqual(len(self.book["chapters"]), 9)
+        self.assertEqual(len(self.book["chapters"]), 10)
         self.assertEqual(tc.validate_book(self.book), [])
         self.assertFalse((ROOT / "trading-class" / "academy.json").exists())
         self.assertFalse((ROOT / "trading-class" / "courses").exists())
@@ -68,6 +68,7 @@ class BookTests(unittest.TestCase):
                 "Win Rate & Profit Factor",
                 "Market Sessions & Volatility",
                 "Accounts & Drawdown",
+                "Stocks, Index Funds & Futures",
             ],
         )
         for chapter in self.book["chapters"]:
