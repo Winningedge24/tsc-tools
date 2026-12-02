@@ -1,0 +1,781 @@
+{
+  "version": 1,
+  "title": "Trading Words",
+  "subtitle": "A picture book of beginner trading words.",
+  "channel_name": "\ud83c\udf93\u2502trading-class",
+  "channel_id": "1576743870258094264",
+  "embed_color": 15119440,
+  "start_date": "2026-12-07",
+  "poll_duration_hours": 24,
+  "disclaimer": "Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.",
+  "chapters": [
+    {
+      "id": "card-stand",
+      "number": 1,
+      "title": "The Card Stand",
+      "play": "card-stand",
+      "summary": "Buy and sell a card.",
+      "pages": [
+        {
+          "text": "This is a card stand. You can buy a card. Later you can sell it."
+        },
+        {
+          "text": "Tap Buy. Slide the price tag up or down. Then tap Sell and watch the coins."
+        },
+        {
+          "text": "Green coins mean you made money. Red coins mean the price went down."
+        },
+        {
+          "text": "The price is the number on the tag. A market is people buying and selling."
+        }
+      ],
+      "quiz": [
+        {
+          "question": "You buy a card for $2 and sell it for $5. What happened?",
+          "answers": [
+            "You got more coins",
+            "You lost coins",
+            "The card vanished"
+          ],
+          "correct_index": 0,
+          "explanation": "$5 is more than $2, so you got extra coins."
+        },
+        {
+          "question": "You buy at $5 and sell at $2. What happened?",
+          "answers": [
+            "You got more coins",
+            "You lost coins",
+            "The tag broke"
+          ],
+          "correct_index": 1,
+          "explanation": "You paid $5 and only got $2 back. That is a loss."
+        },
+        {
+          "question": "What is a price?",
+          "answers": [
+            "The number on the tag",
+            "A kind of candy",
+            "Your friend's name"
+          ],
+          "correct_index": 0,
+          "explanation": "The price is the number people will pay right now."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Market",
+          "definition": "A place where people buy and sell.",
+          "example": "A card stand is a tiny market.",
+          "category": "Shop",
+          "icon": "shop"
+        },
+        {
+          "term": "Price",
+          "definition": "The number on the tag right now.",
+          "example": "The tag says $4, so the price is $4.",
+          "category": "Shop",
+          "icon": "tag"
+        },
+        {
+          "term": "Profit",
+          "definition": "Extra coins you keep after selling higher.",
+          "example": "Buy at $2 and sell at $5. You get $3 more.",
+          "category": "Shop",
+          "icon": "coin"
+        },
+        {
+          "term": "Loss",
+          "definition": "Coins you lose when you sell lower.",
+          "example": "Buy at $5 and sell at $2. You lose $3.",
+          "category": "Shop",
+          "icon": "coin"
+        }
+      ]
+    },
+    {
+      "id": "candle",
+      "number": 2,
+      "title": "The Candle",
+      "play": "candle",
+      "summary": "Make a candle grow.",
+      "pages": [
+        {
+          "text": "A candle tells a tiny story. It shows where the price started and where it finished."
+        },
+        {
+          "text": "Slide the four tags. The fat body grows. The thin wicks stretch up and down."
+        },
+        {
+          "text": "Green means the finish is higher than the start. Red means the finish is lower."
+        },
+        {
+          "text": "The fat middle is the body. The thin lines are wicks. They mark the high and the low."
+        }
+      ],
+      "quiz": [
+        {
+          "question": "A green candle means the finish is:",
+          "answers": [
+            "Higher than the start",
+            "Lower than the start",
+            "The shop is closed"
+          ],
+          "correct_index": 0,
+          "explanation": "Green means the close finished above the open."
+        },
+        {
+          "question": "The thin lines on a candle are:",
+          "answers": [
+            "Wicks",
+            "Tickets",
+            "Piggy banks"
+          ],
+          "correct_index": 0,
+          "explanation": "Wicks are the thin lines. They show prices the candle visited."
+        },
+        {
+          "question": "The fat middle of a candle is:",
+          "answers": [
+            "The body",
+            "The spread",
+            "The night sky"
+          ],
+          "correct_index": 0,
+          "explanation": "The body runs from the start price to the finish price."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Candlestick",
+          "definition": "A picture that tells the price story.",
+          "example": "One candle can be green or red.",
+          "category": "Picture",
+          "icon": "candle"
+        },
+        {
+          "term": "Open",
+          "definition": "The price where the candle started.",
+          "example": "The open is the first number.",
+          "category": "Picture",
+          "icon": "candle"
+        },
+        {
+          "term": "High",
+          "definition": "The highest price the candle touched.",
+          "example": "A tall top wick marks the high.",
+          "category": "Picture",
+          "icon": "candle"
+        },
+        {
+          "term": "Low",
+          "definition": "The lowest price the candle touched.",
+          "example": "A long bottom wick marks the low.",
+          "category": "Picture",
+          "icon": "candle"
+        },
+        {
+          "term": "Close",
+          "definition": "The price where the candle finished.",
+          "example": "The close decides green or red.",
+          "category": "Picture",
+          "icon": "candle"
+        },
+        {
+          "term": "Body",
+          "definition": "The fat part from the start to the finish.",
+          "example": "A tall body means a big move.",
+          "category": "Picture",
+          "icon": "candle"
+        },
+        {
+          "term": "Wick",
+          "definition": "The thin line above or below the body.",
+          "example": "A wick shows a price that did not stay.",
+          "category": "Picture",
+          "icon": "candle"
+        }
+      ]
+    },
+    {
+      "id": "seesaw",
+      "number": 3,
+      "title": "Bull and Bear",
+      "play": "seesaw",
+      "summary": "Bull up, bear down.",
+      "pages": [
+        {
+          "text": "The bull wants the price to go up. The bear wants the price to go down."
+        },
+        {
+          "text": "Pick a side. Slide the balloon. The right side cheers. The wrong side sighs."
+        },
+        {
+          "text": "Long means you want up. Short means you want down. Flat means you are watching."
+        }
+      ],
+      "quiz": [
+        {
+          "question": "A bull wants the price to:",
+          "answers": [
+            "Go up",
+            "Go down",
+            "Hide in a pocket"
+          ],
+          "correct_index": 0,
+          "explanation": "Bulls cheer when the price climbs."
+        },
+        {
+          "question": "Short means you want the price to:",
+          "answers": [
+            "Go down",
+            "Go up",
+            "Turn into candy"
+          ],
+          "correct_index": 0,
+          "explanation": "Short is the bear side. You want the price to fall."
+        },
+        {
+          "question": "Flat means:",
+          "answers": [
+            "You are just watching",
+            "You must buy now",
+            "The candle is green"
+          ],
+          "correct_index": 0,
+          "explanation": "Flat means you have no trade on. You are watching."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Bull",
+          "definition": "The side that wants the price to go up.",
+          "example": "Pick the bull, then slide the balloon up.",
+          "category": "Animals",
+          "icon": "bull"
+        },
+        {
+          "term": "Bear",
+          "definition": "The side that wants the price to go down.",
+          "example": "The bear cheers when the balloon sinks.",
+          "category": "Animals",
+          "icon": "bear"
+        },
+        {
+          "term": "Long",
+          "definition": "You want the price to go up.",
+          "example": "A long trade is the bull side.",
+          "category": "Animals",
+          "icon": "bull"
+        },
+        {
+          "term": "Short",
+          "definition": "You want the price to go down.",
+          "example": "A short trade is the bear side.",
+          "category": "Animals",
+          "icon": "bear"
+        },
+        {
+          "term": "Flat",
+          "definition": "You are not in a trade. You are watching.",
+          "example": "No bull and no bear. You are flat.",
+          "category": "Animals",
+          "icon": "eye"
+        }
+      ]
+    },
+    {
+      "id": "stones",
+      "number": 4,
+      "title": "Tiny Steps",
+      "play": "stones",
+      "summary": "Tiny hops, bigger hops.",
+      "pages": [
+        {
+          "text": "A tick is one tiny hop. A point is a bigger hop. Four tiny hops make one point."
+        },
+        {
+          "text": "Tap a hop. Pick how many tickets you hold. The piggy bank counts the coins."
+        },
+        {
+          "text": "On the small MNQ ticket, one tick is $0.50 and one point is $2."
+        }
+      ],
+      "quiz": [
+        {
+          "question": "On MNQ, one point is worth:",
+          "answers": [
+            "$2",
+            "$20",
+            "$50"
+          ],
+          "correct_index": 0,
+          "explanation": "MNQ is the small ticket. One point is $2."
+        },
+        {
+          "question": "How many ticks make one point?",
+          "answers": [
+            "4",
+            "1",
+            "10"
+          ],
+          "correct_index": 0,
+          "explanation": "Four tiny hops make one bigger point."
+        },
+        {
+          "question": "One MNQ tick is worth:",
+          "answers": [
+            "$0.50",
+            "$5",
+            "$12.50"
+          ],
+          "correct_index": 0,
+          "explanation": "Each tiny MNQ hop is fifty cents."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Tick",
+          "definition": "One tiny price hop. On MNQ it is $0.50.",
+          "example": "Tap +1 Tick and the piggy adds fifty cents.",
+          "category": "Steps",
+          "icon": "hop"
+        },
+        {
+          "term": "Point",
+          "definition": "A bigger hop. Four ticks. On MNQ it is $2.",
+          "example": "One point on MNQ adds $2 to the piggy.",
+          "category": "Steps",
+          "icon": "hop"
+        },
+        {
+          "term": "Contract",
+          "definition": "One ticket. More tickets means more coins.",
+          "example": "Two tickets move twice as many coins.",
+          "category": "Steps",
+          "icon": "ticket"
+        },
+        {
+          "term": "MNQ",
+          "definition": "The small Nasdaq ticket. One point is $2.",
+          "example": "This book plays with MNQ coins.",
+          "category": "Steps",
+          "icon": "ticket"
+        }
+      ]
+    },
+    {
+      "id": "stall",
+      "number": 5,
+      "title": "The Market Stall",
+      "play": "stall",
+      "summary": "Buy now, or wait.",
+      "pages": [
+        {
+          "text": "Buyers stand on the left with a bid. Sellers stand on the right with an ask."
+        },
+        {
+          "text": "Buy Now takes the ask right away. Wait for My Price sits until the tag comes down."
+        },
+        {
+          "text": "The gap between bid and ask is the spread. A fill means the trade really happened."
+        }
+      ],
+      "quiz": [
+        {
+          "question": "Buy Now fills at:",
+          "answers": [
+            "The ask, right away",
+            "Only tomorrow",
+            "The piggy bank"
+          ],
+          "correct_index": 0,
+          "explanation": "A market buy pays the ask right now."
+        },
+        {
+          "question": "The spread is:",
+          "answers": [
+            "The gap between bid and ask",
+            "A green candle",
+            "Your name"
+          ],
+          "correct_index": 0,
+          "explanation": "The spread is the space between the buyers and the sellers."
+        },
+        {
+          "question": "A fill means:",
+          "answers": [
+            "The trade happened",
+            "You are watching",
+            "The sun came up"
+          ],
+          "correct_index": 0,
+          "explanation": "Filled means the buy or sell really went through."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Bid",
+          "definition": "The price buyers will pay right now.",
+          "example": "The buyers' sign is the bid.",
+          "category": "Stall",
+          "icon": "shop"
+        },
+        {
+          "term": "Ask",
+          "definition": "The price sellers want right now.",
+          "example": "Buy Now pays the ask.",
+          "category": "Stall",
+          "icon": "shop"
+        },
+        {
+          "term": "Spread",
+          "definition": "The gap between the bid and the ask.",
+          "example": "A wide gap means the sides are far apart.",
+          "category": "Stall",
+          "icon": "gap"
+        },
+        {
+          "term": "Market order",
+          "definition": "Buy or sell right now at the current price.",
+          "example": "Buy Now is a market order.",
+          "category": "Stall",
+          "icon": "bolt"
+        },
+        {
+          "term": "Limit order",
+          "definition": "Wait until the price comes to your number.",
+          "example": "Wait for My Price is a limit order.",
+          "category": "Stall",
+          "icon": "tag"
+        },
+        {
+          "term": "Fill",
+          "definition": "The moment the trade really happens.",
+          "example": "You are filled when the card is yours.",
+          "category": "Stall",
+          "icon": "check"
+        }
+      ]
+    },
+    {
+      "id": "castle",
+      "number": 6,
+      "title": "Shield and Treasure",
+      "play": "castle",
+      "summary": "A shield and a chest.",
+      "pages": [
+        {
+          "text": "Your flag is where you start. The shield is where you get out if you are wrong."
+        },
+        {
+          "text": "Slide the shield and the treasure chest. Watch the coins you can lose and win."
+        },
+        {
+          "text": "Risk is what you might lose. Reward is what you hope to win."
+        }
+      ],
+      "quiz": [
+        {
+          "question": "The shield is your:",
+          "answers": [
+            "Stop, if you are wrong",
+            "Treasure prize",
+            "Night sky"
+          ],
+          "correct_index": 0,
+          "explanation": "The shield is the stop. It gets you out."
+        },
+        {
+          "question": "Risk means:",
+          "answers": [
+            "Coins you might lose",
+            "Coins in a candy jar",
+            "The morning crowd"
+          ],
+          "correct_index": 0,
+          "explanation": "Risk is the coins between your flag and your shield."
+        },
+        {
+          "question": "You risk 2 coins to try to win 4. That is:",
+          "answers": [
+            "1 to 2",
+            "4 to 1",
+            "A tie"
+          ],
+          "correct_index": 0,
+          "explanation": "Two coins of risk and four coins of reward is 1 to 2."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Stop-loss",
+          "definition": "The shield. You get out if the price hits it.",
+          "example": "Slide the shield closer to lose fewer coins.",
+          "category": "Safety",
+          "icon": "shield"
+        },
+        {
+          "term": "Take-profit",
+          "definition": "The treasure. You get out when you win enough.",
+          "example": "The chest is your take-profit.",
+          "category": "Safety",
+          "icon": "chest"
+        },
+        {
+          "term": "Risk",
+          "definition": "The coins you might lose on the trade.",
+          "example": "A closer shield means less risk.",
+          "category": "Safety",
+          "icon": "shield"
+        },
+        {
+          "term": "Reward",
+          "definition": "The coins you hope to win.",
+          "example": "A farther chest means more reward.",
+          "category": "Safety",
+          "icon": "chest"
+        }
+      ]
+    },
+    {
+      "id": "stars",
+      "number": 7,
+      "title": "Ten Stars",
+      "play": "stars",
+      "summary": "Ten little stars.",
+      "pages": [
+        {
+          "text": "Ten stars is one little game. Green stars are wins. Red stars are losses."
+        },
+        {
+          "text": "Slide how often you win. Slide how big the wins and losses are. Watch the piggy."
+        },
+        {
+          "text": "You can miss a lot and still grow the piggy if the green stars are bigger."
+        }
+      ],
+      "quiz": [
+        {
+          "question": "Win rate means:",
+          "answers": [
+            "How often you win",
+            "The price tag",
+            "The night crowd"
+          ],
+          "correct_index": 0,
+          "explanation": "Win rate is the green stars out of all the stars."
+        },
+        {
+          "question": "Four green stars out of ten means:",
+          "answers": [
+            "4 wins out of 10",
+            "10 wins",
+            "No game at all"
+          ],
+          "correct_index": 0,
+          "explanation": "Four green stars is four wins. The other six are losses."
+        },
+        {
+          "question": "The piggy can still grow if you miss a lot when:",
+          "answers": [
+            "Wins are bigger than losses",
+            "You never play",
+            "Every star is red"
+          ],
+          "correct_index": 0,
+          "explanation": "Big green stars can beat a pile of tiny red ones."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Win rate",
+          "definition": "How often you win, out of all your tries.",
+          "example": "Four green stars out of ten is a 40% win rate.",
+          "category": "Stars",
+          "icon": "star"
+        },
+        {
+          "term": "Profit factor",
+          "definition": "Win coins compared with loss coins.",
+          "example": "More win coins than loss coins means the piggy grows.",
+          "category": "Stars",
+          "icon": "pig"
+        },
+        {
+          "term": "Edge",
+          "definition": "The game tends to grow your coins over many tries.",
+          "example": "One lucky star is not an edge. The whole board is.",
+          "category": "Stars",
+          "icon": "star"
+        }
+      ]
+    },
+    {
+      "id": "sky",
+      "number": 8,
+      "title": "The Sky Clock",
+      "play": "sky",
+      "summary": "A sky full of bells.",
+      "pages": [
+        {
+          "text": "The market is like a playground. Sometimes it is full. Sometimes it is quiet."
+        },
+        {
+          "text": "Tap the sky. Watch the crowd and the waves change from night to the big bell."
+        },
+        {
+          "text": "The regular day bell runs from 9:30 to 4:00. Night can still move, with fewer people."
+        }
+      ],
+      "quiz": [
+        {
+          "question": "The regular day bell runs:",
+          "answers": [
+            "9:30 to 4:00",
+            "Only at midnight",
+            "Just on Saturday"
+          ],
+          "correct_index": 0,
+          "explanation": "That daytime bell is called RTH. It is 9:30 to 4:00 Eastern."
+        },
+        {
+          "question": "Price bouncing in a little box is:",
+          "answers": [
+            "Chop",
+            "A strong one-way push",
+            "The piggy bank"
+          ],
+          "correct_index": 0,
+          "explanation": "Chop is bouncing with no clear way to go."
+        },
+        {
+          "question": "NY Open is when:",
+          "answers": [
+            "The big bell rings and it gets loud",
+            "Everyone is asleep",
+            "The shop is gone"
+          ],
+          "correct_index": 0,
+          "explanation": "The New York open is the loud, busy part of the day."
+        }
+      ],
+      "terms": [
+        {
+          "term": "RTH",
+          "definition": "The regular day bell, 9:30 to 4:00 Eastern.",
+          "example": "NY Open and NY Close sit inside RTH.",
+          "category": "Sky",
+          "icon": "sun"
+        },
+        {
+          "term": "Chop",
+          "definition": "Price bouncing with no clear direction.",
+          "example": "Midday often looks like chop.",
+          "category": "Sky",
+          "icon": "wave"
+        },
+        {
+          "term": "Volume",
+          "definition": "How many people are trading.",
+          "example": "A big crowd means more volume.",
+          "category": "Sky",
+          "icon": "crowd"
+        },
+        {
+          "term": "Trend",
+          "definition": "Price pushing one way and keeping going.",
+          "example": "Tall waves in one direction are a trend.",
+          "category": "Sky",
+          "icon": "wave"
+        }
+      ]
+    },
+    {
+      "id": "piggy",
+      "number": 9,
+      "title": "The Piggy Bank",
+      "play": "piggy",
+      "summary": "The piggy and the line.",
+      "pages": [
+        {
+          "text": "A practice piggy uses play coins. A real piggy uses your real coins."
+        },
+        {
+          "text": "Tap Win or Loss. Climb toward the flag. Stay above the red safety line."
+        },
+        {
+          "text": "A club piggy is someone else's coins. Cross the red line and the game can stop."
+        }
+      ],
+      "quiz": [
+        {
+          "question": "Practice coins are:",
+          "answers": [
+            "Play money",
+            "Rent money",
+            "The red line"
+          ],
+          "correct_index": 0,
+          "explanation": "Practice, or sim, uses play coins so you can learn the buttons."
+        },
+        {
+          "question": "The red safety line means:",
+          "answers": [
+            "Falling past it can stop the game",
+            "You must win every tap",
+            "The sun is up"
+          ],
+          "correct_index": 0,
+          "explanation": "That line is a drawdown limit. Cross it and the game can end."
+        },
+        {
+          "question": "A club piggy uses:",
+          "answers": [
+            "Someone else's coins, with rules",
+            "Only candy",
+            "Infinite free coins"
+          ],
+          "correct_index": 0,
+          "explanation": "A funded account is the club's coins. You still have to follow the rules."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Sim",
+          "definition": "Practice with play coins, not real ones.",
+          "example": "The practice piggy is a sim.",
+          "category": "Bank",
+          "icon": "pig"
+        },
+        {
+          "term": "Live account",
+          "definition": "A piggy that uses your real coins.",
+          "example": "A loss in a live account is real.",
+          "category": "Bank",
+          "icon": "coin"
+        },
+        {
+          "term": "Funded account",
+          "definition": "The club's coins, with rules you must follow.",
+          "example": "The club piggy can stop if you cross the red line.",
+          "category": "Bank",
+          "icon": "pig"
+        },
+        {
+          "term": "Drawdown",
+          "definition": "How far you have fallen from a high spot.",
+          "example": "The red line marks the drop you must not pass.",
+          "category": "Bank",
+          "icon": "line"
+        },
+        {
+          "term": "Margin",
+          "definition": "A small pile of coins the shop holds so you can play.",
+          "example": "Margin is not the whole price of the card.",
+          "category": "Bank",
+          "icon": "coin"
+        }
+      ]
+    }
+  ]
+}

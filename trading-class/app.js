@@ -1,42 +1,27 @@
-/* TSC Trading Academy — static multi-course app. No accounts, no remote APIs.
-   Progress is stored per course under tsc-trading-academy-v1. */
+/* Trading Words — one picture book. No accounts, no remote APIs.
+   Progress stays on this device under tsc-trading-academy-v1. */
 (function () {
   "use strict";
 
   var STORAGE_KEY = "tsc-trading-academy-v1";
-  var ACADEMY_URL = "academy.json";
-  var CATEGORY_ORDER = [
-    "Markets",
-    "Charts",
-    "Positions",
-    "Contracts",
-    "Orders",
-    "Risk",
-    "Stats",
-    "Sessions",
-    "Accounts",
-  ];
+  var BOOK_URL = "book.json";
 
   var state = {
-    academy: null,
-    courses: [],
+    book: null,
     progress: loadProgress(),
   };
 
-  var glossaryUi = {
-    q: "",
-    category: "all",
-    lessonKey: "all",
-  };
+  var glossaryUi = { q: "", category: "all" };
 
   function loadProgress() {
     try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      var data = raw ? JSON.parse(raw) : {};
-      var courses = data && data.courses && typeof data.courses === "object" ? data.courses : {};
-      return { courses: courses };
+      var data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      return {
+        completed: Array.isArray(data.completed) ? data.completed : [],
+        quiz: data.quiz && typeof data.quiz === "object" ? data.quiz : {},
+      };
     } catch (err) {
-      return { courses: {} };
+      return { completed: [], quiz: {} };
     }
   }
 
@@ -44,23 +29,8 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.progress));
     } catch (err) {
-      /* Private browsing can block storage. The page still works. */
+      /* Private mode can block storage. The book still works. */
     }
-  }
-
-  function courseProgress(courseId) {
-    if (!state.progress.courses || typeof state.progress.courses !== "object") {
-      state.progress.courses = {};
-    }
-    var bucket = state.progress.courses[courseId];
-    if (!bucket || typeof bucket !== "object") {
-      bucket = { completed: [], quiz: {}, lastLesson: "" };
-      state.progress.courses[courseId] = bucket;
-    }
-    if (!Array.isArray(bucket.completed)) bucket.completed = [];
-    if (!bucket.quiz || typeof bucket.quiz !== "object") bucket.quiz = {};
-    if (typeof bucket.lastLesson !== "string") bucket.lastLesson = "";
-    return bucket;
   }
 
   function escapeHtml(value) {
@@ -71,48 +41,12 @@
       .replace(/"/g, "&quot;");
   }
 
-  function formatInline(text) {
-    return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-  }
-
-  function paragraphs(text) {
-    return String(text || "")
-      .trim()
-      .split(/\n\n+/)
-      .filter(function (block) { return block.trim(); })
-      .map(function (block) {
-        var lines = block.split(/\n/).filter(function (line) { return line.trim(); });
-        var isList = lines.length > 0 && lines.every(function (line) {
-          return /^\s*[-•*]\s+/.test(line);
-        });
-        if (isList) {
-          return (
-            "<ul>" +
-            lines
-              .map(function (line) {
-                return "<li>" + formatInline(line.replace(/^\s*[-•*]\s+/, "")) + "</li>";
-              })
-              .join("") +
-            "</ul>"
-          );
-        }
-        return "<p>" + formatInline(block).replace(/\n/g, "<br>") + "</p>";
-      })
-      .join("");
-  }
-
   function parseRoute() {
-    var hash = (location.hash || "#/").replace(/^#/, "");
-    var parts = hash.split("/").filter(Boolean);
+    var parts = (location.hash || "#/").replace(/^#/, "").split("/").filter(Boolean);
     if (!parts.length) return { name: "home" };
-    if (parts[0] === "glossary") return { name: "glossary", courseId: null };
-    if (parts[0] === "course" && parts[1]) {
-      var courseId = decodeURIComponent(parts[1]);
-      if (parts[2] === "lesson" && parts[3]) {
-        return { name: "lesson", courseId: courseId, lessonId: decodeURIComponent(parts[3]) };
-      }
-      if (parts[2] === "glossary") return { name: "glossary", courseId: courseId };
-      return { name: "course", courseId: courseId };
+    if (parts[0] === "glossary") return { name: "glossary" };
+    if (parts[0] === "read" && parts[1]) {
+      return { name: "read", id: decodeURIComponent(parts[1]), page: Number(parts[2] || 0) };
     }
     return { name: "home" };
   }
@@ -124,548 +58,809 @@
     });
   }
 
-  function courseById(id) {
-    for (var i = 0; i < state.courses.length; i++) {
-      if (state.courses[i].id === id) return state.courses[i];
+  function chapters() {
+    return (state.book && state.book.chapters) || [];
+  }
+
+  function chapterById(id) {
+    for (var i = 0; i < chapters().length; i++) {
+      if (chapters()[i].id === id) return chapters()[i];
     }
     return null;
   }
 
-  function isLive(course) {
-    return !!course && course.status === "live" && (course.lessons || []).length > 0;
+  function isDone(id) {
+    return state.progress.completed.indexOf(id) !== -1;
   }
 
-  function liveCourses() {
-    return state.courses.filter(isLive);
-  }
-
-  function lessonById(course, id) {
-    var lessons = (course && course.lessons) || [];
-    for (var i = 0; i < lessons.length; i++) {
-      if (lessons[i].id === id) return lessons[i];
-    }
-    return null;
-  }
-
-  function isDone(courseId, lessonId) {
-    return courseProgress(courseId).completed.indexOf(lessonId) !== -1;
-  }
-
-  function savedChoices(courseId, lessonId) {
-    var quiz = courseProgress(courseId).quiz[lessonId];
-    if (!quiz || !quiz.choices || typeof quiz.choices !== "object") return {};
+  function savedChoices(id) {
+    var quiz = state.progress.quiz[id];
+    if (!quiz || !quiz.choices) return {};
     return quiz.choices;
   }
 
-  function quizFinished(lesson, choices) {
-    return (lesson.quiz || []).every(function (_question, index) {
-      return Object.prototype.hasOwnProperty.call(choices, String(index));
-    });
+  function quizPageCount(chapter) {
+    return chapter.pages.length + 1;
   }
 
-  function scoreQuiz(lesson, choices) {
-    var correct = 0;
-    (lesson.quiz || []).forEach(function (question, index) {
-      if (choices[String(index)] === question.correct_index) correct += 1;
-    });
-    return { correct: correct, total: (lesson.quiz || []).length };
-  }
-
-  function completedCount(course) {
-    var known = {};
-    (course.lessons || []).forEach(function (lesson) { known[lesson.id] = true; });
-    return courseProgress(course.id).completed.filter(function (id) { return known[id]; }).length;
-  }
-
-  function termCount(course) {
-    var count = 0;
-    (course.lessons || []).forEach(function (lesson) {
-      count += (lesson.terms || []).length;
-    });
-    return count;
-  }
-
-  function continueLesson(course) {
-    var lessons = course.lessons || [];
-    if (!lessons.length) return null;
-    var last = lessonById(course, courseProgress(course.id).lastLesson);
-    if (last && !isDone(course.id, last.id)) return last;
-    for (var i = 0; i < lessons.length; i++) {
-      if (!isDone(course.id, lessons[i].id)) return lessons[i];
-    }
-    return lessons[0];
-  }
-
-  function neighbor(course, lesson, step) {
-    var lessons = course.lessons || [];
-    var index = -1;
-    for (var i = 0; i < lessons.length; i++) {
-      if (lessons[i].id === lesson.id) index = i;
-    }
-    if (index < 0) return null;
-    return lessons[index + step] || null;
-  }
-
-  function moduleGroups(course) {
-    var groups = (course.modules || []).map(function (mod) {
-      return { module: mod, lessons: [] };
-    });
-    var byId = {};
-    groups.forEach(function (group) { byId[group.module.id] = group; });
-    var loose = [];
-    (course.lessons || []).forEach(function (lesson) {
-      if (lesson.module && byId[lesson.module]) byId[lesson.module].lessons.push(lesson);
-      else loose.push(lesson);
-    });
-    if (loose.length) {
-      groups.push({ module: { id: "lessons", title: "Lessons", blurb: "" }, lessons: loose });
-    }
-    return groups.filter(function (group) { return group.lessons.length; });
+  function icon(name) {
+    var art = {
+      shop: '<rect x="10" y="28" width="44" height="26" rx="4" fill="#f0c56a"/><path d="M8 28 L32 10 L56 28" fill="#1c7c66"/><rect x="26" y="36" width="12" height="18" fill="#fff7e8"/>',
+      tag: '<path d="M12 20 H36 L54 34 L34 54 L12 36 Z" fill="#e6b450"/><circle cx="24" cy="32" r="4" fill="#1b2230"/>',
+      coin: '<circle cx="32" cy="32" r="18" fill="#e6b450" stroke="#b8862c" stroke-width="3"/><text x="32" y="38" text-anchor="middle" font-size="16" font-family="system-ui" font-weight="700" fill="#1b2230">$</text>',
+      candle: '<line x1="32" y1="8" x2="32" y2="56" stroke="#1c7c66" stroke-width="4"/><rect x="22" y="20" width="20" height="24" rx="3" fill="#1c7c66"/>',
+      bull: '<circle cx="32" cy="36" r="16" fill="#1c7c66"/><circle cx="18" cy="18" r="6" fill="#1c7c66"/><circle cx="46" cy="18" r="6" fill="#1c7c66"/>',
+      bear: '<circle cx="32" cy="36" r="16" fill="#b94a3c"/><circle cx="18" cy="20" r="7" fill="#b94a3c"/><circle cx="46" cy="20" r="7" fill="#b94a3c"/>',
+      eye: '<circle cx="32" cy="32" r="16" fill="#efe6cf" stroke="#1b2230" stroke-width="3"/><circle cx="32" cy="32" r="6" fill="#1b2230"/>',
+      hop: '<circle cx="14" cy="44" r="8" fill="#e6b450"/><circle cx="32" cy="30" r="8" fill="#1c7c66"/><circle cx="50" cy="18" r="8" fill="#5b9fd4"/>',
+      ticket: '<rect x="12" y="18" width="40" height="28" rx="4" fill="#5b9fd4"/><circle cx="12" cy="32" r="4" fill="#fff7e8"/><circle cx="52" cy="32" r="4" fill="#fff7e8"/>',
+      gap: '<rect x="8" y="24" width="16" height="16" rx="3" fill="#1c7c66"/><rect x="40" y="24" width="16" height="16" rx="3" fill="#b94a3c"/>',
+      bolt: '<path d="M36 8 L16 36 H30 L26 56 L48 26 H34 Z" fill="#e6b450"/>',
+      check: '<circle cx="32" cy="32" r="18" fill="#1c7c66"/><path d="M20 33 L28 42 L46 22" fill="none" stroke="#fff" stroke-width="4"/>',
+      shield: '<path d="M32 8 L52 16 V32 C52 46 32 56 32 56 C32 56 12 46 12 32 V16 Z" fill="#5b9fd4"/>',
+      chest: '<rect x="12" y="26" width="40" height="24" rx="3" fill="#b8862c"/><rect x="12" y="18" width="40" height="12" rx="3" fill="#e6b450"/><rect x="28" y="28" width="8" height="8" fill="#fff7e8"/>',
+      star: '<path d="M32 8 L38 24 H56 L42 34 L48 52 L32 42 L16 52 L22 34 L8 24 H26 Z" fill="#e6b450"/>',
+      pig: '<ellipse cx="32" cy="36" rx="20" ry="14" fill="#f0a0c0"/><circle cx="40" cy="34" r="6" fill="#f7c5d8"/><circle cx="38" cy="34" r="1.5" fill="#1b2230"/><circle cx="43" cy="34" r="1.5" fill="#1b2230"/>',
+      sun: '<circle cx="32" cy="32" r="10" fill="#e6b450"/><path d="M32 8 V16 M32 48 V56 M8 32 H16 M48 32 H56 M14 14 L20 20 M44 44 L50 50 M50 14 L44 20 M20 44 L14 50" stroke="#e6b450" stroke-width="3"/>',
+      wave: '<path d="M6 40 Q16 24 26 40 T46 40 T62 40" fill="none" stroke="#5b9fd4" stroke-width="4"/>',
+      crowd: '<circle cx="18" cy="28" r="8" fill="#1c7c66"/><circle cx="34" cy="24" r="8" fill="#e6b450"/><circle cx="48" cy="30" r="8" fill="#b94a3c"/>',
+      line: '<path d="M8 48 H56" stroke="#b94a3c" stroke-width="4"/><path d="M12 40 L24 20 L36 34 L52 12" fill="none" stroke="#1c7c66" stroke-width="4"/>',
+    };
+    return '<svg class="mini" viewBox="0 0 64 64" aria-hidden="true">' + (art[name] || art.star) + "</svg>";
   }
 
   function renderHome() {
     markNav("home");
-    var academy = state.academy;
-    document.title = academy.title || "TSC Trading Academy";
-    var intro = academy.intro || {};
-    var cards = state.courses.map(function (course) {
-      var live = isLive(course);
-      var href = "#/course/" + encodeURIComponent(course.id);
-      var badge = live
-        ? '<span class="badge live">Live</span>'
-        : '<span class="badge soon">Coming soon</span>';
-      var body = "";
-      if (live) {
-        var done = completedCount(course);
-        var total = course.lessons.length;
-        var pct = total ? Math.round((done / total) * 100) : 0;
-        var action = done === 0 ? "Open the course" : done === total ? "Review the course" : "Continue the course";
-        body =
-          '<p class="card-meta">' + total + " lessons · " + termCount(course) + " glossary terms · a quiz on every lesson</p>" +
-          '<div class="progress-wrap" aria-hidden="true"><div class="progress-bar" style="width:' + pct + '%"></div></div>' +
-          '<div class="progress-meta"><span>' + done + " of " + total + " lessons finished</span><span>" + pct + "%</span></div>" +
-          '<p class="card-action">' + action + " →</p>";
-      } else {
-        var topics = (course.preview || []).map(function (item) {
-          return "<li><strong>" + escapeHtml(item.title) + "</strong>" + escapeHtml(item.blurb || "") + "</li>";
-        }).join("");
-        body =
-          '<p class="card-meta">Not open yet. Here is the plan, so you know what is coming.</p>' +
-          (topics ? '<ul class="topic-list">' + topics + "</ul>" : "") +
-          '<p class="card-action">See the full preview →</p>';
-      }
+    var book = state.book;
+    document.title = book.title + " · TSC Trading Academy";
+    var tiles = chapters().map(function (chapter) {
+      var done = isDone(chapter.id);
       return (
-        '<li><a class="course-card' + (live ? " live" : " soon") + '" data-status="' + escapeHtml(course.status || "") + '" href="' + href + '">' +
-          '<span class="course-num">' + escapeHtml(course.number) + "</span>" +
-          "<div>" +
-            '<p class="card-kicker">' + badge + "</p>" +
-            "<h2>" + escapeHtml(course.title) + "</h2>" +
-            '<p class="summary">' + escapeHtml(course.summary || "") + "</p>" +
-            body +
-          "</div>" +
-        "</a></li>"
+        '<a class="chapter-tile' + (done ? " done" : "") + '" href="#/read/' + encodeURIComponent(chapter.id) + '/0">' +
+          '<span class="tile-num">' + (done ? "✓" : chapter.number) + "</span>" +
+          icon(tileIcon(chapter.play)) +
+          "<strong>" + escapeHtml(chapter.title) + "</strong>" +
+          "<span>" + escapeHtml(chapter.summary) + "</span>" +
+        "</a>"
       );
     }).join("");
-
     document.getElementById("app").innerHTML =
-      '<p class="kicker">Traders Support Collective</p>' +
-      "<h1>" + escapeHtml(intro.headline || academy.title || "Trading Academy") + "</h1>" +
-      '<p class="lede">' + escapeHtml(intro.lede || "") + "</p>" +
-      '<ol class="track">' + cards + "</ol>";
+      '<div class="cover">' +
+        coverArt() +
+        "<h1>" + escapeHtml(book.title) + "</h1>" +
+        '<p class="lede">' + escapeHtml(book.subtitle) + " Tap a picture. Slide it. See what happens.</p>" +
+        '<div class="chapter-grid">' + tiles + "</div>" +
+      "</div>";
   }
 
-  function renderCourse(courseId) {
+  function tileIcon(play) {
+    return {
+      "card-stand": "shop",
+      candle: "candle",
+      seesaw: "bull",
+      stones: "hop",
+      stall: "shop",
+      castle: "shield",
+      stars: "star",
+      sky: "sun",
+      piggy: "pig",
+    }[play] || "star";
+  }
+
+  function coverArt() {
+    return (
+      '<svg class="cover-art" viewBox="0 0 640 220" role="img" aria-label="An open picture book, a smiling sun, and a card on a stand.">' +
+        '<rect x="70" y="40" width="220" height="150" rx="12" fill="#fff7e8" stroke="#e6b450" stroke-width="4"/>' +
+        '<rect x="300" y="40" width="220" height="150" rx="12" fill="#fff7e8" stroke="#1c7c66" stroke-width="4"/>' +
+        '<circle cx="150" cy="100" r="28" fill="#e6b450"/>' +
+        '<circle cx="140" cy="94" r="3" fill="#1b2230"/><circle cx="160" cy="94" r="3" fill="#1b2230"/>' +
+        '<path d="M140 110 Q150 118 160 110" fill="none" stroke="#1b2230" stroke-width="3"/>' +
+        '<rect x="360" y="70" width="70" height="90" rx="6" fill="#5b9fd4"/>' +
+        '<polygon points="395,78 404,96 424,98 410,112 414,132 395,122 376,132 380,112 366,98 386,96" fill="#e6b450"/>' +
+        '<rect x="430" y="120" width="54" height="36" rx="6" fill="#1c7c66"/>' +
+        '<text x="457" y="143" text-anchor="middle" fill="#fff7e8" font-size="14" font-family="system-ui" font-weight="700">$2</text>' +
+      "</svg>"
+    );
+  }
+
+  function renderRead(id, page) {
     markNav("home");
-    var course = courseById(courseId);
-    if (!course) {
-      document.title = "TSC Trading Academy";
-      document.getElementById("app").innerHTML =
-        '<div class="notebook"><p>That course is not in this academy.</p><p><a href="#/">Back to the academy</a></p></div>';
+    var chapter = chapterById(id);
+    if (!chapter) {
+      document.getElementById("app").innerHTML = '<div class="sheet"><p>That page is not in this book.</p><p><a href="#/">Back to the cover</a></p></div>';
       return;
     }
-    document.title = course.title + " · TSC Trading Academy";
-    if (!isLive(course)) {
-      renderComingSoon(course);
-      return;
+    var total = quizPageCount(chapter);
+    if (!isFinite(page) || page < 0) page = 0;
+    if (page > total - 1) page = total - 1;
+    var onQuiz = page === chapter.pages.length;
+    document.title = chapter.title + " · Trading Words";
+    var dots = "";
+    for (var i = 0; i < total; i++) {
+      dots += '<span class="dot' + (i === page ? " on" : "") + (i === total - 1 ? " quiz-dot" : "") + '"></span>';
     }
-
-    var done = completedCount(course);
-    var total = course.lessons.length;
-    var pct = total ? Math.round((done / total) * 100) : 0;
-    var next = continueLesson(course);
-    var cta = done === 0 ? "Start lesson 1" : done === total ? "Review lesson 1" : "Continue lesson " + next.number;
-    var groups = moduleGroups(course).map(function (group) {
-      var unitDone = group.lessons.filter(function (lesson) { return isDone(course.id, lesson.id); }).length;
-      var rows = group.lessons.map(function (lesson) {
-        var choices = savedChoices(course.id, lesson.id);
-        var finished = quizFinished(lesson, choices);
-        var score = finished ? scoreQuiz(lesson, choices) : null;
-        var scoreNote = score ? " · quiz " + score.correct + "/" + score.total : "";
-        return (
-          '<a class="lesson-row' + (finished ? " done" : "") + '" href="#/course/' + encodeURIComponent(course.id) + "/lesson/" + encodeURIComponent(lesson.id) + '">' +
-            '<span class="mark" aria-hidden="true">' + (finished ? "✓" : lesson.number) + "</span>" +
-            "<div>" +
-              '<span class="num">Lesson ' + lesson.number + " · " + (lesson.quiz || []).length + " questions" + scoreNote + "</span>" +
-              "<strong>" + escapeHtml(lesson.title) + "</strong>" +
-              '<div class="sum">' + escapeHtml(lesson.summary || "") + "</div>" +
-            "</div>" +
-          "</a>"
-        );
-      }).join("");
-      return (
-        '<section class="unit-block">' +
-          '<p class="unit-label">Module</p>' +
-          "<h2>" + escapeHtml(group.module.title) + "</h2>" +
-          (group.module.blurb ? '<p class="module-blurb unit-count">' + escapeHtml(group.module.blurb) + "</p>" : "") +
-          '<p class="unit-count">' + unitDone + " of " + group.lessons.length + " done</p>" +
-          '<div class="lesson-list">' + rows + "</div>" +
-        "</section>"
-      );
-    }).join("");
-
+    var stage = onQuiz ? quizHtml(chapter) : playHtml(chapter);
+    var line = onQuiz ? "Tap the best picture-answer." : chapter.pages[page].text;
+    var backLabel = page === 0 ? "Cover" : "Back";
+    var nextLabel = onQuiz ? (chapter.number === chapters().length ? "The end" : "Next chapter") : (page === chapter.pages.length - 1 ? "Quiz" : "Next");
     document.getElementById("app").innerHTML =
-      '<p class="kicker">Course ' + escapeHtml(course.number) + "</p>" +
-      "<h1>" + escapeHtml(course.title) + "</h1>" +
-      '<p class="lede">' + escapeHtml(course.description || course.summary || "") + "</p>" +
-      '<div class="home-cta">' +
-        '<a href="#/course/' + encodeURIComponent(course.id) + "/lesson/" + encodeURIComponent(next.id) + '">' + escapeHtml(cta) + "</a>" +
-        '<a class="secondary" href="#/course/' + encodeURIComponent(course.id) + '/glossary">Glossary</a>' +
-      "</div>" +
-      '<div class="progress-wrap" aria-hidden="true"><div class="progress-bar" style="width:' + pct + '%"></div></div>' +
-      '<div class="progress-meta"><span>' + done + " of " + total + " lessons finished</span><span>" + pct + "%</span></div>" +
-      '<div class="notebook">' +
-        '<p class="crumb"><a href="#/">Academy</a> · Course ' + escapeHtml(course.number) + "</p>" +
-        groups +
-        '<div class="desk-actions"><button type="button" class="btn ghost" id="reset-progress">Reset this course on this device</button></div>' +
-      "</div>";
+      '<article class="reader">' +
+        '<p class="crumb"><a href="#/">Cover</a> · Chapter ' + chapter.number + " of " + chapters().length + "</p>" +
+        "<h1>" + escapeHtml(chapter.title) + "</h1>" +
+        '<div id="stage">' + stage + "</div>" +
+        '<p class="page-line" id="page-line">' + escapeHtml(line) + "</p>" +
+        '<div class="dots" aria-hidden="true">' + dots + "</div>" +
+        '<div class="turn">' +
+          '<button type="button" class="turn-btn" id="page-back">' + backLabel + "</button>" +
+          '<button type="button" class="turn-btn next" id="page-next">' + nextLabel + "</button>" +
+        "</div>" +
+      "</article>";
+    if (onQuiz) bindQuiz(chapter);
+    else if (PLAY[chapter.play]) PLAY[chapter.play]();
+    document.getElementById("page-back").addEventListener("click", function () {
+      if (page === 0) location.hash = "#/";
+      else location.hash = "#/read/" + encodeURIComponent(chapter.id) + "/" + (page - 1);
+    });
+    document.getElementById("page-next").addEventListener("click", function () {
+      if (!onQuiz) {
+        location.hash = "#/read/" + encodeURIComponent(chapter.id) + "/" + (page + 1);
+        return;
+      }
+      var next = chapters()[chapter.number];
+      location.hash = next ? "#/read/" + encodeURIComponent(next.id) + "/0" : "#/";
+    });
+  }
 
-    var reset = document.getElementById("reset-progress");
-    if (reset) {
-      reset.addEventListener("click", function () {
-        if (!confirm("Erase your checks and quiz answers for this course on this device?")) return;
-        state.progress.courses[course.id] = { completed: [], quiz: {}, lastLesson: "" };
-        saveProgress();
-        renderCourse(course.id);
+  function playHtml(chapter) {
+    if (chapter.play === "card-stand") return standHtml();
+    if (chapter.play === "candle") return candleHtml();
+    if (chapter.play === "seesaw") return seesawHtml();
+    if (chapter.play === "stones") return stonesHtml();
+    if (chapter.play === "stall") return stallHtml();
+    if (chapter.play === "castle") return castleHtml();
+    if (chapter.play === "stars") return starsHtml();
+    if (chapter.play === "sky") return skyHtml();
+    if (chapter.play === "piggy") return piggyHtml();
+    return "";
+  }
+
+  function readout(id) {
+    return '<p class="play-readout" id="' + id + '" aria-live="polite"></p>';
+  }
+
+  function standHtml() {
+    return (
+      '<div class="play" data-play="card-stand">' +
+        '<svg viewBox="0 0 640 280" role="img" aria-label="A trading card on a wooden stand with a price tag.">' +
+          '<rect x="40" y="150" width="560" height="28" rx="8" fill="#c4894a"/>' +
+          '<rect x="80" y="178" width="18" height="70" fill="#a56b32"/>' +
+          '<rect x="540" y="178" width="18" height="70" fill="#a56b32"/>' +
+          '<rect x="230" y="36" width="120" height="160" rx="10" fill="#5b9fd4" stroke="#1b2230" stroke-width="3"/>' +
+          '<polygon points="290,58 302,86 332,90 310,110 316,140 290,126 264,140 270,110 248,90 278,86" fill="#e6b450"/>' +
+          '<g id="stand-tag"><rect x="390" y="70" width="110" height="64" rx="10" fill="#fff7e8" stroke="#e6b450" stroke-width="4"/>' +
+          '<text id="stand-tag-text" x="445" y="112" text-anchor="middle" font-size="28" font-family="system-ui" font-weight="700" fill="#1b2230">$2</text></g>' +
+          '<g id="stand-coins"></g>' +
+        "</svg>" +
+        '<label class="slider-label">Price tag <input id="stand-price" type="range" min="1" max="10" value="2"></label>' +
+        '<div class="play-actions">' +
+          '<button type="button" class="play-btn" id="stand-buy">Buy</button>' +
+          '<button type="button" class="play-btn alt" id="stand-sell">Sell</button>' +
+        "</div>" +
+        readout("stand-readout") +
+      "</div>"
+    );
+  }
+
+  function candleHtml() {
+    return (
+      '<div class="play" data-play="candle">' +
+        '<svg id="candle-svg" viewBox="0 0 360 300" role="img" aria-label="A big candle. Slide open, high, low, and close to change it."></svg>' +
+        '<div class="slider-grid">' +
+          slider("Open", "candle-open", 20, 80, 40) +
+          slider("High", "candle-high", 20, 100, 85) +
+          slider("Low", "candle-low", 0, 80, 25) +
+          slider("Close", "candle-close", 20, 80, 70) +
+        "</div>" +
+        readout("candle-readout") +
+      "</div>"
+    );
+  }
+
+  function seesawHtml() {
+    return (
+      '<div class="play" data-play="seesaw">' +
+        '<svg id="seesaw-svg" viewBox="0 0 640 280" role="img" aria-label="A bull and a bear on a seesaw with a price balloon."></svg>' +
+        '<div class="play-actions">' +
+          '<button type="button" class="play-btn" id="pick-bull" aria-pressed="true">Bull · up</button>' +
+          '<button type="button" class="play-btn alt" id="pick-bear" aria-pressed="false">Bear · down</button>' +
+        "</div>" +
+        '<label class="slider-label">Price balloon <input id="balloon" type="range" min="0" max="100" value="50"></label>' +
+        readout("seesaw-readout") +
+      "</div>"
+    );
+  }
+
+  function stonesHtml() {
+    return (
+      '<div class="play" data-play="stones">' +
+        '<svg id="stones-svg" viewBox="0 0 640 240" role="img" aria-label="Stepping stones and a piggy bank."></svg>' +
+        '<div class="play-actions">' +
+          '<button type="button" class="play-btn" id="tick-up">+1 Tick</button>' +
+          '<button type="button" class="play-btn alt" id="tick-down">−1 Tick</button>' +
+          '<button type="button" class="play-btn" id="point-up">+1 Point</button>' +
+        "</div>" +
+        '<div class="play-actions" id="ticket-row"></div>' +
+        readout("stones-readout") +
+      "</div>"
+    );
+  }
+
+  function stallHtml() {
+    return (
+      '<div class="play" data-play="stall">' +
+        '<svg id="stall-svg" viewBox="0 0 640 240" role="img" aria-label="Buyers on the left and sellers on the right, with a gap between them."></svg>' +
+        '<label class="slider-label">Your wait price <input id="limit-price" type="range" min="6" max="14" value="9"></label>' +
+        '<label class="slider-label">Move the sellers <input id="ask-slide" type="range" min="6" max="14" value="14"></label>' +
+        '<div class="play-actions">' +
+          '<button type="button" class="play-btn" id="market-buy">Buy Now</button>' +
+          '<button type="button" class="play-btn alt" id="limit-buy">Wait for My Price</button>' +
+        "</div>" +
+        readout("stall-readout") +
+      "</div>"
+    );
+  }
+
+  function castleHtml() {
+    return (
+      '<div class="play" data-play="castle">' +
+        '<svg id="castle-svg" viewBox="0 0 640 220" role="img" aria-label="A flag, a shield, and a treasure chest."></svg>' +
+        '<label class="slider-label">Shield <input id="shield-slide" type="range" min="1" max="9" value="6"></label>' +
+        '<label class="slider-label">Treasure <input id="chest-slide" type="range" min="11" max="20" value="16"></label>' +
+        readout("castle-readout") +
+      "</div>"
+    );
+  }
+
+  function starsHtml() {
+    return (
+      '<div class="play" data-play="stars">' +
+        '<div class="star-row" id="star-row"></div>' +
+        '<label class="slider-label">How often you win <input id="win-rate" type="range" min="0" max="100" step="10" value="40"></label>' +
+        '<label class="slider-label">Big win coins <input id="avg-win" type="range" min="1" max="5" value="3"></label>' +
+        '<label class="slider-label">Small loss coins <input id="avg-loss" type="range" min="1" max="5" value="1"></label>' +
+        readout("stars-readout") +
+      "</div>"
+    );
+  }
+
+  function skyHtml() {
+    return (
+      '<div class="play" data-play="sky">' +
+        '<svg id="sky-svg" viewBox="0 0 640 260" role="img" aria-label="A sky that changes from night to a busy day bell."></svg>' +
+        '<div class="play-actions wrap" id="sky-buttons">' +
+          '<button type="button" class="play-btn" data-sky="asia">Asia</button>' +
+          '<button type="button" class="play-btn" data-sky="london">London</button>' +
+          '<button type="button" class="play-btn" data-sky="open">NY Open</button>' +
+          '<button type="button" class="play-btn" data-sky="midday">Midday</button>' +
+          '<button type="button" class="play-btn" data-sky="close">NY Close</button>' +
+        "</div>" +
+        readout("sky-readout") +
+      "</div>"
+    );
+  }
+
+  function piggyHtml() {
+    return (
+      '<div class="play" data-play="piggy">' +
+        '<svg id="piggy-svg" viewBox="0 0 640 220" role="img" aria-label="A piggy bank bar with a goal flag and a red safety line."></svg>' +
+        '<div class="play-actions">' +
+          '<button type="button" class="play-btn" id="mode-practice" aria-pressed="true">Practice</button>' +
+          '<button type="button" class="play-btn alt" id="mode-club" aria-pressed="false">Club coins</button>' +
+        "</div>" +
+        '<div class="play-actions">' +
+          '<button type="button" class="play-btn" id="piggy-win">+ Win</button>' +
+          '<button type="button" class="play-btn alt" id="piggy-loss">− Loss</button>' +
+        "</div>" +
+        readout("piggy-readout") +
+      "</div>"
+    );
+  }
+
+  function slider(label, id, min, max, value) {
+    return (
+      '<label class="slider-label">' + label +
+      ' <input id="' + id + '" type="range" min="' + min + '" max="' + max + '" value="' + value + '"></label>'
+    );
+  }
+
+  var PLAY = {
+    "card-stand": bindStand,
+    candle: bindCandle,
+    seesaw: bindSeesaw,
+    stones: bindStones,
+    stall: bindStall,
+    castle: bindCastle,
+    stars: bindStars,
+    sky: bindSky,
+    piggy: bindPiggy,
+  };
+
+  function bindStand() {
+    var price = document.getElementById("stand-price");
+    var bought = null;
+    function coins(n, win) {
+      var node = document.getElementById("stand-coins");
+      var color = win ? "#1c7c66" : "#b94a3c";
+      var blobs = "";
+      var count = Math.min(6, Math.max(1, Math.abs(n)));
+      for (var i = 0; i < count; i++) {
+        blobs += '<circle cx="' + (80 + i * 28) + '" cy="' + (120 - (i % 2) * 10) + '" r="16" fill="' + color + '"/>';
+      }
+      node.innerHTML = blobs;
+    }
+    function paint() {
+      document.getElementById("stand-tag-text").textContent = "$" + price.value;
+    }
+    function say(text) {
+      document.getElementById("stand-readout").textContent = text;
+    }
+    price.addEventListener("input", function () {
+      paint();
+      if (bought === null) say("The tag says $" + price.value + ".");
+    });
+    document.getElementById("stand-buy").addEventListener("click", function () {
+      bought = Number(price.value);
+      document.getElementById("stand-coins").innerHTML = "";
+      say("You bought the card for $" + bought + ". Now slide the tag.");
+    });
+    document.getElementById("stand-sell").addEventListener("click", function () {
+      if (bought === null) {
+        say("Tap Buy first.");
+        return;
+      }
+      var now = Number(price.value);
+      var diff = now - bought;
+      coins(diff, diff >= 0);
+      if (diff > 0) say("You sold for $" + now + ". Green coins! You made $" + diff + ".");
+      else if (diff < 0) say("You sold for $" + now + ". Red coins. You lost $" + Math.abs(diff) + ".");
+      else say("You sold for the same $" + now + ". No extra coins.");
+      bought = null;
+    });
+    paint();
+    say("Tap Buy to start.");
+  }
+
+  function bindCandle() {
+    var open = document.getElementById("candle-open");
+    var high = document.getElementById("candle-high");
+    var low = document.getElementById("candle-low");
+    var close = document.getElementById("candle-close");
+    function y(price) {
+      return 24 + (100 - Number(price)) * 2.4;
+    }
+    function draw() {
+      var o = Number(open.value);
+      var c = Number(close.value);
+      var h = Math.max(Number(high.value), o, c);
+      var l = Math.min(Number(low.value), o, c);
+      high.value = String(h);
+      low.value = String(l);
+      var up = c >= o;
+      var color = up ? "#1c7c66" : "#b94a3c";
+      var top = y(Math.max(o, c));
+      var bot = y(Math.min(o, c));
+      var bodyH = Math.max(10, bot - top);
+      var upper = y(h) < top - 4;
+      var lower = y(l) > bot + 4;
+      document.getElementById("candle-svg").innerHTML =
+        '<line x1="150" y1="' + y(h) + '" x2="150" y2="' + y(l) + '" stroke="' + color + '" stroke-width="6"/>' +
+        '<rect x="116" y="' + top + '" width="68" height="' + bodyH + '" rx="8" fill="' + color + '"/>' +
+        '<circle cx="136" cy="' + (top + bodyH / 2) + '" r="4" fill="#fff"/><circle cx="164" cy="' + (top + bodyH / 2) + '" r="4" fill="#fff"/>' +
+        '<text x="210" y="52" font-size="16" font-family="system-ui" font-weight="700" fill="' + (upper ? "#b8862c" : "#8a8172") + '">Upper wick</text>' +
+        '<text x="210" y="150" font-size="16" font-family="system-ui" font-weight="700" fill="#1b2230">Body</text>' +
+        '<text x="210" y="248" font-size="16" font-family="system-ui" font-weight="700" fill="' + (lower ? "#b8862c" : "#8a8172") + '">Lower wick</text>';
+      document.getElementById("candle-readout").textContent = up
+        ? "Green candle. It finished higher than it started."
+        : "Red candle. It finished lower than it started.";
+    }
+    [open, high, low, close].forEach(function (node) {
+      node.addEventListener("input", draw);
+    });
+    draw();
+  }
+
+  function bindSeesaw() {
+    var side = "bull";
+    var balloon = document.getElementById("balloon");
+    function draw() {
+      var price = Number(balloon.value);
+      var tilt = (price - 50) / 4;
+      var bullHappy = side === "bull" && price > 55;
+      var bearHappy = side === "bear" && price < 45;
+      var bull = bullHappy ? "#1c7c66" : "#8fb8ac";
+      var bear = bearHappy ? "#b94a3c" : "#e0b2ac";
+      document.getElementById("seesaw-svg").innerHTML =
+        '<rect x="300" y="190" width="40" height="50" fill="#c4894a"/>' +
+        '<g transform="rotate(' + (-tilt) + ' 320 190)">' +
+          '<rect x="80" y="176" width="480" height="16" rx="8" fill="#e6b450"/>' +
+          '<circle cx="140" cy="140" r="36" fill="' + bull + '"/>' +
+          '<circle cx="118" cy="112" r="12" fill="' + bull + '"/><circle cx="162" cy="112" r="12" fill="' + bull + '"/>' +
+          '<text x="140" y="146" text-anchor="middle" fill="#fff" font-size="14" font-family="system-ui" font-weight="700">Bull</text>' +
+          '<circle cx="500" cy="140" r="36" fill="' + bear + '"/>' +
+          '<circle cx="478" cy="108" r="14" fill="' + bear + '"/><circle cx="522" cy="108" r="14" fill="' + bear + '"/>' +
+          '<text x="500" y="146" text-anchor="middle" fill="#fff" font-size="14" font-family="system-ui" font-weight="700">Bear</text>' +
+        "</g>" +
+        '<circle cx="' + (120 + price * 4) + '" cy="48" r="22" fill="#f25f5c"/>' +
+        '<line x1="' + (120 + price * 4) + '" y1="70" x2="320" y2="176" stroke="#1b2230" stroke-width="2"/>';
+      var line = "Slide the balloon.";
+      if (bullHappy) line = "The bull cheers! You wanted up, and the price went up.";
+      else if (bearHappy) line = "The bear cheers! You wanted down, and the price went down.";
+      else if (price > 55) line = "Price went up. The bull side likes that.";
+      else if (price < 45) line = "Price went down. The bear side likes that.";
+      else line = "The seesaw is almost flat. Nudge the balloon.";
+      document.getElementById("seesaw-readout").textContent = line;
+      document.getElementById("pick-bull").setAttribute("aria-pressed", side === "bull" ? "true" : "false");
+      document.getElementById("pick-bear").setAttribute("aria-pressed", side === "bear" ? "true" : "false");
+    }
+    document.getElementById("pick-bull").addEventListener("click", function () { side = "bull"; draw(); });
+    document.getElementById("pick-bear").addEventListener("click", function () { side = "bear"; draw(); });
+    balloon.addEventListener("input", draw);
+    draw();
+  }
+
+  function bindStones() {
+    var ticks = 0;
+    var contracts = 1;
+    var row = document.getElementById("ticket-row");
+    for (var n = 1; n <= 5; n++) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "play-btn tiny";
+      button.textContent = n + (n === 1 ? " ticket" : " tickets");
+      button.setAttribute("data-tickets", String(n));
+      button.addEventListener("click", function (event) {
+        contracts = Number(event.currentTarget.getAttribute("data-tickets"));
+        draw();
+      });
+      row.appendChild(button);
+    }
+    function draw() {
+      var dollars = ticks * 0.5 * contracts;
+      var hop = Math.max(0, Math.min(8, ticks));
+      var x = 70 + hop * 60;
+      document.getElementById("stones-svg").innerHTML =
+        [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) {
+          return '<ellipse cx="' + (70 + i * 60) + '" cy="170" rx="24" ry="12" fill="' + (i < hop ? "#1c7c66" : "#e6b450") + '"/>';
+        }).join("") +
+        '<circle cx="' + x + '" cy="120" r="22" fill="#5b9fd4"/>' +
+        '<circle cx="' + (x - 8) + '" cy="114" r="3" fill="#fff"/><circle cx="' + (x + 8) + '" cy="114" r="3" fill="#fff"/>' +
+        '<ellipse cx="560" cy="150" rx="50" ry="36" fill="#f0a0c0"/>' +
+        '<rect x="530" y="130" width="16" height="18" rx="4" fill="#f7c5d8"/>' +
+        '<text x="560" y="156" text-anchor="middle" font-size="16" font-family="system-ui" font-weight="700" fill="#1b2230">' +
+          (dollars >= 0 ? "+" : "") + "$" + Math.abs(dollars).toFixed(2) + "</text>";
+      Array.prototype.forEach.call(row.querySelectorAll("button"), function (node) {
+        node.setAttribute("aria-pressed", node.getAttribute("data-tickets") === String(contracts) ? "true" : "false");
+      });
+      var sign = dollars > 0 ? "up" : dollars < 0 ? "down" : "flat";
+      document.getElementById("stones-readout").textContent =
+        contracts + (contracts === 1 ? " ticket. " : " tickets. ") +
+        "The piggy is " + sign + " $" + Math.abs(dollars).toFixed(2) + ". One tick is $0.50. One point is $2.";
+    }
+    document.getElementById("tick-up").addEventListener("click", function () { ticks += 1; draw(); });
+    document.getElementById("tick-down").addEventListener("click", function () { ticks -= 1; draw(); });
+    document.getElementById("point-up").addEventListener("click", function () { ticks += 4; draw(); });
+    draw();
+  }
+
+  function bindStall() {
+    var askSlide = document.getElementById("ask-slide");
+    var limit = document.getElementById("limit-price");
+    var waiting = false;
+    var note = "Buyers bid $10. Sellers ask $" + askSlide.value + ".";
+    function draw() {
+      var ask = Number(askSlide.value);
+      var mine = Number(limit.value);
+      if (waiting && ask <= mine) {
+        waiting = false;
+        note = "Filled! The sellers came down to $" + ask + ". That was your price.";
+      }
+      document.getElementById("stall-svg").innerHTML =
+        '<rect x="30" y="40" width="200" height="150" rx="16" fill="#d7efe8"/>' +
+        '<circle cx="100" cy="100" r="28" fill="#1c7c66"/>' +
+        '<text x="100" y="106" text-anchor="middle" fill="#fff" font-size="16" font-family="system-ui" font-weight="700">Bid</text>' +
+        '<text x="130" y="170" text-anchor="middle" fill="#1b2230" font-size="22" font-family="system-ui" font-weight="700">$10</text>' +
+        '<rect x="250" y="70" width="140" height="90" rx="12" fill="#efe6cf"/>' +
+        '<text x="320" y="110" text-anchor="middle" fill="#b8862c" font-size="18" font-family="system-ui" font-weight="700">Gap $' + (ask - 10) + "</text>" +
+        '<text x="320" y="136" text-anchor="middle" fill="#1b2230" font-size="14" font-family="system-ui">spread</text>' +
+        '<rect x="410" y="40" width="200" height="150" rx="16" fill="#f6ddd8"/>' +
+        '<circle cx="520" cy="100" r="28" fill="#b94a3c"/>' +
+        '<text x="520" y="106" text-anchor="middle" fill="#fff" font-size="16" font-family="system-ui" font-weight="700">Ask</text>' +
+        '<text x="500" y="170" text-anchor="middle" fill="#1b2230" font-size="22" font-family="system-ui" font-weight="700">$' + ask + "</text>";
+      document.getElementById("stall-readout").textContent = note;
+    }
+    askSlide.addEventListener("input", function () {
+      if (!waiting) note = "Sellers moved. The ask is $" + askSlide.value + ".";
+      draw();
+    });
+    limit.addEventListener("input", function () {
+      if (!waiting) note = "You will wait for $" + limit.value + ".";
+      draw();
+    });
+    document.getElementById("market-buy").addEventListener("click", function () {
+      waiting = false;
+      note = "Buy Now! You paid the ask, $" + askSlide.value + ", right away.";
+      draw();
+    });
+    document.getElementById("limit-buy").addEventListener("click", function () {
+      var ask = Number(askSlide.value);
+      var mine = Number(limit.value);
+      if (ask <= mine) {
+        waiting = false;
+        note = "Filled right away. The ask is already at your price.";
+      } else {
+        waiting = true;
+        note = "Waiting at $" + mine + ". Slide the sellers down to fill it.";
+      }
+      draw();
+    });
+    draw();
+  }
+
+  function bindCastle() {
+    var shield = document.getElementById("shield-slide");
+    var chest = document.getElementById("chest-slide");
+    function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+    function draw() {
+      var stop = Number(shield.value);
+      var target = Number(chest.value);
+      var risk = 10 - stop;
+      var reward = target - 10;
+      var g = gcd(risk, reward) || 1;
+      var xShield = 40 + stop * 26;
+      var xChest = 40 + target * 26;
+      document.getElementById("castle-svg").innerHTML =
+        '<line x1="40" y1="120" x2="600" y2="120" stroke="#d9d0bc" stroke-width="8"/>' +
+        '<path d="M' + xShield + ' 70 L' + (xShield + 28) + ' 82 V110 H' + (xShield - 28) + ' V82 Z" fill="#5b9fd4"/>' +
+        '<rect x="' + (xChest - 24) + '" y="48" width="48" height="28" rx="4" fill="#b8862c"/>' +
+        '<rect x="' + (xChest - 24) + '" y="36" width="48" height="16" rx="4" fill="#e6b450"/>' +
+        '<path d="M300 150 V40" stroke="#1b2230" stroke-width="4"/>' +
+        '<path d="M300 40 L330 55 H270 Z" fill="#c4453c"/>' +
+        '<text x="300" y="180" text-anchor="middle" font-size="16" font-family="system-ui" font-weight="700" fill="#1b2230">Entry</text>';
+      document.getElementById("castle-readout").textContent =
+        "Risk " + risk + " coins. Reward " + reward + " coins. That is " + (risk / g) + " to " + (reward / g) + ".";
+    }
+    shield.addEventListener("input", draw);
+    chest.addEventListener("input", draw);
+    draw();
+  }
+
+  function bindStars() {
+    var rate = document.getElementById("win-rate");
+    var win = document.getElementById("avg-win");
+    var loss = document.getElementById("avg-loss");
+    var row = document.getElementById("star-row");
+    for (var i = 0; i < 10; i++) {
+      var star = document.createElement("span");
+      star.className = "game-star";
+      star.textContent = "★";
+      row.appendChild(star);
+    }
+    function draw() {
+      var wins = Math.round(Number(rate.value) / 10);
+      var avgWin = Number(win.value);
+      var avgLoss = Number(loss.value);
+      var losses = 10 - wins;
+      var gained = wins * avgWin;
+      var lost = losses * avgLoss;
+      var pnl = gained - lost;
+      var stars = row.querySelectorAll(".game-star");
+      Array.prototype.forEach.call(stars, function (node, index) {
+        node.className = "game-star " + (index < wins ? "win" : "loss");
+      });
+      var factor = lost === 0 ? (gained > 0 ? "all wins" : "0") : (gained / lost).toFixed(1);
+      document.getElementById("stars-readout").textContent =
+        wins + " green stars. Piggy " + (pnl >= 0 ? "+" : "") + pnl + " coins. Profit factor " + factor + ".";
+    }
+    [rate, win, loss].forEach(function (node) { node.addEventListener("input", draw); });
+    draw();
+  }
+
+  function bindSky() {
+    var scenes = {
+      asia: { sky: "#1d2a44", orb: "#f4efe3", orbY: 70, crowd: 2, wave: 18, line: "Night sky. A small quiet crowd." },
+      london: { sky: "#f0c59a", orb: "#e6b450", orbY: 90, crowd: 4, wave: 28, line: "The sky gets light. More friends show up." },
+      open: { sky: "#7ec8e3", orb: "#e6b450", orbY: 54, crowd: 8, wave: 58, line: "The big bell rings. The crowd is loud and the waves are tall." },
+      midday: { sky: "#f6e27a", orb: "#e6b450", orbY: 46, crowd: 5, wave: 22, line: "High sun. The waves bounce in a little box. That is chop." },
+      close: { sky: "#f0a07a", orb: "#c4453c", orbY: 80, crowd: 7, wave: 46, line: "The day bell is ending. People hurry. The waves jump again." },
+    };
+    function draw(key) {
+      var scene = scenes[key];
+      var people = "";
+      for (var i = 0; i < scene.crowd; i++) {
+        people += '<circle cx="' + (80 + i * 60) + '" cy="200" r="16" fill="' + (i % 2 ? "#1c7c66" : "#5b9fd4") + '"/>';
+      }
+      document.getElementById("sky-svg").innerHTML =
+        '<rect x="0" y="0" width="640" height="170" fill="' + scene.sky + '"/>' +
+        '<circle cx="520" cy="' + scene.orbY + '" r="28" fill="' + scene.orb + '"/>' +
+        '<path d="M0 190 Q80 ' + (190 - scene.wave) + " 160 190 T320 190 T480 190 T640 190 V240 H0 Z\" fill=\"#1c7c66\"/>" +
+        people;
+      document.getElementById("sky-readout").textContent = scene.line;
+      Array.prototype.forEach.call(document.querySelectorAll("[data-sky]"), function (node) {
+        node.setAttribute("aria-pressed", node.getAttribute("data-sky") === key ? "true" : "false");
       });
     }
-  }
-
-  function renderComingSoon(course) {
-    var topics = (course.preview || []).map(function (item) {
-      return "<li><strong>" + escapeHtml(item.title) + "</strong>" + escapeHtml(item.blurb || "") + "</li>";
-    }).join("");
-    var opener = liveCourses()[0];
-    var jump = opener
-      ? '<p><a href="#/course/' + encodeURIComponent(opener.id) + '">Start Course ' + escapeHtml(opener.number) + " while this one is in the works</a></p>"
-      : "";
-    document.getElementById("app").innerHTML =
-      '<p class="kicker">Course ' + escapeHtml(course.number) + "</p>" +
-      "<h1>" + escapeHtml(course.title) + "</h1>" +
-      '<p class="lede">' + escapeHtml(course.summary || "") + "</p>" +
-      '<div class="notebook">' +
-        '<p class="crumb"><a href="#/">Academy</a> · Coming soon</p>' +
-        '<p class="soon-note"><strong>This course is not open yet.</strong> ' + escapeHtml(course.description || "Lessons will land in this course later.") + "</p>" +
-        (topics ? '<ul class="preview-list">' + topics + "</ul>" : "") +
-        jump +
-      "</div>";
-  }
-
-  function renderDiagram(diagram) {
-    if (!diagram || !diagram.type || !DIAGRAMS[diagram.type]) return "";
-    var caption = diagram.caption ? "<figcaption>" + escapeHtml(diagram.caption) + "</figcaption>" : "";
-    return '<figure class="diagram">' + DIAGRAMS[diagram.type]() + caption + "</figure>";
-  }
-
-  function renderCallout(note) {
-    if (!note || !note.text) return "";
-    var kind = String(note.kind || "example").replace(/[^a-z]/g, "") || "example";
-    return (
-      '<aside class="callout ' + kind + '">' +
-        '<span class="label">' + escapeHtml(note.title || "Note") + "</span>" +
-        paragraphs(note.text) +
-      "</aside>"
-    );
-  }
-
-  function renderTerms(terms) {
-    if (!terms || !terms.length) return "";
-    var cards = terms.map(function (item) {
-      var example = item.example ? '<span class="ex">Example: ' + escapeHtml(item.example) + "</span>" : "";
-      return (
-        '<p class="trader-word">' +
-          '<span class="tag">' + escapeHtml(item.category || "Term") + "</span> " +
-          "<strong>" + escapeHtml(item.term) + "</strong> — " +
-          escapeHtml(item.definition) +
-          example +
-        "</p>"
-      );
-    }).join("");
-    return '<div class="section"><h2>Words from this lesson</h2>' + cards + "</div>";
-  }
-
-  function sourceList(course, lesson) {
-    var base = course.sources && course.sources.length ? course.sources : ((state.academy && state.academy.sources) || []);
-    var extra = (lesson && lesson.sources) || [];
-    var seen = {};
-    var all = [];
-    base.concat(extra).forEach(function (src) {
-      var key = src.url || src.name;
-      if (!key || seen[key]) return;
-      seen[key] = true;
-      all.push(src);
+    document.getElementById("sky-buttons").addEventListener("click", function (event) {
+      var button = event.target.closest("[data-sky]");
+      if (!button) return;
+      draw(button.getAttribute("data-sky"));
     });
-    return all;
+    draw("open");
   }
 
-  function renderSources(sources) {
-    if (!sources || !sources.length) return "";
-    var items = sources.map(function (src) {
-      var name = escapeHtml(src.name || "");
-      if (src.url) {
-        return '<li><a href="' + escapeHtml(src.url) + '" rel="noopener noreferrer">' + name + "</a></li>";
-      }
-      return "<li>" + name + "</li>";
-    }).join("");
-    return '<details class="sources"><summary>Sources</summary><ul>' + items + "</ul></details>";
-  }
-
-  function renderLesson(courseId, lessonId) {
-    markNav("home");
-    var course = courseById(courseId);
-    if (!course || !isLive(course)) {
-      document.title = "TSC Trading Academy";
-      document.getElementById("app").innerHTML =
-        '<div class="notebook"><p>That lesson is not open.</p><p><a href="#/">Back to the academy</a></p></div>';
-      return;
+  function bindPiggy() {
+    var balance = 50;
+    var club = false;
+    function draw() {
+      var floor = club ? 42 : 30;
+      var goal = 80;
+      var clamped = Math.max(0, Math.min(100, balance));
+      var x = 40 + clamped * 5.4;
+      var warn = balance <= floor;
+      var won = balance >= goal;
+      document.getElementById("piggy-svg").innerHTML =
+        '<rect x="40" y="90" width="540" height="28" rx="14" fill="#efe6cf"/>' +
+        '<rect x="40" y="90" width="' + (clamped * 5.4) + '" height="28" rx="14" fill="' + (warn ? "#b94a3c" : "#1c7c66") + '"/>' +
+        '<line x1="' + (40 + floor * 5.4) + '" y1="70" x2="' + (40 + floor * 5.4) + '" y2="140" stroke="#c4453c" stroke-width="4"/>' +
+        '<text x="' + (40 + floor * 5.4) + '" y="64" text-anchor="middle" font-size="14" font-family="system-ui" fill="#c4453c">Red line</text>' +
+        '<path d="M' + (40 + goal * 5.4) + ' 150 V70" stroke="#1b2230" stroke-width="3"/>' +
+        '<path d="M' + (40 + goal * 5.4) + " 70 l22 12 h-44 z\" fill=\"#e6b450\"/>" +
+        '<circle cx="' + x + '" cy="104" r="16" fill="#f0a0c0" stroke="#1b2230"/>' +
+        '<text x="320" y="190" text-anchor="middle" font-size="22" font-family="system-ui" font-weight="700" fill="#1b2230">' + balance + " coins</text>";
+      var mode = club ? "Club coins. " : "Practice coins. ";
+      var line = mode + "You have " + balance + " coins.";
+      if (warn) line = mode + "You crossed the red safety line. The game can stop.";
+      else if (won) line = mode + "You reached the flag!";
+      document.getElementById("piggy-readout").textContent = line;
+      document.getElementById("mode-practice").setAttribute("aria-pressed", club ? "false" : "true");
+      document.getElementById("mode-club").setAttribute("aria-pressed", club ? "true" : "false");
     }
-    var lesson = lessonById(course, lessonId);
-    if (!lesson) {
-      document.title = "TSC Trading Academy";
-      document.getElementById("app").innerHTML =
-        '<div class="notebook"><p>That lesson is not in this course.</p><p><a href="#/course/' + encodeURIComponent(course.id) + '">Back to the course</a></p></div>';
-      return;
-    }
-
-    document.title = "Lesson " + lesson.number + " · " + lesson.title + " · TSC Trading Academy";
-    var bucket = courseProgress(course.id);
-    bucket.lastLesson = lesson.id;
-    saveProgress();
-
-    var mod = (course.modules || []).filter(function (item) { return item.id === lesson.module; })[0];
-    var prev = neighbor(course, lesson, -1);
-    var next = neighbor(course, lesson, 1);
-    var sections = (lesson.sections || []).map(function (section) {
-      return (
-        '<div class="section"><h2>' + escapeHtml(section.heading || "") + "</h2>" +
-          paragraphs(section.body) +
-          renderCallout(section.callout) +
-        "</div>"
-      );
-    }).join("");
-    var prevLink = prev
-      ? '<a href="#/course/' + encodeURIComponent(course.id) + "/lesson/" + encodeURIComponent(prev.id) + '">← Lesson ' + prev.number + "</a>"
-      : "<span></span>";
-    var nextLink = next
-      ? '<a class="next" href="#/course/' + encodeURIComponent(course.id) + "/lesson/" + encodeURIComponent(next.id) + '">Lesson ' + next.number + " →</a>"
-      : '<a class="next" href="#/course/' + encodeURIComponent(course.id) + '">Back to the course</a>';
-
-    document.getElementById("app").innerHTML =
-      '<p class="kicker">Course ' + escapeHtml(course.number) + (mod ? " · " + escapeHtml(mod.title) : "") + "</p>" +
-      '<div class="notebook">' +
-        '<p class="crumb"><a href="#/">Academy</a> · <a href="#/course/' + encodeURIComponent(course.id) + '">' +
-          escapeHtml(course.title) + "</a> · Lesson " + lesson.number + " of " + course.lessons.length + "</p>" +
-        '<h1 class="lesson-title">' + escapeHtml(lesson.title) + "</h1>" +
-        (lesson.one_sentence ? '<p class="one-sentence"><span>In one sentence</span> ' + escapeHtml(lesson.one_sentence) + "</p>" : "") +
-        sections +
-        renderDiagram(lesson.diagram) +
-        renderTerms(lesson.terms) +
-        (lesson.takeaway ? '<p class="takeaway"><span>Remember this</span> ' + escapeHtml(lesson.takeaway) + "</p>" : "") +
-        renderQuiz(course, lesson) +
-        renderSources(sourceList(course, lesson)) +
-        '<div class="pager">' + prevLink + nextLink + "</div>" +
-      "</div>";
-
-    bindQuiz(course, lesson);
+    document.getElementById("mode-practice").addEventListener("click", function () { club = false; draw(); });
+    document.getElementById("mode-club").addEventListener("click", function () { club = true; draw(); });
+    document.getElementById("piggy-win").addEventListener("click", function () { balance += 10; draw(); });
+    document.getElementById("piggy-loss").addEventListener("click", function () { balance -= 8; draw(); });
+    draw();
   }
 
-  function quizFeedback(question, choice) {
-    var ok = choice === question.correct_index;
-    var label = ok ? "Nice. That's it." : "Not quite.";
-    return '<div class="feedback ' + (ok ? "ok" : "no") + '"><strong>' + label + "</strong> " + escapeHtml(question.explanation || "") + "</div>";
-  }
-
-  function scoreBlock(lesson, choices) {
-    var score = scoreQuiz(lesson, choices);
-    var note = score.correct === score.total
-      ? "You locked these in."
-      : "The misses are marked. The line under each one is the idea to keep.";
-    return (
-      '<div class="quiz-score"><strong>' + score.correct + " of " + score.total + ".</strong> " + escapeHtml(note) + "</div>" +
-      '<div class="score-actions"><button type="button" class="btn ghost" id="retake-quiz">Try the quiz again</button></div>'
-    );
-  }
-
-  function renderQuiz(course, lesson) {
-    var questions = lesson.quiz || [];
-    var choices = savedChoices(course.id, lesson.id);
-    var blocks = questions.map(function (question, index) {
+  function quizHtml(chapter) {
+    var choices = savedChoices(chapter.id);
+    var blocks = chapter.quiz.map(function (question, index) {
       var picked = Object.prototype.hasOwnProperty.call(choices, String(index)) ? choices[String(index)] : null;
-      var buttons = (question.answers || []).map(function (answer, answerIndex) {
+      var buttons = question.answers.map(function (answer, answerIndex) {
         var cls = "choice";
         if (picked !== null) {
           if (answerIndex === question.correct_index) cls += " correct";
           else if (answerIndex === picked) cls += " wrong";
         }
-        return (
-          '<button type="button" class="' + cls + '" data-q="' + index + '" data-choice="' + answerIndex + '"' +
-          (picked !== null ? " disabled" : "") + ">" + escapeHtml(answer) + "</button>"
-        );
+        return '<button type="button" class="' + cls + '" data-q="' + index + '" data-choice="' + answerIndex + '"' +
+          (picked !== null ? " disabled" : "") + ">" + escapeHtml(answer) + "</button>";
       }).join("");
       return (
         '<article class="q-block">' +
-          '<p class="q-num">Question ' + (index + 1) + " of " + questions.length + "</p>" +
-          "<p>" + escapeHtml(question.question || "") + "</p>" +
+          '<p class="q-num">Question ' + (index + 1) + "</p>" +
+          "<p>" + escapeHtml(question.question) + "</p>" +
           '<div class="choices">' + buttons + "</div>" +
-          '<div class="q-feedback" data-feedback="' + index + '">' + (picked !== null ? quizFeedback(question, picked) : "") + "</div>" +
+          '<div class="q-feedback">' + (picked !== null ? feedbackHtml(question, picked) : "") + "</div>" +
         "</article>"
       );
     }).join("");
-    var done = quizFinished(lesson, choices);
-    return (
-      '<div class="quiz" id="quiz">' +
-        "<h2>Quick check</h2>" +
-        '<p class="quiz-lead">' + questions.length + " short questions. Tap an answer. The idea shows up right away.</p>" +
-        blocks +
-        '<div id="quiz-score">' + (done ? scoreBlock(lesson, choices) : "") + "</div>" +
-      "</div>"
-    );
+    var done = quizFinished(chapter);
+    return '<div class="quiz" id="quiz" data-play="quiz">' + blocks + '<div id="quiz-score">' + (done ? scoreHtml(chapter) : "") + "</div></div>";
   }
 
-  function bindQuiz(course, lesson) {
+  function feedbackHtml(question, choice) {
+    var ok = choice === question.correct_index;
+    return '<div class="feedback ' + (ok ? "ok" : "no") + '"><strong>' + (ok ? "Yes!" : "Not this one.") + "</strong> " + escapeHtml(question.explanation) + "</div>";
+  }
+
+  function quizFinished(chapter) {
+    var choices = savedChoices(chapter.id);
+    return chapter.quiz.every(function (_question, index) {
+      return Object.prototype.hasOwnProperty.call(choices, String(index));
+    });
+  }
+
+  function scoreHtml(chapter) {
+    var choices = savedChoices(chapter.id);
+    var correct = 0;
+    chapter.quiz.forEach(function (question, index) {
+      if (choices[String(index)] === question.correct_index) correct += 1;
+    });
+    var ace = correct === chapter.quiz.length;
+    var stars = ace
+      ? '<div class="confetti" aria-hidden="true"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>'
+      : "";
+    var note = ace ? "You got every one. The stars are yours!" : "Good try. The green buttons show the idea. Play it again if you want.";
+    return stars + '<div class="quiz-score' + (ace ? " ace" : "") + '"><strong>' + correct + " of " + chapter.quiz.length + ".</strong> " + note + "</div>" +
+      '<div class="score-actions"><button type="button" class="turn-btn" id="retake-quiz">Try again</button></div>';
+  }
+
+  function bindQuiz(chapter) {
     var root = document.getElementById("quiz");
-    if (!root) return;
     root.addEventListener("click", function (event) {
-      var retake = event.target.closest("#retake-quiz");
-      if (retake) {
-        var cleared = courseProgress(course.id);
-        delete cleared.quiz[lesson.id];
-        cleared.completed = cleared.completed.filter(function (id) { return id !== lesson.id; });
+      if (event.target.closest("#retake-quiz")) {
+        delete state.progress.quiz[chapter.id];
+        state.progress.completed = state.progress.completed.filter(function (id) { return id !== chapter.id; });
         saveProgress();
-        renderLesson(course.id, lesson.id);
+        render();
         return;
       }
       var button = event.target.closest("[data-choice]");
       if (!button || button.disabled) return;
       var index = Number(button.getAttribute("data-q"));
       var choice = Number(button.getAttribute("data-choice"));
-      var question = lesson.quiz[index];
-      var bucket = courseProgress(course.id);
-      if (!bucket.quiz[lesson.id] || typeof bucket.quiz[lesson.id] !== "object") {
-        bucket.quiz[lesson.id] = { choices: {} };
-      }
-      if (!bucket.quiz[lesson.id].choices) bucket.quiz[lesson.id].choices = {};
-      var choices = bucket.quiz[lesson.id].choices;
+      if (!state.progress.quiz[chapter.id]) state.progress.quiz[chapter.id] = { choices: {} };
+      var choices = state.progress.quiz[chapter.id].choices;
       if (Object.prototype.hasOwnProperty.call(choices, String(index))) return;
       choices[String(index)] = choice;
-      if (quizFinished(lesson, choices) && bucket.completed.indexOf(lesson.id) === -1) {
-        bucket.completed.push(lesson.id);
+      if (quizFinished(chapter) && state.progress.completed.indexOf(chapter.id) === -1) {
+        state.progress.completed.push(chapter.id);
       }
       saveProgress();
-
       var block = button.closest(".q-block");
+      var question = chapter.quiz[index];
       Array.prototype.forEach.call(block.querySelectorAll(".choice"), function (node) {
         node.disabled = true;
         var answerIndex = Number(node.getAttribute("data-choice"));
         if (answerIndex === question.correct_index) node.classList.add("correct");
         if (answerIndex === choice && choice !== question.correct_index) node.classList.add("wrong");
       });
-      block.querySelector("[data-feedback]").innerHTML = quizFeedback(question, choice);
-      if (quizFinished(lesson, choices)) {
-        document.getElementById("quiz-score").innerHTML = scoreBlock(lesson, choices);
-      }
+      block.querySelector(".q-feedback").innerHTML = feedbackHtml(question, choice);
+      if (quizFinished(chapter)) document.getElementById("quiz-score").innerHTML = scoreHtml(chapter);
     });
   }
 
-  function collectTerms(courses) {
+  function allTerms() {
     var list = [];
-    courses.forEach(function (course) {
-      (course.lessons || []).forEach(function (lesson) {
-        (lesson.terms || []).forEach(function (item) {
-          list.push({
-            term: item.term,
-            definition: item.definition,
-            example: item.example || "",
-            category: item.category || "General",
-            lessonId: lesson.id,
-            lessonNumber: lesson.number,
-            lessonTitle: lesson.title,
-            courseId: course.id,
-            courseNumber: course.number,
-            courseTitle: course.title,
-          });
+    chapters().forEach(function (chapter) {
+      (chapter.terms || []).forEach(function (item) {
+        list.push({
+          term: item.term,
+          definition: item.definition,
+          example: item.example || "",
+          category: item.category,
+          icon: item.icon,
+          chapterId: chapter.id,
+          chapterNumber: chapter.number,
+          chapterTitle: chapter.title,
         });
       });
     });
-    list.sort(function (a, b) {
-      return a.term.toLowerCase().localeCompare(b.term.toLowerCase());
-    });
+    list.sort(function (a, b) { return a.term.localeCompare(b.term); });
     return list;
   }
 
-  function glossaryCourses(courseId) {
-    if (courseId) {
-      var course = courseById(courseId);
-      return course ? [course] : [];
-    }
-    return liveCourses();
-  }
-
-  function lessonOptionKey(item) {
-    return item.courseId + "/" + item.lessonId;
-  }
-
-  function renderGlossary(courseId) {
+  function renderGlossary() {
     markNav("glossary");
-    document.title = "Glossary · TSC Trading Academy";
-    glossaryUi = { q: "", category: "all", lessonKey: "all" };
-    var courses = glossaryCourses(courseId);
-    if (courseId && (!courses.length || !isLive(courses[0]))) {
-      document.getElementById("app").innerHTML =
-        '<p class="kicker">Glossary</p><h1>Glossary</h1>' +
-        '<div class="notebook"><p>That glossary opens when the course does.</p><p><a href="#/glossary">Browse the live glossary</a></p></div>';
-      return;
-    }
-    var terms = collectTerms(courses);
-    var categories = categoryNames(terms);
-    var lessons = lessonOptions(terms);
+    document.title = "Picture Dictionary · Trading Words";
+    glossaryUi = { q: "", category: "all" };
+    var terms = allTerms();
+    var categories = [];
+    terms.forEach(function (item) {
+      if (categories.indexOf(item.category) === -1) categories.push(item.category);
+    });
     var chips = '<button type="button" class="chip" data-category="all" aria-pressed="true">All</button>' +
       categories.map(function (name) {
-        return '<button type="button" class="chip" data-category="' + escapeHtml(name) + '" aria-pressed="false">' + escapeHtml(name) + "</button>";
+        return '<button type="button" class="chip" data-category="' + escapeHtml(name) + '">' + escapeHtml(name) + "</button>";
       }).join("");
-    var lessonOptionsHtml = '<option value="all">All lessons</option>' + lessons.map(function (item) {
-      var label = "Lesson " + item.lessonNumber + ": " + item.lessonTitle;
-      if (courses.length > 1) label = "Course " + item.courseNumber + " · " + label;
-      return '<option value="' + escapeHtml(lessonOptionKey(item)) + '">' + escapeHtml(label) + "</option>";
-    }).join("");
-    var intro = courses.length === 1
-      ? "Every term from " + courses[0].title + ". Search, or filter by category and lesson."
-      : "Every term from the courses that are open. Search, or filter by category and lesson.";
-
     document.getElementById("app").innerHTML =
-      '<p class="kicker">Traders Support Collective</p>' +
-      "<h1>Glossary</h1>" +
-      '<p class="lede">' + escapeHtml(intro) + "</p>" +
-      '<div class="notebook">' +
-        (courseId ? '<p class="crumb"><a href="#/course/' + encodeURIComponent(courseId) + '">Back to the course</a></p>' : "") +
+      "<h1>Picture Dictionary</h1>" +
+      '<p class="lede">Tap a card. It flips. The back tells you the word in one sentence.</p>' +
+      '<div class="sheet">' +
         '<label for="glossary-search" class="unit-label">Search</label>' +
-        '<input class="search" id="glossary-search" type="search" placeholder="Try tick, long, margin, RTH…" value="">' +
-        '<p class="unit-label">Category</p>' +
+        '<input class="search" id="glossary-search" type="search" placeholder="Try tick, bull, piggy…">' +
         '<div class="filters" id="glossary-categories">' + chips + "</div>" +
-        '<label for="glossary-lesson" class="unit-label">Lesson</label>' +
-        '<select class="search" id="glossary-lesson">' + lessonOptionsHtml + "</select>" +
-        '<div id="glossary-list"></div>' +
+        '<div class="flip-grid" id="glossary-list"></div>' +
       "</div>";
-
     paintGlossary(terms);
     document.getElementById("glossary-search").addEventListener("input", function (event) {
       glossaryUi.q = event.target.value;
@@ -680,249 +875,63 @@
       });
       paintGlossary(terms);
     });
-    document.getElementById("glossary-lesson").addEventListener("change", function (event) {
-      glossaryUi.lessonKey = event.target.value;
-      paintGlossary(terms);
-    });
-  }
-
-  function categoryNames(terms) {
-    var present = {};
-    terms.forEach(function (item) { present[item.category] = true; });
-    var ordered = CATEGORY_ORDER.filter(function (name) { return present[name]; });
-    Object.keys(present).sort().forEach(function (name) {
-      if (ordered.indexOf(name) === -1) ordered.push(name);
-    });
-    return ordered;
-  }
-
-  function lessonOptions(terms) {
-    var seen = {};
-    var list = [];
-    terms.forEach(function (item) {
-      var key = lessonOptionKey(item);
-      if (seen[key]) return;
-      seen[key] = true;
-      list.push(item);
-    });
-    list.sort(function (a, b) {
-      if (a.courseNumber !== b.courseNumber) return a.courseNumber - b.courseNumber;
-      return a.lessonNumber - b.lessonNumber;
-    });
-    return list;
   }
 
   function paintGlossary(terms) {
     var q = glossaryUi.q.trim().toLowerCase();
     var shown = terms.filter(function (item) {
       if (glossaryUi.category !== "all" && item.category !== glossaryUi.category) return false;
-      if (glossaryUi.lessonKey !== "all" && lessonOptionKey(item) !== glossaryUi.lessonKey) return false;
       if (!q) return true;
-      var blob = (item.term + " " + item.definition + " " + item.example + " " + item.category + " " + item.lessonTitle).toLowerCase();
-      return blob.indexOf(q) !== -1;
+      return (item.term + " " + item.definition + " " + item.example).toLowerCase().indexOf(q) !== -1;
     });
-    var list = shown.length
-      ? shown.map(function (item) {
-          return (
-            '<article class="glossary-item">' +
-              "<h3>" + escapeHtml(item.term) + "</h3>" +
-              "<p>" + escapeHtml(item.definition) + "</p>" +
-              (item.example ? '<p class="from">Example: ' + escapeHtml(item.example) + "</p>" : "") +
-              '<p class="cat">' + escapeHtml(item.category) + "</p>" +
-              '<p class="from">From <a href="#/course/' + encodeURIComponent(item.courseId) + "/lesson/" + encodeURIComponent(item.lessonId) + '">Course ' +
-                item.courseNumber + " · Lesson " + item.lessonNumber + ": " + escapeHtml(item.lessonTitle) + "</a></p>" +
-            "</article>"
-          );
-        }).join("")
-      : '<p class="empty">No terms match that filter.</p>';
+    var html = shown.length ? shown.map(function (item) {
+      return (
+        '<button type="button" class="flip" data-term="' + escapeHtml(item.term) + '" aria-pressed="false">' +
+          '<span class="flip-inner">' +
+            '<span class="flip-face front">' + icon(item.icon) + "<strong>" + escapeHtml(item.term) + "</strong></span>" +
+            '<span class="flip-face back"><strong>' + escapeHtml(item.term) + "</strong><span>" + escapeHtml(item.definition) + "</span>" +
+              (item.example ? '<span class="ex">' + escapeHtml(item.example) + "</span>" : "") +
+            "</span>" +
+          "</span>" +
+        "</button>"
+      );
+    }).join("") : '<p class="empty">No cards match.</p>';
     var node = document.getElementById("glossary-list");
-    if (node) node.innerHTML = list;
+    node.innerHTML = html;
+    if (!node.dataset.bound) {
+      node.dataset.bound = "yes";
+      node.addEventListener("click", function (event) {
+        var card = event.target.closest(".flip");
+        if (!card) return;
+        var on = card.classList.toggle("is-flipped");
+        card.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    }
   }
 
-  var DIAGRAMS = {
-    "three-markets": function () {
-      return '<svg viewBox="0 0 640 150" role="img" aria-label="Three boxes labeled Stocks, Futures, and Crypto. Futures is highlighted.">' +
-        '<g font-family="system-ui,sans-serif" text-anchor="middle">' +
-        '<rect x="16" y="28" width="190" height="96" rx="12" fill="#fffdf7" stroke="#d9d0bc"/>' +
-        '<rect x="224" y="28" width="192" height="96" rx="12" fill="#d7efe8" stroke="#1c7c66"/>' +
-        '<rect x="434" y="28" width="190" height="96" rx="12" fill="#fffdf7" stroke="#d9d0bc"/>' +
-        '<text x="111" y="62" font-size="16" font-weight="700" fill="#1b2230">Stocks</text>' +
-        '<text x="111" y="86" font-size="13" fill="#3a4558">Own a slice</text>' +
-        '<text x="320" y="62" font-size="16" font-weight="700" fill="#1b2230">Futures</text>' +
-        '<text x="320" y="86" font-size="13" fill="#1c7c66">A deal on a price</text>' +
-        '<text x="529" y="62" font-size="16" font-weight="700" fill="#1b2230">Crypto</text>' +
-        '<text x="529" y="86" font-size="13" fill="#3a4558">Coins, all night</text>' +
-        "</g></svg>";
-    },
-    candle: function () {
-      return '<svg viewBox="0 0 640 210" role="img" aria-label="A green candle with the close above the open, and a red candle with the close below the open.">' +
-        '<g font-family="system-ui,sans-serif" font-size="13" fill="#1b2230">' +
-        '<line x1="150" y1="28" x2="150" y2="168" stroke="#1c7c66" stroke-width="3"/>' +
-        '<rect x="132" y="58" width="36" height="62" rx="3" fill="#1c7c66"/>' +
-        '<text x="78" y="34" text-anchor="end">High</text>' +
-        '<text x="78" y="70" text-anchor="end">Close</text>' +
-        '<text x="78" y="118" text-anchor="end">Open</text>' +
-        '<text x="78" y="172" text-anchor="end">Low</text>' +
-        '<text x="150" y="198" text-anchor="middle" font-weight="700" fill="#1c7c66">Green</text>' +
-        '<line x1="470" y1="36" x2="470" y2="172" stroke="#b94a3c" stroke-width="3"/>' +
-        '<rect x="452" y="64" width="36" height="70" rx="3" fill="#b94a3c"/>' +
-        '<text x="548" y="42">High</text>' +
-        '<text x="548" y="76">Open</text>' +
-        '<text x="548" y="132">Close</text>' +
-        '<text x="548" y="176">Low</text>' +
-        '<text x="470" y="198" text-anchor="middle" font-weight="700" fill="#b94a3c">Red</text>' +
-        "</g></svg>";
-    },
-    "long-short": function () {
-      return '<svg viewBox="0 0 640 140" role="img" aria-label="Long wants price up. Short wants price down. Flat means no trade.">' +
-        '<g font-family="system-ui,sans-serif" text-anchor="middle" fill="#1b2230">' +
-        '<rect x="16" y="24" width="190" height="96" rx="12" fill="#d7efe8"/>' +
-        '<text x="111" y="58" font-size="18" font-weight="700">Long</text>' +
-        '<text x="111" y="82" font-size="13">You want price up</text>' +
-        '<rect x="224" y="24" width="192" height="96" rx="12" fill="#f6ddd8"/>' +
-        '<text x="320" y="58" font-size="18" font-weight="700">Short</text>' +
-        '<text x="320" y="82" font-size="13">You want price down</text>' +
-        '<rect x="434" y="24" width="190" height="96" rx="12" fill="#efe6cf"/>' +
-        '<text x="529" y="58" font-size="18" font-weight="700">Flat</text>' +
-        '<text x="529" y="82" font-size="13">No trade on</text>' +
-        "</g></svg>";
-    },
-    "tick-point": function () {
-      return '<svg viewBox="0 0 640 150" role="img" aria-label="Four MNQ ticks equal one point, worth two dollars.">' +
-        '<g font-family="system-ui,sans-serif" font-size="13" fill="#1b2230">' +
-        '<rect x="16" y="48" width="90" height="46" rx="6" fill="#fffdf7" stroke="#d9d0bc"/>' +
-        '<rect x="116" y="48" width="90" height="46" rx="6" fill="#fffdf7" stroke="#d9d0bc"/>' +
-        '<rect x="216" y="48" width="90" height="46" rx="6" fill="#fffdf7" stroke="#d9d0bc"/>' +
-        '<rect x="316" y="48" width="90" height="46" rx="6" fill="#fffdf7" stroke="#d9d0bc"/>' +
-        '<text x="61" y="76" text-anchor="middle">$0.50</text>' +
-        '<text x="161" y="76" text-anchor="middle">$0.50</text>' +
-        '<text x="261" y="76" text-anchor="middle">$0.50</text>' +
-        '<text x="361" y="76" text-anchor="middle">$0.50</text>' +
-        '<text x="210" y="28" text-anchor="middle" font-weight="700">4 ticks = 1 point on MNQ</text>' +
-        '<rect x="430" y="36" width="190" height="78" rx="8" fill="#efe6cf" stroke="#b8862c"/>' +
-        '<text x="525" y="70" text-anchor="middle" font-weight="700" font-size="16">1 point</text>' +
-        '<text x="525" y="94" text-anchor="middle" fill="#b8862c" font-size="18" font-weight="700">$2.00</text>' +
-        "</g></svg>";
-    },
-    spread: function () {
-      return '<svg viewBox="0 0 640 130" role="img" aria-label="The bid is 21000, the ask is 21000.25, and the spread is one tick, fifty cents on MNQ.">' +
-        '<rect x="24" y="36" width="220" height="58" rx="8" fill="#d7efe8" stroke="#1c7c66"/>' +
-        '<rect x="360" y="36" width="250" height="58" rx="8" fill="#f6ddd8" stroke="#b94a3c"/>' +
-        '<rect x="248" y="36" width="108" height="58" rx="8" fill="#efe6cf" stroke="#b8862c"/>' +
-        '<g font-family="system-ui,sans-serif" text-anchor="middle">' +
-        '<text x="134" y="60" font-size="13" fill="#1b2230">Bid</text>' +
-        '<text x="134" y="80" font-size="16" font-weight="700" fill="#1c7c66">21,000.00</text>' +
-        '<text x="302" y="60" font-size="12" fill="#1b2230">Spread</text>' +
-        '<text x="302" y="80" font-size="14" font-weight="700" fill="#b8862c">$0.50</text>' +
-        '<text x="485" y="60" font-size="13" fill="#1b2230">Ask</text>' +
-        '<text x="485" y="80" font-size="16" font-weight="700" fill="#b94a3c">21,000.25</text>' +
-        "</g></svg>";
-    },
-    sizing: function () {
-      return '<svg viewBox="0 0 640 120" role="img" aria-label="Forty dollars of risk divided by twenty dollars per MNQ contract equals two contracts.">' +
-        '<g font-family="system-ui,sans-serif" text-anchor="middle" fill="#1b2230">' +
-        '<rect x="16" y="24" width="160" height="72" rx="8" fill="#efe6cf"/>' +
-        '<text x="96" y="54" font-size="13">You will risk</text>' +
-        '<text x="96" y="76" font-size="20" font-weight="700">$40</text>' +
-        '<text x="198" y="70" font-size="22">÷</text>' +
-        '<rect x="222" y="24" width="200" height="72" rx="8" fill="#fffdf7" stroke="#d9d0bc"/>' +
-        '<text x="322" y="54" font-size="13">10 pts × $2</text>' +
-        '<text x="322" y="76" font-size="18" font-weight="700">$20 each</text>' +
-        '<text x="444" y="70" font-size="22">=</text>' +
-        '<rect x="468" y="24" width="156" height="72" rx="8" fill="#d7efe8"/>' +
-        '<text x="546" y="54" font-size="13">Size</text>' +
-        '<text x="546" y="76" font-size="20" font-weight="700">2 MNQ</text>' +
-        "</g></svg>";
-    },
-    "win-rate": function () {
-      return '<svg viewBox="0 0 640 120" role="img" aria-label="Four filled dots out of ten, a forty percent win rate.">' +
-        '<g font-family="system-ui,sans-serif">' +
-        '<circle cx="36" cy="42" r="14" fill="#1c7c66"/>' +
-        '<circle cx="76" cy="42" r="14" fill="#1c7c66"/>' +
-        '<circle cx="116" cy="42" r="14" fill="#1c7c66"/>' +
-        '<circle cx="156" cy="42" r="14" fill="#1c7c66"/>' +
-        '<circle cx="196" cy="42" r="14" fill="#fffdf7" stroke="#1b2230"/>' +
-        '<circle cx="236" cy="42" r="14" fill="#fffdf7" stroke="#1b2230"/>' +
-        '<circle cx="276" cy="42" r="14" fill="#fffdf7" stroke="#1b2230"/>' +
-        '<circle cx="316" cy="42" r="14" fill="#fffdf7" stroke="#1b2230"/>' +
-        '<circle cx="356" cy="42" r="14" fill="#fffdf7" stroke="#1b2230"/>' +
-        '<circle cx="396" cy="42" r="14" fill="#fffdf7" stroke="#1b2230"/>' +
-        '<text x="36" y="96" font-size="16" font-weight="700" fill="#1b2230">4 of 10 wins = 40% win rate</text>' +
-        "</g></svg>";
-    },
-    sessions: function () {
-      return '<svg viewBox="0 0 640 140" role="img" aria-label="Regular trading hours sit inside the longer electronic session.">' +
-        '<rect x="20" y="48" width="600" height="36" rx="8" fill="#efe6cf"/>' +
-        '<rect x="230" y="48" width="250" height="36" rx="8" fill="#1c7c66"/>' +
-        '<g font-family="system-ui,sans-serif" font-size="13" fill="#1b2230">' +
-        '<text x="36" y="71">ETH, including overnight</text>' +
-        '<text x="268" y="71" fill="#f4efe3" font-weight="700">RTH 9:30–4:00 ET</text>' +
-        '<text x="20" y="112">Almost all week</text>' +
-        '<text x="230" y="112">Day session</text>' +
-        "</g></svg>";
-    },
-    margin: function () {
-      return '<svg viewBox="0 0 640 160" role="img" aria-label="A small margin deposit beside a much larger index value of forty two thousand dollars.">' +
-        '<rect x="20" y="48" width="150" height="78" rx="8" fill="#d7efe8" stroke="#1c7c66"/>' +
-        '<rect x="200" y="28" width="420" height="108" rx="8" fill="#efe6cf" stroke="#b8862c"/>' +
-        '<g font-family="system-ui,sans-serif" text-anchor="middle" fill="#1b2230">' +
-        '<text x="95" y="78" font-size="14">Margin</text>' +
-        '<text x="95" y="100" font-size="13" fill="#1c7c66">A deposit</text>' +
-        '<text x="410" y="74" font-size="14">Index value at 21,000</text>' +
-        '<text x="410" y="102" font-size="22" font-weight="700" fill="#b8862c">$42,000</text>' +
-        "</g></svg>";
-    },
-  };
-
   function render() {
-    if (!state.academy) return;
+    if (!state.book) return;
     var route = parseRoute();
-    if (route.name === "glossary") renderGlossary(route.courseId);
-    else if (route.name === "course") renderCourse(route.courseId);
-    else if (route.name === "lesson") renderLesson(route.courseId, route.lessonId);
+    if (route.name === "glossary") renderGlossary();
+    else if (route.name === "read") renderRead(route.id, route.page);
     else renderHome();
     window.scrollTo(0, 0);
   }
 
-  function boot(academy, courses) {
-    courses.sort(function (a, b) { return Number(a.number) - Number(b.number); });
-    courses.forEach(function (course) {
-      course.lessons = (course.lessons || []).slice().sort(function (a, b) {
-        return Number(a.number) - Number(b.number);
-      });
-    });
-    state.academy = academy;
-    state.courses = courses;
+  function boot(book) {
+    book.chapters.sort(function (a, b) { return a.number - b.number; });
+    state.book = book;
     render();
     window.addEventListener("hashchange", render);
   }
 
-  function fail(message) {
-    var node = document.getElementById("app");
-    if (node) node.innerHTML = '<div class="notebook"><p>' + escapeHtml(message) + "</p></div>";
-  }
-
-  fetch(ACADEMY_URL)
+  fetch(BOOK_URL)
     .then(function (res) {
-      if (!res.ok) throw new Error("missing academy");
+      if (!res.ok) throw new Error("missing book");
       return res.json();
     })
-    .then(function (academy) {
-      var files = academy.courses || [];
-      if (!files.length) throw new Error("empty academy");
-      return Promise.all(files.map(function (file) {
-        return fetch(file).then(function (res) {
-          if (!res.ok) throw new Error("missing course");
-          return res.json();
-        });
-      })).then(function (courses) {
-        return { academy: academy, courses: courses };
-      });
-    })
-    .then(function (loaded) {
-      boot(loaded.academy, loaded.courses);
-    })
+    .then(boot)
     .catch(function () {
-      fail("The academy could not be loaded. Check your connection and try again.");
+      document.getElementById("app").innerHTML = '<div class="sheet"><p>The picture book could not be loaded.</p></div>';
     });
 })();

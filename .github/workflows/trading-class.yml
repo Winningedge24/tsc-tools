@@ -7,16 +7,12 @@ on:
   #   - cron: "0 15 * * 1"
   workflow_dispatch:
     inputs:
-      course:
-        description: "Course id to post (default course-1). Coming-soon courses are refused."
-        required: false
-        type: string
       lesson:
-        description: "1-based lesson number inside the course (leave empty to use the course start date)"
+        description: "1-based chapter number (leave empty to use the book start date)"
         required: false
         type: string
       start_date:
-        description: "YYYY-MM-DD schedule start. Overrides start_date on the course file."
+        description: "YYYY-MM-DD schedule start. Overrides start_date in book.json."
         required: false
         type: string
   pull_request:
@@ -70,9 +66,6 @@ jobs:
           TRADING_CLASS_WEBHOOK_URL: ${{ secrets.TRADING_CLASS_WEBHOOK_URL }}
         run: |
           args=(--post)
-          if [ -n "${{ inputs.course }}" ]; then
-            args+=(--course "${{ inputs.course }}")
-          fi
           if [ -n "${{ inputs.start_date }}" ]; then
             args+=(--start-date "${{ inputs.start_date }}")
           fi
