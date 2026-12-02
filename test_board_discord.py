@@ -5,16 +5,21 @@ import unittest
 from datetime import datetime
 
 from board_discord import (
+    EMBED_MESSAGE_LIMIT,
     FOOTER_TEXT,
     POST_LIMIT,
     PT,
     build_board_messages,
+    embed_char_count,
     format_issued_pt,
     format_ticker_block,
     fmt_pct,
     fmt_price,
     mark_stage_changes,
+    message_within_limits,
 )
+
+BONK_SOL = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
 
 
 def _stock(rank, ticker, **kwargs):
@@ -190,6 +195,79 @@ class MessageTests(unittest.TestCase):
         }])
         self.assertFalse(unchanged[0]["stage_changed"])
         self.assertNotIn("←", format_ticker_block("hype_tape", unchanged[0]))
+
+
+class ContractEmbedTests(unittest.TestCase):
+    def test_contract_address_is_backticked_and_native_is_plain(self):
+        payload = {
+            "updated_at": "2026-11-29T14:14:17-08:00",
+            "tickers": [
+                _coin(1, "BONK", chain="Solana", contract_address=BONK_SOL,
+                      cmc_url="https://coinmarketcap.com/currencies/bonk/"),
+                _coin(2, "DOGE", chain="Native", contract_address=None, native=True),
+                _coin(3, "OLD"),
+            ],
+        }
+        msgs = build_board_messages("meme_pit", payload)
+        self.assertTrue(message_within_limits(msgs[0]["embeds"]))
+        body = msgs[0]["embeds"][1]["description"]
+        blocks = body.split("\n\n")
+        bonk = next(block for block in blocks if "BONK" in block)
+        doge = next(block for block in blocks if "DOGE" in block)
+        old = next(block for block in blocks if "OLD" in block)
+        self.assertIn(f"Solana `{BONK_SOL}`", bonk)
+        self.assertIn("https://coinmarketcap.com/currencies/bonk/", bonk)
+        self.assertIn("Native", doge)
+        self.assertNotIn("`", doge)
+        self.assertNotIn("`", old)
+        self.assertNotIn("None", old)
+
+    def test_long_print_keeps_full_addresses_inside_limits(self):
+        addr = BONK_SOL
+        tickers = []
+        for i in range(1, 9):
+            tickers.append(_coin(
+                i,
+                "C" * 80 + str(i),
+                chain="Solana",
+                contract_address=addr,
+                blurb="pump " * 200,
+                hype_vs_reality_label="Volume leading the talk " * 12,
+                risk_flags=[
+                    {"label": "Extreme 24h pump — late, crowded, and fragile. " * 4},
+                    {"label": "Thin liquidity — orders can slip hard. " * 4},
+                ],
+                talk={
+                    "breadth_label": "Too little chatter to tell",
+                    "stocktwits": {
+                        "status": "ok",
+                        "users": [{"username": "voice" * 8, "followers": 10, "posts": 2}] * 5,
+                    },
+                },
+            ))
+        msgs = build_board_messages("meme_pit", {
+            "updated_at": "2026-11-29T14:14:17-08:00",
+            "tickers": tickers,
+        })
+        embeds = msgs[0]["embeds"]
+        self.assertTrue(message_within_limits(embeds))
+        self.assertLessEqual(sum(embed_char_count(embed) for embed in embeds), EMBED_MESSAGE_LIMIT)
+        text = _all_text(msgs)
+        self.assertEqual(text.count(f"`{addr}`"), 8)
+        self.assertEqual(text.count("`") % 2, 0)
+        for embed in embeds:
+            self.assertLessEqual(len(embed.get("description") or ""), 4096)
+            self.assertLessEqual(len(embed.get("fields") or []), 25)
+            self.assertNotIn(addr + "`" + addr, embed.get("description") or "")
+
+    def test_overlong_description_is_rejected_by_the_limit_check(self):
+        self.assertFalse(message_within_limits([{"description": "x" * 4097}]))
+        self.assertFalse(message_within_limits([
+            {"title": "t" * 257, "description": "ok"},
+        ]))
+        self.assertTrue(message_within_limits([
+            {"description": "Solana `" + BONK_SOL + "`", "footer": {"text": FOOTER_TEXT}},
+        ]))
 
 
 if __name__ == "__main__":

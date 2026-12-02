@@ -239,6 +239,49 @@
       padding: 1px 5px;
     }
 
+    .ca {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+      margin: 6px 0 8px;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.72rem;
+      color: var(--mute);
+    }
+
+    .ca-k {
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--chalk-dim);
+    }
+
+    .ca-addr {
+      color: var(--foam);
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+    }
+
+    .copy-ca {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.66rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--void);
+      background: var(--chalk);
+      border: 0;
+      padding: 4px 8px;
+      cursor: pointer;
+      line-height: 1.2;
+    }
+
+    .copy-ca.copied { background: var(--confirm); }
+
+    .ca a { color: var(--chalk-dim); text-decoration: none; }
+    .ca a:hover { color: var(--chalk); text-decoration: underline; }
+
+    .ca-note { color: var(--cool); }
+
     .blurb {
       margin: 7px 0 8px;
       font-size: 0.98rem;
@@ -493,6 +536,8 @@
         <dd>Open a coin to see recent voices. StockTwits supplies the recent post count, bull/bear split, and top accounts. Reddit, when it is reachable, adds the day's top posts and which subreddits are driving them. <strong>Broad crowd</strong> means many different accounts are posting; <strong>One loud account</strong> means the chatter is concentrated.</dd>
         <dt>Risk stamps</dt>
         <dd>Plain-English warnings for tiny market caps, thin or low liquidity, and extreme or sharp 24h pumps. They are not a complete risk list — meme coins can still go to zero without a stamp.</dd>
+        <dt>Contract address</dt>
+        <dd>The on-chain token address (the same one shown on CoinMarketCap and DexScreener) to paste into a wallet or DEX. Copy uses the full address. <strong>Native</strong> means the coin has no token contract — Dogecoin is one. If this print has no address, the line is left off on purpose.</dd>
       </dl>
     </details>
 
@@ -647,6 +692,72 @@
         return Math.round(n).toLocaleString("en-US") + " watching";
       }
 
+      function shortAddr(addr) {
+        if (addr.length <= 16) return addr;
+        var head = addr.slice(0, 2) === "0x" ? 6 : 4;
+        return addr.slice(0, head) + "…" + addr.slice(-4);
+      }
+
+      function cmcLink(url) {
+        var clean = String(url || "").trim();
+        if (!/^https:\/\/coinmarketcap\.com\/currencies\/[a-z0-9-]+\/?$/i.test(clean)) return "";
+        return '<a href="' + escapeHtml(clean) + '" target="_blank" rel="noopener noreferrer">CoinMarketCap</a>';
+      }
+
+      function contractHtml(r) {
+        var addr = String(r.contract_address || "").trim();
+        if (addr) {
+          var cmc = cmcLink(r.cmc_url);
+          return '<p class="ca"><span class="ca-k">CA</span><code class="ca-addr" title="' + escapeHtml(addr) + '">' +
+            escapeHtml(shortAddr(addr)) + '</code><button type="button" class="copy-ca" data-address="' +
+            escapeHtml(addr) + '" aria-label="Copy contract address">Copy</button>' + cmc + "</p>";
+        }
+        if (r.native || String(r.chain || "").toLowerCase() === "native") {
+          return '<p class="ca"><span class="ca-note">Native coin — no token contract</span></p>';
+        }
+        return "";
+      }
+
+      function fallbackCopy(text) {
+        var el = document.createElement("textarea");
+        el.value = text;
+        el.setAttribute("readonly", "");
+        el.style.position = "fixed";
+        el.style.left = "-9999px";
+        document.body.appendChild(el);
+        el.select();
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+        document.body.removeChild(el);
+        return ok;
+      }
+
+      function markCopied(btn) {
+        btn.textContent = "Copied";
+        btn.classList.add("copied");
+        window.setTimeout(function () {
+          if (!btn.isConnected) return;
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1200);
+      }
+
+      $pit.addEventListener("click", function (ev) {
+        var btn = ev.target.closest(".copy-ca");
+        if (!btn) return;
+        var addr = btn.getAttribute("data-address") || "";
+        if (!addr) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(addr).then(function () {
+            markCopied(btn);
+          }).catch(function () {
+            if (fallbackCopy(addr)) markCopied(btn);
+          });
+          return;
+        }
+        if (fallbackCopy(addr)) markCopied(btn);
+      });
+
       function talkHtml(r) {
         var t = r.talk;
         if (!t) return "";
@@ -733,6 +844,7 @@
             '<div class="hype-n">' + hype + "</div></div>" +
             '<div class="body"><div class="topline"><span class="ticker">' + escapeHtml(r.symbol || "") + "</span>" +
             '<span class="name">' + escapeHtml(r.name || "") + "</span>" + chain + "</div>" +
+            contractHtml(r) +
             '<p class="blurb">' + escapeHtml(r.blurb || "") + "</p>" +
             '<div class="badges">' + badges + "</div>" +
             (risks ? '<div class="risks">' + risks + "</div>" : "") + "</div>" +

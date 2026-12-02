@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import math
+import re
 import sys
 import time
 from datetime import datetime
@@ -34,6 +35,55 @@ CG_TRENDING = "https://api.coingecko.com/api/v3/search/trending"
 APEWISDOM_CRYPTO = "https://apewisdom.io/api/v1.0/filter/all-crypto"
 DEX_BOOSTS_TOP = "https://api.dexscreener.com/token-boosts/top/v1"
 DEX_TOKENS_V1 = "https://api.dexscreener.com/tokens/v1/{chain}/{addresses}"
+# One free call. Includes each coin's platform contract addresses. No API key.
+CG_PLATFORM_LIST = "https://api.coingecko.com/api/v3/coins/list?include_platform=true"
+
+# Display names for chain ids we actually see. Unknown ids are title-cased
+# from the id itself so a new chain still shows up without a made-up address.
+CHAIN_LABELS = {
+    "solana": "Solana",
+    "ethereum": "Ethereum",
+    "eth": "Ethereum",
+    "base": "Base",
+    "bsc": "BNB",
+    "binance-smart-chain": "BNB",
+    "bnb": "BNB",
+    "arbitrum": "Arbitrum",
+    "arbitrum-one": "Arbitrum",
+    "polygon": "Polygon",
+    "polygon-pos": "Polygon",
+    "avalanche": "Avalanche",
+    "avax": "Avalanche",
+    "optimism": "Optimism",
+    "optimistic-ethereum": "Optimism",
+    "sui": "Sui",
+    "ton": "TON",
+    "the-open-network": "TON",
+    "tron": "Tron",
+    "elysium": "Elysium",
+    "aptos": "Aptos",
+    "abstract": "Abstract",
+    "unichain": "Unichain",
+    "hyperevm": "HyperEVM",
+    "hyperliquid": "Hyperliquid",
+    "robinhood": "Robinhood",
+    "neon-evm": "Neon",
+    "blast": "Blast",
+    "mantle": "Mantle",
+    "scroll": "Scroll",
+    "linea": "Linea",
+    "fantom": "Fantom",
+    "cronos": "Cronos",
+}
+
+_EVM_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
+_LONGHEX_RE = re.compile(r"^0x[0-9a-fA-F]{64}$")
+_BASE58_RE = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
+_TRON_RE = re.compile(r"^T[1-9A-HJ-NP-Za-km-z]{33}$")
+_CMC_RE = re.compile(
+    r"https?://(?:www\.)?coinmarketcap\.com/currencies/([a-z0-9-]+)/?",
+    re.IGNORECASE,
+)
 
 OUTPUT_LIMIT = 25
 CG_PER_PAGE = 40
@@ -401,6 +451,179 @@ def append_snapshot(
     return out[-MAX_HISTORY:]
 
 
+def looks_like_address(value: Any) -> bool:
+    """True for address shapes we will store. Anything else is dropped, not invented."""
+    if not isinstance(value, str):
+        return False
+    addr = value.strip()
+    if not addr or any(ch.isspace() for ch in addr):
+        return False
+    return bool(
+        _EVM_RE.match(addr)
+        or _LONGHEX_RE.match(addr)
+        or _BASE58_RE.match(addr)
+        or _TRON_RE.match(addr)
+    )
+
+
+def chain_label(chain_id: Any) -> str | None:
+    if chain_id is None:
+        return None
+    key = str(chain_id).strip().lower()
+    if not key:
+        return None
+    if key in CHAIN_LABELS:
+        return CHAIN_LABELS[key]
+    parts = [part for part in key.replace("_", "-").split("-") if part]
+    if not parts:
+        return None
+    return " ".join(part.capitalize() for part in parts)
+
+
+def extract_cmc_url(*nodes: Any) -> str | None:
+    """Return a CoinMarketCap currency URL only when one is already in the payload.
+
+    A ticker or CoinGecko id is not a CMC slug, so those are ignored.
+    """
+    found: list[str] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, str):
+            match = _CMC_RE.search(node.strip())
+            if match:
+                found.append(f"https://coinmarketcap.com/currencies/{match.group(1).lower()}/")
+        elif isinstance(node, dict):
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    for node in nodes:
+        walk(node)
+    return found[0] if found else None
+
+
+def _platform_entries(platforms: Any, detail_platforms: Any) -> list[tuple[str, str]] | None:
+    """Ordered (platform id, address) pairs. None when the payload has no platform field."""
+    if isinstance(detail_platforms, dict) and detail_platforms:
+        entries: list[tuple[str, str]] = []
+        for pid, info in detail_platforms.items():
+            if isinstance(info, dict):
+                addr = str(info.get("contract_address") or "").strip()
+            else:
+                addr = str(info or "").strip()
+            entries.append((str(pid or "").strip().lower(), addr))
+        return entries
+    if isinstance(platforms, dict):
+        return [
+            (str(pid or "").strip().lower(), str(addr or "").strip())
+            for pid, addr in platforms.items()
+        ]
+    if platforms is None and detail_platforms is None:
+        return None
+    return []
+
+
+def choose_primary_contract(
+    platforms: Any = None,
+    detail_platforms: Any = None,
+    asset_platform_id: Any = None,
+) -> dict[str, Any] | None:
+    """Pick the primary token contract, or a Native marker when there is none.
+
+    CoinGecko lists the primary platform first. When ``asset_platform_id`` is
+    present it wins, and a different chain is not substituted for it. An
+    address that does not look real is omitted rather than replaced.
+    """
+    entries = _platform_entries(platforms, detail_platforms)
+    if entries is None:
+        return None
+    usable = [(pid, addr) for pid, addr in entries if pid and addr]
+    if not usable:
+        return {
+            "chain": "Native",
+            "chain_id": None,
+            "contract_address": None,
+            "native": True,
+        }
+    preferred = str(asset_platform_id or "").strip().lower()
+    chosen: tuple[str, str] | None = None
+    if preferred:
+        for pid, addr in usable:
+            if pid == preferred:
+                chosen = (pid, addr)
+                break
+        if chosen is None:
+            return None
+    else:
+        chosen = usable[0]
+    pid, addr = chosen
+    if not looks_like_address(addr):
+        return None
+    return {
+        "chain": chain_label(pid),
+        "chain_id": pid,
+        "contract_address": addr,
+        "native": False,
+    }
+
+
+def parse_coingecko_platform_list(
+    payload: Any,
+    only_ids: set[str] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Map CoinGecko id → primary contract (or Native) from /coins/list or /coins/{id}."""
+    out: dict[str, dict[str, Any]] = {}
+    items = payload if isinstance(payload, list) else [payload] if isinstance(payload, dict) else []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        cg_id = str(item.get("id") or "").strip()
+        if not cg_id:
+            continue
+        if only_ids is not None and cg_id not in only_ids:
+            continue
+        if "platforms" not in item and "detail_platforms" not in item:
+            continue
+        chosen = choose_primary_contract(
+            platforms=item.get("platforms"),
+            detail_platforms=item.get("detail_platforms"),
+            asset_platform_id=item.get("asset_platform_id"),
+        )
+        if not chosen:
+            continue
+        cmc = extract_cmc_url(item.get("links"))
+        if cmc:
+            chosen = dict(chosen)
+            chosen["cmc_url"] = cmc
+        out[cg_id] = chosen
+    return out
+
+
+def attach_platform_contracts(rows: list[dict[str, Any]], index: dict[str, dict[str, Any]]) -> None:
+    """Copy primary contracts onto CoinGecko rows. Missing ids are left blank."""
+    for row in rows:
+        cg_id = str(row.get("coingecko_id") or "").strip()
+        if not cg_id:
+            continue
+        row.setdefault("contract_address", None)
+        row.setdefault("chain", None)
+        info = index.get(cg_id)
+        if not info:
+            continue
+        if info.get("native"):
+            row["native"] = True
+            row["contract_address"] = None
+            row["chain"] = "Native"
+        else:
+            row.pop("native", None)
+            row["contract_address"] = info.get("contract_address")
+            row["chain"] = info.get("chain")
+        if info.get("cmc_url"):
+            row["cmc_url"] = info["cmc_url"]
+
+
 def parse_coingecko_markets(payload: Any) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     if not isinstance(payload, list):
@@ -429,6 +652,8 @@ def parse_coingecko_markets(payload: Any) -> list[dict[str, Any]]:
             "volume_24h": volume,
             "market_cap": int(cap) if cap is not None and cap > 0 else None,
             "turnover": turnover(volume, cap),
+            "chain": None,
+            "contract_address": None,
             "url": f"https://www.coingecko.com/en/coins/{cg_id}",
             "source": "coingecko",
         })
@@ -535,7 +760,9 @@ def parse_dex_pair(pair: dict[str, Any], boosts: int | None = None) -> dict[str,
     boost_count = boosts
     if boost_count is None:
         boost_count = as_int((pair.get("boosts") or {}).get("active"), 0)
-    return {
+    info = pair.get("info") if isinstance(pair.get("info"), dict) else {}
+    contract = address if looks_like_address(address) else None
+    row = {
         "id": f"dex:{chain}:{address}",
         "symbol": symbol,
         "name": str(base.get("name") or symbol).strip(),
@@ -549,10 +776,15 @@ def parse_dex_pair(pair: dict[str, Any], boosts: int | None = None) -> dict[str,
         "liquidity_usd": liq,
         "txns_24h": buys + sells if (buys or sells) else None,
         "boosts": boost_count or 0,
-        "chain": chain,
+        "chain": chain_label(chain),
+        "contract_address": contract,
         "url": pair.get("url") or f"https://dexscreener.com/{chain}/{address}",
         "source": "dexscreener",
     }
+    cmc = extract_cmc_url(info.get("websites"), info.get("socials"))
+    if cmc:
+        row["cmc_url"] = cmc
+    return row
 
 
 def keep_dex_row(row: dict[str, Any]) -> bool:
@@ -649,6 +881,7 @@ def merge_rows(
         item.setdefault("txns_24h", None)
         item.setdefault("boosts", 0)
         item.setdefault("chain", None)
+        item.setdefault("contract_address", None)
         merged[item["id"]] = item
     # On-chain names not already represented by a CoinGecko row of the same
     # symbol+name stay as their own early-pit entries.
@@ -662,7 +895,12 @@ def merge_rows(
                     item["liquidity_usd"] = item.get("liquidity_usd") or row.get("liquidity_usd")
                     item["txns_24h"] = item.get("txns_24h") or row.get("txns_24h")
                     item["boosts"] = max(int(item.get("boosts") or 0), int(row.get("boosts") or 0))
+                    # A native coin (DOGE) must not inherit a wrapped pool's mint.
+                    if not item.get("native") and not item.get("contract_address") and row.get("contract_address"):
+                        item["contract_address"] = row["contract_address"]
                     item["chain"] = item.get("chain") or row.get("chain")
+                    if not item.get("cmc_url") and row.get("cmc_url"):
+                        item["cmc_url"] = row["cmc_url"]
                     if item.get("source") == "coingecko":
                         item["source"] = "both"
                     break
@@ -758,6 +996,16 @@ def fetch_sources() -> tuple[list[dict[str, Any]], str]:
     except Exception as exc:
         errors.append(f"trending: {exc}")
     time.sleep(0.4)
+
+    try:
+        ids = {str(row.get("coingecko_id") or "") for row in cg_rows if row.get("coingecko_id")}
+        index = parse_coingecko_platform_list(
+            http_get(CG_PLATFORM_LIST, timeout=45, retries=1),
+            only_ids=ids,
+        )
+        attach_platform_contracts(cg_rows, index)
+    except Exception as exc:
+        errors.append(f"platforms: {exc}")
 
     mentions: dict[str, dict[str, Any]] = {}
     try:
