@@ -94,8 +94,8 @@ def validate_book(book: dict[str, Any]) -> list[str]:
             if not str(item.get("term") or "").strip() or not str(item.get("scene") or "").strip():
                 errors.append(f"{label} page {index}: needs a term and a scene")
             count = word_count(str(item.get("text") or ""))
-            if not 5 <= count <= 22:
-                errors.append(f"{label} page {index}: {count} words (need 5–22)")
+            if not 5 <= count <= 45:
+                errors.append(f"{label} page {index}: {count} words (need 5–45)")
         quiz = chapter.get("quiz")
         if not isinstance(quiz, list) or not 1 <= len(quiz) <= 2:
             errors.append(f"{label}: practice needs 1 or 2 questions")

@@ -156,12 +156,16 @@
     },
     "wick": function () {
       return frame(
-        '<line x1="230" y1="30" x2="230" y2="90" stroke="#b8862c" stroke-width="10"/>' +
-        '<rect x="190" y="90" width="80" height="90" rx="10" fill="#efe6cf" stroke="#1b2230" stroke-width="3"/>' +
-        '<line x1="230" y1="180" x2="230" y2="250" stroke="#b8862c" stroke-width="10"/>' +
-        text(430, 70, "Wick", "#b8862c", 28) +
-        text(430, 200, "Wick", "#b8862c", 28),
-        "Thin wicks above and below a candle body."
+        '<line x1="180" y1="28" x2="180" y2="88" stroke="#b8862c" stroke-width="10"/>' +
+        '<rect x="140" y="88" width="80" height="90" rx="10" fill="#efe6cf" stroke="#1b2230" stroke-width="3"/>' +
+        '<line x1="180" y1="178" x2="180" y2="248" stroke="#b8862c" stroke-width="10"/>' +
+        '<line x1="340" y1="58" x2="196" y2="58" stroke="#b8862c" stroke-width="3"/>' +
+        '<path d="M214 48 L188 58 L214 68" fill="#b8862c"/>' +
+        text(430, 66, "Wick", "#b8862c", 28) +
+        '<line x1="340" y1="213" x2="196" y2="213" stroke="#b8862c" stroke-width="3"/>' +
+        '<path d="M214 203 L188 213 L214 223" fill="#b8862c"/>' +
+        text(430, 221, "Wick", "#b8862c", 28),
+        "Arrows point from each Wick label to the upper wick and the lower wick."
       );
     },
     "bull-bear": function () {
@@ -204,27 +208,49 @@
         "Someone watching with no trade on."
       );
     },
-    "tick": function () {
-      return frame(
-        text(230, 64, "20,000.25", "#1b2230", 32) +
-        '<line x1="230" y1="84" x2="230" y2="188" stroke="#1c7c66" stroke-width="8"/>' +
-        '<path d="M230 72 L254 108 H206 Z" fill="#1c7c66"/>' +
-        text(450, 130, "1 tick = $0.50", "#1c7c66", 22) +
-        text(450, 164, "+0.25", "#1b2230", 22) +
-        text(230, 230, "20,000.00", "#1b2230", 32),
-        "Price stepping up one tick, 0.25 points, worth fifty cents on MNQ."
-      );
-    },
     "point": function () {
       return frame(
-        '<rect x="40" y="70" width="90" height="70" rx="10" fill="#efe6cf"/>' + text(85, 112, ".50", "#1b2230", 18) +
-        '<rect x="150" y="70" width="90" height="70" rx="10" fill="#efe6cf"/>' + text(195, 112, ".50", "#1b2230", 18) +
-        '<rect x="260" y="70" width="90" height="70" rx="10" fill="#efe6cf"/>' + text(305, 112, ".50", "#1b2230", 18) +
-        '<rect x="370" y="70" width="90" height="70" rx="10" fill="#efe6cf"/>' + text(415, 112, ".50", "#1b2230", 18) +
-        '<rect x="180" y="180" width="280" height="80" rx="16" fill="#1c7c66"/>' +
-        text(320, 230, "1 point = $2", "#fff", 28),
-        "Four tiny hops make one point worth two dollars."
+        text(220, 64, "20,001", "#1b2230", 40) +
+        '<line x1="220" y1="84" x2="220" y2="188" stroke="#1c7c66" stroke-width="8"/>' +
+        '<path d="M220 72 L244 108 H196 Z" fill="#1c7c66"/>' +
+        text(450, 140, "1 point = $2.00", "#1c7c66", 22) +
+        text(450, 172, "on MNQ", "#1b2230", 18) +
+        text(220, 230, "20,000", "#1b2230", 40),
+        "Price moving one whole point from 20,000 to 20,001."
       );
+    },
+    "tick": function () {
+      var chart = ["20,000.00", ".25", ".50", ".75", "20,001.00"];
+      var balance = ["$0.00", "+$0.50", "+$1.00", "+$1.50", "+$2.00"];
+      var centers = [86, 204, 322, 440, 558];
+      var left = centers[0];
+      var right = centers[centers.length - 1];
+      var mid = (left + right) / 2;
+      var parts = [
+        '<rect x="12" y="4" width="616" height="164" rx="14" fill="#efe6cf"/>',
+        '<rect x="12" y="176" width="616" height="116" rx="14" fill="#d7efe8"/>',
+        '<text x="26" y="30" text-anchor="start" font-family="system-ui,sans-serif" font-weight="700" font-size="16" fill="#1b2230">Chart</text>',
+        '<text x="26" y="204" text-anchor="start" font-family="system-ui,sans-serif" font-weight="700" font-size="16" fill="#1c7c66">Your Balance</text>',
+        '<path d="M' + left + ' 52 L' + left + ' 34 L' + (mid - 46) + ' 34" fill="none" stroke="#b8862c" stroke-width="3" stroke-linejoin="round"/>',
+        '<path d="M' + (mid + 46) + ' 34 L' + right + ' 34 L' + right + ' 52" fill="none" stroke="#b8862c" stroke-width="3" stroke-linejoin="round"/>',
+        text(mid, 39, "1 point", "#b8862c", 16)
+      ];
+      for (var i = 0; i < centers.length; i++) {
+        var x = centers[i];
+        parts.push(text(x, 118, chart[i], "#1b2230", 15));
+        parts.push(text(x, 258, balance[i], "#1c7c66", 15));
+        if (i < centers.length - 1) {
+          var next = centers[i + 1];
+          var start = x + 42;
+          var end = next - 42;
+          parts.push(text((x + next) / 2, 74, "1 tick", "#1c7c66", 13));
+          parts.push('<line x1="' + start + '" y1="112" x2="' + (end - 8) + '" y2="112" stroke="#1c7c66" stroke-width="3"/>');
+          parts.push('<path d="M' + (end - 12) + ' 105 L' + end + ' 112 L' + (end - 12) + ' 119" fill="#1c7c66"/>');
+          parts.push('<line x1="' + start + '" y1="252" x2="' + (end - 8) + '" y2="252" stroke="#1c7c66" stroke-width="3"/>');
+          parts.push('<path d="M' + (end - 12) + ' 245 L' + end + ' 252 L' + (end - 12) + ' 259" fill="#1c7c66"/>');
+        }
+      }
+      return frame(parts.join(""), "Four chart steps labeled 1 tick, together spanning 1 point from 20,000.00 to 20,001.00, lined up with the balance.");
     },
     "contract": function () {
       return frame(
@@ -252,14 +278,15 @@
     },
     "mnq": function () {
       return frame(
-        '<rect x="36" y="80" width="260" height="140" rx="16" fill="#1c7c66"/>' +
-        text(166, 135, "MNQ", "#fff", 36) +
-        text(166, 175, "Micro · $2 / point", "#e6b450", 18) +
-        '<rect x="340" y="48" width="260" height="190" rx="16" fill="#efe6cf" stroke="#1b2230" stroke-width="4"/>' +
-        text(470, 120, "NQ", "#1b2230", 36) +
-        text(470, 162, "Standard · $20 / point", "#1b2230", 16) +
-        text(470, 198, "10× MNQ", "#b8862c", 22),
-        "MNQ at two dollars per point next to NQ at twenty dollars per point."
+        '<rect x="28" y="55" width="280" height="190" rx="16" fill="#1c7c66"/>' +
+        text(168, 118, "MNQ", "#fff", 40) +
+        text(168, 162, "Top 100 Nasdaq", "#e6b450", 18) +
+        text(168, 202, "$2/pt", "#fff", 26) +
+        '<rect x="332" y="55" width="280" height="190" rx="16" fill="#efe6cf" stroke="#1b2230" stroke-width="4"/>' +
+        text(472, 118, "NQ", "#1b2230", 40) +
+        text(472, 162, "10× bigger", "#b8862c", 18) +
+        text(472, 202, "$20/pt", "#1b2230", 26),
+        "MNQ tracks the top 100 Nasdaq companies at two dollars per point, beside NQ at twenty dollars per point."
       );
     },
     "bid-ask": function () {
@@ -421,16 +448,16 @@
     },
     "margin": function () {
       return frame(
-        text(130, 58, "Margin deposit", "#b8862c", 18) +
-        '<rect x="40" y="78" width="180" height="120" rx="14" fill="#e6b450"/>' +
-        text(130, 148, "$100", "#1b2230", 32) +
-        '<path d="M240 138 H330" stroke="#1b2230" stroke-width="6"/>' +
-        '<path d="M310 120 L348 138 L310 156" fill="#1b2230"/>' +
-        text(294, 112, "controls", "#1b2230", 16) +
-        '<rect x="370" y="36" width="230" height="210" rx="16" fill="#fff7e8" stroke="#1b2230" stroke-width="4"/>' +
-        text(485, 120, "Full contract", "#1b2230", 22) +
-        text(485, 162, "$40,000", "#1b2230", 28),
-        "A one hundred dollar margin deposit that controls a forty thousand dollar contract."
+        '<rect x="36" y="58" width="230" height="140" rx="16" fill="#e6b450"/>' +
+        text(151, 118, "$100 Margin", "#1b2230", 24) +
+        text(151, 156, "Temporary deposit", "#1b2230", 16) +
+        '<path d="M286 128 H360" stroke="#1b2230" stroke-width="6"/>' +
+        '<path d="M340 110 L378 128 L340 146" fill="#1b2230"/>' +
+        text(332, 96, "opens", "#1b2230", 16) +
+        '<rect x="396" y="58" width="210" height="140" rx="16" fill="#d7efe8" stroke="#1c7c66" stroke-width="4"/>' +
+        text(501, 140, "1 MNQ Trade", "#1c7c66", 24) +
+        text(320, 248, "Returned when you close", "#6d6458", 18),
+        "A temporary one hundred dollar margin deposit that opens one MNQ trade and comes back when you close."
       );
     },
   };
