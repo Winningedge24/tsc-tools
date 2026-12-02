@@ -1379,6 +1379,846 @@
           "stage": "peak_frenzy"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-02T05:00:42-08:00",
+      "mentions": {
+        "MRVL": {
+          "mentions": 157,
+          "stage": "heating_up"
+        },
+        "CRDO": {
+          "mentions": 46,
+          "stage": "heating_up"
+        },
+        "GOAT": {
+          "mentions": 101,
+          "stage": "early_buzz"
+        },
+        "WB": {
+          "mentions": 42,
+          "stage": "early_buzz"
+        },
+        "OG": {
+          "mentions": 41,
+          "stage": "early_buzz"
+        },
+        "MCD": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "CBRS": {
+          "mentions": 33,
+          "stage": "heating_up"
+        },
+        "MSFT": {
+          "mentions": 52,
+          "stage": "heating_up"
+        },
+        "SLS": {
+          "mentions": 14,
+          "stage": "heating_up"
+        },
+        "KO": {
+          "mentions": 20,
+          "stage": "early_buzz"
+        },
+        "USO": {
+          "mentions": 12,
+          "stage": "heating_up"
+        },
+        "NVDA": {
+          "mentions": 406,
+          "stage": "cooling_off"
+        },
+        "LAES": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "AMD": {
+          "mentions": 59,
+          "stage": "heating_up"
+        },
+        "MU": {
+          "mentions": 103,
+          "stage": "peak_frenzy"
+        },
+        "ET": {
+          "mentions": 54,
+          "stage": "heating_up"
+        },
+        "SNDK": {
+          "mentions": 60,
+          "stage": "peak_frenzy"
+        },
+        "AMZN": {
+          "mentions": 35,
+          "stage": "heating_up"
+        },
+        "PR": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "INTC": {
+          "mentions": 18,
+          "stage": "heating_up"
+        },
+        "AVGO": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "GOOGL": {
+          "mentions": 53,
+          "stage": "cooling_off"
+        },
+        "TSLA": {
+          "mentions": 46,
+          "stage": "cooling_off"
+        },
+        "NBIS": {
+          "mentions": 45,
+          "stage": "peak_frenzy"
+        },
+        "GOOG": {
+          "mentions": 36,
+          "stage": "cooling_off"
+        }
+      }
+    },
+    {
+      "updated_at": "2026-12-02T06:00:45-08:00",
+      "mentions": {
+        "MRVL": {
+          "mentions": 160,
+          "stage": "heating_up"
+        },
+        "CRDO": {
+          "mentions": 48,
+          "stage": "heating_up"
+        },
+        "GOAT": {
+          "mentions": 101,
+          "stage": "early_buzz"
+        },
+        "WB": {
+          "mentions": 43,
+          "stage": "early_buzz"
+        },
+        "OG": {
+          "mentions": 41,
+          "stage": "early_buzz"
+        },
+        "MCD": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "ALAB": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "KO": {
+          "mentions": 21,
+          "stage": "early_buzz"
+        },
+        "SLS": {
+          "mentions": 14,
+          "stage": "heating_up"
+        },
+        "MSFT": {
+          "mentions": 50,
+          "stage": "heating_up"
+        },
+        "USO": {
+          "mentions": 12,
+          "stage": "heating_up"
+        },
+        "LAES": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "CBRS": {
+          "mentions": 29,
+          "stage": "heating_up"
+        },
+        "NVDA": {
+          "mentions": 372,
+          "stage": "cooling_off"
+        },
+        "AMD": {
+          "mentions": 61,
+          "stage": "heating_up"
+        },
+        "MU": {
+          "mentions": 104,
+          "stage": "peak_frenzy"
+        },
+        "SNDK": {
+          "mentions": 57,
+          "stage": "peak_frenzy"
+        },
+        "ET": {
+          "mentions": 53,
+          "stage": "heating_up"
+        },
+        "AMZN": {
+          "mentions": 35,
+          "stage": "heating_up"
+        },
+        "AVGO": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "GOOGL": {
+          "mentions": 52,
+          "stage": "cooling_off"
+        },
+        "NBIS": {
+          "mentions": 46,
+          "stage": "peak_frenzy"
+        },
+        "TSLA": {
+          "mentions": 46,
+          "stage": "peak_frenzy"
+        },
+        "INTC": {
+          "mentions": 17,
+          "stage": "heating_up"
+        },
+        "PR": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        }
+      }
+    },
+    {
+      "updated_at": "2026-12-02T07:00:41-08:00",
+      "mentions": {
+        "MRVL": {
+          "mentions": 171,
+          "stage": "heating_up"
+        },
+        "GOAT": {
+          "mentions": 103,
+          "stage": "early_buzz"
+        },
+        "CRDO": {
+          "mentions": 52,
+          "stage": "heating_up"
+        },
+        "WB": {
+          "mentions": 46,
+          "stage": "early_buzz"
+        },
+        "OG": {
+          "mentions": 41,
+          "stage": "early_buzz"
+        },
+        "ALAB": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "MCD": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "KO": {
+          "mentions": 22,
+          "stage": "early_buzz"
+        },
+        "MSFT": {
+          "mentions": 49,
+          "stage": "heating_up"
+        },
+        "SLS": {
+          "mentions": 11,
+          "stage": "heating_up"
+        },
+        "LAES": {
+          "mentions": 13,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 394,
+          "stage": "cooling_off"
+        },
+        "AMD": {
+          "mentions": 60,
+          "stage": "heating_up"
+        },
+        "MU": {
+          "mentions": 115,
+          "stage": "peak_frenzy"
+        },
+        "ORCL": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "DJT": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "ET": {
+          "mentions": 45,
+          "stage": "peak_frenzy"
+        },
+        "SNDK": {
+          "mentions": 48,
+          "stage": "peak_frenzy"
+        },
+        "GOOGL": {
+          "mentions": 54,
+          "stage": "cooling_off"
+        },
+        "CBRS": {
+          "mentions": 22,
+          "stage": "heating_up"
+        },
+        "TSLA": {
+          "mentions": 46,
+          "stage": "peak_frenzy"
+        },
+        "PR": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        },
+        "NBIS": {
+          "mentions": 39,
+          "stage": "peak_frenzy"
+        },
+        "AMZN": {
+          "mentions": 30,
+          "stage": "peak_frenzy"
+        },
+        "INTC": {
+          "mentions": 16,
+          "stage": "heating_up"
+        }
+      }
+    },
+    {
+      "updated_at": "2026-12-02T08:00:38-08:00",
+      "mentions": {
+        "MRVL": {
+          "mentions": 171,
+          "stage": "heating_up"
+        },
+        "GOAT": {
+          "mentions": 108,
+          "stage": "early_buzz"
+        },
+        "CRDO": {
+          "mentions": 52,
+          "stage": "heating_up"
+        },
+        "WB": {
+          "mentions": 48,
+          "stage": "early_buzz"
+        },
+        "OG": {
+          "mentions": 41,
+          "stage": "early_buzz"
+        },
+        "ALAB": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "MCD": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "MRNA": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "ORCL": {
+          "mentions": 17,
+          "stage": "early_buzz"
+        },
+        "KO": {
+          "mentions": 21,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 421,
+          "stage": "cooling_off"
+        },
+        "MSFT": {
+          "mentions": 46,
+          "stage": "heating_up"
+        },
+        "MU": {
+          "mentions": 133,
+          "stage": "heating_up"
+        },
+        "AMD": {
+          "mentions": 61,
+          "stage": "heating_up"
+        },
+        "LAES": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "DJT": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "PR": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "GOOGL": {
+          "mentions": 55,
+          "stage": "cooling_off"
+        },
+        "SNDK": {
+          "mentions": 44,
+          "stage": "peak_frenzy"
+        },
+        "ET": {
+          "mentions": 41,
+          "stage": "peak_frenzy"
+        },
+        "TSLA": {
+          "mentions": 39,
+          "stage": "peak_frenzy"
+        },
+        "AMZN": {
+          "mentions": 33,
+          "stage": "peak_frenzy"
+        },
+        "GOOG": {
+          "mentions": 38,
+          "stage": "cooling_off"
+        },
+        "NBIS": {
+          "mentions": 31,
+          "stage": "peak_frenzy"
+        },
+        "USO": {
+          "mentions": 11,
+          "stage": "heating_up"
+        }
+      }
+    },
+    {
+      "updated_at": "2026-12-02T09:00:54-08:00",
+      "mentions": {
+        "MRVL": {
+          "mentions": 167,
+          "stage": "heating_up"
+        },
+        "GOAT": {
+          "mentions": 109,
+          "stage": "early_buzz"
+        },
+        "CRDO": {
+          "mentions": 52,
+          "stage": "heating_up"
+        },
+        "WB": {
+          "mentions": 50,
+          "stage": "early_buzz"
+        },
+        "OG": {
+          "mentions": 42,
+          "stage": "early_buzz"
+        },
+        "ALAB": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "MRNA": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "MCD": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "RKT": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "ORCL": {
+          "mentions": 17,
+          "stage": "early_buzz"
+        },
+        "KO": {
+          "mentions": 21,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 413,
+          "stage": "cooling_off"
+        },
+        "DJT": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "PR": {
+          "mentions": 23,
+          "stage": "early_buzz"
+        },
+        "MU": {
+          "mentions": 123,
+          "stage": "peak_frenzy"
+        },
+        "AMD": {
+          "mentions": 57,
+          "stage": "heating_up"
+        },
+        "MSFT": {
+          "mentions": 40,
+          "stage": "heating_up"
+        },
+        "LAES": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "AMZN": {
+          "mentions": 37,
+          "stage": "peak_frenzy"
+        },
+        "SNDK": {
+          "mentions": 45,
+          "stage": "cooling_off"
+        },
+        "GOOGL": {
+          "mentions": 50,
+          "stage": "cooling_off"
+        },
+        "ET": {
+          "mentions": 40,
+          "stage": "peak_frenzy"
+        },
+        "GOOG": {
+          "mentions": 37,
+          "stage": "cooling_off"
+        },
+        "TSLA": {
+          "mentions": 30,
+          "stage": "cooling_off"
+        },
+        "NBIS": {
+          "mentions": 28,
+          "stage": "cooling_off"
+        }
+      }
+    },
+    {
+      "updated_at": "2026-12-02T10:00:51-08:00",
+      "mentions": {
+        "GOAT": {
+          "mentions": 111,
+          "stage": "early_buzz"
+        },
+        "CRDO": {
+          "mentions": 51,
+          "stage": "heating_up"
+        },
+        "WB": {
+          "mentions": 52,
+          "stage": "early_buzz"
+        },
+        "OG": {
+          "mentions": 42,
+          "stage": "early_buzz"
+        },
+        "ALAB": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        },
+        "MRNA": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "MCD": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "MRVL": {
+          "mentions": 168,
+          "stage": "heating_up"
+        },
+        "GTLB": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "ORCL": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "KO": {
+          "mentions": 21,
+          "stage": "early_buzz"
+        },
+        "PR": {
+          "mentions": 26,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 412,
+          "stage": "cooling_off"
+        },
+        "DJT": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "MU": {
+          "mentions": 130,
+          "stage": "peak_frenzy"
+        },
+        "LAES": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "SNDK": {
+          "mentions": 46,
+          "stage": "cooling_off"
+        },
+        "AMZN": {
+          "mentions": 34,
+          "stage": "peak_frenzy"
+        },
+        "AMD": {
+          "mentions": 45,
+          "stage": "peak_frenzy"
+        },
+        "GOOGL": {
+          "mentions": 45,
+          "stage": "peak_frenzy"
+        },
+        "ET": {
+          "mentions": 37,
+          "stage": "peak_frenzy"
+        },
+        "GOOG": {
+          "mentions": 38,
+          "stage": "cooling_off"
+        },
+        "TSLA": {
+          "mentions": 32,
+          "stage": "cooling_off"
+        },
+        "NBIS": {
+          "mentions": 25,
+          "stage": "cooling_off"
+        },
+        "MSFT": {
+          "mentions": 26,
+          "stage": "cooling_off"
+        }
+      }
+    },
+    {
+      "updated_at": "2026-12-02T11:00:38-08:00",
+      "mentions": {
+        "GOAT": {
+          "mentions": 111,
+          "stage": "early_buzz"
+        },
+        "CRDO": {
+          "mentions": 49,
+          "stage": "heating_up"
+        },
+        "WB": {
+          "mentions": 53,
+          "stage": "early_buzz"
+        },
+        "OG": {
+          "mentions": 42,
+          "stage": "early_buzz"
+        },
+        "ALAB": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        },
+        "MCD": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "GTLB": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "MRVL": {
+          "mentions": 166,
+          "stage": "heating_up"
+        },
+        "BYND": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "BB": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "DJT": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "KO": {
+          "mentions": 21,
+          "stage": "early_buzz"
+        },
+        "PR": {
+          "mentions": 28,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 397,
+          "stage": "cooling_off"
+        },
+        "ORCL": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "MU": {
+          "mentions": 130,
+          "stage": "peak_frenzy"
+        },
+        "LAES": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        },
+        "GOOGL": {
+          "mentions": 53,
+          "stage": "peak_frenzy"
+        },
+        "SNDK": {
+          "mentions": 45,
+          "stage": "cooling_off"
+        },
+        "AMZN": {
+          "mentions": 35,
+          "stage": "peak_frenzy"
+        },
+        "ET": {
+          "mentions": 35,
+          "stage": "cooling_off"
+        },
+        "AMD": {
+          "mentions": 39,
+          "stage": "peak_frenzy"
+        },
+        "GOOG": {
+          "mentions": 36,
+          "stage": "cooling_off"
+        },
+        "TSLA": {
+          "mentions": 30,
+          "stage": "cooling_off"
+        },
+        "MSFT": {
+          "mentions": 27,
+          "stage": "cooling_off"
+        }
+      }
+    },
+    {
+      "updated_at": "2026-12-02T12:00:44-08:00",
+      "mentions": {
+        "GOAT": {
+          "mentions": 112,
+          "stage": "early_buzz"
+        },
+        "CRDO": {
+          "mentions": 48,
+          "stage": "heating_up"
+        },
+        "WB": {
+          "mentions": 56,
+          "stage": "early_buzz"
+        },
+        "OG": {
+          "mentions": 42,
+          "stage": "early_buzz"
+        },
+        "ALAB": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "MCD": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "BYND": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "MRVL": {
+          "mentions": 161,
+          "stage": "heating_up"
+        },
+        "BB": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "SNOW": {
+          "mentions": 19,
+          "stage": "early_buzz"
+        },
+        "PR": {
+          "mentions": 29,
+          "stage": "early_buzz"
+        },
+        "ORCL": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "KO": {
+          "mentions": 20,
+          "stage": "early_buzz"
+        },
+        "LAES": {
+          "mentions": 17,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 397,
+          "stage": "cooling_off"
+        },
+        "MU": {
+          "mentions": 121,
+          "stage": "peak_frenzy"
+        },
+        "DJT": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "GOOGL": {
+          "mentions": 52,
+          "stage": "peak_frenzy"
+        },
+        "SNDK": {
+          "mentions": 39,
+          "stage": "cooling_off"
+        },
+        "AMZN": {
+          "mentions": 33,
+          "stage": "peak_frenzy"
+        },
+        "ET": {
+          "mentions": 34,
+          "stage": "cooling_off"
+        },
+        "TSLA": {
+          "mentions": 33,
+          "stage": "cooling_off"
+        },
+        "GOOG": {
+          "mentions": 34,
+          "stage": "cooling_off"
+        },
+        "AMD": {
+          "mentions": 34,
+          "stage": "cooling_off"
+        },
+        "MSTR": {
+          "mentions": 21,
+          "stage": "peak_frenzy"
+        }
+      }
     }
   ]
 }
