@@ -265,7 +265,7 @@
         {
           "term": "MNQ",
           "scene": "mnq",
-          "text": "MNQ isn't a single stock like AAPL — it tracks the top 100 Nasdaq tech companies combined at $2 per point (1/10th the size of standard NQ at $20 per point)."
+          "text": "With 1 share of a stock, a $1 move pays $1. With futures, the exchange sets the value of each point — $2 per point for MNQ, and $20 per point for NQ."
         }
       ],
       "quiz": [
@@ -629,7 +629,7 @@
         {
           "term": "Margin",
           "scene": "margin",
-          "text": "Margin is a temporary security deposit your broker holds while a trade is open. You get it back when you close — you only keep the profit or pay the loss."
+          "text": "Margin is the small deposit that lets you trade a bigger position than the cash you put up. You get it back when you close, and only keep the profit or pay the loss."
         }
       ],
       "quiz": [
