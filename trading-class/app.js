@@ -222,27 +222,35 @@
     "tick": function () {
       var chart = ["20,000.00", ".25", ".50", ".75", "20,001.00"];
       var balance = ["$0.00", "+$0.50", "+$1.00", "+$1.50", "+$2.00"];
-      var centers = [72, 198, 324, 450, 576];
+      var centers = [86, 204, 322, 440, 558];
+      var left = centers[0];
+      var right = centers[centers.length - 1];
+      var mid = (left + right) / 2;
       var parts = [
-        '<rect x="16" y="16" width="608" height="124" rx="14" fill="#efe6cf"/>',
-        '<rect x="16" y="156" width="608" height="124" rx="14" fill="#d7efe8"/>',
-        '<text x="32" y="46" text-anchor="start" font-family="system-ui,sans-serif" font-weight="700" font-size="18" fill="#1b2230">Chart</text>',
-        '<text x="32" y="186" text-anchor="start" font-family="system-ui,sans-serif" font-weight="700" font-size="18" fill="#1c7c66">Your Balance</text>'
+        '<rect x="12" y="4" width="616" height="164" rx="14" fill="#efe6cf"/>',
+        '<rect x="12" y="176" width="616" height="116" rx="14" fill="#d7efe8"/>',
+        '<text x="26" y="30" text-anchor="start" font-family="system-ui,sans-serif" font-weight="700" font-size="16" fill="#1b2230">Chart</text>',
+        '<text x="26" y="204" text-anchor="start" font-family="system-ui,sans-serif" font-weight="700" font-size="16" fill="#1c7c66">Your Balance</text>',
+        '<path d="M' + left + ' 52 L' + left + ' 34 L' + (mid - 46) + ' 34" fill="none" stroke="#b8862c" stroke-width="3" stroke-linejoin="round"/>',
+        '<path d="M' + (mid + 46) + ' 34 L' + right + ' 34 L' + right + ' 52" fill="none" stroke="#b8862c" stroke-width="3" stroke-linejoin="round"/>',
+        text(mid, 39, "1 point", "#b8862c", 16)
       ];
       for (var i = 0; i < centers.length; i++) {
         var x = centers[i];
-        parts.push(text(x, 104, chart[i], "#1b2230", 16));
-        parts.push(text(x, 244, balance[i], "#1c7c66", 16));
+        parts.push(text(x, 118, chart[i], "#1b2230", 15));
+        parts.push(text(x, 258, balance[i], "#1c7c66", 15));
         if (i < centers.length - 1) {
-          var start = x + 46;
-          var end = centers[i + 1] - 46;
-          parts.push('<line x1="' + start + '" y1="98" x2="' + (end - 8) + '" y2="98" stroke="#1c7c66" stroke-width="3"/>');
-          parts.push('<path d="M' + (end - 14) + ' 90 L' + end + ' 98 L' + (end - 14) + ' 106" fill="#1c7c66"/>');
-          parts.push('<line x1="' + start + '" y1="238" x2="' + (end - 8) + '" y2="238" stroke="#1c7c66" stroke-width="3"/>');
-          parts.push('<path d="M' + (end - 14) + ' 230 L' + end + ' 238 L' + (end - 14) + ' 246" fill="#1c7c66"/>');
+          var next = centers[i + 1];
+          var start = x + 42;
+          var end = next - 42;
+          parts.push(text((x + next) / 2, 74, "1 tick", "#1c7c66", 13));
+          parts.push('<line x1="' + start + '" y1="112" x2="' + (end - 8) + '" y2="112" stroke="#1c7c66" stroke-width="3"/>');
+          parts.push('<path d="M' + (end - 12) + ' 105 L' + end + ' 112 L' + (end - 12) + ' 119" fill="#1c7c66"/>');
+          parts.push('<line x1="' + start + '" y1="252" x2="' + (end - 8) + '" y2="252" stroke="#1c7c66" stroke-width="3"/>');
+          parts.push('<path d="M' + (end - 12) + ' 245 L' + end + ' 252 L' + (end - 12) + ' 259" fill="#1c7c66"/>');
         }
       }
-      return frame(parts.join(""), "Chart prices from 20,000.00 to 20,001.00 lined up with a balance that rises fifty cents each tick.");
+      return frame(parts.join(""), "Four chart steps labeled 1 tick, together spanning 1 point from 20,000.00 to 20,001.00, lined up with the balance.");
     },
     "contract": function () {
       return frame(
