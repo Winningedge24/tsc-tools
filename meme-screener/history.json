@@ -1694,6 +1694,111 @@
           "stage": "heating_up"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-02T08:00:38-08:00",
+      "mentions": {
+        "MRVL": {
+          "mentions": 171,
+          "stage": "heating_up"
+        },
+        "GOAT": {
+          "mentions": 108,
+          "stage": "early_buzz"
+        },
+        "CRDO": {
+          "mentions": 52,
+          "stage": "heating_up"
+        },
+        "WB": {
+          "mentions": 48,
+          "stage": "early_buzz"
+        },
+        "OG": {
+          "mentions": 41,
+          "stage": "early_buzz"
+        },
+        "ALAB": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "MCD": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "MRNA": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "ORCL": {
+          "mentions": 17,
+          "stage": "early_buzz"
+        },
+        "KO": {
+          "mentions": 21,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 421,
+          "stage": "cooling_off"
+        },
+        "MSFT": {
+          "mentions": 46,
+          "stage": "heating_up"
+        },
+        "MU": {
+          "mentions": 133,
+          "stage": "heating_up"
+        },
+        "AMD": {
+          "mentions": 61,
+          "stage": "heating_up"
+        },
+        "LAES": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "DJT": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "PR": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "GOOGL": {
+          "mentions": 55,
+          "stage": "cooling_off"
+        },
+        "SNDK": {
+          "mentions": 44,
+          "stage": "peak_frenzy"
+        },
+        "ET": {
+          "mentions": 41,
+          "stage": "peak_frenzy"
+        },
+        "TSLA": {
+          "mentions": 39,
+          "stage": "peak_frenzy"
+        },
+        "AMZN": {
+          "mentions": 33,
+          "stage": "peak_frenzy"
+        },
+        "GOOG": {
+          "mentions": 38,
+          "stage": "cooling_off"
+        },
+        "NBIS": {
+          "mentions": 31,
+          "stage": "peak_frenzy"
+        },
+        "USO": {
+          "mentions": 11,
+          "stage": "heating_up"
+        }
+      }
     }
   ]
 }
