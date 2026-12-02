@@ -1,0 +1,36 @@
+{
+  "id": "course-3",
+  "number": 3,
+  "title": "Trading Concepts",
+  "status": "coming_soon",
+  "summary": "How traders describe what price is doing, and how they plan one trade from start to finish.",
+  "description": "Not open yet. When it opens, you will learn how traders describe a chart: trend, range, pullback, support, resistance, and breakouts, plus how the stop and the click fit together.",
+  "preview": [
+    {
+      "title": "Trend vs range",
+      "blurb": "Is price pushing one way, or bouncing in a box? The day looks different once you can tell."
+    },
+    {
+      "title": "Pullbacks",
+      "blurb": "A pause inside a move. Why traders wait for one instead of chasing the first spike."
+    },
+    {
+      "title": "Support and resistance",
+      "blurb": "Prices where buyers or sellers showed up before, and how people use those spots as landmarks."
+    },
+    {
+      "title": "Breakouts",
+      "blurb": "When price leaves a box. What a real break looks like, and what a fake-out looks like."
+    },
+    {
+      "title": "Risk management and execution",
+      "blurb": "Putting the stop, the target, and the click in an order that protects the account."
+    },
+    {
+      "title": "One trade, start to finish",
+      "blurb": "A simple plan that ties the Course 1 words to an entry, a stop, and an exit."
+    }
+  ],
+  "modules": [],
+  "lessons": []
+}

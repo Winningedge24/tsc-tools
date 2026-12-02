@@ -1,35 +1,36 @@
-# TSC Trading Class
+# TSC Trading Academy
 
-A 26-week class for Traders Support Collective, written for people who have never traded, around a 15-year-old reading level. The web app also includes a short Lesson 0 intro before week 1.
+Short courses for people who have never traded, written around a 15-year-old reading level.
 
 Live app: https://winningedge24.github.io/tsc-tools/trading-class/
 
-The app is static: `index.html`, `styles.css`, `app.js`, and [`lessons.json`](lessons.json). There is no account and no backend. Progress and quiz answers stay in `localStorage` on your device. A run never calls an AI model or a live data API.
+The app is static: `index.html`, `styles.css`, `app.js`, [`academy.json`](academy.json), and one JSON file per course in [`courses/`](courses/). There is no account and no backend. Progress and quiz answers stay in `localStorage` on your device, stored separately for each course. A run never calls an AI model or a live data API.
 
-## What’s in the app
+## The track
 
-- A course map by unit, with a progress bar
-- One page per lesson, in short sections, with a few simple diagrams
-- An “In one sentence” box at the top of each lesson, and a “Remember this” takeaway at the end
-- Trader-word chips: everyday language first, then the term
-- A tap-to-answer quiz after each lesson, with instant feedback
-- A searchable glossary of every term introduced in class, with a plain-English one-liner and an example
-- A footer on every page: educational only, not financial advice
+1. **Course 1: Beginner Trading Terms & Jargon** — live. Nine short lessons, a quiz of 3–5 questions on each, and a glossary of every term.
+2. **Course 2: Most Used Indicators & Tools** — coming soon. The picker previews EMAs, VWAP, RSI, Keltner Channels, and volume tools.
+3. **Course 3: Trading Concepts** — coming soon. The picker previews trend versus range, pullbacks, support and resistance, breakouts, and risk and execution.
 
-## Units
+Open a course from the academy home. Inside Course 1, lessons are grouped into three modules: the market and the chart, taking a trade, and risk, results, and the day.
 
-0. Before You Start (Lesson 0, web app only)
-1. How These Deals Work (lessons 1–10)
-2. Protecting Your Money (lessons 11–14)
-3. Does This Add Up? (lessons 15–17)
-4. Riding a Move (lessons 18–21)
-5. Managing a Trade (lessons 22–23)
-6. Your Head and Your Notes (lessons 24–26)
+## Adding Course 2 or Course 3 later
+
+The app loads whatever `academy.json` lists. It already lists `courses/course-2.json` and `courses/course-3.json`. To open one:
+
+1. Edit that course file.
+2. Set `"status"` to `"live"`.
+3. Add `modules` and `lessons` in the same shape as Course 1: sections, a callout, glossary terms with a `category`, and a quiz of 3 to 5 questions. Question 1 is also the Discord poll, so it needs 3 or 4 answers of 55 characters or fewer.
+4. Leave `academy.json` alone. Progress for the new course is stored under its id inside `localStorage` key `tsc-trading-academy-v1`.
+
+`trading_class.py` validates that shape. A course left on `coming_soon` is refused if someone tries to post it.
 
 ## Discord posts (optional, off until approved)
 
-[`trading_class.py`](../trading_class.py) can still post a weekly lesson to `#🎓│trading-class`. Lesson 0 stays in the web app; the weekly series is lessons 1–26. Each post will link to the matching lesson in this app. The GitHub Action is `workflow_dispatch` only. The weekly cron is commented out until a sample is approved. Do not turn it on without that approval.
+[`trading_class.py`](../trading_class.py) can post one Course 1 lesson to `#🎓│trading-class`. Each post links to that lesson in this app. The poll is question 1. The rest of the quiz stays in the app. The GitHub Action is `workflow_dispatch` only. The weekly cron is commented out until a sample is approved. Do not turn it on without that approval.
+
+The schedule anchor is `start_date` on the course file (Course 1 uses 2026-12-07). One lesson per week after that date.
 
 ```bash
-python trading_class.py --lesson 1 --render /tmp/lesson1.md
+python trading_class.py --course course-1 --lesson 1 --render /tmp/lesson1.md
 ```

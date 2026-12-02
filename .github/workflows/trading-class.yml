@@ -1,4 +1,4 @@
-name: Trading class
+name: Trading academy
 
 on:
   # Weekly schedule stays off until Sean approves a sample post.
@@ -7,12 +7,16 @@ on:
   #   - cron: "0 15 * * 1"
   workflow_dispatch:
     inputs:
+      course:
+        description: "Course id to post (default course-1). Coming-soon courses are refused."
+        required: false
+        type: string
       lesson:
-        description: "1-based lesson number to post (leave empty to use the start date)"
+        description: "1-based lesson number inside the course (leave empty to use the course start date)"
         required: false
         type: string
       start_date:
-        description: "YYYY-MM-DD class start date (Monday). Overrides CLASS_START_DATE."
+        description: "YYYY-MM-DD schedule start. Overrides start_date on the course file."
         required: false
         type: string
   pull_request:
@@ -52,8 +56,6 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    env:
-      CLASS_START_DATE: "2026-12-07"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -68,6 +70,9 @@ jobs:
           TRADING_CLASS_WEBHOOK_URL: ${{ secrets.TRADING_CLASS_WEBHOOK_URL }}
         run: |
           args=(--post)
+          if [ -n "${{ inputs.course }}" ]; then
+            args+=(--course "${{ inputs.course }}")
+          fi
           if [ -n "${{ inputs.start_date }}" ]; then
             args+=(--start-date "${{ inputs.start_date }}")
           fi
