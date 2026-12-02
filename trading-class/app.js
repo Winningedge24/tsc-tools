@@ -89,10 +89,12 @@
     },
     "price": function () {
       return frame(
-        '<rect x="190" y="50" width="260" height="160" rx="18" fill="#fff7e8" stroke="#e6b450" stroke-width="8"/>' +
-        text(320, 150, "$4", "#1b2230", 72) +
-        text(320, 250, "The tag", "#6d6458", 20),
-        "A price tag that says four dollars."
+        '<path d="M50 210 L140 180 L220 190 L320 130 L430 150 L560 70" fill="none" stroke="#1c7c66" stroke-width="6"/>' +
+        '<line x1="40" y1="70" x2="600" y2="70" stroke="#e6b450" stroke-width="3" stroke-dasharray="8 6"/>' +
+        '<circle cx="560" cy="70" r="8" fill="#e6b450"/>' +
+        '<rect x="330" y="24" width="230" height="40" rx="10" fill="#fff7e8" stroke="#e6b450" stroke-width="3"/>' +
+        text(445, 51, "21,000.25", "#1b2230", 22),
+        "A price chart with the current market price marked."
       );
     },
     "profit": function () {
@@ -117,12 +119,17 @@
     },
     "candle": function () {
       return frame(
-        '<line x1="250" y1="40" x2="250" y2="250" stroke="#1c7c66" stroke-width="8"/>' +
-        '<rect x="210" y="90" width="80" height="100" rx="10" fill="#1c7c66"/>' +
-        text(430, 55, "High", "#1b2230", 22) +
-        text(430, 140, "Body", "#1b2230", 22) +
-        text(430, 250, "Low", "#1b2230", 22),
-        "One candle with a high, a body, and a low."
+        '<line x1="210" y1="36" x2="210" y2="250" stroke="#1c7c66" stroke-width="6"/>' +
+        '<rect x="172" y="78" width="76" height="100" rx="8" fill="#1c7c66"/>' +
+        '<line x1="248" y1="36" x2="330" y2="36" stroke="#8a8172" stroke-width="2"/>' +
+        '<line x1="248" y1="78" x2="330" y2="78" stroke="#8a8172" stroke-width="2"/>' +
+        '<line x1="248" y1="178" x2="330" y2="178" stroke="#8a8172" stroke-width="2"/>' +
+        '<line x1="248" y1="250" x2="330" y2="250" stroke="#8a8172" stroke-width="2"/>' +
+        text(400, 42, "High", "#1b2230", 22) +
+        text(400, 84, "Close", "#1b2230", 22) +
+        text(400, 184, "Open", "#1b2230", 22) +
+        text(400, 256, "Low", "#1b2230", 22),
+        "A green candle labeled high, close, open, and low."
       );
     },
     "green-red": function () {
@@ -199,10 +206,13 @@
     },
     "tick": function () {
       return frame(
-        '<rect x="230" y="90" width="180" height="90" rx="16" fill="#e6b450"/>' +
-        text(320, 145, "$0.50", "#1b2230", 40) +
-        text(320, 230, "One tiny hop", "#1b2230", 22),
-        "One tick worth fifty cents."
+        text(230, 64, "20,000.25", "#1b2230", 32) +
+        '<line x1="230" y1="84" x2="230" y2="188" stroke="#1c7c66" stroke-width="8"/>' +
+        '<path d="M230 72 L254 108 H206 Z" fill="#1c7c66"/>' +
+        text(450, 130, "1 tick = $0.50", "#1c7c66", 22) +
+        text(450, 164, "+0.25", "#1b2230", 22) +
+        text(230, 230, "20,000.00", "#1b2230", 32),
+        "Price stepping up one tick, 0.25 points, worth fifty cents on MNQ."
       );
     },
     "point": function () {
@@ -218,20 +228,38 @@
     },
     "contract": function () {
       return frame(
-        '<rect x="200" y="50" width="240" height="150" rx="16" fill="#5b9fd4"/>' +
-        '<circle cx="200" cy="125" r="16" fill="#fff7e8"/><circle cx="440" cy="125" r="16" fill="#fff7e8"/>' +
-        text(320, 130, "1 ticket", "#fff", 32) +
-        text(320, 250, "One contract", "#1b2230", 22),
-        "One ticket, one contract."
+        '<rect x="36" y="70" width="230" height="140" rx="16" fill="#efe6cf" stroke="#1b2230" stroke-width="3"/>' +
+        text(151, 125, "Nasdaq stocks", "#1b2230", 20) +
+        text(151, 165, "Not owned", "#b94a3c", 22) +
+        '<path d="M280 140 H340" stroke="#1b2230" stroke-width="6"/>' +
+        '<path d="M320 122 L360 140 L320 158" fill="#1b2230"/>' +
+        '<rect x="380" y="55" width="220" height="170" rx="16" fill="#d7efe8" stroke="#1c7c66" stroke-width="4"/>' +
+        text(490, 125, "Futures", "#1c7c66", 28) +
+        text(490, 165, "Trade the price", "#1b2230", 18),
+        "A futures contract trades the Nasdaq price. The stocks are not owned."
+      );
+    },
+    "contract-size": function () {
+      return frame(
+        '<rect x="40" y="70" width="250" height="150" rx="16" fill="#1c7c66"/>' +
+        text(165, 130, "1 MNQ", "#fff", 32) +
+        text(165, 172, "± $2 / point", "#e6b450", 22) +
+        '<rect x="350" y="70" width="250" height="150" rx="16" fill="#1c7c66"/>' +
+        text(475, 130, "2 MNQ", "#fff", 32) +
+        text(475, 172, "± $4 / point", "#e6b450", 22),
+        "One MNQ contract is two dollars per point. Two contracts are four dollars per point."
       );
     },
     "mnq": function () {
       return frame(
-        '<rect x="80" y="90" width="180" height="110" rx="14" fill="#1c7c66"/>' + text(170, 140, "MNQ", "#fff", 32) + text(170, 175, "$2", "#e6b450", 24) +
-        '<rect x="360" y="60" width="200" height="160" rx="14" fill="#efe6cf" stroke="#1b2230" stroke-width="3"/>' +
-        text(460, 140, "Big ticket", "#1b2230", 24) + text(460, 175, "more $", "#6d6458", 20) +
-        text(320, 270, "MNQ is the small one", "#1b2230", 20),
-        "The small MNQ ticket next to a bigger ticket."
+        '<rect x="36" y="80" width="260" height="140" rx="16" fill="#1c7c66"/>' +
+        text(166, 135, "MNQ", "#fff", 36) +
+        text(166, 175, "Micro · $2 / point", "#e6b450", 18) +
+        '<rect x="340" y="48" width="260" height="190" rx="16" fill="#efe6cf" stroke="#1b2230" stroke-width="4"/>' +
+        text(470, 120, "NQ", "#1b2230", 36) +
+        text(470, 162, "Standard · $20 / point", "#1b2230", 16) +
+        text(470, 198, "10× MNQ", "#b8862c", 22),
+        "MNQ at two dollars per point next to NQ at twenty dollars per point."
       );
     },
     "bid-ask": function () {
@@ -382,20 +410,27 @@
     },
     "drawdown": function () {
       return frame(
-        '<rect x="80" y="120" width="480" height="36" rx="18" fill="#efe6cf"/>' +
-        '<rect x="80" y="120" width="300" height="36" rx="18" fill="#1c7c66"/>' +
-        '<line x1="200" y1="90" x2="200" y2="190" stroke="#c4453c" stroke-width="8"/>' +
-        text(200, 70, "Red line", "#c4453c", 22) +
-        text(430, 230, "Do not cross it", "#1b2230", 22),
-        "A bar with a red safety line."
+        '<rect x="250" y="24" width="80" height="220" rx="16" fill="#efe6cf"/>' +
+        '<rect x="250" y="24" width="80" height="22" rx="12" fill="#1c7c66"/>' +
+        '<rect x="250" y="36" width="80" height="110" fill="#1c7c66"/>' +
+        '<line x1="220" y1="196" x2="360" y2="196" stroke="#c4453c" stroke-width="8"/>' +
+        text(470, 202, "Red line", "#c4453c", 22) +
+        text(320, 276, "Do not cross it", "#1b2230", 22),
+        "A vertical meter with the green level above a horizontal red line."
       );
     },
     "margin": function () {
       return frame(
-        '<rect x="70" y="110" width="140" height="90" rx="14" fill="#e6b450"/>' + text(140, 162, "Small", "#1b2230", 24) +
-        '<rect x="300" y="60" width="250" height="170" rx="14" fill="#efe6cf" stroke="#1b2230" stroke-width="3"/>' +
-        text(425, 155, "Big deal", "#1b2230", 28),
-        "A small coin pile next to a much bigger deal."
+        text(130, 58, "Margin deposit", "#b8862c", 18) +
+        '<rect x="40" y="78" width="180" height="120" rx="14" fill="#e6b450"/>' +
+        text(130, 148, "$100", "#1b2230", 32) +
+        '<path d="M240 138 H330" stroke="#1b2230" stroke-width="6"/>' +
+        '<path d="M310 120 L348 138 L310 156" fill="#1b2230"/>' +
+        text(294, 112, "controls", "#1b2230", 16) +
+        '<rect x="370" y="36" width="230" height="210" rx="16" fill="#fff7e8" stroke="#1b2230" stroke-width="4"/>' +
+        text(485, 120, "Full contract", "#1b2230", 22) +
+        text(485, 162, "$40,000", "#1b2230", 28),
+        "A one hundred dollar margin deposit that controls a forty thousand dollar contract."
       );
     },
   };
