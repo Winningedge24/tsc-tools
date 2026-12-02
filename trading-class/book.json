@@ -245,12 +245,12 @@
         {
           "term": "Point",
           "scene": "point",
-          "text": "A point is 1 whole number on the chart — like 20,000 to 20,001. On MNQ, 1 point is $2.00."
+          "text": "A point is 1 whole number on the chart (like 20,000 to 20,001). On MNQ, for every 1 point it moves, you gain or lose $2.00."
         },
         {
           "term": "Tick",
           "scene": "tick",
-          "text": "1 point is split into 4 equal steps called ticks. Since 1 MNQ point is $2.00, each tick is a quarter of that: $0.50."
+          "text": "Every 0.25 move on the chart is 1 tick — and changes your balance by $0.50 on 1 MNQ (4 ticks = 1 point = $2.00)."
         },
         {
           "term": "Futures Contract",
@@ -265,7 +265,7 @@
         {
           "term": "MNQ",
           "scene": "mnq",
-          "text": "MNQ is the micro Nasdaq contract at $2 per point. NQ is the standard contract at $20."
+          "text": "MNQ isn't a single stock like AAPL — it tracks the top 100 Nasdaq tech companies combined at $2 per point (1/10th the size of standard NQ at $20 per point)."
         }
       ],
       "quiz": [
@@ -629,7 +629,7 @@
         {
           "term": "Margin",
           "scene": "margin",
-          "text": "Because you don't buy the $40,000 asset — you only settle the profit or loss — your broker just holds a small deposit (margin) to cover price swings while the trade is open."
+          "text": "Margin is a temporary security deposit your broker holds while a trade is open. You get it back when you close — you only keep the profit or pay the loss."
         }
       ],
       "quiz": [

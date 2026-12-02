@@ -220,19 +220,29 @@
       );
     },
     "tick": function () {
-      var marks = [".00", ".25", ".50", ".75", "1.00"];
-      var parts = [];
-      for (var i = 0; i < marks.length; i++) {
-        var x = 18 + i * 124;
-        parts.push('<rect x="' + x + '" y="78" width="100" height="64" rx="10" fill="#efe6cf" stroke="#1b2230" stroke-width="2"/>');
-        parts.push(text(x + 50, 118, marks[i], "#1b2230", 18));
-        if (i < marks.length - 1) {
-          parts.push('<path d="M' + (x + 104) + ' 110 L' + (x + 118) + ' 110" stroke="#1c7c66" stroke-width="3"/>');
-          parts.push('<path d="M' + (x + 112) + ' 102 L' + (x + 122) + ' 110 L' + (x + 112) + ' 118" fill="#1c7c66"/>');
+      var chart = ["20,000.00", ".25", ".50", ".75", "20,001.00"];
+      var balance = ["$0.00", "+$0.50", "+$1.00", "+$1.50", "+$2.00"];
+      var centers = [72, 198, 324, 450, 576];
+      var parts = [
+        '<rect x="16" y="16" width="608" height="124" rx="14" fill="#efe6cf"/>',
+        '<rect x="16" y="156" width="608" height="124" rx="14" fill="#d7efe8"/>',
+        '<text x="32" y="46" text-anchor="start" font-family="system-ui,sans-serif" font-weight="700" font-size="18" fill="#1b2230">Chart</text>',
+        '<text x="32" y="186" text-anchor="start" font-family="system-ui,sans-serif" font-weight="700" font-size="18" fill="#1c7c66">Your Balance</text>'
+      ];
+      for (var i = 0; i < centers.length; i++) {
+        var x = centers[i];
+        parts.push(text(x, 104, chart[i], "#1b2230", 16));
+        parts.push(text(x, 244, balance[i], "#1c7c66", 16));
+        if (i < centers.length - 1) {
+          var start = x + 46;
+          var end = centers[i + 1] - 46;
+          parts.push('<line x1="' + start + '" y1="98" x2="' + (end - 8) + '" y2="98" stroke="#1c7c66" stroke-width="3"/>');
+          parts.push('<path d="M' + (end - 14) + ' 90 L' + end + ' 98 L' + (end - 14) + ' 106" fill="#1c7c66"/>');
+          parts.push('<line x1="' + start + '" y1="238" x2="' + (end - 8) + '" y2="238" stroke="#1c7c66" stroke-width="3"/>');
+          parts.push('<path d="M' + (end - 14) + ' 230 L' + end + ' 238 L' + (end - 14) + ' 246" fill="#1c7c66"/>');
         }
       }
-      parts.push(text(320, 200, "Each arrow: 1 tick = $0.50", "#1c7c66", 20));
-      return frame(parts.join(""), "One point split into four quarter steps. Each step is one tick worth fifty cents.");
+      return frame(parts.join(""), "Chart prices from 20,000.00 to 20,001.00 lined up with a balance that rises fifty cents each tick.");
     },
     "contract": function () {
       return frame(
@@ -260,14 +270,15 @@
     },
     "mnq": function () {
       return frame(
-        '<rect x="36" y="80" width="260" height="140" rx="16" fill="#1c7c66"/>' +
-        text(166, 135, "MNQ", "#fff", 36) +
-        text(166, 175, "Micro · $2 / point", "#e6b450", 18) +
-        '<rect x="340" y="48" width="260" height="190" rx="16" fill="#efe6cf" stroke="#1b2230" stroke-width="4"/>' +
-        text(470, 120, "NQ", "#1b2230", 36) +
-        text(470, 162, "Standard · $20 / point", "#1b2230", 16) +
-        text(470, 198, "10× MNQ", "#b8862c", 22),
-        "MNQ at two dollars per point next to NQ at twenty dollars per point."
+        '<rect x="28" y="55" width="280" height="190" rx="16" fill="#1c7c66"/>' +
+        text(168, 118, "MNQ", "#fff", 40) +
+        text(168, 162, "Top 100 Nasdaq", "#e6b450", 18) +
+        text(168, 202, "$2/pt", "#fff", 26) +
+        '<rect x="332" y="55" width="280" height="190" rx="16" fill="#efe6cf" stroke="#1b2230" stroke-width="4"/>' +
+        text(472, 118, "NQ", "#1b2230", 40) +
+        text(472, 162, "10× bigger", "#b8862c", 18) +
+        text(472, 202, "$20/pt", "#1b2230", 26),
+        "MNQ tracks the top 100 Nasdaq companies at two dollars per point, beside NQ at twenty dollars per point."
       );
     },
     "bid-ask": function () {
@@ -429,16 +440,16 @@
     },
     "margin": function () {
       return frame(
-        text(130, 58, "Margin deposit", "#b8862c", 18) +
-        '<rect x="40" y="78" width="180" height="120" rx="14" fill="#e6b450"/>' +
-        text(130, 148, "$100", "#1b2230", 32) +
-        '<path d="M240 138 H330" stroke="#1b2230" stroke-width="6"/>' +
-        '<path d="M310 120 L348 138 L310 156" fill="#1b2230"/>' +
-        text(294, 112, "controls", "#1b2230", 16) +
-        '<rect x="370" y="36" width="230" height="210" rx="16" fill="#fff7e8" stroke="#1b2230" stroke-width="4"/>' +
-        text(485, 120, "Full contract", "#1b2230", 22) +
-        text(485, 162, "$40,000", "#1b2230", 28),
-        "A one hundred dollar margin deposit that controls a forty thousand dollar contract."
+        '<rect x="36" y="58" width="230" height="140" rx="16" fill="#e6b450"/>' +
+        text(151, 118, "$100 Margin", "#1b2230", 24) +
+        text(151, 156, "Temporary deposit", "#1b2230", 16) +
+        '<path d="M286 128 H360" stroke="#1b2230" stroke-width="6"/>' +
+        '<path d="M340 110 L378 128 L340 146" fill="#1b2230"/>' +
+        text(332, 96, "opens", "#1b2230", 16) +
+        '<rect x="396" y="58" width="210" height="140" rx="16" fill="#d7efe8" stroke="#1c7c66" stroke-width="4"/>' +
+        text(501, 140, "1 MNQ Trade", "#1c7c66", 24) +
+        text(320, 248, "Returned when you close", "#6d6458", 18),
+        "A temporary one hundred dollar margin deposit that opens one MNQ trade and comes back when you close."
       );
     },
   };
