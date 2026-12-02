@@ -9,15 +9,21 @@ from meme_coins import (
     annotate_rows,
     append_snapshot,
     as_int,
+    attach_platform_contracts,
+    choose_primary_contract,
     compute_score,
+    extract_cmc_url,
     hype_meter,
     hype_vs_reality,
     is_new_today,
     keep_dex_row,
+    looks_like_address,
     mention_growth,
+    merge_rows,
     momentum_stage,
     parse_apewisdom_crypto,
     parse_coingecko_markets,
+    parse_coingecko_platform_list,
     parse_coingecko_trending,
     parse_dex_boosts,
     parse_dex_pair,
@@ -26,6 +32,11 @@ from meme_coins import (
     volume_ago_near_24h,
     volume_change,
 )
+
+PEPE_ETH = "0x6982508145454ce325ddbe47a25d4ec3d2311933"
+PEPE_BSC = "0x25d887ce7a35172c62febfd67a1856f20faebb00"
+BONK_SOL = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
+WIF_SOL = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm"
 
 
 class CoerceTests(unittest.TestCase):
@@ -142,9 +153,35 @@ class ParseTests(unittest.TestCase):
             "boosts": {"active": 500},
         }, boosts=500)
         self.assertEqual(pair["id"], "dex:solana:Abc")
+        self.assertEqual(pair["chain"], "Solana")
+        self.assertIsNone(pair["contract_address"])
         self.assertEqual(pair["txns_24h"], 150)
         self.assertEqual(pair["change_24h"], 196)
         self.assertTrue(keep_dex_row(pair))
+        real = parse_dex_pair({
+            "chainId": "solana",
+            "url": "https://dexscreener.com/solana/xyz",
+            "baseToken": {"address": BONK_SOL, "name": "Bonk", "symbol": "BONK"},
+            "priceUsd": "0.00002",
+            "volume": {"h24": 2_000_000},
+            "priceChange": {"h24": 4},
+            "liquidity": {"usd": 500_000},
+            "marketCap": 1_000_000,
+            "info": {"websites": [{"url": "https://coinmarketcap.com/currencies/bonk/"}]},
+        })
+        self.assertEqual(real["contract_address"], BONK_SOL)
+        self.assertEqual(real["chain"], "Solana")
+        self.assertEqual(real["cmc_url"], "https://coinmarketcap.com/currencies/bonk/")
+        bsc = parse_dex_pair({
+            "chainId": "bsc",
+            "baseToken": {"address": PEPE_BSC, "name": "Pepe", "symbol": "PEPE"},
+            "priceUsd": "0.00001",
+            "volume": {"h24": 50_000},
+            "liquidity": {"usd": 40_000},
+            "marketCap": 2_000_000,
+        })
+        self.assertEqual(bsc["chain"], "BNB")
+        self.assertEqual(bsc["contract_address"], PEPE_BSC)
         self.assertFalse(keep_dex_row({"liquidity_usd": 100, "volume_24h": 100}))
         self.assertFalse(keep_dex_row({"symbol": "BTC", "liquidity_usd": 200_000, "volume_24h": 200_000}))
         self.assertFalse(keep_dex_row({"symbol": "SIS", "liquidity_usd": 2_000, "volume_24h": 2_000_000}))
@@ -199,6 +236,135 @@ class HistoryTests(unittest.TestCase):
         self.assertIn("pump", rows[0]["blurb"].lower())
         out = append_snapshot([], now.isoformat(timespec="seconds"), rows)
         self.assertEqual(out[-1]["coins"]["cg:si"]["volume"], 208_000_000)
+
+
+class ContractAddressTests(unittest.TestCase):
+    def test_address_shapes(self):
+        self.assertTrue(looks_like_address(PEPE_ETH))
+        self.assertTrue(looks_like_address(BONK_SOL))
+        self.assertTrue(looks_like_address("T" + "1" * 33))
+        self.assertFalse(looks_like_address("Abc"))
+        self.assertFalse(looks_like_address("0x1234"))
+        self.assertFalse(looks_like_address("Native"))
+        self.assertFalse(looks_like_address(""))
+        self.assertFalse(looks_like_address(None))
+
+    def test_primary_contract_and_native_coin(self):
+        pepe = choose_primary_contract(
+            platforms={
+                "ethereum": PEPE_ETH,
+                "binance-smart-chain": PEPE_BSC,
+            },
+        )
+        self.assertEqual(pepe["chain"], "Ethereum")
+        self.assertEqual(pepe["contract_address"], PEPE_ETH)
+        self.assertFalse(pepe["native"])
+
+        # asset_platform_id wins even when it is not the first key.
+        bridged_first = choose_primary_contract(
+            platforms={"binance-smart-chain": PEPE_BSC, "ethereum": PEPE_ETH},
+            asset_platform_id="ethereum",
+        )
+        self.assertEqual(bridged_first["contract_address"], PEPE_ETH)
+        self.assertEqual(bridged_first["chain"], "Ethereum")
+
+        detail = choose_primary_contract(
+            detail_platforms={
+                "solana": {"decimal_place": 5, "contract_address": BONK_SOL},
+                "ethereum": {"decimal_place": 5, "contract_address": PEPE_ETH},
+            },
+            asset_platform_id="solana",
+        )
+        self.assertEqual(detail["chain"], "Solana")
+        self.assertEqual(detail["contract_address"], BONK_SOL)
+
+        doge = choose_primary_contract(platforms={})
+        self.assertEqual(doge["chain"], "Native")
+        self.assertIsNone(doge["contract_address"])
+        self.assertTrue(doge["native"])
+        blank = choose_primary_contract(platforms={"": ""})
+        self.assertTrue(blank["native"])
+        self.assertIsNone(blank["contract_address"])
+        detail_blank = choose_primary_contract(
+            detail_platforms={"": {"decimal_place": None, "contract_address": ""}},
+            asset_platform_id=None,
+        )
+        self.assertTrue(detail_blank["native"])
+
+        # A bad primary address is omitted. A different chain is not filled in.
+        self.assertIsNone(choose_primary_contract(
+            platforms={"ethereum": "not-an-address", "solana": BONK_SOL},
+            asset_platform_id="ethereum",
+        ))
+        self.assertIsNone(choose_primary_contract(
+            platforms={"solana": BONK_SOL},
+            asset_platform_id="ethereum",
+        ))
+        self.assertIsNone(choose_primary_contract(platforms={"ethereum": "Abc"}))
+        self.assertIsNone(choose_primary_contract())
+
+    def test_platform_list_and_merge(self):
+        index = parse_coingecko_platform_list([
+            {"id": "pepe", "symbol": "pepe", "platforms": {"ethereum": PEPE_ETH, "avalanche": "0xa659d083b677d6bffe1cb704e1473b896727be6d"}},
+            {"id": "dogecoin", "symbol": "doge", "platforms": {}},
+            {
+                "id": "mystery",
+                "platforms": {"ethereum": PEPE_ETH},
+                "links": {"homepage": ["https://coinmarketcap.com/currencies/pepe/"]},
+            },
+            {"id": "skip-me", "platforms": {"solana": BONK_SOL}},
+            {"id": "broken", "platforms": {"ethereum": "nope"}},
+        ], only_ids={"pepe", "dogecoin", "mystery", "broken"})
+        self.assertNotIn("skip-me", index)
+        self.assertNotIn("broken", index)
+        self.assertEqual(index["pepe"]["contract_address"], PEPE_ETH)
+        self.assertTrue(index["dogecoin"]["native"])
+        self.assertEqual(index["mystery"]["cmc_url"], "https://coinmarketcap.com/currencies/pepe/")
+
+        cg = parse_coingecko_markets([
+            {"id": "pepe", "symbol": "pepe", "name": "Pepe", "current_price": 1e-5, "total_volume": 10, "market_cap": 100},
+            {"id": "dogecoin", "symbol": "doge", "name": "Dogecoin", "current_price": 0.1, "total_volume": 10, "market_cap": 100},
+            {"id": "fresh", "symbol": "fresh", "name": "Fresh Coin", "current_price": 0.2, "total_volume": 10, "market_cap": 100},
+        ])
+        attach_platform_contracts(cg, index)
+        dex = [parse_dex_pair({
+            "chainId": "solana",
+            "baseToken": {"address": WIF_SOL, "name": "Dogecoin", "symbol": "DOGE"},
+            "priceUsd": "0.1",
+            "volume": {"h24": 80_000},
+            "liquidity": {"usd": 40_000},
+            "marketCap": 1_000_000,
+        }), parse_dex_pair({
+            "chainId": "base",
+            "baseToken": {"address": "0x1111111111111111111111111111111111111111", "name": "Fresh Coin", "symbol": "FRESH"},
+            "priceUsd": "0.2",
+            "volume": {"h24": 80_000},
+            "liquidity": {"usd": 40_000},
+            "marketCap": 1_000_000,
+            "info": {"socials": [{"url": "https://www.coinmarketcap.com/currencies/fresh-coin"}]},
+        })]
+        merged = merge_rows(cg, dex, {}, {})
+        by_symbol = {row["symbol"]: row for row in merged}
+        self.assertEqual(by_symbol["PEPE"]["contract_address"], PEPE_ETH)
+        self.assertEqual(by_symbol["PEPE"]["chain"], "Ethereum")
+        self.assertEqual(by_symbol["DOGE"]["chain"], "Native")
+        self.assertIsNone(by_symbol["DOGE"]["contract_address"])
+        self.assertTrue(by_symbol["DOGE"]["native"])
+        self.assertNotEqual(by_symbol["DOGE"].get("contract_address"), WIF_SOL)
+        self.assertEqual(by_symbol["FRESH"]["contract_address"], "0x1111111111111111111111111111111111111111")
+        self.assertEqual(by_symbol["FRESH"]["chain"], "Base")
+        self.assertEqual(by_symbol["FRESH"]["cmc_url"], "https://coinmarketcap.com/currencies/fresh-coin/")
+        self.assertEqual(by_symbol["FRESH"]["source"], "both")
+
+    def test_cmc_url_is_not_guessed(self):
+        self.assertIsNone(extract_cmc_url("pepe"))
+        self.assertIsNone(extract_cmc_url({"id": "dogecoin", "web_slug": "dogecoin"}))
+        self.assertIsNone(extract_cmc_url("https://coinmarketcap.com/search/?q=pepe"))
+        self.assertIsNone(extract_cmc_url({"homepage": "https://pepe.vip"}))
+        self.assertEqual(
+            extract_cmc_url({"chat_url": ["see https://coinmarketcap.com/currencies/pepe/?utm=1"]}),
+            "https://coinmarketcap.com/currencies/pepe/",
+        )
 
 
 if __name__ == "__main__":
