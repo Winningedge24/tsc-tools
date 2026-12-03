@@ -1,12 +1,14 @@
-/* Trading Words — a still picture book. Pictures and short lines only.
-   Progress stays on this device under tsc-trading-academy-v1. */
+/* Trading Academy picture books. Pictures and short lines only.
+   Trading Words stays on #/read/<id>/<page> and #/glossary.
+   Progress for every course stays in localStorage on this device. */
 (function () {
   "use strict";
 
   var STORAGE_KEY = "tsc-trading-academy-v1";
   var BOOK_URL = "book.json";
+  var TOOLS_URL = "indicators.json";
 
-  var state = { book: null, progress: loadProgress() };
+  var state = { books: {}, progress: loadProgress() };
   var glossaryUi = { q: "", category: "all" };
 
   function loadProgress() {
@@ -37,12 +39,23 @@
 
   function parseRoute() {
     var parts = (location.hash || "#/").replace(/^#/, "").split("/").filter(Boolean);
-    if (!parts.length) return { name: "home" };
-    if (parts[0] === "glossary") return { name: "glossary" };
+    if (!parts.length) return { name: "shelf" };
+    if (parts[0] === "glossary") return { name: "glossary", course: "words" };
     if (parts[0] === "read" && parts[1]) {
-      return { name: "read", id: decodeURIComponent(parts[1]), page: Number(parts[2] || 0) };
+      return { name: "read", course: "words", id: decodeURIComponent(parts[1]), page: Number(parts[2] || 0) };
     }
-    return { name: "home" };
+    if (parts[0] === "words") {
+      if (parts[1] === "glossary") return { name: "glossary", course: "words" };
+      return { name: "home", course: "words" };
+    }
+    if (parts[0] === "tools") {
+      if (parts[1] === "glossary") return { name: "glossary", course: "tools" };
+      if (parts[1] === "read" && parts[2]) {
+        return { name: "read", course: "tools", id: decodeURIComponent(parts[2]), page: Number(parts[3] || 0) };
+      }
+      return { name: "home", course: "tools" };
+    }
+    return { name: "shelf" };
   }
 
   function markNav(name) {
@@ -52,15 +65,45 @@
     });
   }
 
-  function chapters() {
-    return (state.book && state.book.chapters) || [];
+  function book(course) {
+    return state.books[course] || null;
   }
 
-  function chapterById(id) {
-    for (var i = 0; i < chapters().length; i++) {
-      if (chapters()[i].id === id) return chapters()[i];
+  function chapters(course) {
+    var current = book(course);
+    return (current && current.chapters) || [];
+  }
+
+  function chapterById(course, id) {
+    var list = chapters(course);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
     }
     return null;
+  }
+
+  function doneCount(course) {
+    var ids = {};
+    chapters(course).forEach(function (chapter) { ids[chapter.id] = true; });
+    var count = 0;
+    state.progress.completed.forEach(function (id) {
+      if (ids[id]) count += 1;
+    });
+    return count;
+  }
+
+  function coverHash(course) {
+    return course === "tools" ? "#/tools" : "#/words";
+  }
+
+  function glossaryHash(course) {
+    return course === "tools" ? "#/tools/glossary" : "#/glossary";
+  }
+
+  function readHash(course, id, page) {
+    var slug = encodeURIComponent(id) + "/" + page;
+    if (course === "tools") return "#/tools/read/" + slug;
+    return "#/read/" + slug;
   }
 
   function isDone(id) {
@@ -84,6 +127,36 @@
       }
     }
     return cells;
+  }
+
+  function panel(x, y, w, h, fill) {
+    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="16" fill="' + (fill || "#fffdf8") + '" stroke="#eadfca" stroke-width="3"/>';
+  }
+
+  function candle(x, high, open, close, low) {
+    var rising = close <= open;
+    var color = rising ? "#1c7c66" : "#b94a3c";
+    var top = Math.min(open, close);
+    var height = Math.max(14, Math.abs(close - open));
+    return '<line x1="' + x + '" y1="' + high + '" x2="' + x + '" y2="' + low + '" stroke="' + color + '" stroke-width="4" stroke-linecap="round"/>' +
+      '<rect x="' + (x - 12) + '" y="' + top + '" width="24" height="' + height + '" rx="4" fill="' + color + '"/>';
+  }
+
+  function vbar(x, top, height, fill) {
+    return '<rect x="' + (x - 12) + '" y="' + top + '" width="24" height="' + Math.max(8, height) + '" rx="4" fill="' + fill + '"/>';
+  }
+
+  function rsiTrack(score, y) {
+    var x = 80 + (score / 100) * 480;
+    return '<rect x="80" y="' + y + '" width="480" height="26" rx="13" fill="#efe6cf" stroke="#eadfca" stroke-width="3"/>' +
+      '<line x1="224" y1="' + (y - 8) + '" x2="224" y2="' + (y + 34) + '" stroke="#b94a3c" stroke-width="3"/>' +
+      '<line x1="416" y1="' + (y - 8) + '" x2="416" y2="' + (y + 34) + '" stroke="#b8862c" stroke-width="3"/>' +
+      text(92, y + 58, "0", "#6d6458", 16) +
+      text(224, y + 58, "30", "#b94a3c", 16) +
+      text(416, y + 58, "70", "#b8862c", 16) +
+      text(536, y + 58, "100", "#6d6458", 16) +
+      '<circle cx="' + x + '" cy="' + (y + 13) + '" r="14" fill="#1b2230" stroke="#fff7e8" stroke-width="4"/>' +
+      text(x, y - 14, String(score), "#1b2230", 20);
   }
 
   var SCENES = {
@@ -536,6 +609,491 @@
         "Three columns comparing stock AAPL, index fund QQQ, and futures MNQ."
       );
     },
+    "clue-card": function () {
+      return frame(
+        panel(28, 36, 250, 200) +
+        candle(78, 70, 96, 150, 190) +
+        candle(140, 58, 140, 86, 176) +
+        candle(202, 48, 120, 72, 150) +
+        '<path d="M292 136 H348" stroke="#1c7c66" stroke-width="8"/>' +
+        '<path d="M336 118 L378 136 L336 154" fill="#1c7c66"/>' +
+        panel(390, 36, 220, 110, "#d7efe8") +
+        text(500, 88, "Clue", "#1c7c66", 32) +
+        text(500, 122, "from price", "#1b2230", 16) +
+        '<circle cx="470" cy="214" r="28" fill="#d7ebf6" stroke="#b94a3c" stroke-width="4"/>' +
+        '<path d="M456 198 Q466 188 478 202" fill="none" stroke="#fff" stroke-width="3"/>' +
+        '<path d="M452 196 L488 232" stroke="#b94a3c" stroke-width="4"/>' +
+        text(548, 220, "Not magic", "#b94a3c", 16),
+        "Candles point to a clue card. A crystal ball is crossed out."
+      );
+    },
+    "price-first": function () {
+      return frame(
+        text(200, 46, "1 · Candles", "#1b2230", 22) +
+        candle(90, 70, 150, 90, 190) +
+        candle(160, 84, 170, 110, 200) +
+        candle(230, 60, 140, 80, 170) +
+        candle(300, 78, 160, 100, 188) +
+        '<path d="M360 140 H410" stroke="#b8862c" stroke-width="8"/>' +
+        '<path d="M398 124 L440 140 L398 156" fill="#b8862c"/>' +
+        panel(450, 78, 160, 130, "#fff7e8") +
+        text(530, 132, "2", "#b8862c", 22) +
+        text(530, 168, "Helper", "#1b2230", 24),
+        "Candles come first. A smaller helper card comes second."
+      );
+    },
+    "clutter": function () {
+      return frame(
+        panel(24, 28, 286, 244, "#f6ddd8") +
+        '<path d="M48 60 L286 230 M48 210 L270 48 M60 130 L280 170 M70 240 L250 70 M90 56 L250 220" fill="none" stroke="#b94a3c" stroke-width="3"/>' +
+        '<path d="M56 160 L260 90 M80 80 L240 200" fill="none" stroke="#5b9fd4" stroke-width="3"/>' +
+        '<path d="M50 100 L280 140" fill="none" stroke="#e6b450" stroke-width="3"/>' +
+        '<rect x="78" y="214" width="150" height="36" rx="10" fill="#fffdf8"/>' +
+        text(153, 238, "Too many", "#b94a3c", 18) +
+        panel(330, 28, 286, 244, "#d7efe8") +
+        candle(390, 70, 150, 96, 180) +
+        candle(455, 86, 160, 110, 190) +
+        candle(520, 64, 140, 88, 170) +
+        '<path d="M360 176 Q450 150 580 120" fill="none" stroke="#1c7c66" stroke-width="5"/>' +
+        '<rect x="400" y="214" width="160" height="36" rx="10" fill="#fffdf8"/>' +
+        text(480, 238, "One helper", "#1c7c66", 18),
+        "A messy chart full of crossing lines beside a clean chart with one helper line."
+      );
+    },
+    "timeframes": function () {
+      var tiny = "";
+      for (var i = 0; i < 6; i++) {
+        var x = 58 + i * 24;
+        tiny += candle(x, 118, i % 2 ? 150 : 132, i % 2 ? 136 : 156, 176);
+      }
+      return frame(
+        panel(20, 24, 192, 252) +
+        text(116, 58, "1 min", "#1b2230", 22) +
+        tiny +
+        text(116, 230, "Many slices", "#6d6458", 16) +
+        panel(224, 24, 192, 252) +
+        text(320, 58, "5 min", "#1b2230", 22) +
+        candle(276, 100, 150, 118, 180) +
+        candle(320, 90, 160, 110, 186) +
+        candle(364, 78, 140, 96, 170) +
+        text(320, 230, "Fewer slices", "#6d6458", 16) +
+        panel(428, 24, 192, 252) +
+        text(524, 58, "1 hour", "#1b2230", 22) +
+        candle(524, 86, 176, 108, 200) +
+        text(524, 230, "One picture", "#1c7c66", 16),
+        "The same climb shown as many one-minute candles, fewer five-minute candles, and one hourly candle."
+      );
+    },
+    "drawing-line": function () {
+      return frame(
+        panel(28, 24, 584, 252) +
+        candle(120, 80, 150, 110, 190) +
+        candle(190, 96, 170, 124, 200) +
+        candle(260, 70, 140, 100, 180) +
+        candle(330, 88, 160, 112, 186) +
+        '<line x1="80" y1="168" x2="430" y2="168" stroke="#e6b450" stroke-width="5" stroke-linecap="round"/>' +
+        '<path d="M90 220 L420 72" fill="none" stroke="#1c7c66" stroke-width="5" stroke-linecap="round"/>' +
+        '<path d="M500 52 L548 78 L522 108 L474 82 Z" fill="#e6b450"/>' +
+        '<path d="M474 82 L458 108 L496 96 Z" fill="#1b2230"/>' +
+        text(520, 160, "Your marks", "#1b2230", 18),
+        "Candles with a horizontal mark and a diagonal line, plus a pencil."
+      );
+    },
+    "alert-bell": function () {
+      return frame(
+        panel(28, 24, 584, 252) +
+        '<line x1="70" y1="78" x2="430" y2="78" stroke="#e6b450" stroke-width="4" stroke-dasharray="8 6"/>' +
+        candle(140, 150, 200, 160, 230) +
+        candle(210, 120, 190, 140, 220) +
+        candle(280, 78, 170, 100, 200) +
+        '<circle cx="280" cy="78" r="8" fill="#e6b450"/>' +
+        '<path d="M520 86 Q552 78 552 112 V132 H488 V112 Q488 78 520 86 Z" fill="#e6b450"/>' +
+        '<circle cx="520" cy="144" r="8" fill="#b8862c"/>' +
+        text(520, 190, "Ping", "#b8862c", 26) +
+        text(200, 250, "Your number", "#6d6458", 16),
+        "Price touches a dashed line and a bell says ping."
+      );
+    },
+    "watchlist": function () {
+      function row(y, name) {
+        return '<circle cx="210" cy="' + y + '" r="12" fill="#1c7c66"/>' +
+          '<text x="236" y="' + (y + 8) + '" text-anchor="start" font-family="system-ui,sans-serif" font-weight="700" font-size="26" fill="#1b2230">' + name + "</text>";
+      }
+      return frame(
+        panel(150, 20, 340, 260) +
+        text(320, 58, "Watchlist", "#1b2230", 24) +
+        row(110, "MNQ") +
+        row(164, "AAPL") +
+        row(218, "QQQ") +
+        text(320, 256, "A short list", "#6d6458", 16),
+        "A short watchlist with three markets."
+      );
+    },
+    "support-floor": function () {
+      return frame(
+        panel(28, 24, 584, 252) +
+        '<line x1="70" y1="210" x2="470" y2="210" stroke="#e6b450" stroke-width="7" stroke-linecap="round"/>' +
+        candle(130, 70, 90, 160, 210) +
+        candle(210, 60, 168, 88, 210) +
+        candle(290, 84, 104, 166, 210) +
+        candle(370, 56, 172, 80, 210) +
+        text(545, 216, "Floor", "#b8862c", 22),
+        "Candles drop to a gold floor and bounce up."
+      );
+    },
+    "resistance-ceiling": function () {
+      return frame(
+        panel(28, 24, 584, 252) +
+        '<line x1="70" y1="72" x2="470" y2="72" stroke="#b94a3c" stroke-width="7" stroke-linecap="round"/>' +
+        candle(130, 72, 180, 100, 210) +
+        candle(210, 72, 96, 176, 220) +
+        candle(290, 72, 190, 108, 220) +
+        candle(370, 72, 100, 184, 230) +
+        text(548, 78, "Ceiling", "#b94a3c", 20),
+        "Candles rise to a red ceiling and fall back."
+      );
+    },
+    "trend-channel": function () {
+      return frame(
+        panel(28, 24, 584, 252) +
+        '<path d="M80 176 L520 64" fill="none" stroke="#1c7c66" stroke-width="5"/>' +
+        '<path d="M80 236 L520 124" fill="none" stroke="#1c7c66" stroke-width="5"/>' +
+        candle(170, 160, 200, 168, 208) +
+        candle(280, 132, 172, 140, 180) +
+        candle(390, 104, 148, 112, 152) +
+        text(320, 48, "Channel", "#1c7c66", 22),
+        "Two rising parallel lines with candles traveling between them."
+      );
+    },
+    "level-break": function () {
+      return frame(
+        panel(24, 28, 286, 244) +
+        '<line x1="48" y1="120" x2="286" y2="120" stroke="#e6b450" stroke-width="5"/>' +
+        candle(160, 58, 78, 104, 190) +
+        text(167, 230, "Poke", "#b8862c", 26) +
+        panel(330, 28, 286, 244) +
+        '<line x1="354" y1="120" x2="592" y2="120" stroke="#e6b450" stroke-width="5"/>' +
+        candle(470, 96, 136, 196, 220) +
+        text(473, 248, "Break", "#b94a3c", 26),
+        "A wick pokes through a line, beside a candle that closes on the other side."
+      );
+    },
+    "volume-bars": function () {
+      return frame(
+        panel(28, 16, 584, 268) +
+        text(110, 44, "Price", "#1b2230", 16) +
+        candle(140, 56, 100, 78, 120) +
+        candle(230, 52, 110, 70, 124) +
+        candle(320, 64, 108, 90, 128) +
+        candle(410, 50, 96, 68, 118) +
+        '<line x1="70" y1="150" x2="520" y2="150" stroke="#eadfca" stroke-width="3"/>' +
+        text(120, 176, "Volume", "#5b9fd4", 16) +
+        vbar(140, 210, 50, "#5b9fd4") +
+        vbar(230, 168, 92, "#1c7c66") +
+        vbar(320, 230, 30, "#5b9fd4") +
+        vbar(410, 186, 74, "#1c7c66") +
+        text(520, 230, "Crowd", "#1b2230", 18),
+        "Price candles above and volume bars below. Tall bars are a bigger crowd."
+      );
+    },
+    "volume-strong": function () {
+      return frame(
+        panel(28, 24, 584, 252) +
+        candle(180, 48, 190, 78, 210) +
+        vbar(340, 90, 140, "#1c7c66") +
+        text(470, 150, "Crowd", "#1c7c66", 28) +
+        text(470, 186, "agrees", "#1b2230", 22),
+        "A big up candle beside a tall volume bar."
+      );
+    },
+    "volume-weak": function () {
+      return frame(
+        panel(28, 24, 584, 252) +
+        candle(180, 48, 190, 78, 210) +
+        vbar(340, 196, 28, "#b94a3c") +
+        text(480, 150, "Few", "#b94a3c", 32) +
+        text(480, 190, "people", "#1b2230", 22),
+        "A big up candle beside a tiny volume bar."
+      );
+    },
+    "ma-smooth": function () {
+      return frame(
+        panel(28, 24, 584, 252) +
+        '<path d="M80 190 L130 120 L180 170 L230 90 L280 150 L330 70 L380 140 L430 64 L490 120 L550 80" fill="none" stroke="#c4b8a4" stroke-width="4"/>' +
+        '<path d="M80 176 Q200 150 300 120 T550 78" fill="none" stroke="#1c7c66" stroke-width="7" stroke-linecap="round"/>' +
+        text(160, 230, "Bumps", "#8a8172", 18) +
+        text(430, 230, "Smooth line", "#1c7c66", 20),
+        "A bumpy price line with a smooth average laid over it."
+      );
+    },
+    "sma-equal": function () {
+      return frame(
+        '<rect x="36" y="78" width="100" height="100" rx="14" fill="#efe6cf"/>' + text(86, 136, "2", "#1b2230", 32) +
+        '<rect x="156" y="78" width="100" height="100" rx="14" fill="#efe6cf"/>' + text(206, 136, "4", "#1b2230", 32) +
+        '<rect x="276" y="78" width="100" height="100" rx="14" fill="#efe6cf"/>' + text(326, 136, "6", "#1b2230", 32) +
+        '<path d="M392 128 H450" stroke="#1c7c66" stroke-width="8"/>' +
+        '<path d="M436 110 L476 128 L436 146" fill="#1c7c66"/>' +
+        '<rect x="490" y="70" width="110" height="116" rx="16" fill="#d7efe8"/>' + text(545, 124, "4", "#1c7c66", 40) +
+        text(545, 160, "SMA", "#1b2230", 18) +
+        text(320, 240, "Each one counts the same", "#1b2230", 20),
+        "Three equal boxes, 2, 4, and 6, average to 4."
+      );
+    },
+    "ema-recent": function () {
+      return frame(
+        '<rect x="40" y="120" width="80" height="70" rx="12" fill="#efe6cf"/>' + text(80, 164, "2", "#6d6458", 26) +
+        text(80, 214, "Old", "#6d6458", 16) +
+        '<rect x="150" y="96" width="100" height="94" rx="12" fill="#fff7e8" stroke="#e6b450" stroke-width="3"/>' + text(200, 152, "4", "#1b2230", 30) +
+        '<rect x="280" y="56" width="130" height="134" rx="14" fill="#e6b450"/>' + text(345, 118, "6", "#1b2230", 40) +
+        text(345, 156, "Newest", "#1b2230", 16) +
+        '<path d="M424 120 H470" stroke="#1c7c66" stroke-width="8"/>' +
+        '<path d="M456 102 L496 120 L456 138" fill="#1c7c66"/>' +
+        '<rect x="508" y="64" width="100" height="120" rx="16" fill="#d7efe8"/>' + text(558, 118, "5", "#1c7c66", 40) +
+        text(558, 156, "EMA", "#1b2230", 18) +
+        text(220, 250, "Newest counts more", "#1b2230", 20),
+        "The newest price is the biggest box, so the average is pulled toward it."
+      );
+    },
+    "ma-support": function () {
+      return frame(
+        panel(28, 24, 584, 252) +
+        '<path d="M70 220 L170 186 L270 150 L370 114 L490 78" fill="none" stroke="#1c7c66" stroke-width="6" stroke-linecap="round"/>' +
+        candle(170, 96, 150, 118, 186) +
+        candle(270, 70, 124, 96, 150) +
+        candle(370, 48, 96, 70, 114) +
+        text(520, 200, "Moving", "#1c7c66", 20) +
+        text(520, 228, "floor", "#1c7c66", 20),
+        "Candles bouncing off a rising average."
+      );
+    },
+    "vwap-line": function () {
+      return frame(
+        '<polygon points="320,154 292,228 348,228" fill="#1b2230"/>' +
+        '<line x1="70" y1="196" x2="560" y2="108" stroke="#5b9fd4" stroke-width="8" stroke-linecap="round"/>' +
+        '<circle cx="130" cy="162" r="40" fill="#e6b450"/>' + text(130, 170, "Big", "#1b2230", 22) +
+        '<circle cx="500" cy="96" r="16" fill="#efe6cf" stroke="#8a8172" stroke-width="3"/>' +
+        text(320, 64, "VWAP", "#5b9fd4", 28) +
+        text(150, 250, "Pulls hard", "#b8862c", 18) +
+        text(500, 150, "Tiny", "#6d6458", 16),
+        "A see-saw labeled VWAP, tipped down by a big trade."
+      );
+    },
+    "vwap-fair": function () {
+      return frame(
+        '<rect x="48" y="24" width="544" height="112" rx="16" fill="#d7efe8"/>' +
+        text(320, 88, "Above · stronger", "#1c7c66", 26) +
+        '<rect x="48" y="156" width="544" height="116" rx="16" fill="#f6ddd8"/>' +
+        text(320, 224, "Below · softer", "#b94a3c", 26) +
+        '<rect x="48" y="124" width="544" height="48" fill="#e6b450"/>' +
+        text(320, 154, "VWAP · fair price", "#1b2230", 22),
+        "A fair-price line with stronger above it and softer below it."
+      );
+    },
+    "vwap-reset": function () {
+      return frame(
+        panel(24, 36, 286, 220) +
+        text(167, 72, "Day 1", "#1b2230", 22) +
+        '<path d="M56 180 Q140 110 270 150" fill="none" stroke="#5b9fd4" stroke-width="6"/>' +
+        panel(330, 36, 286, 220) +
+        text(473, 72, "Day 2", "#1b2230", 22) +
+        '<path d="M362 190 Q450 90 580 130" fill="none" stroke="#1c7c66" stroke-width="6"/>' +
+        text(473, 220, "New line", "#1c7c66", 20) +
+        text(320, 286, "Starts over", "#6d6458", 18),
+        "Two days, each with its own VWAP line."
+      );
+    },
+    "rsi-gauge": function () {
+      return frame(
+        text(320, 52, "RSI", "#1b2230", 28) +
+        rsiTrack(55, 108) +
+        text(170, 250, "Falling fast", "#b94a3c", 18) +
+        text(480, 250, "Rising fast", "#1c7c66", 18),
+        "An RSI meter from 0 to 100 with the marker in the middle."
+      );
+    },
+    "rsi-high": function () {
+      return frame(
+        candle(150, 36, 78, 48, 96) +
+        candle(210, 28, 70, 40, 88) +
+        candle(270, 20, 60, 32, 78) +
+        rsiTrack(82, 130) +
+        text(320, 268, "Fast climb", "#b8862c", 22),
+        "Rising candles and an RSI marker above 70."
+      );
+    },
+    "rsi-low": function () {
+      return frame(
+        candle(150, 24, 36, 70, 96) +
+        candle(210, 40, 52, 86, 110) +
+        candle(270, 56, 68, 102, 124) +
+        rsiTrack(22, 176) +
+        text(320, 278, "Fast drop", "#b94a3c", 22),
+        "Falling candles and an RSI marker below 30."
+      );
+    },
+    "rsi-trend": function () {
+      return frame(
+        candle(120, 90, 124, 104, 140) +
+        candle(190, 72, 106, 86, 122) +
+        candle(260, 54, 88, 68, 104) +
+        candle(330, 36, 70, 50, 86) +
+        rsiTrack(78, 160) +
+        text(320, 276, "Still climbing", "#1c7c66", 20),
+        "Price keeps climbing while RSI stays above 70."
+      );
+    },
+    "macd-lines": function () {
+      return frame(
+        panel(28, 24, 584, 252) +
+        '<line x1="70" y1="168" x2="520" y2="168" stroke="#eadfca" stroke-width="3"/>' +
+        '<path d="M70 190 L190 176 L310 160 L430 150 L540 142" fill="none" stroke="#e6b450" stroke-width="6" stroke-linecap="round"/>' +
+        '<path d="M70 220 L190 196 L310 148 L430 100 L540 72" fill="none" stroke="#5b9fd4" stroke-width="6" stroke-linecap="round"/>' +
+        text(500, 48, "Fast", "#5b9fd4", 18) +
+        text(150, 150, "Slow", "#b8862c", 18) +
+        text(320, 250, "A cross", "#1b2230", 20),
+        "A fast average crossing up through a slow average."
+      );
+    },
+    "macd-cross": function () {
+      return frame(
+        '<path d="M70 200 L300 156 L560 112" fill="none" stroke="#e6b450" stroke-width="7" stroke-linecap="round"/>' +
+        '<path d="M70 230 L280 160 L560 52" fill="none" stroke="#5b9fd4" stroke-width="7" stroke-linecap="round"/>' +
+        '<circle cx="292" cy="156" r="11" fill="#1b2230"/>' +
+        '<path d="M360 128 V76" stroke="#1c7c66" stroke-width="8"/>' +
+        '<path d="M360 76 L384 106 H336 Z" fill="#1c7c66"/>' +
+        text(360, 62, "Push", "#1c7c66", 16) +
+        text(590, 48, "Fast", "#5b9fd4", 16) +
+        text(590, 124, "Slow", "#b8862c", 16),
+        "The fast line crossing above the slow line, with an up arrow."
+      );
+    },
+    "macd-hist": function () {
+      var bars = [24, 40, 58, 82, 108, 136];
+      var marks = "";
+      for (var i = 0; i < bars.length; i++) {
+        marks += vbar(100 + i * 70, 210 - bars[i], bars[i], "#1c7c66");
+      }
+      return frame(
+        '<line x1="60" y1="210" x2="540" y2="210" stroke="#1b2230" stroke-width="3"/>' +
+        text(40, 216, "0", "#6d6458", 16) +
+        marks +
+        text(480, 70, "Wider", "#1c7c66", 22) +
+        text(480, 98, "gap", "#1c7c66", 22),
+        "Histogram bars growing taller above a zero line."
+      );
+    },
+    "bb-bands": function () {
+      return frame(
+        panel(28, 24, 584, 252) +
+        '<path d="M80 78 Q300 48 540 86" fill="none" stroke="#5b9fd4" stroke-width="5"/>' +
+        '<path d="M80 150 Q300 124 540 146" fill="none" stroke="#e6b450" stroke-width="4" stroke-dasharray="7 6"/>' +
+        '<path d="M80 224 Q300 198 540 214" fill="none" stroke="#5b9fd4" stroke-width="5"/>' +
+        candle(180, 104, 140, 118, 176) +
+        candle(280, 96, 156, 112, 184) +
+        candle(380, 90, 132, 108, 168) +
+        text(560, 70, "Upper", "#5b9fd4", 14) +
+        text(560, 240, "Lower", "#5b9fd4", 14),
+        "An average with a band above and a band below, and candles inside."
+      );
+    },
+    "bb-squeeze": function () {
+      return frame(
+        panel(28, 24, 584, 252) +
+        '<path d="M80 128 H520" fill="none" stroke="#5b9fd4" stroke-width="5"/>' +
+        '<path d="M80 154 H520" fill="none" stroke="#e6b450" stroke-width="4" stroke-dasharray="7 6"/>' +
+        '<path d="M80 180 H520" fill="none" stroke="#5b9fd4" stroke-width="5"/>' +
+        candle(200, 140, 148, 158, 170) +
+        candle(280, 138, 150, 156, 172) +
+        candle(360, 142, 148, 160, 168) +
+        text(320, 80, "Quiet", "#1b2230", 32) +
+        text(320, 240, "Pinched shut", "#5b9fd4", 18),
+        "Bands pinched close together around tiny candles."
+      );
+    },
+    "bb-expand": function () {
+      return frame(
+        panel(28, 24, 584, 252) +
+        '<path d="M90 150 Q200 70 560 48" fill="none" stroke="#5b9fd4" stroke-width="5"/>' +
+        '<path d="M90 150 H540" fill="none" stroke="#e6b450" stroke-width="4" stroke-dasharray="7 6"/>' +
+        '<path d="M90 150 Q200 220 560 248" fill="none" stroke="#5b9fd4" stroke-width="5"/>' +
+        candle(220, 110, 170, 130, 190) +
+        candle(320, 70, 180, 100, 210) +
+        candle(430, 56, 160, 90, 220) +
+        text(130, 70, "Loud", "#b94a3c", 28),
+        "Bands springing wide apart around big candles."
+      );
+    },
+    "bb-walk": function () {
+      return frame(
+        panel(28, 24, 584, 252) +
+        '<path d="M70 200 L540 56" fill="none" stroke="#5b9fd4" stroke-width="6"/>' +
+        '<path d="M70 250 L540 120" fill="none" stroke="#e6b450" stroke-width="4" stroke-dasharray="7 6"/>' +
+        candle(160, 156, 196, 168, 214) +
+        candle(260, 120, 164, 132, 184) +
+        candle(360, 88, 132, 100, 152) +
+        candle(460, 58, 100, 70, 120) +
+        text(500, 230, "Riding it", "#1c7c66", 20),
+        "Green candles walking up along the upper band."
+      );
+    },
+    "two-tools": function () {
+      return frame(
+        '<rect x="36" y="56" width="220" height="150" rx="18" fill="#1c7c66"/>' +
+        text(146, 124, "Trend", "#fff", 30) +
+        text(146, 162, "direction", "#e6b450", 18) +
+        text(320, 140, "+", "#1b2230", 48) +
+        '<rect x="384" y="56" width="220" height="150" rx="18" fill="#5b9fd4"/>' +
+        text(494, 124, "Volume", "#fff", 30) +
+        text(494, 162, "the crowd", "#fff7e8", 18) +
+        text(320, 250, "Different jobs", "#1c7c66", 24),
+        "A trend card plus a volume card."
+      );
+    },
+    "conflict-signs": function () {
+      return frame(
+        '<path d="M150 200 V78" stroke="#1c7c66" stroke-width="14" stroke-linecap="round"/>' +
+        '<path d="M150 70 L192 118 H108 Z" fill="#1c7c66"/>' +
+        text(150, 246, "Up", "#1c7c66", 26) +
+        '<path d="M490 78 V200" stroke="#b94a3c" stroke-width="14" stroke-linecap="round"/>' +
+        '<path d="M490 214 L532 166 H448 Z" fill="#b94a3c"/>' +
+        text(490, 260, "Down", "#b94a3c", 26) +
+        '<rect x="246" y="104" width="148" height="84" rx="18" fill="#fff7e8" stroke="#e6b450" stroke-width="5"/>' +
+        text(320, 156, "Wait", "#1b2230", 32),
+        "One arrow up, one arrow down, and a sign that says wait."
+      );
+    },
+    "price-leads": function () {
+      return frame(
+        text(150, 42, "1", "#1b2230", 22) +
+        candle(90, 64, 150, 90, 190) +
+        candle(150, 78, 168, 108, 200) +
+        candle(210, 56, 140, 84, 176) +
+        '<path d="M260 140 H330" stroke="#1b2230" stroke-width="8"/>' +
+        '<path d="M316 122 L358 140 L316 158" fill="#1b2230"/>' +
+        panel(380, 70, 200, 140, "#fff7e8") +
+        text(480, 124, "2", "#b8862c", 22) +
+        text(480, 164, "One tool", "#1b2230", 24),
+        "Step one is the candles. Step two is one tool."
+      );
+    },
+    "clean-chart": function () {
+      return frame(
+        panel(28, 24, 584, 252) +
+        candle(150, 80, 140, 104, 170) +
+        candle(230, 70, 150, 96, 176) +
+        candle(310, 64, 132, 88, 160) +
+        candle(390, 76, 146, 100, 172) +
+        '<path d="M110 168 Q250 150 460 120" fill="none" stroke="#1c7c66" stroke-width="5"/>' +
+        vbar(150, 214, 28, "#5b9fd4") +
+        vbar(230, 200, 42, "#1c7c66") +
+        vbar(310, 220, 22, "#5b9fd4") +
+        vbar(390, 206, 36, "#1c7c66") +
+        '<circle cx="530" cy="150" r="28" fill="#1c7c66"/>' +
+        '<path d="M516 150 L526 162 L546 136" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>' +
+        text(530, 210, "Clear", "#1c7c66", 18),
+        "A tidy chart with candles, one average, small volume bars, and a check."
+      );
+    },
   };
 
   function icon(name) {
@@ -562,6 +1120,22 @@
       line: '<path d="M8 48 H56" stroke="#c4453c" stroke-width="4"/>',
       block: '<rect x="16" y="16" width="32" height="32" rx="6" fill="#1c7c66"/>',
       grid: '<rect x="12" y="14" width="16" height="16" rx="3" fill="#5b9fd4"/><rect x="34" y="14" width="16" height="16" rx="3" fill="#e6b450"/><rect x="12" y="36" width="16" height="16" rx="3" fill="#1c7c66"/><rect x="34" y="36" width="16" height="16" rx="3" fill="#b8862c"/>',
+      gauge: '<path d="M14 40 A18 18 0 0 1 50 40" fill="none" stroke="#1c7c66" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="40" r="4" fill="#e6b450"/>',
+      clock: '<circle cx="32" cy="32" r="16" fill="none" stroke="#1b2230" stroke-width="4"/><path d="M32 20 V32 H42" fill="none" stroke="#1b2230" stroke-width="4" stroke-linecap="round"/>',
+      pencil: '<path d="M16 46 L24 50 L48 18 L40 12 Z" fill="#e6b450"/><path d="M16 46 L12 54 L24 50 Z" fill="#1b2230"/>',
+      bell: '<path d="M32 12 V16 A12 12 0 0 1 44 30 V40 H20 V30 A12 12 0 0 1 32 16 Z" fill="#e6b450"/><circle cx="32" cy="46" r="4" fill="#b8862c"/>',
+      list: '<rect x="16" y="12" width="34" height="40" rx="4" fill="#efe6cf"/><path d="M22 24 H44 M22 34 H44 M22 44 H36" stroke="#1b2230" stroke-width="3" stroke-linecap="round"/>',
+      floor: '<path d="M10 46 H54" stroke="#e6b450" stroke-width="6" stroke-linecap="round"/><rect x="24" y="18" width="16" height="22" rx="3" fill="#1c7c66"/>',
+      ceiling: '<path d="M10 16 H54" stroke="#b94a3c" stroke-width="6" stroke-linecap="round"/><rect x="24" y="24" width="16" height="22" rx="3" fill="#b94a3c"/>',
+      bars: '<rect x="12" y="30" width="10" height="20" rx="2" fill="#5b9fd4"/><rect x="28" y="14" width="10" height="36" rx="2" fill="#1c7c66"/><rect x="44" y="34" width="10" height="16" rx="2" fill="#5b9fd4"/>',
+      average: '<path d="M8 46 Q24 40 32 28 T56 14" fill="none" stroke="#1c7c66" stroke-width="5" stroke-linecap="round"/>',
+      pulse: '<path d="M6 34 H18 L26 16 L36 48 L44 26 H58" fill="none" stroke="#1c7c66" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
+      scale: '<path d="M32 14 V50 M14 22 H50" stroke="#1b2230" stroke-width="4" stroke-linecap="round"/><circle cx="16" cy="36" r="8" fill="#e6b450"/><circle cx="48" cy="30" r="5" fill="#5b9fd4"/>',
+      arrow: '<path d="M32 52 V14 M32 14 L18 30 M32 14 L46 30" fill="none" stroke="#1c7c66" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
+      down: '<path d="M32 12 V50 M32 50 L18 34 M32 50 L46 34" fill="none" stroke="#b94a3c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
+      bands: '<path d="M8 18 H56 M8 32 H56 M8 46 H56" fill="none" stroke="#5b9fd4" stroke-width="4" stroke-linecap="round"/>',
+      stack: '<rect x="16" y="12" width="32" height="8" rx="2" fill="#b94a3c"/><rect x="12" y="26" width="40" height="8" rx="2" fill="#e6b450"/><rect x="18" y="40" width="28" height="8" rx="2" fill="#5b9fd4"/>',
+      chart: '<rect x="12" y="12" width="40" height="40" rx="6" fill="#fff7e8" stroke="#1b2230" stroke-width="3"/><path d="M18 40 L28 26 L36 32 L46 18" fill="none" stroke="#1c7c66" stroke-width="3" stroke-linecap="round"/>',
     };
     return '<svg class="mini" viewBox="0 0 64 64" aria-hidden="true">' + (art[name] || art.star) + "</svg>";
   }
@@ -571,13 +1145,46 @@
     return '<div class="stage" data-scene="' + escapeHtml(name) + '">' + draw() + "</div>";
   }
 
-  function renderHome() {
-    markNav("home");
-    var book = state.book;
-    document.title = book.title + " · TSC Trading Academy";
-    var tiles = chapters().map(function (chapter) {
+  function renderShelf() {
+    var cards = [
+      { key: "words", num: "1", hash: "#/words" },
+      { key: "tools", num: "2", hash: "#/tools" },
+    ].map(function (item) {
+      var current = book(item.key);
+      var total = chapters(item.key).length;
+      var done = doneCount(item.key);
+      var title = current ? current.title : (item.key === "words" ? "Trading Words" : "Indicators & Tools");
+      var blurb = current ? current.subtitle : "This picture book could not be loaded.";
+      var progress = total ? (done + " of " + total + " chapters done") : "Not loaded";
+      var finished = total > 0 && done === total;
       return (
-        '<a class="chapter-tile' + (isDone(chapter.id) ? " done" : "") + '" href="#/read/' + encodeURIComponent(chapter.id) + '/0">' +
+        '<a class="course-card' + (finished ? " done" : "") + '" href="' + item.hash + '">' +
+          '<span class="tile-num">' + (finished ? "✓" : item.num) + "</span>" +
+          "<strong>" + escapeHtml(title) + "</strong>" +
+          "<span>" + escapeHtml(blurb) + "</span>" +
+          '<span class="course-progress">' + escapeHtml(progress) + "</span>" +
+        "</a>"
+      );
+    }).join("");
+    document.title = "Trading Academy";
+    document.getElementById("app").innerHTML =
+      '<div class="cover"><h1>Trading Academy</h1>' +
+      '<p class="lede">Two picture books for someone who has never traded. Pick a course. Look at the picture. Read the line. Tap Next.</p>' +
+      '<div class="course-grid">' + cards + "</div></div>";
+  }
+
+  function renderHome(course) {
+    var current = book(course);
+    if (!current) {
+      document.title = "Trading Academy";
+      document.getElementById("app").innerHTML =
+        '<div class="sheet"><p>That picture book could not be loaded.</p><p><a href="#/">All courses</a></p></div>';
+      return;
+    }
+    document.title = current.title + " · TSC Trading Academy";
+    var tiles = chapters(course).map(function (chapter) {
+      return (
+        '<a class="chapter-tile' + (isDone(chapter.id) ? " done" : "") + '" href="' + readHash(course, chapter.id, 0) + '">' +
           '<span class="tile-num">' + (isDone(chapter.id) ? "✓" : chapter.number) + "</span>" +
           "<strong>" + escapeHtml(chapter.title) + "</strong>" +
           "<span>" + escapeHtml(chapter.summary) + "</span>" +
@@ -585,33 +1192,44 @@
       );
     }).join("");
     document.getElementById("app").innerHTML =
-      '<div class="cover"><h1>' + escapeHtml(book.title) + "</h1>" +
-      '<p class="lede">' + escapeHtml(book.subtitle) + " Look at the picture. Read the line. Tap Next.</p>" +
-      '<div class="chapter-grid">' + tiles + "</div></div>";
+      '<div class="cover">' +
+        '<p class="crumb"><a href="#/">All courses</a> · <a href="' + glossaryHash(course) + '">Picture Dictionary</a></p>' +
+        "<h1>" + escapeHtml(current.title) + "</h1>" +
+        '<p class="lede">' + escapeHtml(current.subtitle) + " Look at the picture. Read the line. Tap Next.</p>" +
+        '<div class="chapter-grid">' + tiles + "</div></div>";
   }
 
-  function renderRead(id, page) {
-    markNav("home");
-    var chapter = chapterById(id);
-    if (!chapter) {
-      document.getElementById("app").innerHTML = '<div class="sheet"><p>That page is not in this book.</p><p><a href="#/">Cover</a></p></div>';
+  function resolveRead(course, id) {
+    if (chapterById(course, id)) return course;
+    var other = course === "tools" ? "words" : "tools";
+    if (chapterById(other, id)) return other;
+    return course;
+  }
+
+  function renderRead(course, id, page) {
+    course = resolveRead(course, id);
+    var current = book(course);
+    var chapter = chapterById(course, id);
+    if (!current || !chapter) {
+      document.getElementById("app").innerHTML = '<div class="sheet"><p>That page is not in this book.</p><p><a href="' + coverHash(course) + '">Cover</a></p></div>';
       return;
     }
+    var list = chapters(course);
     var total = chapter.pages.length + 1;
     if (!isFinite(page) || page < 0) page = 0;
     if (page > total - 1) page = total - 1;
     var onPractice = page === chapter.pages.length;
-    document.title = chapter.title + " · Trading Words";
+    document.title = chapter.title + " · " + current.title;
     var dots = "";
     for (var i = 0; i < total; i++) {
       dots += '<span class="dot' + (i === page ? " on" : "") + (i === total - 1 ? " quiz-dot" : "") + '"></span>';
     }
     var body = onPractice ? practiceHtml(chapter) : infoHtml(chapter.pages[page]);
     var backLabel = page === 0 ? "Cover" : "Back";
-    var nextLabel = onPractice ? (chapter.number === chapters().length ? "The end" : "Next chapter") : (page === chapter.pages.length - 1 ? "Practice" : "Next");
+    var nextLabel = onPractice ? (chapter.number === list.length ? "The end" : "Next chapter") : (page === chapter.pages.length - 1 ? "Practice" : "Next");
     document.getElementById("app").innerHTML =
       '<article class="reader">' +
-        '<p class="crumb"><a href="#/">Cover</a> · ' + chapter.number + " of " + chapters().length + "</p>" +
+        '<p class="crumb"><a href="#/">Courses</a> · <a href="' + coverHash(course) + '">Cover</a> · ' + chapter.number + " of " + list.length + "</p>" +
         body +
         '<div class="dots" aria-hidden="true">' + dots + "</div>" +
         '<div class="turn">' +
@@ -620,15 +1238,15 @@
         "</div></article>";
     if (onPractice) bindPractice(chapter);
     document.getElementById("page-back").addEventListener("click", function () {
-      location.hash = page === 0 ? "#/" : "#/read/" + encodeURIComponent(chapter.id) + "/" + (page - 1);
+      location.hash = page === 0 ? coverHash(course) : readHash(course, chapter.id, page - 1);
     });
     document.getElementById("page-next").addEventListener("click", function () {
       if (!onPractice) {
-        location.hash = "#/read/" + encodeURIComponent(chapter.id) + "/" + (page + 1);
+        location.hash = readHash(course, chapter.id, page + 1);
         return;
       }
-      var next = chapters()[chapter.number];
-      location.hash = next ? "#/read/" + encodeURIComponent(next.id) + "/0" : "#/";
+      var next = list[chapter.number];
+      location.hash = next ? readHash(course, next.id, 0) : coverHash(course);
     });
   }
 
@@ -691,9 +1309,9 @@
     });
   }
 
-  function allTerms() {
+  function allTerms(course) {
     var list = [];
-    chapters().forEach(function (chapter) {
+    chapters(course).forEach(function (chapter) {
       (chapter.terms || []).forEach(function (item) {
         list.push({
           term: item.term,
@@ -708,11 +1326,17 @@
     return list;
   }
 
-  function renderGlossary() {
-    markNav("glossary");
-    document.title = "Picture Dictionary · Trading Words";
+  function renderGlossary(course) {
+    var current = book(course);
+    if (!current) {
+      document.title = "Picture Dictionary · Trading Academy";
+      document.getElementById("app").innerHTML =
+        '<div class="sheet"><p>That picture book could not be loaded.</p><p><a href="#/">All courses</a></p></div>';
+      return;
+    }
+    document.title = "Picture Dictionary · " + current.title;
     glossaryUi = { q: "", category: "all" };
-    var terms = allTerms();
+    var terms = allTerms(course);
     var categories = [];
     terms.forEach(function (item) {
       if (categories.indexOf(item.category) === -1) categories.push(item.category);
@@ -721,12 +1345,14 @@
       categories.map(function (name) {
         return '<button type="button" class="chip" data-category="' + escapeHtml(name) + '">' + escapeHtml(name) + "</button>";
       }).join("");
+    var hint = course === "tools" ? "Try RSI, volume, VWAP…" : "Try price, bull, tick…";
     document.getElementById("app").innerHTML =
+      '<p class="crumb"><a href="#/">All courses</a> · <a href="' + coverHash(course) + '">' + escapeHtml(current.title) + "</a></p>" +
       "<h1>Picture Dictionary</h1>" +
       '<p class="lede">Each card is one word, one little picture, and one sentence.</p>' +
       '<div class="sheet">' +
         '<label for="glossary-search" class="unit-label">Search</label>' +
-        '<input class="search" id="glossary-search" type="search" placeholder="Try price, bull, tick…">' +
+        '<input class="search" id="glossary-search" type="search" placeholder="' + escapeHtml(hint) + '">' +
         '<div class="filters" id="glossary-categories">' + chips + "</div>" +
         '<div class="dict-grid" id="glossary-list"></div>' +
       "</div>";
@@ -765,20 +1391,35 @@
     document.getElementById("glossary-list").innerHTML = html;
   }
 
+  function navName(route) {
+    if (route.name === "shelf") return "home";
+    if (route.name === "glossary") return "glossary";
+    return route.course === "tools" ? "tools" : "words";
+  }
+
+  function syncGlossaryLink(route) {
+    var link = document.querySelector('[data-nav="glossary"]');
+    if (!link) return;
+    link.setAttribute("href", route.course === "tools" ? "#/tools/glossary" : "#/glossary");
+  }
+
   function render() {
-    if (!state.book) return;
+    if (!state.books.words && !state.books.tools) return;
     var route = parseRoute();
-    if (route.name === "glossary") renderGlossary();
-    else if (route.name === "read") renderRead(route.id, route.page);
-    else renderHome();
+    if (route.name === "read") route.course = resolveRead(route.course, route.id);
+    markNav(navName(route));
+    syncGlossaryLink(route);
+    if (route.name === "shelf") renderShelf();
+    else if (route.name === "glossary") renderGlossary(route.course);
+    else if (route.name === "read") renderRead(route.course, route.id, route.page);
+    else renderHome(route.course);
     window.scrollTo(0, 0);
   }
 
-  function boot(book) {
-    book.chapters.sort(function (a, b) { return a.number - b.number; });
-    state.book = book;
-    render();
-    window.addEventListener("hashchange", render);
+  function takeBook(course, data) {
+    if (!data || !Array.isArray(data.chapters)) return;
+    data.chapters.sort(function (a, b) { return a.number - b.number; });
+    state.books[course] = data;
   }
 
   fetch(BOOK_URL)
@@ -786,7 +1427,18 @@
       if (!res.ok) throw new Error("missing book");
       return res.json();
     })
-    .then(boot)
+    .then(function (words) {
+      takeBook("words", words);
+      return fetch(TOOLS_URL).then(function (res) {
+        if (!res.ok) throw new Error("missing tools");
+        return res.json();
+      }).catch(function () { return null; });
+    })
+    .then(function (tools) {
+      takeBook("tools", tools);
+      render();
+      window.addEventListener("hashchange", render);
+    })
     .catch(function () {
       document.getElementById("app").innerHTML = '<div class="sheet"><p>The picture book could not be loaded.</p></div>';
     });
