@@ -212,5 +212,77 @@ class CliTests(unittest.TestCase):
         self.assertIn("missing", str(ctx.exception).lower())
 
 
+class IndicatorsBookTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.path = ROOT / "trading-class" / "indicators.json"
+        cls.book = tc.load_book(cls.path)
+        cls.words = tc.load_book(BOOK_PATH)
+
+    def test_tools_book_matches_the_picture_book_rules(self) -> None:
+        self.assertEqual(self.book["title"], "Indicators & Tools")
+        self.assertIn("not financial advice", self.book["disclaimer"].lower())
+        self.assertEqual(tc.validate_book(self.book), [])
+        self.assertEqual(
+            [chapter["title"] for chapter in self.book["chapters"]],
+            [
+                "What Indicators Are",
+                "Charting Tools",
+                "Support, Resistance & Trendlines",
+                "Volume",
+                "Moving Averages",
+                "VWAP",
+                "RSI",
+                "MACD",
+                "Bollinger Bands",
+                "Using Tools Together",
+            ],
+        )
+        self.assertEqual(
+            [chapter["id"] for chapter in self.book["chapters"]],
+            [
+                "what-indicators",
+                "chart-tools",
+                "floors-ceilings",
+                "volume-clues",
+                "moving-averages",
+                "vwap",
+                "rsi",
+                "macd",
+                "bollinger",
+                "tool-kit",
+            ],
+        )
+
+    def test_chapter_ids_do_not_collide_with_trading_words(self) -> None:
+        word_ids = {chapter["id"] for chapter in self.words["chapters"]}
+        tool_ids = [chapter["id"] for chapter in self.book["chapters"]]
+        self.assertEqual(len(tool_ids), len(set(tool_ids)))
+        self.assertFalse(word_ids & set(tool_ids))
+
+    def test_dictionary_words_are_unique_and_cover_the_popular_tools(self) -> None:
+        terms = [item["term"] for chapter in self.book["chapters"] for item in chapter["terms"]]
+        folded = {name.casefold() for name in terms}
+        self.assertEqual(len(terms), len(folded))
+        for needed in ("Indicator", "Support", "Resistance", "Volume", "SMA", "EMA", "VWAP", "RSI", "MACD", "Bollinger Bands"):
+            self.assertIn(needed, terms)
+
+    def test_every_chapter_post_fits_discord(self) -> None:
+        for chapter in self.book["chapters"]:
+            message = tc.build_message(self.book, chapter)
+            with self.subTest(chapter=chapter["id"]):
+                self.assertEqual(tc.validate_message(message), [])
+                self.assertIn("#/read/" + chapter["id"] + "/0", message["content"])
+
+    def test_render_preview_stays_local(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            preview = Path(tmp) / "chapter.md"
+            code = tc.main(["--book", str(self.path), "--lesson", "1", "--render", str(preview)])
+            self.assertEqual(code, 0)
+            text = preview.read_text(encoding="utf-8")
+            self.assertIn("What Indicators Are", text)
+            self.assertNotIn("discord.com/api/webhooks", text)
+
+
 if __name__ == "__main__":
     unittest.main()

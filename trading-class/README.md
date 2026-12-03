@@ -1,15 +1,20 @@
-# Trading Words
+# Trading Academy
 
-A picture book of beginner trading jargon for someone who has never traded.
+Picture books for someone who has never traded.
 
-Live book: https://winningedge24.github.io/tsc-tools/trading-class/
+Live books: https://winningedge24.github.io/tsc-tools/trading-class/
 
-Open the cover and tap a chapter. Each page is one trading word: a big picture and one or two short sentences. A short practice shows up at the end of the chapter. The Picture Dictionary is one card per word.
+Open the shelf and pick a course.
 
-The app is static: `index.html`, `styles.css`, `app.js`, and [`book.json`](book.json). There is no account. Progress stays in `localStorage` on your device. Nothing calls an AI model or a live data API.
+**Trading Words** is the jargon book. Tap a chapter. Each page is one trading word: a big picture and one or two short sentences. A short practice shows up at the end of the chapter. The Picture Dictionary is one card per word. Those pages still open at `#/read/<chapter>/0`.
 
-[`trading_class.py`](../trading_class.py) can post one chapter to Discord. The action is `workflow_dispatch` only until a sample is approved.
+**Indicators & Tools** is the chart-tools book. Same cards: one picture, a short line, and a practice at the end of the chapter. It covers the indicators beginners actually see, and how to keep one or two of them without clutter.
+
+The app is static: `index.html`, `styles.css`, `app.js`, [`book.json`](book.json), and [`indicators.json`](indicators.json). There is no account. Progress for both courses stays in `localStorage` on your device. Nothing calls an AI model or a live data API.
+
+[`trading_class.py`](../trading_class.py) can post one Trading Words chapter to Discord. The action is `workflow_dispatch` only until a sample is approved. Pass `--book` to preview the indicators book instead.
 
 ```bash
 python trading_class.py --lesson 1 --render /tmp/chapter1.md
+python trading_class.py --book trading-class/indicators.json --lesson 1 --render /tmp/indicators1.md
 ```

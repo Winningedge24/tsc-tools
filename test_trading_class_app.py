@@ -63,5 +63,51 @@ class PictureBookAppTests(unittest.TestCase):
         self.assertIn("../trading-class/", pit)
 
 
+class IndicatorsCourseTests(unittest.TestCase):
+    def test_shelf_keeps_words_links_progress_and_cache_busters(self) -> None:
+        html = (APP / "index.html").read_text(encoding="utf-8")
+        js = (APP / "app.js").read_text(encoding="utf-8")
+        css = (APP / "styles.css").read_text(encoding="utf-8")
+        self.assertIn('href="#/"', html)
+        self.assertIn('href="#/words"', html)
+        self.assertIn('href="#/tools"', html)
+        self.assertIn('href="#/glossary"', html)
+        self.assertIn('data-nav="home"', html)
+        self.assertIn('data-nav="words"', html)
+        self.assertIn('data-nav="tools"', html)
+        self.assertIn('"#/words"', js)
+        self.assertIn('"#/tools"', js)
+        self.assertIn('"#/read/"', js)
+        self.assertIn('"#/glossary"', js)
+        self.assertIn('"#/tools/glossary"', js)
+        self.assertIn('"#/tools/read/"', js)
+        self.assertIn('TOOLS_URL = "indicators.json"', js)
+        self.assertEqual(js.count("tsc-trading-academy-v1"), 1)
+        self.assertIn("completed: Array.isArray(data.completed)", js)
+        self.assertNotIn("slider", js.lower())
+        css_version = re.search(r"styles\.css\?v=(\d+)", html)
+        js_version = re.search(r"app\.js\?v=(\d+)", html)
+        self.assertIsNotNone(css_version)
+        self.assertIsNotNone(js_version)
+        self.assertEqual(css_version.group(1), js_version.group(1))
+        self.assertGreaterEqual(int(css_version.group(1)), 19)
+        mobile = re.search(r"@media \(max-width: 720px\) \{(.+?)\n\}", css, re.S)
+        self.assertIsNotNone(mobile)
+        self.assertIn(".course-grid { grid-template-columns: 1fr; }", mobile.group(1))
+
+    def test_tools_pages_have_pictures_and_icons(self) -> None:
+        js = (APP / "app.js").read_text(encoding="utf-8")
+        tools = json.loads((APP / "indicators.json").read_text(encoding="utf-8"))
+        self.assertTrue((APP / "indicators.json").is_file())
+        self.assertFalse((APP / "courses").exists())
+        for chapter in tools["chapters"]:
+            self.assertEqual(len(chapter["quiz"]), 1)
+            for item in chapter["pages"]:
+                self.assertIn('"' + item["scene"] + '"', js)
+                self.assertNotIn("Slide", item["text"])
+            for term in chapter["terms"]:
+                self.assertIn("\n      " + term["icon"] + ":", js)
+
+
 if __name__ == "__main__":
     unittest.main()

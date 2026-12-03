@@ -39,7 +39,7 @@ a { color: var(--gold); }
 }
 .brand { color: var(--paper); text-decoration: none; font-weight: 800; }
 .brand span { color: var(--gold); }
-.nav-links { font-size: 0.85rem; color: #9aa6b5; }
+.nav-links { font-size: 0.85rem; color: #9aa6b5; line-height: 1.8; }
 .nav-links a { color: var(--gold); text-decoration: none; }
 .nav-links a[aria-current="page"] { color: var(--paper); font-weight: 750; }
 
@@ -89,6 +89,38 @@ h1 {
 }
 .chapter-tile.done .tile-num { background: var(--teal); }
 
+.course-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.course-card {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: 18px;
+  padding: 16px;
+  min-height: 210px;
+  border: 3px solid transparent;
+}
+.course-card:hover { border-color: var(--gold); }
+.course-card strong {
+  font-family: "Iowan Old Style", Palatino, Georgia, serif;
+  font-size: 1.55rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.course-card span { color: var(--mute); }
+.course-card .tile-num { color: var(--paper); }
+.course-card .course-progress { color: var(--teal); font-weight: 750; }
+.course-card.done .tile-num { background: var(--teal); }
+
+.stage { margin: 8px 0 4px; }
+svg.scene { width: 100%; height: auto; display: block; }
+
 .reader, .sheet {
   background: var(--paper);
   color: var(--ink);
@@ -98,6 +130,10 @@ h1 {
 }
 .crumb { font-size: 0.85rem; color: var(--mute); margin-bottom: 6px; }
 .crumb a { color: var(--gold-deep); text-decoration: none; }
+.cover > .crumb,
+main > .crumb { color: #9aa6b5; }
+.cover > .crumb a,
+main > .crumb a { color: var(--gold); }
 
 .play {
   background: #fffdf8;
@@ -326,8 +362,10 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 
 @media (max-width: 720px) {
   .chapter-grid { grid-template-columns: 1fr 1fr; }
+  .course-grid { grid-template-columns: 1fr; }
   h1 { font-size: 1.7rem; }
   .page-line { font-size: 1.12rem; }
+  .course-card strong { font-size: 1.35rem; }
   .slider-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 460px) {

@@ -1,0 +1,668 @@
+{
+  "version": 1,
+  "title": "Indicators & Tools",
+  "subtitle": "A picture book of the chart tools beginners actually see.",
+  "channel_name": "🎓│trading-class",
+  "channel_id": "1576743870258094264",
+  "embed_color": 15119440,
+  "start_date": "2027-03-01",
+  "poll_duration_hours": 24,
+  "disclaimer": "Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.",
+  "chapters": [
+    {
+      "id": "what-indicators",
+      "number": 1,
+      "title": "What Indicators Are",
+      "summary": "Clues from price and volume, not a crystal ball.",
+      "pages": [
+        {
+          "term": "Indicator",
+          "scene": "clue-card",
+          "text": "An indicator is a clue made from price and volume. It is not a crystal ball."
+        },
+        {
+          "term": "Price First",
+          "scene": "price-first",
+          "text": "The candles are the story. An indicator only helps you read them."
+        },
+        {
+          "term": "Too Many Tools",
+          "scene": "clutter",
+          "text": "Ten clues on one chart start arguing. One or two helpers is plenty."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "clue-card",
+          "question": "What is an indicator?",
+          "answers": [
+            "A clue from price and volume",
+            "A crystal ball",
+            "A lucky coin"
+          ],
+          "correct_index": 0,
+          "explanation": "An indicator is math on price and volume. It is a clue. It cannot see the next candle."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Indicator",
+          "definition": "A clue made from price and volume. It is not a promise.",
+          "example": "RSI is a clue. It is not a crystal ball.",
+          "category": "Clues",
+          "icon": "gauge"
+        },
+        {
+          "term": "Price action",
+          "definition": "What the candles did, before any tool is added.",
+          "example": "A tall green candle is price action.",
+          "category": "Clues",
+          "icon": "candle"
+        },
+        {
+          "term": "Signal",
+          "definition": "A hint from a tool. Not an order you must take.",
+          "example": "A cross can be a hint to look, not to leap.",
+          "category": "Clues",
+          "icon": "bolt"
+        },
+        {
+          "term": "Clutter",
+          "definition": "Too many tools on one chart.",
+          "example": "Ten lines on one chart is clutter.",
+          "category": "Clues",
+          "icon": "stack"
+        }
+      ]
+    },
+    {
+      "id": "chart-tools",
+      "number": 2,
+      "title": "Charting Tools",
+      "summary": "Timeframes, drawings, alerts, and a short watchlist.",
+      "pages": [
+        {
+          "term": "Timeframe",
+          "scene": "timeframes",
+          "text": "A timeframe is the time inside one candle. A 5-minute candle holds five minutes."
+        },
+        {
+          "term": "Drawing",
+          "scene": "drawing-line",
+          "text": "Draw a line or a box on the chart to mark a price you care about."
+        },
+        {
+          "term": "Price Alert",
+          "scene": "alert-bell",
+          "text": "A price alert pings you when price touches a number you chose."
+        },
+        {
+          "term": "Watchlist",
+          "scene": "watchlist",
+          "text": "A watchlist is the short list of markets you plan to look at."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "timeframes",
+          "question": "What does a 5-minute candle hold?",
+          "answers": [
+            "Five minutes of trading",
+            "Five whole days",
+            "One single tick"
+          ],
+          "correct_index": 0,
+          "explanation": "A 5-minute candle packs five minutes of trading into one picture."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Timeframe",
+          "definition": "How much time one candle stands for.",
+          "example": "A 5-minute candle holds five minutes of trading.",
+          "category": "Chart",
+          "icon": "clock"
+        },
+        {
+          "term": "Drawing tool",
+          "definition": "A pen for lines and boxes you place on a chart.",
+          "example": "Draw a line at a price you care about.",
+          "category": "Chart",
+          "icon": "pencil"
+        },
+        {
+          "term": "Price alert",
+          "definition": "A ping when price touches a number you chose.",
+          "example": "Ping me if price touches $100.",
+          "category": "Chart",
+          "icon": "bell"
+        },
+        {
+          "term": "Watchlist",
+          "definition": "A short list of markets you plan to look at.",
+          "example": "Three names you check. Not thirty.",
+          "category": "Chart",
+          "icon": "list"
+        }
+      ]
+    },
+    {
+      "id": "floors-ceilings",
+      "number": 3,
+      "title": "Support, Resistance & Trendlines",
+      "summary": "Floors, ceilings, and the lines traders draw.",
+      "pages": [
+        {
+          "term": "Support",
+          "scene": "support-floor",
+          "text": "Support is a floor. Price dropped there before, and buyers stepped in."
+        },
+        {
+          "term": "Resistance",
+          "scene": "resistance-ceiling",
+          "text": "Resistance is a ceiling. Price climbed there before, and sellers stepped in."
+        },
+        {
+          "term": "Trendline",
+          "scene": "trend-channel",
+          "text": "A trendline connects the bounce points. Two parallel lines make a channel."
+        },
+        {
+          "term": "Break",
+          "scene": "level-break",
+          "text": "A wick through a line is a poke. A real break closes on the other side."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "support-floor",
+          "question": "Price keeps bouncing up from the same low. What is that line?",
+          "answers": [
+            "Support",
+            "A volume bar",
+            "The RSI score"
+          ],
+          "correct_index": 0,
+          "explanation": "Support is a floor where buyers showed up before."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Support",
+          "definition": "A floor where buyers stepped in before.",
+          "example": "Price bounced at $100 twice.",
+          "category": "Levels",
+          "icon": "floor"
+        },
+        {
+          "term": "Resistance",
+          "definition": "A ceiling where sellers stepped in before.",
+          "example": "Price failed at $110 twice.",
+          "category": "Levels",
+          "icon": "ceiling"
+        },
+        {
+          "term": "Trendline",
+          "definition": "A straight line that connects highs or lows.",
+          "example": "Rising lows can share one trendline.",
+          "category": "Levels",
+          "icon": "line"
+        },
+        {
+          "term": "Channel",
+          "definition": "Two parallel lines that price travels between.",
+          "example": "Price bounces inside a rising channel.",
+          "category": "Levels",
+          "icon": "wave"
+        }
+      ]
+    },
+    {
+      "id": "volume-clues",
+      "number": 4,
+      "title": "Volume",
+      "summary": "The crowd behind a move, strong or weak.",
+      "pages": [
+        {
+          "term": "Volume",
+          "scene": "volume-bars",
+          "text": "Volume is how much trading happened. Tall bars mean a crowd. Short bars mean a few people."
+        },
+        {
+          "term": "Strong Move",
+          "scene": "volume-strong",
+          "text": "Price jumps and the volume bar is tall. Lots of people agreed with the move."
+        },
+        {
+          "term": "Weak Move",
+          "scene": "volume-weak",
+          "text": "Price jumps but the volume bar is tiny. Few people came, so the move is weak."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "volume-weak",
+          "question": "Price leaps up, but the volume bar is tiny. What kind of move is that?",
+          "answers": [
+            "A weak move",
+            "A packed crowd",
+            "Proof it cannot fall"
+          ],
+          "correct_index": 0,
+          "explanation": "A big jump with almost nobody trading is weak. It can fade."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Volume",
+          "definition": "How much trading happened on that candle.",
+          "example": "A tall bar means a big crowd traded.",
+          "category": "Crowd",
+          "icon": "bars"
+        },
+        {
+          "term": "Conviction",
+          "definition": "A move that a crowd showed up for.",
+          "example": "Price jumps and volume jumps with it.",
+          "category": "Crowd",
+          "icon": "crowd"
+        },
+        {
+          "term": "Weak move",
+          "definition": "A big price jump with very little volume.",
+          "example": "Price pops while the volume bar stays short.",
+          "category": "Crowd",
+          "icon": "gap"
+        }
+      ]
+    },
+    {
+      "id": "moving-averages",
+      "number": 5,
+      "title": "Moving Averages",
+      "summary": "Smooth lines that show the trend and a moving floor.",
+      "pages": [
+        {
+          "term": "Moving Average",
+          "scene": "ma-smooth",
+          "text": "A moving average smooths the bumps so the direction is easier to see. It follows price."
+        },
+        {
+          "term": "SMA",
+          "scene": "sma-equal",
+          "text": "SMA means a simple average. Each candle in the window counts the same."
+        },
+        {
+          "term": "EMA",
+          "scene": "ema-recent",
+          "text": "EMA is an average that cares more about the newest candles than the old ones."
+        },
+        {
+          "term": "Moving Floor",
+          "scene": "ma-support",
+          "text": "In a climb, price often bounces off a rising average. The line acts like a moving floor."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "ma-smooth",
+          "question": "What does a moving average do?",
+          "answers": [
+            "It smooths price to show direction",
+            "It names the next tick",
+            "It counts your coins"
+          ],
+          "correct_index": 0,
+          "explanation": "A moving average hides small bumps so the direction is easier to see. It follows price."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Moving average",
+          "definition": "A smooth line of recent prices that follows the candles.",
+          "example": "The line hides the tiny bumps.",
+          "category": "Trend",
+          "icon": "average"
+        },
+        {
+          "term": "SMA",
+          "definition": "A simple average where every candle counts the same.",
+          "example": "Add the last 10 prices and divide by 10.",
+          "category": "Trend",
+          "icon": "average"
+        },
+        {
+          "term": "EMA",
+          "definition": "An average that cares more about the newest prices.",
+          "example": "The EMA hugs the candles tighter than the SMA.",
+          "category": "Trend",
+          "icon": "pulse"
+        },
+        {
+          "term": "Moving floor",
+          "definition": "A rising average that acts like a floor in a climb.",
+          "example": "Price dips to the average and buyers show up.",
+          "category": "Trend",
+          "icon": "floor"
+        }
+      ]
+    },
+    {
+      "id": "vwap",
+      "number": 6,
+      "title": "VWAP",
+      "summary": "The day's fair price, tugged by big trades.",
+      "pages": [
+        {
+          "term": "VWAP",
+          "scene": "vwap-line",
+          "text": "VWAP is the day's average price, and bigger trades pull it harder than tiny ones."
+        },
+        {
+          "term": "Fair Price",
+          "scene": "vwap-fair",
+          "text": "Many big traders treat VWAP as a fair price. Above it looks strong. Below it looks soft."
+        },
+        {
+          "term": "New Session",
+          "scene": "vwap-reset",
+          "text": "VWAP starts over each trading session. Yesterday's line is not today's line."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "vwap-line",
+          "question": "Which trade pulls VWAP more?",
+          "answers": [
+            "A huge trade",
+            "A tiny trade",
+            "They pull the same"
+          ],
+          "correct_index": 0,
+          "explanation": "VWAP weighs each trade by its size. A huge trade tugs the line more than a tiny one."
+        }
+      ],
+      "terms": [
+        {
+          "term": "VWAP",
+          "definition": "The session's average price, pulled harder by bigger trades.",
+          "example": "A huge trade moves VWAP more than a tiny one.",
+          "category": "Day",
+          "icon": "scale"
+        },
+        {
+          "term": "Fair price",
+          "definition": "The VWAP level many big traders use as today's benchmark.",
+          "example": "Above VWAP can look strong for the day.",
+          "category": "Day",
+          "icon": "tag"
+        },
+        {
+          "term": "Session",
+          "definition": "The trading day that VWAP measures, then starts over.",
+          "example": "A new session starts a new VWAP.",
+          "category": "Day",
+          "icon": "sun"
+        }
+      ]
+    },
+    {
+      "id": "rsi",
+      "number": 7,
+      "title": "RSI",
+      "summary": "A speed score from 0 to 100, and why high can stay high.",
+      "pages": [
+        {
+          "term": "RSI",
+          "scene": "rsi-gauge",
+          "text": "RSI scores how fast price has been rising or falling. The score runs from 0 to 100."
+        },
+        {
+          "term": "Overbought",
+          "scene": "rsi-high",
+          "text": "Above 70 is called overbought. The climb was fast. Price does not have to fall."
+        },
+        {
+          "term": "Oversold",
+          "scene": "rsi-low",
+          "text": "Below 30 is called oversold. The drop was fast. Price does not have to bounce."
+        },
+        {
+          "term": "Stays High",
+          "scene": "rsi-trend",
+          "text": "In a strong climb, RSI can sit above 70 for a long time. Overbought can stay overbought."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "rsi-trend",
+          "question": "RSI stays above 70 while price keeps rising. What is true?",
+          "answers": [
+            "A strong trend can stay overbought",
+            "Price must fall now",
+            "The chart is broken"
+          ],
+          "correct_index": 0,
+          "explanation": "Overbought means the climb was fast. In a strong trend the score can stay high while price keeps rising."
+        }
+      ],
+      "terms": [
+        {
+          "term": "RSI",
+          "definition": "A score from 0 to 100 for how fast price has been moving.",
+          "example": "A high score means a fast climb.",
+          "category": "Momentum",
+          "icon": "gauge"
+        },
+        {
+          "term": "Overbought",
+          "definition": "A fast climb, often an RSI score above 70.",
+          "example": "Overbought can last while a strong trend keeps rising.",
+          "category": "Momentum",
+          "icon": "arrow"
+        },
+        {
+          "term": "Oversold",
+          "definition": "A fast drop, often an RSI score below 30.",
+          "example": "Oversold does not promise a bounce.",
+          "category": "Momentum",
+          "icon": "down"
+        }
+      ]
+    },
+    {
+      "id": "macd",
+      "number": 8,
+      "title": "MACD",
+      "summary": "A crossover tool and the bars that show the gap.",
+      "pages": [
+        {
+          "term": "MACD",
+          "scene": "macd-lines",
+          "text": "MACD compares a fast average with a slow one. A cross can mean momentum is turning."
+        },
+        {
+          "term": "Signal Line",
+          "scene": "macd-cross",
+          "text": "The signal line is a smoother MACD. A cross above it says the upward push is growing."
+        },
+        {
+          "term": "Histogram",
+          "scene": "macd-hist",
+          "text": "The histogram draws the gap between the two lines. Taller bars mean a wider gap."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "macd-hist",
+          "question": "Histogram bars above zero are growing taller. What is happening?",
+          "answers": [
+            "Upward momentum is growing",
+            "Volume has vanished",
+            "The bands are squeezing"
+          ],
+          "correct_index": 0,
+          "explanation": "The histogram is the gap between the MACD lines. Taller bars mean that gap is growing."
+        }
+      ],
+      "terms": [
+        {
+          "term": "MACD",
+          "definition": "A tool that compares a fast average with a slow average.",
+          "example": "A cross can mean momentum is turning.",
+          "category": "Momentum",
+          "icon": "pulse"
+        },
+        {
+          "term": "Signal line",
+          "definition": "The smoother line that MACD crosses.",
+          "example": "A cross above it says the upward push is growing.",
+          "category": "Momentum",
+          "icon": "line"
+        },
+        {
+          "term": "Histogram",
+          "definition": "Bars that show the gap between the MACD and its signal line.",
+          "example": "Taller bars mean a wider gap.",
+          "category": "Momentum",
+          "icon": "bars"
+        }
+      ]
+    },
+    {
+      "id": "bollinger",
+      "number": 9,
+      "title": "Bollinger Bands",
+      "summary": "Stretch bands, quiet squeezes, and loud expansions.",
+      "pages": [
+        {
+          "term": "The Bands",
+          "scene": "bb-bands",
+          "text": "Bollinger Bands are an average plus a band above and a band below. They show stretch."
+        },
+        {
+          "term": "Squeeze",
+          "scene": "bb-squeeze",
+          "text": "A squeeze is the bands pinching shut. The market went quiet. They do not pick the next direction."
+        },
+        {
+          "term": "Expansion",
+          "scene": "bb-expand",
+          "text": "When the bands spring open, the market got loud. Price is moving more than usual."
+        },
+        {
+          "term": "Walking the Band",
+          "scene": "bb-walk",
+          "text": "In a strong trend, price can walk along the outer band. A touch is not an automatic turn."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "bb-squeeze",
+          "question": "The Bollinger Bands pinch tight. What does that show?",
+          "answers": [
+            "The market got quiet",
+            "Price must drop",
+            "VWAP just reset"
+          ],
+          "correct_index": 0,
+          "explanation": "A squeeze means the market got quiet. A bigger move may follow. The bands do not choose up or down."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Bollinger Bands",
+          "definition": "An average with one band above it and one band below it.",
+          "example": "Wide bands mean price is stretching.",
+          "category": "Trend",
+          "icon": "bands"
+        },
+        {
+          "term": "Squeeze",
+          "definition": "Bands pinched tight after a quiet stretch.",
+          "example": "A squeeze says a bigger move may be close.",
+          "category": "Trend",
+          "icon": "wave"
+        },
+        {
+          "term": "Expansion",
+          "definition": "Bands opening wide as price starts moving more.",
+          "example": "A wild candle can spring the bands open.",
+          "category": "Trend",
+          "icon": "bolt"
+        },
+        {
+          "term": "Band walk",
+          "definition": "Price riding an outer band during a strong trend.",
+          "example": "Touching the upper band is not a sell by itself.",
+          "category": "Trend",
+          "icon": "line"
+        }
+      ]
+    },
+    {
+      "id": "tool-kit",
+      "number": 10,
+      "title": "Using Tools Together",
+      "summary": "One or two tools, no clutter, candles first.",
+      "pages": [
+        {
+          "term": "Different Jobs",
+          "scene": "two-tools",
+          "text": "Give each tool one job. A trend tool plus volume beats three copies of the same tool."
+        },
+        {
+          "term": "Disagreement",
+          "scene": "conflict-signs",
+          "text": "When your tools disagree, wait. Do not add more lines just to feel sure."
+        },
+        {
+          "term": "Price Leads",
+          "scene": "price-leads",
+          "text": "Read the candles first. Then check one or two tools. Price leads and tools follow."
+        },
+        {
+          "term": "Clean Chart",
+          "scene": "clean-chart",
+          "text": "A clean chart is easier to trust. If you cannot say what a tool does, take it off."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "conflict-signs",
+          "question": "Your tools say opposite things. What is a calm next step?",
+          "answers": [
+            "Wait and read the candles",
+            "Add five more indicators",
+            "Ignore the price"
+          ],
+          "correct_index": 0,
+          "explanation": "When tools disagree, wait. Read the candles. More lines will not turn a messy chart into a good trade."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Agreement",
+          "definition": "When your tools tell the same story.",
+          "example": "The trend is up and volume agrees.",
+          "category": "Mix",
+          "icon": "check"
+        },
+        {
+          "term": "Conflict",
+          "definition": "When your tools say opposite things.",
+          "example": "One tool says up and another says down.",
+          "category": "Mix",
+          "icon": "gap"
+        },
+        {
+          "term": "Clean chart",
+          "definition": "A chart that shows only tools you can explain.",
+          "example": "One average and volume. Nothing extra.",
+          "category": "Mix",
+          "icon": "chart"
+        }
+      ]
+    }
+  ]
+}
