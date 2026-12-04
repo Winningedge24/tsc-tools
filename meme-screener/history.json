@@ -2429,6 +2429,111 @@
           "stage": "cooling_off"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-04T07:00:40-08:00",
+      "mentions": {
+        "CC": {
+          "mentions": 16,
+          "stage": "early_buzz"
+        },
+        "ARR": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "INTC": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "ORCL": {
+          "mentions": 23,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 784,
+          "stage": "heating_up"
+        },
+        "CRWV": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "SNDK": {
+          "mentions": 100,
+          "stage": "heating_up"
+        },
+        "AMD": {
+          "mentions": 93,
+          "stage": "heating_up"
+        },
+        "IONQ": {
+          "mentions": 19,
+          "stage": "early_buzz"
+        },
+        "NBIS": {
+          "mentions": 40,
+          "stage": "early_buzz"
+        },
+        "MSFT": {
+          "mentions": 42,
+          "stage": "heating_up"
+        },
+        "META": {
+          "mentions": 25,
+          "stage": "heating_up"
+        },
+        "MSTR": {
+          "mentions": 95,
+          "stage": "peak_frenzy"
+        },
+        "AVGO": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "MU": {
+          "mentions": 83,
+          "stage": "cooling_off"
+        },
+        "IQ": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "TSLA": {
+          "mentions": 50,
+          "stage": "peak_frenzy"
+        },
+        "IBM": {
+          "mentions": 13,
+          "stage": "early_buzz"
+        },
+        "GOOGL": {
+          "mentions": 40,
+          "stage": "cooling_off"
+        },
+        "GOOG": {
+          "mentions": 34,
+          "stage": "peak_frenzy"
+        },
+        "JUST": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "ET": {
+          "mentions": 25,
+          "stage": "peak_frenzy"
+        },
+        "AAPL": {
+          "mentions": 28,
+          "stage": "peak_frenzy"
+        },
+        "PANW": {
+          "mentions": 20,
+          "stage": "peak_frenzy"
+        },
+        "SNOW": {
+          "mentions": 21,
+          "stage": "cooling_off"
+        }
+      }
     }
   ]
 }
