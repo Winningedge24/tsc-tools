@@ -26,6 +26,8 @@ on:
       - "meme-screener/index.html"
       - "meme-coins/index.html"
       - "trading-class/**"
+      - "journal/**"
+      - "test_journal.py"
       - ".github/workflows/trading-class.yml"
 
 permissions:
@@ -49,7 +51,7 @@ jobs:
           python-version: "3.12"
 
       - name: Run tests
-        run: python -m unittest test_trading_class.py test_trading_class_app.py
+        run: python -m unittest test_trading_class.py test_trading_class_app.py test_journal.py
 
   post:
     if: github.event_name == 'workflow_dispatch'

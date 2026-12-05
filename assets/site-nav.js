@@ -19,7 +19,7 @@
     });
     var toolsBtn = document.getElementById("more-btn");
     if (toolsBtn) {
-      toolsBtn.classList.toggle("is-section", page === "calculator" || page === "tape" || page === "pit");
+      toolsBtn.classList.toggle("is-section", page === "calculator" || page === "tape" || page === "pit" || page === "journal");
     }
   }
 

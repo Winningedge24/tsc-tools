@@ -207,6 +207,7 @@ class SharedChromeTests(unittest.TestCase):
             ROOT / "meme-screener" / "index.html",
             ROOT / "meme-coins" / "index.html",
             ROOT / "trading-class" / "index.html",
+            ROOT / "journal" / "index.html",
         ]
         for path in pages:
             html = path.read_text(encoding="utf-8")
@@ -224,6 +225,7 @@ class SharedChromeTests(unittest.TestCase):
                 self.assertIn("Hype Tape", html)
                 self.assertIn("Position calculator", html)
                 self.assertIn("Meme Pit", html)
+                self.assertIn('data-nav="journal"', html)
                 self.assertRegex(html, r">\s*Tools\s*<")
                 self.assertIn('class="page-foot"', html)
                 self.assertIn("Educational only, not financial advice", html)
