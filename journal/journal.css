@@ -221,7 +221,7 @@
 
 .optional { font-weight: 500; color: var(--muted); }
 
-.segmented.rules { grid-template-columns: 1fr 1fr 1fr; }
+.segmented.rules { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 
@@ -323,6 +323,7 @@ textarea:focus-visible {
 }
 
 @media (max-width: 720px) {
+  .segmented.rules { grid-template-columns: 1fr 1fr; }
   .filter-bar .field,
   .search-field,
   .mobile-sort { flex-basis: 100%; }
@@ -335,4 +336,86 @@ textarea:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .journal-dialog { transition: none; }
+}
+
+.how-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin: 0 0 16px;
+  box-shadow: var(--shadow-sm);
+}
+.how-list { margin: 0 0 12px 1.1rem; display: grid; gap: 6px; }
+.how-card .btn { margin-top: 4px; }
+
+.progress {
+  height: 8px;
+  background: var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 4px 0 8px;
+}
+.progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.step-kicker { font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+.why-tip {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 12px 0;
+}
+.guide-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.guide-chips .chip {
+  min-height: 48px;
+  padding: 12px 14px;
+  font-size: 1rem;
+}
+.guide-dialog { width: min(640px, calc(100vw - 24px)); }
+.guide-nav { margin-top: 8px; }
+.summary-card,
+.recap-card {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 10px 0 14px;
+}
+.summary-card p,
+.recap-text { margin-top: 6px; }
+.summary-snippet { color: var(--ink); }
+.review-banner {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.insight-line { font-weight: 700; margin: 8px 0; }
+.insight-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.bucket-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.bucket-table th, .bucket-table td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.map-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+
+@media (max-width: 720px) {
+  .guide-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100vh;
+    max-height: 100vh;
+    margin: 0;
+    border-radius: 0;
+  }
+  .guide-dialog .dialog-body { max-height: 100vh; }
+  .guide-chips .chip { flex: 1 1 calc(50% - 8px); }
+  .insight-grid, .map-grid { grid-template-columns: 1fr; }
 }

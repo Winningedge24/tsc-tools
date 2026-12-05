@@ -1,5 +1,10 @@
-/* TSC trading journal, schema v1.
+/* TSC trading journal, file schema v1, guided entry v2.
    Stored in localStorage under tsc-journal-v1. No account and no server.
+
+   schemaVersion stays 1 so a v1 backup still imports. A higher
+   schemaVersion is a newer journal and is rejected. Guided fields are
+   optional. migrateTrade / migrateNote fill the blanks and set
+   entryVersion to 2 (see guide.js). Old files do not break.
 
    A later Supabase sync can upsert trades and notes by id, using updatedAt
    as the version and tombstones as deletions. Ids stay stable across exports.
@@ -8,8 +13,13 @@
    Trade:    id, createdAt, updatedAt, tradedAt, symbol, side, size,
              entry, exit, stop, target, pnl, pnlMode, pointValue,
              setup, tags, followedRules, emotions, mistakes, notes,
-             chartUrl, sample
-   Note:     id, createdAt, updatedAt, date, plan, review, sample
+             chartUrl, sample,
+             result, session, confluences, planAdherence, brokenRules,
+             emotionBefore, emotionDuring, exitReason, grade, backtest,
+             summary, summaryEdited, answers, entryVersion
+   Note:     id, createdAt, updatedAt, date, plan, review, sample,
+             planBias, planLevels, planMaxTrades, planMaxLoss, planFocus,
+             checkinFollowed, checkinStopped, checkinLesson, recap, recapEdited
    Tombstone:{ id, type: "trade"|"note", deletedAt }
    backup:   { lastBackupAt }
 */
@@ -20,6 +30,21 @@
   if (root) root.TscJournal = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
+
+  var guideApi = loadGuide();
+  var csvApi = loadCsv();
+
+  function loadGuide() {
+    if (typeof require === "function") return require("./guide.js");
+    var scope = typeof globalThis !== "undefined" ? globalThis : this;
+    return (scope && scope.TscJournalGuide) || {};
+  }
+
+  function loadCsv() {
+    if (typeof require === "function") return require("./csv-import.js");
+    var scope = typeof globalThis !== "undefined" ? globalThis : this;
+    return (scope && scope.TscJournalCsv) || {};
+  }
 
   var SCHEMA_VERSION = 1;
   var STORAGE_KEY = "tsc-journal-v1";
@@ -195,6 +220,7 @@
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       return { ok: false, errors: ["Trade is missing."], trade: null };
     }
+    raw = guideApi.migrateTrade(raw);
     if (!validId(raw.id)) errors.push("Trade id must be a short stable id.");
     var tradedAt = normalizeTradedAt(raw.tradedAt);
     if (!tradedAt) errors.push("Trade date must be a real date and time.");
@@ -229,15 +255,20 @@
     if (tagsProblem) errors.push(tagsProblem);
     if (emotionsProblem) errors.push(emotionsProblem);
     if (mistakesProblem) errors.push(mistakesProblem);
-    var followed = raw.followedRules;
-    if (followed == null || followed === "") followed = null;
-    else if (followed !== true && followed !== false) errors.push("Followed-my-rules must be yes, no, or blank.");
+    var adherence = guideApi.syncAdherence(raw.followedRules, raw.planAdherence);
+    var followed = adherence.followedRules;
+    if (followed != null && followed !== true && followed !== false) errors.push("Followed-my-rules must be yes, no, or blank.");
     var notes = String(raw.notes || "");
     if (notes.length > MAX_TEXT) errors.push("Notes must be 8000 characters or fewer.");
     var chart = normalizeChartUrl(raw.chartUrl);
     if (!chart.ok) errors.push(chart.error);
     var pnlMode = raw.pnlMode === "points" ? "points" : "manual";
+    var guided = guideApi.readGuidedTrade(raw);
+    guided.errors.forEach(function (error) { errors.push(error); });
     if (errors.length) return { ok: false, errors: errors, trade: null };
+    var guidedFields = guided.fields;
+    guidedFields.planAdherence = adherence.planAdherence;
+    guidedFields.result = guideApi.deriveResult(guidedFields.result, pnl.value);
     return {
       ok: true,
       errors: [],
@@ -263,7 +294,24 @@
         mistakes: mistakes,
         notes: notes,
         chartUrl: chart.url,
-        sample: raw.sample === true
+        sample: raw.sample === true,
+        result: guidedFields.result,
+        session: guidedFields.session,
+        confluences: guidedFields.confluences,
+        planAdherence: guidedFields.planAdherence,
+        brokenRules: guidedFields.brokenRules,
+        emotionBefore: guidedFields.emotionBefore,
+        emotionDuring: guidedFields.emotionDuring,
+        exitReason: guidedFields.exitReason,
+        grade: guidedFields.grade,
+        backtest: guidedFields.backtest,
+        summary: guidedFields.summary,
+        summaryEdited: guidedFields.summaryEdited,
+        answers: guidedFields.answers,
+        entryVersion: guidedFields.entryVersion,
+        needsReview: raw.needsReview === true,
+        importHash: /^[A-Za-z0-9|.:_-]{0,180}$/.test(String(raw.importHash || "")) ? String(raw.importHash || "") : "",
+        importSource: /^[a-z0-9-]{0,40}$/.test(String(raw.importSource || "")) ? String(raw.importSource || "") : ""
       }
     };
   }
@@ -273,13 +321,19 @@
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       return { ok: false, errors: ["Daily note is missing."], note: null };
     }
+    raw = guideApi.migrateNote(raw);
     if (!validId(raw.id)) errors.push("Daily note id must be a short stable id.");
     var date = normalizeDay(raw.date);
     if (!date) errors.push("Daily note date must be YYYY-MM-DD.");
     if (!isTimestamp(raw.createdAt)) errors.push("Daily note createdAt must be an ISO timestamp.");
     if (!isTimestamp(raw.updatedAt)) errors.push("Daily note updatedAt must be an ISO timestamp.");
+    var guided = guideApi.readGuidedNote(raw);
+    guided.errors.forEach(function (error) { errors.push(error); });
     var plan = String(raw.plan || "");
     var review = String(raw.review || "");
+    var generatedPlan = guideApi.guidePlanText(guided.fields);
+    if (!plan.trim() && generatedPlan) plan = generatedPlan;
+    if (!review.trim() && guided.fields.recap.trim()) review = guided.fields.recap;
     if (plan.length > MAX_TEXT || review.length > MAX_TEXT) errors.push("Daily notes must be 8000 characters or fewer.");
     if (!plan.trim() && !review.trim()) errors.push("Write a pre-market plan, a post-session review, or both.");
     if (errors.length) return { ok: false, errors: errors, note: null };
@@ -293,7 +347,17 @@
         date: date,
         plan: plan,
         review: review,
-        sample: raw.sample === true
+        sample: raw.sample === true,
+        planBias: guided.fields.planBias,
+        planLevels: guided.fields.planLevels,
+        planMaxTrades: guided.fields.planMaxTrades,
+        planMaxLoss: guided.fields.planMaxLoss,
+        planFocus: guided.fields.planFocus,
+        checkinFollowed: guided.fields.checkinFollowed,
+        checkinStopped: guided.fields.checkinStopped,
+        checkinLesson: guided.fields.checkinLesson,
+        recap: guided.fields.recap,
+        recapEdited: guided.fields.recapEdited
       }
     };
   }
@@ -648,10 +712,14 @@
       }
       if (query) {
         var hay = [
-          trade.symbol, trade.side, trade.setup, trade.notes,
+          trade.symbol, trade.side, trade.setup, trade.notes, trade.summary,
+          trade.session, trade.grade, trade.backtest, trade.exitReason,
+          trade.emotionBefore, trade.emotionDuring, trade.planAdherence,
           (trade.tags || []).join(" "),
           (trade.emotions || []).join(" "),
-          (trade.mistakes || []).join(" ")
+          (trade.mistakes || []).join(" "),
+          (trade.confluences || []).join(" "),
+          (trade.brokenRules || []).join(" ")
         ].join(" ").toLowerCase();
         if (hay.indexOf(query) === -1) return false;
       }
@@ -685,7 +753,7 @@
   }
 
   function tradesToCsv(trades) {
-    var header = ["id", "tradedAt", "symbol", "side", "size", "entry", "exit", "stop", "target", "pnl", "pnlMode", "pointValue", "setup", "tags", "followedRules", "emotions", "mistakes", "notes", "chartUrl", "createdAt", "updatedAt"];
+    var header = ["id", "tradedAt", "symbol", "side", "size", "entry", "exit", "stop", "target", "pnl", "pnlMode", "pointValue", "setup", "tags", "followedRules", "emotions", "mistakes", "notes", "chartUrl", "createdAt", "updatedAt", "result", "session", "confluences", "planAdherence", "brokenRules", "emotionBefore", "emotionDuring", "exitReason", "grade", "backtest", "summary", "entryVersion", "needsReview", "importHash", "importSource"];
     var lines = [header.join(",")];
     sortTrades(trades || [], "tradedAt", "asc").forEach(function (trade) {
       var rules = trade.followedRules === true ? "yes" : trade.followedRules === false ? "no" : "";
@@ -710,7 +778,22 @@
         csvCell(trade.notes, true),
         csvCell(trade.chartUrl, true),
         csvCell(trade.createdAt, true),
-        csvCell(trade.updatedAt, true)
+        csvCell(trade.updatedAt, true),
+        csvCell(trade.result, true),
+        csvCell(trade.session, true),
+        csvCell(joinTags(trade.confluences), true),
+        csvCell(trade.planAdherence, true),
+        csvCell(joinTags(trade.brokenRules), true),
+        csvCell(trade.emotionBefore, true),
+        csvCell(trade.emotionDuring, true),
+        csvCell(trade.exitReason, true),
+        csvCell(trade.grade, true),
+        csvCell(trade.backtest, true),
+        csvCell(trade.summary, true),
+        csvCell(trade.entryVersion, false),
+        csvCell(trade.needsReview ? "yes" : "", true),
+        csvCell(trade.importHash, true),
+        csvCell(trade.importSource, true)
       ];
       lines.push(cells.join(","));
     });
@@ -856,8 +939,23 @@
       mistakes: fields.mistakes || [],
       notes: fields.notes || "",
       chartUrl: "",
-      sample: true
+      sample: true,
+      session: fields.session || "",
+      confluences: fields.confluences || [],
+      exitReason: fields.exitReason || "",
+      grade: fields.grade || "",
+      backtest: fields.backtest || "",
+      emotionBefore: fields.emotionBefore || "",
+      emotionDuring: fields.emotionDuring || ""
     };
+  }
+
+  function finishSampleTrade(raw) {
+    var norm = normalizeTrade(raw);
+    if (!norm.ok) throw new Error(norm.errors.join("; "));
+    norm.trade.summary = guideApi.writeTradeSummary(norm.trade);
+    norm.trade.summaryEdited = false;
+    return norm.trade;
   }
 
   function sampleJournal(nowIso, createIdFn) {
@@ -866,27 +964,32 @@
     var trades = [
       sampleTrade(newId(), addDays(today, -4), "09:35", {
         symbol: "MNQ", side: "long", size: 2, entry: 21450, exit: 21470, stop: 21440, target: 21480, pointValue: 2,
-        setup: "Opening range", tags: ["trend"], followedRules: true, emotions: ["Calm"], notes: "Sample trade. Waited for the open to break."
+        setup: "Opening range", tags: ["trend"], followedRules: true, emotions: ["Calm"], notes: "Sample trade. Waited for the open to break.",
+        session: "ny-open", grade: "A", backtest: "50-plus", exitReason: "target", confluences: ["Trend aligned", "Key level"], emotionBefore: "Calm"
       }),
       sampleTrade(newId(), addDays(today, -3), "10:15", {
         symbol: "ES", side: "short", size: 1, entry: 5900, exit: 5912, stop: 5910, target: 5880, pointValue: 50,
         setup: "Failed breakout", tags: ["reversal"], followedRules: false, emotions: ["Anxious"], mistakes: ["Chased"],
-        notes: "Sample trade. Entered late and the stop was too close."
+        notes: "Sample trade. Entered late and the stop was too close.",
+        session: "ny-open", grade: "D", backtest: "none", exitReason: "stop", emotionBefore: "Anxious"
       }),
       sampleTrade(newId(), addDays(today, -2), "11:00", {
         symbol: "NQ", side: "long", size: 1, entry: 21000, exit: 21025, stop: 20980, target: 21040, pointValue: 20,
-        setup: "Opening range", tags: ["trend"], followedRules: true, emotions: ["Confident"], notes: "Sample trade. Held to the target."
+        setup: "Opening range", tags: ["trend"], followedRules: true, emotions: ["Confident"], notes: "Sample trade. Held to the target.",
+        session: "mid-morning", grade: "A", backtest: "50-plus", exitReason: "target", emotionBefore: "Confident"
       }),
       sampleTrade(newId(), addDays(today, -1), "13:40", {
         symbol: "MES", side: "short", size: 3, entry: 5905, exit: 5901, stop: 5910, target: 5895, pointValue: 5,
-        setup: "Mean revert", tags: ["range"], followedRules: true, emotions: ["Calm"], notes: "Sample trade. Small fade back to the morning range."
+        setup: "Mean revert", tags: ["range"], followedRules: true, emotions: ["Calm"], notes: "Sample trade. Small fade back to the morning range.",
+        session: "mid-day", grade: "B", backtest: "few", exitReason: "target", emotionBefore: "Calm"
       }),
       sampleTrade(newId(), today, "09:50", {
         symbol: "MNQ", side: "long", size: 1, entry: 21500, exit: 21496, stop: 21488, target: 21520, pointValue: 2,
         setup: "Opening range", tags: ["trend"], followedRules: false, emotions: ["Impatient"], mistakes: ["Early exit"],
-        notes: "Sample trade. Scratched the idea before the stop."
+        notes: "Sample trade. Scratched the idea before the stop.",
+        session: "ny-open", grade: "C", backtest: "none", exitReason: "manual", emotionBefore: "Impatient"
       })
-    ];
+    ].map(finishSampleTrade);
     var notes = [
       {
         id: newId(),
@@ -904,10 +1007,47 @@
         date: today,
         plan: "Sample plan. One MNQ idea at the open. Stop goes in before the entry.",
         review: "",
-        sample: true
+        sample: true,
+        planBias: "long",
+        planLevels: "21500 / 21480",
+        planMaxTrades: 1,
+        planMaxLoss: 100,
+        planFocus: ["A+ setups only", "Stop before entry"]
       }
-    ];
+    ].map(function (note) {
+      var norm = normalizeNote(note);
+      if (!norm.ok) throw new Error(norm.errors.join("; "));
+      return norm.note;
+    });
     return { schemaVersion: SCHEMA_VERSION, trades: trades, notes: notes, tombstones: [], backup: { lastBackupAt: null } };
+  }
+
+  function buildGuideTrade(guideInput, meta) {
+    var source = guideInput || {};
+    var input = {};
+    Object.keys(source).forEach(function (key) { input[key] = source[key]; });
+    if (input.pnlMode === "prices" && (input.computedPnl == null || input.computedPnl === "")) {
+      var symbol = input.symbol === "other" ? input.symbolOther : input.symbol;
+      input.computedPnl = calcPnlFromPrices({
+        side: input.side,
+        entry: input.entry,
+        exit: input.exit,
+        size: input.size || 1,
+        pointValue: input.pointValue != null && input.pointValue !== "" ? input.pointValue : pointValueFor(symbol)
+      });
+    }
+    var raw = guideApi.assembleGuideTrade(input, meta || {});
+    var draft = normalizeTrade(raw);
+    if (!draft.ok) return draft;
+    var generated = guideApi.writeTradeSummary(draft.trade);
+    if (source.summaryTouched && String(source.summary || "").trim()) {
+      draft.trade.summary = String(source.summary);
+      draft.trade.summaryEdited = String(source.summary) !== generated;
+    } else {
+      draft.trade.summary = generated;
+      draft.trade.summaryEdited = false;
+    }
+    return draft;
   }
 
   function serializeJournal(journal, options) {
@@ -947,6 +1087,70 @@
     stripSamples: stripSamples,
     sampleJournal: sampleJournal,
     serializeJournal: serializeJournal,
-    parseTagList: parseTagList
+    parseTagList: parseTagList,
+    ENTRY_VERSION: guideApi.ENTRY_VERSION,
+    WIZARD_STEPS: guideApi.WIZARD_STEPS,
+    PLAN_FIELDS: guideApi.PLAN_FIELDS,
+    sessionClock: guideApi.sessionClock,
+    phraseVariant: guideApi.phraseVariant,
+    summarySeed: guideApi.summarySeed,
+    writeTradeSummary: guideApi.writeTradeSummary,
+    coachingTakeaway: guideApi.coachingTakeaway,
+    dailyRecap: guideApi.dailyRecap,
+    patternInsights: guideApi.patternInsights,
+    weeklyInsights: guideApi.weeklyInsights,
+    guidePlanText: guideApi.guidePlanText,
+    buildGuideTrade: buildGuideTrade,
+    COACH_KEY: "tsc-journal-coach-v1",
+    CSV_MAP_KEY: "tsc-journal-csv-map-v1",
+    parseBrokerCsv: function (text, options) {
+      var opts = {};
+      var source = options || {};
+      Object.keys(source).forEach(function (key) { opts[key] = source[key]; });
+      opts.pointValueFor = pointValueFor;
+      return csvApi.parseBrokerCsv(text, opts);
+    },
+    dedupeBrokerTrades: csvApi.dedupeBrokerTrades,
+    rootSymbol: csvApi.rootSymbol,
+    materializeBrokerTrades: materializeBrokerTrades
   };
+
+  function materializeBrokerTrades(drafts, meta) {
+    var info = meta || {};
+    var now = info.now;
+    var makeId = info.createId || createId;
+    var trades = [];
+    var errors = [];
+    (drafts || []).forEach(function (draft, index) {
+      var norm = normalizeTrade({
+        id: makeId(),
+        createdAt: now,
+        updatedAt: now,
+        tradedAt: draft.tradedAt,
+        symbol: draft.symbol,
+        side: draft.side,
+        size: draft.size,
+        entry: draft.entry,
+        exit: draft.exit,
+        pnl: draft.pnl,
+        pnlMode: "manual",
+        pointValue: draft.pointValue,
+        setup: "",
+        tags: [],
+        followedRules: null,
+        emotions: [],
+        mistakes: [],
+        notes: draft.contract && draft.contract !== draft.symbol ? "Imported contract " + draft.contract + "." : "",
+        chartUrl: "",
+        sample: false,
+        needsReview: true,
+        importHash: draft.importHash,
+        importSource: draft.importSource,
+        entryVersion: guideApi.ENTRY_VERSION
+      });
+      if (!norm.ok) errors.push("Trade " + (index + 1) + ": " + norm.errors[0]);
+      else trades.push(norm.trade);
+    });
+    return { ok: errors.length === 0, trades: trades, errors: errors };
+  }
 });

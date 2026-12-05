@@ -377,5 +377,285 @@ class JournalLogicTests(unittest.TestCase):
         self.assertIn("Unknown import mode", completed.stderr)
 
 
+class GuidedJournalTests(unittest.TestCase):
+    def js(self, body: str):
+        script = "const j = require('./journal/journal.js');\n" + FIXTURE + body
+        completed = subprocess.run(
+            ["node", "-e", script],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if completed.returncode != 0:
+            self.fail(completed.stderr or completed.stdout)
+        return json.loads(completed.stdout)
+
+    def test_page_has_the_guided_flow_and_csv_import(self) -> None:
+        html = (JOURNAL / "index.html").read_text(encoding="utf-8")
+        for element_id in (
+            "how-to-journal",
+            "guide-dialog",
+            "guide-progress",
+            "guide-skip",
+            "daily-recap",
+            "insights",
+            "latest-summary",
+            "add-trade-manual",
+            "import-csv",
+            "csv-dialog",
+            "csv-preview",
+            "csv-map",
+            "review-next",
+            "plan-guide",
+        ):
+            self.assertIn(f'id="{element_id}"', html)
+        self.assertIn("How to journal", html)
+        self.assertIn("Advanced / manual entry", html)
+        self.assertIn("Why we track this", (JOURNAL / "journal-ui.js").read_text(encoding="utf-8") + (JOURNAL / "guide.js").read_text(encoding="utf-8"))
+        self.assertEqual(html.count('type="file"'), 1)
+        versions = [
+            re.search(r"journal\.css\?v=(\d+)", html).group(1),
+            re.search(r"guide\.js\?v=(\d+)", html).group(1),
+            re.search(r"csv-import\.js\?v=(\d+)", html).group(1),
+            re.search(r"journal\.js\?v=(\d+)", html).group(1),
+            re.search(r"journal-ui\.js\?v=(\d+)", html).group(1),
+        ]
+        self.assertEqual(set(versions), {versions[0]})
+        for name in ("guide.js", "csv-import.js", "journal.js", "journal-ui.js", "journal.css", "index.html"):
+            blob = (JOURNAL / name).read_text(encoding="utf-8")
+            self.assertEqual(REMOTE_URL.findall(blob), [], name)
+
+    def test_summary_coaching_recap_and_migration(self) -> None:
+        data = self.js(
+            r"""
+            const steps = j.WIZARD_STEPS.map(s => s.id);
+            const backtest = j.WIZARD_STEPS.find(s => s.id === "backtest");
+            const base = {
+              symbol: "MNQ", side: "long", session: "ny-open", setup: "Pullback in trend",
+              confluences: ["Trend aligned", "Key level", "VWAP"], planAdherence: "all",
+              followedRules: true, exitReason: "target", pnl: 75, grade: "A", backtest: "50-plus",
+              emotionBefore: "Calm", emotionDuring: "Confident", result: "win"
+            };
+            let variantId = "demo";
+            for (let i = 0; i < 80; i++) {
+              const candidate = i ? "demo-" + i : "demo";
+              const seed = [candidate, "MNQ", "long", "ny-open", "Pullback in trend", 75, "A", "50-plus"].join("|");
+              if (j.phraseVariant(seed, 3) === 0) { variantId = candidate; break; }
+            }
+            const summary = j.writeTradeSummary(Object.assign({ id: variantId }, base));
+            let otherId = "";
+            for (let i = 0; i < 80; i++) {
+              const candidate = "alt-" + i;
+              if (j.phraseVariant([candidate, "MNQ", "long", "ny-open", "Pullback in trend", 75, "A", "50-plus"].join("|"), 3) !== 0) {
+                otherId = candidate; break;
+              }
+            }
+            const other = j.writeTradeSummary(Object.assign({ id: otherId }, base));
+            const day = [
+              { id:"1", tradedAt:"2026-12-05T09:35", pnl:75, planAdherence:"all", followedRules:true, emotionBefore:"Calm", setup:"Pullback in trend" },
+              { id:"2", tradedAt:"2026-12-05T10:00", pnl:-25, planAdherence:"none", followedRules:false, emotionBefore:"Anxious", setup:"Breakout", brokenRules:["Moved stop"], mistakes:["Moved stop"] },
+              { id:"3", tradedAt:"2026-12-05T11:00", pnl:10, planAdherence:"all", followedRules:true, emotionBefore:"Calm", setup:"Pullback in trend" },
+              { id:"4", tradedAt:"2026-12-05T12:00", pnl:0, planAdherence:"all", followedRules:true, emotionBefore:"Calm", setup:"Pullback in trend" }
+            ];
+            const recap = j.dailyRecap(day, "2026-12-05");
+            const anxious = [];
+            for (let i = 0; i < 2; i++) anxious.push({ id:"a"+i, tradedAt:"2026-12-01T09:0"+i, pnl:-10, emotionBefore:"Anxious", setup:"Breakout", backtest:"none", planAdherence:"none", followedRules:false });
+            for (let i = 0; i < 2; i++) anxious.push({ id:"b"+i, tradedAt:"2026-12-02T09:0"+i, pnl:10, emotionBefore:"Anxious", setup:"Breakout", backtest:"none", planAdherence:"all", followedRules:true });
+            for (let i = 0; i < 3; i++) anxious.push({ id:"c"+i, tradedAt:"2026-12-03T09:0"+i, pnl:20, emotionBefore:"Calm", setup:"Pullback in trend", backtest:"50-plus", planAdherence:"all", followedRules:true });
+            anxious.push({ id:"d", tradedAt:"2026-12-03T10:00", pnl:-10, emotionBefore:"Calm", setup:"Pullback in trend", backtest:"50-plus", planAdherence:"all", followedRules:true });
+            const patterns = j.patternInsights(anxious);
+            const old = j.validateImport({
+              app: "tsc-journal", schemaVersion: 1,
+              trades: [trade({ id: "old", tradedAt: "2026-12-01T09:30", createdAt: stamp("2026-12-01"), pnl: 12, followedRules: true, emotions: ["Calm", "Confident"], mistakes: ["Chased"], setup: "Opening range" })],
+              notes: [{ id: "n-old", createdAt: stamp("2026-12-01"), updatedAt: stamp("2026-12-01"), date: "2026-12-01", plan: "Wait.", review: "" }],
+              tombstones: [], backup: { lastBackupAt: null }
+            });
+            const rich = trade({ id: "rich", tradedAt: "2026-12-02T09:30", createdAt: stamp("2026-12-02"), pnl: 5, followedRules: true });
+            Object.assign(rich, { session: "ny-open", backtest: "none", grade: "A", summary: "Custom summary.", summaryEdited: true, confluences: ["VWAP"], entryVersion: 2, needsReview: true, importHash: "v1|2026-12-02T09:30|MNQ|long|1|1|2", importSource: "topstep-trades" });
+            const round = j.validateImport({ app: "tsc-journal", schemaVersion: 1, trades: [rich], notes: [], tombstones: [], backup: { lastBackupAt: null } });
+            process.stdout.write(JSON.stringify({
+              steps,
+              backtestOptions: backtest.options.map(o => o.id),
+              tips: j.WIZARD_STEPS.every(s => s.tip && s.title && s.kind),
+              summary,
+              otherDifferent: other !== summary,
+              otherHasFacts: other.indexOf("+$75") !== -1 && other.indexOf("Grade A") !== -1,
+              discipline: j.coachingTakeaway(Object.assign({ id: "d1" }, base)).id,
+              processLoss: j.coachingTakeaway(Object.assign({ id: "d2" }, base, { pnl: -40, backtest: "50-plus" })).id,
+              lucky: j.coachingTakeaway(Object.assign({ id: "d3" }, base, { planAdherence: "none", followedRules: false, brokenRules: ["Moved stop"] })).id,
+              fomo: j.coachingTakeaway(Object.assign({ id: "d4" }, base, { planAdherence: "none", mistakes: ["FOMO chase"], brokenRules: ["FOMO chase"] })).id,
+              untestedWin: j.coachingTakeaway(Object.assign({ id: "d5" }, base, { backtest: "none" })).id,
+              untestedLoss: j.coachingTakeaway(Object.assign({ id: "d6" }, base, { backtest: "none", pnl: -10 })).id,
+              recapCount: recap.count, recapNet: recap.netPnl, recapWins: recap.wins, recapLosses: recap.losses,
+              recapRules: recap.rulesFollowedPct, recapEmotion: recap.topEmotion, recapMistake: recap.topMistake,
+              recapBest: recap.bestSetup.label, recapWorst: recap.worstSetup.label, recapText: recap.paragraph,
+              headlines: patterns.headlines,
+              testedNet: patterns.backtest.tested.netPnl, untestedNet: patterns.backtest.untested.netPnl,
+              testedTrades: patterns.backtest.tested.count, untestedTrades: patterns.backtest.untested.count,
+              oldOk: old.ok, entryVersion: old.journal.trades[0].entryVersion, adherence: old.journal.trades[0].planAdherence,
+              before: old.journal.trades[0].emotionBefore, during: old.journal.trades[0].emotionDuring,
+              oldBacktest: old.journal.trades[0].backtest, oldResult: old.journal.trades[0].result,
+              oldSummary: old.journal.trades[0].summary, oldSchema: old.journal.schemaVersion,
+              noteBias: old.journal.notes[0].planBias,
+              richSummary: round.journal.trades[0].summary, richReview: round.journal.trades[0].needsReview,
+              richHash: round.journal.trades[0].importHash, richBacktest: round.journal.trades[0].backtest
+            }));
+            """
+        )
+        self.assertLess(data["steps"].index("setup"), data["steps"].index("backtest"))
+        self.assertLess(data["steps"].index("backtest"), data["steps"].index("confluences"))
+        self.assertEqual(data["backtestOptions"], ["50-plus", "few", "forward", "none"])
+        self.assertTrue(data["tips"])
+        self.assertIn("backtest", data["summary"].lower())
+        self.assertIn("untested", (JOURNAL / "guide.js").read_text(encoding="utf-8").lower())
+        self.assertEqual(
+            data["summary"],
+            "You went long MNQ during the NY open on a pullback in trend with 3 confluences. You followed your plan and exited at target for +$75. The setup is backtested (50+ trades). Grade A. That is the kind of rep worth repeating.",
+        )
+        self.assertTrue(data["otherDifferent"])
+        self.assertTrue(data["otherHasFacts"])
+        self.assertEqual(data["discipline"], "discipline")
+        self.assertEqual(data["processLoss"], "process-loss")
+        self.assertEqual(data["lucky"], "lucky-win")
+        self.assertEqual(data["fomo"], "revenge-fomo")
+        self.assertEqual(data["untestedWin"], "untested-win")
+        self.assertEqual(data["untestedLoss"], "untested-loss")
+        self.assertEqual(data["recapCount"], 4)
+        self.assertEqual(data["recapNet"], 60)
+        self.assertEqual([data["recapWins"], data["recapLosses"]], [2, 1])
+        self.assertEqual(data["recapRules"], 0.75)
+        self.assertEqual(data["recapEmotion"], "Calm")
+        self.assertEqual(data["recapMistake"], "Moved stop")
+        self.assertEqual(data["recapBest"], "Pullback in trend")
+        self.assertEqual(data["recapWorst"], "Breakout")
+        self.assertIn("75%", data["recapText"])
+        self.assertIn("+$60", data["recapText"])
+        self.assertTrue(any(line.startswith("Your best setup is") for line in data["headlines"]))
+        self.assertTrue(any("anxious" in line.lower() and "lose" in line.lower() for line in data["headlines"]))
+        self.assertTrue(any("Backtested" in line and "Untested" in line for line in data["headlines"]))
+        self.assertEqual(data["testedTrades"], 4)
+        self.assertEqual(data["untestedTrades"], 4)
+        self.assertEqual(data["testedNet"], 50)
+        self.assertEqual(data["untestedNet"], 0)
+        self.assertTrue(data["oldOk"])
+        self.assertEqual(data["entryVersion"], 2)
+        self.assertEqual(data["adherence"], "all")
+        self.assertEqual(data["before"], "Calm")
+        self.assertEqual(data["during"], "Confident")
+        self.assertEqual(data["oldBacktest"], "")
+        self.assertEqual(data["oldResult"], "win")
+        self.assertEqual(data["oldSummary"], "")
+        self.assertEqual(data["oldSchema"], 1)
+        self.assertEqual(data["noteBias"], "")
+        self.assertEqual(data["richSummary"], "Custom summary.")
+        self.assertTrue(data["richReview"])
+        self.assertEqual(data["richHash"], "v1|2026-12-02T09:30|MNQ|long|1|1|2")
+        self.assertEqual(data["richBacktest"], "none")
+
+    def test_broker_csv_presets_pairing_and_dedupe(self) -> None:
+        data = self.js(
+            r"""
+            const topstep = `Id,ContractName,EnteredAt,ExitedAt,EntryPrice,ExitPrice,Fees,PnL,Size,Type,TradeDay,Commissions
+t1,MNQZ6,12/01/2026 09:35:00 -05:00,12/01/2026 09:50:00 -05:00,21000,21010,2.50,20,1,Long,12/01/2026,0
+t2,MNQ DEC26,12/01/2026 10:15:00 -05:00,12/01/2026 10:20:00 -05:00,21020,21005,2.50,30,1,Short,12/01/2026,0
+`;
+            const orders = `Id,AccountName,ContractName,Status,Size,Side,FilledAt,ExecutePrice,PositionDisposition
+1,EXPRESS,MNQH6,Filled,1,Bid,12/01/2026 09:32:00 -05:00,21449,Open
+2,EXPRESS,MNQH6,Cancelled,1,Ask,,
+3,EXPRESS,MNQH6,Filled,1,Ask,12/01/2026 09:40:00 -05:00,21459,Close
+`;
+            const tradovate = `symbol,_priceFormat,_priceFormatType,_tickSize,buyFillId,sellFillId,qty,buyPrice,sellPrice,pnl,boughtTimestamp,soldTimestamp,duration
+MNQZ6,0,0,0.25,1,2,1,21000,21010,"$1,234.50",03/10/2026 09:35:00,03/10/2026 09:40:00,00:05:00
+ESH6,0,0,0.25,3,4,1,5900,5912,$(36.00),03/10/2026 11:00:00,03/10/2026 10:00:00,01:00:00
+`;
+            const ninjaEx = `Instrument,Action,Quantity,Price,Time,ID,E/X,Position,Order ID,Name,Commission,Rate,Account,Connection
+MNQ 12-26,Buy,2,21000,2026-12-01 09:35:00 AM,1,Entry,2,10,,1.00,1,Sim,Playback
+MNQ 12-26,Sell,1,21010,2026-12-01 09:40:00 AM,2,Exit,1,11,,0.50,1,Sim,Playback
+MNQ 12-26,Sell,1,21020,2026-12-01 09:45:00 AM,3,Exit,0,12,,0.50,1,Sim,Playback
+`;
+            const ninjaTr = `Trade number,Instrument,Account,Strategy,Market pos.,Qty,Entry price,Exit price,Entry time,Exit time,Entry name,Exit name,Profit,Cum. net profit,Commission,Clearing Fee,Exchange Fee,IP Fee,NFA Fee,MAE,MFE,ETD,Bars
+1,MESZ6,Sim,,Long,1,5900,5902,2026-12-01 09:35:00 AM,2026-12-01 09:40:00 AM,,,10,8,1.20,0.20,0.40,0.10,0.10,0,0,0,1
+`;
+            const rithmic = `Working Orders
+Account,Status,Buy/Sell,Symbol
+A,Working,B,MNQZ6
+Completed Orders
+Account,Status,Buy/Sell,Qty To Fill,Symbol,Avg Fill Price,Order Number,Update Time (EDT),Qty Filled,Commission
+APEX,Filled,B,1,MNQZ6,21000,1001,2026-12-01 09:35:00,1,1.20
+APEX,Filled,S,1,MNQZ6,21010,1002,2026-12-01 09:40:00,1,1.20
+APEX,Cancelled,S,1,MNQZ6,,1003,2026-12-01 09:41:00,0,
+`;
+            const rperf = `Symbol,Entry Buy/Sell,Exit Buy/Sell,Entry Price,Exit Price,Fill Size,Entry Time,Exit Time,Entry Order Number,Exit Order Number,Commission & Fees
+MESH5,Buy,Sell,5900,5902,2,2026-12-01 12:30:00,2026-12-01 12:40:00,1,2,4.00
+`;
+            function brief(text) {
+              const parsed = j.parseBrokerCsv(text);
+              return { preset: parsed.preset, n: parsed.trades.length, rows: parsed.trades.map(t => ({ s: t.symbol, side: t.side, qty: t.size, pnl: t.pnl, at: t.tradedAt })) };
+            }
+            const first = j.parseBrokerCsv(topstep);
+            const made = j.materializeBrokerTrades(first.trades, { now: stamp("2026-12-05"), createId: (() => { let n = 0; return () => "imp-" + (++n); })() });
+            const again = j.dedupeBrokerTrades(made.trades, first.trades);
+            const generic = "When,Market,B/S,Contracts,Open,Close,Net,Fee\n2026-12-01 09:35,MNQZ6,Buy,1,100,110,20,1\n";
+            const unknown = j.parseBrokerCsv(generic);
+            const mapped = j.parseBrokerCsv(generic, { mapping: { tradedAt: "When", symbol: "Market", side: "B/S", size: "Contracts", entry: "Open", exit: "Close", pnl: "Net", fees: "Fee" } });
+            process.stdout.write(JSON.stringify({
+              roots: ["MNQZ6", "MNQ DEC26", "MESH5", "NQH26", "ES"].map(s => j.rootSymbol(s)),
+              money: [j.parseBrokerCsv(topstep).trades[0].pnl],
+              paren: require("./journal/csv-import.js").parseMoney("(75.00)"),
+              accounting: require("./journal/csv-import.js").parseMoney("$(36.00)"),
+              dollars: require("./journal/csv-import.js").parseMoney("$1,234.50"),
+              topstep: brief(topstep),
+              orders: brief(orders),
+              tradovate: brief(tradovate),
+              ninjaEx: brief(ninjaEx),
+              ninjaTr: brief(ninjaTr),
+              rithmic: brief(rithmic),
+              rperf: brief(rperf),
+              review: made.trades.every(t => t.needsReview),
+              hash: made.trades[0].importHash,
+              dedupeAdd: again.add.length,
+              dedupeSkip: again.skip.length,
+              needsMap: unknown.needsMapping,
+              mappedSymbol: mapped.trades[0] && mapped.trades[0].symbol,
+              mappedPnl: mapped.trades[0] && mapped.trades[0].pnl
+            }));
+            """
+        )
+        self.assertEqual(data["roots"], ["MNQ", "MNQ", "MES", "NQ", "ES"])
+        self.assertEqual(data["paren"], -75)
+        self.assertEqual(data["accounting"], -36)
+        self.assertEqual(data["dollars"], 1234.5)
+        self.assertEqual(data["topstep"]["preset"], "topstep-trades")
+        self.assertEqual(data["topstep"]["rows"][0]["pnl"], 17.5)
+        self.assertEqual(data["topstep"]["rows"][1]["side"], "short")
+        self.assertEqual(data["topstep"]["rows"][1]["pnl"], 27.5)
+        self.assertEqual(data["orders"]["preset"], "topstep-orders")
+        self.assertEqual(data["orders"]["n"], 1)
+        self.assertEqual(data["orders"]["rows"][0]["pnl"], 20)
+        self.assertEqual(data["tradovate"]["preset"], "tradovate-performance")
+        self.assertEqual(data["tradovate"]["rows"][0]["pnl"], 1234.5)
+        self.assertEqual(data["tradovate"]["rows"][1]["side"], "short")
+        self.assertEqual(data["tradovate"]["rows"][1]["pnl"], -36)
+        self.assertEqual(data["ninjaEx"]["preset"], "ninjatrader-executions")
+        self.assertEqual(data["ninjaEx"]["n"], 2)
+        self.assertEqual(data["ninjaEx"]["rows"][0]["s"], "MNQ")
+        self.assertEqual(data["ninjaTr"]["preset"], "ninjatrader-trades")
+        self.assertEqual(data["ninjaTr"]["rows"][0]["pnl"], 8)
+        self.assertEqual(data["rithmic"]["preset"], "rithmic-orders")
+        self.assertEqual(data["rithmic"]["n"], 1)
+        self.assertEqual(data["rithmic"]["rows"][0]["pnl"], 17.6)
+        self.assertEqual(data["rperf"]["preset"], "rithmic-performance")
+        self.assertEqual(data["rperf"]["rows"][0]["s"], "MES")
+        self.assertEqual(data["rperf"]["rows"][0]["pnl"], 16)
+        self.assertTrue(data["review"])
+        self.assertTrue(data["hash"].startswith("v1|"))
+        self.assertEqual(data["dedupeAdd"], 0)
+        self.assertEqual(data["dedupeSkip"], 2)
+        self.assertTrue(data["needsMap"])
+        self.assertEqual(data["mappedSymbol"], "MNQ")
+        self.assertEqual(data["mappedPnl"], 19)
+
+
 if __name__ == "__main__":
     unittest.main()

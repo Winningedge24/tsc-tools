@@ -7,8 +7,8 @@
   <meta name="description" content="Free trading journal for Traders Support Collective. Log trades, see win rate and an equity curve, and keep daily notes. Saved in this browser only. Educational, not financial advice.">
   <title>Trading journal · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
-  <link rel="stylesheet" href="../assets/site.css?v=2">
-  <link rel="stylesheet" href="journal.css?v=1">
+  <link rel="stylesheet" href="../assets/site.css?v=3">
+  <link rel="stylesheet" href="journal.css?v=2">
 </head>
 <body data-page="journal">
   <a class="skip" href="#content">Skip to content</a>
@@ -61,8 +61,22 @@
     <div class="page-intro">
       <p class="level">Journal</p>
       <h1>Trading journal</h1>
-      <p class="lede">Log a trade after you close it, then read the stats and the day's notes. Built for Traders Support Collective. Educational only, not financial advice.</p>
+      <p class="lede">Tap through a trade instead of writing an essay. The journal fills in the entry, the coaching line, and the day's recap. Educational only, not financial advice.</p>
     </div>
+
+    <section class="how-card" id="how-to-journal" aria-labelledby="how-heading">
+      <div class="section-head">
+        <h2 id="how-heading">How to journal</h2>
+        <button type="button" class="btn" id="how-dismiss">Hide</button>
+      </div>
+      <ol class="how-list">
+        <li>Log the trade right after you flatten, while the feeling is still clear.</li>
+        <li>Tap the chips. The journal writes the paragraph. You do not start from a blank page.</li>
+        <li>Grade the execution, separate from the money. A loss can be an A.</li>
+        <li>Read the coaching line before the next trade. A green trade that broke a rule is still a bad rep.</li>
+      </ol>
+      <button type="button" class="btn" id="how-replay">Show the short tour</button>
+    </section>
 
     <p class="local-notice" id="local-notice">Your journal is saved only in this browser on this device. It is not on a TSC server. Clearing site data, or opening this page in another browser, starts empty. Export a JSON backup to keep a copy.</p>
     <p class="backup-banner" id="backup-banner" role="status">Last backup: never</p>
@@ -112,11 +126,20 @@
       <div id="equity"></div>
     </section>
 
+    <section aria-labelledby="insights-heading" id="insights">
+      <h2 id="insights-heading">Patterns</h2>
+      <div id="insights-weekly"></div>
+      <div id="insights-body"></div>
+    </section>
+
     <section aria-labelledby="trades-heading">
       <div class="section-head">
         <h2 id="trades-heading">Trades</h2>
         <div class="journal-actions">
-          <button type="button" class="btn primary" id="add-trade">Add trade</button>
+          <button type="button" class="btn primary" id="add-trade">Log a trade</button>
+          <button type="button" class="btn" id="add-trade-manual">Advanced / manual entry</button>
+          <button type="button" class="btn" id="import-csv">Import broker CSV</button>
+          <button type="button" class="btn" id="review-next" hidden>Review next trade</button>
           <button type="button" class="btn" id="load-sample">Load sample trades</button>
           <button type="button" class="btn" id="remove-sample" hidden>Remove sample trades</button>
         </div>
@@ -138,6 +161,8 @@
           </select>
         </div>
       </div>
+      <p id="review-banner" class="review-banner" hidden></p>
+      <article id="latest-summary" class="summary-card" hidden></article>
       <p class="note" id="list-count"></p>
       <div id="empty-state" class="empty-state">
         <p>No trades yet. Add the first one when you close a position, or load sample trades to see how the dashboard fills in. Sample trades are marked and can be removed without deleting your own.</p>
@@ -169,7 +194,9 @@
     <section aria-labelledby="notes-heading">
       <h2 id="notes-heading">Daily notes</h2>
       <p class="note">A pre-market plan and a post-session review for one date. One note per day, saved with the trades.</p>
+      <article id="daily-recap" class="recap-card" aria-live="polite"></article>
       <form id="note-form">
+        <div id="plan-guide"></div>
         <div class="field">
           <label for="note-date">Date</label>
           <input id="note-date" type="date" required>
@@ -297,6 +324,7 @@
       <p class="field-label" id="rules-label">Followed my rules</p>
       <div class="segmented rules" role="group" aria-labelledby="rules-label">
         <button type="button" id="rules-yes" data-rules="yes" aria-pressed="false">Yes</button>
+        <button type="button" id="rules-partly" data-rules="partly" aria-pressed="false">Partly</button>
         <button type="button" id="rules-no" data-rules="no" aria-pressed="false">No</button>
         <button type="button" id="rules-unset" data-rules="" aria-pressed="true">Not set</button>
       </div>
@@ -328,6 +356,10 @@
       <div class="field">
         <label for="trade-mistakes">Other mistakes</label>
         <input id="trade-mistakes" type="text" placeholder="Separate with commas" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="trade-summary">Journal summary</label>
+        <textarea id="trade-summary" rows="4" maxlength="8000"></textarea>
       </div>
       <div class="field">
         <label for="trade-notes">Notes</label>
@@ -380,9 +412,66 @@
     </div>
   </dialog>
 
+  <dialog id="guide-dialog" class="journal-dialog guide-dialog tool" aria-labelledby="guide-title">
+    <form id="guide-form" class="dialog-body" autocomplete="off">
+      <div class="section-head">
+        <h2 id="guide-title">Log a trade</h2>
+        <button type="button" class="btn" id="guide-close">Close</button>
+      </div>
+      <div class="progress" id="guide-progress" role="progressbar" aria-valuemin="1" aria-valuemax="12" aria-valuenow="1"></div>
+      <p class="step-kicker" id="guide-step-label"></p>
+      <div id="guide-step"></div>
+      <p class="why-tip" id="guide-tip"></p>
+      <p id="guide-errors" class="callout danger" role="alert" hidden></p>
+      <div class="journal-actions guide-nav">
+        <button type="button" class="btn" id="guide-back">Back</button>
+        <button type="button" class="btn" id="guide-skip" hidden>Skip</button>
+        <button type="button" class="btn" id="guide-manual">Manual form</button>
+        <button type="button" class="btn primary" id="guide-next">Next</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="coach-dialog" class="journal-dialog tool" aria-labelledby="coach-title">
+    <div class="dialog-body">
+      <h2 id="coach-title">How a journal helps</h2>
+      <p id="coach-body"></p>
+      <div class="journal-actions">
+        <button type="button" class="btn" id="coach-skip">Skip</button>
+        <button type="button" class="btn primary" id="coach-next">Next</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="csv-dialog" class="journal-dialog tool" aria-labelledby="csv-title">
+    <div class="dialog-body">
+      <div class="section-head">
+        <h2 id="csv-title">Import broker CSV</h2>
+        <button type="button" class="btn" id="csv-close">Close</button>
+      </div>
+      <p class="note">The file stays in this browser. Nothing is uploaded. TopstepX trades or orders, Tradovate performance, NinjaTrader executions or trades, and Rithmic order history or performance are recognized from the headers. Anything else gets a column match.</p>
+      <div id="csv-errors" class="callout danger" role="alert" hidden></div>
+      <div id="csv-map" hidden>
+        <p id="csv-map-note"></p>
+        <div id="csv-map-fields" class="map-grid"></div>
+        <button type="button" class="btn primary" id="csv-map-apply">Preview trades</button>
+      </div>
+      <div id="csv-preview" hidden>
+        <p id="csv-preview-summary"></p>
+        <div class="table-wrap"><table class="trade-table" id="csv-preview-table"></table></div>
+        <div class="journal-actions">
+          <button type="button" class="btn primary" id="csv-save">Save these trades</button>
+          <button type="button" class="btn" id="csv-map-back" hidden>Change columns</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <p id="live" class="sr-only" role="status" aria-live="polite"></p>
   <script src="../assets/site-nav.js?v=2"></script>
-  <script src="journal.js?v=1"></script>
-  <script src="journal-ui.js?v=1"></script>
+  <script src="guide.js?v=2"></script>
+  <script src="csv-import.js?v=2"></script>
+  <script src="journal.js?v=2"></script>
+  <script src="journal-ui.js?v=2"></script>
 </body>
 </html>
