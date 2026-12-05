@@ -91,7 +91,7 @@ h1 {
 
 .course-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
 }
 .course-card {
@@ -109,7 +109,7 @@ h1 {
 .course-card:hover { border-color: var(--gold); }
 .course-card strong {
   font-family: "Iowan Old Style", Palatino, Georgia, serif;
-  font-size: 1.55rem;
+  font-size: 1.4rem;
   line-height: 1.15;
   letter-spacing: -0.02em;
 }
@@ -364,8 +364,10 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .chapter-grid { grid-template-columns: 1fr 1fr; }
   .course-grid { grid-template-columns: 1fr; }
   h1 { font-size: 1.7rem; }
+  .term-title { font-size: 1.9rem; }
   .page-line { font-size: 1.12rem; }
   .course-card strong { font-size: 1.35rem; }
+  .nav-links { font-size: 0.8rem; }
   .slider-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 460px) {
