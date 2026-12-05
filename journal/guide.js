@@ -25,13 +25,20 @@
     { id: "other", label: "Other" }
   ];
 
+  /* Minutes from midnight, New York time. End is exclusive.
+     Asia wraps past midnight: 18:00 through 2:59. */
   var SESSIONS = [
-    { id: "pre-market", label: "Pre-market", time: "08:00" },
-    { id: "ny-open", label: "NY open", time: "09:35" },
-    { id: "mid-morning", label: "Mid-morning", time: "10:30" },
-    { id: "mid-day", label: "Mid-day", time: "12:30" },
-    { id: "power-hour", label: "Power hour", time: "15:15" },
-    { id: "after-hours", label: "After hours", time: "16:30" }
+    { id: "asia", label: "Asia / overnight", start: 18 * 60, end: 3 * 60 },
+    { id: "london", label: "London", start: 3 * 60, end: 8 * 60 },
+    { id: "pre-market", label: "Pre-market", start: 8 * 60, end: 9 * 60 + 30 },
+    { id: "ny-open", label: "NY open", start: 9 * 60 + 30, end: 11 * 60 },
+    { id: "mid-day", label: "Mid-day", start: 11 * 60, end: 14 * 60 },
+    { id: "afternoon", label: "Afternoon", start: 14 * 60, end: 15 * 60 },
+    { id: "power-hour", label: "Power hour", start: 15 * 60, end: 16 * 60 },
+    { id: "after-hours", label: "After hours", start: 16 * 60, end: 18 * 60 }
+  ];
+  var LEGACY_SESSIONS = [
+    { id: "mid-morning", label: "Mid-morning" }
   ];
 
   var SETUPS = [
@@ -105,109 +112,53 @@
 
   var WIZARD_STEPS = [
     {
-      id: "instrument",
-      title: "What did you trade?",
+      id: "details",
+      title: "Trade details",
       optional: false,
-      kind: "instrument",
+      kind: "details",
+      question: 0,
       options: INSTRUMENTS,
-      tip: "The symbol and the side are the spine of the entry. Later you can see whether longs and shorts, or MNQ and ES, actually behave differently for you."
-    },
-    {
-      id: "result",
-      title: "How did it end?",
-      optional: false,
-      kind: "result",
-      options: RESULTS,
-      tip: "Write the result down before the story. A number keeps the memory honest, and the prices are there when you want the journal to do the math."
-    },
-    {
-      id: "session",
-      title: "When in the session?",
-      optional: true,
-      kind: "choice",
-      field: "session",
-      options: SESSIONS,
-      tip: "The open and the power hour do not trade like lunch. Tagging the window shows which hours pay you and which ones you should sit out."
+      tip: "This is the trade itself, not a journal question. Your clock is converted to New York time so the session is named for you."
     },
     {
       id: "setup",
-      title: "What was the setup?",
+      title: "What setup did you take?",
       optional: false,
       kind: "setup",
-      field: "setup",
+      question: 1,
       options: SETUPS,
-      tip: "Name the setup the same way every time. That is how a week of trades turns into a win rate you can trust, instead of a pile of one-off stories."
-    },
-    {
-      id: "backtest",
-      title: "Did you backtest this setup?",
-      optional: true,
-      kind: "choice",
-      field: "backtest",
-      options: BACKTESTS,
-      tip: "Trading an untested setup is guessing. Backtesting tells you if there is an edge before you risk real money."
-    },
-    {
-      id: "confluences",
-      title: "What else lined up?",
-      optional: true,
-      kind: "multi",
-      field: "confluences",
-      options: CONFLUENCES,
-      tip: "Confluences are the reasons the setup was allowed. Counting them shows whether you wait for a real case or take the first thing that moves."
+      tip: "Name the setup the same way every time, and note whether you have actually tested it."
     },
     {
       id: "plan",
-      title: "Did you follow your plan?",
+      title: "Did you stick to your plan?",
       optional: false,
       kind: "plan",
+      question: 2,
       options: [
         { id: "all", label: "All rules" },
         { id: "partly", label: "Partly" },
         { id: "none", label: "No" }
       ],
       brokenOptions: BROKEN_RULES,
-      tip: "A green trade that broke a rule is still a bad rep. Tracking this separates skill from luck, which is the whole point of a journal."
+      tip: "A green trade that broke a rule is still a bad rep. This is how you separate skill from luck."
     },
     {
       id: "emotion",
-      title: "How did you feel?",
-      optional: true,
-      kind: "emotions",
-      options: EMOTIONS,
-      tip: "The feeling before the click is data. Anxious and tilted trades often look fine in the moment and expensive at the end of the month."
-    },
-    {
-      id: "exit",
-      title: "Why did you exit?",
-      optional: true,
-      kind: "choice",
-      field: "exitReason",
-      options: EXITS,
-      tip: "Target, stop, manual, or time. If most winners are manual, you may be cutting them. If losers are manual, the stop is not doing its job."
-    },
-    {
-      id: "grade",
-      title: "Grade the execution",
+      title: "How were you feeling?",
       optional: false,
-      kind: "choice",
-      field: "grade",
-      options: GRADES,
-      tip: "Grade how you followed the plan, not whether the trade made money. A loss can be an A. A lucky win can be a D."
-    },
-    {
-      id: "note",
-      title: "Anything else?",
-      optional: true,
-      kind: "note",
-      tip: "One line is enough: what you want to remember tomorrow. A chart link is optional. The journal stores the link, not the image file."
+      kind: "emotion",
+      question: 3,
+      options: EMOTIONS,
+      tip: "One feeling is enough. Anxious and tilted trades often look fine in the moment and expensive later."
     },
     {
       id: "summary",
       title: "Your journal entry",
       optional: false,
       kind: "summary",
-      tip: "Read this out loud. If the coaching line stings, that is the lesson. You can edit the words before you save."
+      question: 0,
+      tip: "Read this out loud. The grade is filled in from the plan and the backtest. You can change it."
     }
   ];
 
@@ -238,7 +189,7 @@
     ]
   };
 
-  var SESSION_IDS = SESSIONS.map(function (item) { return item.id; });
+  var SESSION_IDS = SESSIONS.map(function (item) { return item.id; }).concat(LEGACY_SESSIONS.map(function (item) { return item.id; }));
   var BACKTEST_IDS = BACKTESTS.map(function (item) { return item.id; });
   var EXIT_IDS = EXITS.map(function (item) { return item.id; });
 
@@ -259,28 +210,207 @@
   }
 
   function sessionClock(id) {
-    for (var i = 0; i < SESSIONS.length; i++) {
-      if (SESSIONS[i].id === id) return SESSIONS[i].time;
-    }
-    return "";
+    var clocks = {
+      asia: "20:00",
+      london: "04:00",
+      "pre-market": "08:30",
+      "ny-open": "09:47",
+      "mid-morning": "10:30",
+      "mid-day": "12:00",
+      afternoon: "14:30",
+      "power-hour": "15:15",
+      "after-hours": "16:30"
+    };
+    return clocks[id] || "";
   }
 
   function sessionPhrase(id) {
     var phrases = {
+      asia: "during the Asia overnight",
+      london: "during the London session",
       "pre-market": "during pre-market",
       "ny-open": "during the NY open",
       "mid-morning": "during the mid-morning",
       "mid-day": "during the mid-day",
+      afternoon: "during the afternoon",
       "power-hour": "during the power hour",
       "after-hours": "during after hours"
     };
     if (phrases[id]) return phrases[id];
-    var label = optionLabel(SESSIONS, id);
+    var label = sessionName(id);
     return label ? "during " + label.toLowerCase() : "";
   }
 
   function sessionName(id) {
-    return optionLabel(SESSIONS, id) || String(id || "");
+    return optionLabel(SESSIONS, id) || optionLabel(LEGACY_SESSIONS, id) || String(id || "");
+  }
+
+  function sessionForMinute(minute) {
+    var m = ((Number(minute) % 1440) + 1440) % 1440;
+    for (var i = 0; i < SESSIONS.length; i++) {
+      var item = SESSIONS[i];
+      if (item.start < item.end) {
+        if (m >= item.start && m < item.end) return item;
+      } else if (m >= item.start || m < item.end) return item;
+    }
+    return SESSIONS[0];
+  }
+
+  function zoneParts(date, timeZone) {
+    var fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+    var map = {};
+    fmt.formatToParts(date).forEach(function (part) {
+      if (part.type !== "literal") map[part.type] = part.value;
+    });
+    var hour = Number(map.hour);
+    if (hour === 24) hour = 0;
+    return {
+      year: Number(map.year),
+      month: Number(map.month),
+      day: Number(map.day),
+      hour: hour,
+      minute: Number(map.minute)
+    };
+  }
+
+  function zoneOffsetMinutes(date, timeZone) {
+    var parts = zoneParts(date, timeZone);
+    var asUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
+    return Math.round((asUtc - date.getTime()) / 60000);
+  }
+
+  function zonedWallToDate(year, month, day, hour, minute, timeZone) {
+    var utcGuess = Date.UTC(year, month - 1, day, hour, minute, 0);
+    var offset = zoneOffsetMinutes(new Date(utcGuess), timeZone);
+    var utc = utcGuess - offset * 60000;
+    var offset2 = zoneOffsetMinutes(new Date(utc), timeZone);
+    if (offset2 !== offset) utc = utcGuess - offset2 * 60000;
+    return new Date(utc);
+  }
+
+  function formatClock(hour, minute) {
+    var suffix = hour >= 12 ? "PM" : "AM";
+    var h12 = hour % 12 || 12;
+    return h12 + ":" + String(minute).padStart(2, "0") + " " + suffix;
+  }
+
+  function sessionFromLocal(tradedAt, timeZone) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(tradedAt || ""));
+    var zone = timeZone || (typeof Intl !== "undefined" && Intl.DateTimeFormat ? Intl.DateTimeFormat().resolvedOptions().timeZone : "") || "America/New_York";
+    if (!match) return { id: "", label: "", clock: "", text: "", timeZone: zone };
+    var local = zonedWallToDate(Number(match[1]), Number(match[2]), Number(match[3]), Number(match[4]), Number(match[5]), zone);
+    var et = zoneParts(local, "America/New_York");
+    var item = sessionForMinute(et.hour * 60 + et.minute);
+    var clock = formatClock(et.hour, et.minute);
+    return {
+      id: item.id,
+      label: item.label,
+      clock: clock,
+      text: item.label + ", " + clock + " ET",
+      timeZone: zone,
+      etHour: et.hour,
+      etMinute: et.minute
+    };
+  }
+
+  function sessionTag(tradedAt, timeZone, overrideId) {
+    var info = sessionFromLocal(tradedAt, timeZone);
+    if (!info.id) return { id: "", text: "", clock: "" };
+    if (overrideId && sessionName(overrideId)) {
+      return { id: overrideId, text: sessionName(overrideId) + ", " + info.clock + " ET", clock: info.clock, inferredId: info.id };
+    }
+    return { id: info.id, text: info.text, clock: info.clock, inferredId: info.id };
+  }
+
+  function inferExitReason(trade) {
+    var existing = cleanChoice(trade && trade.exitReason, EXIT_IDS);
+    if (existing) return existing;
+    var exit = Number(trade && trade.exit);
+    if (!Number.isFinite(exit)) return "";
+    function near(value) {
+      var n = Number(value);
+      if (!Number.isFinite(n)) return false;
+      return Math.abs(exit - n) <= Math.max(0.25, Math.abs(n) * 0.0001);
+    }
+    if (near(trade.target)) return "target";
+    if (near(trade.stop)) return "stop";
+    return "";
+  }
+
+  function inferGrade(trade) {
+    var existing = cleanGrade(trade && trade.grade);
+    if (existing) return existing;
+    var plan = adherenceOf(trade || {});
+    var tested = backtestOf(trade || {});
+    var blob = [
+      trade && trade.emotionBefore,
+      (trade && trade.brokenRules || []).join(" "),
+      (trade && trade.mistakes || []).join(" ")
+    ].join(" ").toLowerCase();
+    var serious = blob.indexOf("revenge") !== -1 || blob.indexOf("fomo") !== -1 || blob.indexOf("no stop") !== -1;
+    if (plan === "none" || serious) return "D";
+    if (plan === "partly") return "C";
+    if (plan === "all" && tested === "50-plus") return "A";
+    if (plan === "all" && (tested === "few" || tested === "forward")) return "B";
+    if (plan === "all" && tested === "none") return "C";
+    if (plan === "all") return "B";
+    return "";
+  }
+
+  function sanitizeCustom(value) {
+    var text = String(value == null ? "" : value).replace(/<[^>]*>/g, "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/[<>&"']/g, "").replace(/\s+/g, " ").trim();
+    if (text.length > 40) text = text.slice(0, 40).trim();
+    return text;
+  }
+
+  function emptyCustomStore() {
+    return { setups: [], rules: [], emotions: [] };
+  }
+
+  function customKey(kind) {
+    if (kind === "rule" || kind === "rules") return "rules";
+    if (kind === "emotion" || kind === "emotions") return "emotions";
+    return "setups";
+  }
+
+  function readCustomStore(raw) {
+    var store = emptyCustomStore();
+    var data = raw;
+    if (typeof raw === "string") {
+      try { data = JSON.parse(raw); } catch (err) { data = null; }
+    }
+    if (!data || typeof data !== "object") return store;
+    ["setups", "rules", "emotions"].forEach(function (key) {
+      store[key] = uniqueList(data[key]).map(sanitizeCustom).filter(Boolean).slice(0, 20);
+    });
+    return store;
+  }
+
+  function addCustom(store, kind, text) {
+    var clean = sanitizeCustom(text);
+    var next = readCustomStore(store);
+    if (!clean) return next;
+    var key = customKey(kind);
+    next[key] = next[key].filter(function (item) { return item.toLowerCase() !== clean.toLowerCase(); });
+    next[key].push(clean);
+    next[key] = next[key].slice(-20);
+    return next;
+  }
+
+  function removeCustom(store, kind, text) {
+    var clean = sanitizeCustom(text).toLowerCase();
+    var next = readCustomStore(store);
+    var key = customKey(kind);
+    next[key] = next[key].filter(function (item) { return item.toLowerCase() !== clean; });
+    return next;
   }
 
   function phraseVariant(seed, count) {
@@ -716,6 +846,10 @@
     });
     var bySession = groupStats(list, function (trade) {
       var id = cleanChoice(trade.session, SESSION_IDS);
+      if (!id) {
+        var inferred = sessionFromLocal(trade.tradedAt);
+        id = inferred.id;
+      }
       if (!id) return null;
       return { id: id, label: sessionName(id) };
     });
@@ -963,6 +1097,14 @@
     ["session", "exitReason", "grade", "backtest", "summary", "result", "emotionBefore", "emotionDuring", "planAdherence"].forEach(function (key) {
       if (next[key] == null) next[key] = "";
     });
+    if (!String(next.session || "").trim()) {
+      var inferredSession = sessionFromLocal(next.tradedAt);
+      if (inferredSession.id) next.session = inferredSession.id;
+    }
+    if (!String(next.exitReason || "").trim()) {
+      var inferredExit = inferExitReason(next);
+      if (inferredExit) next.exitReason = inferredExit;
+    }
     if (next.summaryEdited !== true) next.summaryEdited = false;
     if (next.answers == null || typeof next.answers !== "object" || Array.isArray(next.answers)) next.answers = {};
     if (next.entryVersion == null || next.entryVersion === "") next.entryVersion = ENTRY_VERSION;
@@ -1178,14 +1320,14 @@
       chartUrl: input.chartUrl || "",
       sample: info.sample === true,
       result: pnlMode === "points" ? "" : cleanChoice(input.result, ["win", "loss", "breakeven"]),
-      session: cleanChoice(input.session, SESSION_IDS),
+      session: cleanChoice(input.session, SESSION_IDS) || sessionFromLocal(info.tradedAt).id,
       confluences: confluences,
       planAdherence: plan,
       brokenRules: broken.slice(),
       emotionBefore: before,
       emotionDuring: during,
-      exitReason: cleanChoice(input.exitReason, EXIT_IDS),
-      grade: cleanGrade(input.grade),
+      exitReason: cleanChoice(input.exitReason, EXIT_IDS) || inferExitReason(input),
+      grade: cleanGrade(input.grade) || inferGrade(input),
       backtest: cleanChoice(input.backtest, BACKTEST_IDS),
       summary: "",
       summaryEdited: false,
@@ -1209,6 +1351,15 @@
     optionLabel: optionLabel,
     sessionClock: sessionClock,
     sessionPhrase: sessionPhrase,
+    sessionFromLocal: sessionFromLocal,
+    sessionTag: sessionTag,
+    sessionForMinute: sessionForMinute,
+    inferExitReason: inferExitReason,
+    inferGrade: inferGrade,
+    sanitizeCustom: sanitizeCustom,
+    readCustomStore: readCustomStore,
+    addCustom: addCustom,
+    removeCustom: removeCustom,
     phraseVariant: phraseVariant,
     summarySeed: summarySeed,
     formatSummaryMoney: formatSummaryMoney,

@@ -709,6 +709,75 @@
     return points;
   }
 
+  function equityMarks(trades, startBalance) {
+    var start = Number(startBalance);
+    if (!Number.isFinite(start)) start = 0;
+    var series = equitySeries(trades);
+    var points = series.map(function (point, index) {
+      return {
+        index: index,
+        id: point.id,
+        tradedAt: point.tradedAt,
+        pnl: point.pnl,
+        equity: roundMoney(start + point.equity)
+      };
+    });
+    var ath = null;
+    var atl = null;
+    points.forEach(function (point) {
+      if (!ath || point.equity > ath.equity || (point.equity === ath.equity && point.index < ath.index)) ath = point;
+      if (!atl || point.equity < atl.equity || (point.equity === atl.equity && point.index < atl.index)) atl = point;
+    });
+    var current = points.length ? points[points.length - 1].equity : start;
+    return {
+      start: start,
+      points: points,
+      ath: ath,
+      atl: atl,
+      current: current,
+      drawdown: ath ? roundMoney(ath.equity - current) : 0
+    };
+  }
+
+  function equityTickIndexes(points) {
+    var dated = [];
+    (points || []).forEach(function (point, index) {
+      if (point && point.tradedAt) dated.push({ index: index, day: String(point.tradedAt).slice(0, 10) });
+    });
+    if (!dated.length) return [];
+    var first = dated[0].day;
+    var last = dated[dated.length - 1].day;
+    var span = 0;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(first) && /^\d{4}-\d{2}-\d{2}$/.test(last)) {
+      span = Math.round((Date.parse(last + "T00:00:00Z") - Date.parse(first + "T00:00:00Z")) / 86400000);
+    }
+    var step = span <= 14 ? 1 : span <= 70 ? 7 : span <= 400 ? 30 : 90;
+    var ticks = [];
+    var lastKept = "";
+    dated.forEach(function (item) {
+      if (!lastKept) {
+        ticks.push(item.index);
+        lastKept = item.day;
+        return;
+      }
+      var gap = Math.round((Date.parse(item.day + "T00:00:00Z") - Date.parse(lastKept + "T00:00:00Z")) / 86400000);
+      if (gap >= step) {
+        ticks.push(item.index);
+        lastKept = item.day;
+      }
+    });
+    var lastIndex = dated[dated.length - 1].index;
+    if (ticks[ticks.length - 1] !== lastIndex) ticks.push(lastIndex);
+    if (ticks.length > 6) {
+      var slim = [ticks[0]];
+      var stride = Math.ceil((ticks.length - 1) / 5);
+      for (var i = stride; i < ticks.length - 1; i += stride) slim.push(ticks[i]);
+      slim.push(ticks[ticks.length - 1]);
+      ticks = slim;
+    }
+    return ticks;
+  }
+
   function filterTrades(trades, filters) {
     var options = filters || {};
     var from = String(options.from || "");
@@ -1110,7 +1179,20 @@
     ENTRY_VERSION: guideApi.ENTRY_VERSION,
     WIZARD_STEPS: guideApi.WIZARD_STEPS,
     PLAN_FIELDS: guideApi.PLAN_FIELDS,
+    SESSIONS: guideApi.SESSIONS,
+    BACKTESTS: guideApi.BACKTESTS,
+    CONFLUENCES: guideApi.CONFLUENCES,
     sessionClock: guideApi.sessionClock,
+    sessionFromLocal: guideApi.sessionFromLocal,
+    sessionTag: guideApi.sessionTag,
+    inferGrade: guideApi.inferGrade,
+    inferExitReason: guideApi.inferExitReason,
+    sanitizeCustom: guideApi.sanitizeCustom,
+    readCustomStore: guideApi.readCustomStore,
+    addCustom: guideApi.addCustom,
+    removeCustom: guideApi.removeCustom,
+    equityMarks: equityMarks,
+    equityTickIndexes: equityTickIndexes,
     phraseVariant: guideApi.phraseVariant,
     summarySeed: guideApi.summarySeed,
     writeTradeSummary: guideApi.writeTradeSummary,
@@ -1165,6 +1247,7 @@
         needsReview: true,
         importHash: draft.importHash,
         importSource: draft.importSource,
+        session: draft.session || (guideApi.sessionFromLocal(draft.tradedAt, info.timeZone).id),
         entryVersion: guideApi.ENTRY_VERSION
       });
       if (!norm.ok) errors.push("Trade " + (index + 1) + ": " + norm.errors[0]);

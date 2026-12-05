@@ -417,6 +417,55 @@ textarea:focus-visible {
   }
   .guide-dialog .dialog-body { max-height: 100vh; }
   .guide-chips .chip { flex: 1 1 calc(50% - 8px); }
+.session-tag {
+  display: inline-block;
+  margin: 8px 8px 0 0;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.text-btn, .chip-x {
+  font: inherit;
+  font-weight: 700;
+  color: var(--accent-ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  min-height: 36px;
+}
+.custom-chip { display: inline-flex; align-items: center; }
+.prompt { font-size: 1.15rem; font-weight: 700; margin: 0 0 10px; }
+.more-detail { margin-top: 12px; }
+.equity-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.equity-tools input { max-width: 8rem; }
+.equity-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.equity-chip {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.equity-frame { position: relative; }
+.equity-tip {
+  position: absolute;
+  z-index: 2;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: #fff;
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 0.8rem;
+  pointer-events: none;
+  max-width: 16rem;
+}
+.axis-label { fill: var(--muted); font-size: 11px; }
+.mark-label { fill: var(--ink); font-size: 11px; font-weight: 700; }
+.mark-ath { fill: var(--ok); }
+.mark-atl { fill: var(--danger); }
   .insight-grid, .map-grid { grid-template-columns: 1fr; }
 }
 

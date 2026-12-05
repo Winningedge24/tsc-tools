@@ -55,28 +55,17 @@
     } catch (err) {
       count = 0;
     }
-    var label = count === 1 ? "1 trade to journal" : count + " trades to journal";
-    function place(node, mark) {
-      if (!node) return;
-      var badge = node.querySelector(".nav-count");
-      if (!count) {
-        if (badge) badge.remove();
-        if (mark) node.removeAttribute("data-journal-count");
-        return;
-      }
-      if (!badge) {
-        badge = doc.createElement("span");
-        badge.className = "nav-count";
-        node.appendChild(badge);
-      }
-      badge.textContent = String(count);
-      badge.setAttribute("aria-label", label);
-      if (mark) node.setAttribute("data-journal-count", String(count));
+    var node = doc.getElementById("journal-nav-count");
+    if (!node) return count;
+    if (!count) {
+      node.hidden = true;
+      node.textContent = "";
+      node.removeAttribute("aria-label");
+      return 0;
     }
-    Array.prototype.forEach.call(doc.querySelectorAll("[data-nav='journal']"), function (link) {
-      place(link, true);
-    });
-    place(doc.getElementById("more-btn"), false);
+    node.hidden = false;
+    node.textContent = String(count);
+    node.setAttribute("aria-label", count === 1 ? "1 trade to journal" : count + " trades to journal");
     return count;
   }
 

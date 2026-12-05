@@ -140,13 +140,26 @@
   }
 
   function readSettings() {
-    return sync.settingsFromStorage(parseJson(api.CSV_MAP_KEY), parseJson(sync.SETTINGS_KEY));
+    var settings = sync.settingsFromStorage(parseJson(api.CSV_MAP_KEY), parseJson(sync.SETTINGS_KEY));
+    if (settings.startingBalance == null) {
+      try {
+        var raw = window.localStorage.getItem("tsc-journal-balance-v1");
+        if (raw != null && raw !== "") settings.startingBalance = Number(raw);
+      } catch (err) { /* ignore */ }
+    }
+    return sync.normalizeSettings(settings);
   }
 
   function writeSettings(settings) {
     var clean = sync.normalizeSettings(settings);
     window.localStorage.setItem(sync.SETTINGS_KEY, JSON.stringify(clean));
     window.localStorage.setItem(api.CSV_MAP_KEY, JSON.stringify(clean.mappingPresets || {}));
+    if (clean.startingBalance != null) {
+      try { window.localStorage.setItem("tsc-journal-balance-v1", String(clean.startingBalance)); }
+      catch (err) { /* ignore */ }
+      var input = doc.getElementById("start-balance");
+      if (input) input.value = String(clean.startingBalance);
+    }
   }
 
   function readHold() {

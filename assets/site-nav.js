@@ -17,9 +17,14 @@
       if (el.getAttribute("data-nav") === page) el.setAttribute("aria-current", "page");
       else el.removeAttribute("aria-current");
     });
+    if (page === "journal") {
+      document.querySelectorAll(".journal-nav").forEach(function (el) {
+        el.setAttribute("aria-current", "page");
+      });
+    }
     var toolsBtn = document.getElementById("more-btn");
     if (toolsBtn) {
-      toolsBtn.classList.toggle("is-section", page === "calculator" || page === "tape" || page === "pit" || page === "journal");
+      toolsBtn.classList.toggle("is-section", page === "calculator" || page === "tape" || page === "pit");
     }
   }
 
@@ -194,4 +199,6 @@
   if (mq.addEventListener) mq.addEventListener("change", onModeChange);
   else if (mq.addListener) mq.addListener(onModeChange);
   applyMobileHidden();
+
+  if (window.TscJournalBadge) window.TscJournalBadge.paint(document);
 })();

@@ -94,8 +94,10 @@
     var when = doc.getElementById("log-when");
     var node = doc.getElementById("log-session");
     if (!when || !node) return;
-    var session = cap.inferSession(when.value);
-    node.textContent = session ? "Session: " + cap.sessionLabel(session) + ". Inferred from the time." : "Add a time and the session fills in.";
+    var info = api.sessionFromLocal ? api.sessionFromLocal(when.value) : null;
+    var session = info && info.id ? info.id : cap.inferSession(when.value);
+    var label = info && info.text ? info.text : cap.sessionLabel(session);
+    node.textContent = session ? "Session: " + label + "." : "Add a time and the session fills in.";
   }
 
   function refreshPnl() {

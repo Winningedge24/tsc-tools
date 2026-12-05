@@ -77,6 +77,22 @@
     return trade.journaled === true;
   }
 
+  function journalStatLine(journal) {
+    var trades = journal && Array.isArray(journal.trades) ? journal.trades : [];
+    if (!trades.length) return "";
+    var wins = 0;
+    var open = 0;
+    trades.forEach(function (trade) {
+      var pnl = Number(trade && trade.pnl);
+      if (pnl > 0) wins += 1;
+      if (trade && !isJournaledTrade(trade)) open += 1;
+    });
+    var rate = Math.round((wins / trades.length) * 100);
+    var line = trades.length + (trades.length === 1 ? " trade" : " trades") + " · " + rate + "% win rate";
+    if (open) line += " · " + open + " to journal";
+    return line;
+  }
+
   function resumeChips(input) {
     var data = input || {};
     var chips = [];
@@ -166,6 +182,11 @@
       try { return JSON.parse(window.localStorage.getItem(JOURNAL_KEY) || "null"); }
       catch (err) { return null; }
     }
+    var stat = document.getElementById("hub-journal-stat");
+    if (stat) {
+      var line = journalStatLine(journalData());
+      if (line) stat.textContent = line;
+    }
     function academyData() {
       try { return JSON.parse(window.localStorage.getItem(ACADEMY_KEY) || "null"); }
       catch (err) { return null; }
@@ -212,6 +233,7 @@
     readProfile: readProfile,
     profileJson: profileJson,
     isJournaledTrade: isJournaledTrade,
-    resumeChips: resumeChips
+    resumeChips: resumeChips,
+    journalStatLine: journalStatLine
   };
 });

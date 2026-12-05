@@ -233,7 +233,8 @@ class HubGreetingTests(unittest.TestCase):
             "  name: h.cleanName('  <b>Sean</b>  '),\n"
             "  clipped: h.cleanName('ABCDEFGHIJKLMNOPQRSTUVWXYZ'),\n"
             "  round: h.readProfile(h.profileJson('Sean')).name,\n"
-            "  chips: chips.map(c => c.label)\n"
+            "  chips: chips.map(c => c.label),\n"
+            "  stat: h.journalStatLine({ trades: [{ pnl: 10, needsReview: true }, { pnl: -5, needsReview: true }, { pnl: 1 }] })\n"
             "}));\n"
         )
         completed = subprocess.run(["node", "-e", script], cwd=ROOT, capture_output=True, text=True, check=False)
@@ -253,6 +254,14 @@ class HubGreetingTests(unittest.TestCase):
         self.assertEqual(len(data["clipped"]), 24)
         self.assertEqual(data["round"], "Sean")
         self.assertEqual(data["chips"], ["Continue: Indicators chapter 4", "3 trades to journal"])
+        home = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="hub-journal"', home)
+        self.assertIn("Log a trade", home)
+        self.assertIn('href="journal/#journal"', home)
+        tools = home.split('<h2 class="section-label">Tools</h2>', 1)[1]
+        self.assertNotIn("journal/", tools)
+        self.assertIn("journalStatLine", hello)
+        self.assertEqual(data["stat"], "3 trades · 67% win rate · 3 to journal")
 
 
 class SharedChromeTests(unittest.TestCase):

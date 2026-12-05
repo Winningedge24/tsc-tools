@@ -203,7 +203,8 @@
     var info = meta || {};
     var now = info.now;
     var tradedAt = String(source.tradedAt || "").trim();
-    var session = inferSession(tradedAt);
+    var sessionInfo = journalApi.sessionFromLocal ? journalApi.sessionFromLocal(tradedAt, info.timeZone) : null;
+    var session = sessionInfo && sessionInfo.id ? sessionInfo.id : inferSession(tradedAt);
     var symbol = String(source.symbol || "").trim();
     var pointValue = source.pointValue;
     if (pointValue == null || pointValue === "") {
