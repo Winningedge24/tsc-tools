@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="description" content="Traders Support Collective tools and Trading Academy. Picture-book courses, a trading journal, a futures position calculator, The Hype Tape, and The Meme Pit. Educational only, not financial advice.">
   <title>Good morning, trader · TSC Tools</title>
-  <link rel="stylesheet" href="assets/site.css?v=3">
+  <link rel="stylesheet" href="assets/site.css?v=4">
 </head>
 <body data-page="home">
   <a class="skip" href="#content">Skip to content</a>
@@ -21,11 +21,8 @@
         </svg>
         <span>TSC Tools</span>
       </a>
-      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
-        <span class="nav-toggle-box" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span class="sr-only" id="nav-toggle-label">Open menu</span>
-      </button>
       <nav id="site-menu" class="site-menu" aria-label="Primary">
+        <a class="menu-link journal-drawer" href="journal/" data-nav="journal">Journal</a>
         <a class="menu-link" href="./" data-nav="home">Home</a>
         <div class="menu-item">
           <button type="button" class="menu-btn" id="courses-btn" aria-expanded="false" aria-controls="courses-panel">
@@ -46,12 +43,16 @@
           </button>
           <div id="more-panel" class="submenu" hidden>
             <a href="calculator/" data-nav="calculator">Position calculator</a>
-            <a href="journal/" data-nav="journal">Journal</a>
             <a href="meme-screener/" data-nav="tape">Hype Tape</a>
             <a href="meme-coins/" data-nav="pit">Meme Pit</a>
           </div>
         </div>
       </nav>
+      <a class="journal-nav" href="journal/" data-nav="journal">Journal<span class="journal-nav-count" id="journal-nav-count" hidden></span></a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle-box" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="sr-only" id="nav-toggle-label">Open menu</span>
+      </button>
     </div>
   </header>
   <div class="nav-backdrop" id="nav-backdrop" hidden></div>
@@ -72,6 +73,14 @@
       <div id="hub-resume" class="hub-resume" aria-live="polite"></div>
     </div>
 
+    <h2 class="section-label" id="hub-journal-label">Journal</h2>
+    <a class="hub-feature hub-journal" id="hub-journal" href="journal/">
+      <span class="level">Journal</span>
+      <strong>Trading journal</strong>
+      <p id="hub-journal-stat">Log a trade in a few taps. The page writes the entry.</p>
+      <span class="hub-journal-btn">Log a trade</span>
+    </a>
+
     <h2 class="section-label">Learn</h2>
     <a class="hub-feature" href="trading-class/">
       <span class="level">Academy</span>
@@ -85,11 +94,6 @@
         <span class="level">Risk</span>
         <strong>Position calculator</strong>
         <p>How many futures contracts to trade so a stopped-out trade only loses the amount you chose.</p>
-      </a>
-      <a class="hub-card" href="journal/">
-        <span class="level">Journal</span>
-        <strong>Trading journal</strong>
-        <p>Tap through a trade. The journal writes the entry, the recap, and the patterns. Saved in this browser.</p>
       </a>
       <a class="hub-card" href="meme-screener/">
         <span class="level">Stocks</span>
@@ -105,7 +109,7 @@
 
     <footer class="page-foot">Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.</footer>
   </div>
-  <script src="assets/hub-hello.js?v=1"></script>
-  <script src="assets/site-nav.js?v=2"></script>
+  <script src="assets/hub-hello.js?v=2"></script>
+  <script src="assets/site-nav.js?v=3"></script>
 </body>
 </html>

@@ -106,6 +106,13 @@ class JournalPageTests(unittest.TestCase):
         self.assertIn('data-nav="journal">Journal</a>', home)
         nav = (ROOT / "assets" / "site-nav.js").read_text(encoding="utf-8")
         self.assertIn('page === "journal"', nav)
+        self.assertIn("journal-nav", home)
+        tools = home.split('<h2 class="section-label">Tools</h2>', 1)[1]
+        self.assertNotIn("journal/", tools)
+        self.assertIn('id="hub-journal"', home)
+        self.assertLess(home.index('id="hub-journal"'), home.index(">Learn<"))
+        panel = home.split('id="more-panel"', 1)[1].split("</div>", 1)[0]
+        self.assertNotIn("Journal", panel)
         for rel in (
             "calculator/index.html",
             "meme-screener/index.html",
@@ -114,8 +121,10 @@ class JournalPageTests(unittest.TestCase):
             "journal/index.html",
         ):
             html = (ROOT / rel).read_text(encoding="utf-8")
-            self.assertIn("Journal</a>", html)
+            self.assertIn("journal-nav", html)
             self.assertIn('data-nav="journal"', html)
+            more = html.split('id="more-panel"', 1)[1].split("</div>", 1)[0]
+            self.assertNotIn("Journal", more)
         versions = []
         for path in ROOT.rglob("*.html"):
             found = re.findall(r"site\.css\?v=(\d+)", path.read_text(encoding="utf-8"))
@@ -430,7 +439,7 @@ class GuidedJournalTests(unittest.TestCase):
         data = self.js(
             r"""
             const steps = j.WIZARD_STEPS.map(s => s.id);
-            const backtest = j.WIZARD_STEPS.find(s => s.id === "backtest");
+            const questions = j.WIZARD_STEPS.filter(s => s.question).map(s => s.question);
             const base = {
               symbol: "MNQ", side: "long", session: "ny-open", setup: "Pullback in trend",
               confluences: ["Trend aligned", "Key level", "VWAP"], planAdherence: "all",
@@ -476,7 +485,7 @@ class GuidedJournalTests(unittest.TestCase):
             const round = j.validateImport({ app: "tsc-journal", schemaVersion: 1, trades: [rich], notes: [], tombstones: [], backup: { lastBackupAt: null } });
             process.stdout.write(JSON.stringify({
               steps,
-              backtestOptions: backtest.options.map(o => o.id),
+              questions,
               tips: j.WIZARD_STEPS.every(s => s.tip && s.title && s.kind),
               summary,
               otherDifferent: other !== summary,
@@ -503,9 +512,10 @@ class GuidedJournalTests(unittest.TestCase):
             }));
             """
         )
-        self.assertLess(data["steps"].index("setup"), data["steps"].index("backtest"))
-        self.assertLess(data["steps"].index("backtest"), data["steps"].index("confluences"))
-        self.assertEqual(data["backtestOptions"], ["50-plus", "few", "forward", "none"])
+        self.assertEqual(data["questions"], [1, 2, 3])
+        self.assertEqual([s for s in data["steps"] if s in ("setup", "plan", "emotion")], ["setup", "plan", "emotion"])
+        self.assertNotIn("session", data["steps"])
+        self.assertNotIn("confluences", data["steps"])
         self.assertTrue(data["tips"])
         self.assertIn("backtest", data["summary"].lower())
         self.assertIn("untested", (JOURNAL / "guide.js").read_text(encoding="utf-8").lower())
@@ -552,6 +562,98 @@ class GuidedJournalTests(unittest.TestCase):
         self.assertTrue(data["richReview"])
         self.assertEqual(data["richHash"], "v1|2026-12-02T09:30|MNQ|long|1|1|2")
         self.assertEqual(data["richBacktest"], "none")
+
+    def test_session_inference_custom_answers_and_equity(self) -> None:
+        data = self.js(
+            r"""
+            const et = (at) => j.sessionFromLocal(at, "America/New_York");
+            const pt = (at) => j.sessionFromLocal(at, "America/Los_Angeles");
+            const made = j.materializeBrokerTrades([{
+              tradedAt: "2026-12-05T09:47", symbol: "MNQ", side: "long", size: 1,
+              entry: 21000, exit: 21010, pnl: 20, pointValue: 2, importHash: "v1|x", importSource: "topstep-trades"
+            }], { now: "2026-12-05T16:00:00.000Z", timeZone: "America/New_York", createId: () => "imp-et" });
+            const keptTrade = trade({ id: "keep", tradedAt: "2026-12-01T15:00", createdAt: stamp("2026-12-01"), pnl: 1 });
+            keptTrade.session = "mid-morning";
+            const kept = j.validateImport({
+              schemaVersion: 1, app: "tsc-journal", tombstones: [], backup: { lastBackupAt: null }, notes: [],
+              trades: [keptTrade]
+            });
+            let store = j.readCustomStore();
+            store = j.addCustom(store, "setup", "<script>alert(1)</script>");
+            store = j.addCustom(store, "setup", "Opening drive");
+            store = j.addCustom(store, "emotion", "Locked in");
+            const again = j.addCustom(store, "setup", "Opening drive");
+            const removed = j.removeCustom(again, "emotion", "Locked in");
+            const customSummary = j.writeTradeSummary({
+              id: "custom-1", symbol: "MNQ", side: "long", session: "ny-open", setup: "Opening drive",
+              planAdherence: "all", followedRules: true, pnl: 10, grade: "A", backtest: "50-plus", exitReason: "target"
+            });
+            const marks = j.equityMarks([
+              { id: "a", pnl: 100, tradedAt: "2026-12-01T09:00" },
+              { id: "b", pnl: -250, tradedAt: "2026-12-02T09:00" },
+              { id: "c", pnl: 40, tradedAt: "2026-12-03T09:00" }
+            ], 1000);
+            const ticks = j.equityTickIndexes(marks.points);
+            process.stdout.write(JSON.stringify({
+              open: et("2026-12-05T09:47"),
+              pre: et("2026-12-05T09:29").id,
+              boundary: et("2026-12-05T09:30").id,
+              asia: et("2026-12-05T02:59").id,
+              london: et("2026-12-05T03:00").id,
+              overnight: et("2026-12-05T18:00").id,
+              after: et("2026-12-05T17:59").id,
+              power: et("2026-12-05T15:00").id,
+              afternoon: et("2026-12-05T14:00").id,
+              midday: et("2026-12-05T11:00").id,
+              ptWinter: pt("2026-12-05T06:47").text,
+              ptSummer: pt("2026-07-15T06:47").text,
+              spring: et("2026-03-08T09:30").id,
+              fall: et("2026-11-01T01:30").id,
+              gap: et("2026-03-08T02:30").id,
+              imported: made.trades[0].session,
+              kept: kept.journal.trades[0].session,
+              custom: again.setups,
+              removed: removed.emotions,
+              escaped: j.sanitizeCustom("<script>alert(1)</script>"),
+              summary: customSummary,
+              ath: marks.ath.equity,
+              athDay: marks.ath.tradedAt,
+              atl: marks.atl.equity,
+              dd: marks.drawdown,
+              current: marks.current,
+              ticks: ticks.length
+            }));
+            """
+        )
+        self.assertEqual(data["open"]["id"], "ny-open")
+        self.assertEqual(data["open"]["text"], "NY open, 9:47 AM ET")
+        self.assertEqual(data["pre"], "pre-market")
+        self.assertEqual(data["boundary"], "ny-open")
+        self.assertEqual(data["asia"], "asia")
+        self.assertEqual(data["london"], "london")
+        self.assertEqual(data["overnight"], "asia")
+        self.assertEqual(data["after"], "after-hours")
+        self.assertEqual(data["power"], "power-hour")
+        self.assertEqual(data["afternoon"], "afternoon")
+        self.assertEqual(data["midday"], "mid-day")
+        self.assertEqual(data["ptWinter"], "NY open, 9:47 AM ET")
+        self.assertEqual(data["ptSummer"], "NY open, 9:47 AM ET")
+        self.assertEqual(data["spring"], "ny-open")
+        self.assertEqual(data["fall"], "asia")
+        self.assertTrue(data["gap"])
+        self.assertEqual(data["imported"], "ny-open")
+        self.assertEqual(data["kept"], "mid-morning")
+        self.assertEqual(data["custom"], ["alert(1)", "Opening drive"])
+        self.assertEqual(data["removed"], [])
+        self.assertNotIn("<", data["escaped"])
+        self.assertIn("opening drive", data["summary"].lower())
+        self.assertNotIn("<script>", data["summary"])
+        self.assertEqual(data["ath"], 1100)
+        self.assertEqual(data["athDay"], "2026-12-01T09:00")
+        self.assertEqual(data["atl"], 850)
+        self.assertEqual(data["dd"], 210)
+        self.assertEqual(data["current"], 890)
+        self.assertGreaterEqual(data["ticks"], 2)
 
     def test_broker_csv_presets_pairing_and_dedupe(self) -> None:
         data = self.js(

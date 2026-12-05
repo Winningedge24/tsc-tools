@@ -256,48 +256,113 @@
     renderEquity(filtered, stats);
   }
 
+  function shortDay(value) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || "");
+    if (!match) return "Start";
+    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return months[Number(match[2]) - 1] + " " + Number(match[3]);
+  }
+  function readStartBalance() {
+    var input = doc.getElementById("start-balance");
+    if (input && String(input.value).trim() !== "") {
+      var typed = Number(input.value);
+      return Number.isFinite(typed) ? typed : 0;
+    }
+    try {
+      var saved = Number(window.localStorage.getItem("tsc-journal-balance-v1"));
+      return Number.isFinite(saved) ? saved : 0;
+    } catch (err) { return 0; }
+  }
   function renderEquity(trades, stats) {
-    var points = api.equitySeries(trades);
+    var marks = api.equityMarks(trades, readStartBalance());
+    var points = marks.points;
     if (points.length < 2) {
       el.equity.innerHTML = '<p class="note">The equity curve shows up after the first trade in this view.</p>';
       return;
     }
     var values = points.map(function (point) { return point.equity; });
-    var min = Math.min.apply(null, values);
-    var max = Math.max.apply(null, values);
+    var min = Math.min.apply(null, values.concat([0]));
+    var max = Math.max.apply(null, values.concat([0]));
     if (min === max) { min -= 1; max += 1; }
     var span = max - min;
-    min -= span * 0.12;
-    max += span * 0.12;
-    var width = 640;
-    var height = 200;
-    var padX = 8;
-    var padY = 16;
-    var innerW = width - padX * 2;
-    var innerH = height - padY * 2;
-    function x(index) { return padX + innerW * (index / (points.length - 1)); }
-    function y(value) { return padY + innerH * (1 - (value - min) / (max - min)); }
+    min -= span * 0.16;
+    max += span * 0.18;
+    var width = 720;
+    var height = 320;
+    var padL = 96;
+    var padR = 28;
+    var padT = 36;
+    var padB = 46;
+    var innerW = width - padL - padR;
+    var innerH = height - padT - padB;
+    function x(index) { return padL + innerW * (index / (points.length - 1)); }
+    function y(value) { return padT + innerH * (1 - (value - min) / (max - min)); }
     var line = points.map(function (point, index) {
       return (index ? "L" : "M") + x(index).toFixed(1) + " " + y(point.equity).toFixed(1);
     }).join(" ");
-    var zero = Math.max(padY, Math.min(height - padY, y(0)));
-    var area = line + " L" + x(points.length - 1).toFixed(1) + " " + zero.toFixed(1) + " L" + x(0).toFixed(1) + " " + zero.toFixed(1) + " Z";
+    var zero = Math.max(padT, Math.min(height - padB, y(0)));
+    var area = line + " L" + x(points.length - 1).toFixed(1) + " " + (height - padB).toFixed(1) + " L" + x(0).toFixed(1) + " " + (height - padB).toFixed(1) + " Z";
     var end = points[points.length - 1].equity;
-    var stroke = end > 0 ? "var(--ok)" : end < 0 ? "var(--danger)" : "var(--accent)";
-    var label = "Equity curve across " + (points.length - 1) + " trades, starting at $0 and ending at " + formatMoney(end) + ".";
+    var stroke = end > marks.start ? "var(--ok)" : end < marks.start ? "var(--danger)" : "var(--accent)";
+    var yTicks = [];
+    for (var i = 0; i < 4; i++) yTicks.push(min + (max - min) * (i / 3));
+    if (0 >= min && 0 <= max) yTicks.push(0);
+    var yLabels = yTicks.map(function (value) {
+      return '<text x="' + (padL - 8) + '" y="' + (y(value) + 4).toFixed(1) + '" text-anchor="end" class="axis-label">' + api.escapeHtml(formatMoney(value)) + "</text>";
+    }).join("");
+    var tickIndexes = api.equityTickIndexes(points);
+    var xLabels = tickIndexes.map(function (index) {
+      var point = points[index];
+      return '<text x="' + x(index).toFixed(1) + '" y="' + (height - 14) + '" text-anchor="middle" class="axis-label">' + api.escapeHtml(shortDay(point.tradedAt)) + "</text>";
+    }).join("");
+    function markLabel(point, name, dy) {
+      if (!point) return "";
+      var text = name + " " + formatMoney(point.equity) + " · " + shortDay(point.tradedAt);
+      var rawX = x(point.index);
+      var lx = rawX > width * 0.62 ? rawX - 8 : rawX + 8;
+      var anchor = rawX > width * 0.62 ? "end" : "start";
+      return '<circle cx="' + x(point.index).toFixed(1) + '" cy="' + y(point.equity).toFixed(1) + '" r="5" class="mark-' + name.toLowerCase() + '"></circle>' +
+        '<text x="' + lx.toFixed(1) + '" y="' + (y(point.equity) + dy).toFixed(1) + '" text-anchor="' + anchor + '" class="mark-label">' + api.escapeHtml(text) + "</text>";
+    }
+    var label = "Equity curve across " + (points.length - 1) + " trades, ending at " + formatMoney(end) + ".";
     var rows = points.slice(1).map(function (point) {
       return "<tr><td>" + api.escapeHtml(formatWhen(point.tradedAt)) + "</td><td>" + api.escapeHtml(formatMoney(point.equity)) + "</td></tr>";
     }).join("");
-    el.equity.innerHTML =
-      '<div class="equity-frame"><svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + api.escapeHtml(label) + '">' +
+    var chips = '<div class="equity-chips">' +
+      '<span class="equity-chip">ATH ' + api.escapeHtml(formatMoney(marks.ath.equity)) + "</span>" +
+      '<span class="equity-chip">ATL ' + api.escapeHtml(formatMoney(marks.atl.equity)) + "</span>" +
+      '<span class="equity-chip">Drawdown ' + api.escapeHtml(formatMoney(marks.drawdown)) + "</span></div>";
+    el.equity.innerHTML = chips +
+      '<div class="equity-frame"><div class="equity-tip" id="equity-tip" hidden></div><svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + api.escapeHtml(label) + '">' +
       "<title>" + api.escapeHtml(label) + "</title>" +
-      '<line x1="' + padX + '" y1="' + zero.toFixed(1) + '" x2="' + (width - padX) + '" y2="' + zero.toFixed(1) + '" stroke="var(--line-strong)" stroke-dasharray="4 4"></line>' +
+      yLabels + xLabels +
+      '<line x1="' + padL + '" y1="' + zero.toFixed(1) + '" x2="' + (width - padR) + '" y2="' + zero.toFixed(1) + '" stroke="var(--line-strong)" stroke-dasharray="4 4"></line>' +
       '<path d="' + area + '" fill="var(--accent-soft)" stroke="none"></path>' +
       '<path d="' + line + '" fill="none" stroke="' + stroke + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>' +
+      markLabel(marks.ath, "ATH", -10) + markLabel(marks.atl, "ATL", 16) +
       '<circle cx="' + x(points.length - 1).toFixed(1) + '" cy="' + y(end).toFixed(1) + '" r="4" fill="' + stroke + '"></circle>' +
       "</svg></div>" +
       '<p class="note equity-summary">Ends at ' + api.escapeHtml(formatMoney(end)) + " after " + stats.total + " trade" + (stats.total === 1 ? "" : "s") + ".</p>" +
       '<table class="sr-only"><caption>Cumulative profit and loss after each trade</caption><thead><tr><th>Trade time</th><th>Equity</th></tr></thead><tbody>' + rows + "</tbody></table>";
+    var frame = el.equity.querySelector("svg");
+    var tip = doc.getElementById("equity-tip");
+    if (!frame || !tip) return;
+    function showTip(clientX, clientY) {
+      var rect = frame.getBoundingClientRect();
+      var rel = (clientX - rect.left) / rect.width;
+      var index = Math.round(rel * (points.length - 1));
+      index = Math.max(0, Math.min(points.length - 1, index));
+      var point = points[index];
+      var trade = point.id ? findTrade(point.id) : null;
+      tip.hidden = false;
+      tip.textContent = (point.tradedAt ? formatWhen(point.tradedAt) : "Start") + (trade ? " · " + trade.symbol + " " + formatMoney(point.pnl) : "") + " · " + formatMoney(point.equity);
+      var left = clientX - rect.left;
+      tip.style.left = Math.max(8, Math.min(rect.width - 8, left)) + "px";
+      tip.style.top = Math.max(8, clientY - rect.top - 36) + "px";
+    }
+    frame.addEventListener("pointermove", function (event) { showTip(event.clientX, event.clientY); });
+    frame.addEventListener("pointerdown", function (event) { showTip(event.clientX, event.clientY); });
+    frame.addEventListener("pointerleave", function () { tip.hidden = true; });
   }
 
   function tradeActions(trade) {
@@ -1068,10 +1133,10 @@
   function blankGuide() {
     return {
       symbol: "MNQ", symbolOther: "", side: "long", size: 1, result: "", pnl: "", pnlMode: "dollars",
-      entry: "", exit: "", pointValue: 2, session: "", customWhen: "", setup: "", setupOther: "",
+      entry: "", exit: "", stop: "", target: "", pointValue: 2, session: "", sessionOverride: false, customWhen: "", setup: "", setupOther: "",
       confluences: [], planAdherence: "", brokenRules: [], emotionBefore: "", emotionDuring: "",
-      exitReason: "", grade: "", backtest: "", notes: "", chartUrl: "", fields: {}, summary: "",
-      summaryTouched: false, extraMistakes: []
+      exitReason: "", grade: "", gradeTouched: false, backtest: "", notes: "", chartUrl: "", fields: {}, summary: "",
+      summaryTouched: false, extraMistakes: [], otherOpen: ""
     };
   }
   function stepById(id) {
@@ -1108,7 +1173,11 @@
     next.entry = trade.entry == null ? "" : String(trade.entry);
     next.exit = trade.exit == null ? "" : String(trade.exit);
     next.session = trade.session || "";
+    next.sessionOverride = !!trade.session;
     next.customWhen = trade.tradedAt || "";
+    next.stop = trade.stop == null ? "" : String(trade.stop);
+    next.target = trade.target == null ? "" : String(trade.target);
+    next.gradeTouched = !!trade.grade;
     var setup = stepById("setup");
     var setupId = optionId(setup && setup.options, trade.setup);
     if (setupId && setupId !== "other") next.setup = setupId;
@@ -1152,51 +1221,111 @@
       return '<button type="button" class="chip" ' + attr + '="' + api.escapeHtml(opt.id) + '" aria-pressed="' + (on ? "true" : "false") + '">' + api.escapeHtml(opt.label) + "</button>";
     }).join("") + "</div>";
   }
+  var customStore = api.readCustomStore();
+  var CUSTOM_KEY = "tsc-journal-custom-v1";
+  function loadCustoms() {
+    try { customStore = api.readCustomStore(window.localStorage.getItem(CUSTOM_KEY)); }
+    catch (err) { customStore = api.readCustomStore(); }
+  }
+  function saveCustoms() {
+    try { window.localStorage.setItem(CUSTOM_KEY, JSON.stringify(customStore)); }
+    catch (err) { /* ignore */ }
+  }
+  function splitWhen(value) {
+    var match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(value || "");
+    if (!match) {
+      var now = localDateTime(new Date());
+      return { date: now.slice(0, 10), time: now.slice(11, 16) };
+    }
+    return { date: match[1], time: match[2] };
+  }
+  function joinWhen(date, time) {
+    if (!date) return "";
+    return date + "T" + (time || "00:00");
+  }
+  function otherRow(kind, label) {
+    var open = guide.otherOpen === kind;
+    return '<button type="button" class="chip" data-other="' + kind + '" aria-pressed="' + (open ? "true" : "false") + '">Other…</button>' +
+      (open ? '<div class="field other-field"><label for="other-' + kind + '">' + api.escapeHtml(label) + '</label><input id="other-' + kind + '" maxlength="40" placeholder="Type your own"><button type="button" class="btn" data-other-add="' + kind + '">Use this</button></div>' : "");
+  }
+  function customChips(kind, attr, selected) {
+    var key = kind === "rule" ? "rules" : kind === "emotion" ? "emotions" : "setups";
+    return (customStore[key] || []).map(function (label) {
+      var on = Array.isArray(selected) ? selected.indexOf(label) !== -1 : selected === label;
+      return '<span class="custom-chip"><button type="button" class="chip" ' + attr + '="' + api.escapeHtml(label) + '" aria-pressed="' + (on ? "true" : "false") + '">' + api.escapeHtml(label) + '</button><button type="button" class="chip-x" data-remove-custom="' + kind + '" data-value="' + api.escapeHtml(label) + '" aria-label="Remove ' + api.escapeHtml(label) + '">×</button></span>';
+    }).join("");
+  }
+  function currentSessionTag() {
+    var tag = api.sessionTag(guide.customWhen || localDateTime(new Date()), undefined, guide.sessionOverride ? guide.session : "");
+    return tag;
+  }
+  function resultBlock() {
+    var dollars = guide.pnlMode !== "prices";
+    return chipButtons([{ id: "win", label: "Win" }, { id: "loss", label: "Loss" }, { id: "breakeven", label: "Breakeven" }], guide.result, "data-result") +
+      '<div class="segmented" role="group" aria-label="How to enter the result">' +
+      '<button type="button" data-pnl-mode="dollars" aria-pressed="' + dollars + '">Dollar P&amp;L</button>' +
+      '<button type="button" data-pnl-mode="prices" aria-pressed="' + (!dollars) + '">Entry and exit</button></div>' +
+      (dollars
+        ? '<div class="field"><label for="guide-pnl">P&amp;L in dollars</label><input id="guide-pnl" inputmode="decimal" value="' + api.escapeHtml(guide.pnl) + '" placeholder="75"></div>'
+        : '<div class="grid"><div class="field"><label for="guide-entry">Entry</label><input id="guide-entry" inputmode="decimal" value="' + api.escapeHtml(guide.entry) + '"></div><div class="field"><label for="guide-exit">Exit</label><input id="guide-exit" inputmode="decimal" value="' + api.escapeHtml(guide.exit) + '"></div></div>' +
+          "<p class=\"field-label\">Contracts</p>" + chipButtons([{ id: "1", label: "1" }, { id: "2", label: "2" }, { id: "3", label: "3" }, { id: "5", label: "5" }], String(guide.size), "data-size") +
+          '<p class="note" id="guide-calc"></p>');
+  }
   function renderStepBody(step) {
-    if (step.kind === "instrument") {
+    if (step.kind === "details") {
+      var when = splitWhen(guide.customWhen);
+      var tag = currentSessionTag();
+      var override = guide.sessionOverride
+        ? "<p class=\"field-label\">Session</p>" + chipButtons(api.SESSIONS, guide.session, "data-session") + '<button type="button" class="btn" id="session-reset">Use the clock</button>'
+        : "";
       return "<p class=\"field-label\">Instrument</p>" + chipButtons(step.options, guide.symbol, "data-symbol") +
         (guide.symbol === "other" ? '<div class="field"><label for="guide-symbol-other">Symbol</label><input id="guide-symbol-other" value="' + api.escapeHtml(guide.symbolOther) + '" maxlength="16"></div>' : "") +
         '<p class="field-label">Long or short</p><div class="segmented" role="group" aria-label="Long or short">' +
         '<button type="button" data-side="long" aria-pressed="' + (guide.side !== "short") + '">Long</button>' +
-        '<button type="button" data-side="short" aria-pressed="' + (guide.side === "short") + '">Short</button></div>';
-    }
-    if (step.kind === "result") {
-      var dollars = guide.pnlMode !== "prices";
-      return chipButtons(step.options, guide.result, "data-result") +
-        '<div class="segmented" role="group" aria-label="How to enter the result">' +
-        '<button type="button" data-pnl-mode="dollars" aria-pressed="' + dollars + '">Dollar P&amp;L</button>' +
-        '<button type="button" data-pnl-mode="prices" aria-pressed="' + (!dollars) + '">Entry and exit</button></div>' +
-        (dollars
-          ? '<div class="field"><label for="guide-pnl">P&amp;L in dollars</label><input id="guide-pnl" inputmode="decimal" value="' + api.escapeHtml(guide.pnl) + '" placeholder="75"></div><p class="note">Type the size of the result. Win and loss set the sign.</p>'
-          : '<div class="grid"><div class="field"><label for="guide-entry">Entry</label><input id="guide-entry" inputmode="decimal" value="' + api.escapeHtml(guide.entry) + '"></div><div class="field"><label for="guide-exit">Exit</label><input id="guide-exit" inputmode="decimal" value="' + api.escapeHtml(guide.exit) + '"></div></div>' +
-            "<p class=\"field-label\">Contracts</p>" + chipButtons([{ id: "1", label: "1" }, { id: "2", label: "2" }, { id: "3", label: "3" }, { id: "5", label: "5" }], String(guide.size), "data-size") +
-            '<p class="note" id="guide-calc"></p>') +
-        '<div class="field"><label for="guide-when">Time <span class="optional">(optional)</span></label><input id="guide-when" type="datetime-local" value="' + api.escapeHtml(guide.customWhen) + '"></div>';
+        '<button type="button" data-side="short" aria-pressed="' + (guide.side === "short") + '">Short</button></div>' +
+        '<div class="grid"><div class="field"><label for="guide-date">Date</label><input id="guide-date" type="date" value="' + api.escapeHtml(when.date) + '"></div>' +
+        '<div class="field"><label for="guide-time">Entry time</label><input id="guide-time" type="time" value="' + api.escapeHtml(when.time) + '"></div></div>' +
+        '<p class="session-tag" id="session-tag">' + api.escapeHtml(tag.text || "Session appears when the time is set") + '</p>' +
+        '<button type="button" class="text-btn" id="session-change">Change</button>' + override +
+        '<p class="field-label">Result</p>' + resultBlock();
     }
     if (step.kind === "setup") {
-      return chipButtons(step.options, guide.setup, "data-setup") +
-        (guide.setup === "other" ? '<div class="field"><label for="guide-setup-other">Setup name</label><input id="guide-setup-other" maxlength="80" value="' + api.escapeHtml(guide.setupOther) + '"></div>' : "");
+      var selected = guide.setup === "other" ? guide.setupOther : guide.setup;
+      return '<p class="prompt">' + api.escapeHtml(step.title) + "</p>" +
+        '<div class="guide-chips">' + chipButtons(step.options.filter(function (opt) { return opt.id !== "other"; }), guide.setup, "data-setup").replace('<div class="guide-chips">', "").replace("</div>", "") +
+        customChips("setup", "data-custom-setup", selected) + otherRow("setup", "Your setup") + "</div>" +
+        '<p class="field-label">Backtested?</p>' + chipButtons(api.BACKTESTS, guide.backtest, "data-backtest");
     }
-    if (step.kind === "choice") return chipButtons(step.options, choiceValue(step), "data-choice");
-    if (step.kind === "multi") return chipButtons(step.options, guide.confluences, "data-multi");
     if (step.kind === "plan") {
-      var broken = guide.planAdherence === "all" ? "" : "<p class=\"field-label\">Which rule broke?</p>" + chipButtons(step.brokenOptions, guide.brokenRules, "data-broken");
-      return chipButtons(step.options, guide.planAdherence, "data-plan") + broken;
+      var broken = guide.planAdherence && guide.planAdherence !== "all"
+        ? '<p class="field-label">Which rule broke?</p><div class="guide-chips">' +
+          chipButtons(step.brokenOptions, guide.brokenRules, "data-broken").replace('<div class="guide-chips">', "").replace("</div>", "") +
+          customChips("rule", "data-custom-rule", guide.brokenRules) + otherRow("rule", "Which rule") + "</div>"
+        : "";
+      return '<p class="prompt">' + api.escapeHtml(step.title) + "</p>" + chipButtons(step.options, guide.planAdherence, "data-plan") + broken;
     }
-    if (step.kind === "emotions") {
-      return "<p class=\"field-label\">Before the click</p>" + chipButtons(step.options, guide.emotionBefore, "data-before") +
-        "<p class=\"field-label\">During the trade</p>" + chipButtons(step.options, guide.emotionDuring, "data-during");
-    }
-    if (step.kind === "note") {
-      return '<div class="field"><label for="guide-note">One line</label><input id="guide-note" maxlength="280" value="' + api.escapeHtml(guide.notes) + '"></div>' +
-        '<div class="field"><label for="guide-chart">Screenshot URL <span class="optional">(optional link)</span></label><input id="guide-chart" type="url" inputmode="url" maxlength="2000" value="' + api.escapeHtml(guide.chartUrl) + '"></div>';
+    if (step.kind === "emotion") {
+      return '<p class="prompt">' + api.escapeHtml(step.title) + '</p><div class="guide-chips">' +
+        chipButtons(step.options, guide.emotionBefore, "data-emotion").replace('<div class="guide-chips">', "").replace("</div>", "") +
+        customChips("emotion", "data-custom-emotion", guide.emotionBefore) + otherRow("emotion", "How you felt") + "</div>";
     }
     if (step.kind === "summary") {
+      if (!guide.gradeTouched) {
+        var heldGrade = guide.grade;
+        guide.grade = "";
+        guide.grade = api.inferGrade(guidePayload()) || heldGrade;
+      }
       var text = guide.summaryTouched ? guide.summary : previewSummary();
       return '<div class="summary-card"><label for="guide-summary">Journal entry</label><textarea id="guide-summary" rows="6">' + api.escapeHtml(text) + "</textarea></div>" +
-        '<button type="button" class="btn" id="guide-rewrite">Rewrite from the chips</button>';
+        '<button type="button" class="btn" id="guide-rewrite">Rewrite from the chips</button>' +
+        '<p class="field-label">Grade the execution</p>' + chipButtons(api.WIZARD_STEPS ? [{ id: "A", label: "A" }, { id: "B", label: "B" }, { id: "C", label: "C" }, { id: "D", label: "D" }] : [], guide.grade, "data-grade") +
+        '<details class="more-detail"><summary>Add more detail</summary>' +
+        '<p class="field-label">Confluences</p>' + chipButtons(api.CONFLUENCES, guide.confluences, "data-multi") +
+        '<p class="field-label">Exit reason</p>' + chipButtons([{ id: "target", label: "Target" }, { id: "stop", label: "Stop" }, { id: "manual", label: "Manual" }, { id: "time", label: "Time" }], guide.exitReason, "data-exit") +
+        '<div class="field"><label for="guide-note">One line</label><input id="guide-note" maxlength="280" value="' + api.escapeHtml(guide.notes) + '"></div>' +
+        '<div class="field"><label for="guide-chart">Screenshot URL</label><input id="guide-chart" type="url" inputmode="url" maxlength="2000" value="' + api.escapeHtml(guide.chartUrl) + '"></div></details>';
     }
-    return "<p class=\"note\">This question is not on the page yet. Skip it and it will still be saved if you answer later.</p>";
+    return "<p class=\"note\">This question is not on the page yet.</p>";
   }
   function previewSummary() {
     var draft = api.buildGuideTrade(guidePayload(), { id: "preview", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", tradedAt: guideWhen() });
@@ -1210,11 +1339,6 @@
   }
   function guideWhen() {
     if (guide.customWhen) return guide.customWhen;
-    if (guideExisting && guideExisting.tradedAt && !guide.session) return guideExisting.tradedAt;
-    var clock = guide.session && api.sessionClock(guide.session);
-    if (guideExisting && guideExisting.tradedAt && !guide.customWhen) return guideExisting.tradedAt;
-    var day = localDay(new Date());
-    if (clock) return day + "T" + clock;
     return localDateTime(new Date());
   }
   function showGuideError(message) {
@@ -1225,8 +1349,8 @@
   function renderGuide() {
     var steps = api.WIZARD_STEPS;
     var step = steps[guideIndex];
-    doc.getElementById("guide-title").textContent = step.title;
-    doc.getElementById("guide-step-label").textContent = "Step " + (guideIndex + 1) + " of " + steps.length;
+    doc.getElementById("guide-title").textContent = step.question ? step.title : step.title;
+    doc.getElementById("guide-step-label").textContent = step.question ? (step.question + " of 3") : (step.kind === "summary" ? "Review" : "Trade details");
     var bar = doc.getElementById("guide-progress");
     var pct = Math.round(((guideIndex + 1) / steps.length) * 100);
     bar.setAttribute("aria-valuenow", String(guideIndex + 1));
@@ -1252,12 +1376,10 @@
   }
   function guideError(step) {
     if (step.optional) return "";
-    if (step.kind === "instrument") {
+    if (step.kind === "details") {
       if (guide.symbol === "other" && !String(guide.symbolOther || "").trim()) return "Type the symbol.";
       if (guide.side !== "long" && guide.side !== "short") return "Pick long or short.";
-      return "";
-    }
-    if (step.kind === "result") {
+      if (!guide.customWhen) return "Set the date and entry time.";
       if (guide.pnlMode === "prices") {
         var pnl = api.calcPnlFromPrices({ side: guide.side, entry: guide.entry, exit: guide.exit, size: guide.size || 1, pointValue: guide.pointValue });
         return pnl == null ? "Enter entry and exit so the P&L can be calculated." : "";
@@ -1267,12 +1389,12 @@
       return "";
     }
     if (step.kind === "setup") {
-      if (!guide.setup) return "Pick the setup.";
-      if (guide.setup === "other" && !String(guide.setupOther || "").trim()) return "Name the setup.";
+      if (!guide.setup) return "Pick the setup, or choose Other and type one.";
+      if (guide.setup === "other" && !String(guide.setupOther || "").trim()) return "Type the setup.";
       return "";
     }
-    if (step.kind === "choice" && !choiceValue(step)) return "Pick one to continue, or skip this step.";
-    if (step.kind === "plan" && !guide.planAdherence) return "Pick whether you followed the plan.";
+    if (step.kind === "plan" && !guide.planAdherence) return "Pick whether you stuck to the plan.";
+    if (step.kind === "emotion" && !guide.emotionBefore) return "Pick how you were feeling, or choose Other and type it.";
     return "";
   }
   function clearStep(step) {
@@ -1295,8 +1417,9 @@
     if (entry) guide.entry = entry.value.trim();
     var exit = doc.getElementById("guide-exit");
     if (exit) guide.exit = exit.value.trim();
-    var when = doc.getElementById("guide-when");
-    if (when) guide.customWhen = when.value;
+    var date = doc.getElementById("guide-date");
+    var time = doc.getElementById("guide-time");
+    if (date) guide.customWhen = joinWhen(date.value, time ? time.value : "");
     var note = doc.getElementById("guide-note");
     if (note) guide.notes = note.value;
     var chart = doc.getElementById("guide-chart");
@@ -1307,7 +1430,9 @@
   }
   function openGuide(trade, startId) {
     guideExisting = trade || null;
+    loadCustoms();
     guide = trade ? guideFromTrade(trade) : blankGuide();
+    if (!guide.customWhen) guide.customWhen = localDateTime(new Date());
     guideIndex = 0;
     if (startId) {
       api.WIZARD_STEPS.forEach(function (step, index) { if (step.id === startId) guideIndex = index; });
@@ -1325,6 +1450,8 @@
     readGuideInputs();
     var now = new Date().toISOString();
     var existing = guideExisting;
+    if (!guide.sessionOverride) guide.session = api.sessionFromLocal(guideWhen()).id;
+    if (!guide.gradeTouched) guide.grade = api.inferGrade(guidePayload());
     var result = api.buildGuideTrade(guidePayload(), {
       id: existing ? existing.id : api.createId(),
       createdAt: existing ? existing.createdAt : now,
@@ -1356,7 +1483,37 @@
     else if (button.hasAttribute("data-result")) guide.result = button.getAttribute("data-result");
     else if (button.hasAttribute("data-pnl-mode")) guide.pnlMode = button.getAttribute("data-pnl-mode");
     else if (button.hasAttribute("data-size")) guide.size = Number(button.getAttribute("data-size"));
-    else if (button.hasAttribute("data-setup")) guide.setup = button.getAttribute("data-setup");
+    else if (button.hasAttribute("data-setup")) { guide.setup = button.getAttribute("data-setup"); guide.setupOther = ""; guide.otherOpen = ""; }
+    else if (button.hasAttribute("data-custom-setup")) { guide.setup = "other"; guide.setupOther = button.getAttribute("data-custom-setup"); guide.otherOpen = ""; }
+    else if (button.hasAttribute("data-backtest")) guide.backtest = button.getAttribute("data-backtest");
+    else if (button.hasAttribute("data-session")) { guide.session = button.getAttribute("data-session"); guide.sessionOverride = true; }
+    else if (button.id === "session-change") guide.sessionOverride = !guide.sessionOverride;
+    else if (button.id === "session-reset") { guide.sessionOverride = false; guide.session = ""; }
+    else if (button.hasAttribute("data-other")) guide.otherOpen = button.getAttribute("data-other");
+    else if (button.hasAttribute("data-other-add")) {
+      var kind = button.getAttribute("data-other-add");
+      var typed = api.sanitizeCustom((doc.getElementById("other-" + kind) || {}).value || "");
+      if (!typed) return;
+      customStore = api.addCustom(customStore, kind, typed);
+      saveCustoms();
+      if (kind === "setup") { guide.setup = "other"; guide.setupOther = typed; }
+      if (kind === "rule") { if (guide.brokenRules.indexOf(typed) === -1) guide.brokenRules.push(typed); }
+      if (kind === "emotion") guide.emotionBefore = typed;
+      guide.otherOpen = "";
+    } else if (button.hasAttribute("data-remove-custom")) {
+      customStore = api.removeCustom(customStore, button.getAttribute("data-remove-custom"), button.getAttribute("data-value"));
+      saveCustoms();
+    } else if (button.hasAttribute("data-custom-rule")) {
+      var customRule = button.getAttribute("data-custom-rule");
+      var rules = guide.brokenRules.slice();
+      var atRule = rules.indexOf(customRule);
+      if (atRule === -1) rules.push(customRule); else rules.splice(atRule, 1);
+      guide.brokenRules = rules;
+    } else if (button.hasAttribute("data-emotion") || button.hasAttribute("data-custom-emotion")) {
+      guide.emotionBefore = button.getAttribute("data-emotion") || button.getAttribute("data-custom-emotion");
+      guide.otherOpen = "";
+    } else if (button.hasAttribute("data-grade")) { guide.grade = button.getAttribute("data-grade"); guide.gradeTouched = true; }
+    else if (button.hasAttribute("data-exit")) guide.exitReason = button.getAttribute("data-exit");
     else if (button.hasAttribute("data-choice")) setChoice(api.WIZARD_STEPS[guideIndex], button.getAttribute("data-choice"));
     else if (button.hasAttribute("data-multi")) {
       var id = button.getAttribute("data-multi");
@@ -1510,6 +1667,10 @@
     readGuideInputs();
     if (event.target.id === "guide-summary") guide.summaryTouched = true;
     if (event.target.id === "guide-entry" || event.target.id === "guide-exit") updateGuideCalc();
+    if (event.target.id === "guide-date" || event.target.id === "guide-time") {
+      var tag = doc.getElementById("session-tag");
+      if (tag) tag.textContent = currentSessionTag().text;
+    }
   });
   doc.getElementById("guide-form").addEventListener("submit", function (event) {
     event.preventDefault();
@@ -1742,6 +1903,18 @@
     }
   }
 
+  var balanceInput = doc.getElementById("start-balance");
+  if (balanceInput) {
+    try {
+      var savedBalance = window.localStorage.getItem("tsc-journal-balance-v1");
+      if (savedBalance != null && savedBalance !== "") balanceInput.value = savedBalance;
+    } catch (err) { /* ignore */ }
+    balanceInput.addEventListener("change", function () {
+      try { window.localStorage.setItem("tsc-journal-balance-v1", balanceInput.value || "0"); }
+      catch (err) { /* ignore */ }
+      renderStats();
+    });
+  }
   loadState();
   var today = localDay(new Date());
   doc.getElementById("note-date").value = today;
