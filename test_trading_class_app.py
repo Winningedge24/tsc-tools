@@ -253,6 +253,12 @@ class HubGreetingTests(unittest.TestCase):
         self.assertEqual(len(data["clipped"]), 24)
         self.assertEqual(data["round"], "Sean")
         self.assertEqual(data["chips"], ["Continue: Indicators chapter 4", "2 trades need review"])
+        home = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="hub-journal"', home)
+        self.assertIn("Log a trade", home)
+        tools = home.split('<h2 class="section-label">Tools</h2>', 1)[1]
+        self.assertNotIn("journal/", tools)
+        self.assertIn("journalStatLine", hello)
 
 
 class SharedChromeTests(unittest.TestCase):
