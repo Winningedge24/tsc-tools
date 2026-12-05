@@ -3,507 +3,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a100d">
+  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="The Meme Pit by Traders Support Collective. Crypto meme-coin heat versus the tape: what's early, what's confirming, and what's already extended.">
   <title>The Meme Pit · Traders Support Collective</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --void: #0a100d;
-      --pit: #101816;
-      --ticket: #16211c;
-      --edge: #2a3b32;
-      --chalk: #d4f07a;
-      --chalk-dim: #9bb86a;
-      --foam: #e7f3e4;
-      --mute: #8aa090;
-      --confirm: #5fd0a5;
-      --risk: #ff6d7a;
-      --risk-ink: #ffd2d5;
-      --cool: #7ea39c;
-      --new: #ffe18a;
-      --hot: #ff8a4a;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    html, body {
-      background: var(--void);
-      color: var(--foam);
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      font-size: 16px;
-      line-height: 1.5;
-      min-height: 100%;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    body {
-      background:
-        repeating-linear-gradient(
-          90deg,
-          rgba(212, 240, 122, 0.015) 0 1px,
-          transparent 1px 48px
-        ),
-        var(--void);
-      padding: 28px 16px 56px;
-    }
-
-    .wrap { max-width: 880px; margin: 0 auto; }
-
-    .masthead {
-      background: var(--pit);
-      border: 2px solid var(--chalk);
-      padding: 18px 18px 16px;
-      margin-bottom: 20px;
-      text-align: left;
-    }
-
-    .kicker {
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-      font-size: 0.66rem;
-      font-weight: 600;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--chalk);
-      margin-bottom: 6px;
-    }
-
-    .tool-links {
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-      font-size: 0.72rem;
-      color: var(--mute);
-      margin-bottom: 10px;
-    }
-
-    .tool-links a { color: var(--chalk-dim); text-decoration: none; }
-    .tool-links a:hover { text-decoration: underline; color: var(--chalk); }
-    .tool-links a[aria-current="page"] { color: var(--foam); font-weight: 600; text-decoration: none; }
-
-    .wordmark {
-      font-family: "Barlow Condensed", "Arial Narrow", Impact, sans-serif;
-      font-size: clamp(3rem, 12vw, 5.6rem);
-      font-weight: 800;
-      letter-spacing: 0.02em;
-      line-height: 0.82;
-      text-transform: uppercase;
-      color: var(--foam);
-      text-shadow: 3px 3px 0 rgba(212, 240, 122, 0.22);
-    }
-
-    .tagline {
-      margin-top: 10px;
-      font-size: 0.98rem;
-      color: var(--chalk-dim);
-    }
-
-    .stamp {
-      margin-top: 10px;
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-      font-size: 0.7rem;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--mute);
-    }
-
-    .stamp strong { color: var(--chalk-dim); font-weight: 600; }
-
-    .lede {
-      color: var(--mute);
-      font-size: 0.95rem;
-      max-width: 46em;
-      margin: 0 0 16px;
-    }
-
-    .sortbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-      margin-bottom: 14px;
-    }
-
-    .sortbar .lbl {
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-      font-size: 0.66rem;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--mute);
-      margin-right: 2px;
-    }
-
-    .sortbar button {
-      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
-      font-size: 0.92rem;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--foam);
-      background: transparent;
-      border: 1px solid var(--edge);
-      padding: 4px 9px;
-      cursor: pointer;
-    }
-
-    .sortbar button[aria-pressed="true"] {
-      color: var(--void);
-      background: var(--chalk);
-      border-color: var(--chalk);
-    }
-
-    .status { text-align: left; color: var(--mute); padding: 16px 4px; }
-    .status.error { color: var(--risk); }
-
-    .pit { display: flex; flex-direction: column; gap: 9px; }
-
-    .ticket {
-      display: grid;
-      grid-template-columns: 86px 1fr auto;
-      gap: 0 14px;
-      background: var(--ticket);
-      border: 1px solid var(--edge);
-      position: relative;
-    }
-
-    .stub {
-      background: #132019;
-      border-right: 1px dashed var(--edge);
-      padding: 12px 8px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      min-height: 100%;
-    }
-
-    .ticket.stage-early_buzz .stub { box-shadow: inset 4px 0 0 var(--new); }
-    .ticket.stage-heating_up .stub { box-shadow: inset 4px 0 0 var(--chalk); }
-    .ticket.stage-peak_frenzy .stub { box-shadow: inset 4px 0 0 var(--hot); }
-    .ticket.stage-cooling_off .stub { box-shadow: inset 4px 0 0 var(--cool); }
-
-    .rank {
-      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
-      font-weight: 800;
-      font-size: 1.6rem;
-      letter-spacing: 0.02em;
-      color: var(--chalk);
-      line-height: 1;
-    }
-
-    .therm {
-      width: 10px;
-      flex: 1;
-      min-height: 54px;
-      margin: 8px 0 6px;
-      background: #0d1612;
-      border: 1px solid var(--edge);
-      display: flex;
-      align-items: flex-end;
-    }
-
-    .therm-fill { width: 100%; background: var(--chalk); }
-    .therm.heat-low .therm-fill { background: var(--cool); }
-    .therm.heat-mid .therm-fill { background: var(--chalk); }
-    .therm.heat-high .therm-fill { background: var(--hot); }
-    .therm.heat-hot .therm-fill { background: var(--risk); }
-
-    .hype-n {
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-      font-size: 0.64rem;
-      font-weight: 600;
-      color: var(--mute);
-    }
-
-    .body { padding: 12px 4px 12px 0; min-width: 0; }
-    .topline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
-
-    .ticker {
-      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
-      font-size: 2rem;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      line-height: 0.9;
-      text-transform: uppercase;
-    }
-
-    .name { color: var(--mute); font-size: 0.8rem; }
-
-    .chain {
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-      font-size: 0.62rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--chalk-dim);
-      border: 1px solid var(--edge);
-      padding: 1px 5px;
-    }
-
-    .ca {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px 8px;
-      margin: 6px 0 8px;
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-      font-size: 0.72rem;
-      color: var(--mute);
-    }
-
-    .ca-k {
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--chalk-dim);
-    }
-
-    .ca-addr {
-      color: var(--foam);
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-    }
-
-    .copy-ca {
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-      font-size: 0.66rem;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--void);
-      background: var(--chalk);
-      border: 0;
-      padding: 4px 8px;
-      cursor: pointer;
-      line-height: 1.2;
-    }
-
-    .copy-ca.copied { background: var(--confirm); }
-
-    .ca a { color: var(--chalk-dim); text-decoration: none; }
-    .ca a:hover { color: var(--chalk); text-decoration: underline; }
-
-    .ca-note { color: var(--cool); }
-
-    .blurb {
-      margin: 7px 0 8px;
-      font-size: 0.98rem;
-      color: var(--foam);
-      line-height: 1.4;
-    }
-
-    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
-
-    .badge {
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-      font-size: 0.62rem;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      border: 1px solid;
-      padding: 2px 6px;
-    }
-
-    .badge.new { color: var(--new); border-color: var(--new); }
-    .badge.early_buzz { color: var(--new); border-color: rgba(255, 225, 138, 0.5); }
-    .badge.heating_up { color: var(--chalk); border-color: rgba(212, 240, 122, 0.45); }
-    .badge.peak_frenzy { color: var(--hot); border-color: rgba(255, 138, 74, 0.55); }
-    .badge.cooling_off { color: var(--cool); border-color: rgba(126, 163, 156, 0.5); }
-    .badge.volume_confirming, .badge.volume_leading { color: var(--confirm); border-color: rgba(95, 208, 165, 0.5); }
-    .badge.talk_without_volume, .badge.talk_while_selling, .badge.talk_building { color: var(--chalk-dim); border-color: var(--edge); }
-    .badge.hype_fading, .badge.steady { color: var(--cool); border-color: var(--edge); }
-    .badge.thin_tape { color: var(--risk); border-color: rgba(255, 109, 122, 0.55); }
-
-    .risks { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
-
-    .risk {
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-      font-size: 0.72rem;
-      color: var(--risk-ink);
-      background: rgba(255, 109, 122, 0.1);
-      border-left: 3px solid var(--risk);
-      padding: 4px 8px;
-    }
-
-    .side {
-      padding: 12px 12px 12px 0;
-      text-align: right;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 4px;
-    }
-
-    .price {
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      font-size: 1.02rem;
-    }
-
-    .chg { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; font-weight: 600; font-size: 0.85rem; }
-    .up { color: var(--confirm); }
-    .down { color: var(--risk); }
-    .flat { color: var(--mute); }
-
-    .spark { display: block; color: var(--chalk); }
-    .spark.down { color: var(--cool); }
-    .spark.empty {
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-      font-size: 0.62rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--mute);
-    }
-
-    .stats {
-      grid-column: 2 / -1;
-      display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 8px 10px;
-      border-top: 1px dashed var(--edge);
-      padding: 8px 12px 12px 0;
-    }
-
-    .stat .k {
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-      font-size: 0.6rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--mute);
-    }
-
-    .stat .v {
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-      font-variant-numeric: tabular-nums;
-      font-size: 0.86rem;
-      font-weight: 600;
-    }
-
-    .key {
-      margin-top: 22px;
-      border-top: 1px solid var(--edge);
-      padding-top: 14px;
-    }
-
-    .key summary {
-      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
-      font-size: 0.95rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--mute);
-      cursor: pointer;
-      list-style: none;
-    }
-
-    .key summary::-webkit-details-marker { display: none; }
-
-    .glossary { margin-top: 12px; }
-    .glossary dt {
-      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
-      font-size: 1.15rem;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
-      color: var(--foam);
-      margin-top: 12px;
-    }
-    .glossary dt:first-child { margin-top: 0; }
-    .glossary dd { color: var(--mute); font-size: 0.92rem; }
-
-    footer {
-      margin-top: 22px;
-      text-align: center;
-      color: var(--mute);
-      font-size: 0.8rem;
-    }
-    footer a { color: var(--chalk-dim); text-decoration: none; }
-    footer a:hover { color: var(--chalk); text-decoration: underline; }
-
-
-    .talk {
-      grid-column: 1 / -1;
-      border-top: 1px dashed var(--edge);
-      padding: 10px 12px 10px 12px;
-    }
-
-    .talk summary {
-      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
-      font-size: 0.95rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--chalk);
-      cursor: pointer;
-      list-style: none;
-    }
-
-    .talk summary::-webkit-details-marker { display: none; }
-    .talk[open] summary { margin-bottom: 8px; }
-
-    .talk-note, .talk-meta, .talk-users, .talk-subs {
-      font-size: 0.82rem;
-      color: var(--mute);
-      margin: 0 0 6px;
-    }
-
-    .talk-note { color: var(--cool); }
-
-    .talk a { color: var(--chalk-dim); text-decoration: none; }
-    .talk a:hover { color: var(--chalk); text-decoration: underline; }
-
-    .talk-posts {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin: 8px 0 2px;
-    }
-
-    .talk-posts a.title {
-      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
-      font-size: 1.05rem;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-      color: var(--foam);
-    }
-
-    .talk-posts .by {
-      display: block;
-      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-      font-size: 0.66rem;
-      color: var(--mute);
-      margin-top: 1px;
-    }
-
-    @media (max-width: 720px) {
-      body { padding: 16px 10px 44px; }
-      .ticket { grid-template-columns: 70px 1fr; }
-      .stub { padding: 10px 6px; }
-      .side { grid-column: 2; grid-row: 1; padding: 12px 10px 0 0; }
-      .body { grid-column: 2; }
-      .stats { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-left: 12px; }
-      .ticker { font-size: 1.7rem; }
-    }
-  </style>
+  <link rel="stylesheet" href="../assets/site.css?v=1">
 </head>
-<body>
-  <div class="wrap">
-    <header class="masthead">
-      <p class="kicker">Traders Support Collective</p>
-      <p class="tool-links">
-        <a href="../">Position calculator</a>
-        ·
-        <a href="../meme-screener/">The Hype Tape</a>
-        ·
-        <a href="./" aria-current="page">The Meme Pit</a>
-        ·
-        <a href="../trading-class/">Trading Class</a>
-      </p>
-      <h1 class="wordmark">The Meme Pit</h1>
-      <p class="tagline">On-chain heat versus the tape.</p>
+<body data-page="pit">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0f5c56"/>
+          <path d="M8 22.5 V11.5 L16 8 L24 11.5 V22.5 L16 26 Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M16 8 V26" stroke="#fff" stroke-width="1.8"/>
+          <path d="M11 16.5 H14.2 M17.8 15 H21" stroke="#d7f3ef" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span>TSC Tools</span>
+      </a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle-box" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="sr-only" id="nav-toggle-label">Open menu</span>
+      </button>
+      <nav id="site-menu" class="site-menu" aria-label="Primary">
+        <a class="menu-link" href="../" data-nav="home">Home</a>
+        <div class="menu-item">
+          <button type="button" class="menu-btn" id="courses-btn" aria-expanded="false" aria-controls="courses-panel">
+            Trading Academy
+          </button>
+          <div id="courses-panel" class="submenu" hidden>
+            <a href="../trading-class/"><span>All courses</span></a>
+            <a href="../trading-class/#/words"><span>Trading Words</span><span class="sub-meta">Beginner</span></a>
+            <a href="../trading-class/#/tools"><span>Indicators &amp; Tools</span><span class="sub-meta">Level 2</span></a>
+            <a href="../trading-class/#/ict"><span>ICT Concepts</span><span class="sub-meta">Level 3</span></a>
+          </div>
+        </div>
+        <a class="menu-link" href="../trading-class/#/glossary">Dictionary</a>
+        <a class="menu-link" href="../trading-class/#/progress">My Progress</a>
+        <div class="menu-item menu-more">
+          <button type="button" class="menu-btn" id="more-btn" aria-expanded="false" aria-controls="more-panel">
+            Tools
+          </button>
+          <div id="more-panel" class="submenu" hidden>
+            <a href="../calculator/" data-nav="calculator">Position calculator</a>
+            <a href="../meme-screener/" data-nav="tape">Hype Tape</a>
+            <a href="./" data-nav="pit">Meme Pit</a>
+          </div>
+        </div>
+      </nav>
+    </div>
+  </header>
+  <div class="nav-backdrop" id="nav-backdrop" hidden></div>
+  <div class="wrap tool board" id="content">
+    <div class="page-intro">
+      <p class="level">Crypto</p>
+      <h1>The Meme Pit</h1>
+      <p class="lede">A momentum board of crypto meme coins, ranked by volume, turnover, and buzz from CoinGecko, DexScreener, and Reddit mentions when they line up. Risk stamps call out thin liquidity, tiny caps, and already-parabolic pumps.</p>
       <p class="stamp" id="meta">Loading the latest print…</p>
-    </header>
-
-    <p class="lede">A momentum board of crypto meme coins, ranked by volume, turnover, and buzz from CoinGecko, DexScreener, and Reddit mentions when they line up. Risk stamps call out thin liquidity, tiny caps, and already-parabolic pumps.</p>
+    </div>
 
     <div class="sortbar" role="toolbar" aria-label="Sort the pit">
       <span class="lbl">Sort</span>
@@ -541,9 +98,10 @@
       </dl>
     </details>
 
-    <footer>Educational only, not financial advice. · <a href="../meme-screener/">The Hype Tape</a> · <a href="../">Position calculator</a> · <a href="../trading-class/">Trading Class</a></footer>
+    <footer class="page-foot">Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.</footer>
   </div>
 
+  <script src="../assets/site-nav.js?v=1"></script>
   <script>
     (function () {
       const $pit = document.getElementById("pit");

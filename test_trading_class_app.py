@@ -176,7 +176,7 @@ class CatalogMenuTests(unittest.TestCase):
         self.assertIn('data-nav="progress"', html)
         self.assertIn(">Dictionary<", html)
         self.assertIn(">My Progress<", html)
-        self.assertIn("More tools", html)
+        self.assertRegex(html, r">\s*Tools\s*<")
         self.assertIn(">Trading Words<", html)
         self.assertIn("Indicators &amp; Tools", html)
         self.assertIn(">ICT Concepts<", html)
@@ -197,6 +197,41 @@ class CatalogMenuTests(unittest.TestCase):
         self.assertIn("Escape", js)
         self.assertIn("inert", js)
         self.assertIn("sceneThumb", js)
+
+
+class SharedChromeTests(unittest.TestCase):
+    def test_every_html_page_includes_the_shared_stylesheet_and_nav(self) -> None:
+        pages = [
+            ROOT / "index.html",
+            ROOT / "calculator" / "index.html",
+            ROOT / "meme-screener" / "index.html",
+            ROOT / "meme-coins" / "index.html",
+            ROOT / "trading-class" / "index.html",
+        ]
+        for path in pages:
+            html = path.read_text(encoding="utf-8")
+            with self.subTest(page=str(path.relative_to(ROOT))):
+                self.assertIn("assets/site.css?v=", html)
+                self.assertIn('class="topbar"', html)
+                self.assertIn('id="nav-toggle"', html)
+                self.assertIn('id="site-menu"', html)
+                self.assertIn('aria-controls="site-menu"', html)
+                self.assertIn('id="courses-panel"', html)
+                self.assertIn('id="more-panel"', html)
+                self.assertIn(">Home<", html)
+                self.assertIn("Trading Academy", html)
+                self.assertIn("Trading Words", html)
+                self.assertIn("Hype Tape", html)
+                self.assertIn("Position calculator", html)
+                self.assertIn("Meme Pit", html)
+                self.assertRegex(html, r">\s*Tools\s*<")
+                self.assertIn('class="page-foot"', html)
+                self.assertIn("Educational only, not financial advice", html)
+                if path.parent.name == "trading-class":
+                    self.assertIn("app.js?v=", html)
+                    self.assertIn('href="#/"', html)
+                else:
+                    self.assertIn("assets/site-nav.js?v=", html)
 
 
 if __name__ == "__main__":

@@ -7,31 +7,34 @@
   <meta name="description" content="Trading Academy picture books for people who have never traded. Trading Words teaches the jargon. Indicators and Tools teaches the lines on a chart. ICT Concepts teaches Inner Circle Trader ideas in plain words. Includes a Picture Dictionary. Educational only, not financial advice.">
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <title>Trading Academy</title>
-  <link rel="stylesheet" href="styles.css?v=21">
+  <link rel="stylesheet" href="../assets/site.css?v=1">
+  <link rel="stylesheet" href="styles.css?v=22">
 </head>
 <body>
   <a class="skip" href="#app">Skip to content</a>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="#/">
+      <a class="brand" href="../">
         <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
           <rect width="32" height="32" rx="8" fill="#0f5c56"/>
           <path d="M8 22.5 V11.5 L16 8 L24 11.5 V22.5 L16 26 Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
           <path d="M16 8 V26" stroke="#fff" stroke-width="1.8"/>
           <path d="M11 16.5 H14.2 M17.8 15 H21" stroke="#d7f3ef" stroke-width="1.6" stroke-linecap="round"/>
         </svg>
-        <span>Trading Academy</span>
+        <span>TSC Tools</span>
       </a>
       <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
         <span class="nav-toggle-box" aria-hidden="true"><span></span><span></span><span></span></span>
         <span class="sr-only" id="nav-toggle-label">Open menu</span>
       </button>
       <nav id="site-menu" class="site-menu" aria-label="Primary">
+        <a class="menu-link" href="../" data-nav="hub">Home</a>
         <div class="menu-item">
           <button type="button" class="menu-btn" id="courses-btn" data-nav="home" aria-expanded="false" aria-controls="courses-panel">
-            Courses
+            Trading Academy
           </button>
           <div id="courses-panel" class="submenu" hidden>
+            <a href="#/">All courses</a>
             <a href="#/words" data-nav="words"><span>Trading Words</span><span class="sub-meta">Beginner</span></a>
             <a href="#/tools" data-nav="tools"><span>Indicators &amp; Tools</span><span class="sub-meta">Level 2</span></a>
             <a href="#/ict" data-nav="ict"><span>ICT Concepts</span><span class="sub-meta">Level 3</span></a>
@@ -47,12 +50,12 @@
         <a class="menu-link" href="#/progress" data-nav="progress">My Progress</a>
         <div class="menu-item menu-more">
           <button type="button" class="menu-btn" id="more-btn" aria-expanded="false" aria-controls="more-panel">
-            More tools
+            Tools
           </button>
           <div id="more-panel" class="submenu" hidden>
-            <a href="../">Position calculator</a>
-            <a href="../meme-screener/">Hype Tape</a>
-            <a href="../meme-coins/">Meme Pit</a>
+            <a href="../calculator/" data-nav="calculator">Position calculator</a>
+            <a href="../meme-screener/" data-nav="tape">Hype Tape</a>
+            <a href="../meme-coins/" data-nav="pit">Meme Pit</a>
           </div>
         </div>
       </nav>
@@ -65,6 +68,6 @@
     </main>
     <footer class="page-foot">Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.</footer>
   </div>
-  <script src="app.js?v=21"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>
