@@ -10,11 +10,14 @@ Open the shelf and pick a course.
 
 **Indicators & Tools** is the chart-tools book. Same cards: one picture, a short line, and a practice at the end of the chapter. It covers the indicators beginners actually see, and how to keep one or two of them without clutter.
 
-The app is static: `index.html`, `styles.css`, `app.js`, [`book.json`](book.json), and [`indicators.json`](indicators.json). There is no account. Progress for both courses stays in `localStorage` on your device. Nothing calls an AI model or a live data API.
+**ICT Concepts** is the Inner Circle Trader book. Same cards. It covers the ideas beginners hear first: structure, liquidity, fair value gaps, order blocks, premium and discount, sessions, and one simple story with the loss named first. It is a framework, not a promise. Each short name is spelled out the first time it appears.
 
-[`trading_class.py`](../trading_class.py) can post one Trading Words chapter to Discord. The action is `workflow_dispatch` only until a sample is approved. Pass `--book` to preview the indicators book instead.
+The app is static: `index.html`, `styles.css`, `app.js`, [`book.json`](book.json), [`indicators.json`](indicators.json), and [`ict.json`](ict.json). There is no account. Progress for all three courses stays in `localStorage` on your device. Nothing calls an AI model or a live data API.
+
+[`trading_class.py`](../trading_class.py) can post one Trading Words chapter to Discord. The action is `workflow_dispatch` only until a sample is approved. Pass `--book` to preview another course instead.
 
 ```bash
 python trading_class.py --lesson 1 --render /tmp/chapter1.md
 python trading_class.py --book trading-class/indicators.json --lesson 1 --render /tmp/indicators1.md
+python trading_class.py --book trading-class/ict.json --lesson 1 --render /tmp/ict1.md
 ```

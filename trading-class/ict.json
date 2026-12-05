@@ -1,0 +1,701 @@
+{
+  "version": 1,
+  "title": "ICT Concepts",
+  "subtitle": "A picture book of Inner Circle Trader ideas, in plain words.",
+  "channel_name": "🎓│trading-class",
+  "channel_id": "1576743870258094264",
+  "embed_color": 15119440,
+  "start_date": "2027-05-10",
+  "poll_duration_hours": 24,
+  "disclaimer": "Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.",
+  "chapters": [
+    {
+      "id": "what-ict",
+      "number": 1,
+      "title": "What ICT Is",
+      "summary": "A way to read charts. Not a promise.",
+      "pages": [
+        {
+          "term": "ICT",
+          "scene": "ict-name",
+          "text": "ICT means Inner Circle Trader. It is a name for one way to read a chart."
+        },
+        {
+          "term": "Framework",
+          "scene": "ict-lens",
+          "text": "A framework is a set of ideas for looking. It is not a machine that prints money."
+        },
+        {
+          "term": "No Promise",
+          "scene": "ict-maybe",
+          "text": "These ideas can be wrong. A pretty picture is not a promise of profit."
+        },
+        {
+          "term": "Backtest",
+          "scene": "ict-old-charts",
+          "text": "Backtest means trying the idea on old charts first. Practice before real money."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "ict-maybe",
+          "question": "What is ICT?",
+          "answers": [
+            "A way to read charts",
+            "A promise of profit",
+            "A lucky coin"
+          ],
+          "correct_index": 0,
+          "explanation": "ICT means Inner Circle Trader. It is a framework for looking at charts. It is not a guarantee, so try the ideas on old charts first."
+        }
+      ],
+      "terms": [
+        {
+          "term": "ICT",
+          "definition": "Inner Circle Trader. A named way to read charts.",
+          "example": "ICT is a framework, not a magic button.",
+          "category": "Basics",
+          "icon": "eye"
+        },
+        {
+          "term": "Framework",
+          "definition": "A set of ideas for looking. Two people can draw it differently.",
+          "example": "Glasses help you look. They do not move the price.",
+          "category": "Basics",
+          "icon": "chart"
+        },
+        {
+          "term": "Backtest",
+          "definition": "Trying an idea on old charts before you risk money.",
+          "example": "Scroll back and see if the idea even showed up.",
+          "category": "Basics",
+          "icon": "clock"
+        },
+        {
+          "term": "Guarantee",
+          "definition": "A promise that something will happen. ICT is not one.",
+          "example": "A green candle is not a guarantee of the next one.",
+          "category": "Basics",
+          "icon": "shield"
+        }
+      ]
+    },
+    {
+      "id": "market-structure",
+      "number": 2,
+      "title": "Market Structure",
+      "summary": "Peaks, valleys, and when the push turns.",
+      "pages": [
+        {
+          "term": "Peaks & Valleys",
+          "scene": "swing-points",
+          "text": "A swing high is a peak. A swing low is a valley. Market structure is the pattern they make."
+        },
+        {
+          "term": "The Trend",
+          "scene": "trend-steps",
+          "text": "Higher peaks and higher valleys mean an uptrend. Lower peaks and lower valleys mean a downtrend."
+        },
+        {
+          "term": "Break of Structure",
+          "scene": "bos-break",
+          "text": "A break of structure, or BOS, is price pushing through a peak or valley in the trend's direction."
+        },
+        {
+          "term": "Change of Character",
+          "scene": "choch-turn",
+          "text": "A change of character, or CHoCH, is a break the other way. People also call that a market structure shift, or MSS."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "choch-turn",
+          "question": "Price was rising, then it broke the last valley. What is that?",
+          "answers": [
+            "A change of character",
+            "A brand-new contract",
+            "A free lunch"
+          ],
+          "correct_index": 0,
+          "explanation": "A change of character, also called a market structure shift, is a break against the old trend. The push may be turning."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Swing high",
+          "definition": "A peak. Price was lower on both sides of it.",
+          "example": "The top of a hill on the candles is a swing high.",
+          "category": "Structure",
+          "icon": "ceiling"
+        },
+        {
+          "term": "Swing low",
+          "definition": "A valley. Price was higher on both sides of it.",
+          "example": "The bottom of a dip is a swing low.",
+          "category": "Structure",
+          "icon": "floor"
+        },
+        {
+          "term": "Market structure",
+          "definition": "The pattern of peaks and valleys. It shows who has been pushing.",
+          "example": "Higher peaks and higher valleys is an up move.",
+          "category": "Structure",
+          "icon": "wave"
+        },
+        {
+          "term": "Break of structure",
+          "definition": "Price pushes through a peak or valley in the trend's direction. Shortened to BOS.",
+          "example": "An uptrend makes a new high. That break says the rise is still going.",
+          "category": "Structure",
+          "icon": "bolt"
+        },
+        {
+          "term": "Change of character",
+          "definition": "A break the other way. Shortened to CHoCH. The trend may be turning.",
+          "example": "Price was rising, then it broke the last valley.",
+          "category": "Structure",
+          "icon": "arrow"
+        },
+        {
+          "term": "Market structure shift",
+          "definition": "Another name for a change of character. Shortened to MSS.",
+          "example": "The rise fails and price breaks the last valley.",
+          "category": "Structure",
+          "icon": "pulse"
+        }
+      ]
+    },
+    {
+      "id": "liquidity",
+      "number": 3,
+      "title": "Liquidity",
+      "summary": "Where stops sit, and the poke that grabs them.",
+      "pages": [
+        {
+          "term": "Buy-Side",
+          "scene": "buy-stops",
+          "text": "Buy-side liquidity sits above old highs. That is where many buy stops wait."
+        },
+        {
+          "term": "Sell-Side",
+          "scene": "sell-stops",
+          "text": "Sell-side liquidity sits under old lows. That is where many sell stops wait."
+        },
+        {
+          "term": "Equal Highs",
+          "scene": "equal-levels",
+          "text": "Equal highs are peaks at almost the same price. Equal lows are valleys lined up the same way."
+        },
+        {
+          "term": "The Sweep",
+          "scene": "stop-sweep",
+          "text": "A liquidity sweep is a quick poke through those stops. Price grabs them, then often turns. It is also called a stop hunt."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "buy-stops",
+          "question": "Where do many buy stops sit?",
+          "answers": [
+            "Above old highs",
+            "Inside the candle body",
+            "On the clock"
+          ],
+          "correct_index": 0,
+          "explanation": "Buy-side liquidity is the cluster of buy stops that often rests just above old highs. A sweep pokes through them. It does not have to reverse."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Buy-side liquidity",
+          "definition": "Buy stops resting above old highs.",
+          "example": "A prior peak often has buy stops just above it.",
+          "category": "Liquidity",
+          "icon": "arrow"
+        },
+        {
+          "term": "Sell-side liquidity",
+          "definition": "Sell stops resting under old lows.",
+          "example": "A prior valley often has sell stops just under it.",
+          "category": "Liquidity",
+          "icon": "down"
+        },
+        {
+          "term": "Equal highs",
+          "definition": "Two or more peaks at almost the same price.",
+          "example": "A flat double top is a pool of buy-side liquidity.",
+          "category": "Liquidity",
+          "icon": "ceiling"
+        },
+        {
+          "term": "Equal lows",
+          "definition": "Two or more valleys at almost the same price.",
+          "example": "A flat double bottom is a pool of sell-side liquidity.",
+          "category": "Liquidity",
+          "icon": "floor"
+        },
+        {
+          "term": "Liquidity sweep",
+          "definition": "A quick poke through resting stops. Also called a stop hunt. Often turns, not always.",
+          "example": "Price pokes above equal highs, then closes back under them.",
+          "category": "Liquidity",
+          "icon": "bolt"
+        }
+      ]
+    },
+    {
+      "id": "fair-value-gaps",
+      "number": 4,
+      "title": "Fair Value Gaps",
+      "summary": "The hole a fast jump leaves behind.",
+      "pages": [
+        {
+          "term": "Fair Value Gap",
+          "scene": "fvg-pocket",
+          "text": "A fair value gap, or FVG, is a hole left when price jumps and skips a pocket."
+        },
+        {
+          "term": "Imbalance",
+          "scene": "imbalance-rush",
+          "text": "Imbalance means one side rushed. A fast push like that is called displacement."
+        },
+        {
+          "term": "The Fill",
+          "scene": "gap-return",
+          "text": "A fill is price coming back into the hole. It happens often. It does not have to happen."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "fvg-pocket",
+          "question": "What is a fair value gap?",
+          "answers": [
+            "A hole price left behind",
+            "A fill that must happen",
+            "The name of a broker"
+          ],
+          "correct_index": 0,
+          "explanation": "A fair value gap is an empty pocket between candles. Price often comes back to it. Often is not always."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Fair value gap",
+          "definition": "A hole between candles after price jumps. Shortened to FVG.",
+          "example": "A big middle candle leaves a pocket the neighbors do not touch.",
+          "category": "Gaps",
+          "icon": "gap"
+        },
+        {
+          "term": "Imbalance",
+          "definition": "One side rushed, so the other side barely got to trade.",
+          "example": "A fair value gap is a picture of imbalance.",
+          "category": "Gaps",
+          "icon": "pulse"
+        },
+        {
+          "term": "Fill",
+          "definition": "Price coming back into a fair value gap. Often, not always.",
+          "example": "A later wick dips into the hole. That is a fill starting.",
+          "category": "Gaps",
+          "icon": "arrow"
+        },
+        {
+          "term": "Displacement",
+          "definition": "A fast, strong push. It often leaves a fair value gap.",
+          "example": "One huge candle that skips a pocket is displacement.",
+          "category": "Gaps",
+          "icon": "bolt"
+        }
+      ]
+    },
+    {
+      "id": "order-blocks",
+      "number": 5,
+      "title": "Order Blocks",
+      "summary": "The last opposite candle, and a block that flips.",
+      "pages": [
+        {
+          "term": "Order Block",
+          "scene": "ob-last",
+          "text": "An order block is the last opposite candle before a strong push. Traders watch that candle if price comes back."
+        },
+        {
+          "term": "Bullish Block",
+          "scene": "bull-ob",
+          "text": "A bullish order block is the last down candle right before price runs up."
+        },
+        {
+          "term": "Bearish Block",
+          "scene": "bear-ob",
+          "text": "A bearish order block is the last up candle right before price drops."
+        },
+        {
+          "term": "Breaker Block",
+          "scene": "breaker-flip",
+          "text": "A breaker block is an order block that failed. Price smashed it, and the block flips sides."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "bull-ob",
+          "question": "What is a bullish order block?",
+          "answers": [
+            "The last down candle before a rise",
+            "Any green candle",
+            "A promise to buy"
+          ],
+          "correct_index": 0,
+          "explanation": "A bullish order block is the last down candle before a strong push up. Traders watch it if price returns. It can fail."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Order block",
+          "definition": "The last opposite candle before a strong push away.",
+          "example": "Traders watch that candle if price comes back. It can fail.",
+          "category": "Blocks",
+          "icon": "block"
+        },
+        {
+          "term": "Bullish order block",
+          "definition": "The last down candle before price runs up.",
+          "example": "A red candle, then a strong green push.",
+          "category": "Blocks",
+          "icon": "bull"
+        },
+        {
+          "term": "Bearish order block",
+          "definition": "The last up candle before price drops.",
+          "example": "A green candle, then a strong red drop.",
+          "category": "Blocks",
+          "icon": "bear"
+        },
+        {
+          "term": "Breaker block",
+          "definition": "An order block that failed and flipped. Price smashed through it.",
+          "example": "A floor that broke can later act like a ceiling.",
+          "category": "Blocks",
+          "icon": "shield"
+        }
+      ]
+    },
+    {
+      "id": "premium-discount",
+      "number": 6,
+      "title": "Premium & Discount",
+      "summary": "The middle of a swing, and the cheap half.",
+      "pages": [
+        {
+          "term": "The Range",
+          "scene": "range-box",
+          "text": "A dealing range is the box from a swing low up to a swing high."
+        },
+        {
+          "term": "The Middle",
+          "scene": "half-line",
+          "text": "Equilibrium is the 50% line in the middle of that box."
+        },
+        {
+          "term": "Cheap & Expensive",
+          "scene": "prem-disc",
+          "text": "Premium is the expensive half above 50%. Discount is the cheap half below it."
+        },
+        {
+          "term": "OTE",
+          "scene": "ote-band",
+          "text": "OTE means optimal trade entry. It is a band about 62% to 79% back through the range."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "prem-disc",
+          "question": "Where is the discount half of a range?",
+          "answers": [
+            "Below the 50% middle",
+            "Above the 50% middle",
+            "Only at the open"
+          ],
+          "correct_index": 0,
+          "explanation": "Discount is the cheap half, below the 50% equilibrium. Premium is the expensive half above it. OTE is only a band inside a half, not a sure entry."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Dealing range",
+          "definition": "The box from a swing low to a swing high.",
+          "example": "Premium and discount are measured inside that box.",
+          "category": "Range",
+          "icon": "bands"
+        },
+        {
+          "term": "Equilibrium",
+          "definition": "The 50% line in the middle of a dealing range.",
+          "example": "Half the box is above it. Half is below it.",
+          "category": "Range",
+          "icon": "scale"
+        },
+        {
+          "term": "Premium",
+          "definition": "The expensive half of a range, above the 50% line.",
+          "example": "A sell idea often looks in premium. It can still fail.",
+          "category": "Range",
+          "icon": "star"
+        },
+        {
+          "term": "Discount",
+          "definition": "The cheap half of a range, below the 50% line.",
+          "example": "A buy idea often looks in discount. It can still fail.",
+          "category": "Range",
+          "icon": "tag"
+        },
+        {
+          "term": "OTE",
+          "definition": "Optimal trade entry. A band about 62% to 79% back through the range. A place to look, not a button.",
+          "example": "On a buy story the band sits in the cheap half.",
+          "category": "Range",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "id": "sessions-killzones",
+      "number": 7,
+      "title": "Sessions & Kill Zones",
+      "summary": "Asia, London, and New York, with both clocks.",
+      "pages": [
+        {
+          "term": "Kill Zones",
+          "scene": "session-day",
+          "text": "A session is a part of the day. A kill zone is the short busy slice inside it."
+        },
+        {
+          "term": "Asia",
+          "scene": "asia-range",
+          "text": "Asia is often a quiet range. Many mark 8 PM to midnight Eastern, or 5 to 9 PM Pacific."
+        },
+        {
+          "term": "London",
+          "scene": "london-open",
+          "text": "The London kill zone is about 2 to 5 AM Eastern. That is 11 PM to 2 AM Pacific."
+        },
+        {
+          "term": "New York",
+          "scene": "ny-open",
+          "text": "The New York kill zone is about 7 to 10 AM Eastern. That is 4 to 7 AM Pacific."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "ny-open",
+          "question": "The New York kill zone is 7 to 10 AM Eastern. What is that in Pacific Time?",
+          "answers": [
+            "About 4 to 7 AM PT",
+            "About noon to 3 PM PT",
+            "All day and all night"
+          ],
+          "correct_index": 0,
+          "explanation": "The New York kill zone is about 7 to 10 AM Eastern, which is 4 to 7 AM Pacific. It is a busy window people watch. It is not a promise."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Session",
+          "definition": "A named part of the trading day, such as Asia, London, or New York.",
+          "example": "London and New York are usually busier than Asia.",
+          "category": "Time",
+          "icon": "clock"
+        },
+        {
+          "term": "Kill zone",
+          "definition": "A short busy slice of a session when many ICT traders look for a setup. Not a promise.",
+          "example": "The London kill zone is a few early hours, not the whole day.",
+          "category": "Time",
+          "icon": "bell"
+        },
+        {
+          "term": "Asia session",
+          "definition": "Often a quiet range. Many mark 8 PM to midnight Eastern, which is 5 to 9 PM Pacific.",
+          "example": "Small candles in a box are a common Asia picture.",
+          "category": "Time",
+          "icon": "moon"
+        },
+        {
+          "term": "London session",
+          "definition": "Often the first big push. The kill zone is about 2 to 5 AM Eastern, or 11 PM to 2 AM Pacific.",
+          "example": "Price leaves the Asia box during the London window.",
+          "category": "Time",
+          "icon": "sun"
+        },
+        {
+          "term": "New York session",
+          "definition": "The other busy morning window. The kill zone is about 7 to 10 AM Eastern, or 4 to 7 AM Pacific.",
+          "example": "New York can continue the London move or reverse it.",
+          "category": "Time",
+          "icon": "crowd"
+        }
+      ]
+    },
+    {
+      "id": "power-of-three",
+      "number": 8,
+      "title": "Power of 3",
+      "summary": "The day's three parts, and a guess you can check.",
+      "pages": [
+        {
+          "term": "Power of 3",
+          "scene": "amd-three",
+          "text": "Power of 3 is a story of the day in three parts: accumulation, manipulation, and distribution. People shorten that to AMD."
+        },
+        {
+          "term": "Accumulation",
+          "scene": "accum-quiet",
+          "text": "Accumulation is the quiet part. Price sits in a small range and builds."
+        },
+        {
+          "term": "Manipulation",
+          "scene": "manip-poke",
+          "text": "Manipulation, sometimes called a Judas swing, is a fake poke. It is a story, not a promise."
+        },
+        {
+          "term": "Distribution",
+          "scene": "distrib-run",
+          "text": "Distribution is the real move after the poke. It is the part that runs."
+        },
+        {
+          "term": "Daily Bias",
+          "scene": "daily-guess",
+          "text": "Daily bias is your guess for the day's direction. Check it on the chart. It can be wrong."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "amd-three",
+          "question": "What is the middle part of power of 3?",
+          "answers": [
+            "Manipulation, a fake poke",
+            "A guaranteed profit",
+            "Closing the account"
+          ],
+          "correct_index": 0,
+          "explanation": "Power of 3 is accumulation, manipulation, then distribution. The middle is often a poke that grabs stops. Daily bias is still only a guess."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Power of 3",
+          "definition": "A story of the day in three parts. Shortened to AMD: accumulation, manipulation, distribution.",
+          "example": "Quiet, then a fake poke, then the real run.",
+          "category": "Day",
+          "icon": "grid"
+        },
+        {
+          "term": "Accumulation",
+          "definition": "The quiet part, when price sits in a small range and builds.",
+          "example": "The Asia range is a common accumulation picture.",
+          "category": "Day",
+          "icon": "bars"
+        },
+        {
+          "term": "Manipulation",
+          "definition": "A fake poke that grabs stops before the real move. A story, not a promise.",
+          "example": "Price pokes under the range, then turns.",
+          "category": "Day",
+          "icon": "bolt"
+        },
+        {
+          "term": "Judas swing",
+          "definition": "A fake push, often near a session open, that grabs stops before the real move.",
+          "example": "A poke the wrong way at the open, then a turn.",
+          "category": "Day",
+          "icon": "wave"
+        },
+        {
+          "term": "Distribution",
+          "definition": "The real move after the poke. The part that runs.",
+          "example": "After the fake low, price runs up.",
+          "category": "Day",
+          "icon": "arrow"
+        },
+        {
+          "term": "Daily bias",
+          "definition": "Your guess for the day's direction. Check it. It can be wrong.",
+          "example": "A higher-high chart can suggest an up day. It can still fall.",
+          "category": "Day",
+          "icon": "eye"
+        }
+      ]
+    },
+    {
+      "id": "simple-setup",
+      "number": 9,
+      "title": "A Simple Setup",
+      "summary": "One story, with the loss named first.",
+      "pages": [
+        {
+          "term": "One Story",
+          "scene": "setup-steps",
+          "text": "One simple story: a daily bias, a sweep of stops, a shift, then a gap to watch."
+        },
+        {
+          "term": "Risk First",
+          "scene": "risk-first",
+          "text": "Name the loss before you dream about the win. If you cannot say the loss, skip the trade."
+        },
+        {
+          "term": "Small Size",
+          "scene": "stop-small",
+          "text": "The stop is the price that proves you wrong. Size the trade so that loss stays small."
+        },
+        {
+          "term": "Not a Signal",
+          "scene": "old-check",
+          "text": "Backtest the story on old charts. A lesson is not a signal, and nothing here promises profit."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "risk-first",
+          "question": "What should you name before you dream about a win?",
+          "answers": [
+            "How much you can lose",
+            "A lucky number",
+            "Tomorrow's closing price"
+          ],
+          "correct_index": 0,
+          "explanation": "Risk comes first. Name the stop and the money you can lose, then size the trade. Backtest the story. This lesson is not a live signal."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Trade idea",
+          "definition": "A story you can point at on the chart. It is not an order yet.",
+          "example": "Bias, a sweep, a shift, then a gap. That is one story.",
+          "category": "Risk",
+          "icon": "list"
+        },
+        {
+          "term": "Risk",
+          "definition": "The money you can lose if the idea is wrong.",
+          "example": "Risk a small piece, not the whole account.",
+          "category": "Risk",
+          "icon": "shield"
+        },
+        {
+          "term": "Protective stop",
+          "definition": "The price that proves the idea wrong, where the loss is cut.",
+          "example": "If price goes back through the sweep, the idea failed.",
+          "category": "Risk",
+          "icon": "line"
+        },
+        {
+          "term": "Position size",
+          "definition": "How big the trade is. Size it from the loss you can accept.",
+          "example": "A wide stop needs a smaller size so the dollars stay small.",
+          "category": "Risk",
+          "icon": "scale"
+        }
+      ]
+    }
+  ]
+}

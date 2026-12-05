@@ -103,6 +103,7 @@ class BookTests(unittest.TestCase):
             ROOT / "trading-class" / "index.html",
             ROOT / "trading-class" / "app.js",
             ROOT / "trading-class" / "book.json",
+            ROOT / "trading-class" / "ict.json",
             ROOT / "trading-class" / "README.md",
         ]
         for path in paths:
@@ -281,6 +282,118 @@ class IndicatorsBookTests(unittest.TestCase):
             self.assertEqual(code, 0)
             text = preview.read_text(encoding="utf-8")
             self.assertIn("What Indicators Are", text)
+            self.assertNotIn("discord.com/api/webhooks", text)
+
+
+class IctBookTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.path = ROOT / "trading-class" / "ict.json"
+        cls.book = tc.load_book(cls.path)
+        cls.words = tc.load_book(BOOK_PATH)
+        cls.tools = tc.load_book(ROOT / "trading-class" / "indicators.json")
+
+    def test_ict_book_matches_the_picture_book_rules(self) -> None:
+        self.assertEqual(self.book["title"], "ICT Concepts")
+        self.assertIn("not financial advice", self.book["disclaimer"].lower())
+        self.assertIn("backtest", json.dumps(self.book).lower())
+        self.assertEqual(tc.validate_book(self.book), [])
+        self.assertEqual(
+            [chapter["title"] for chapter in self.book["chapters"]],
+            [
+                "What ICT Is",
+                "Market Structure",
+                "Liquidity",
+                "Fair Value Gaps",
+                "Order Blocks",
+                "Premium & Discount",
+                "Sessions & Kill Zones",
+                "Power of 3",
+                "A Simple Setup",
+            ],
+        )
+        self.assertEqual(
+            [chapter["id"] for chapter in self.book["chapters"]],
+            [
+                "what-ict",
+                "market-structure",
+                "liquidity",
+                "fair-value-gaps",
+                "order-blocks",
+                "premium-discount",
+                "sessions-killzones",
+                "power-of-three",
+                "simple-setup",
+            ],
+        )
+
+    def test_chapter_ids_do_not_collide_with_the_other_courses(self) -> None:
+        word_ids = {chapter["id"] for chapter in self.words["chapters"]}
+        tool_ids = {chapter["id"] for chapter in self.tools["chapters"]}
+        ict_ids = [chapter["id"] for chapter in self.book["chapters"]]
+        self.assertEqual(len(ict_ids), len(set(ict_ids)))
+        self.assertFalse(word_ids & set(ict_ids))
+        self.assertFalse(tool_ids & set(ict_ids))
+        self.assertFalse(word_ids & tool_ids)
+
+    def test_dictionary_defines_the_core_acronyms(self) -> None:
+        terms = [item["term"] for chapter in self.book["chapters"] for item in chapter["terms"]]
+        folded = {name.casefold() for name in terms}
+        self.assertEqual(len(terms), len(folded))
+        for needed in (
+            "ICT",
+            "Break of structure",
+            "Change of character",
+            "Market structure shift",
+            "Buy-side liquidity",
+            "Sell-side liquidity",
+            "Equal highs",
+            "Equal lows",
+            "Liquidity sweep",
+            "Fair value gap",
+            "Order block",
+            "Breaker block",
+            "Equilibrium",
+            "Premium",
+            "Discount",
+            "OTE",
+            "Kill zone",
+            "Power of 3",
+            "Judas swing",
+            "Daily bias",
+        ):
+            self.assertIn(needed, terms)
+        blob = json.dumps(self.book)
+        for acronym, spelled in (
+            ("ICT", "Inner Circle Trader"),
+            ("BOS", "break of structure"),
+            ("CHoCH", "change of character"),
+            ("MSS", "market structure shift"),
+            ("FVG", "fair value gap"),
+            ("OTE", "optimal trade entry"),
+            ("AMD", "accumulation, manipulation, and distribution"),
+        ):
+            self.assertIn(acronym, blob)
+            self.assertIn(spelled.lower(), blob.lower())
+        self.assertIn("Pacific", blob)
+        self.assertIn("Eastern", blob)
+        self.assertNotIn("promise of profit", self.book["chapters"][0]["quiz"][0]["answers"][0])
+
+    def test_every_chapter_post_fits_discord(self) -> None:
+        for chapter in self.book["chapters"]:
+            message = tc.build_message(self.book, chapter)
+            with self.subTest(chapter=chapter["id"]):
+                self.assertEqual(tc.validate_message(message), [])
+                self.assertIn("#/read/" + chapter["id"] + "/0", message["content"])
+
+    def test_render_preview_stays_local(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            preview = Path(tmp) / "chapter.md"
+            code = tc.main(["--book", str(self.path), "--lesson", "1", "--render", str(preview)])
+            self.assertEqual(code, 0)
+            text = preview.read_text(encoding="utf-8")
+            self.assertIn("What ICT Is", text)
+            self.assertIn("Inner Circle Trader", text)
             self.assertNotIn("discord.com/api/webhooks", text)
 
 

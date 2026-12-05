@@ -109,5 +109,55 @@ class IndicatorsCourseTests(unittest.TestCase):
                 self.assertIn("\n      " + term["icon"] + ":", js)
 
 
+class IctCourseTests(unittest.TestCase):
+    def test_shelf_adds_ict_without_dropping_the_other_routes(self) -> None:
+        html = (APP / "index.html").read_text(encoding="utf-8")
+        js = (APP / "app.js").read_text(encoding="utf-8")
+        css = (APP / "styles.css").read_text(encoding="utf-8")
+        self.assertIn('href="#/words"', html)
+        self.assertIn('href="#/tools"', html)
+        self.assertIn('href="#/ict"', html)
+        self.assertIn('href="#/glossary"', html)
+        self.assertIn('data-nav="ict"', html)
+        self.assertIn('"#/words"', js)
+        self.assertIn('"#/tools"', js)
+        self.assertIn('"#/ict"', js)
+        self.assertIn('"#/read/"', js)
+        self.assertIn('"#/glossary"', js)
+        self.assertIn('"#/tools/glossary"', js)
+        self.assertIn('"#/tools/read/"', js)
+        self.assertIn('"#/ict/glossary"', js)
+        self.assertIn('"#/ict/read/"', js)
+        self.assertIn('["words", "tools", "ict"]', js)
+        self.assertIn('TOOLS_URL = "indicators.json"', js)
+        self.assertIn('ICT_URL = "ict.json"', js)
+        self.assertEqual(js.count("tsc-trading-academy-v1"), 1)
+        self.assertIn("Three picture books", js)
+        css_version = re.search(r"styles\.css\?v=(\d+)", html)
+        js_version = re.search(r"app\.js\?v=(\d+)", html)
+        self.assertIsNotNone(css_version)
+        self.assertIsNotNone(js_version)
+        self.assertEqual(css_version.group(1), js_version.group(1))
+        self.assertGreaterEqual(int(css_version.group(1)), 20)
+        mobile = re.search(r"@media \(max-width: 720px\) \{(.+?)\n\}", css, re.S)
+        self.assertIsNotNone(mobile)
+        self.assertIn(".course-grid { grid-template-columns: 1fr; }", mobile.group(1))
+        self.assertIn("grid-template-columns: repeat(3, 1fr);", css)
+
+    def test_ict_pages_have_pictures_and_icons(self) -> None:
+        js = (APP / "app.js").read_text(encoding="utf-8")
+        ict = json.loads((APP / "ict.json").read_text(encoding="utf-8"))
+        self.assertTrue((APP / "ict.json").is_file())
+        self.assertFalse((APP / "courses").exists())
+        self.assertFalse((APP / "course-3.json").exists())
+        for chapter in ict["chapters"]:
+            self.assertEqual(len(chapter["quiz"]), 1)
+            for item in chapter["pages"]:
+                self.assertIn('"' + item["scene"] + '"', js)
+                self.assertNotIn("Slide", item["text"])
+            for term in chapter["terms"]:
+                self.assertIn("\n      " + term["icon"] + ":", js)
+
+
 if __name__ == "__main__":
     unittest.main()

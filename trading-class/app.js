@@ -1,5 +1,7 @@
 /* Trading Academy picture books. Pictures and short lines only.
    Trading Words stays on #/read/<id>/<page> and #/glossary.
+   Indicators stay on #/tools. ICT Concepts stays on #/ict.
+   A #/read/<id> link still opens the chapter wherever it lives.
    Progress for every course stays in localStorage on this device. */
 (function () {
   "use strict";
@@ -7,6 +9,7 @@
   var STORAGE_KEY = "tsc-trading-academy-v1";
   var BOOK_URL = "book.json";
   var TOOLS_URL = "indicators.json";
+  var ICT_URL = "ict.json";
 
   var state = { books: {}, progress: loadProgress() };
   var glossaryUi = { q: "", category: "all" };
@@ -55,6 +58,13 @@
       }
       return { name: "home", course: "tools" };
     }
+    if (parts[0] === "ict") {
+      if (parts[1] === "glossary") return { name: "glossary", course: "ict" };
+      if (parts[1] === "read" && parts[2]) {
+        return { name: "read", course: "ict", id: decodeURIComponent(parts[2]), page: Number(parts[3] || 0) };
+      }
+      return { name: "home", course: "ict" };
+    }
     return { name: "shelf" };
   }
 
@@ -93,16 +103,21 @@
   }
 
   function coverHash(course) {
-    return course === "tools" ? "#/tools" : "#/words";
+    if (course === "tools") return "#/tools";
+    if (course === "ict") return "#/ict";
+    return "#/words";
   }
 
   function glossaryHash(course) {
-    return course === "tools" ? "#/tools/glossary" : "#/glossary";
+    if (course === "tools") return "#/tools/glossary";
+    if (course === "ict") return "#/ict/glossary";
+    return "#/glossary";
   }
 
   function readHash(course, id, page) {
     var slug = encodeURIComponent(id) + "/" + page;
     if (course === "tools") return "#/tools/read/" + slug;
+    if (course === "ict") return "#/ict/read/" + slug;
     return "#/read/" + slug;
   }
 
@@ -1094,6 +1109,452 @@
         "A tidy chart with candles, one average, small volume bars, and a check."
       );
     },
+    "ict-name": function () {
+      return frame(
+        '<circle cx="210" cy="140" r="92" fill="#1c7c66"/>' +
+        text(210, 132, "ICT", "#fff", 48) +
+        text(210, 168, "ideas", "#e6b450", 20) +
+        candle(390, 70, 150, 96, 190) +
+        candle(450, 58, 140, 88, 176) +
+        candle(510, 80, 150, 108, 186) +
+        text(450, 250, "Inner Circle Trader", "#1b2230", 20),
+        "The letters ICT beside a few candles."
+      );
+    },
+    "ict-lens": function () {
+      return frame(
+        '<rect x="70" y="48" width="250" height="180" rx="28" fill="none" stroke="#1b2230" stroke-width="10"/>' +
+        candle(150, 78, 140, 100, 180) +
+        candle(210, 70, 150, 96, 190) +
+        text(195, 268, "A way to look", "#1b2230", 24) +
+        '<rect x="390" y="70" width="180" height="140" rx="18" fill="#efe6cf"/>' +
+        text(480, 130, "Not a", "#6d6458", 22) +
+        text(480, 164, "machine", "#b94a3c", 26),
+        "A window looking at candles, next to a card that says it is not a machine."
+      );
+    },
+    "ict-maybe": function () {
+      return frame(
+        '<path d="M70 190 L180 120 L260 150 L360 70" fill="none" stroke="#1c7c66" stroke-width="8" stroke-linecap="round"/>' +
+        '<circle cx="430" cy="120" r="54" fill="#fff7e8" stroke="#e6b450" stroke-width="6"/>' +
+        text(430, 132, "?", "#b8862c", 54) +
+        text(320, 250, "Maybe. Not a promise.", "#1b2230", 26),
+        "A rising line that ends in a question mark."
+      );
+    },
+    "ict-old-charts": function () {
+      return frame(
+        panel(40, 70, 150, 120, "#efe6cf") + text(115, 140, "Mon", "#6d6458", 26) +
+        panel(210, 50, 150, 120, "#fff7e8") + text(285, 120, "Tue", "#1b2230", 26) +
+        panel(380, 70, 150, 120, "#d7efe8") + text(455, 140, "Wed", "#1c7c66", 26) +
+        '<circle cx="520" cy="200" r="36" fill="#e6b450"/>' +
+        '<circle cx="520" cy="200" r="16" fill="none" stroke="#1b2230" stroke-width="4"/>' +
+        '<path d="M544 224 L572 252" stroke="#1b2230" stroke-width="8" stroke-linecap="round"/>' +
+        text(250, 250, "Old charts first", "#1b2230", 24),
+        "Three old day cards and a magnifying glass."
+      );
+    },
+    "swing-points": function () {
+      return frame(
+        '<path d="M70 190 L170 70 L280 210 L400 60 L530 200" fill="none" stroke="#1b2230" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>' +
+        '<circle cx="170" cy="70" r="8" fill="#1c7c66"/>' +
+        '<circle cx="280" cy="210" r="8" fill="#b94a3c"/>' +
+        '<circle cx="400" cy="60" r="8" fill="#1c7c66"/>' +
+        '<circle cx="530" cy="200" r="8" fill="#b94a3c"/>' +
+        text(170, 48, "High", "#1c7c66", 18) +
+        text(280, 246, "Low", "#b94a3c", 18) +
+        text(400, 40, "High", "#1c7c66", 18) +
+        text(560, 246, "Low", "#b94a3c", 18),
+        "A zigzag of peaks labeled high and valleys labeled low."
+      );
+    },
+    "trend-steps": function () {
+      return frame(
+        '<path d="M50 220 L120 160 L170 190 L250 80" fill="none" stroke="#1c7c66" stroke-width="6" stroke-linejoin="round"/>' +
+        text(250, 58, "HH", "#1c7c66", 22) +
+        text(170, 220, "HL", "#1c7c66", 20) +
+        text(140, 268, "Up", "#1c7c66", 26) +
+        '<path d="M360 70 L440 140 L490 100 L590 220" fill="none" stroke="#b94a3c" stroke-width="6" stroke-linejoin="round"/>' +
+        text(360, 52, "LH", "#b94a3c", 22) +
+        text(590, 252, "LL", "#b94a3c", 20) +
+        text(490, 268, "Down", "#b94a3c", 26),
+        "An up staircase marked HH and HL, and a down staircase marked LH and LL."
+      );
+    },
+    "bos-break": function () {
+      return frame(
+        '<line x1="80" y1="100" x2="520" y2="100" stroke="#b8862c" stroke-width="3" stroke-dasharray="8 6"/>' +
+        text(130, 84, "Old high", "#b8862c", 16) +
+        candle(160, 150, 190, 160, 220) +
+        candle(250, 120, 180, 140, 210) +
+        candle(340, 90, 160, 120, 190) +
+        candle(450, 48, 130, 72, 160) +
+        text(520, 160, "BOS", "#1c7c66", 28),
+        "A candle closing above a dashed line marked as the old high, labeled BOS."
+      );
+    },
+    "choch-turn": function () {
+      return frame(
+        text(168, 40, "Last valley", "#b94a3c", 18) +
+        '<line x1="80" y1="168" x2="500" y2="168" stroke="#b94a3c" stroke-width="3" stroke-dasharray="8 6"/>' +
+        candle(150, 108, 148, 120, 168) +
+        candle(250, 58, 140, 90, 150) +
+        candle(345, 78, 118, 142, 158) +
+        candle(460, 96, 128, 220, 248) +
+        text(545, 236, "CHoCH", "#b94a3c", 24),
+        "Price rises, then a red candle closes through the last valley, labeled CHoCH."
+      );
+    },
+    "buy-stops": function () {
+      return frame(
+        '<line x1="70" y1="150" x2="430" y2="150" stroke="#e6b450" stroke-width="4"/>' +
+        '<rect x="130" y="46" width="58" height="30" rx="8" fill="#e6b450"/>' +
+        '<rect x="214" y="46" width="58" height="30" rx="8" fill="#e6b450"/>' +
+        '<rect x="298" y="46" width="58" height="30" rx="8" fill="#e6b450"/>' +
+        text(520, 72, "Buy stops", "#b8862c", 20) +
+        candle(170, 150, 186, 170, 226) +
+        candle(280, 150, 194, 176, 232) +
+        candle(390, 150, 180, 166, 220) +
+        text(300, 276, "Above the highs", "#1b2230", 22),
+        "Gold tickets sitting above a row of highs."
+      );
+    },
+    "sell-stops": function () {
+      return frame(
+        '<line x1="70" y1="120" x2="430" y2="120" stroke="#5b9fd4" stroke-width="4"/>' +
+        candle(170, 46, 70, 100, 120) +
+        candle(280, 38, 64, 96, 120) +
+        candle(390, 52, 76, 104, 120) +
+        '<rect x="130" y="156" width="58" height="30" rx="8" fill="#5b9fd4"/>' +
+        '<rect x="214" y="156" width="58" height="30" rx="8" fill="#5b9fd4"/>' +
+        '<rect x="298" y="156" width="58" height="30" rx="8" fill="#5b9fd4"/>' +
+        text(520, 178, "Sell stops", "#5b9fd4", 20) +
+        text(300, 260, "Under the lows", "#1b2230", 22),
+        "Blue tickets sitting under a row of lows."
+      );
+    },
+    "equal-levels": function () {
+      return frame(
+        '<line x1="70" y1="80" x2="570" y2="80" stroke="#e6b450" stroke-width="4" stroke-dasharray="8 6"/>' +
+        text(320, 58, "Same price", "#b8862c", 22) +
+        candle(180, 80, 130, 160, 210) +
+        candle(320, 80, 120, 150, 200) +
+        candle(470, 110, 140, 170, 220) +
+        text(320, 268, "Equal highs", "#1b2230", 26),
+        "Two candle peaks touching the same dashed line."
+      );
+    },
+    "stop-sweep": function () {
+      return frame(
+        '<line x1="80" y1="90" x2="500" y2="90" stroke="#e6b450" stroke-width="4" stroke-dasharray="8 6"/>' +
+        text(150, 70, "Stops", "#b8862c", 22) +
+        candle(200, 100, 150, 170, 210) +
+        candle(300, 96, 140, 168, 206) +
+        candle(430, 36, 120, 150, 200) +
+        text(540, 150, "Sweep", "#b94a3c", 26) +
+        text(320, 268, "Poke, then back", "#1b2230", 24),
+        "A wick pokes above the stop line and the candle closes back underneath."
+      );
+    },
+    "fvg-pocket": function () {
+      return frame(
+        '<rect x="175" y="125" width="280" height="50" rx="8" fill="#e6b450"/>' +
+        candle(150, 175, 185, 205, 225) +
+        candle(320, 48, 210, 70, 230) +
+        candle(490, 40, 115, 72, 125) +
+        text(320, 276, "FVG", "#b8862c", 28),
+        "Three candles with a gold hole between the first high and the third low."
+      );
+    },
+    "imbalance-rush": function () {
+      return frame(
+        candle(160, 150, 170, 190, 210) +
+        candle(320, 36, 220, 64, 240) +
+        candle(480, 70, 100, 120, 150) +
+        text(320, 276, "One side rushed", "#1c7c66", 26),
+        "A huge middle candle between two small candles."
+      );
+    },
+    "gap-return": function () {
+      return frame(
+        '<rect x="140" y="128" width="250" height="48" rx="8" fill="#e6b450"/>' +
+        candle(120, 175, 185, 205, 220) +
+        candle(240, 50, 200, 72, 220) +
+        candle(360, 46, 110, 74, 128) +
+        candle(510, 70, 90, 160, 188) +
+        text(510, 250, "Comes back", "#b8862c", 18),
+        "A later candle wicks back down into the gold hole."
+      );
+    },
+    "ob-last": function () {
+      return frame(
+        '<rect x="108" y="120" width="84" height="130" rx="10" fill="#d7efe8" stroke="#1c7c66" stroke-width="4"/>' +
+        candle(150, 130, 150, 200, 235) +
+        candle(280, 70, 190, 100, 220) +
+        candle(380, 48, 120, 78, 160) +
+        candle(480, 36, 90, 60, 130) +
+        '<path d="M200 250 H250" stroke="#1c7c66" stroke-width="4"/>' +
+        text(360, 276, "Last opposite candle", "#1c7c66", 20),
+        "A boxed down candle, then strong candles leaving upward."
+      );
+    },
+    "bull-ob": function () {
+      return frame(
+        '<rect x="96" y="128" width="88" height="120" rx="10" fill="#d7efe8" stroke="#1c7c66" stroke-width="4"/>' +
+        candle(140, 140, 160, 210, 236) +
+        candle(270, 60, 200, 90, 230) +
+        candle(380, 40, 110, 70, 150) +
+        '<path d="M200 90 Q250 40 300 70" fill="none" stroke="#b8862c" stroke-width="4"/>' +
+        '<path d="M286 58 L304 74 L280 80" fill="#b8862c"/>' +
+        text(470, 150, "Bullish", "#1c7c66", 26) +
+        text(470, 184, "watch a return", "#6d6458", 16),
+        "A down candle boxed in green, a run up, and a curved arrow back toward the box."
+      );
+    },
+    "bear-ob": function () {
+      return frame(
+        '<rect x="96" y="40" width="88" height="120" rx="10" fill="#f6ddd8" stroke="#b94a3c" stroke-width="4"/>' +
+        candle(140, 52, 140, 90, 148) +
+        candle(270, 80, 100, 180, 220) +
+        candle(380, 140, 160, 220, 250) +
+        '<path d="M210 200 Q270 250 330 210" fill="none" stroke="#b8862c" stroke-width="4"/>' +
+        text(500, 150, "Bearish", "#b94a3c", 26) +
+        text(500, 184, "watch a return", "#6d6458", 16),
+        "An up candle boxed in red, then candles dropping away."
+      );
+    },
+    "breaker-flip": function () {
+      return frame(
+        panel(36, 48, 250, 180, "#d7efe8") +
+        '<path d="M110 170 V90" stroke="#1c7c66" stroke-width="10"/>' +
+        '<path d="M110 82 L136 118 H84 Z" fill="#1c7c66"/>' +
+        text(200, 140, "Held", "#1c7c66", 32) +
+        text(200, 178, "as a floor", "#1b2230", 18) +
+        panel(354, 48, 250, 180, "#f6ddd8") +
+        '<path d="M430 100 V180" stroke="#b94a3c" stroke-width="10"/>' +
+        '<path d="M430 196 L456 160 H404 Z" fill="#b94a3c"/>' +
+        text(520, 140, "Flipped", "#b94a3c", 28) +
+        text(520, 178, "after it failed", "#1b2230", 16) +
+        text(320, 270, "Breaker", "#1b2230", 24),
+        "A block that held as a floor, beside the same idea flipped after it failed."
+      );
+    },
+    "range-box": function () {
+      return frame(
+        '<path d="M120 230 L220 150 L300 190 L400 70 L520 120" fill="none" stroke="#1b2230" stroke-width="5" stroke-linejoin="round"/>' +
+        '<line x1="80" y1="70" x2="560" y2="70" stroke="#1c7c66" stroke-width="4"/>' +
+        '<line x1="80" y1="230" x2="560" y2="230" stroke="#b94a3c" stroke-width="4"/>' +
+        '<line x1="70" y1="70" x2="70" y2="230" stroke="#1b2230" stroke-width="4"/>' +
+        text(460, 54, "Swing high", "#1c7c66", 18) +
+        text(460, 258, "Swing low", "#b94a3c", 18),
+        "A swing from a low line up to a high line, bracketed as a box."
+      );
+    },
+    "half-line": function () {
+      return frame(
+        '<rect x="90" y="40" width="460" height="210" rx="12" fill="#fffdf8" stroke="#eadfca" stroke-width="3"/>' +
+        '<line x1="90" y1="145" x2="550" y2="145" stroke="#b8862c" stroke-width="5" stroke-dasharray="10 7"/>' +
+        text(320, 136, "50%", "#b8862c", 32) +
+        text(160, 80, "High", "#1c7c66", 20) +
+        text(160, 220, "Low", "#b94a3c", 20),
+        "A tall box with a dashed line across the middle marked 50 percent."
+      );
+    },
+    "prem-disc": function () {
+      return frame(
+        '<rect x="150" y="24" width="340" height="96" rx="16" fill="#f6ddd8" stroke="#b94a3c" stroke-width="3"/>' +
+        text(320, 70, "Premium", "#b94a3c", 28) +
+        text(320, 98, "expensive", "#6d6458", 16) +
+        '<rect x="150" y="164" width="340" height="96" rx="16" fill="#d7efe8" stroke="#1c7c66" stroke-width="3"/>' +
+        text(320, 210, "Discount", "#1c7c66", 28) +
+        text(320, 238, "cheap", "#6d6458", 16) +
+        '<rect x="246" y="128" width="148" height="40" rx="20" fill="#fff7e8" stroke="#b8862c" stroke-width="4"/>' +
+        text(320, 155, "50%", "#b8862c", 22),
+        "Premium on top, discount below, and a 50 percent badge between the two halves."
+      );
+    },
+    "ote-band": function () {
+      return frame(
+        '<rect x="150" y="30" width="280" height="240" rx="8" fill="#fffdf8" stroke="#eadfca" stroke-width="3"/>' +
+        '<rect x="150" y="30" width="280" height="105" fill="#f6ddd8" fill-opacity="0.65"/>' +
+        '<rect x="150" y="165" width="280" height="105" fill="#d7efe8" fill-opacity="0.7"/>' +
+        '<rect x="150" y="78" width="280" height="42" fill="#e6b450" fill-opacity="0.95"/>' +
+        '<rect x="150" y="186" width="280" height="42" fill="#e6b450" fill-opacity="0.95"/>' +
+        '<line x1="150" y1="150" x2="430" y2="150" stroke="#1b2230" stroke-width="3" stroke-dasharray="6 5"/>' +
+        text(290, 108, "Sell OTE", "#1b2230", 18) +
+        text(290, 214, "Buy OTE", "#1b2230", 18) +
+        text(520, 100, "62–79%", "#b8862c", 18) +
+        text(520, 210, "62–79%", "#b8862c", 18) +
+        text(520, 156, "50%", "#1b2230", 16),
+        "A range with a gold band in the expensive half and a gold band in the cheap half."
+      );
+    },
+    "session-day": function () {
+      return frame(
+        panel(24, 36, 190, 190) +
+        text(119, 90, "Asia", "#1b2230", 26) +
+        text(119, 130, "8pm–12am ET", "#6d6458", 15) +
+        text(119, 158, "5–9pm PT", "#1c7c66", 16) +
+        panel(226, 36, 190, 190) +
+        text(321, 90, "London", "#1b2230", 26) +
+        text(321, 130, "2–5am ET", "#6d6458", 16) +
+        text(321, 158, "11pm–2am PT", "#1c7c66", 16) +
+        panel(428, 36, 190, 190) +
+        text(523, 90, "New York", "#1b2230", 22) +
+        text(523, 130, "7–10am ET", "#6d6458", 16) +
+        text(523, 158, "4–7am PT", "#1c7c66", 16) +
+        text(320, 262, "Usual windows", "#6d6458", 18),
+        "Three cards for Asia, London, and New York with Eastern and Pacific times."
+      );
+    },
+    "asia-range": function () {
+      return frame(
+        text(320, 42, "8 PM – 12 AM ET", "#1b2230", 22) +
+        text(320, 70, "5 PM – 9 PM PT", "#1c7c66", 18) +
+        '<rect x="90" y="100" width="460" height="120" rx="14" fill="#efe6cf" stroke="#e6b450" stroke-width="4"/>' +
+        candle(180, 130, 145, 160, 190) +
+        candle(270, 125, 150, 165, 195) +
+        candle(360, 128, 148, 162, 188) +
+        candle(450, 132, 150, 168, 192) +
+        text(320, 262, "Often quiet", "#b8862c", 22),
+        "Small candles sitting inside a quiet box, with Asia's usual clocks."
+      );
+    },
+    "london-open": function () {
+      return frame(
+        text(320, 40, "2 – 5 AM ET", "#1b2230", 24) +
+        text(320, 68, "11 PM – 2 AM PT", "#1c7c66", 18) +
+        '<rect x="70" y="110" width="180" height="90" rx="10" fill="none" stroke="#e6b450" stroke-width="4"/>' +
+        candle(120, 130, 150, 165, 185) +
+        candle(190, 128, 148, 168, 188) +
+        candle(340, 90, 180, 120, 200) +
+        candle(450, 78, 150, 100, 176) +
+        text(500, 250, "First push", "#1c7c66", 22),
+        "Price leaving a small box with a strong candle during the London window."
+      );
+    },
+    "ny-open": function () {
+      return frame(
+        text(320, 40, "7 – 10 AM ET", "#1b2230", 24) +
+        text(320, 68, "4 – 7 AM PT", "#1c7c66", 18) +
+        candle(140, 80, 150, 110, 190) +
+        candle(230, 60, 140, 90, 180) +
+        candle(330, 90, 120, 160, 200) +
+        candle(430, 70, 150, 100, 186) +
+        candle(520, 55, 130, 84, 170) +
+        text(320, 262, "Busy window", "#b8862c", 24),
+        "Several tall candles under the New York morning clocks."
+      );
+    },
+    "amd-three": function () {
+      return frame(
+        '<rect x="30" y="70" width="180" height="140" rx="18" fill="#efe6cf"/>' +
+        text(120, 130, "A", "#1b2230", 40) +
+        text(120, 170, "Quiet", "#6d6458", 18) +
+        '<rect x="230" y="70" width="180" height="140" rx="18" fill="#fff3c4"/>' +
+        text(320, 130, "M", "#b8862c", 40) +
+        text(320, 170, "Fake poke", "#6d6458", 18) +
+        '<rect x="430" y="70" width="180" height="140" rx="18" fill="#d7efe8"/>' +
+        text(520, 130, "D", "#1c7c66", 40) +
+        text(520, 170, "Real move", "#6d6458", 18) +
+        text(320, 252, "Power of 3", "#1b2230", 24),
+        "Three cards labeled A for quiet, M for a fake poke, and D for the real move."
+      );
+    },
+    "accum-quiet": function () {
+      return frame(
+        '<rect x="100" y="90" width="440" height="120" rx="16" fill="#efe6cf" stroke="#e6b450" stroke-width="4"/>' +
+        candle(190, 120, 140, 155, 180) +
+        candle(280, 116, 138, 160, 186) +
+        candle(370, 122, 142, 158, 182) +
+        candle(460, 118, 140, 162, 184) +
+        text(320, 58, "Builds quietly", "#1b2230", 26),
+        "Small candles resting inside a range."
+      );
+    },
+    "manip-poke": function () {
+      return frame(
+        '<rect x="120" y="70" width="360" height="100" rx="12" fill="none" stroke="#e6b450" stroke-width="4"/>' +
+        candle(220, 90, 110, 140, 160) +
+        candle(320, 100, 120, 148, 240) +
+        candle(430, 88, 130, 150, 168) +
+        text(320, 276, "A poke, not a promise", "#b94a3c", 22),
+        "A wick pokes below a range and closes back inside."
+      );
+    },
+    "distrib-run": function () {
+      return frame(
+        candle(120, 180, 200, 170, 230) +
+        candle(210, 150, 190, 140, 210) +
+        candle(310, 110, 170, 120, 190) +
+        candle(410, 70, 140, 90, 170) +
+        candle(510, 40, 110, 64, 140) +
+        text(320, 276, "The real run", "#1c7c66", 26),
+        "Candles climbing hard after a small start."
+      );
+    },
+    "daily-guess": function () {
+      return frame(
+        '<path d="M180 210 V70" stroke="#1c7c66" stroke-width="14" stroke-linecap="round"/>' +
+        '<path d="M180 60 L220 110 H140 Z" fill="#1c7c66"/>' +
+        text(180, 250, "Guess", "#1c7c66", 26) +
+        '<circle cx="430" cy="130" r="58" fill="#fff7e8" stroke="#e6b450" stroke-width="6"/>' +
+        text(430, 146, "?", "#b8862c", 54) +
+        text(430, 250, "Then check", "#1b2230", 22),
+        "An up arrow labeled guess beside a question mark labeled then check."
+      );
+    },
+    "setup-steps": function () {
+      var xs = [90, 230, 370, 510];
+      var names = ["Bias", "Sweep", "Shift", "Gap"];
+      var colors = ["#5b9fd4", "#e6b450", "#1c7c66", "#b8862c"];
+      var parts = ['<path d="M90 120 H510" stroke="#eadfca" stroke-width="10"/>'];
+      for (var i = 0; i < xs.length; i++) {
+        parts.push('<circle cx="' + xs[i] + '" cy="120" r="40" fill="' + colors[i] + '"/>');
+        parts.push(text(xs[i], 130, String(i + 1), "#fff", 28));
+        parts.push(text(xs[i], 196, names[i], "#1b2230", 20));
+      }
+      parts.push(text(320, 258, "One story to study", "#1c7c66", 24));
+      return frame(parts.join(""), "Four steps in a row: bias, sweep, shift, and gap.");
+    },
+    "risk-first": function () {
+      return frame(
+        '<rect x="36" y="56" width="250" height="160" rx="18" fill="#b94a3c"/>' +
+        text(161, 120, "1", "#fff", 36) +
+        text(161, 164, "The loss", "#fff", 28) +
+        '<path d="M310 136 H360" stroke="#1b2230" stroke-width="8"/>' +
+        '<path d="M348 116 L388 136 L348 156" fill="#1b2230"/>' +
+        '<rect x="400" y="78" width="200" height="120" rx="18" fill="#1c7c66"/>' +
+        text(500, 132, "2", "#fff", 28) +
+        text(500, 166, "The win", "#e6b450", 24),
+        "A large card for the loss comes before a smaller card for the win."
+      );
+    },
+    "stop-small": function () {
+      return frame(
+        candle(180, 60, 110, 80, 160) +
+        candle(270, 80, 120, 150, 200) +
+        '<line x1="80" y1="210" x2="360" y2="210" stroke="#b94a3c" stroke-width="5"/>' +
+        text(210, 246, "Stop", "#b94a3c", 22) +
+        '<rect x="420" y="90" width="150" height="90" rx="16" fill="#d7efe8" stroke="#1c7c66" stroke-width="4"/>' +
+        text(495, 142, "Small", "#1c7c66", 28),
+        "A red stop line under the candles, beside a card that says small."
+      );
+    },
+    "old-check": function () {
+      return frame(
+        '<circle cx="120" cy="70" r="18" fill="#1c7c66"/>' +
+        '<path d="M110 70 L118 80 L134 60" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' +
+        text(250, 78, "Old charts", "#1b2230", 26) +
+        '<circle cx="120" cy="150" r="18" fill="#1c7c66"/>' +
+        '<path d="M110 150 L118 160 L134 140" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' +
+        text(230, 158, "Practice", "#1b2230", 26) +
+        '<circle cx="120" cy="230" r="18" fill="#b94a3c"/>' +
+        '<path d="M110 220 L130 240 M130 220 L110 240" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' +
+        text(240, 238, "A promise", "#b94a3c", 26),
+        "Checks beside old charts and practice, and an X beside a promise."
+      );
+    },
   };
 
   function icon(name) {
@@ -1136,6 +1597,7 @@
       bands: '<path d="M8 18 H56 M8 32 H56 M8 46 H56" fill="none" stroke="#5b9fd4" stroke-width="4" stroke-linecap="round"/>',
       stack: '<rect x="16" y="12" width="32" height="8" rx="2" fill="#b94a3c"/><rect x="12" y="26" width="40" height="8" rx="2" fill="#e6b450"/><rect x="18" y="40" width="28" height="8" rx="2" fill="#5b9fd4"/>',
       chart: '<rect x="12" y="12" width="40" height="40" rx="6" fill="#fff7e8" stroke="#1b2230" stroke-width="3"/><path d="M18 40 L28 26 L36 32 L46 18" fill="none" stroke="#1c7c66" stroke-width="3" stroke-linecap="round"/>',
+      moon: '<path d="M40 14 A14 14 0 1 0 40 50 A10 10 0 1 1 40 14 Z" fill="#5b9fd4"/>',
     };
     return '<svg class="mini" viewBox="0 0 64 64" aria-hidden="true">' + (art[name] || art.star) + "</svg>";
   }
@@ -1147,13 +1609,14 @@
 
   function renderShelf() {
     var cards = [
-      { key: "words", num: "1", hash: "#/words" },
-      { key: "tools", num: "2", hash: "#/tools" },
+      { key: "words", num: "1", hash: "#/words", fallback: "Trading Words" },
+      { key: "tools", num: "2", hash: "#/tools", fallback: "Indicators & Tools" },
+      { key: "ict", num: "3", hash: "#/ict", fallback: "ICT Concepts" },
     ].map(function (item) {
       var current = book(item.key);
       var total = chapters(item.key).length;
       var done = doneCount(item.key);
-      var title = current ? current.title : (item.key === "words" ? "Trading Words" : "Indicators & Tools");
+      var title = current ? current.title : item.fallback;
       var blurb = current ? current.subtitle : "This picture book could not be loaded.";
       var progress = total ? (done + " of " + total + " chapters done") : "Not loaded";
       var finished = total > 0 && done === total;
@@ -1169,7 +1632,7 @@
     document.title = "Trading Academy";
     document.getElementById("app").innerHTML =
       '<div class="cover"><h1>Trading Academy</h1>' +
-      '<p class="lede">Two picture books for someone who has never traded. Pick a course. Look at the picture. Read the line. Tap Next.</p>' +
+      '<p class="lede">Three picture books for someone who has never traded. Pick a course. Look at the picture. Read the line. Tap Next.</p>' +
       '<div class="course-grid">' + cards + "</div></div>";
   }
 
@@ -1201,8 +1664,10 @@
 
   function resolveRead(course, id) {
     if (chapterById(course, id)) return course;
-    var other = course === "tools" ? "words" : "tools";
-    if (chapterById(other, id)) return other;
+    var order = ["words", "tools", "ict"];
+    for (var i = 0; i < order.length; i++) {
+      if (chapterById(order[i], id)) return order[i];
+    }
     return course;
   }
 
@@ -1345,7 +1810,9 @@
       categories.map(function (name) {
         return '<button type="button" class="chip" data-category="' + escapeHtml(name) + '">' + escapeHtml(name) + "</button>";
       }).join("");
-    var hint = course === "tools" ? "Try RSI, volume, VWAP…" : "Try price, bull, tick…";
+    var hint = course === "tools"
+      ? "Try RSI, volume, VWAP…"
+      : (course === "ict" ? "Try FVG, liquidity, order block…" : "Try price, bull, tick…");
     document.getElementById("app").innerHTML =
       '<p class="crumb"><a href="#/">All courses</a> · <a href="' + coverHash(course) + '">' + escapeHtml(current.title) + "</a></p>" +
       "<h1>Picture Dictionary</h1>" +
@@ -1394,17 +1861,19 @@
   function navName(route) {
     if (route.name === "shelf") return "home";
     if (route.name === "glossary") return "glossary";
-    return route.course === "tools" ? "tools" : "words";
+    if (route.course === "tools") return "tools";
+    if (route.course === "ict") return "ict";
+    return "words";
   }
 
   function syncGlossaryLink(route) {
     var link = document.querySelector('[data-nav="glossary"]');
     if (!link) return;
-    link.setAttribute("href", route.course === "tools" ? "#/tools/glossary" : "#/glossary");
+    link.setAttribute("href", glossaryHash(route.course || "words"));
   }
 
   function render() {
-    if (!state.books.words && !state.books.tools) return;
+    if (!state.books.words && !state.books.tools && !state.books.ict) return;
     var route = parseRoute();
     if (route.name === "read") route.course = resolveRead(route.course, route.id);
     markNav(navName(route));
@@ -1436,6 +1905,13 @@
     })
     .then(function (tools) {
       takeBook("tools", tools);
+      return fetch(ICT_URL).then(function (res) {
+        if (!res.ok) throw new Error("missing ict");
+        return res.json();
+      }).catch(function () { return null; });
+    })
+    .then(function (ict) {
+      takeBook("ict", ict);
       render();
       window.addEventListener("hashchange", render);
     })
