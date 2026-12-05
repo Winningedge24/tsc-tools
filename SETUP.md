@@ -1,0 +1,89 @@
+# Trading journal sync setup
+
+The journal works with an empty config. Trades stay in this browser under `tsc-journal-v1`, and nothing tries to reach Supabase. Fill in the two public values below when you want **Sign in with Discord** and cross-device sync.
+
+You will create these outside the repo. Do not commit them anywhere except the two public fields in `assets/supabase-config.js`.
+
+| What | Where it goes | Commit it? |
+| --- | --- | --- |
+| Supabase project URL | `SUPABASE_URL` in `assets/supabase-config.js` | Yes. It is public. |
+| Supabase anon key, or the publishable key (`sb_publishable_...`) | `SUPABASE_ANON_KEY` in `assets/supabase-config.js` | Yes. It is public. Row Level Security limits it to the signed-in user. |
+| Supabase service-role key | Nowhere in this site | Never. |
+| Discord client id | Supabase Dashboard → Authentication → Providers → Discord | No. |
+| Discord client secret | Supabase Dashboard → Authentication → Providers → Discord | Never. |
+
+## 1. Create the Supabase project
+
+1. Sign in at [supabase.com](https://supabase.com) and create a project on the free plan.
+2. Wait until the project is healthy. A paused free-plan project does not delete the journal in the browser. The page keeps working locally and shows a short notice until you restore the project from the dashboard.
+
+## 2. Run the migration
+
+1. Open the project → **SQL Editor** → **New query**.
+2. Paste the full contents of `supabase/migrations/0001_journal.sql`.
+3. Run it once.
+
+That creates `trades`, `daily_notes`, and `user_settings`. Each row is keyed by `(user_id, id)` and stores a `jsonb` payload, `updated_at`, and `deleted`. Row Level Security is on. `authenticated` can select, insert, update, and delete only where `auth.uid()` is that row's `user_id`. `anon` is revoked.
+
+The SQL editor runs as the database owner, so you can still inspect rows there. The public site cannot.
+
+## 3. Create the Discord application
+
+1. Open [discord.com/developers/applications](https://discord.com/developers/applications) and click **New Application**.
+2. Open **OAuth2**.
+3. Under **Redirects**, add this exact callback. Replace `<project-ref>` with the id in your Supabase URL (`https://<project-ref>.supabase.co`):
+
+   `https://<project-ref>.supabase.co/auth/v1/callback`
+
+4. Save. Copy the **Client ID** and **Client Secret**. The secret stays in the Supabase dashboard. It does not go in this repository.
+
+This redirect is Discord → Supabase. It is not the journal page.
+
+## 4. Turn on the Discord provider
+
+1. In Supabase, open **Authentication** → **Sign In / Providers** (or **Providers**).
+2. Open **Discord**, enable it, and paste the Discord client id and client secret.
+3. Save.
+
+## 5. Allow the journal URL
+
+1. Open **Authentication** → **URL Configuration**.
+2. Set **Site URL** to:
+
+   `https://winningedge24.github.io/tsc-tools/journal/`
+
+3. Add these **Redirect URLs** (the page sends `signInWithOAuth` back to whatever URL is actually open):
+
+   - `https://winningedge24.github.io/tsc-tools/journal/`
+   - `https://winningedge24.github.io/tsc-tools/journal/index.html`
+   - `http://localhost:8000/journal/`
+   - `http://127.0.0.1:8000/journal/`
+
+   Add any other local port you use the same way (`http://localhost:<port>/journal/`).
+
+## 6. Paste the public config
+
+1. In Supabase, open **Project Settings** → **API**.
+2. Copy the project URL and the **anon** key (or the publishable key). Do not copy the service-role key.
+3. Edit `assets/supabase-config.js`:
+
+```js
+return {
+  SUPABASE_URL: "https://<project-ref>.supabase.co",
+  SUPABASE_ANON_KEY: "<anon-or-publishable-key>"
+};
+```
+
+4. Commit that file and deploy GitHub Pages. Leave both strings empty if you want the journal to stay local-only.
+
+## What sync does
+
+Signing in uses `signInWithOAuth({ provider: "discord", options: { redirectTo } })`. `redirectTo` is the current journal URL, so the return lands on GitHub Pages. The session is stored by supabase-js and restored on the next visit.
+
+This browser stays the cache. The first sign-in merges local and cloud rows by id. The newer `updatedAt` wins. A deletion tombstone wins when it is at least as new as the row. After that, edits push a moment later, and the page pulls again when it loads or when the tab is focused.
+
+The header shows **Synced · just now**, **Offline — will sync**, or **Sync error**. A paused project or a dropped network stays on **Offline — will sync** and the journal keeps saving locally.
+
+**Delete my cloud data** removes that account's cloud rows after a confirmation. The browser copy stays, and unchanged rows are not uploaded again until they are edited. **Sign out** asks whether to keep or clear the browser copy. JSON export and CSV export stay available while signed in.
+
+The pinned client is supabase-js 2.120.0 from `https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js` with SRI `sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV`. The page loads it only after the config is filled in.

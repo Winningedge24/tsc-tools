@@ -137,10 +137,16 @@
     return api.sortTrades(api.filterTrades(dashboardTrades(), { query: filters.query }), sortKey, sortDir);
   }
 
+  var applyingRemote = false;
+
   function writeState() {
     if (holdWrites) return false;
     try {
       window.localStorage.setItem(api.STORAGE_KEY, api.serializeJournal(state));
+      if (!applyingRemote) {
+        try { doc.dispatchEvent(new CustomEvent("tsc-journal-saved")); }
+        catch (err) { /* ignore */ }
+      }
       return true;
     } catch (err) {
       el.storageError.hidden = false;
@@ -149,6 +155,24 @@
       return false;
     }
   }
+
+  doc.addEventListener("tsc-journal-apply", function (event) {
+    var detail = event.detail || {};
+    if (!detail.journal) return;
+    var parsed = api.validateImport(detail.journal);
+    if (!parsed.ok) return;
+    state = parsed.journal;
+    holdWrites = false;
+    applyingRemote = true;
+    var saved = writeState();
+    applyingRemote = false;
+    if (!saved) return;
+    el.storageError.hidden = true;
+    setLocked(false);
+    render();
+    var noteDate = doc.getElementById("note-date");
+    if (!noteDirty && noteDate && noteDate.value) loadNoteIntoForm(noteDate.value);
+  });
 
   function loadState() {
     var raw = null;
@@ -187,6 +211,7 @@
       } else node.disabled = locked;
     });
     el.reset.hidden = !locked;
+    doc.documentElement.setAttribute("data-journal-locked", locked ? "1" : "0");
     if (locked) {
       el.storageError.hidden = false;
       el.storageError.textContent = "The saved journal in this browser could not be read, so it was left untouched. Import a JSON backup, or reset this browser's copy.";
@@ -1640,6 +1665,8 @@
       var saved = JSON.parse(window.localStorage.getItem(api.CSV_MAP_KEY) || "{}");
       saved[csvParsed.signature] = mapping;
       window.localStorage.setItem(api.CSV_MAP_KEY, JSON.stringify(saved));
+      try { doc.dispatchEvent(new CustomEvent("tsc-journal-settings-saved")); }
+      catch (err2) { /* ignore */ }
     } catch (err) { /* ignore */ }
     csvParsed = api.parseBrokerCsv(csvParsed.text, { mapping: mapping });
     csvParsed.text = doc.getElementById("csv-dialog").getAttribute("data-text") || "";

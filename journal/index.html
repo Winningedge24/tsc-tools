@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Free trading journal for Traders Support Collective. Log trades, see win rate and an equity curve, and keep daily notes. Saved in this browser only. Educational, not financial advice.">
+  <meta name="description" content="Free trading journal for Traders Support Collective. Log trades, see win rate and an equity curve, and keep daily notes. Saved in this browser. Optional Discord sign-in can sync it across your devices. Educational, not financial advice.">
   <title>Trading journal · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=3">
-  <link rel="stylesheet" href="journal.css?v=2">
+  <link rel="stylesheet" href="journal.css?v=3">
 </head>
 <body data-page="journal">
   <a class="skip" href="#content">Skip to content</a>
@@ -63,6 +63,24 @@
       <h1>Trading journal</h1>
       <p class="lede">Tap through a trade instead of writing an essay. The journal fills in the entry, the coaching line, and the day's recap. Educational only, not financial advice.</p>
     </div>
+
+    <div class="account-bar" id="account-bar" hidden>
+      <button type="button" class="btn discord" id="sign-in-discord" hidden>Sign in with Discord</button>
+      <div class="account-signed" id="account-signed" hidden>
+        <img id="account-avatar" class="account-avatar" alt="" width="32" height="32" hidden>
+        <span id="account-name"></span>
+        <span id="sync-status" role="status"></span>
+        <div class="account-pop">
+          <button type="button" class="btn" id="account-menu-btn" aria-expanded="false" aria-controls="account-menu">Account</button>
+          <div id="account-menu" class="account-menu" hidden>
+            <button type="button" id="delete-cloud">Delete my cloud data</button>
+            <button type="button" id="sign-out">Sign out</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="sync-notice" id="sync-notice" role="status" hidden></p>
+    <p class="privacy-note" id="privacy-note" hidden>Sign-in is optional. If you sign in with Discord, this browser keeps the journal and a copy is stored for that Discord account: trades, daily notes, deletions, custom chips, CSV column maps, and the starting balance. Only that account can read and write its rows. You can still export JSON while signed in. Signing out asks whether to keep or clear the copy in this browser.</p>
 
     <section class="how-card" id="how-to-journal" aria-labelledby="how-heading">
       <div class="section-head">
@@ -467,11 +485,37 @@
     </div>
   </dialog>
 
+  <dialog id="cloud-delete-dialog" class="journal-dialog tool" aria-labelledby="cloud-delete-title">
+    <div class="dialog-body">
+      <h2 id="cloud-delete-title">Delete cloud data?</h2>
+      <p id="cloud-delete-text">This deletes trades, daily notes, and settings stored for your Discord account. The copy in this browser stays. Another device that is still signed in can upload its copy again.</p>
+      <div class="journal-actions">
+        <button type="button" class="btn danger" id="cloud-delete-confirm">Delete my cloud data</button>
+        <button type="button" class="btn" id="cloud-delete-cancel">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="signout-dialog" class="journal-dialog tool" aria-labelledby="signout-title">
+    <div class="dialog-body">
+      <h2 id="signout-title">Sign out</h2>
+      <p>The cloud copy stays on the Discord account. What should happen to the journal in this browser?</p>
+      <div class="journal-actions">
+        <button type="button" class="btn primary" id="signout-keep">Sign out and keep this copy</button>
+        <button type="button" class="btn danger" id="signout-clear">Sign out and clear this copy</button>
+        <button type="button" class="btn" id="signout-cancel">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+
   <p id="live" class="sr-only" role="status" aria-live="polite"></p>
+  <script src="../assets/supabase-config.js?v=1"></script>
   <script src="../assets/site-nav.js?v=2"></script>
-  <script src="guide.js?v=2"></script>
-  <script src="csv-import.js?v=2"></script>
-  <script src="journal.js?v=2"></script>
-  <script src="journal-ui.js?v=2"></script>
+  <script src="guide.js?v=3"></script>
+  <script src="csv-import.js?v=3"></script>
+  <script src="journal.js?v=3"></script>
+  <script src="sync.js?v=3"></script>
+  <script src="journal-ui.js?v=3"></script>
+  <script src="sync-ui.js?v=3"></script>
 </body>
 </html>

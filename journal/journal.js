@@ -1,5 +1,7 @@
 /* TSC trading journal, file schema v1, guided entry v2.
-   Stored in localStorage under tsc-journal-v1. No account and no server.
+   Stored in localStorage under tsc-journal-v1. That copy is the cache.
+   Optional Discord sign-in (see sync.js) syncs it when the public
+   Supabase config is filled in. An empty config leaves this file local-only.
 
    schemaVersion stays 1 so a v1 backup still imports. A higher
    schemaVersion is a newer journal and is rejected. Guided fields are
