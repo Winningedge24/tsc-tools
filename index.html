@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <meta name="description" content="Traders Support Collective tools and Trading Academy. Picture-book courses, a trading journal, a futures position calculator, The Hype Tape, and The Meme Pit. Educational only, not financial advice.">
-  <title>TSC Tools</title>
-  <link rel="stylesheet" href="assets/site.css?v=2">
+  <title>Good morning, trader · TSC Tools</title>
+  <link rel="stylesheet" href="assets/site.css?v=3">
 </head>
 <body data-page="home">
   <a class="skip" href="#content">Skip to content</a>
@@ -58,8 +58,18 @@
   <div class="wrap" id="content">
     <div class="page-intro">
       <p class="level">Traders Support Collective</p>
-      <h1>Tools and a trading academy</h1>
-      <p class="lede">One home for the picture-book courses, a trading journal, and the free boards. Pick a course or open a tool. Educational only, not financial advice.</p>
+      <h1 id="hub-greeting">Good morning, trader 👋</h1>
+      <p class="lede" id="hub-subline">Pick a course or open a tool. Your progress stays on this device. Educational only, not financial advice.</p>
+      <p class="hub-name-row">
+        <button type="button" class="hub-name" id="hub-name">Add your name</button>
+        <button type="button" class="hub-name" id="hub-name-clear" hidden>Clear name</button>
+      </p>
+      <form id="hub-name-form" class="hub-name-form" hidden>
+        <label for="hub-name-input">First name</label>
+        <input id="hub-name-input" maxlength="24" autocomplete="given-name">
+        <button type="submit" class="btn">Save</button>
+      </form>
+      <div id="hub-resume" class="hub-resume" aria-live="polite"></div>
     </div>
 
     <h2 class="section-label">Learn</h2>
@@ -79,7 +89,7 @@
       <a class="hub-card" href="journal/">
         <span class="level">Journal</span>
         <strong>Trading journal</strong>
-        <p>Log trades, review win rate and the equity curve, and write the day's plan. Saved in this browser.</p>
+        <p>Tap through a trade. The journal writes the entry, the recap, and the patterns. Saved in this browser.</p>
       </a>
       <a class="hub-card" href="meme-screener/">
         <span class="level">Stocks</span>
@@ -95,6 +105,7 @@
 
     <footer class="page-foot">Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.</footer>
   </div>
+  <script src="assets/hub-hello.js?v=1"></script>
   <script src="assets/site-nav.js?v=2"></script>
 </body>
 </html>

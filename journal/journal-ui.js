@@ -177,7 +177,7 @@
   }
 
   function setLocked(locked) {
-    ["add-trade", "load-sample", "remove-sample", "export-json", "export-csv", "note-form"].forEach(function (id) {
+    ["add-trade", "add-trade-manual", "import-csv", "review-next", "load-sample", "remove-sample", "export-json", "export-csv", "note-form"].forEach(function (id) {
       var node = doc.getElementById(id);
       if (!node) return;
       if (node.tagName === "FORM") {
@@ -332,7 +332,7 @@
     el.tradeBody.innerHTML = rows.map(function (trade) {
       return "<tr>" +
         "<td>" + api.escapeHtml(formatWhen(trade.tradedAt)) + "</td>" +
-        "<td><strong>" + api.escapeHtml(trade.symbol) + "</strong>" + (trade.sample ? ' <span class="badge">Sample</span>' : "") + "</td>" +
+        "<td><strong>" + api.escapeHtml(trade.symbol) + "</strong>" + (trade.sample ? ' <span class="badge">Sample</span>' : "") + (trade.needsReview ? ' <span class="badge">Needs review</span>' : "") + "</td>" +
         '<td class="' + (trade.side === "short" ? "side-short" : "side-long") + '">' + (trade.side === "short" ? "Short" : "Long") + "</td>" +
         "<td>" + api.escapeHtml(String(trade.size)) + "</td>" +
         "<td>" + (trade.entry == null ? "—" : api.escapeHtml(String(trade.entry))) + "</td>" +
@@ -349,10 +349,12 @@
         '<div class="trade-card-top"><strong>' + api.escapeHtml(trade.symbol) + "</strong>" +
         '<span class="' + (trade.side === "short" ? "side-short" : "side-long") + '">' + (trade.side === "short" ? "Short" : "Long") + "</span>" +
         (trade.sample ? '<span class="badge">Sample</span>' : "") +
+        (trade.needsReview ? '<span class="badge">Needs review</span>' : "") +
         '<span class="' + moneyClass(trade.pnl) + '">' + api.escapeHtml(formatMoney(trade.pnl)) + "</span></div>" +
         "<p>" + api.escapeHtml(formatWhen(trade.tradedAt)) + " · " + api.escapeHtml(qtyText(trade.size)) + "</p>" +
         "<p>" + api.escapeHtml(tags || "No setup") + " · Rules: " + rulesText(trade.followedRules) + "</p>" +
         (trade.notes ? '<p class="note-snippet">' + api.escapeHtml(trade.notes) + "</p>" : "") +
+        ((trade.summary || trade.setup) ? '<p class="summary-snippet">' + api.escapeHtml(trade.summary || api.writeTradeSummary(trade)) + "</p>" : "") +
         chartBits(trade) +
         '<div class="row-actions">' + tradeActions(trade) + "</div></article>";
     }).join("");
@@ -431,6 +433,12 @@
     renderSampleButtons();
     renderNotes();
     syncNoteDelete();
+    renderHow();
+    renderInsights();
+    renderLatest();
+    renderReview();
+    renderPlanGuide();
+    renderRecap();
   }
 
   function findTrade(id) {
@@ -453,6 +461,10 @@
     doc.getElementById("note-plan").value = note ? note.plan : "";
     doc.getElementById("note-review").value = note ? note.review : "";
     noteDirty = false;
+    planTyped = false;
+    reviewTyped = false;
+    loadPlanFromNote(note);
+    renderRecap();
     syncNoteDelete();
   }
 
@@ -474,15 +486,28 @@
     return doc.getElementById("side-short").getAttribute("aria-pressed") === "true" ? "short" : "long";
   }
 
+  function setAdherence(mode) {
+    doc.getElementById("rules-yes").setAttribute("aria-pressed", mode === "all" ? "true" : "false");
+    doc.getElementById("rules-partly").setAttribute("aria-pressed", mode === "partly" ? "true" : "false");
+    doc.getElementById("rules-no").setAttribute("aria-pressed", mode === "none" ? "true" : "false");
+    doc.getElementById("rules-unset").setAttribute("aria-pressed", mode !== "all" && mode !== "partly" && mode !== "none" ? "true" : "false");
+  }
+
+  function currentAdherence() {
+    if (doc.getElementById("rules-yes").getAttribute("aria-pressed") === "true") return "all";
+    if (doc.getElementById("rules-partly").getAttribute("aria-pressed") === "true") return "partly";
+    if (doc.getElementById("rules-no").getAttribute("aria-pressed") === "true") return "none";
+    return "";
+  }
+
   function setRules(value) {
-    doc.getElementById("rules-yes").setAttribute("aria-pressed", value === true ? "true" : "false");
-    doc.getElementById("rules-no").setAttribute("aria-pressed", value === false ? "true" : "false");
-    doc.getElementById("rules-unset").setAttribute("aria-pressed", value == null ? "true" : "false");
+    setAdherence(value === true ? "all" : value === false ? "none" : "");
   }
 
   function currentRules() {
-    if (doc.getElementById("rules-yes").getAttribute("aria-pressed") === "true") return true;
-    if (doc.getElementById("rules-no").getAttribute("aria-pressed") === "true") return false;
+    var mode = currentAdherence();
+    if (mode === "all") return true;
+    if (mode === "partly" || mode === "none") return false;
     return null;
   }
 
@@ -535,9 +560,11 @@
     doc.getElementById("trade-mistakes").value = "";
     doc.getElementById("trade-notes").value = "";
     doc.getElementById("trade-chart").value = "";
+    doc.getElementById("trade-summary").value = "";
+    preserved = null;
     doc.getElementById("calc-hint").textContent = "MNQ is $2/pt, NQ $20/pt, ES $50/pt, MES $5/pt. Long points are exit minus entry. You can type P&L yourself.";
     setSide("long");
-    setRules(null);
+    setAdherence("");
     clearChips("emotion");
     clearChips("mistake");
     doc.getElementById("sample-edit-note").hidden = true;
@@ -562,8 +589,10 @@
     doc.getElementById("trade-tags").value = (trade.tags || []).join(", ");
     doc.getElementById("trade-notes").value = trade.notes || "";
     doc.getElementById("trade-chart").value = trade.chartUrl || "";
+    doc.getElementById("trade-summary").value = trade.summary || "";
+    preserved = trade;
     setSide(trade.side);
-    setRules(trade.followedRules);
+    setAdherence(trade.planAdherence || (trade.followedRules === true ? "all" : trade.followedRules === false ? "none" : ""));
     doc.getElementById("trade-emotions").value = pressChips("emotion", trade.emotions).join(", ");
     doc.getElementById("trade-mistakes").value = pressChips("mistake", trade.mistakes).join(", ");
     doc.getElementById("sample-edit-note").hidden = !trade.sample;
@@ -659,8 +688,29 @@
       mistakes: selectedChips("mistake").concat(api.parseTagList(doc.getElementById("trade-mistakes").value)),
       notes: doc.getElementById("trade-notes").value,
       chartUrl: doc.getElementById("trade-chart").value,
-      sample: false
+      sample: false,
+      planAdherence: currentAdherence(),
+      summary: doc.getElementById("trade-summary").value,
+      session: preserved ? preserved.session : "",
+      confluences: preserved ? preserved.confluences : [],
+      brokenRules: preserved ? preserved.brokenRules : [],
+      emotionBefore: preserved ? preserved.emotionBefore : "",
+      emotionDuring: preserved ? preserved.emotionDuring : "",
+      exitReason: preserved ? preserved.exitReason : "",
+      grade: preserved ? preserved.grade : "",
+      backtest: preserved ? preserved.backtest : "",
+      answers: preserved ? preserved.answers : {},
+      importHash: preserved ? preserved.importHash : "",
+      importSource: preserved ? preserved.importSource : "",
+      needsReview: preserved ? preserved.needsReview === true : false,
+      entryVersion: api.ENTRY_VERSION
     };
+    if (!String(raw.summary || "").trim()) {
+      raw.summary = "";
+      raw.summaryEdited = false;
+    } else {
+      raw.summaryEdited = true;
+    }
     var result = api.normalizeTrade(raw);
     if (!result.ok) {
       showFormErrors(result.errors);
@@ -679,7 +729,8 @@
     var trade = findTrade(button.getAttribute("data-id"));
     if (!trade) return;
     if (button.getAttribute("data-action") === "edit") {
-      openTradeDialog(trade);
+      if (trade.needsReview || trade.summary) openGuide(trade, trade.needsReview ? "setup" : "summary");
+      else openTradeDialog(trade);
       return;
     }
     askConfirm(
@@ -767,7 +818,8 @@
     renderList();
   });
 
-  el.addTrade.addEventListener("click", function () { openTradeDialog(null); });
+  el.addTrade.addEventListener("click", function () { openGuide(null); });
+  doc.getElementById("add-trade-manual").addEventListener("click", function () { openTradeDialog(null); });
   doc.getElementById("trade-form").addEventListener("submit", saveTrade);
   doc.getElementById("trade-cancel").addEventListener("click", closeTradeDialog);
   doc.getElementById("trade-dismiss").addEventListener("click", closeTradeDialog);
@@ -776,11 +828,12 @@
   doc.getElementById("trade-point").addEventListener("input", function () { pointAuto = false; });
   doc.getElementById("side-long").addEventListener("click", function () { setSide("long"); });
   doc.getElementById("side-short").addEventListener("click", function () { setSide("short"); });
-  doc.getElementById("rules-yes").addEventListener("click", function () { setRules(true); });
-  doc.getElementById("rules-no").addEventListener("click", function () { setRules(false); });
-  doc.getElementById("rules-unset").addEventListener("click", function () { setRules(null); });
+  doc.getElementById("rules-yes").addEventListener("click", function () { setAdherence("all"); });
+  doc.getElementById("rules-partly").addEventListener("click", function () { setAdherence("partly"); });
+  doc.getElementById("rules-no").addEventListener("click", function () { setAdherence("none"); });
+  doc.getElementById("rules-unset").addEventListener("click", function () { setAdherence(""); });
   doc.body.addEventListener("click", function (event) {
-    var chip = event.target.closest(".chip");
+    var chip = event.target.closest("[data-chip]");
     if (!chip) return;
     chip.setAttribute("aria-pressed", chip.getAttribute("aria-pressed") === "true" ? "false" : "true");
   });
@@ -826,8 +879,8 @@
       loadNoteIntoForm(nextDate);
     });
   });
-  doc.getElementById("note-plan").addEventListener("input", function () { noteDirty = true; });
-  doc.getElementById("note-review").addEventListener("input", function () { noteDirty = true; });
+  doc.getElementById("note-plan").addEventListener("input", function () { noteDirty = true; planTyped = true; });
+  doc.getElementById("note-review").addEventListener("input", function () { noteDirty = true; reviewTyped = true; });
   doc.getElementById("note-form").addEventListener("submit", function (event) {
     event.preventDefault();
     var now = new Date().toISOString();
@@ -840,7 +893,17 @@
       date: date,
       plan: doc.getElementById("note-plan").value,
       review: doc.getElementById("note-review").value,
-      sample: false
+      sample: false,
+      planBias: planPick.planBias,
+      planLevels: planPick.planLevels,
+      planMaxTrades: planPick.planMaxTrades,
+      planMaxLoss: planPick.planMaxLoss,
+      planFocus: planPick.planFocus,
+      checkinFollowed: planPick.checkinFollowed,
+      checkinStopped: planPick.checkinStopped,
+      checkinLesson: "",
+      recap: doc.getElementById("note-review").value,
+      recapEdited: reviewTyped
     });
     if (!result.ok) {
       el.noteErrors.hidden = false;
@@ -907,15 +970,21 @@
     announce("Trade CSV downloaded. The JSON backup is the full copy.");
   });
   doc.getElementById("import-open").addEventListener("click", function () {
-    doc.getElementById("import-file").click();
+    importMode = "json";
+    var input = doc.getElementById("import-file");
+    input.accept = "application/json,.json";
+    input.click();
   });
   doc.getElementById("import-file").addEventListener("change", function (event) {
     var file = event.target.files && event.target.files[0];
     event.target.value = "";
     if (!file) return;
+    var csvFile = importMode === "csv" || /\.csv$/i.test(file.name);
+    importMode = "json";
     var reader = new FileReader();
     reader.onload = function () {
       var text = String(reader.result || "");
+      if (csvFile) { openCsv(text); return; }
       if (text.length > 5000000) {
         showImportErrors(["That file is too large."]);
         return;
@@ -973,6 +1042,706 @@
     });
   });
 
+
+  var guideIndex = 0;
+  var guideExisting = null;
+  var guide = null;
+  var importMode = "json";
+  var csvParsed = null;
+  var csvMapping = null;
+  var planPick = blankPlan();
+  var planTyped = false;
+  var reviewTyped = false;
+  var preserved = null;
+
+  function coachStore() {
+    try { return JSON.parse(window.localStorage.getItem(api.COACH_KEY) || "{}") || {}; }
+    catch (err) { return {}; }
+  }
+  function coachWrite(next) {
+    try { window.localStorage.setItem(api.COACH_KEY, JSON.stringify(next)); }
+    catch (err) { /* ignore */ }
+  }
+  function blankPlan() {
+    return { planBias: "", planLevels: "", planMaxTrades: null, planMaxLoss: null, planFocus: [], checkinFollowed: "", checkinStopped: "", checkinLesson: "" };
+  }
+  function blankGuide() {
+    return {
+      symbol: "MNQ", symbolOther: "", side: "long", size: 1, result: "", pnl: "", pnlMode: "dollars",
+      entry: "", exit: "", pointValue: 2, session: "", customWhen: "", setup: "", setupOther: "",
+      confluences: [], planAdherence: "", brokenRules: [], emotionBefore: "", emotionDuring: "",
+      exitReason: "", grade: "", backtest: "", notes: "", chartUrl: "", fields: {}, summary: "",
+      summaryTouched: false, extraMistakes: []
+    };
+  }
+  function stepById(id) {
+    var steps = api.WIZARD_STEPS || [];
+    for (var i = 0; i < steps.length; i++) if (steps[i].id === id) return steps[i];
+    return null;
+  }
+  function optionId(options, label) {
+    var want = String(label || "").trim().toLowerCase();
+    var list = options || [];
+    for (var i = 0; i < list.length; i++) if (String(list[i].label).toLowerCase() === want || list[i].id === label) return list[i].id;
+    return "";
+  }
+  function idsFor(options, labels) {
+    var out = [];
+    (labels || []).forEach(function (label) {
+      var id = optionId(options, label);
+      if (id && out.indexOf(id) === -1) out.push(id);
+      else if (!id && label) out.push(label);
+    });
+    return out;
+  }
+  function guideFromTrade(trade) {
+    var next = blankGuide();
+    var known = { MNQ: 1, NQ: 1, ES: 1, MES: 1 };
+    if (known[trade.symbol]) next.symbol = trade.symbol;
+    else { next.symbol = "other"; next.symbolOther = trade.symbol || ""; }
+    next.side = trade.side === "short" ? "short" : "long";
+    next.size = trade.size || 1;
+    next.pointValue = trade.pointValue == null ? (api.pointValueFor(trade.symbol) || "") : trade.pointValue;
+    next.result = trade.result || (trade.pnl > 0 ? "win" : trade.pnl < 0 ? "loss" : "breakeven");
+    next.pnl = trade.pnl == null ? "" : String(Math.abs(trade.pnl));
+    next.pnlMode = trade.entry != null && trade.exit != null ? "prices" : "dollars";
+    next.entry = trade.entry == null ? "" : String(trade.entry);
+    next.exit = trade.exit == null ? "" : String(trade.exit);
+    next.session = trade.session || "";
+    next.customWhen = trade.tradedAt || "";
+    var setup = stepById("setup");
+    var setupId = optionId(setup && setup.options, trade.setup);
+    if (setupId && setupId !== "other") next.setup = setupId;
+    else if (trade.setup) { next.setup = "other"; next.setupOther = trade.setup; }
+    var conf = stepById("confluences");
+    next.confluences = idsFor(conf && conf.options, trade.confluences);
+    next.backtest = trade.backtest || "";
+    next.planAdherence = trade.planAdherence || (trade.followedRules === true ? "all" : trade.followedRules === false ? "none" : "");
+    var plan = stepById("plan");
+    var knownBroken = idsFor(plan && plan.brokenOptions, trade.brokenRules && trade.brokenRules.length ? trade.brokenRules : trade.mistakes);
+    next.brokenRules = knownBroken.filter(function (id) { return optionId(plan && plan.brokenOptions, id); });
+    next.extraMistakes = (trade.mistakes || []).filter(function (label) {
+      return !optionId(plan && plan.brokenOptions, label);
+    });
+    var emotions = stepById("emotion");
+    next.emotionBefore = optionId(emotions && emotions.options, trade.emotionBefore) || "";
+    next.emotionDuring = optionId(emotions && emotions.options, trade.emotionDuring) || "";
+    next.exitReason = trade.exitReason || "";
+    next.grade = trade.grade || "";
+    next.notes = trade.notes || "";
+    next.chartUrl = trade.chartUrl || "";
+    next.summary = trade.summary || "";
+    next.summaryTouched = trade.summaryEdited === true;
+    next.fields = trade.answers && typeof trade.answers === "object" ? JSON.parse(JSON.stringify(trade.answers)) : {};
+    return next;
+  }
+  function choiceValue(step) {
+    if (!step.field) return "";
+    if (step.field === "session" || step.field === "backtest" || step.field === "exitReason" || step.field === "grade") return guide[step.field] || "";
+    var extra = guide.fields[step.field];
+    return extra == null ? "" : extra;
+  }
+  function setChoice(step, value) {
+    if (step.field === "session" || step.field === "backtest" || step.field === "exitReason" || step.field === "grade") guide[step.field] = value;
+    else guide.fields[step.field] = value;
+    if (step.field === "backtest") guide.backtest = value;
+  }
+  function chipButtons(options, selected, attr) {
+    return '<div class="guide-chips">' + (options || []).map(function (opt) {
+      var on = Array.isArray(selected) ? selected.indexOf(opt.id) !== -1 : selected === opt.id;
+      return '<button type="button" class="chip" ' + attr + '="' + api.escapeHtml(opt.id) + '" aria-pressed="' + (on ? "true" : "false") + '">' + api.escapeHtml(opt.label) + "</button>";
+    }).join("") + "</div>";
+  }
+  function renderStepBody(step) {
+    if (step.kind === "instrument") {
+      return "<p class=\"field-label\">Instrument</p>" + chipButtons(step.options, guide.symbol, "data-symbol") +
+        (guide.symbol === "other" ? '<div class="field"><label for="guide-symbol-other">Symbol</label><input id="guide-symbol-other" value="' + api.escapeHtml(guide.symbolOther) + '" maxlength="16"></div>' : "") +
+        '<p class="field-label">Long or short</p><div class="segmented" role="group" aria-label="Long or short">' +
+        '<button type="button" data-side="long" aria-pressed="' + (guide.side !== "short") + '">Long</button>' +
+        '<button type="button" data-side="short" aria-pressed="' + (guide.side === "short") + '">Short</button></div>';
+    }
+    if (step.kind === "result") {
+      var dollars = guide.pnlMode !== "prices";
+      return chipButtons(step.options, guide.result, "data-result") +
+        '<div class="segmented" role="group" aria-label="How to enter the result">' +
+        '<button type="button" data-pnl-mode="dollars" aria-pressed="' + dollars + '">Dollar P&amp;L</button>' +
+        '<button type="button" data-pnl-mode="prices" aria-pressed="' + (!dollars) + '">Entry and exit</button></div>' +
+        (dollars
+          ? '<div class="field"><label for="guide-pnl">P&amp;L in dollars</label><input id="guide-pnl" inputmode="decimal" value="' + api.escapeHtml(guide.pnl) + '" placeholder="75"></div><p class="note">Type the size of the result. Win and loss set the sign.</p>'
+          : '<div class="grid"><div class="field"><label for="guide-entry">Entry</label><input id="guide-entry" inputmode="decimal" value="' + api.escapeHtml(guide.entry) + '"></div><div class="field"><label for="guide-exit">Exit</label><input id="guide-exit" inputmode="decimal" value="' + api.escapeHtml(guide.exit) + '"></div></div>' +
+            "<p class=\"field-label\">Contracts</p>" + chipButtons([{ id: "1", label: "1" }, { id: "2", label: "2" }, { id: "3", label: "3" }, { id: "5", label: "5" }], String(guide.size), "data-size") +
+            '<p class="note" id="guide-calc"></p>') +
+        '<div class="field"><label for="guide-when">Time <span class="optional">(optional)</span></label><input id="guide-when" type="datetime-local" value="' + api.escapeHtml(guide.customWhen) + '"></div>';
+    }
+    if (step.kind === "setup") {
+      return chipButtons(step.options, guide.setup, "data-setup") +
+        (guide.setup === "other" ? '<div class="field"><label for="guide-setup-other">Setup name</label><input id="guide-setup-other" maxlength="80" value="' + api.escapeHtml(guide.setupOther) + '"></div>' : "");
+    }
+    if (step.kind === "choice") return chipButtons(step.options, choiceValue(step), "data-choice");
+    if (step.kind === "multi") return chipButtons(step.options, guide.confluences, "data-multi");
+    if (step.kind === "plan") {
+      var broken = guide.planAdherence === "all" ? "" : "<p class=\"field-label\">Which rule broke?</p>" + chipButtons(step.brokenOptions, guide.brokenRules, "data-broken");
+      return chipButtons(step.options, guide.planAdherence, "data-plan") + broken;
+    }
+    if (step.kind === "emotions") {
+      return "<p class=\"field-label\">Before the click</p>" + chipButtons(step.options, guide.emotionBefore, "data-before") +
+        "<p class=\"field-label\">During the trade</p>" + chipButtons(step.options, guide.emotionDuring, "data-during");
+    }
+    if (step.kind === "note") {
+      return '<div class="field"><label for="guide-note">One line</label><input id="guide-note" maxlength="280" value="' + api.escapeHtml(guide.notes) + '"></div>' +
+        '<div class="field"><label for="guide-chart">Screenshot URL <span class="optional">(optional link)</span></label><input id="guide-chart" type="url" inputmode="url" maxlength="2000" value="' + api.escapeHtml(guide.chartUrl) + '"></div>';
+    }
+    if (step.kind === "summary") {
+      var text = guide.summaryTouched ? guide.summary : previewSummary();
+      return '<div class="summary-card"><label for="guide-summary">Journal entry</label><textarea id="guide-summary" rows="6">' + api.escapeHtml(text) + "</textarea></div>" +
+        '<button type="button" class="btn" id="guide-rewrite">Rewrite from the chips</button>';
+    }
+    return "<p class=\"note\">This question is not on the page yet. Skip it and it will still be saved if you answer later.</p>";
+  }
+  function previewSummary() {
+    var draft = api.buildGuideTrade(guidePayload(), { id: "preview", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", tradedAt: guideWhen() });
+    return draft.ok ? draft.trade.summary : "";
+  }
+  function guidePayload() {
+    var copy = blankGuide();
+    Object.keys(guide).forEach(function (key) { copy[key] = guide[key]; });
+    copy.fields = guide.fields;
+    return copy;
+  }
+  function guideWhen() {
+    if (guide.customWhen) return guide.customWhen;
+    if (guideExisting && guideExisting.tradedAt && !guide.session) return guideExisting.tradedAt;
+    var clock = guide.session && api.sessionClock(guide.session);
+    if (guideExisting && guideExisting.tradedAt && !guide.customWhen) return guideExisting.tradedAt;
+    var day = localDay(new Date());
+    if (clock) return day + "T" + clock;
+    return localDateTime(new Date());
+  }
+  function showGuideError(message) {
+    var box = doc.getElementById("guide-errors");
+    box.hidden = !message;
+    box.textContent = message || "";
+  }
+  function renderGuide() {
+    var steps = api.WIZARD_STEPS;
+    var step = steps[guideIndex];
+    doc.getElementById("guide-title").textContent = step.title;
+    doc.getElementById("guide-step-label").textContent = "Step " + (guideIndex + 1) + " of " + steps.length;
+    var bar = doc.getElementById("guide-progress");
+    var pct = Math.round(((guideIndex + 1) / steps.length) * 100);
+    bar.setAttribute("aria-valuenow", String(guideIndex + 1));
+    bar.setAttribute("aria-valuemax", String(steps.length));
+    bar.setAttribute("aria-valuetext", "Step " + (guideIndex + 1) + " of " + steps.length);
+    bar.innerHTML = '<span class="progress-fill" style="width:' + pct + '%"></span>';
+    doc.getElementById("guide-tip").textContent = "Why we track this: " + (step.tip || "");
+    doc.getElementById("guide-skip").hidden = !step.optional;
+    doc.getElementById("guide-back").hidden = guideIndex === 0;
+    doc.getElementById("guide-next").textContent = guideIndex === steps.length - 1 ? "Save trade" : "Next";
+    doc.getElementById("guide-step").innerHTML = renderStepBody(step);
+    showGuideError("");
+    if (step.kind === "result" && guide.pnlMode === "prices") updateGuideCalc();
+  }
+  function updateGuideCalc() {
+    var node = doc.getElementById("guide-calc");
+    if (!node) return;
+    var pnl = api.calcPnlFromPrices({
+      side: guide.side, entry: guide.entry, exit: guide.exit, size: guide.size || 1,
+      pointValue: guide.pointValue === "" ? api.pointValueFor(guide.symbol === "other" ? guide.symbolOther : guide.symbol) : guide.pointValue
+    });
+    node.textContent = pnl == null ? "Enter entry and exit. The journal does the dollar math." : "That's " + formatMoney(pnl) + ".";
+  }
+  function guideError(step) {
+    if (step.optional) return "";
+    if (step.kind === "instrument") {
+      if (guide.symbol === "other" && !String(guide.symbolOther || "").trim()) return "Type the symbol.";
+      if (guide.side !== "long" && guide.side !== "short") return "Pick long or short.";
+      return "";
+    }
+    if (step.kind === "result") {
+      if (guide.pnlMode === "prices") {
+        var pnl = api.calcPnlFromPrices({ side: guide.side, entry: guide.entry, exit: guide.exit, size: guide.size || 1, pointValue: guide.pointValue });
+        return pnl == null ? "Enter entry and exit so the P&L can be calculated." : "";
+      }
+      if (guide.result !== "win" && guide.result !== "loss" && guide.result !== "breakeven") return "Pick win, loss, or breakeven.";
+      if (guide.result !== "breakeven" && !Number.isFinite(Number(guide.pnl))) return "Enter the P&L in dollars.";
+      return "";
+    }
+    if (step.kind === "setup") {
+      if (!guide.setup) return "Pick the setup.";
+      if (guide.setup === "other" && !String(guide.setupOther || "").trim()) return "Name the setup.";
+      return "";
+    }
+    if (step.kind === "choice" && !choiceValue(step)) return "Pick one to continue, or skip this step.";
+    if (step.kind === "plan" && !guide.planAdherence) return "Pick whether you followed the plan.";
+    return "";
+  }
+  function clearStep(step) {
+    if (step.kind === "choice") setChoice(step, "");
+    if (step.kind === "multi") guide.confluences = [];
+    if (step.kind === "setup") { guide.setup = ""; guide.setupOther = ""; }
+    if (step.kind === "emotions") { guide.emotionBefore = ""; guide.emotionDuring = ""; }
+    if (step.kind === "note") { guide.notes = ""; guide.chartUrl = ""; }
+    if (step.kind === "plan") { guide.planAdherence = ""; guide.brokenRules = []; }
+    if (step.field) guide.fields[step.field] = step.kind === "multi" ? [] : "";
+  }
+  function readGuideInputs() {
+    var other = doc.getElementById("guide-symbol-other");
+    if (other) guide.symbolOther = other.value;
+    var setupOther = doc.getElementById("guide-setup-other");
+    if (setupOther) guide.setupOther = setupOther.value;
+    var pnl = doc.getElementById("guide-pnl");
+    if (pnl) guide.pnl = pnl.value.trim();
+    var entry = doc.getElementById("guide-entry");
+    if (entry) guide.entry = entry.value.trim();
+    var exit = doc.getElementById("guide-exit");
+    if (exit) guide.exit = exit.value.trim();
+    var when = doc.getElementById("guide-when");
+    if (when) guide.customWhen = when.value;
+    var note = doc.getElementById("guide-note");
+    if (note) guide.notes = note.value;
+    var chart = doc.getElementById("guide-chart");
+    if (chart) guide.chartUrl = chart.value.trim();
+    var summary = doc.getElementById("guide-summary");
+    if (summary) guide.summary = summary.value;
+    if (guide.symbol !== "other") guide.pointValue = api.pointValueFor(guide.symbol) || guide.pointValue;
+  }
+  function openGuide(trade, startId) {
+    guideExisting = trade || null;
+    guide = trade ? guideFromTrade(trade) : blankGuide();
+    guideIndex = 0;
+    if (startId) {
+      api.WIZARD_STEPS.forEach(function (step, index) { if (step.id === startId) guideIndex = index; });
+    }
+    lastFocus = doc.activeElement;
+    renderGuide();
+    doc.getElementById("guide-dialog").showModal();
+  }
+  function closeGuide() {
+    var dialog = doc.getElementById("guide-dialog");
+    if (dialog.open) dialog.close();
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  function saveGuide() {
+    readGuideInputs();
+    var now = new Date().toISOString();
+    var existing = guideExisting;
+    var result = api.buildGuideTrade(guidePayload(), {
+      id: existing ? existing.id : api.createId(),
+      createdAt: existing ? existing.createdAt : now,
+      updatedAt: now,
+      tradedAt: guideWhen(),
+      sample: false
+    });
+    if (!result.ok) { showGuideError(result.errors.join(" ")); return; }
+    if (existing && existing.importHash) {
+      result.trade.importHash = existing.importHash;
+      result.trade.importSource = existing.importSource || "";
+    }
+    result.trade.needsReview = false;
+    if (existing && existing.sample) result.trade.sample = false;
+    state = api.upsertTrade(state, result.trade);
+    if (!writeState()) return;
+    closeGuide();
+    render();
+    announce(existing ? "Trade updated." : "Trade saved.");
+  }
+  function onGuideClick(event) {
+    var button = event.target.closest("button");
+    if (!button || !doc.getElementById("guide-step").contains(button)) return;
+    readGuideInputs();
+    if (button.hasAttribute("data-symbol")) {
+      guide.symbol = button.getAttribute("data-symbol");
+      if (guide.symbol !== "other") guide.pointValue = api.pointValueFor(guide.symbol) || 0;
+    } else if (button.hasAttribute("data-side")) guide.side = button.getAttribute("data-side");
+    else if (button.hasAttribute("data-result")) guide.result = button.getAttribute("data-result");
+    else if (button.hasAttribute("data-pnl-mode")) guide.pnlMode = button.getAttribute("data-pnl-mode");
+    else if (button.hasAttribute("data-size")) guide.size = Number(button.getAttribute("data-size"));
+    else if (button.hasAttribute("data-setup")) guide.setup = button.getAttribute("data-setup");
+    else if (button.hasAttribute("data-choice")) setChoice(api.WIZARD_STEPS[guideIndex], button.getAttribute("data-choice"));
+    else if (button.hasAttribute("data-multi")) {
+      var id = button.getAttribute("data-multi");
+      var list = guide.confluences.slice();
+      var at = list.indexOf(id);
+      if (at === -1) list.push(id); else list.splice(at, 1);
+      guide.confluences = list;
+      guide.fields.confluences = list.slice();
+    } else if (button.hasAttribute("data-plan")) {
+      guide.planAdherence = button.getAttribute("data-plan");
+      if (guide.planAdherence === "all") guide.brokenRules = [];
+    } else if (button.hasAttribute("data-broken")) {
+      var rule = button.getAttribute("data-broken");
+      var rules = guide.brokenRules.slice();
+      var pos = rules.indexOf(rule);
+      if (pos === -1) rules.push(rule); else rules.splice(pos, 1);
+      guide.brokenRules = rules;
+    } else if (button.hasAttribute("data-before")) guide.emotionBefore = button.getAttribute("data-before");
+    else if (button.hasAttribute("data-during")) guide.emotionDuring = button.getAttribute("data-during");
+    else if (button.id === "guide-rewrite") { guide.summaryTouched = false; guide.summary = ""; }
+    else return;
+    renderGuide();
+  }
+  function renderHow() {
+    var card = doc.getElementById("how-to-journal");
+    if (!card) return;
+    card.hidden = coachStore().card === true;
+  }
+  function renderInsights() {
+    var box = doc.getElementById("insights-body");
+    var weekBox = doc.getElementById("insights-weekly");
+    if (!box || !weekBox) return;
+    var week = api.weeklyInsights(state.trades, localDay(new Date()) + "T12:00:00.000Z");
+    var patterns = api.patternInsights(dashboardTrades());
+    weekBox.innerHTML = '<article class="recap-card"><h3>This week</h3><p>' + api.escapeHtml(week.paragraph) + "</p></article>";
+    if (!patterns.bySetup.length && !patterns.headlines.length) {
+      box.innerHTML = '<p class="note">Log a few trades with the chips and the patterns show up here: setup, session, emotion, rules, and whether the setup was backtested.</p>';
+      return;
+    }
+    var lines = patterns.headlines.map(function (line) { return '<p class="insight-line">' + api.escapeHtml(line) + "</p>"; }).join("");
+    function buckets(title, list) {
+      if (!list.length) return "";
+      var rows = list.slice(0, 6).map(function (item) {
+        var rate = item.winRate == null ? "—" : Math.round(item.winRate * 100) + "%";
+        return "<tr><td>" + api.escapeHtml(item.label) + "</td><td>" + item.count + "</td><td>" + rate + "</td><td class=\"" + moneyClass(item.netPnl) + "\">" + api.escapeHtml(formatMoney(item.netPnl)) + "</td></tr>";
+      }).join("");
+      return "<section><h3>" + api.escapeHtml(title) + "</h3><table class=\"bucket-table\"><thead><tr><th>Name</th><th>Trades</th><th>Win rate</th><th>Net</th></tr></thead><tbody>" + rows + "</tbody></table></section>";
+    }
+    box.innerHTML = lines + '<div class="insight-grid">' + buckets("By setup", patterns.bySetup) + buckets("By session", patterns.bySession) + buckets("By emotion", patterns.byEmotion) + "</div>";
+  }
+  function renderLatest() {
+    var node = doc.getElementById("latest-summary");
+    if (!node) return;
+    var trades = state.trades.slice().sort(function (a, b) { return String(b.tradedAt).localeCompare(String(a.tradedAt)); });
+    if (!trades.length) { node.hidden = true; node.innerHTML = ""; return; }
+    var trade = trades[0];
+    var text = trade.summary || api.writeTradeSummary(trade);
+    node.hidden = false;
+    node.innerHTML = '<p class="field-label">Latest entry</p><p>' + api.escapeHtml(text) + "</p>";
+  }
+  function renderReview() {
+    var waiting = state.trades.filter(function (trade) { return trade.needsReview; });
+    var banner = doc.getElementById("review-banner");
+    var button = doc.getElementById("review-next");
+    if (!banner || !button) return;
+    banner.hidden = waiting.length === 0;
+    button.hidden = waiting.length === 0;
+    if (!waiting.length) return;
+    banner.textContent = waiting.length === 1
+      ? "1 imported trade needs a quick review. The numbers are filled in. You add the setup, the rules, and the grade."
+      : waiting.length + " imported trades need a quick review. The numbers are filled in. You add the setup, the rules, and the grade.";
+    button.textContent = "Review next trade";
+  }
+  function renderRecap() {
+    var node = doc.getElementById("daily-recap");
+    if (!node) return;
+    var day = doc.getElementById("note-date").value;
+    var recap = api.dailyRecap(state.trades, day);
+    node.innerHTML = "<h3>Daily recap</h3><p class=\"recap-text\">" + api.escapeHtml(recap.paragraph) + "</p>" +
+      (recap.count ? '<button type="button" class="btn" id="use-recap">Use this recap as my review</button>' : "");
+  }
+  function renderPlanGuide() {
+    var host = doc.getElementById("plan-guide");
+    if (!host) return;
+    if (!host.childElementCount) {
+    var fields = api.PLAN_FIELDS;
+    function chips(group, items, multi) {
+      return '<div class="chips" data-plan-group="' + group + '">' + items.map(function (item) {
+        var id = typeof item === "number" ? String(item) : item.id;
+        var label = typeof item === "number" ? (group === "maxLoss" ? "$" + item : String(item)) : item.label;
+        return '<button type="button" class="chip" data-plan-chip="' + group + '" data-plan-value="' + api.escapeHtml(id) + '" aria-pressed="false">' + api.escapeHtml(label) + "</button>";
+      }).join("") + "</div>";
+    }
+    host.innerHTML =
+      '<p class="field-label">Bias</p>' + chips("bias", fields.bias, false) +
+      '<div class="field"><label for="plan-levels">Key levels</label><input id="plan-levels" maxlength="200" placeholder="21480 / 21440"></div>' +
+      '<p class="field-label">Max trades</p>' + chips("maxTrades", fields.maxTrades, false) +
+      '<p class="field-label">Max loss</p>' + chips("maxLoss", fields.maxLoss, false) +
+      '<p class="field-label">Focus</p>' + chips("focus", fields.focus, true) +
+      '<p class="field-label">After the session: did you follow the plan?</p>' + chips("checkin", fields.checkinFollowed, false) +
+      '<p class="field-label">Did you honor the max loss?</p>' + chips("stopped", fields.checkinStopped, false) +
+      '<p class="note">The chips fill the plan. You can still type over it.</p>';
+    bindPlanLevels();
+    }
+    syncPlanChips();
+  }
+  function syncPlanChips() {
+    Array.prototype.forEach.call(doc.querySelectorAll("[data-plan-chip]"), function (chip) {
+      var group = chip.getAttribute("data-plan-chip");
+      var value = chip.getAttribute("data-plan-value");
+      var on = false;
+      if (group === "bias") on = planPick.planBias === value;
+      if (group === "maxTrades") on = String(planPick.planMaxTrades || "") === value;
+      if (group === "maxLoss") on = String(planPick.planMaxLoss || "") === value;
+      if (group === "focus") on = planPick.planFocus.indexOf(chip.textContent.trim()) !== -1;
+      if (group === "checkin") on = planPick.checkinFollowed === value;
+      if (group === "stopped") on = planPick.checkinStopped === value;
+      chip.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var levels = doc.getElementById("plan-levels");
+    if (levels && document.activeElement !== levels) levels.value = planPick.planLevels || "";
+  }
+  function planTextFromPick() {
+    var focusLabels = planPick.planFocus.slice();
+    return api.guidePlanText({
+      planBias: planPick.planBias,
+      planLevels: planPick.planLevels,
+      planMaxTrades: planPick.planMaxTrades,
+      planMaxLoss: planPick.planMaxLoss,
+      planFocus: focusLabels
+    });
+  }
+  function applyPlanToForm() {
+    if (!planTyped) doc.getElementById("note-plan").value = planTextFromPick();
+  }
+  function loadPlanFromNote(note) {
+    planPick = blankPlan();
+    if (!note) { syncPlanChips(); return; }
+    planPick.planBias = note.planBias || "";
+    planPick.planLevels = note.planLevels || "";
+    planPick.planMaxTrades = note.planMaxTrades;
+    planPick.planMaxLoss = note.planMaxLoss;
+    planPick.planFocus = (note.planFocus || []).slice();
+    planPick.checkinFollowed = note.checkinFollowed || "";
+    planPick.checkinStopped = note.checkinStopped || "";
+    syncPlanChips();
+  }
+
+  doc.getElementById("guide-step").addEventListener("click", onGuideClick);
+  doc.getElementById("guide-step").addEventListener("input", function (event) {
+    readGuideInputs();
+    if (event.target.id === "guide-summary") guide.summaryTouched = true;
+    if (event.target.id === "guide-entry" || event.target.id === "guide-exit") updateGuideCalc();
+  });
+  doc.getElementById("guide-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    doc.getElementById("guide-next").click();
+  });
+  doc.getElementById("guide-next").addEventListener("click", function () {
+    readGuideInputs();
+    var step = api.WIZARD_STEPS[guideIndex];
+    var problem = guideError(step);
+    if (problem) { showGuideError(problem); return; }
+    if (guideIndex === api.WIZARD_STEPS.length - 1) { saveGuide(); return; }
+    guideIndex += 1;
+    renderGuide();
+  });
+  doc.getElementById("guide-back").addEventListener("click", function () {
+    readGuideInputs();
+    if (guideIndex === 0) return;
+    guideIndex -= 1;
+    renderGuide();
+  });
+  doc.getElementById("guide-skip").addEventListener("click", function () {
+    var step = api.WIZARD_STEPS[guideIndex];
+    if (!step.optional) return;
+    clearStep(step);
+    guideIndex += 1;
+    renderGuide();
+  });
+  doc.getElementById("guide-close").addEventListener("click", closeGuide);
+  doc.getElementById("guide-manual").addEventListener("click", function () {
+    var trade = guideExisting;
+    closeGuide();
+    openTradeDialog(trade || null);
+  });
+  doc.getElementById("how-dismiss").addEventListener("click", function () {
+    var store = coachStore(); store.card = true; coachWrite(store); renderHow();
+  });
+  doc.getElementById("how-replay").addEventListener("click", openCoach);
+  doc.getElementById("coach-next").addEventListener("click", function () { stepCoach(1); });
+  doc.getElementById("coach-skip").addEventListener("click", function () { finishCoach(); });
+
+  var coachIndex = 0;
+  var coachSlides = [
+    ["The journal can write", "You tap chips. The page turns them into a plain-English entry. You do not have to stare at a blank box."],
+    ["Grade the work, not the money", "A loss can be an A when you followed the plan. A win can be a D when you broke a rule."],
+    ["Read one line before the next trade", "The coaching line is a rule, not a vibe. Revenge, FOMO, or a lucky break of the plan means do not size up."]
+  ];
+  function openCoach() {
+    coachIndex = 0;
+    paintCoach();
+    doc.getElementById("coach-dialog").showModal();
+  }
+  function paintCoach() {
+    doc.getElementById("coach-title").textContent = coachSlides[coachIndex][0];
+    doc.getElementById("coach-body").textContent = coachSlides[coachIndex][1];
+    doc.getElementById("coach-next").textContent = coachIndex === coachSlides.length - 1 ? "Start logging" : "Next";
+  }
+  function stepCoach() {
+    if (coachIndex === coachSlides.length - 1) { finishCoach(); return; }
+    coachIndex += 1;
+    paintCoach();
+  }
+  function finishCoach() {
+    var store = coachStore(); store.tour = true; coachWrite(store);
+    var dialog = doc.getElementById("coach-dialog");
+    if (dialog.open) dialog.close();
+  }
+  function renderPlanAndRecap() {
+    renderPlanGuide();
+    renderRecap();
+    syncPlanChips();
+  }
+
+  doc.getElementById("plan-guide").addEventListener("click", function (event) {
+    var chip = event.target.closest("[data-plan-chip]");
+    if (!chip) return;
+    var group = chip.getAttribute("data-plan-chip");
+    var value = chip.getAttribute("data-plan-value");
+    if (group === "bias") planPick.planBias = planPick.planBias === value ? "" : value;
+    if (group === "maxTrades") planPick.planMaxTrades = String(planPick.planMaxTrades || "") === value ? null : Number(value);
+    if (group === "maxLoss") planPick.planMaxLoss = String(planPick.planMaxLoss || "") === value ? null : Number(value);
+    if (group === "focus") {
+      var label = chip.textContent.trim();
+      var at = planPick.planFocus.indexOf(label);
+      if (at === -1) planPick.planFocus.push(label); else planPick.planFocus.splice(at, 1);
+    }
+    if (group === "checkin") planPick.checkinFollowed = planPick.checkinFollowed === value ? "" : value;
+    if (group === "stopped") planPick.checkinStopped = planPick.checkinStopped === value ? "" : value;
+    syncPlanChips();
+    applyPlanToForm();
+  });
+  function bindPlanLevels() {
+    var levels = doc.getElementById("plan-levels");
+    if (!levels || levels.getAttribute("data-bound")) return;
+    levels.setAttribute("data-bound", "1");
+    levels.addEventListener("input", function (event) {
+      planPick.planLevels = event.target.value;
+      applyPlanToForm();
+    });
+  }
+  doc.getElementById("daily-recap").addEventListener("click", function (event) {
+    if (!event.target.closest("#use-recap")) return;
+    var day = doc.getElementById("note-date").value;
+    doc.getElementById("note-review").value = api.dailyRecap(state.trades, day).paragraph;
+    reviewTyped = false;
+    noteDirty = true;
+  });
+
+  doc.getElementById("import-csv").addEventListener("click", function () {
+    importMode = "csv";
+    var input = doc.getElementById("import-file");
+    input.accept = ".csv,text/csv,text/plain";
+    input.click();
+  });
+  doc.getElementById("review-next").addEventListener("click", function () {
+    var next = null;
+    state.trades.forEach(function (trade) { if (!next && trade.needsReview) next = trade; });
+    if (next) openGuide(next, "setup");
+  });
+  doc.getElementById("csv-close").addEventListener("click", function () { doc.getElementById("csv-dialog").close(); });
+  doc.getElementById("csv-map-apply").addEventListener("click", function () {
+    if (!csvParsed) return;
+    var mapping = {};
+    Array.prototype.forEach.call(doc.querySelectorAll("[data-map-field]"), function (select) {
+      mapping[select.getAttribute("data-map-field")] = select.value;
+    });
+    csvMapping = mapping;
+    try {
+      var saved = JSON.parse(window.localStorage.getItem(api.CSV_MAP_KEY) || "{}");
+      saved[csvParsed.signature] = mapping;
+      window.localStorage.setItem(api.CSV_MAP_KEY, JSON.stringify(saved));
+    } catch (err) { /* ignore */ }
+    csvParsed = api.parseBrokerCsv(csvParsed.text, { mapping: mapping });
+    csvParsed.text = doc.getElementById("csv-dialog").getAttribute("data-text") || "";
+    showCsvPreview();
+  });
+  doc.getElementById("csv-save").addEventListener("click", saveCsvTrades);
+  doc.getElementById("csv-map-back").addEventListener("click", function () {
+    doc.getElementById("csv-preview").hidden = true;
+    doc.getElementById("csv-map").hidden = false;
+  });
+
+  function savedCsvMap(signature) {
+    try {
+      var saved = JSON.parse(window.localStorage.getItem(api.CSV_MAP_KEY) || "{}");
+      return saved[signature] || null;
+    } catch (err) { return null; }
+  }
+  function openCsv(text) {
+    var parsed = api.parseBrokerCsv(text);
+    parsed.text = text;
+    csvParsed = parsed;
+    doc.getElementById("csv-dialog").setAttribute("data-text", text);
+    doc.getElementById("csv-errors").hidden = true;
+    if (parsed.needsMapping) {
+      var remembered = savedCsvMap(parsed.signature);
+      if (remembered) {
+        parsed = api.parseBrokerCsv(text, { mapping: remembered });
+        parsed.text = text;
+        csvParsed = parsed;
+        if (parsed.trades.length) { showCsvPreview(); return; }
+      }
+      showCsvMap(parsed);
+      return;
+    }
+    if (!parsed.trades.length) {
+      showCsvError(parsed.warnings.length ? parsed.warnings : ["No closed trades were found in that file."]);
+      return;
+    }
+    showCsvPreview();
+  }
+  function showCsvError(errors) {
+    var box = doc.getElementById("csv-errors");
+    box.hidden = false;
+    box.textContent = errors.join(" ");
+    doc.getElementById("csv-map").hidden = true;
+    doc.getElementById("csv-preview").hidden = true;
+    if (!doc.getElementById("csv-dialog").open) doc.getElementById("csv-dialog").showModal();
+  }
+  function showCsvMap(parsed) {
+    doc.getElementById("csv-map").hidden = false;
+    doc.getElementById("csv-preview").hidden = true;
+    doc.getElementById("csv-map-note").textContent = "This file is not a known Topstep, Tradovate, NinjaTrader, or Rithmic export. Match the columns once. The choice is remembered in this browser.";
+    var suggested = parsed.suggestedMap || {};
+    doc.getElementById("csv-map-fields").innerHTML = (api.WIZARD_STEPS ? [] : []).concat([{ id: "tradedAt", label: "Date / time" }, { id: "symbol", label: "Symbol" }, { id: "side", label: "Side" }, { id: "size", label: "Quantity" }, { id: "entry", label: "Entry price" }, { id: "exit", label: "Exit price" }, { id: "pnl", label: "P&L" }, { id: "fees", label: "Fees" }]).map(function (field) {
+      var options = '<option value="">Skip</option>' + parsed.headers.map(function (header) {
+        var selected = suggested[field.id] === header ? " selected" : "";
+        return '<option value="' + api.escapeHtml(header) + '"' + selected + ">" + api.escapeHtml(header) + "</option>";
+      }).join("");
+      return '<div class="field"><label for="map-' + field.id + '">' + field.label + '</label><select id="map-' + field.id + '" data-map-field="' + field.id + '">' + options + "</select></div>";
+    }).join("");
+    if (!doc.getElementById("csv-dialog").open) doc.getElementById("csv-dialog").showModal();
+  }
+  function showCsvPreview() {
+    var parsed = csvParsed;
+    var split = api.dedupeBrokerTrades(state.trades, parsed.trades);
+    csvParsed.add = split.add;
+    csvParsed.skip = split.skip;
+    doc.getElementById("csv-map").hidden = true;
+    doc.getElementById("csv-preview").hidden = false;
+    doc.getElementById("csv-map-back").hidden = parsed.preset !== "mapped" && parsed.preset !== "";
+    var label = parsed.presetLabel || "CSV";
+    doc.getElementById("csv-preview-summary").textContent =
+      label + ": " + split.add.length + " new trade" + (split.add.length === 1 ? "" : "s") +
+      (split.skip.length ? ", " + split.skip.length + " already in the journal" : "") +
+      ". Net P&L is after fees when the file has them. Each new trade is marked Needs review.";
+    var rows = parsed.trades.slice(0, 12).map(function (trade) {
+      var fresh = split.add.indexOf(trade) !== -1;
+      return "<tr><td>" + api.escapeHtml(trade.symbol) + "</td><td>" + (trade.side === "short" ? "Short" : "Long") + "</td><td>" + api.escapeHtml(String(trade.size)) + "</td><td>" + api.escapeHtml(formatMoney(trade.pnl)) + "</td><td>" + (fresh ? "New" : "Already saved") + "</td></tr>";
+    }).join("");
+    doc.getElementById("csv-preview-table").innerHTML = "<thead><tr><th>Symbol</th><th>Side</th><th>Qty</th><th>Net P&amp;L</th><th></th></tr></thead><tbody>" + rows + "</tbody>";
+    var warn = doc.getElementById("csv-errors");
+    if (parsed.warnings && parsed.warnings.length) { warn.hidden = false; warn.textContent = parsed.warnings.join(" "); }
+    else warn.hidden = true;
+    if (!doc.getElementById("csv-dialog").open) doc.getElementById("csv-dialog").showModal();
+  }
+  function saveCsvTrades() {
+    if (!csvParsed || !csvParsed.add) return;
+    var now = new Date().toISOString();
+    var made = api.materializeBrokerTrades(csvParsed.add, { now: now, createId: api.createId });
+    if (!made.trades.length) { showCsvError(made.errors.length ? made.errors : ["Nothing new to save."]); return; }
+    made.trades.forEach(function (trade) { state = api.upsertTrade(state, trade); });
+    if (!writeState()) return;
+    doc.getElementById("csv-dialog").close();
+    render();
+    announce(made.trades.length + " trades imported. Review fills in the setup and the grade.");
+    if (location.hash === "#review") {
+      var next = null;
+      state.trades.forEach(function (trade) { if (!next && trade.needsReview) next = trade; });
+      if (next) openGuide(next, "setup");
+    }
+  }
+
   loadState();
   var today = localDay(new Date());
   doc.getElementById("note-date").value = today;
@@ -980,4 +1749,9 @@
   setLocked(holdWrites);
   if (!holdWrites) loadNoteIntoForm(today);
   render();
+  if (!holdWrites && !coachStore().tour) openCoach();
+  if (location.hash === "#review") {
+    var reviewNode = doc.getElementById("review-banner");
+    if (reviewNode) reviewNode.scrollIntoView();
+  }
 })();

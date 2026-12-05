@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -197,6 +198,61 @@ class CatalogMenuTests(unittest.TestCase):
         self.assertIn("Escape", js)
         self.assertIn("inert", js)
         self.assertIn("sceneThumb", js)
+
+
+class HubGreetingTests(unittest.TestCase):
+    def test_greeting_replaces_the_old_heading(self) -> None:
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        hello = (ROOT / "assets" / "hub-hello.js").read_text(encoding="utf-8")
+        self.assertIn('id="hub-greeting"', html)
+        self.assertIn("Good morning, trader", html)
+        self.assertIn("Traders Support Collective", html)
+        self.assertNotIn("Tools and a trading academy", html)
+        self.assertIn("tsc-profile-v1", hello)
+        self.assertIn("hub-hello.js?v=", html)
+        self.assertIn("<h1 id=\"hub-greeting\">", html)
+        script = (
+            "const h = require('./assets/hub-hello.js');\n"
+            "const chips = h.resumeChips({\n"
+            "  academy: { completed: ['what-indicators', 'ema', 'vwap'] },\n"
+            "  courses: [{ short: 'Indicators', readHash: 'trading-class/#/tools/read/{id}/0', chapters: [\n"
+            "    { id: 'what-indicators', number: 1 }, { id: 'ema', number: 2 }, { id: 'vwap', number: 3 }, { id: 'volume', number: 4 }\n"
+            "  ]}],\n"
+            "  journal: { trades: [{ needsReview: true }, { needsReview: true }, { needsReview: false }] }\n"
+            "});\n"
+            "process.stdout.write(JSON.stringify({\n"
+            "  morning: h.greetingLine(9, ''),\n"
+            "  edgeMorning: h.greetingWhen(5),\n"
+            "  lateMorning: h.greetingWhen(11),\n"
+            "  afternoon: h.greetingWhen(12),\n"
+            "  lateAfternoon: h.greetingWhen(16),\n"
+            "  evening: h.greetingLine(18, 'Sean'),\n"
+            "  lateEvening: h.greetingWhen(21),\n"
+            "  night: h.greetingWhen(22),\n"
+            "  early: h.greetingWhen(4),\n"
+            "  name: h.cleanName('  <b>Sean</b>  '),\n"
+            "  clipped: h.cleanName('ABCDEFGHIJKLMNOPQRSTUVWXYZ'),\n"
+            "  round: h.readProfile(h.profileJson('Sean')).name,\n"
+            "  chips: chips.map(c => c.label)\n"
+            "}));\n"
+        )
+        completed = subprocess.run(["node", "-e", script], cwd=ROOT, capture_output=True, text=True, check=False)
+        if completed.returncode != 0:
+            self.fail(completed.stderr or completed.stdout)
+        data = json.loads(completed.stdout)
+        self.assertEqual(data["morning"], "Good morning, trader \U0001f44b")
+        self.assertEqual(data["edgeMorning"], "Good morning")
+        self.assertEqual(data["lateMorning"], "Good morning")
+        self.assertEqual(data["afternoon"], "Good afternoon")
+        self.assertEqual(data["lateAfternoon"], "Good afternoon")
+        self.assertEqual(data["evening"], "Good evening, Sean \U0001f44b")
+        self.assertEqual(data["lateEvening"], "Good evening")
+        self.assertEqual(data["night"], "Still up")
+        self.assertEqual(data["early"], "Still up")
+        self.assertEqual(data["name"], "Sean")
+        self.assertEqual(len(data["clipped"]), 24)
+        self.assertEqual(data["round"], "Sean")
+        self.assertEqual(data["chips"], ["Continue: Indicators chapter 4", "2 trades need review"])
 
 
 class SharedChromeTests(unittest.TestCase):
