@@ -2,6 +2,7 @@
    Trading Words stays on #/read/<id>/<page> and #/glossary.
    Indicators stay on #/tools. ICT Concepts stays on #/ict.
    A #/read/<id> link still opens the chapter wherever it lives.
+   My Progress stays on #/progress.
    Progress for every course stays in localStorage on this device. */
 (function () {
   "use strict";
@@ -13,6 +14,11 @@
 
   var state = { books: {}, progress: loadProgress() };
   var glossaryUi = { q: "", category: "all" };
+  var COURSE_INFO = {
+    words: { level: "Beginner", scene: "market", hash: "#/words" },
+    tools: { level: "Level 2", scene: "clue-card", hash: "#/tools" },
+    ict: { level: "Level 3", scene: "ict-name", hash: "#/ict" }
+  };
 
   function loadProgress() {
     try {
@@ -65,6 +71,7 @@
       }
       return { name: "home", course: "ict" };
     }
+    if ((location.hash || "#/") === "#/progress" || parts[0] === "progress") return { name: "progress" };
     return { name: "shelf" };
   }
 
@@ -1607,33 +1614,62 @@
     return '<div class="stage" data-scene="' + escapeHtml(name) + '">' + draw() + "</div>";
   }
 
-  function renderShelf() {
-    var cards = [
-      { key: "words", num: "1", hash: "#/words", fallback: "Trading Words" },
-      { key: "tools", num: "2", hash: "#/tools", fallback: "Indicators & Tools" },
-      { key: "ict", num: "3", hash: "#/ict", fallback: "ICT Concepts" },
-    ].map(function (item) {
-      var current = book(item.key);
-      var total = chapters(item.key).length;
-      var done = doneCount(item.key);
-      var title = current ? current.title : item.fallback;
-      var blurb = current ? current.subtitle : "This picture book could not be loaded.";
-      var progress = total ? (done + " of " + total + " chapters done") : "Not loaded";
-      var finished = total > 0 && done === total;
-      return (
-        '<a class="course-card' + (finished ? " done" : "") + '" href="' + item.hash + '">' +
-          '<span class="tile-num">' + (finished ? "✓" : item.num) + "</span>" +
+  function sceneThumb(name) {
+    var draw = SCENES[name] || SCENES.market;
+    var html = draw().replace('role="img"', 'aria-hidden="true" focusable="false"');
+    return '<div class="thumb" aria-hidden="true">' + html + "</div>";
+  }
+
+  function courseTitle(key) {
+    var current = book(key);
+    if (current && current.title) return current.title;
+    if (key === "tools") return "Indicators & Tools";
+    if (key === "ict") return "ICT Concepts";
+    return "Trading Words";
+  }
+
+  function progressBar(label, done, total) {
+    var max = total > 0 ? total : 1;
+    var now = total > 0 ? done : 0;
+    var pct = total > 0 ? Math.round((done / total) * 100) : 0;
+    return (
+      '<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="' + max +
+      '" aria-valuenow="' + now + '" aria-label="' + escapeHtml(label) + '">' +
+        '<span class="progress-fill" style="width:' + pct + '%"></span>' +
+      "</div>"
+    );
+  }
+
+  function courseCardHtml(key) {
+    var info = COURSE_INFO[key];
+    var current = book(key);
+    var total = chapters(key).length;
+    var done = doneCount(key);
+    var title = courseTitle(key);
+    var blurb = current ? current.subtitle : "This picture book could not be loaded.";
+    var finished = total > 0 && done === total;
+    var countLabel = total === 1 ? "1 chapter" : total + " chapters";
+    var meta = total ? (countLabel + " · " + done + " of " + total + " done") : "Not loaded";
+    return (
+      '<a class="course-card' + (finished ? " done" : "") + '" href="' + info.hash + '">' +
+        sceneThumb(info.scene) +
+        '<div class="card-body">' +
+          '<span class="level">' + escapeHtml(info.level) + "</span>" +
           "<strong>" + escapeHtml(title) + "</strong>" +
-          "<span>" + escapeHtml(blurb) + "</span>" +
-          '<span class="course-progress">' + escapeHtml(progress) + "</span>" +
-        "</a>"
-      );
-    }).join("");
+          '<span class="card-blurb">' + escapeHtml(blurb) + "</span>" +
+          '<p class="card-meta">' + escapeHtml(meta) + "</p>" +
+          progressBar(title + " progress", done, total) +
+        "</div></a>"
+    );
+  }
+
+  function renderShelf() {
+    var cards = ["words", "tools", "ict"].map(courseCardHtml).join("");
     document.title = "Trading Academy";
     document.getElementById("app").innerHTML =
-      '<div class="cover"><h1>Trading Academy</h1>' +
-      '<p class="lede">Three picture books for someone who has never traded. Pick a course. Look at the picture. Read the line. Tap Next.</p>' +
-      '<div class="course-grid">' + cards + "</div></div>";
+      '<div class="page-intro"><h1>Trading Academy</h1>' +
+      '<p class="lede">Three picture books for someone who has never traded. Pick a course. Look at the picture. Read the line.</p></div>' +
+      '<div class="course-grid">' + cards + "</div>";
   }
 
   function renderHome(course) {
@@ -1641,25 +1677,72 @@
     if (!current) {
       document.title = "Trading Academy";
       document.getElementById("app").innerHTML =
-        '<div class="sheet"><p>That picture book could not be loaded.</p><p><a href="#/">All courses</a></p></div>';
+        '<div class="sheet"><p>That picture book could not be loaded.</p><p><a href="#/">Courses</a></p></div>';
       return;
     }
-    document.title = current.title + " · TSC Trading Academy";
+    var info = COURSE_INFO[course];
+    var total = chapters(course).length;
+    var done = doneCount(course);
+    document.title = current.title + " · Trading Academy";
     var tiles = chapters(course).map(function (chapter) {
+      var scene = (chapter.pages[0] && chapter.pages[0].scene) || "market";
+      var stateLabel = isDone(chapter.id) ? "Done" : ("Chapter " + chapter.number);
       return (
         '<a class="chapter-tile' + (isDone(chapter.id) ? " done" : "") + '" href="' + readHash(course, chapter.id, 0) + '">' +
-          '<span class="tile-num">' + (isDone(chapter.id) ? "✓" : chapter.number) + "</span>" +
-          "<strong>" + escapeHtml(chapter.title) + "</strong>" +
-          "<span>" + escapeHtml(chapter.summary) + "</span>" +
-        "</a>"
+          sceneThumb(scene) +
+          '<span class="chapter-copy">' +
+            '<span class="tile-kicker">' + stateLabel + "</span>" +
+            "<strong>" + escapeHtml(chapter.title) + "</strong>" +
+            "<span>" + escapeHtml(chapter.summary) + "</span>" +
+          "</span></a>"
       );
     }).join("");
     document.getElementById("app").innerHTML =
-      '<div class="cover">' +
-        '<p class="crumb"><a href="#/">All courses</a> · <a href="' + glossaryHash(course) + '">Picture Dictionary</a></p>' +
+      '<div class="page-intro">' +
+        '<p class="crumb"><a href="#/">Courses</a> · <a href="' + glossaryHash(course) + '">Picture Dictionary</a></p>' +
+        '<span class="level">' + escapeHtml(info.level) + "</span>" +
         "<h1>" + escapeHtml(current.title) + "</h1>" +
         '<p class="lede">' + escapeHtml(current.subtitle) + " Look at the picture. Read the line. Tap Next.</p>" +
-        '<div class="chapter-grid">' + tiles + "</div></div>";
+        '<p class="card-meta">' + escapeHtml(done + " of " + total + " chapters done") + "</p>" +
+        progressBar(current.title + " progress", done, total) +
+      "</div>" +
+      '<div class="chapter-grid">' + tiles + "</div>";
+  }
+
+  function renderProgress() {
+    document.title = "My Progress · Trading Academy";
+    var rows = ["words", "tools", "ict"].map(function (key) {
+      var info = COURSE_INFO[key];
+      var title = courseTitle(key);
+      var total = chapters(key).length;
+      var done = doneCount(key);
+      var next = null;
+      chapters(key).forEach(function (chapter) {
+        if (!next && !isDone(chapter.id)) next = chapter;
+      });
+      var href = next ? readHash(key, next.id, 0) : info.hash;
+      var action = !total ? "Open" : (done === 0 ? "Start" : (done === total ? "Review" : "Continue"));
+      var meta = total ? (done + " of " + total + " chapters") : "Not loaded";
+      return (
+        '<article class="progress-row">' +
+          sceneThumb(info.scene) +
+          '<div class="card-body">' +
+            '<span class="level">' + escapeHtml(info.level) + "</span>" +
+            "<strong>" + escapeHtml(title) + "</strong>" +
+            '<p class="card-meta">' + escapeHtml(meta) + "</p>" +
+            progressBar(title + " progress", done, total) +
+          "</div>" +
+          '<a class="btn" href="' + href + '">' + action + "</a>" +
+        "</article>"
+      );
+    }).join("");
+    document.getElementById("app").innerHTML =
+      '<div class="page-intro">' +
+        '<p class="crumb"><a href="#/">Courses</a></p>' +
+        "<h1>My Progress</h1>" +
+        '<p class="lede">Saved on this device only. No account.</p>' +
+      "</div>" +
+      '<div class="progress-list">' + rows + "</div>";
   }
 
   function resolveRead(course, id) {
@@ -1808,21 +1891,23 @@
     });
     var chips = '<button type="button" class="chip" data-category="all" aria-pressed="true">All</button>' +
       categories.map(function (name) {
-        return '<button type="button" class="chip" data-category="' + escapeHtml(name) + '">' + escapeHtml(name) + "</button>";
+        return '<button type="button" class="chip" data-category="' + escapeHtml(name) + '" aria-pressed="false">' + escapeHtml(name) + "</button>";
       }).join("");
     var hint = course === "tools"
       ? "Try RSI, volume, VWAP…"
       : (course === "ict" ? "Try FVG, liquidity, order block…" : "Try price, bull, tick…");
     document.getElementById("app").innerHTML =
-      '<p class="crumb"><a href="#/">All courses</a> · <a href="' + coverHash(course) + '">' + escapeHtml(current.title) + "</a></p>" +
-      "<h1>Picture Dictionary</h1>" +
-      '<p class="lede">Each card is one word, one little picture, and one sentence.</p>' +
-      '<div class="sheet">' +
+      '<div class="page-intro">' +
+        '<p class="crumb"><a href="#/">Courses</a> · <a href="' + coverHash(course) + '">' + escapeHtml(current.title) + "</a></p>" +
+        "<h1>Picture Dictionary</h1>" +
+        '<p class="lede">Each card is one word, one little picture, and one sentence.</p>' +
+      "</div>" +
+      '<div class="toolbar">' +
         '<label for="glossary-search" class="unit-label">Search</label>' +
         '<input class="search" id="glossary-search" type="search" placeholder="' + escapeHtml(hint) + '">' +
         '<div class="filters" id="glossary-categories">' + chips + "</div>" +
-        '<div class="dict-grid" id="glossary-list"></div>' +
-      "</div>";
+      "</div>" +
+      '<div class="dict-grid" id="glossary-list"></div>';
     paintGlossary(terms);
     document.getElementById("glossary-search").addEventListener("input", function (event) {
       glossaryUi.q = event.target.value;
@@ -1861,6 +1946,7 @@
   function navName(route) {
     if (route.name === "shelf") return "home";
     if (route.name === "glossary") return "glossary";
+    if (route.name === "progress") return "progress";
     if (route.course === "tools") return "tools";
     if (route.course === "ict") return "ict";
     return "words";
@@ -1872,18 +1958,238 @@
     link.setAttribute("href", glossaryHash(route.course || "words"));
   }
 
+  function syncChapterMenu(route) {
+    var item = document.getElementById("chapters-item");
+    var panel = document.getElementById("chapters-panel");
+    var btn = document.getElementById("chapters-btn");
+    if (!item || !panel || !btn) return;
+    var show = route.course && (route.name === "home" || route.name === "read" || route.name === "glossary");
+    var list = show ? chapters(route.course) : [];
+    if (!show || !list.length) {
+      item.hidden = true;
+      panel.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
+      btn.removeAttribute("aria-label");
+      panel.innerHTML = "";
+      return;
+    }
+    item.hidden = false;
+    btn.setAttribute("aria-label", "Chapters in " + courseTitle(route.course));
+    panel.innerHTML = list.map(function (chapter) {
+      var here = route.name === "read" && route.id === chapter.id;
+      return (
+        '<a href="' + readHash(route.course, chapter.id, 0) + '"' + (here ? ' aria-current="page"' : "") + ">" +
+          '<span class="ch-num">' + chapter.number + "</span>" +
+          "<span>" + escapeHtml(chapter.title) + "</span>" +
+          (isDone(chapter.id) ? '<span class="ch-done">Done</span>' : "") +
+        "</a>"
+      );
+    }).join("");
+  }
+
+  function syncCoursesSection(route) {
+    var btn = document.getElementById("courses-btn");
+    if (!btn) return;
+    var onCourses = route.name === "shelf" || route.name === "home" || route.name === "read";
+    btn.classList.toggle("is-section", onCourses);
+  }
+
   function render() {
     if (!state.books.words && !state.books.tools && !state.books.ict) return;
     var route = parseRoute();
     if (route.name === "read") route.course = resolveRead(route.course, route.id);
     markNav(navName(route));
     syncGlossaryLink(route);
+    syncChapterMenu(route);
+    syncCoursesSection(route);
     if (route.name === "shelf") renderShelf();
     else if (route.name === "glossary") renderGlossary(route.course);
+    else if (route.name === "progress") renderProgress();
     else if (route.name === "read") renderRead(route.course, route.id, route.page);
     else renderHome(route.course);
     window.scrollTo(0, 0);
   }
+
+  function initMenu() {
+    var toggle = document.getElementById("nav-toggle");
+    var menu = document.getElementById("site-menu");
+    var backdrop = document.getElementById("nav-backdrop");
+    var label = document.getElementById("nav-toggle-label");
+    if (!toggle || !menu) return;
+    var pairs = [
+      ["courses-btn", "courses-panel"],
+      ["chapters-btn", "chapters-panel"],
+      ["more-btn", "more-panel"]
+    ];
+    var mq = window.matchMedia("(max-width: 880px)");
+
+    function mobile() { return mq.matches; }
+
+    function setExpanded(btn, open) {
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      var panel = document.getElementById(btn.getAttribute("aria-controls"));
+      if (panel) panel.hidden = !open;
+    }
+
+    function closeDropdowns(exceptId) {
+      pairs.forEach(function (pair) {
+        if (pair[0] === exceptId) return;
+        var btn = document.getElementById(pair[0]);
+        if (btn) setExpanded(btn, false);
+      });
+    }
+
+    function menuOpen() { return document.body.classList.contains("nav-open"); }
+
+    function applyMobileHidden() {
+      if (mobile() && !menuOpen()) {
+        menu.setAttribute("inert", "");
+        menu.setAttribute("aria-hidden", "true");
+      } else {
+        menu.removeAttribute("inert");
+        menu.removeAttribute("aria-hidden");
+      }
+    }
+
+    function openMobile() {
+      document.body.classList.add("nav-open");
+      toggle.setAttribute("aria-expanded", "true");
+      if (label) label.textContent = "Close menu";
+      if (backdrop) backdrop.hidden = false;
+      applyMobileHidden();
+      var first = menu.querySelector("button, a");
+      if (first) first.focus();
+    }
+
+    function closeMobile(focusToggle) {
+      document.body.classList.remove("nav-open");
+      toggle.setAttribute("aria-expanded", "false");
+      if (label) label.textContent = "Open menu";
+      if (backdrop) backdrop.hidden = true;
+      closeDropdowns();
+      applyMobileHidden();
+      if (focusToggle) toggle.focus();
+    }
+
+    toggle.addEventListener("click", function () {
+      if (menuOpen()) closeMobile(false);
+      else openMobile();
+    });
+    if (backdrop) backdrop.addEventListener("click", function () { closeMobile(true); });
+
+    pairs.forEach(function (pair) {
+      var btn = document.getElementById(pair[0]);
+      var panel = document.getElementById(pair[1]);
+      if (!btn || !panel) return;
+      btn.addEventListener("click", function () {
+        var open = btn.getAttribute("aria-expanded") === "true";
+        closeDropdowns(pair[0]);
+        setExpanded(btn, !open);
+      });
+      btn.addEventListener("keydown", function (event) {
+        if (event.key !== "ArrowDown" && event.key !== "Enter" && event.key !== " ") return;
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          closeDropdowns(pair[0]);
+          setExpanded(btn, true);
+          var first = panel.querySelector("a, button");
+          if (first) first.focus();
+        }
+      });
+      panel.addEventListener("keydown", function (event) {
+        var items = Array.prototype.filter.call(panel.querySelectorAll("a, button"), function (el) {
+          return !el.closest("[hidden]");
+        });
+        var index = Array.prototype.indexOf.call(items, document.activeElement);
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          if (items.length) items[(index + 1) % items.length].focus();
+        } else if (event.key === "ArrowUp") {
+          event.preventDefault();
+          if (index <= 0) btn.focus();
+          else items[index - 1].focus();
+        } else if (event.key === "Home") {
+          event.preventDefault();
+          if (items[0]) items[0].focus();
+        } else if (event.key === "End") {
+          event.preventDefault();
+          if (items.length) items[items.length - 1].focus();
+        }
+      });
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape") return;
+      var openBtn = null;
+      pairs.forEach(function (pair) {
+        var btn = document.getElementById(pair[0]);
+        if (btn && btn.getAttribute("aria-expanded") === "true") openBtn = btn;
+      });
+      if (openBtn) {
+        event.preventDefault();
+        setExpanded(openBtn, false);
+        openBtn.focus();
+        return;
+      }
+      if (mobile() && menuOpen()) {
+        event.preventDefault();
+        closeMobile(true);
+      }
+    });
+
+    document.addEventListener("click", function (event) {
+      if (event.target.closest(".topbar") || event.target.closest("#nav-backdrop")) return;
+      closeDropdowns();
+    });
+
+    document.addEventListener("focusin", function (event) {
+      if (event.target.closest(".menu-item")) return;
+      closeDropdowns();
+    });
+
+    menu.addEventListener("click", function (event) {
+      if (event.target.closest("a") && mobile()) closeMobile(false);
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Tab" || !mobile() || !menuOpen()) return;
+      var brand = document.querySelector(".brand");
+      var nodes = [brand, toggle].concat(Array.prototype.slice.call(menu.querySelectorAll("a, button")));
+      var visible = nodes.filter(function (el) {
+        return el && !el.closest("[hidden]") && !el.hasAttribute("disabled");
+      });
+      if (!visible.length) return;
+      var first = visible[0];
+      var last = visible[visible.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+
+    window.addEventListener("hashchange", function () {
+      closeDropdowns();
+      if (menuOpen()) closeMobile(false);
+    });
+
+    function onModeChange() {
+      if (!mobile()) {
+        document.body.classList.remove("nav-open");
+        toggle.setAttribute("aria-expanded", "false");
+        if (label) label.textContent = "Open menu";
+        if (backdrop) backdrop.hidden = true;
+      }
+      applyMobileHidden();
+    }
+    if (mq.addEventListener) mq.addEventListener("change", onModeChange);
+    else if (mq.addListener) mq.addListener(onModeChange);
+    applyMobileHidden();
+  }
+
+  initMenu();
 
   function takeBook(course, data) {
     if (!data || !Array.isArray(data.chapters)) return;
