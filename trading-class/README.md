@@ -12,7 +12,7 @@ Open the shelf and pick a course.
 
 **ICT Concepts** is the Inner Circle Trader book. Same cards. It covers the ideas beginners hear first: structure, liquidity, fair value gaps, order blocks, premium and discount, sessions, and one simple story with the loss named first. It is a framework, not a promise. Each short name is spelled out the first time it appears.
 
-The app is static: `index.html`, `styles.css`, `app.js`, [`book.json`](book.json), [`indicators.json`](indicators.json), and [`ict.json`](ict.json). There is no account. Progress for all three courses stays in `localStorage` on your device. Nothing calls an AI model or a live data API.
+The app is static: `index.html`, `styles.css`, `app.js`, [`book.json`](book.json), [`indicators.json`](indicators.json), and [`ict.json`](ict.json). The sticky menu and page colors come from the shared site sheet at `../assets/site.css`. There is no account. Progress for all three courses stays in `localStorage` on your device. Nothing calls an AI model or a live data API.
 
 [`trading_class.py`](../trading_class.py) can post one Trading Words chapter to Discord. The action is `workflow_dispatch` only until a sample is approved. Pass `--book` to preview another course instead.
 

@@ -21,6 +21,10 @@ on:
       - "test_trading_class.py"
       - "test_trading_class_app.py"
       - "index.html"
+      - "assets/**"
+      - "calculator/**"
+      - "meme-screener/index.html"
+      - "meme-coins/index.html"
       - "trading-class/**"
       - ".github/workflows/trading-class.yml"
 
