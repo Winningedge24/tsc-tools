@@ -528,6 +528,14 @@
     return Number.isFinite(status) ? status : 0;
   }
 
+  function friendlyAuthError(error) {
+    var text = errorText(error);
+    if (/provider is not enabled|provider disabled|unsupported provider/i.test(text)) {
+      return "Discord sign-in isn't turned on yet";
+    }
+    return "";
+  }
+
   function classifySyncFailure(error, online) {
     var text = errorText(error);
     var status = errorStatus(error);
@@ -678,6 +686,7 @@
     withoutHeld: withoutHeld,
     holdFromJournal: holdFromJournal,
     holdAllowsSettings: holdAllowsSettings,
+    friendlyAuthError: friendlyAuthError,
     classifySyncFailure: classifySyncFailure,
     pullAll: pullAll,
     pushChanges: pushChanges,

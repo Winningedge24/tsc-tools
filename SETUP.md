@@ -1,6 +1,6 @@
 # Trading journal sync setup
 
-The journal works with an empty config. Trades stay in this browser under `tsc-journal-v1`, and nothing tries to reach Supabase. Fill in the two public values below when you want **Sign in with Discord** and cross-device sync.
+`assets/supabase-config.js` already has the public project URL and publishable key. The journal loads Supabase with those values. Discord sign-in stays off until the Discord provider is enabled in the Supabase dashboard. The button then says "Discord sign-in isn't turned on yet" instead of a raw error. Leave both strings empty only if you want the page to go back to local-only.
 
 You will create these outside the repo. Do not commit them anywhere except the two public fields in `assets/supabase-config.js`.
 

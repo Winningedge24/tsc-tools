@@ -41,6 +41,16 @@
     node.className = kind === "ok" ? "sync-ok" : kind === "wait" ? "sync-wait" : kind === "bad" ? "sync-bad" : "";
   }
 
+  function showAuthProblem(error) {
+    var friendly = sync.friendlyAuthError(error);
+    if (friendly) {
+      setStatus("", "");
+      setNotice(friendly);
+      return;
+    }
+    showFailure(error, typeof navigator === "undefined" ? true : navigator.onLine !== false);
+  }
+
   function showFailure(error, online) {
     var classified = sync.classifySyncFailure(error, online);
     var kind = classified.status === sync.STATUS.error ? "bad" : "wait";
@@ -64,6 +74,10 @@
   if (bar) bar.hidden = false;
   if (signInButton) signInButton.hidden = false;
   if (privacy) privacy.hidden = false;
+  var returnNotice = sync.friendlyAuthError({
+    message: decodeURIComponent(String(window.location.search || "") + " " + String(window.location.hash || ""))
+  });
+  if (returnNotice) setNotice(returnNotice);
 
   function closeMenu() {
     if (menu) menu.hidden = true;
@@ -350,9 +364,9 @@
         var redirectTo = sync.journalRedirectUrl(window.location);
         return ready.auth.signInWithOAuth(sync.discordSignInOptions(redirectTo));
       }).then(function (result) {
-        if (result && result.error) showFailure(result.error, true);
+        if (result && result.error) showAuthProblem(result.error);
       }).catch(function (error) {
-        showFailure(error, typeof navigator === "undefined" ? true : navigator.onLine !== false);
+        showAuthProblem(error);
       });
     });
   }

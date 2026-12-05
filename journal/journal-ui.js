@@ -147,6 +147,7 @@
         try { doc.dispatchEvent(new CustomEvent("tsc-journal-saved")); }
         catch (err) { /* ignore */ }
       }
+      if (window.TscJournalBadge) window.TscJournalBadge.paint(doc);
       return true;
     } catch (err) {
       el.storageError.hidden = false;
@@ -327,7 +328,8 @@
 
   function tradeActions(trade) {
     var label = trade.symbol + " " + formatWhen(trade.tradedAt);
-    return '<button type="button" class="btn" data-action="edit" data-id="' + api.escapeHtml(trade.id) + '">Edit <span class="sr-only">' + api.escapeHtml(label) + "</span></button>" +
+    var journalBtn = api.isJournaled(trade) ? "" : '<button type="button" class="btn" data-action="journal" data-id="' + api.escapeHtml(trade.id) + '">Journal this</button>';
+    return journalBtn + '<button type="button" class="btn" data-action="edit" data-id="' + api.escapeHtml(trade.id) + '">Edit <span class="sr-only">' + api.escapeHtml(label) + "</span></button>" +
       '<button type="button" class="btn danger" data-action="delete" data-id="' + api.escapeHtml(trade.id) + '">Delete <span class="sr-only">' + api.escapeHtml(label) + "</span></button>";
   }
 
@@ -357,7 +359,7 @@
     el.tradeBody.innerHTML = rows.map(function (trade) {
       return "<tr>" +
         "<td>" + api.escapeHtml(formatWhen(trade.tradedAt)) + "</td>" +
-        "<td><strong>" + api.escapeHtml(trade.symbol) + "</strong>" + (trade.sample ? ' <span class="badge">Sample</span>' : "") + (trade.needsReview ? ' <span class="badge">Needs review</span>' : "") + "</td>" +
+        "<td><strong>" + api.escapeHtml(trade.symbol) + "</strong>" + (trade.sample ? ' <span class="badge">Sample</span>' : "") + (!api.isJournaled(trade) ? ' <span class="badge">Journal this</span>' : "") + "</td>" +
         '<td class="' + (trade.side === "short" ? "side-short" : "side-long") + '">' + (trade.side === "short" ? "Short" : "Long") + "</td>" +
         "<td>" + api.escapeHtml(String(trade.size)) + "</td>" +
         "<td>" + (trade.entry == null ? "—" : api.escapeHtml(String(trade.entry))) + "</td>" +
@@ -374,7 +376,7 @@
         '<div class="trade-card-top"><strong>' + api.escapeHtml(trade.symbol) + "</strong>" +
         '<span class="' + (trade.side === "short" ? "side-short" : "side-long") + '">' + (trade.side === "short" ? "Short" : "Long") + "</span>" +
         (trade.sample ? '<span class="badge">Sample</span>' : "") +
-        (trade.needsReview ? '<span class="badge">Needs review</span>' : "") +
+        (!api.isJournaled(trade) ? '<span class="badge">Journal this</span>' : "") +
         '<span class="' + moneyClass(trade.pnl) + '">' + api.escapeHtml(formatMoney(trade.pnl)) + "</span></div>" +
         "<p>" + api.escapeHtml(formatWhen(trade.tradedAt)) + " · " + api.escapeHtml(qtyText(trade.size)) + "</p>" +
         "<p>" + api.escapeHtml(tags || "No setup") + " · Rules: " + rulesText(trade.followedRules) + "</p>" +
@@ -753,8 +755,16 @@
     if (!button) return;
     var trade = findTrade(button.getAttribute("data-id"));
     if (!trade) return;
+    if (button.getAttribute("data-action") === "journal") {
+      doc.dispatchEvent(new CustomEvent("tsc-journal-reflect", { detail: { id: trade.id } }));
+      return;
+    }
     if (button.getAttribute("data-action") === "edit") {
-      if (trade.needsReview || trade.summary) openGuide(trade, trade.needsReview ? "setup" : "summary");
+      if (!api.isJournaled(trade)) {
+        doc.dispatchEvent(new CustomEvent("tsc-journal-reflect", { detail: { id: trade.id } }));
+        return;
+      }
+      if (trade.summary) openGuide(trade, "summary");
       else openTradeDialog(trade);
       return;
     }
@@ -843,7 +853,9 @@
     renderList();
   });
 
-  el.addTrade.addEventListener("click", function () { openGuide(null); });
+  el.addTrade.addEventListener("click", function () {
+    doc.dispatchEvent(new CustomEvent("tsc-journal-log"));
+  });
   doc.getElementById("add-trade-manual").addEventListener("click", function () { openTradeDialog(null); });
   doc.getElementById("trade-form").addEventListener("submit", saveTrade);
   doc.getElementById("trade-cancel").addEventListener("click", closeTradeDialog);
@@ -1414,11 +1426,13 @@
     var box = doc.getElementById("insights-body");
     var weekBox = doc.getElementById("insights-weekly");
     if (!box || !weekBox) return;
-    var week = api.weeklyInsights(state.trades, localDay(new Date()) + "T12:00:00.000Z");
-    var patterns = api.patternInsights(dashboardTrades());
-    weekBox.innerHTML = '<article class="recap-card"><h3>This week</h3><p>' + api.escapeHtml(week.paragraph) + "</p></article>";
+    var journaled = dashboardTrades().filter(function (trade) { return api.isJournaled(trade); });
+    var week = api.weeklyInsights(journaled, localDay(new Date()) + "T12:00:00.000Z");
+    var patterns = api.patternInsights(journaled);
+    var basis = "Based on " + journaled.length + " journaled trade" + (journaled.length === 1 ? "" : "s") + ".";
+    weekBox.innerHTML = '<article class="recap-card"><h3>This week</h3><p>' + api.escapeHtml(week.paragraph) + '</p><p class="note">' + api.escapeHtml(basis) + "</p></article>";
     if (!patterns.bySetup.length && !patterns.headlines.length) {
-      box.innerHTML = '<p class="note">Log a few trades with the chips and the patterns show up here: setup, session, emotion, rules, and whether the setup was backtested.</p>';
+      box.innerHTML = '<p class="note">Journal a few trades and the patterns show up here: setup, emotion, rules, and whether the setup was backtested. ' + api.escapeHtml(basis) + "</p>";
       return;
     }
     var lines = patterns.headlines.map(function (line) { return '<p class="insight-line">' + api.escapeHtml(line) + "</p>"; }).join("");
@@ -1430,7 +1444,7 @@
       }).join("");
       return "<section><h3>" + api.escapeHtml(title) + "</h3><table class=\"bucket-table\"><thead><tr><th>Name</th><th>Trades</th><th>Win rate</th><th>Net</th></tr></thead><tbody>" + rows + "</tbody></table></section>";
     }
-    box.innerHTML = lines + '<div class="insight-grid">' + buckets("By setup", patterns.bySetup) + buckets("By session", patterns.bySession) + buckets("By emotion", patterns.byEmotion) + "</div>";
+    box.innerHTML = '<p class="note">' + api.escapeHtml(basis) + "</p>" + lines + '<div class="insight-grid">' + buckets("By setup", patterns.bySetup) + buckets("By session", patterns.bySession) + buckets("By emotion", patterns.byEmotion) + "</div>";
   }
   function renderLatest() {
     var node = doc.getElementById("latest-summary");
@@ -1443,7 +1457,7 @@
     node.innerHTML = '<p class="field-label">Latest entry</p><p>' + api.escapeHtml(text) + "</p>";
   }
   function renderReview() {
-    var waiting = state.trades.filter(function (trade) { return trade.needsReview; });
+    var waiting = api.unjournaledTrades ? api.unjournaledTrades(state.trades) : state.trades.filter(function (trade) { return !api.isJournaled(trade); });
     var banner = doc.getElementById("review-banner");
     var button = doc.getElementById("review-next");
     if (!banner || !button) return;
@@ -1451,9 +1465,9 @@
     button.hidden = waiting.length === 0;
     if (!waiting.length) return;
     banner.textContent = waiting.length === 1
-      ? "1 imported trade needs a quick review. The numbers are filled in. You add the setup, the rules, and the grade."
-      : waiting.length + " imported trades need a quick review. The numbers are filled in. You add the setup, the rules, and the grade.";
-    button.textContent = "Review next trade";
+      ? "1 trade to journal. The numbers are saved. Journal adds the setup, the plan, and the feeling."
+      : waiting.length + " trades to journal. The numbers are saved. Journal adds the setup, the plan, and the feeling.";
+    button.textContent = "Journal next";
   }
   function renderRecap() {
     var node = doc.getElementById("daily-recap");
@@ -1649,9 +1663,29 @@
     input.click();
   });
   doc.getElementById("review-next").addEventListener("click", function () {
-    var next = null;
-    state.trades.forEach(function (trade) { if (!next && trade.needsReview) next = trade; });
-    if (next) openGuide(next, "setup");
+    doc.dispatchEvent(new CustomEvent("tsc-journal-home", { detail: { view: "picker" } }));
+  });
+  doc.addEventListener("tsc-journal-save-trade", function (event) {
+    var trade = event.detail && event.detail.trade;
+    if (!trade) return;
+    state = api.upsertTrade(state, trade);
+    if (!writeState()) return;
+    render();
+    announce(event.detail.message || "Trade saved.");
+  });
+  doc.addEventListener("tsc-journal-save-note", function (event) {
+    var note = event.detail && event.detail.note;
+    if (!note) return;
+    state = api.upsertNote(state, note);
+    if (!writeState()) return;
+    var dateInput = doc.getElementById("note-date");
+    if (dateInput && note.date) {
+      dateInput.value = note.date;
+      dateInput.setAttribute("data-current", note.date);
+      loadNoteIntoForm(note.date);
+    }
+    render();
+    announce(event.detail.message || "Daily note saved.");
   });
   doc.getElementById("csv-close").addEventListener("click", function () { doc.getElementById("csv-dialog").close(); });
   doc.getElementById("csv-map-apply").addEventListener("click", function () {

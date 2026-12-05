@@ -1085,7 +1085,12 @@
         planMaxTrades: maxTradesValue,
         planMaxLoss: maxLossValue,
         planFocus: focus,
-        checkinFollowed: cleanChoice(raw.checkinFollowed, ["all", "partly", "none"]),
+        checkinFollowed: (function () {
+          var known = cleanChoice(raw.checkinFollowed, ["all", "partly", "none"]);
+          if (known) return known;
+          var custom = String(raw.checkinFollowed || "").trim();
+          return custom.length > 40 ? custom.slice(0, 40) : custom;
+        })(),
         checkinStopped: cleanChoice(raw.checkinStopped, ["yes", "no", "na"]),
         checkinLesson: lesson.length > 280 ? lesson.slice(0, 280) : lesson,
         recap: recap.length > MAX_TEXT ? "" : recap,

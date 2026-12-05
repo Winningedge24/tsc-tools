@@ -766,7 +766,10 @@ class JournalSyncTests(unittest.TestCase):
               revivedPush: revived.changes.some(c => c.id === "back" && c.deleted === false),
               held: held.length,
               newer: newer.length,
-              empty: s.resolveConfig(fileConfig).enabled,
+              empty: s.resolveConfig({ SUPABASE_URL: "", SUPABASE_ANON_KEY: "" }).enabled,
+              fileUrl: fileConfig.SUPABASE_URL,
+              fileKey: fileConfig.SUPABASE_ANON_KEY,
+              fileOn: s.resolveConfig(fileConfig).enabled,
               emptyReason: s.resolveConfig({ SUPABASE_URL: "", SUPABASE_ANON_KEY: "" }).reason,
               blank: s.resolveConfig({ SUPABASE_URL: "  ", SUPABASE_ANON_KEY: "   " }).enabled,
               badHost: s.resolveConfig({ SUPABASE_URL: "https://example.com", SUPABASE_ANON_KEY: anonKey }).enabled,
@@ -816,6 +819,9 @@ class JournalSyncTests(unittest.TestCase):
         self.assertEqual(data["held"], 0)
         self.assertEqual(data["newer"], 1)
         self.assertFalse(data["empty"])
+        self.assertEqual(data["fileUrl"], "https://uerrtweedpjnputjvjub.supabase.co")
+        self.assertEqual(data["fileKey"], "sb_publishable_csq1SxaSJ4D1Aya1sN9YSA_Yp0tJmGP")
+        self.assertTrue(data["fileOn"])
         self.assertEqual(data["emptyReason"], "empty")
         self.assertFalse(data["blank"])
         self.assertFalse(data["badHost"])
@@ -944,6 +950,93 @@ class JournalSyncTests(unittest.TestCase):
         self.assertEqual(data["deleted"], 0)
         self.assertIn("paused", data["pausedMessage"].lower())
         self.assertIn("this browser", data["pausedMessage"].lower())
+
+    def test_fast_log_journal_split_and_provider_message(self) -> None:
+        html = (JOURNAL / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="hero-log"', html)
+        self.assertIn('id="hero-journal"', html)
+        self.assertIn(">Log a trade<", html)
+        self.assertIn(">Journal<", html)
+        self.assertIn('id="reflect-pick"', html)
+        self.assertIn('id="reflect-day"', html)
+        self.assertIn("Journal this", (JOURNAL / "journal-ui.js").read_text(encoding="utf-8"))
+        self.assertIn("Based on ", (JOURNAL / "journal-ui.js").read_text(encoding="utf-8"))
+        self.assertEqual(html.count('type="file"'), 1)
+        home = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('href="journal/#log"', home)
+        self.assertIn('href="journal/#journal"', home)
+        self.assertIn(">Trading journal<", home)
+        sql = (ROOT / "supabase" / "migrations" / "0002_restrict_authenticated_grants.sql").read_text(encoding="utf-8")
+        for name in ("trades", "daily_notes", "user_settings"):
+            self.assertIn(f"revoke all on table public.{name} from authenticated", sql)
+            self.assertIn(f"grant select, insert, update, delete on table public.{name} to authenticated", sql)
+        data = self.js(
+            r"""
+            const c = require('./journal/capture.js');
+            const hello = require('./assets/hub-hello.js');
+            const badge = require('./assets/journal-badge.js');
+            const fast = c.buildFastTrade({ symbol: "MNQ", side: "long", tradedAt: "2026-12-05T09:40", size: 2, entry: 100, exit: 110, pnl: "" }, { now: stamp("2026-12-05"), id: "fast-1" });
+            const reflected = c.applyReflection(fast.trade, { setup: "other", setupOther: "Opening drive", backtest: "50-plus", planAdherence: "partly", brokenRules: ["moved-stop", "other"], brokenOther: "Late scratch", feeling: "other", feelingOther: "Focused" }, { now: stamp("2026-12-05", "18:00:00.000Z") });
+            const old = j.normalizeTrade({ id: "old", createdAt: stamp("2026-12-01"), updatedAt: stamp("2026-12-01"), tradedAt: "2026-12-01T09:30", symbol: "ES", side: "short", size: 1, pnl: -5, followedRules: true, emotions: ["Calm"] });
+            const imported = j.normalizeTrade({ id: "imp", createdAt: stamp("2026-12-04"), updatedAt: stamp("2026-12-04"), tradedAt: "2026-12-04T11:00", symbol: "NQ", side: "long", size: 1, pnl: 8, needsReview: true, journaled: false });
+            const waiting = c.unjournaledTrades([fast.trade, old.trade, imported.trade, { id: "later", tradedAt: "2026-12-04T15:00", createdAt: stamp("2026-12-04"), symbol: "MES", side: "long", size: 1, pnl: 1 }]);
+            const day = c.buildDayNote({ date: "2026-12-05", planBias: "long", planMaxTrades: 1, planMaxLoss: 100, planFocus: ["A+ setups only"], checkinFollowed: "other", checkinOther: "I chased once", checkinStopped: "yes", lesson: "other", lessonOther: "Sit out the next one" }, { now: stamp("2026-12-05"), id: "day-1", trades: [fast.trade] });
+            const same = [fast.trade, old.trade, imported.trade].every(trade => c.isJournaled(trade) === hello.isJournaledTrade(trade) && c.isJournaled(trade) === badge.isJournaled(trade));
+            process.stdout.write(JSON.stringify({
+              fastOk: fast.ok,
+              session: fast.trade.session,
+              pnl: fast.trade.pnl,
+              fastJournaled: fast.trade.journaled,
+              reflectedOk: reflected.ok,
+              setup: reflected.trade.setup,
+              broken: reflected.trade.brokenRules,
+              feeling: reflected.trade.emotionBefore,
+              reflectedJournaled: reflected.trade.journaled,
+              summary: reflected.trade.summary.length > 20,
+              oldJournaled: old.trade.journaled,
+              importedJournaled: imported.trade.journaled,
+              importedReview: imported.trade.needsReview,
+              order: waiting.map(trade => trade.id),
+              dayOk: day.ok,
+              dayPlan: day.note.plan,
+              dayCheck: day.note.checkinFollowed,
+              dayLesson: day.note.checkinLesson,
+              dayRecap: day.note.recap.indexOf("+$20") !== -1 || day.note.review.indexOf("+$") !== -1,
+              questions: c.TRADE_QUESTIONS.length,
+              dayQuestions: c.DAY_QUESTIONS.length,
+              others: [c.SETUPS, c.BACKTEST_CHOICES, c.PLAN_CHOICES, c.BROKEN, c.FEELINGS, c.LESSONS].every(list => list.some(item => item.id === "other")),
+              same,
+              provider: s.friendlyAuthError({ message: "Unsupported provider: provider is not enabled", status: 400 }).toLowerCase(),
+              providerRaw: s.friendlyAuthError({ message: "permission denied" })
+            }));
+            """
+        )
+        self.assertTrue(data["fastOk"])
+        self.assertEqual(data["session"], "ny-open")
+        self.assertEqual(data["pnl"], 40)
+        self.assertFalse(data["fastJournaled"])
+        self.assertTrue(data["reflectedOk"])
+        self.assertEqual(data["setup"], "Opening drive")
+        self.assertIn("Moved stop", data["broken"])
+        self.assertIn("Late scratch", data["broken"])
+        self.assertEqual(data["feeling"], "Focused")
+        self.assertTrue(data["reflectedJournaled"])
+        self.assertTrue(data["summary"])
+        self.assertTrue(data["oldJournaled"])
+        self.assertFalse(data["importedJournaled"])
+        self.assertTrue(data["importedReview"])
+        self.assertEqual(data["order"], ["fast-1", "later", "imp"])
+        self.assertTrue(data["dayOk"])
+        self.assertIn("Long bias", data["dayPlan"])
+        self.assertEqual(data["dayCheck"], "I chased once")
+        self.assertEqual(data["dayLesson"], "Sit out the next one")
+        self.assertTrue(data["dayRecap"])
+        self.assertEqual(data["questions"], 3)
+        self.assertEqual(data["dayQuestions"], 3)
+        self.assertTrue(data["others"])
+        self.assertTrue(data["same"])
+        self.assertIn("discord sign-in isn't turned on yet", data["provider"])
+        self.assertEqual(data["providerRaw"], "")
 
 
 if __name__ == "__main__":

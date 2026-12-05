@@ -1,6 +1,5 @@
 /* Public Supabase config for the trading journal.
-   Paste the project URL and the anon (or publishable) key from
-   Project Settings → API. Both values are public in the browser.
+   The anon / publishable key is meant for the browser.
    Never put a service-role key or the Discord client secret here.
    Leave both strings empty to keep the journal local-only. */
 (function (root, factory) {
@@ -11,7 +10,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
   return {
-    SUPABASE_URL: "",
-    SUPABASE_ANON_KEY: ""
+    SUPABASE_URL: "https://uerrtweedpjnputjvjub.supabase.co",
+    SUPABASE_ANON_KEY: "sb_publishable_csq1SxaSJ4D1Aya1sN9YSA_Yp0tJmGP"
   };
 });

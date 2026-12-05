@@ -252,7 +252,7 @@ class HubGreetingTests(unittest.TestCase):
         self.assertEqual(data["name"], "Sean")
         self.assertEqual(len(data["clipped"]), 24)
         self.assertEqual(data["round"], "Sean")
-        self.assertEqual(data["chips"], ["Continue: Indicators chapter 4", "2 trades need review"])
+        self.assertEqual(data["chips"], ["Continue: Indicators chapter 4", "3 trades to journal"])
 
 
 class SharedChromeTests(unittest.TestCase):

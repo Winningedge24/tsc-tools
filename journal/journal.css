@@ -498,6 +498,26 @@ textarea:focus-visible {
 
 .privacy-note { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; }
 
+.hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.hero-actions .btn { min-width: 148px; }
+
+.picker-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-height: 48px;
+  cursor: pointer;
+}
+
 @media (max-width: 720px) {
   .account-menu { right: auto; left: 0; }
 }

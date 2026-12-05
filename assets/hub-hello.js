@@ -52,6 +52,31 @@
     return JSON.stringify({ name: cleanName(name) });
   }
 
+  function isJournaledTrade(trade) {
+    if (!trade || typeof trade !== "object") return false;
+    if (String(trade.setup || "").trim()) return true;
+    if (String(trade.planAdherence || "").trim()) return true;
+    if (String(trade.grade || "").trim()) return true;
+    if (String(trade.backtest || "").trim()) return true;
+    if (String(trade.emotionBefore || "").trim() || String(trade.emotionDuring || "").trim()) return true;
+    if (String(trade.summary || "").trim()) return true;
+    if (trade.followedRules === true || trade.followedRules === false) return true;
+    if (trade.emotions && trade.emotions.length) return true;
+    if (trade.brokenRules && trade.brokenRules.length) return true;
+    if (trade.confluences && trade.confluences.length) return true;
+    if (trade.mistakes && trade.mistakes.length) return true;
+    var answers = trade.answers;
+    if (answers && typeof answers === "object" && !Array.isArray(answers)) {
+      var keys = Object.keys(answers);
+      for (var i = 0; i < keys.length; i++) {
+        var value = answers[keys[i]];
+        if (Array.isArray(value) && value.length) return true;
+        if (value != null && typeof value !== "object" && String(value).trim()) return true;
+      }
+    }
+    return trade.journaled === true;
+  }
+
   function resumeChips(input) {
     var data = input || {};
     var chips = [];
@@ -79,11 +104,11 @@
       });
     }
     var trades = data.journal && Array.isArray(data.journal.trades) ? data.journal.trades : [];
-    var review = trades.filter(function (trade) { return trade && trade.needsReview === true; }).length;
-    if (review) {
+    var open = trades.filter(function (trade) { return trade && !isJournaledTrade(trade); }).length;
+    if (open) {
       chips.push({
-        href: "journal/#review",
-        label: review === 1 ? "1 trade needs review" : review + " trades need review"
+        href: "journal/#journal",
+        label: open === 1 ? "1 trade to journal" : open + " trades to journal"
       });
     } else if (trades.length) {
       chips.push({
@@ -186,6 +211,7 @@
     escapeHtml: escapeHtml,
     readProfile: readProfile,
     profileJson: profileJson,
+    isJournaledTrade: isJournaledTrade,
     resumeChips: resumeChips
   };
 });

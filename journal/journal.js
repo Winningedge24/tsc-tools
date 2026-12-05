@@ -311,6 +311,22 @@
         summaryEdited: guidedFields.summaryEdited,
         answers: guidedFields.answers,
         entryVersion: guidedFields.entryVersion,
+        journaled: !!(
+          setup ||
+          guidedFields.planAdherence ||
+          guidedFields.grade ||
+          guidedFields.backtest ||
+          guidedFields.emotionBefore ||
+          guidedFields.emotionDuring ||
+          String(guidedFields.summary || "").trim() ||
+          followed === true ||
+          followed === false ||
+          emotions.length ||
+          guidedFields.brokenRules.length ||
+          guidedFields.confluences.length ||
+          mistakes.length ||
+          Object.keys(guidedFields.answers).length
+        ),
         needsReview: raw.needsReview === true,
         importHash: /^[A-Za-z0-9|.:_-]{0,180}$/.test(String(raw.importHash || "")) ? String(raw.importHash || "") : "",
         importSource: /^[a-z0-9-]{0,40}$/.test(String(raw.importSource || "")) ? String(raw.importSource || "") : ""
@@ -755,7 +771,7 @@
   }
 
   function tradesToCsv(trades) {
-    var header = ["id", "tradedAt", "symbol", "side", "size", "entry", "exit", "stop", "target", "pnl", "pnlMode", "pointValue", "setup", "tags", "followedRules", "emotions", "mistakes", "notes", "chartUrl", "createdAt", "updatedAt", "result", "session", "confluences", "planAdherence", "brokenRules", "emotionBefore", "emotionDuring", "exitReason", "grade", "backtest", "summary", "entryVersion", "needsReview", "importHash", "importSource"];
+    var header = ["id", "tradedAt", "symbol", "side", "size", "entry", "exit", "stop", "target", "pnl", "pnlMode", "pointValue", "setup", "tags", "followedRules", "emotions", "mistakes", "notes", "chartUrl", "createdAt", "updatedAt", "result", "session", "confluences", "planAdherence", "brokenRules", "emotionBefore", "emotionDuring", "exitReason", "grade", "backtest", "summary", "entryVersion", "needsReview", "importHash", "importSource", "journaled"];
     var lines = [header.join(",")];
     sortTrades(trades || [], "tradedAt", "asc").forEach(function (trade) {
       var rules = trade.followedRules === true ? "yes" : trade.followedRules === false ? "no" : "";
@@ -795,7 +811,8 @@
         csvCell(trade.entryVersion, false),
         csvCell(trade.needsReview ? "yes" : "", true),
         csvCell(trade.importHash, true),
-        csvCell(trade.importSource, true)
+        csvCell(trade.importSource, true),
+        csvCell(trade.journaled ? "yes" : "no", true)
       ];
       lines.push(cells.join(","));
     });
