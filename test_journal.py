@@ -759,5 +759,387 @@ MESH5,Buy,Sell,5900,5902,2,2026-12-01 12:30:00,2026-12-01 12:40:00,1,2,4.00
         self.assertEqual(data["mappedPnl"], 19)
 
 
+class JournalSyncTests(unittest.TestCase):
+    """Cloud merge, empty-config fallback, and a fake Supabase client. No network."""
+
+    def js(self, body: str):
+        script = (
+            "const j = require('./journal/journal.js');\n"
+            "const s = require('./journal/sync.js');\n"
+            + FIXTURE
+            + body
+        )
+        completed = subprocess.run(
+            ["node", "-e", script],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if completed.returncode != 0:
+            self.fail(completed.stderr or completed.stdout)
+        return json.loads(completed.stdout)
+
+    def test_page_offers_discord_without_a_remote_url_in_the_markup(self) -> None:
+        html = (JOURNAL / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Sign in with Discord", html)
+        self.assertIn('id="sign-in-discord"', html)
+        self.assertIn('id="account-name"', html)
+        self.assertIn('id="sync-status"', html)
+        self.assertIn('id="account-menu"', html)
+        self.assertIn("Delete my cloud data", html)
+        self.assertIn('id="signout-keep"', html)
+        self.assertIn('id="signout-clear"', html)
+        self.assertIn("Discord account", html)
+        self.assertIn("only in this browser", html)
+        self.assertIn('src="../assets/supabase-config.js?v=', html)
+        self.assertIn('src="sync.js?v=', html)
+        self.assertIn('src="sync-ui.js?v=', html)
+        self.assertEqual(REMOTE_URL.findall(html), [])
+        config = (ROOT / "assets" / "supabase-config.js").read_text(encoding="utf-8")
+        self.assertNotIn("service_role", config)
+        self.assertNotIn("client_secret", config.lower())
+        sql = (ROOT / "supabase" / "migrations" / "0001_journal.sql").read_text(encoding="utf-8")
+        for name in ("trades", "daily_notes", "user_settings"):
+            self.assertIn(f"create table public.{name}", sql)
+            self.assertIn(f"alter table public.{name} enable row level security", sql)
+            self.assertIn(f"create index {name}_user_id_idx", sql)
+            self.assertIn(f"create index {name}_updated_at_idx", sql)
+        self.assertEqual(sql.count("(select auth.uid()) = user_id"), 15)
+        self.assertIn("with check ((select auth.uid()) = user_id)", sql)
+        self.assertIn("revoke all on table public.trades from public, anon", sql)
+        self.assertIn("grant select, insert, update, delete on table public.trades to authenticated", sql)
+        self.assertNotIn("service_role", sql)
+        self.assertNotIn("security definer", sql.lower())
+
+    def test_merge_lww_tombstones_and_empty_config(self) -> None:
+        data = self.js(
+            r"""
+            const local = j.emptyJournal();
+            local.trades = [
+              trade({ id: "old", tradedAt: "2026-12-01T09:30", createdAt: stamp("2026-12-01"), updatedAt: stamp("2026-12-01"), pnl: 1, notes: "local" }),
+              trade({ id: "local-only", tradedAt: "2026-12-02T09:30", createdAt: stamp("2026-12-02"), updatedAt: stamp("2026-12-02"), pnl: 3, notes: "keep me" })
+            ];
+            local.notes = [{ id: "day-old", createdAt: stamp("2026-12-01"), updatedAt: stamp("2026-12-01"), date: "2026-12-01", plan: "First plan.", review: "" }];
+            local.tombstones = [{ id: "gone", type: "trade", deletedAt: stamp("2026-12-04") }];
+            const cloudOld = trade({ id: "old", tradedAt: "2026-12-01T09:30", createdAt: stamp("2026-12-01"), updatedAt: stamp("2026-12-03"), pnl: 9, notes: "cloud" });
+            const cloudOnly = trade({ id: "cloud-only", tradedAt: "2026-12-03T09:30", createdAt: stamp("2026-12-03"), updatedAt: stamp("2026-12-03"), pnl: 4 });
+            const cloudDeletedLive = trade({ id: "gone", tradedAt: "2026-12-01T10:00", createdAt: stamp("2026-12-01"), updatedAt: stamp("2026-12-02"), pnl: 6 });
+            const rows = [
+              { kind: "trade", id: "old", payload: cloudOld, updatedAt: "2026-12-03T15:00:00+00:00", deleted: false },
+              { kind: "trade", id: "cloud-only", payload: cloudOnly, updatedAt: cloudOnly.updatedAt, deleted: false },
+              { kind: "trade", id: "gone", payload: cloudDeletedLive, updatedAt: cloudDeletedLive.updatedAt, deleted: false },
+              { kind: "note", id: "day-new", payload: { id: "day-new", createdAt: stamp("2026-12-02"), updatedAt: stamp("2026-12-02"), date: "2026-12-01", plan: "Newer plan.", review: "Reviewed." }, updatedAt: stamp("2026-12-02"), deleted: false }
+            ];
+            const merged = s.mergeJournal(local, rows, { customChips: { setup: ["My play"] }, mappingPresets: {}, startingBalance: null, updatedAt: null }, { customChips: {}, mappingPresets: { sig: { symbol: "Market" } }, startingBalance: 500, updatedAt: null }, stamp("2026-12-05"));
+            const tieA = trade({ id: "tie", tradedAt: "2026-12-01T09:30", createdAt: stamp("2026-12-01"), updatedAt: stamp("2026-12-01"), pnl: 1, notes: "alpha" });
+            const tieB = trade({ id: "tie", tradedAt: "2026-12-01T09:30", createdAt: stamp("2026-12-01"), updatedAt: stamp("2026-12-01"), pnl: 2, notes: "beta" });
+            const left = j.emptyJournal(); left.trades = [tieA];
+            const right = j.emptyJournal(); right.trades = [tieB];
+            const fromLeft = s.mergeJournal(left, [{ kind: "trade", id: "tie", payload: tieB, updatedAt: tieB.updatedAt, deleted: false }], null, null, stamp("2026-12-05"));
+            const fromRight = s.mergeJournal(right, [{ kind: "trade", id: "tie", payload: tieA, updatedAt: tieA.updatedAt, deleted: false }], null, null, stamp("2026-12-05"));
+            const revivedLocal = j.emptyJournal();
+            revivedLocal.trades = [trade({ id: "back", tradedAt: "2026-12-01T09:30", createdAt: stamp("2026-12-01"), updatedAt: stamp("2026-12-06"), pnl: 8 })];
+            const revived = s.mergeJournal(revivedLocal, [{ kind: "trade", id: "back", payload: {}, updatedAt: stamp("2026-12-02"), deleted: true }], null, null, stamp("2026-12-07"));
+            const held = s.withoutHeld(revived.changes, { "trade:back": stamp("2026-12-06") });
+            const newer = s.withoutHeld(revived.changes, { "trade:back": stamp("2026-12-05") });
+            const serviceKey = "aaa." + Buffer.from(JSON.stringify({ role: "service_role" })).toString("base64url") + ".sig";
+            const anonKey = "aaa." + Buffer.from(JSON.stringify({ role: "anon" })).toString("base64url") + ".sigextra";
+            const fileConfig = require("./assets/supabase-config.js");
+            process.stdout.write(JSON.stringify({
+              ok: merged.ok,
+              ids: merged.journal.trades.map(t => t.id).sort(),
+              oldPnl: merged.journal.trades.find(t => t.id === "old").pnl,
+              oldNotes: merged.journal.trades.find(t => t.id === "old").notes,
+              localKept: merged.journal.trades.some(t => t.id === "local-only" && t.notes === "keep me"),
+              gone: merged.journal.trades.some(t => t.id === "gone"),
+              goneTomb: merged.journal.tombstones.some(t => t.id === "gone" && t.type === "trade"),
+              noteId: merged.journal.notes.map(n => n.id),
+              notePlan: merged.journal.notes[0] && merged.journal.notes[0].plan,
+              dayTomb: merged.journal.tombstones.some(t => t.id === "day-old" && t.type === "note"),
+              pushed: merged.changes.map(c => c.kind + ":" + c.id + ":" + c.deleted).sort(),
+              chips: merged.settings.customChips.setup,
+              preset: merged.settings.mappingPresets.sig.symbol,
+              balance: merged.settings.startingBalance,
+              tiePnl: fromLeft.journal.trades[0].pnl,
+              tieSame: fromLeft.journal.trades[0].pnl === fromRight.journal.trades[0].pnl && fromLeft.journal.trades[0].notes === fromRight.journal.trades[0].notes,
+              tieKept: fromLeft.journal.trades.length === 1,
+              revivedPnl: revived.journal.trades[0].pnl,
+              revivedPush: revived.changes.some(c => c.id === "back" && c.deleted === false),
+              held: held.length,
+              newer: newer.length,
+              empty: s.resolveConfig({ SUPABASE_URL: "", SUPABASE_ANON_KEY: "" }).enabled,
+              fileUrl: fileConfig.SUPABASE_URL,
+              fileKey: fileConfig.SUPABASE_ANON_KEY,
+              fileOn: s.resolveConfig(fileConfig).enabled,
+              emptyReason: s.resolveConfig({ SUPABASE_URL: "", SUPABASE_ANON_KEY: "" }).reason,
+              blank: s.resolveConfig({ SUPABASE_URL: "  ", SUPABASE_ANON_KEY: "   " }).enabled,
+              badHost: s.resolveConfig({ SUPABASE_URL: "https://example.com", SUPABASE_ANON_KEY: anonKey }).enabled,
+              service: s.resolveConfig({ SUPABASE_URL: "https://abc.supabase.co", SUPABASE_ANON_KEY: serviceKey }).reason,
+              anon: s.resolveConfig({ SUPABASE_URL: "https://abc.supabase.co/", SUPABASE_ANON_KEY: anonKey }).enabled,
+              persist: s.clientOptions().auth.persistSession,
+              flow: s.clientOptions().auth.flowType,
+              provider: s.discordSignInOptions("https://winningedge24.github.io/tsc-tools/journal/").provider,
+              redirect: s.discordSignInOptions(s.journalRedirectUrl({ origin: "https://winningedge24.github.io", pathname: "/tsc-tools/journal/" })).options.redirectTo,
+              name: s.discordProfile({ user_metadata: { full_name: "Ada", avatar_url: "javascript:alert(1)" } }).name,
+              avatarBlocked: s.discordProfile({ user_metadata: { full_name: "Ada", avatar_url: "javascript:alert(1)" } }).avatar,
+              avatarKept: s.discordProfile({ user_metadata: { name: "Ada", avatar_url: "https://cdn.discordapp.com/avatars/1/a.png" } }).avatar,
+              paused: s.classifySyncFailure({ message: "Project is paused", status: 540 }, true).status,
+              pausedNotice: s.classifySyncFailure({ message: "Project is paused" }, true).notice,
+              offline: s.classifySyncFailure({ message: "Failed to fetch" }, false).status,
+              fetchFail: s.classifySyncFailure({ message: "TypeError: Failed to fetch", status: 0 }, true).status,
+              hardError: s.classifySyncFailure({ message: "permission denied for table trades", status: 401 }, true).status,
+              syncedLabel: s.STATUS.synced,
+              offlineLabel: s.STATUS.offline,
+              errorLabel: s.STATUS.error
+            }));
+            """
+        )
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["ids"], ["cloud-only", "local-only", "old"])
+        self.assertEqual(data["oldPnl"], 9)
+        self.assertEqual(data["oldNotes"], "cloud")
+        self.assertTrue(data["localKept"])
+        self.assertFalse(data["gone"])
+        self.assertTrue(data["goneTomb"])
+        self.assertEqual(data["noteId"], ["day-new"])
+        self.assertEqual(data["notePlan"], "Newer plan.")
+        self.assertTrue(data["dayTomb"])
+        self.assertIn("trade:local-only:false", data["pushed"])
+        self.assertIn("trade:gone:true", data["pushed"])
+        self.assertIn("note:day-old:true", data["pushed"])
+        self.assertNotIn("note:day-new:false", data["pushed"])
+        self.assertNotIn("trade:old:false", data["pushed"])
+        self.assertEqual(data["chips"], ["My play"])
+        self.assertEqual(data["preset"], "Market")
+        self.assertEqual(data["balance"], 500)
+        self.assertEqual(data["tiePnl"], 2)
+        self.assertTrue(data["tieSame"])
+        self.assertTrue(data["tieKept"])
+        self.assertEqual(data["revivedPnl"], 8)
+        self.assertTrue(data["revivedPush"])
+        self.assertEqual(data["held"], 0)
+        self.assertEqual(data["newer"], 1)
+        self.assertFalse(data["empty"])
+        self.assertEqual(data["fileUrl"], "https://uerrtweedpjnputjvjub.supabase.co")
+        self.assertEqual(data["fileKey"], "sb_publishable_csq1SxaSJ4D1Aya1sN9YSA_Yp0tJmGP")
+        self.assertTrue(data["fileOn"])
+        self.assertEqual(data["emptyReason"], "empty")
+        self.assertFalse(data["blank"])
+        self.assertFalse(data["badHost"])
+        self.assertEqual(data["service"], "service-role")
+        self.assertTrue(data["anon"])
+        self.assertTrue(data["persist"])
+        self.assertEqual(data["flow"], "pkce")
+        self.assertEqual(data["provider"], "discord")
+        self.assertEqual(data["redirect"], "https://winningedge24.github.io/tsc-tools/journal/")
+        self.assertEqual(data["name"], "Ada")
+        self.assertEqual(data["avatarBlocked"], "")
+        self.assertTrue(data["avatarKept"].startswith("https://cdn.discordapp.com/"))
+        self.assertEqual(data["paused"], "Offline — will sync")
+        self.assertIn("paused", data["pausedNotice"].lower())
+        self.assertIn("this browser", data["pausedNotice"].lower())
+        self.assertEqual(data["offline"], "Offline — will sync")
+        self.assertEqual(data["fetchFail"], "Offline — will sync")
+        self.assertEqual(data["hardError"], "Sync error")
+        self.assertEqual(data["syncedLabel"], "Synced · just now")
+        self.assertEqual(data["offlineLabel"], "Offline — will sync")
+        self.assertEqual(data["errorLabel"], "Sync error")
+
+    def test_mock_supabase_pull_push_and_delete(self) -> None:
+        data = self.js(
+            r"""
+            function memoryClient(seed) {
+              const tables = {
+                trades: (seed.trades || []).map(row => JSON.parse(JSON.stringify(row))),
+                daily_notes: (seed.notes || []).map(row => JSON.parse(JSON.stringify(row))),
+                user_settings: (seed.settings || []).map(row => JSON.parse(JSON.stringify(row)))
+              };
+              const calls = [];
+              function from(name) {
+                return {
+                  select() {
+                    let range = null;
+                    const api = {
+                      range(start, end) { range = [start, end]; return api; },
+                      then(resolve, reject) {
+                        let rows = tables[name].slice();
+                        if (range) rows = rows.slice(range[0], range[1] + 1);
+                        return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
+                      }
+                    };
+                    return api;
+                  },
+                  upsert(rows) {
+                    calls.push({ op: "upsert", table: name, ids: rows.map(row => row.id + ":" + row.deleted) });
+                    rows.forEach(row => {
+                      const idx = tables[name].findIndex(item => item.user_id === row.user_id && item.id === row.id);
+                      const copy = JSON.parse(JSON.stringify(row));
+                      if (idx === -1) tables[name].push(copy);
+                      else tables[name][idx] = copy;
+                    });
+                    return Promise.resolve({ data: rows, error: null });
+                  },
+                  delete() {
+                    return {
+                      eq(column, value) {
+                        calls.push({ op: "delete", table: name, column, value });
+                        tables[name] = tables[name].filter(row => row[column] !== value);
+                        return Promise.resolve({ data: [], error: null });
+                      }
+                    };
+                  }
+                };
+              }
+              return {
+                from,
+                tables,
+                calls,
+                auth: {
+                  signInWithOAuth(args) {
+                    calls.push(args);
+                    return Promise.resolve({ data: { url: "https://discord.com/oauth2/authorize" }, error: null });
+                  }
+                }
+              };
+            }
+            const cloudTrade = trade({ id: "cloud", tradedAt: "2026-12-01T09:30", createdAt: stamp("2026-12-01"), updatedAt: stamp("2026-12-01"), pnl: 5 });
+            const client = memoryClient({
+              trades: [
+                { user_id: "user-1", id: "cloud", payload: cloudTrade, updated_at: stamp("2026-12-01"), deleted: false },
+                { user_id: "user-1", id: "p2", payload: trade({ id: "p2", tradedAt: "2026-12-02T09:30", createdAt: stamp("2026-12-02"), pnl: 1 }), updated_at: stamp("2026-12-02"), deleted: false },
+                { user_id: "user-1", id: "p3", payload: trade({ id: "p3", tradedAt: "2026-12-03T09:30", createdAt: stamp("2026-12-03"), pnl: 1 }), updated_at: stamp("2026-12-03"), deleted: false }
+              ]
+            });
+            const paused = {
+              from() {
+                return { select() { return { range() { return Promise.resolve({ data: null, error: { message: "Project is paused", status: 540 } }); } }; } };
+              }
+            };
+            (async function () {
+              const oauth = await client.auth.signInWithOAuth(s.discordSignInOptions("https://winningedge24.github.io/tsc-tools/journal/"));
+              const pulled = await s.pullAll(client, 2);
+              const local = j.emptyJournal();
+              local.trades = [trade({ id: "mine", tradedAt: "2026-12-04T09:30", createdAt: stamp("2026-12-04"), updatedAt: stamp("2026-12-04"), pnl: 7 })];
+              const merged = s.mergeJournal(local, pulled.rows, s.settingsFromStorage({ sig: { symbol: "Ticker" } }, null), pulled.settings, stamp("2026-12-05"));
+              await s.pushChanges(client, "user-1", merged.changes, merged.settingsChange, 1);
+              const afterPush = client.tables.trades.map(row => row.id).sort();
+              await s.deleteCloud(client, "user-1");
+              let pausedMessage = "";
+              try { await s.pullAll(paused, 2); }
+              catch (error) { pausedMessage = s.classifySyncFailure(error, true).notice; }
+              process.stdout.write(JSON.stringify({
+                provider: client.calls[0].provider,
+                redirect: client.calls[0].options.redirectTo,
+                oauthOk: !oauth.error,
+                pulled: pulled.rows.map(row => row.id).sort(),
+                kept: merged.journal.trades.map(row => row.id).sort(),
+                preset: merged.settings.mappingPresets.sig.symbol,
+                afterPush,
+                deleted: client.tables.trades.length + client.tables.daily_notes.length + client.tables.user_settings.length,
+                pausedMessage
+              }));
+            })().catch(error => { console.error(error); process.exit(1); });
+            """
+        )
+        self.assertEqual(data["provider"], "discord")
+        self.assertEqual(data["redirect"], "https://winningedge24.github.io/tsc-tools/journal/")
+        self.assertTrue(data["oauthOk"])
+        self.assertEqual(data["pulled"], ["cloud", "p2", "p3"])
+        self.assertEqual(data["kept"], ["cloud", "mine", "p2", "p3"])
+        self.assertEqual(data["preset"], "Ticker")
+        self.assertIn("mine", data["afterPush"])
+        self.assertEqual(data["deleted"], 0)
+        self.assertIn("paused", data["pausedMessage"].lower())
+        self.assertIn("this browser", data["pausedMessage"].lower())
+
+    def test_fast_log_journal_split_and_provider_message(self) -> None:
+        html = (JOURNAL / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="hero-log"', html)
+        self.assertIn('id="hero-journal"', html)
+        self.assertIn(">Log a trade<", html)
+        self.assertIn(">Journal<", html)
+        self.assertIn('id="reflect-pick"', html)
+        self.assertIn('id="reflect-day"', html)
+        self.assertIn("Journal this", (JOURNAL / "journal-ui.js").read_text(encoding="utf-8"))
+        self.assertIn("Based on ", (JOURNAL / "journal-ui.js").read_text(encoding="utf-8"))
+        self.assertEqual(html.count('type="file"'), 1)
+        home = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('href="journal/#log"', home)
+        self.assertIn('href="journal/#journal"', home)
+        self.assertIn(">Trading journal<", home)
+        sql = (ROOT / "supabase" / "migrations" / "0002_restrict_authenticated_grants.sql").read_text(encoding="utf-8")
+        for name in ("trades", "daily_notes", "user_settings"):
+            self.assertIn(f"revoke all on table public.{name} from authenticated", sql)
+            self.assertIn(f"grant select, insert, update, delete on table public.{name} to authenticated", sql)
+        data = self.js(
+            r"""
+            const c = require('./journal/capture.js');
+            const hello = require('./assets/hub-hello.js');
+            const badge = require('./assets/journal-badge.js');
+            const fast = c.buildFastTrade({ symbol: "MNQ", side: "long", tradedAt: "2026-12-05T09:40", size: 2, entry: 100, exit: 110, pnl: "" }, { now: stamp("2026-12-05"), id: "fast-1", timeZone: "America/New_York" });
+            const reflected = c.applyReflection(fast.trade, { setup: "other", setupOther: "Opening drive", backtest: "50-plus", planAdherence: "partly", brokenRules: ["moved-stop", "other"], brokenOther: "Late scratch", feeling: "other", feelingOther: "Focused" }, { now: stamp("2026-12-05", "18:00:00.000Z") });
+            const old = j.normalizeTrade({ id: "old", createdAt: stamp("2026-12-01"), updatedAt: stamp("2026-12-01"), tradedAt: "2026-12-01T09:30", symbol: "ES", side: "short", size: 1, pnl: -5, followedRules: true, emotions: ["Calm"] });
+            const imported = j.normalizeTrade({ id: "imp", createdAt: stamp("2026-12-04"), updatedAt: stamp("2026-12-04"), tradedAt: "2026-12-04T11:00", symbol: "NQ", side: "long", size: 1, pnl: 8, needsReview: true, journaled: false });
+            const waiting = c.unjournaledTrades([fast.trade, old.trade, imported.trade, { id: "later", tradedAt: "2026-12-04T15:00", createdAt: stamp("2026-12-04"), symbol: "MES", side: "long", size: 1, pnl: 1 }]);
+            const day = c.buildDayNote({ date: "2026-12-05", planBias: "long", planMaxTrades: 1, planMaxLoss: 100, planFocus: ["A+ setups only"], checkinFollowed: "other", checkinOther: "I chased once", checkinStopped: "yes", lesson: "other", lessonOther: "Sit out the next one" }, { now: stamp("2026-12-05"), id: "day-1", trades: [fast.trade] });
+            const same = [fast.trade, old.trade, imported.trade].every(trade => c.isJournaled(trade) === hello.isJournaledTrade(trade) && c.isJournaled(trade) === badge.isJournaled(trade));
+            process.stdout.write(JSON.stringify({
+              fastOk: fast.ok,
+              session: fast.trade.session,
+              pnl: fast.trade.pnl,
+              fastJournaled: fast.trade.journaled,
+              reflectedOk: reflected.ok,
+              setup: reflected.trade.setup,
+              broken: reflected.trade.brokenRules,
+              feeling: reflected.trade.emotionBefore,
+              reflectedJournaled: reflected.trade.journaled,
+              summary: reflected.trade.summary.length > 20,
+              oldJournaled: old.trade.journaled,
+              importedJournaled: imported.trade.journaled,
+              importedReview: imported.trade.needsReview,
+              order: waiting.map(trade => trade.id),
+              dayOk: day.ok,
+              dayPlan: day.note.plan,
+              dayCheck: day.note.checkinFollowed,
+              dayLesson: day.note.checkinLesson,
+              dayRecap: day.note.recap.indexOf("+$20") !== -1 || day.note.review.indexOf("+$") !== -1,
+              questions: c.TRADE_QUESTIONS.length,
+              dayQuestions: c.DAY_QUESTIONS.length,
+              others: [c.SETUPS, c.BACKTEST_CHOICES, c.PLAN_CHOICES, c.BROKEN, c.FEELINGS, c.LESSONS].every(list => list.some(item => item.id === "other")),
+              same,
+              provider: s.friendlyAuthError({ message: "Unsupported provider: provider is not enabled", status: 400 }).toLowerCase(),
+              providerRaw: s.friendlyAuthError({ message: "permission denied" })
+            }));
+            """
+        )
+        self.assertTrue(data["fastOk"])
+        self.assertEqual(data["session"], "ny-open")
+        self.assertEqual(data["pnl"], 40)
+        self.assertFalse(data["fastJournaled"])
+        self.assertTrue(data["reflectedOk"])
+        self.assertEqual(data["setup"], "Opening drive")
+        self.assertIn("Moved stop", data["broken"])
+        self.assertIn("Late scratch", data["broken"])
+        self.assertEqual(data["feeling"], "Focused")
+        self.assertTrue(data["reflectedJournaled"])
+        self.assertTrue(data["summary"])
+        self.assertTrue(data["oldJournaled"])
+        self.assertFalse(data["importedJournaled"])
+        self.assertTrue(data["importedReview"])
+        self.assertEqual(data["order"], ["fast-1", "later", "imp"])
+        self.assertTrue(data["dayOk"])
+        self.assertIn("Long bias", data["dayPlan"])
+        self.assertEqual(data["dayCheck"], "I chased once")
+        self.assertEqual(data["dayLesson"], "Sit out the next one")
+        self.assertTrue(data["dayRecap"])
+        self.assertEqual(data["questions"], 3)
+        self.assertEqual(data["dayQuestions"], 3)
+        self.assertTrue(data["others"])
+        self.assertTrue(data["same"])
+        self.assertIn("discord sign-in isn't turned on yet", data["provider"])
+        self.assertEqual(data["providerRaw"], "")
+
+
 if __name__ == "__main__":
     unittest.main()

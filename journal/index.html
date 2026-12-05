@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Free trading journal for Traders Support Collective. Log trades, see win rate and an equity curve, and keep daily notes. Saved in this browser only. Educational, not financial advice.">
+  <meta name="description" content="Free trading journal for Traders Support Collective. Log trades, see win rate and an equity curve, and keep daily notes. Saved in this browser. Optional Discord sign-in can sync it across your devices. Educational, not financial advice.">
   <title>Trading journal · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=4">
-  <link rel="stylesheet" href="journal.css?v=3">
+  <link rel="stylesheet" href="journal.css?v=5">
 </head>
 <body data-page="journal">
   <a class="skip" href="#content">Skip to content</a>
@@ -62,8 +62,30 @@
     <div class="page-intro">
       <p class="level">Journal</p>
       <h1>Trading journal</h1>
-      <p class="lede">Tap through a trade instead of writing an essay. The journal fills in the entry, the coaching line, and the day's recap. Educational only, not financial advice.</p>
+      <p class="lede">Log the trade when you flatten. Journal it when you want the lesson. Educational only, not financial advice.</p>
+      <div class="hero-actions">
+        <button type="button" class="btn primary" id="hero-log">Log a trade</button>
+        <button type="button" class="btn primary" id="hero-journal">Journal</button>
+      </div>
     </div>
+
+    <div class="account-bar" id="account-bar" hidden>
+      <button type="button" class="btn discord" id="sign-in-discord" hidden>Sign in with Discord</button>
+      <div class="account-signed" id="account-signed" hidden>
+        <img id="account-avatar" class="account-avatar" alt="" width="32" height="32" hidden>
+        <span id="account-name"></span>
+        <span id="sync-status" role="status"></span>
+        <div class="account-pop">
+          <button type="button" class="btn" id="account-menu-btn" aria-expanded="false" aria-controls="account-menu">Account</button>
+          <div id="account-menu" class="account-menu" hidden>
+            <button type="button" id="delete-cloud">Delete my cloud data</button>
+            <button type="button" id="sign-out">Sign out</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="sync-notice" id="sync-notice" role="status" hidden></p>
+    <p class="privacy-note" id="privacy-note" hidden>Sign-in is optional. If you sign in with Discord, this browser keeps the journal and a copy is stored for that Discord account: trades, daily notes, deletions, custom chips, CSV column maps, and the starting balance. Only that account can read and write its rows. You can still export JSON while signed in. Signing out asks whether to keep or clear the copy in this browser.</p>
 
     <section class="how-card" id="how-to-journal" aria-labelledby="how-heading">
       <div class="section-head">
@@ -143,6 +165,7 @@
         <h2 id="trades-heading">Trades</h2>
         <div class="journal-actions">
           <button type="button" class="btn primary" id="add-trade">Log a trade</button>
+          <button type="button" class="btn primary" id="journal-open">Journal</button>
           <button type="button" class="btn" id="add-trade-manual">Advanced / manual entry</button>
           <button type="button" class="btn" id="import-csv">Import broker CSV</button>
           <button type="button" class="btn" id="review-next" hidden>Review next trade</button>
@@ -473,11 +496,130 @@
     </div>
   </dialog>
 
+  <dialog id="cloud-delete-dialog" class="journal-dialog tool" aria-labelledby="cloud-delete-title">
+    <div class="dialog-body">
+      <h2 id="cloud-delete-title">Delete cloud data?</h2>
+      <p id="cloud-delete-text">This deletes trades, daily notes, and settings stored for your Discord account. The copy in this browser stays. Another device that is still signed in can upload its copy again.</p>
+      <div class="journal-actions">
+        <button type="button" class="btn danger" id="cloud-delete-confirm">Delete my cloud data</button>
+        <button type="button" class="btn" id="cloud-delete-cancel">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="signout-dialog" class="journal-dialog tool" aria-labelledby="signout-title">
+    <div class="dialog-body">
+      <h2 id="signout-title">Sign out</h2>
+      <p>The cloud copy stays on the Discord account. What should happen to the journal in this browser?</p>
+      <div class="journal-actions">
+        <button type="button" class="btn primary" id="signout-keep">Sign out and keep this copy</button>
+        <button type="button" class="btn danger" id="signout-clear">Sign out and clear this copy</button>
+        <button type="button" class="btn" id="signout-cancel">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="log-dialog" class="journal-dialog tool" aria-labelledby="log-title">
+    <form id="log-form" class="dialog-body" autocomplete="off">
+      <div class="section-head">
+        <h2 id="log-title">Log a trade</h2>
+        <button type="button" class="btn" id="log-cancel">Close</button>
+      </div>
+      <p class="note">Symbol, side, time, size, and the result. The session comes from the clock. No reflection questions. Save now and journal it later.</p>
+      <div id="log-errors" class="callout danger" role="alert" hidden></div>
+      <div class="field">
+        <label for="log-symbol">Symbol</label>
+        <input id="log-symbol" maxlength="16" value="MNQ" required>
+      </div>
+      <div class="segmented" role="group" aria-label="Long or short">
+        <button type="button" id="log-side-long" aria-pressed="true">Long</button>
+        <button type="button" id="log-side-short" aria-pressed="false">Short</button>
+      </div>
+      <div class="grid">
+        <div class="field">
+          <label for="log-when">Time</label>
+          <input id="log-when" type="datetime-local" required>
+        </div>
+        <div class="field">
+          <label for="log-size">Contracts</label>
+          <input id="log-size" inputmode="decimal" value="1" required>
+        </div>
+      </div>
+      <p id="log-session" class="note">Add a time and the session fills in.</p>
+      <div class="grid">
+        <div class="field">
+          <label for="log-entry">Entry <span class="optional">(optional)</span></label>
+          <input id="log-entry" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label for="log-exit">Exit <span class="optional">(optional)</span></label>
+          <input id="log-exit" inputmode="decimal">
+        </div>
+      </div>
+      <div class="field">
+        <label for="log-pnl">P&amp;L ($)</label>
+        <input id="log-pnl" inputmode="decimal" placeholder="0.00">
+      </div>
+      <div class="journal-actions">
+        <button type="button" class="btn primary" id="log-save">Save trade</button>
+        <button type="button" class="btn" id="log-csv">Import broker CSV</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="reflect-home" class="journal-dialog tool" aria-labelledby="reflect-home-title">
+    <div class="dialog-body">
+      <div class="section-head">
+        <h2 id="reflect-home-title">Journal</h2>
+        <button type="button" class="btn" id="reflect-close">Close</button>
+      </div>
+      <div id="reflect-choices">
+        <p>Journal one trade, or journal the day.</p>
+        <div class="journal-actions">
+          <button type="button" class="btn primary" id="reflect-pick">Journal a trade</button>
+          <button type="button" class="btn primary" id="reflect-day">Journal the day</button>
+        </div>
+      </div>
+      <div id="reflect-picker" hidden>
+        <p id="reflect-picker-note"></p>
+        <p id="reflect-empty" class="empty-state" hidden>Every saved trade has a journal entry.</p>
+        <div id="reflect-list" class="picker-list"></div>
+        <div class="journal-actions">
+          <button type="button" class="btn" id="reflect-picker-back">Back</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="reflect-dialog" class="journal-dialog guide-dialog tool" aria-labelledby="reflect-title">
+    <div class="dialog-body">
+      <div class="section-head">
+        <h2 id="reflect-title">Journal</h2>
+        <button type="button" class="btn" id="reflect-dialog-close">Close</button>
+      </div>
+      <div class="progress" id="reflect-progress"></div>
+      <p class="step-kicker" id="reflect-kicker"></p>
+      <p class="why-tip" id="reflect-prompt"></p>
+      <div id="reflect-step"></div>
+      <p id="reflect-errors" class="callout danger" role="alert" hidden></p>
+      <div class="journal-actions guide-nav">
+        <button type="button" class="btn" id="reflect-back">Back</button>
+        <button type="button" class="btn primary" id="reflect-next">Next</button>
+      </div>
+    </div>
+  </dialog>
+
   <p id="live" class="sr-only" role="status" aria-live="polite"></p>
-  <script src="../assets/site-nav.js?v=3"></script>
-  <script src="guide.js?v=3"></script>
-  <script src="csv-import.js?v=3"></script>
-  <script src="journal.js?v=3"></script>
-  <script src="journal-ui.js?v=3"></script>
+  <script src="../assets/supabase-config.js?v=2"></script>
+  <script src="../assets/journal-badge.js?v=3"></script>
+  <script src="../assets/site-nav.js?v=4"></script>
+  <script src="guide.js?v=5"></script>
+  <script src="csv-import.js?v=5"></script>
+  <script src="journal.js?v=5"></script>
+  <script src="capture.js?v=5"></script>
+  <script src="sync.js?v=5"></script>
+  <script src="journal-ui.js?v=5"></script>
+  <script src="capture-ui.js?v=5"></script>
+  <script src="sync-ui.js?v=5"></script>
 </body>
 </html>

@@ -200,19 +200,5 @@
   else if (mq.addListener) mq.addListener(onModeChange);
   applyMobileHidden();
 
-  var countNode = document.getElementById("journal-nav-count");
-  if (countNode) {
-    var reviewCount = 0;
-    try {
-      var savedJournal = JSON.parse(window.localStorage.getItem("tsc-journal-v1") || "null");
-      var savedTrades = savedJournal && savedJournal.trades;
-      if (Array.isArray(savedTrades)) {
-        savedTrades.forEach(function (trade) { if (trade && trade.needsReview) reviewCount += 1; });
-      }
-    } catch (err) { reviewCount = 0; }
-    if (reviewCount) {
-      countNode.hidden = false;
-      countNode.textContent = String(reviewCount);
-    }
-  }
+  if (window.TscJournalBadge) window.TscJournalBadge.paint(document);
 })();
