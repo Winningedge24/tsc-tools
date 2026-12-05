@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Free trading journal for Traders Support Collective. Log trades, see win rate and an equity curve, and keep daily notes. Saved in this browser only. Educational, not financial advice.">
+  <title>Trading journal · TSC Tools</title>
+  <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+  <link rel="stylesheet" href="../assets/site.css?v=2">
+  <link rel="stylesheet" href="journal.css?v=1">
+</head>
+<body data-page="journal">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0f5c56"/>
+          <path d="M8 22.5 V11.5 L16 8 L24 11.5 V22.5 L16 26 Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M16 8 V26" stroke="#fff" stroke-width="1.8"/>
+          <path d="M11 16.5 H14.2 M17.8 15 H21" stroke="#d7f3ef" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span>TSC Tools</span>
+      </a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle-box" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="sr-only" id="nav-toggle-label">Open menu</span>
+      </button>
+      <nav id="site-menu" class="site-menu" aria-label="Primary">
+        <a class="menu-link" href="../" data-nav="home">Home</a>
+        <div class="menu-item">
+          <button type="button" class="menu-btn" id="courses-btn" aria-expanded="false" aria-controls="courses-panel">
+            Trading Academy
+          </button>
+          <div id="courses-panel" class="submenu" hidden>
+            <a href="../trading-class/"><span>All courses</span></a>
+            <a href="../trading-class/#/words"><span>Trading Words</span><span class="sub-meta">Beginner</span></a>
+            <a href="../trading-class/#/tools"><span>Indicators &amp; Tools</span><span class="sub-meta">Level 2</span></a>
+            <a href="../trading-class/#/ict"><span>ICT Concepts</span><span class="sub-meta">Level 3</span></a>
+          </div>
+        </div>
+        <a class="menu-link" href="../trading-class/#/glossary">Dictionary</a>
+        <a class="menu-link" href="../trading-class/#/progress">My Progress</a>
+        <div class="menu-item menu-more">
+          <button type="button" class="menu-btn" id="more-btn" aria-expanded="false" aria-controls="more-panel">
+            Tools
+          </button>
+          <div id="more-panel" class="submenu" hidden>
+            <a href="../calculator/" data-nav="calculator">Position calculator</a>
+            <a href="./" data-nav="journal">Journal</a>
+            <a href="../meme-screener/" data-nav="tape">Hype Tape</a>
+            <a href="../meme-coins/" data-nav="pit">Meme Pit</a>
+          </div>
+        </div>
+      </nav>
+    </div>
+  </header>
+  <div class="nav-backdrop" id="nav-backdrop" hidden></div>
+  <div class="wrap tool" id="content">
+    <div class="page-intro">
+      <p class="level">Journal</p>
+      <h1>Trading journal</h1>
+      <p class="lede">Log a trade after you close it, then read the stats and the day's notes. Built for Traders Support Collective. Educational only, not financial advice.</p>
+    </div>
+
+    <p class="local-notice" id="local-notice">Your journal is saved only in this browser on this device. It is not on a TSC server. Clearing site data, or opening this page in another browser, starts empty. Export a JSON backup to keep a copy.</p>
+    <p class="backup-banner" id="backup-banner" role="status">Last backup: never</p>
+    <p class="callout danger" id="storage-error" hidden></p>
+    <noscript><p class="callout warn">The journal needs JavaScript to save trades in this browser. Nothing is sent to a server.</p></noscript>
+
+    <form id="filters" class="filter-bar" aria-label="Filter the dashboard">
+      <div class="field">
+        <label for="filter-from">From</label>
+        <input id="filter-from" type="date">
+      </div>
+      <div class="field">
+        <label for="filter-to">To</label>
+        <input id="filter-to" type="date">
+      </div>
+      <div class="field">
+        <label for="filter-symbol">Symbol</label>
+        <select id="filter-symbol">
+          <option value="">All symbols</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="filter-setup">Setup or tag</label>
+        <input id="filter-setup" type="text" list="setup-list" placeholder="Opening range" autocomplete="off">
+        <datalist id="setup-list"></datalist>
+      </div>
+      <div class="field">
+        <label for="filter-side">Long / short</label>
+        <select id="filter-side">
+          <option value="">All</option>
+          <option value="long">Long</option>
+          <option value="short">Short</option>
+        </select>
+      </div>
+      <button type="button" class="btn" id="filter-clear">Clear filters</button>
+    </form>
+    <p class="note" id="filter-range-note" hidden>The start date is after the end date.</p>
+
+    <section aria-labelledby="stats-heading">
+      <h2 id="stats-heading">Stats</h2>
+      <p class="note" id="stats-scope">Stats use the filters above.</p>
+      <div class="stat-grid" id="stats"></div>
+    </section>
+
+    <section aria-labelledby="equity-heading">
+      <h2 id="equity-heading">Equity curve</h2>
+      <div id="equity"></div>
+    </section>
+
+    <section aria-labelledby="trades-heading">
+      <div class="section-head">
+        <h2 id="trades-heading">Trades</h2>
+        <div class="journal-actions">
+          <button type="button" class="btn primary" id="add-trade">Add trade</button>
+          <button type="button" class="btn" id="load-sample">Load sample trades</button>
+          <button type="button" class="btn" id="remove-sample" hidden>Remove sample trades</button>
+        </div>
+      </div>
+      <div class="list-tools">
+        <div class="field search-field">
+          <label for="trade-search">Search trades</label>
+          <input id="trade-search" type="search" placeholder="Symbol, setup, note, emotion" autocomplete="off">
+        </div>
+        <div class="field mobile-sort">
+          <label for="trade-sort">Sort</label>
+          <select id="trade-sort">
+            <option value="tradedAt:desc">Date, newest</option>
+            <option value="tradedAt:asc">Date, oldest</option>
+            <option value="symbol:asc">Symbol A–Z</option>
+            <option value="pnl:desc">P&amp;L, high to low</option>
+            <option value="pnl:asc">P&amp;L, low to high</option>
+            <option value="setup:asc">Setup A–Z</option>
+          </select>
+        </div>
+      </div>
+      <p class="note" id="list-count"></p>
+      <div id="empty-state" class="empty-state">
+        <p>No trades yet. Add the first one when you close a position, or load sample trades to see how the dashboard fills in. Sample trades are marked and can be removed without deleting your own.</p>
+      </div>
+      <p id="filter-empty" class="empty-state" hidden>No trades match these filters.</p>
+      <div class="table-wrap trade-table-wrap" id="trade-table-wrap">
+        <table class="trade-table">
+          <caption class="sr-only">Trades in this journal</caption>
+          <thead>
+            <tr>
+              <th scope="col" aria-sort="descending"><button type="button" data-sort="tradedAt">Date</button></th>
+              <th scope="col" aria-sort="none"><button type="button" data-sort="symbol">Symbol</button></th>
+              <th scope="col" aria-sort="none"><button type="button" data-sort="side">Side</button></th>
+              <th scope="col" aria-sort="none"><button type="button" data-sort="size">Qty</button></th>
+              <th scope="col">Entry</th>
+              <th scope="col">Exit</th>
+              <th scope="col" aria-sort="none"><button type="button" data-sort="pnl">P&amp;L</button></th>
+              <th scope="col" aria-sort="none"><button type="button" data-sort="setup">Setup</button></th>
+              <th scope="col">Rules</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="trade-body"></tbody>
+        </table>
+      </div>
+      <div class="trade-cards" id="trade-cards"></div>
+    </section>
+
+    <section aria-labelledby="notes-heading">
+      <h2 id="notes-heading">Daily notes</h2>
+      <p class="note">A pre-market plan and a post-session review for one date. One note per day, saved with the trades.</p>
+      <form id="note-form">
+        <div class="field">
+          <label for="note-date">Date</label>
+          <input id="note-date" type="date" required>
+        </div>
+        <div class="field">
+          <label for="note-plan">Pre-market plan</label>
+          <textarea id="note-plan" rows="4" maxlength="8000" placeholder="What you will trade, and what you will skip."></textarea>
+        </div>
+        <div class="field">
+          <label for="note-review">Post-session review</label>
+          <textarea id="note-review" rows="4" maxlength="8000" placeholder="What you followed, and what you would change."></textarea>
+        </div>
+        <p id="note-errors" class="callout danger" role="alert" hidden></p>
+        <div class="journal-actions">
+          <button type="submit" class="btn primary">Save note</button>
+          <button type="button" class="btn danger" id="note-delete" hidden>Delete this note</button>
+        </div>
+      </form>
+      <ul class="note-list" id="note-list"></ul>
+    </section>
+
+    <section id="backup" aria-labelledby="backup-heading">
+      <h2 id="backup-heading">Backup</h2>
+      <p id="backup-status">Last backup: never</p>
+      <p class="note">JSON is the full backup, including notes and deletions. CSV is a spreadsheet of the trades only. A reminder shows after 7 days without a JSON backup, or after 20 new trades. Image files are not stored.</p>
+      <div class="journal-actions">
+        <button type="button" class="btn primary" id="export-json">Export JSON backup</button>
+        <button type="button" class="btn" id="export-csv">Export trades CSV</button>
+        <button type="button" class="btn" id="import-open">Import JSON</button>
+        <button type="button" class="btn danger" id="reset-storage" hidden>Reset this browser</button>
+      </div>
+      <input id="import-file" class="sr-only" type="file" accept="application/json,.json">
+    </section>
+
+    <footer class="page-foot">Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.</footer>
+  </div>
+
+  <dialog id="trade-dialog" class="journal-dialog tool" aria-labelledby="trade-dialog-title">
+    <form id="trade-form" class="dialog-body" autocomplete="off">
+      <div class="section-head">
+        <h2 id="trade-dialog-title">Add trade</h2>
+        <button type="button" class="btn" id="trade-cancel">Close</button>
+      </div>
+      <p id="sample-edit-note" class="note" hidden>This row is sample data. Saving keeps it as your trade, and Remove sample trades will leave it alone.</p>
+      <div id="form-errors" class="callout danger" role="alert" hidden></div>
+      <div class="grid">
+        <div class="field">
+          <label for="trade-when">Date and time</label>
+          <input id="trade-when" type="datetime-local" required>
+        </div>
+        <div class="field">
+          <label for="trade-symbol">Symbol</label>
+          <input id="trade-symbol" type="text" list="symbol-list" maxlength="16" required placeholder="MNQ" autocomplete="off">
+          <datalist id="symbol-list">
+            <option value="MNQ"></option>
+            <option value="NQ"></option>
+            <option value="ES"></option>
+            <option value="MES"></option>
+            <option value="RTY"></option>
+            <option value="M2K"></option>
+            <option value="YM"></option>
+            <option value="MYM"></option>
+            <option value="CL"></option>
+            <option value="MCL"></option>
+            <option value="GC"></option>
+            <option value="MGC"></option>
+          </datalist>
+        </div>
+      </div>
+      <div class="segmented" role="group" aria-label="Long or short">
+        <button type="button" id="side-long" aria-pressed="true">Long</button>
+        <button type="button" id="side-short" aria-pressed="false">Short</button>
+      </div>
+      <div class="grid">
+        <div class="field">
+          <label for="trade-size">Contracts / size</label>
+          <input id="trade-size" type="number" inputmode="decimal" step="any" min="0" required value="1">
+        </div>
+        <div class="field">
+          <label for="trade-point">Point value ($ per point)</label>
+          <input id="trade-point" type="number" inputmode="decimal" step="any" min="0" value="2">
+        </div>
+      </div>
+      <div class="grid">
+        <div class="field">
+          <label for="trade-entry">Entry</label>
+          <input id="trade-entry" type="number" inputmode="decimal" step="any">
+        </div>
+        <div class="field">
+          <label for="trade-exit">Exit</label>
+          <input id="trade-exit" type="number" inputmode="decimal" step="any">
+        </div>
+      </div>
+      <div class="grid">
+        <div class="field">
+          <label for="trade-stop">Stop</label>
+          <input id="trade-stop" type="number" inputmode="decimal" step="any">
+        </div>
+        <div class="field">
+          <label for="trade-target">Target</label>
+          <input id="trade-target" type="number" inputmode="decimal" step="any">
+        </div>
+      </div>
+      <div class="grid pnl-row">
+        <div class="field">
+          <label for="trade-pnl">P&amp;L ($)</label>
+          <input id="trade-pnl" type="number" inputmode="decimal" step="0.01" required placeholder="0.00">
+        </div>
+        <div class="field calc-field">
+          <span class="calc-label" id="calc-label">Optional auto-calc</span>
+          <button type="button" class="btn" id="calc-pnl" aria-describedby="calc-label">Calculate from prices</button>
+        </div>
+      </div>
+      <p class="note" id="calc-hint">MNQ is $2/pt, NQ $20/pt, ES $50/pt, MES $5/pt. Long points are exit minus entry. You can type P&amp;L yourself.</p>
+      <div class="grid">
+        <div class="field">
+          <label for="trade-setup">Setup</label>
+          <input id="trade-setup" type="text" maxlength="80" placeholder="Opening range">
+        </div>
+        <div class="field">
+          <label for="trade-tags">Other setup tags</label>
+          <input id="trade-tags" type="text" placeholder="trend, news" autocomplete="off">
+        </div>
+      </div>
+      <p class="field-label" id="rules-label">Followed my rules</p>
+      <div class="segmented rules" role="group" aria-labelledby="rules-label">
+        <button type="button" id="rules-yes" data-rules="yes" aria-pressed="false">Yes</button>
+        <button type="button" id="rules-no" data-rules="no" aria-pressed="false">No</button>
+        <button type="button" id="rules-unset" data-rules="" aria-pressed="true">Not set</button>
+      </div>
+      <p class="field-label" id="emotion-label">Emotion tags</p>
+      <div class="chips" role="group" aria-labelledby="emotion-label" id="emotion-chips">
+        <button type="button" class="chip" data-chip="emotion" aria-pressed="false">Calm</button>
+        <button type="button" class="chip" data-chip="emotion" aria-pressed="false">Confident</button>
+        <button type="button" class="chip" data-chip="emotion" aria-pressed="false">Anxious</button>
+        <button type="button" class="chip" data-chip="emotion" aria-pressed="false">FOMO</button>
+        <button type="button" class="chip" data-chip="emotion" aria-pressed="false">Revenge</button>
+        <button type="button" class="chip" data-chip="emotion" aria-pressed="false">Fearful</button>
+        <button type="button" class="chip" data-chip="emotion" aria-pressed="false">Impatient</button>
+        <button type="button" class="chip" data-chip="emotion" aria-pressed="false">Bored</button>
+      </div>
+      <div class="field">
+        <label for="trade-emotions">Other emotions</label>
+        <input id="trade-emotions" type="text" placeholder="Separate with commas" autocomplete="off">
+      </div>
+      <p class="field-label" id="mistake-label">Mistake tags</p>
+      <div class="chips" role="group" aria-labelledby="mistake-label" id="mistake-chips">
+        <button type="button" class="chip" data-chip="mistake" aria-pressed="false">Moved stop</button>
+        <button type="button" class="chip" data-chip="mistake" aria-pressed="false">No stop</button>
+        <button type="button" class="chip" data-chip="mistake" aria-pressed="false">Chased</button>
+        <button type="button" class="chip" data-chip="mistake" aria-pressed="false">Oversized</button>
+        <button type="button" class="chip" data-chip="mistake" aria-pressed="false">Early exit</button>
+        <button type="button" class="chip" data-chip="mistake" aria-pressed="false">Late entry</button>
+        <button type="button" class="chip" data-chip="mistake" aria-pressed="false">Ignored plan</button>
+      </div>
+      <div class="field">
+        <label for="trade-mistakes">Other mistakes</label>
+        <input id="trade-mistakes" type="text" placeholder="Separate with commas" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="trade-notes">Notes</label>
+        <textarea id="trade-notes" rows="3" maxlength="8000"></textarea>
+      </div>
+      <div class="field">
+        <label for="trade-chart">Chart screenshot URL <span class="optional">(optional link, not a file)</span></label>
+        <input id="trade-chart" type="url" inputmode="url" maxlength="2000" placeholder="Paste a link">
+      </div>
+      <div class="journal-actions">
+        <button type="submit" class="btn primary" id="trade-save">Save trade</button>
+        <button type="button" class="btn" id="trade-dismiss">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="import-dialog" class="journal-dialog tool" aria-labelledby="import-title">
+    <div class="dialog-body">
+      <div class="section-head">
+        <h2 id="import-title">Import backup</h2>
+        <button type="button" class="btn" id="import-close">Close</button>
+      </div>
+      <div id="import-errors" class="callout danger" role="alert" hidden></div>
+      <div id="import-preview" hidden>
+        <p id="import-summary"></p>
+        <p class="note">Merge keeps this browser's trades and adds the file, skipping duplicate ids. Replace removes the journal in this browser and loads the file.</p>
+        <div class="journal-actions">
+          <button type="button" class="btn primary" id="import-merge">Merge by id</button>
+          <button type="button" class="btn danger" id="import-replace">Replace…</button>
+        </div>
+      </div>
+      <div id="import-confirm" hidden>
+        <p id="import-confirm-text"></p>
+        <div class="journal-actions">
+          <button type="button" class="btn danger" id="import-replace-confirm">Replace journal</button>
+          <button type="button" class="btn" id="import-confirm-back">Back</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="journal-dialog tool" aria-labelledby="confirm-title">
+    <div class="dialog-body">
+      <h2 id="confirm-title">Confirm</h2>
+      <p id="confirm-text"></p>
+      <div class="journal-actions">
+        <button type="button" class="btn danger" id="confirm-ok">Delete</button>
+        <button type="button" class="btn" id="confirm-cancel">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+
+  <p id="live" class="sr-only" role="status" aria-live="polite"></p>
+  <script src="../assets/site-nav.js?v=2"></script>
+  <script src="journal.js?v=1"></script>
+  <script src="journal-ui.js?v=1"></script>
+</body>
+</html>

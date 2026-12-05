@@ -1,0 +1,952 @@
+/* TSC trading journal, schema v1.
+   Stored in localStorage under tsc-journal-v1. No account and no server.
+
+   A later Supabase sync can upsert trades and notes by id, using updatedAt
+   as the version and tombstones as deletions. Ids stay stable across exports.
+
+   Journal: { schemaVersion, trades, notes, tombstones, backup }
+   Trade:    id, createdAt, updatedAt, tradedAt, symbol, side, size,
+             entry, exit, stop, target, pnl, pnlMode, pointValue,
+             setup, tags, followedRules, emotions, mistakes, notes,
+             chartUrl, sample
+   Note:     id, createdAt, updatedAt, date, plan, review, sample
+   Tombstone:{ id, type: "trade"|"note", deletedAt }
+   backup:   { lastBackupAt }
+*/
+(function (root, factory) {
+  "use strict";
+  var api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  if (root) root.TscJournal = api;
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var SCHEMA_VERSION = 1;
+  var STORAGE_KEY = "tsc-journal-v1";
+  var APP_ID = "tsc-journal";
+  var BACKUP_AFTER_DAYS = 7;
+  var BACKUP_AFTER_TRADES = 20;
+  var MAX_TRADES = 5000;
+  var MAX_NOTES = 5000;
+  var MAX_TEXT = 8000;
+  var MAX_URL = 2000;
+  var POINT_VALUES = Object.freeze({
+    MNQ: 2,
+    NQ: 20,
+    ES: 50,
+    MES: 5,
+    RTY: 50,
+    M2K: 5,
+    YM: 5,
+    MYM: 0.5,
+    CL: 1000,
+    MCL: 100,
+    GC: 100,
+    MGC: 10,
+    SI: 5000,
+    NG: 10000
+  });
+
+  function emptyJournal() {
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      trades: [],
+      notes: [],
+      tombstones: [],
+      backup: { lastBackupAt: null }
+    };
+  }
+
+  function clone(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function createId() {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+    return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+
+  function roundMoney(value) {
+    return Math.round(value * 100) / 100;
+  }
+
+  function pointValueFor(symbol) {
+    var key = String(symbol || "").trim().toUpperCase();
+    if (Object.prototype.hasOwnProperty.call(POINT_VALUES, key)) return POINT_VALUES[key];
+    return null;
+  }
+
+  function calcPnlFromPrices(input) {
+    if (!input) return null;
+    var side = input.side === "short" ? "short" : input.side === "long" ? "long" : null;
+    if (!side) return null;
+    var entry = Number(input.entry);
+    var exit = Number(input.exit);
+    var size = Number(input.size);
+    var pointValue = Number(input.pointValue);
+    if (!Number.isFinite(entry) || !Number.isFinite(exit) || !Number.isFinite(size) || !Number.isFinite(pointValue)) {
+      return null;
+    }
+    if (size <= 0 || pointValue < 0) return null;
+    var points = side === "short" ? entry - exit : exit - entry;
+    return roundMoney(points * size * pointValue);
+  }
+
+  function isTimestamp(value) {
+    if (typeof value !== "string") return false;
+    var match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/.exec(value);
+    if (!match) return false;
+    var year = Number(match[1]);
+    var month = Number(match[2]);
+    var day = Number(match[3]);
+    var hour = Number(match[4]);
+    var minute = Number(match[5]);
+    var second = Number(match[6]);
+    if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) return false;
+    var date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  }
+
+  function validId(value) {
+    return typeof value === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(value);
+  }
+
+  function readNumber(value) {
+    if (value == null || value === "") return { ok: true, empty: true, value: null };
+    if (typeof value === "number" && Number.isFinite(value)) return { ok: true, empty: false, value: value };
+    if (typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value.trim())) {
+      return { ok: true, empty: false, value: Number(value.trim()) };
+    }
+    return { ok: false, empty: false, value: null };
+  }
+
+  function realDate(year, month, day) {
+    if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+    var date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  }
+
+  function normalizeTradedAt(value) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(value || "").trim());
+    if (!match) return null;
+    var year = Number(match[1]);
+    var month = Number(match[2]);
+    var day = Number(match[3]);
+    var hour = match[4] == null ? 0 : Number(match[4]);
+    var minute = match[5] == null ? 0 : Number(match[5]);
+    if (!realDate(year, month, day) || hour > 23 || minute > 59) return null;
+    function pad(n) { return String(n).padStart(2, "0"); }
+    return match[1] + "-" + pad(month) + "-" + pad(day) + "T" + pad(hour) + ":" + pad(minute);
+  }
+
+  function normalizeDay(value) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || "").trim());
+    if (!match) return null;
+    if (!realDate(Number(match[1]), Number(match[2]), Number(match[3]))) return null;
+    return match[0];
+  }
+
+  function parseTagList(value) {
+    var source = Array.isArray(value) ? value : String(value || "").split(/[,|]/);
+    var seen = {};
+    var tags = [];
+    source.forEach(function (item) {
+      var text = String(item == null ? "" : item).trim();
+      if (!text) return;
+      var key = text.toLowerCase();
+      if (seen[key]) return;
+      seen[key] = true;
+      tags.push(text);
+    });
+    return tags;
+  }
+
+  function tagError(tags, label) {
+    if (tags.length > 20) return label + " can include up to 20 tags.";
+    for (var i = 0; i < tags.length; i++) {
+      if (tags[i].length > 40) return label + " must be 40 characters or fewer.";
+    }
+    return "";
+  }
+
+  function normalizeChartUrl(value) {
+    var text = String(value || "").trim();
+    if (!text) return { ok: true, url: "" };
+    if (text.length > MAX_URL) return { ok: false, error: "Chart link is too long." };
+    if (!/^https?:\/\/[^\s]+$/i.test(text)) {
+      return {
+        ok: false,
+        error: "Chart link must be an http or https URL. Image files are not stored in the journal."
+      };
+    }
+    return { ok: true, url: text };
+  }
+
+  function normalizeTrade(raw) {
+    var errors = [];
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return { ok: false, errors: ["Trade is missing."], trade: null };
+    }
+    if (!validId(raw.id)) errors.push("Trade id must be a short stable id.");
+    var tradedAt = normalizeTradedAt(raw.tradedAt);
+    if (!tradedAt) errors.push("Trade date must be a real date and time.");
+    if (!isTimestamp(raw.createdAt)) errors.push("Trade createdAt must be an ISO timestamp.");
+    if (!isTimestamp(raw.updatedAt)) errors.push("Trade updatedAt must be an ISO timestamp.");
+    var symbol = String(raw.symbol || "").trim().toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9./-]{0,15}$/.test(symbol)) errors.push("Enter a symbol such as MNQ, NQ, ES, or MES.");
+    var side = raw.side === "long" || raw.side === "short" ? raw.side : "";
+    if (!side) errors.push("Side must be long or short.");
+    var size = readNumber(raw.size);
+    if (!size.ok || size.empty || size.value <= 0) errors.push("Contracts must be a number above zero.");
+    var entry = readNumber(raw.entry);
+    var exit = readNumber(raw.exit);
+    var stop = readNumber(raw.stop);
+    var target = readNumber(raw.target);
+    var pointValue = readNumber(raw.pointValue);
+    if (!entry.ok) errors.push("Entry must be a number or blank.");
+    if (!exit.ok) errors.push("Exit must be a number or blank.");
+    if (!stop.ok) errors.push("Stop must be a number or blank.");
+    if (!target.ok) errors.push("Target must be a number or blank.");
+    if (!pointValue.ok || (!pointValue.empty && pointValue.value < 0)) errors.push("Point value must be zero or more, or blank.");
+    var pnl = readNumber(raw.pnl);
+    if (!pnl.ok || pnl.empty) errors.push("P&L must be a dollar amount. Use 0 for a scratch.");
+    var setup = String(raw.setup || "").trim();
+    if (setup.length > 80) errors.push("Setup must be 80 characters or fewer.");
+    var tags = parseTagList(raw.tags);
+    var emotions = parseTagList(raw.emotions);
+    var mistakes = parseTagList(raw.mistakes);
+    var tagsProblem = tagError(tags, "Setup tags");
+    var emotionsProblem = tagError(emotions, "Emotion tags");
+    var mistakesProblem = tagError(mistakes, "Mistake tags");
+    if (tagsProblem) errors.push(tagsProblem);
+    if (emotionsProblem) errors.push(emotionsProblem);
+    if (mistakesProblem) errors.push(mistakesProblem);
+    var followed = raw.followedRules;
+    if (followed == null || followed === "") followed = null;
+    else if (followed !== true && followed !== false) errors.push("Followed-my-rules must be yes, no, or blank.");
+    var notes = String(raw.notes || "");
+    if (notes.length > MAX_TEXT) errors.push("Notes must be 8000 characters or fewer.");
+    var chart = normalizeChartUrl(raw.chartUrl);
+    if (!chart.ok) errors.push(chart.error);
+    var pnlMode = raw.pnlMode === "points" ? "points" : "manual";
+    if (errors.length) return { ok: false, errors: errors, trade: null };
+    return {
+      ok: true,
+      errors: [],
+      trade: {
+        id: raw.id,
+        createdAt: raw.createdAt,
+        updatedAt: raw.updatedAt,
+        tradedAt: tradedAt,
+        symbol: symbol,
+        side: side,
+        size: size.value,
+        entry: entry.empty ? null : entry.value,
+        exit: exit.empty ? null : exit.value,
+        stop: stop.empty ? null : stop.value,
+        target: target.empty ? null : target.value,
+        pnl: roundMoney(pnl.value),
+        pnlMode: pnlMode,
+        pointValue: pointValue.empty ? null : pointValue.value,
+        setup: setup,
+        tags: tags,
+        followedRules: followed,
+        emotions: emotions,
+        mistakes: mistakes,
+        notes: notes,
+        chartUrl: chart.url,
+        sample: raw.sample === true
+      }
+    };
+  }
+
+  function normalizeNote(raw) {
+    var errors = [];
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return { ok: false, errors: ["Daily note is missing."], note: null };
+    }
+    if (!validId(raw.id)) errors.push("Daily note id must be a short stable id.");
+    var date = normalizeDay(raw.date);
+    if (!date) errors.push("Daily note date must be YYYY-MM-DD.");
+    if (!isTimestamp(raw.createdAt)) errors.push("Daily note createdAt must be an ISO timestamp.");
+    if (!isTimestamp(raw.updatedAt)) errors.push("Daily note updatedAt must be an ISO timestamp.");
+    var plan = String(raw.plan || "");
+    var review = String(raw.review || "");
+    if (plan.length > MAX_TEXT || review.length > MAX_TEXT) errors.push("Daily notes must be 8000 characters or fewer.");
+    if (!plan.trim() && !review.trim()) errors.push("Write a pre-market plan, a post-session review, or both.");
+    if (errors.length) return { ok: false, errors: errors, note: null };
+    return {
+      ok: true,
+      errors: [],
+      note: {
+        id: raw.id,
+        createdAt: raw.createdAt,
+        updatedAt: raw.updatedAt,
+        date: date,
+        plan: plan,
+        review: review,
+        sample: raw.sample === true
+      }
+    };
+  }
+
+  function normalizeTombstones(list, errors) {
+    if (list == null) return [];
+    if (!Array.isArray(list)) {
+      errors.push("Deletions must be a list.");
+      return [];
+    }
+    var map = {};
+    list.forEach(function (item, index) {
+      var where = "Deletion " + (index + 1);
+      if (!item || typeof item !== "object" || !validId(item.id) || (item.type !== "trade" && item.type !== "note") || !isTimestamp(item.deletedAt)) {
+        errors.push(where + " must include an id, a trade or note type, and a timestamp.");
+        return;
+      }
+      var key = item.type + ":" + item.id;
+      if (!map[key] || item.deletedAt > map[key].deletedAt) {
+        map[key] = { id: item.id, type: item.type, deletedAt: item.deletedAt };
+      }
+    });
+    return Object.keys(map).map(function (key) { return map[key]; });
+  }
+
+  function validateImport(data) {
+    var errors = [];
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return { ok: false, errors: ["This file is not a journal backup."], journal: null };
+    }
+    if (data.app != null && data.app !== APP_ID) errors.push("This file is not a TSC journal backup.");
+    if (data.schemaVersion !== SCHEMA_VERSION) {
+      errors.push(typeof data.schemaVersion === "number" && data.schemaVersion > SCHEMA_VERSION
+        ? "This backup is from a newer journal. Reload the page after it updates, then import again."
+        : "schemaVersion must be 1.");
+    }
+    if (!Array.isArray(data.trades)) errors.push("trades must be a list.");
+    if (data.notes != null && !Array.isArray(data.notes)) errors.push("notes must be a list.");
+    if (Array.isArray(data.trades) && data.trades.length > MAX_TRADES) errors.push("A backup can hold up to 5000 trades.");
+    if (Array.isArray(data.notes) && data.notes.length > MAX_NOTES) errors.push("A backup can hold up to 5000 daily notes.");
+    var backupAt = data.backup && data.backup.lastBackupAt;
+    if (backupAt != null && backupAt !== "" && !isTimestamp(backupAt)) errors.push("backup.lastBackupAt is not a timestamp.");
+    var tombstones = normalizeTombstones(data.tombstones, errors);
+    if (errors.length) return { ok: false, errors: errors.slice(0, 12), journal: null };
+
+    var trades = [];
+    var tradeIds = {};
+    data.trades.forEach(function (raw, index) {
+      var result = normalizeTrade(raw);
+      if (!result.ok) {
+        result.errors.forEach(function (error) { errors.push("Trade " + (index + 1) + ": " + error); });
+        return;
+      }
+      if (tradeIds[result.trade.id]) errors.push("Trade " + (index + 1) + ": duplicate id " + result.trade.id + ".");
+      tradeIds[result.trade.id] = true;
+      trades.push(result.trade);
+    });
+
+    var notes = [];
+    var noteIds = {};
+    var noteDates = {};
+    (data.notes || []).forEach(function (raw, index) {
+      var result = normalizeNote(raw);
+      if (!result.ok) {
+        result.errors.forEach(function (error) { errors.push("Daily note " + (index + 1) + ": " + error); });
+        return;
+      }
+      if (noteIds[result.note.id]) errors.push("Daily note " + (index + 1) + ": duplicate id " + result.note.id + ".");
+      if (noteDates[result.note.date]) errors.push("Daily note " + (index + 1) + ": " + result.note.date + " is already in this file.");
+      noteIds[result.note.id] = true;
+      noteDates[result.note.date] = true;
+      notes.push(result.note);
+    });
+
+    if (errors.length) return { ok: false, errors: errors.slice(0, 12), journal: null };
+    return {
+      ok: true,
+      errors: [],
+      journal: {
+        schemaVersion: SCHEMA_VERSION,
+        trades: trades,
+        notes: notes,
+        tombstones: tombstones,
+        backup: { lastBackupAt: isTimestamp(backupAt) ? backupAt : null }
+      }
+    };
+  }
+
+  function findById(list, id) {
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return i;
+    return -1;
+  }
+
+  function findTombstone(list, type, id) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].type === type && list[i].id === id) return list[i];
+    }
+    return null;
+  }
+
+  function mergeTombstones(left, right) {
+    return normalizeTombstones(left.concat(right), []);
+  }
+
+  function laterStamp(left, right) {
+    var leftOk = isTimestamp(left);
+    var rightOk = isTimestamp(right);
+    if (leftOk && rightOk) return left > right ? left : right;
+    if (leftOk) return left;
+    if (rightOk) return right;
+    return null;
+  }
+
+  function applyRecord(list, incoming, tombstones, type) {
+    var tomb = findTombstone(tombstones, type, incoming.id);
+    if (tomb && tomb.deletedAt >= incoming.updatedAt) return;
+    var index = findById(list, incoming.id);
+    if (index === -1) list.push(clone(incoming));
+    else if (incoming.updatedAt > list[index].updatedAt) list[index] = clone(incoming);
+  }
+
+  function applyTombstones(list, tombstones, type) {
+    return list.filter(function (item) {
+      var tomb = findTombstone(tombstones, type, item.id);
+      return !(tomb && tomb.deletedAt >= item.updatedAt);
+    });
+  }
+
+  function dropStaleTombstones(records, tombstones, type) {
+    return tombstones.filter(function (tomb) {
+      if (tomb.type !== type) return true;
+      var index = findById(records, tomb.id);
+      return !(index !== -1 && records[index].updatedAt > tomb.deletedAt);
+    });
+  }
+
+  function collapseNotes(notes, currentNotes, tombstones) {
+    var local = {};
+    currentNotes.forEach(function (note) { local[note.id] = true; });
+    var groups = {};
+    notes.forEach(function (note) {
+      if (!groups[note.date]) groups[note.date] = [];
+      groups[note.date].push(note);
+    });
+    var kept = [];
+    Object.keys(groups).forEach(function (date) {
+      var group = groups[date].slice().sort(function (a, b) {
+        if (a.updatedAt !== b.updatedAt) return a.updatedAt < b.updatedAt ? 1 : -1;
+        return (local[b.id] ? 1 : 0) - (local[a.id] ? 1 : 0);
+      });
+      kept.push(group[0]);
+      for (var i = 1; i < group.length; i++) {
+        tombstones.push({ id: group[i].id, type: "note", deletedAt: group[0].updatedAt });
+      }
+    });
+    kept.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    return { notes: kept, tombstones: mergeTombstones(tombstones, []) };
+  }
+
+  function applyImport(current, incoming, mode) {
+    if (mode !== "merge" && mode !== "replace") throw new Error("Unknown import mode");
+    var base = current && current.trades ? current : emptyJournal();
+    var nextIn = incoming && incoming.trades ? incoming : emptyJournal();
+    var backup = {
+      lastBackupAt: laterStamp(
+        base.backup && base.backup.lastBackupAt,
+        nextIn.backup && nextIn.backup.lastBackupAt
+      )
+    };
+    if (mode === "replace") {
+      var replaceTombs = mergeTombstones(nextIn.tombstones || [], []);
+      var replaceTrades = applyTombstones(clone(nextIn.trades), replaceTombs, "trade");
+      replaceTombs = dropStaleTombstones(replaceTrades, replaceTombs, "trade");
+      var replaceNotes = applyTombstones(clone(nextIn.notes), replaceTombs, "note");
+      var collapsedReplace = collapseNotes(replaceNotes, [], replaceTombs);
+      collapsedReplace.tombstones = dropStaleTombstones(collapsedReplace.notes, collapsedReplace.tombstones, "note");
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        trades: replaceTrades,
+        notes: collapsedReplace.notes,
+        tombstones: collapsedReplace.tombstones,
+        backup: backup
+      };
+    }
+    var tombstones = mergeTombstones(base.tombstones || [], nextIn.tombstones || []);
+    var trades = clone(base.trades || []);
+    nextIn.trades.forEach(function (trade) { applyRecord(trades, trade, tombstones, "trade"); });
+    trades = applyTombstones(trades, tombstones, "trade");
+    tombstones = dropStaleTombstones(trades, tombstones, "trade");
+    var notes = clone(base.notes || []);
+    nextIn.notes.forEach(function (note) { applyRecord(notes, note, tombstones, "note"); });
+    notes = applyTombstones(notes, tombstones, "note");
+    var collapsed = collapseNotes(notes, base.notes || [], tombstones);
+    collapsed.tombstones = dropStaleTombstones(collapsed.notes, collapsed.tombstones, "note");
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      trades: trades,
+      notes: collapsed.notes,
+      tombstones: collapsed.tombstones,
+      backup: backup
+    };
+  }
+
+  function importPlan(current, incoming) {
+    var merged = applyImport(current, incoming, "merge");
+    var plan = {
+      fileTrades: incoming.trades.length,
+      fileNotes: incoming.notes.length,
+      localTrades: current.trades.length,
+      localNotes: current.notes.length,
+      addTrades: 0,
+      updateTrades: 0,
+      skipTrades: 0,
+      addNotes: 0,
+      updateNotes: 0,
+      skipNotes: 0
+    };
+    function kept(list, id) {
+      return findById(list, id) !== -1;
+    }
+    incoming.trades.forEach(function (trade) {
+      var localIndex = findById(current.trades, trade.id);
+      if (localIndex === -1 && kept(merged.trades, trade.id)) plan.addTrades += 1;
+      else if (localIndex !== -1 && trade.updatedAt > current.trades[localIndex].updatedAt && kept(merged.trades, trade.id)) plan.updateTrades += 1;
+      else plan.skipTrades += 1;
+    });
+    incoming.notes.forEach(function (note) {
+      var localIndex = findById(current.notes, note.id);
+      var sameDate = -1;
+      current.notes.forEach(function (item, index) { if (item.date === note.date) sameDate = index; });
+      var survives = kept(merged.notes, note.id) || (sameDate !== -1 && merged.notes.some(function (item) {
+        return item.date === note.date && item.updatedAt === note.updatedAt;
+      }));
+      if (localIndex === -1 && sameDate === -1 && survives) plan.addNotes += 1;
+      else if (survives && ((localIndex !== -1 && note.updatedAt > current.notes[localIndex].updatedAt) || (sameDate !== -1 && note.updatedAt > current.notes[sameDate].updatedAt))) plan.updateNotes += 1;
+      else plan.skipNotes += 1;
+    });
+    return plan;
+  }
+
+  function pnlOf(trade) {
+    var value = Number(trade && trade.pnl);
+    return Number.isFinite(value) ? value : 0;
+  }
+
+  function compareTradeTime(a, b) {
+    var aTime = String(a.tradedAt || "");
+    var bTime = String(b.tradedAt || "");
+    if (aTime < bTime) return -1;
+    if (aTime > bTime) return 1;
+    var aCreated = String(a.createdAt || "");
+    var bCreated = String(b.createdAt || "");
+    if (aCreated < bCreated) return -1;
+    if (aCreated > bCreated) return 1;
+    var aId = String(a.id || "");
+    var bId = String(b.id || "");
+    if (aId < bId) return -1;
+    if (aId > bId) return 1;
+    return 0;
+  }
+
+  function computeStats(trades) {
+    var list = Array.isArray(trades) ? trades : [];
+    var wins = [];
+    var losses = [];
+    var scratches = 0;
+    var grossWin = 0;
+    var grossLoss = 0;
+    var net = 0;
+    var best = null;
+    var worst = null;
+    list.forEach(function (trade) {
+      var pnl = pnlOf(trade);
+      net += pnl;
+      if (pnl > 0) { wins.push(pnl); grossWin += pnl; }
+      else if (pnl < 0) { losses.push(pnl); grossLoss += Math.abs(pnl); }
+      else scratches += 1;
+      var snapshot = {
+        id: trade.id,
+        symbol: trade.symbol,
+        tradedAt: trade.tradedAt,
+        pnl: pnl,
+        createdAt: trade.createdAt
+      };
+      if (!best || pnl > best.pnl || (pnl === best.pnl && compareTradeTime(snapshot, best) < 0)) best = snapshot;
+      if (!worst || pnl < worst.pnl || (pnl === worst.pnl && compareTradeTime(snapshot, worst) < 0)) worst = snapshot;
+    });
+    var ordered = list.slice().sort(compareTradeTime);
+    var streak = { type: "none", count: 0 };
+    if (ordered.length && pnlOf(ordered[ordered.length - 1]) !== 0) {
+      var kind = pnlOf(ordered[ordered.length - 1]) > 0 ? "win" : "loss";
+      var count = 0;
+      for (var i = ordered.length - 1; i >= 0; i--) {
+        var pnl = pnlOf(ordered[i]);
+        if (kind === "win" && pnl > 0) count += 1;
+        else if (kind === "loss" && pnl < 0) count += 1;
+        else break;
+      }
+      streak = { type: kind, count: count };
+    }
+    var profitFactor = null;
+    if (grossLoss > 0) profitFactor = grossWin / grossLoss;
+    else if (grossWin > 0) profitFactor = "infinite";
+    function pick(trade) {
+      if (!trade) return null;
+      return { id: trade.id, symbol: trade.symbol || "", tradedAt: trade.tradedAt || "", pnl: trade.pnl };
+    }
+    return {
+      total: list.length,
+      wins: wins.length,
+      losses: losses.length,
+      scratches: scratches,
+      winRate: list.length ? wins.length / list.length : null,
+      netPnl: roundMoney(net),
+      avgWin: wins.length ? roundMoney(grossWin / wins.length) : null,
+      avgLoss: losses.length ? roundMoney(-grossLoss / losses.length) : null,
+      profitFactor: profitFactor,
+      best: pick(best),
+      worst: pick(worst),
+      streak: streak
+    };
+  }
+
+  function equitySeries(trades) {
+    var points = [{ id: null, tradedAt: null, pnl: 0, equity: 0 }];
+    var equity = 0;
+    (Array.isArray(trades) ? trades.slice() : []).sort(compareTradeTime).forEach(function (trade) {
+      equity = roundMoney(equity + pnlOf(trade));
+      points.push({ id: trade.id, tradedAt: trade.tradedAt, pnl: pnlOf(trade), equity: equity });
+    });
+    return points;
+  }
+
+  function filterTrades(trades, filters) {
+    var options = filters || {};
+    var from = String(options.from || "");
+    var to = String(options.to || "");
+    if (from && to && from > to) return [];
+    var symbol = String(options.symbol || "").trim().toUpperCase();
+    var setup = String(options.setup || "").trim().toLowerCase();
+    var side = options.side === "long" || options.side === "short" ? options.side : "";
+    var query = String(options.query || "").trim().toLowerCase();
+    return (trades || []).filter(function (trade) {
+      var day = String(trade.tradedAt || "").slice(0, 10);
+      if (from && day < from) return false;
+      if (to && day > to) return false;
+      if (symbol && String(trade.symbol || "").toUpperCase() !== symbol) return false;
+      if (side && trade.side !== side) return false;
+      if (setup) {
+        var setupHay = [trade.setup].concat(trade.tags || []).join(" ").toLowerCase();
+        if (setupHay.indexOf(setup) === -1) return false;
+      }
+      if (query) {
+        var hay = [
+          trade.symbol, trade.side, trade.setup, trade.notes,
+          (trade.tags || []).join(" "),
+          (trade.emotions || []).join(" "),
+          (trade.mistakes || []).join(" ")
+        ].join(" ").toLowerCase();
+        if (hay.indexOf(query) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  function sortTrades(trades, key, direction) {
+    var sortKey = key === "symbol" || key === "side" || key === "size" || key === "pnl" || key === "setup" ? key : "tradedAt";
+    var mul = direction === "asc" ? 1 : -1;
+    return (trades || []).slice().sort(function (a, b) {
+      if (sortKey === "tradedAt") return compareTradeTime(a, b) * mul;
+      var left = sortKey === "pnl" || sortKey === "size" ? Number(a[sortKey]) : String(a[sortKey] || "").toLowerCase();
+      var right = sortKey === "pnl" || sortKey === "size" ? Number(b[sortKey]) : String(b[sortKey] || "").toLowerCase();
+      if (left < right) return -1 * mul;
+      if (left > right) return 1 * mul;
+      return compareTradeTime(a, b);
+    });
+  }
+
+  function csvCell(value, asText) {
+    if (value == null || value === "") return "";
+    var text = String(value);
+    if (asText && /^[=+\-@]/.test(text)) text = "'" + text;
+    if (/[",\n\r]/.test(text)) return '"' + text.replace(/"/g, '""') + '"';
+    return text;
+  }
+
+  function joinTags(list) {
+    return (list || []).join(" | ");
+  }
+
+  function tradesToCsv(trades) {
+    var header = ["id", "tradedAt", "symbol", "side", "size", "entry", "exit", "stop", "target", "pnl", "pnlMode", "pointValue", "setup", "tags", "followedRules", "emotions", "mistakes", "notes", "chartUrl", "createdAt", "updatedAt"];
+    var lines = [header.join(",")];
+    sortTrades(trades || [], "tradedAt", "asc").forEach(function (trade) {
+      var rules = trade.followedRules === true ? "yes" : trade.followedRules === false ? "no" : "";
+      var cells = [
+        csvCell(trade.id, true),
+        csvCell(trade.tradedAt, true),
+        csvCell(trade.symbol, true),
+        csvCell(trade.side, true),
+        csvCell(trade.size, false),
+        csvCell(trade.entry, false),
+        csvCell(trade.exit, false),
+        csvCell(trade.stop, false),
+        csvCell(trade.target, false),
+        csvCell(trade.pnl, false),
+        csvCell(trade.pnlMode, true),
+        csvCell(trade.pointValue, false),
+        csvCell(trade.setup, true),
+        csvCell(joinTags(trade.tags), true),
+        csvCell(rules, true),
+        csvCell(joinTags(trade.emotions), true),
+        csvCell(joinTags(trade.mistakes), true),
+        csvCell(trade.notes, true),
+        csvCell(trade.chartUrl, true),
+        csvCell(trade.createdAt, true),
+        csvCell(trade.updatedAt, true)
+      ];
+      lines.push(cells.join(","));
+    });
+    return lines.join("\n") + "\n";
+  }
+
+  function daysBetween(thenIso, nowIso) {
+    var start = Date.parse(String(thenIso).slice(0, 10) + "T00:00:00Z");
+    var end = Date.parse(String(nowIso).slice(0, 10) + "T00:00:00Z");
+    if (Number.isNaN(start) || Number.isNaN(end)) return 0;
+    return Math.round((end - start) / 86400000);
+  }
+
+  function backupStatus(journal, nowIso) {
+    var source = journal && journal.trades ? journal : emptyJournal();
+    var last = source.backup && isTimestamp(source.backup.lastBackupAt) ? source.backup.lastBackupAt : null;
+    var trades = source.trades || [];
+    var daysSince = null;
+    var oldestTradeDays = null;
+    var newTrades;
+    if (last) {
+      daysSince = Math.max(0, daysBetween(last, nowIso));
+      newTrades = trades.filter(function (trade) { return String(trade.createdAt || "") > last; }).length;
+    } else {
+      newTrades = trades.length;
+      var created = trades.map(function (trade) { return trade.createdAt; }).filter(isTimestamp).sort();
+      if (created.length) oldestTradeDays = Math.max(0, daysBetween(created[0], nowIso));
+    }
+    var remind = last
+      ? daysSince >= BACKUP_AFTER_DAYS || newTrades >= BACKUP_AFTER_TRADES
+      : newTrades >= BACKUP_AFTER_TRADES || (oldestTradeDays != null && oldestTradeDays >= BACKUP_AFTER_DAYS);
+    var label = "Last backup: never";
+    if (last && daysSince === 0) label = "Last backup: today";
+    else if (last && daysSince === 1) label = "Last backup: 1 day ago";
+    else if (last) label = "Last backup: " + daysSince + " days ago";
+    var message = label;
+    if (remind) {
+      var reasons = [];
+      if (last && daysSince >= BACKUP_AFTER_DAYS) reasons.push(daysSince + " days since the last backup");
+      if (!last && oldestTradeDays != null && oldestTradeDays >= BACKUP_AFTER_DAYS) reasons.push("the oldest saved trade is " + oldestTradeDays + " days old");
+      if (newTrades >= BACKUP_AFTER_TRADES) reasons.push(newTrades + " new trades since the last backup");
+      message = label + ". A backup is due (" + reasons.join("; ") + "). Export a JSON file so a cleared browser does not take the journal with it.";
+    }
+    return {
+      lastBackupAt: last,
+      daysSince: daysSince,
+      newTrades: newTrades,
+      oldestTradeDays: oldestTradeDays,
+      remind: remind,
+      label: label,
+      message: message
+    };
+  }
+
+  function rememberBackup(journal, nowIso) {
+    if (!isTimestamp(nowIso)) throw new Error("Backup time must be an ISO timestamp");
+    var next = clone(journal);
+    next.backup = { lastBackupAt: nowIso };
+    return next;
+  }
+
+  function withoutTombstone(list, type, id) {
+    return list.filter(function (item) { return !(item.type === type && item.id === id); });
+  }
+
+  function upsertTrade(journal, trade) {
+    var next = clone(journal);
+    var index = findById(next.trades, trade.id);
+    if (index === -1) next.trades.push(clone(trade));
+    else next.trades[index] = clone(trade);
+    next.tombstones = withoutTombstone(next.tombstones, "trade", trade.id);
+    return next;
+  }
+
+  function upsertNote(journal, note) {
+    var next = clone(journal);
+    next.notes.forEach(function (item) {
+      if (item.date === note.date && item.id !== note.id) {
+        next.tombstones.push({ id: item.id, type: "note", deletedAt: note.updatedAt });
+      }
+    });
+    next.notes = next.notes.filter(function (item) { return item.date !== note.date && item.id !== note.id; });
+    next.notes.push(clone(note));
+    next.tombstones = withoutTombstone(mergeTombstones(next.tombstones, []), "note", note.id);
+    return next;
+  }
+
+  function deleteRecord(journal, type, id, nowIso) {
+    if (!isTimestamp(nowIso)) throw new Error("Deletion time must be an ISO timestamp");
+    var next = clone(journal);
+    if (type === "note") next.notes = next.notes.filter(function (item) { return item.id !== id; });
+    else next.trades = next.trades.filter(function (item) { return item.id !== id; });
+    next.tombstones = withoutTombstone(next.tombstones, type === "note" ? "note" : "trade", id);
+    next.tombstones.push({ id: id, type: type === "note" ? "note" : "trade", deletedAt: nowIso });
+    return next;
+  }
+
+  function stripSamples(journal, nowIso) {
+    if (!isTimestamp(nowIso)) throw new Error("Deletion time must be an ISO timestamp");
+    var next = clone(journal);
+    next.trades.forEach(function (trade) {
+      if (trade.sample) next.tombstones.push({ id: trade.id, type: "trade", deletedAt: nowIso });
+    });
+    next.notes.forEach(function (note) {
+      if (note.sample) next.tombstones.push({ id: note.id, type: "note", deletedAt: nowIso });
+    });
+    next.trades = next.trades.filter(function (trade) { return !trade.sample; });
+    next.notes = next.notes.filter(function (note) { return !note.sample; });
+    next.tombstones = mergeTombstones(next.tombstones, []);
+    return next;
+  }
+
+  function addDays(iso, days) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+    var date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  }
+
+  function sampleTrade(id, day, time, fields) {
+    var tradedAt = day + "T" + time;
+    var stamp = day + "T16:00:00.000Z";
+    var pnl = calcPnlFromPrices(fields);
+    return {
+      id: id,
+      createdAt: stamp,
+      updatedAt: stamp,
+      tradedAt: tradedAt,
+      symbol: fields.symbol,
+      side: fields.side,
+      size: fields.size,
+      entry: fields.entry,
+      exit: fields.exit,
+      stop: fields.stop,
+      target: fields.target,
+      pnl: pnl,
+      pnlMode: "points",
+      pointValue: fields.pointValue,
+      setup: fields.setup,
+      tags: fields.tags || [],
+      followedRules: fields.followedRules,
+      emotions: fields.emotions || [],
+      mistakes: fields.mistakes || [],
+      notes: fields.notes || "",
+      chartUrl: "",
+      sample: true
+    };
+  }
+
+  function sampleJournal(nowIso, createIdFn) {
+    var newId = createIdFn || createId;
+    var today = String(nowIso).slice(0, 10);
+    var trades = [
+      sampleTrade(newId(), addDays(today, -4), "09:35", {
+        symbol: "MNQ", side: "long", size: 2, entry: 21450, exit: 21470, stop: 21440, target: 21480, pointValue: 2,
+        setup: "Opening range", tags: ["trend"], followedRules: true, emotions: ["Calm"], notes: "Sample trade. Waited for the open to break."
+      }),
+      sampleTrade(newId(), addDays(today, -3), "10:15", {
+        symbol: "ES", side: "short", size: 1, entry: 5900, exit: 5912, stop: 5910, target: 5880, pointValue: 50,
+        setup: "Failed breakout", tags: ["reversal"], followedRules: false, emotions: ["Anxious"], mistakes: ["Chased"],
+        notes: "Sample trade. Entered late and the stop was too close."
+      }),
+      sampleTrade(newId(), addDays(today, -2), "11:00", {
+        symbol: "NQ", side: "long", size: 1, entry: 21000, exit: 21025, stop: 20980, target: 21040, pointValue: 20,
+        setup: "Opening range", tags: ["trend"], followedRules: true, emotions: ["Confident"], notes: "Sample trade. Held to the target."
+      }),
+      sampleTrade(newId(), addDays(today, -1), "13:40", {
+        symbol: "MES", side: "short", size: 3, entry: 5905, exit: 5901, stop: 5910, target: 5895, pointValue: 5,
+        setup: "Mean revert", tags: ["range"], followedRules: true, emotions: ["Calm"], notes: "Sample trade. Small fade back to the morning range."
+      }),
+      sampleTrade(newId(), today, "09:50", {
+        symbol: "MNQ", side: "long", size: 1, entry: 21500, exit: 21496, stop: 21488, target: 21520, pointValue: 2,
+        setup: "Opening range", tags: ["trend"], followedRules: false, emotions: ["Impatient"], mistakes: ["Early exit"],
+        notes: "Sample trade. Scratched the idea before the stop."
+      })
+    ];
+    var notes = [
+      {
+        id: newId(),
+        createdAt: addDays(today, -1) + "T14:00:00.000Z",
+        updatedAt: addDays(today, -1) + "T20:00:00.000Z",
+        date: addDays(today, -1),
+        plan: "Sample plan. Trade the open only if MNQ holds the first five-minute range.",
+        review: "Sample review. Took the fade on MES and skipped a chase on ES.",
+        sample: true
+      },
+      {
+        id: newId(),
+        createdAt: today + "T13:00:00.000Z",
+        updatedAt: today + "T13:00:00.000Z",
+        date: today,
+        plan: "Sample plan. One MNQ idea at the open. Stop goes in before the entry.",
+        review: "",
+        sample: true
+      }
+    ];
+    return { schemaVersion: SCHEMA_VERSION, trades: trades, notes: notes, tombstones: [], backup: { lastBackupAt: null } };
+  }
+
+  function serializeJournal(journal, options) {
+    var copy = clone(journal);
+    copy.app = APP_ID;
+    if (options && options.exportedAt) copy.exportedAt = options.exportedAt;
+    return JSON.stringify(copy, null, 2);
+  }
+
+  return {
+    SCHEMA_VERSION: SCHEMA_VERSION,
+    STORAGE_KEY: STORAGE_KEY,
+    APP_ID: APP_ID,
+    BACKUP_AFTER_DAYS: BACKUP_AFTER_DAYS,
+    BACKUP_AFTER_TRADES: BACKUP_AFTER_TRADES,
+    POINT_VALUES: POINT_VALUES,
+    emptyJournal: emptyJournal,
+    createId: createId,
+    escapeHtml: escapeHtml,
+    pointValueFor: pointValueFor,
+    calcPnlFromPrices: calcPnlFromPrices,
+    normalizeTrade: normalizeTrade,
+    normalizeNote: normalizeNote,
+    validateImport: validateImport,
+    applyImport: applyImport,
+    importPlan: importPlan,
+    computeStats: computeStats,
+    equitySeries: equitySeries,
+    filterTrades: filterTrades,
+    sortTrades: sortTrades,
+    tradesToCsv: tradesToCsv,
+    backupStatus: backupStatus,
+    rememberBackup: rememberBackup,
+    upsertTrade: upsertTrade,
+    upsertNote: upsertNote,
+    deleteRecord: deleteRecord,
+    stripSamples: stripSamples,
+    sampleJournal: sampleJournal,
+    serializeJournal: serializeJournal,
+    parseTagList: parseTagList
+  };
+});
