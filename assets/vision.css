@@ -211,17 +211,32 @@
   border: 0;
 }
 
-@media (max-width: 720px) {
-  .vision-card { width: 100%; }
-  .vision-frame { aspect-ratio: 16 / 9; }
-  .vision-arrow { width: 36px; height: 36px; margin-top: -18px; }
-  .vision-goal { left: 8px; right: 8px; bottom: 8px; padding: 6px 10px; }
+@media (max-width: 768px) {
+  .vision-card { width: 100%; max-width: 100%; margin: 8px 0 6px; }
+  .vision-arrow { width: 44px; height: 44px; margin-top: -22px; }
+  .vision-goal { left: 8px; right: 8px; bottom: 8px; min-height: 44px; padding: 6px 10px; }
   .vision-goal-label,
-  .vision-goal-input { font-size: 0.88rem; }
+  .vision-goal-input { font-size: 16px; }
   .vision-chips { padding: 4px 12px 0; }
-  .vision-chip { font-size: 0.75rem; padding: 4px 8px; }
-  .vision-dot { width: 36px; height: 36px; }
+  .vision-chip { min-height: 44px; padding: 8px 12px; }
+  .vision-dot { width: 44px; height: 44px; }
   .vision-actions { padding: 8px 12px 0; }
+  .vision-set { min-height: 44px; }
+  .vision-count { padding: 4px 12px 10px; }
+}
+
+@media (max-width: 720px) {
+  .vision-card { width: 100%; max-width: 100%; }
+  .vision-frame { aspect-ratio: 16 / 9; }
+  .vision-arrow { width: 44px; height: 44px; margin-top: -22px; }
+  .vision-goal { left: 8px; right: 8px; bottom: 8px; min-height: 44px; padding: 6px 10px; }
+  .vision-goal-label,
+  .vision-goal-input { font-size: 16px; }
+  .vision-chips { padding: 4px 12px 0; }
+  .vision-chip { min-height: 44px; font-size: 0.85rem; padding: 8px 12px; }
+  .vision-dot { width: 44px; height: 44px; }
+  .vision-actions { padding: 8px 12px 0; }
+  .vision-set { min-height: 44px; }
   .vision-count { padding: 4px 12px 10px; }
 }
 

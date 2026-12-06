@@ -83,7 +83,11 @@
 
   function openDialog(id) {
     var dialog = doc.getElementById(id);
-    if (dialog && dialog.showModal && !dialog.open) dialog.showModal();
+    if (!dialog || !dialog.showModal || dialog.open) return;
+    Array.prototype.forEach.call(doc.querySelectorAll("dialog[open]"), function (other) {
+      if (other !== dialog) other.close();
+    });
+    dialog.showModal();
   }
   function closeDialog(id) {
     var dialog = doc.getElementById(id);
@@ -484,7 +488,11 @@
     }
   });
 
-  if (location.hash === "#log") openLog();
-  else if (location.hash === "#journal") openHome("choices");
-  else if (location.hash === "#review") openHome("picker");
+  function openFromHash() {
+    if (location.hash === "#log") openLog();
+    else if (location.hash === "#journal") openHome("choices");
+    else if (location.hash === "#review") openHome("picker");
+  }
+  openFromHash();
+  window.addEventListener("hashchange", openFromHash);
 })();

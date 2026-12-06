@@ -200,5 +200,110 @@
   else if (mq.addListener) mq.addListener(onModeChange);
   applyMobileHidden();
 
+  var phoneMq = window.matchMedia("(max-width: 768px)");
+  var phoneApplying = false;
+  var phoneFolds = Array.prototype.slice.call(document.querySelectorAll("details[data-fold]"));
+  var phoneBar = document.querySelector(".phone-tabs");
+
+  function phoneMobile() { return phoneMq.matches; }
+
+  function applyFolds() {
+    phoneApplying = true;
+    phoneFolds.forEach(function (el) {
+      var summary = el.querySelector("summary");
+      if (summary) {
+        if (phoneMobile()) summary.removeAttribute("tabindex");
+        else summary.setAttribute("tabindex", "-1");
+      }
+      if (!phoneMobile()) {
+        el.open = true;
+        return;
+      }
+      if (el.getAttribute("data-user-fold") === "1") return;
+      el.open = el.getAttribute("data-fold") !== "closed";
+    });
+    phoneApplying = false;
+  }
+
+  phoneFolds.forEach(function (el) {
+    el.addEventListener("toggle", function () {
+      if (phoneApplying || !phoneMobile()) return;
+      el.setAttribute("data-user-fold", "1");
+    });
+  });
+
+  function showPhoneTab(id) {
+    if (!phoneBar) return;
+    var buttons = phoneBar.querySelectorAll("[data-phone-tab]");
+    var panels = document.querySelectorAll("[data-phone-panel]");
+    Array.prototype.forEach.call(buttons, function (btn) {
+      var on = btn.getAttribute("data-phone-tab") === id;
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    Array.prototype.forEach.call(panels, function (panel) {
+      panel.classList.toggle("is-phone-on", panel.getAttribute("data-phone-panel") === id);
+    });
+  }
+
+  function activePhoneTab() {
+    if (!phoneBar) return "trades";
+    var pressed = phoneBar.querySelector("[aria-pressed='true']");
+    return pressed ? pressed.getAttribute("data-phone-tab") : "trades";
+  }
+
+  function tabForHash() {
+    var hash = (window.location.hash || "").replace(/^#/, "");
+    var map = {
+      trades: "trades",
+      equity: "curve",
+      stats: "curve",
+      insights: "insights",
+      backup: "more",
+      notes: "more",
+      "how-to-journal": "more"
+    };
+    return map[hash] || "";
+  }
+
+  function applyPhoneTabs() {
+    if (!phoneBar) return;
+    var on = phoneMobile();
+    document.body.classList.toggle("phone-panels", on);
+    if (!on) return;
+    var fromHash = tabForHash();
+    showPhoneTab(fromHash || activePhoneTab());
+  }
+
+  if (phoneBar) {
+    phoneBar.addEventListener("click", function (event) {
+      var btn = event.target.closest("[data-phone-tab]");
+      if (!btn) return;
+      showPhoneTab(btn.getAttribute("data-phone-tab"));
+    });
+    phoneBar.addEventListener("keydown", function (event) {
+      var buttons = Array.prototype.slice.call(phoneBar.querySelectorAll("[data-phone-tab]"));
+      var index = buttons.indexOf(document.activeElement);
+      if (index < 0) return;
+      var next = index;
+      if (event.key === "ArrowRight") next = (index + 1) % buttons.length;
+      else if (event.key === "ArrowLeft") next = (index - 1 + buttons.length) % buttons.length;
+      else return;
+      event.preventDefault();
+      buttons[next].focus();
+      showPhoneTab(buttons[next].getAttribute("data-phone-tab"));
+    });
+  }
+
+  function onPhoneMode() {
+    phoneFolds.forEach(function (el) { el.removeAttribute("data-user-fold"); });
+    applyFolds();
+    applyPhoneTabs();
+  }
+  if (phoneMq.addEventListener) phoneMq.addEventListener("change", onPhoneMode);
+  else if (phoneMq.addListener) phoneMq.addListener(onPhoneMode);
+  applyFolds();
+  applyPhoneTabs();
+
   if (window.TscJournalBadge) window.TscJournalBadge.paint(document);
 })();
