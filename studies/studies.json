@@ -46,6 +46,11 @@
       }
     ],
     "source_quality": "quant-research",
+    "profitability": {
+      "verdict": "Mixed",
+      "reason": "Zarattini and Aziz report 675% versus 169% for buy-and-hold QQQ net of commissions with zero slippage, while Clock Out's replication lost money at 2 cents of slippage per side.",
+      "cite": "Total return: 675% in text (676% in Table 2) vs 169% buy-and-hold QQQ, net of commissions, zero slippage. Clock Out caveat: lost money at 2 cents of slippage per side; break-even near 2.2 cents."
+    },
     "takeaway": "Betting on the direction of the first 5 minutes lost about 3 trades in 4 but made money on paper because winners were far bigger than losers; the edge looks thin once realistic slippage is charged.",
     "beginner_guide": {
       "what_it_is": "The opening range is the high and low of the first few minutes after the market opens. An opening range breakout (ORB) trades in the direction the market moved in that first candle, betting the early move continues for the rest of the day.",
@@ -113,6 +118,11 @@
       }
     ],
     "source_quality": "quant-research",
+    "profitability": {
+      "verdict": "Mixed",
+      "reason": "The paper reports 671% versus 126% for buy-and-hold QQQ with zero slippage, while Telonics found one penny per fill cut QQQ from +458% to +1% and TQQQ from +4,643% to -99%.",
+      "cite": "Total return: 671% vs 126% for buy-and-hold QQQ, zero slippage. Telonics caveat: one penny per fill, QQQ +458% to +1% and TQQQ +4,643% to -99%."
+    },
     "takeaway": "Following which side of VWAP price sits on wins only about 1 trade in 6 but wins big when it does; the headline numbers vanish once each trade pays realistic spread, so treat it as a way to read market direction, not a ready-made system.",
     "beginner_guide": {
       "what_it_is": "VWAP (volume-weighted average price) is the average price of the day, weighting each price by how much traded there. Traders read price above VWAP as buyers in control and below VWAP as sellers in control.",
@@ -175,6 +185,11 @@
       }
     ],
     "source_quality": "quant-research",
+    "profitability": {
+      "verdict": "Profitable",
+      "reason": "After costs the average trade was +0.616% with a profit factor of 2.91, though the account grew x9.76 versus x29.06 for buy-and-hold SPY.",
+      "cite": "Average trade: +0.616% net per trade after costs. Profit factor: 2.91 (RSI<10). Growth versus buy-and-hold: x9.76 vs x29.06."
+    },
     "takeaway": "Buying a sharp 2-day drop in an uptrending S&P 500 and selling the bounce won about 3 trades in 4 over 32 years, with far smaller drawdowns than holding but lower total growth.",
     "beginner_guide": {
       "what_it_is": "RSI(2) is a very fast version of the Relative Strength Index that measures how hard price has dropped over the last couple of days. The idea is that a big short-term dip inside a long-term uptrend usually snaps back within days.",
@@ -234,6 +249,11 @@
       }
     ],
     "source_quality": "peer-reviewed",
+    "profitability": {
+      "verdict": "Profitable",
+      "reason": "Gao, Han, Li, and Zhou report 6.67% a year versus 6.04% for buy-and-hold, and 6.52% a year remained after bid/ask spreads in 2005-2013.",
+      "cite": "Timing strategy: 6.67% average annual return, Sharpe 1.08 (buy-and-hold: 6.04%, Sharpe 0.29). After spreads: 6.52% per year after bid/ask spreads vs 7.96% before, for 2005-2013."
+    },
     "takeaway": "How the market behaves from yesterday's close to 10:00 AM has a small but statistically solid link to the direction of the last half-hour, especially on volatile days.",
     "beginner_guide": {
       "what_it_is": "Intraday momentum means the early-morning direction tends to repeat into the close. The study found that if the market is up from the prior close to 10:00 AM, the final 30 minutes tends to be up too, and the reverse if it is down.",
@@ -286,6 +306,11 @@
     },
     "additional_sources": [],
     "source_quality": "peer-reviewed",
+    "profitability": {
+      "verdict": "Profitable before costs only",
+      "reason": "Moskowitz, Ooi, and Pedersen report a diversified Sharpe above 1 per year and positive trend returns in all 58 instruments, with positive alpha versus always-long in 90% of them, and they state that no transaction costs are deducted.",
+      "cite": "Sharpe: diversified portfolio Sharpe above 1 per year (gross). Versus passive long: positive alpha vs always-long in 90% of instruments. Costs: no transaction costs are deducted in the headline results."
+    },
     "takeaway": "Across 58 futures markets, going long what rose over the past year and short what fell has been profitable in every single market tested, which is the academic backbone of trend following.",
     "beginner_guide": {
       "what_it_is": "Time-series momentum means a market's own recent trend tends to continue. If a market is up over the last 12 months you hold it long; if it is down you hold it short.",
@@ -337,6 +362,11 @@
     },
     "additional_sources": [],
     "source_quality": "peer-reviewed",
+    "profitability": {
+      "verdict": "Mixed",
+      "reason": "Brock, Lakonishok, and LeBaron's 1-50 rule earned about 3.4% extra per year before transaction costs, which they ignored, and a later STLab summary says a 50/200 cross survived costs but lost to buy-and-hold on 7 of 8.",
+      "cite": "Extra return example: about 3.4% extra per year before transaction costs. Costs: transaction costs ignored. Caveat: STLab SMA 50/200 survived costs but lost to buy-and-hold on 7 of 8."
+    },
     "takeaway": "Over 90 years, days after a moving-average 'buy' signal earned more than days after a 'sell' signal, but the paper does not give a trade win rate and ignores costs.",
     "beginner_guide": {
       "what_it_is": "A moving average smooths price into a single trend line. A simple trend rule says: buy when price (or a short average) rises above a long-term average such as the 200-day, and sell or stay out when it falls below.",
@@ -391,6 +421,11 @@
     },
     "additional_sources": [],
     "source_quality": "quant-research",
+    "profitability": {
+      "verdict": "Profitable",
+      "reason": "At 0.1% per side FinLab still shows System 1 at 0.6% a year and System 2 at 3.3% a year, both below QQQ with dividends at 19.2% a year.",
+      "cite": "Costs and slippage: at 0.1% per side, System 1 0.6% per year and System 2 3.3% per year. CAGR: QQQ with dividends 19.2%."
+    },
     "takeaway": "Buying new 20- or 55-day highs wins only about 4 trades in 10 but the winners are much bigger than the losers; on unleveraged ETFs over the last 10 years it still trailed simply holding QQQ.",
     "beginner_guide": {
       "what_it_is": "A Donchian channel is the highest high and lowest low of the last N days. The Turtle traders of the 1980s bought when price broke above its N-day high and sold when it fell below a shorter-term low, aiming to catch big trends and cut losers quickly.",
@@ -452,6 +487,11 @@
       }
     ],
     "source_quality": "quant-research",
+    "profitability": {
+      "verdict": "Lost money",
+      "reason": "All three tested versions lost money after costs, about -$14, -$21, and -$22 per ES contract, with profit factors of 0.97, 0.96, and 0.94.",
+      "cite": "Net per trade: -$14 (stop), -$21 (no stop), -$22 (small gaps only), per ES contract after costs. Profit factor: 0.97, 0.96, and 0.94."
+    },
     "takeaway": "Small opening gaps in ES usually fill the same day, but trading that fill lost money after costs over 6 years, so 'gaps always fill' is true but not automatically tradeable.",
     "beginner_guide": {
       "what_it_is": "An opening gap is the jump between yesterday's 4:00 PM close and today's 9:30 AM open. A gap fill trade bets the price will drift back to yesterday's close: sell a gap up, buy a gap down.",
@@ -505,6 +545,11 @@
     },
     "additional_sources": [],
     "source_quality": "quant-research",
+    "profitability": {
+      "verdict": "Mixed",
+      "reason": "STLab says the rule was profitable before costs in 15 of 18 runs and behind buy-and-hold in all 18, and that SPY and QQQ daily survived the cost panel while QQQ hourly dies at realistic costs.",
+      "cite": "Published verdict line: profitable before costs in 15 of 18 runs but behind buy-and-hold in all 18. Costs: QQQ hourly dies at realistic costs; SPY/QQQ daily survive."
+    },
     "takeaway": "Buying a close below the lower Bollinger Band won about 7 trades in 10 on SPY and QQQ but still trailed buy-and-hold because the occasional loss was large.",
     "beginner_guide": {
       "what_it_is": "Bollinger Bands draw a channel two standard deviations above and below a 20-bar moving average. Mean reversion says that when price closes far below the lower band it is 'stretched' and likely to snap back toward the average.",
@@ -573,6 +618,11 @@
       }
     ],
     "source_quality": "book",
+    "profitability": {
+      "verdict": "Not reported",
+      "reason": "Bulkowski publishes a 9% average rise and a 44% break-even failure rate for upward breakouts, not a strategy profit, profit factor, or result after commissions.",
+      "cite": "Average rise: 9% for upward breakouts. Costs: pattern statistics, no commissions or slippage modeled."
+    },
     "takeaway": "On daily stock charts 44% of upward-breakout bull flags failed to rise even 5%, and the average swing was 9%, which is a modest edge, not a sure thing; the 'break-even failure rate' is the closest published stat to a win rate.",
     "beginner_guide": {
       "what_it_is": "A flag is a short pause shaped like a small tilted rectangle after a steep move (the flagpole). A bull flag after an upward pole suggests the uptrend may resume when price breaks out of the top of the flag.",

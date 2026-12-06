@@ -132,6 +132,58 @@
     return "";
   }
 
+  var VERDICT_CLASS = {
+    "Profitable": "verdict-profitable",
+    "Profitable before costs only": "verdict-amber",
+    "Mixed": "verdict-amber",
+    "Lost money": "verdict-lost",
+    "Not reported": "verdict-unknown"
+  };
+  var VERDICT_RANK = {
+    "Profitable": 0,
+    "Profitable before costs only": 1,
+    "Mixed": 2,
+    "Lost money": 3,
+    "Not reported": 4
+  };
+
+  function profitabilityOf(study) {
+    var block = study && study.profitability;
+    if (!block || typeof block !== "object") return null;
+    return block;
+  }
+
+  function profitabilitySummary(studies) {
+    var list = Array.isArray(studies) ? studies : [];
+    var profitable = 0;
+    list.forEach(function (study) {
+      var block = profitabilityOf(study);
+      if (block && block.verdict === "Profitable") profitable += 1;
+    });
+    return profitable + " of " + list.length + " profitable after costs";
+  }
+
+  function verdictBadge(study) {
+    var block = profitabilityOf(study) || {};
+    var verdict = block.verdict || "Not reported";
+    var cls = VERDICT_CLASS[verdict] || "verdict-unknown";
+    var html = '<div class="verdict-block"><span class="verdict ' + cls + '">' + escapeHtml(verdict) + "</span>";
+    if (block.reason) html += '<p class="verdict-reason">' + escapeHtml(block.reason) + "</p>";
+    html += "</div>";
+    return html;
+  }
+
+  function verdictBanner(study) {
+    var block = profitabilityOf(study) || {};
+    var verdict = block.verdict || "Not reported";
+    var cls = VERDICT_CLASS[verdict] || "verdict-unknown";
+    return '<div class="verdict-banner ' + cls + '">' +
+      '<span class="verdict ' + cls + '">' + escapeHtml(verdict) + "</span>" +
+      '<p class="verdict-reason">' + escapeHtml(block.reason || "") + "</p>" +
+      '<p class="verdict-cite"><span class="k">Cited figure</span> ' + escapeHtml(block.cite || "") + "</p>" +
+      "</div>";
+  }
+
   function filterStudies(studies, filters) {
     var list = Array.isArray(studies) ? studies : [];
     var opts = filters || {};
@@ -140,6 +192,10 @@
       if (opts.horizon && cats.indexOf(opts.horizon) === -1) return false;
       if (opts.style && cats.indexOf(opts.style) === -1) return false;
       if (opts.quality && study.source_quality !== opts.quality) return false;
+      if (opts.verdict) {
+        var block = profitabilityOf(study);
+        if (!block || block.verdict !== opts.verdict) return false;
+      }
       return true;
     });
   }
@@ -175,6 +231,13 @@
           ? qualityRank[b.study.source_quality] : 99;
         return qa - qb || a.index - b.index;
       }
+      if (mode === "verdict") {
+        var va = profitabilityOf(a.study);
+        var vb = profitabilityOf(b.study);
+        var ra = va && Object.prototype.hasOwnProperty.call(VERDICT_RANK, va.verdict) ? VERDICT_RANK[va.verdict] : 99;
+        var rb = vb && Object.prototype.hasOwnProperty.call(VERDICT_RANK, vb.verdict) ? VERDICT_RANK[vb.verdict] : 99;
+        return ra - rb || a.index - b.index;
+      }
       return a.index - b.index;
     });
     return copy.map(function (item) { return item.study; });
@@ -183,6 +246,7 @@
   function nextSort(current, which) {
     if (which === "name") return current === "name" ? "published" : "name";
     if (which === "quality") return current === "quality" ? "published" : "quality";
+    if (which === "verdict") return current === "verdict" ? "published" : "verdict";
     if (which === "win") {
       if (current === "win-desc") return "win-asc";
       if (current === "win-asc") return "published";
@@ -194,7 +258,7 @@
   function renderRow(study) {
     var id = escapeHtml(study.id);
     return "<tr>" +
-      '<th scope="row" data-label="Setup"><a href="#' + id + '">' + escapeHtml(study.setup_name) + "</a></th>" +
+      '<th scope="row" data-label="Setup">' + verdictBadge(study) + '<a href="#' + id + '">' + escapeHtml(study.setup_name) + "</a></th>" +
       '<td data-label="Category">' + chipsHtml(study) + "</td>" +
       '<td data-label="Market and timeframe">' + escapeHtml(study.market_timeframe) + "</td>" +
       '<td data-label="Win rate">' + winRateHtml(study) + "</td>" +
@@ -206,6 +270,7 @@
   function renderCard(study) {
     var id = escapeHtml(study.id);
     return '<article class="study-card">' +
+      verdictBadge(study) +
       '<h3><a href="#' + id + '">' + escapeHtml(study.setup_name) + "</a></h3>" +
       chipsHtml(study) +
       '<p><span class="k">Market and timeframe</span> ' + escapeHtml(study.market_timeframe) + "</p>" +
@@ -265,7 +330,7 @@
       { id: "market", label: "Market and timeframe", value: study.market_timeframe || "", wide: true },
       { id: "costs", label: "Costs and slippage", value: study.costs_slippage || "", wide: true }
     ];
-    var html = '<section class="stat-panel" aria-label="Published statistics"><h4>Statistics as published</h4><ul class="stat-tiles">';
+    var html = '<section class="stat-panel" aria-label="Published statistics">' + verdictBanner(study) + '<h4>Statistics as published</h4><ul class="stat-tiles">';
     tiles.forEach(function (tile) {
       var wide = tile.wide ? " stat-wide" : "";
       var body = tile.special === "win-rate" ? winRateHtml(study) : escapeHtml(tile.value);
@@ -341,11 +406,12 @@
   }
 
   function updateSortHeaders(doc, mode) {
-    var map = { name: "none", win: "none", quality: "none" };
+    var map = { name: "none", win: "none", quality: "none", verdict: "none" };
     if (mode === "name") map.name = "ascending";
     if (mode === "win-asc") map.win = "ascending";
     if (mode === "win-desc") map.win = "descending";
     if (mode === "quality") map.quality = "ascending";
+    if (mode === "verdict") map.verdict = "ascending";
     Object.keys(map).forEach(function (key) {
       var th = doc.querySelector('[data-sort-col="' + key + '"]');
       if (th) th.setAttribute("aria-sort", map[key]);
@@ -380,7 +446,7 @@
   }
 
   function paint(doc, studies) {
-    var state = { horizon: "", style: "", quality: "", sort: "published" };
+    var state = { horizon: "", style: "", quality: "", verdict: "", sort: "published" };
     var detailsRoot = doc.getElementById("study-details");
     var rows = doc.getElementById("study-rows");
     var cards = doc.getElementById("study-cards");
@@ -399,7 +465,7 @@
         rows.innerHTML = filtered.map(renderRow).join("");
         cards.innerHTML = filtered.map(renderCard).join("");
       }
-      if (status) status.textContent = countLabel(filtered.length, studies.length);
+      if (status) status.textContent = countLabel(filtered.length, studies.length) + ". " + profitabilitySummary(studies);
       var visible = {};
       filtered.forEach(function (study) { visible[study.id] = true; });
       var hashed = studyIdFromHash(currentHash(), studies);
@@ -414,10 +480,12 @@
       var horizon = doc.getElementById("filter-horizon");
       var style = doc.getElementById("filter-style");
       var quality = doc.getElementById("filter-quality");
+      var verdict = doc.getElementById("filter-verdict");
       var sort = doc.getElementById("sort-studies");
       state.horizon = horizon ? horizon.value : "";
       state.style = style ? style.value : "";
       state.quality = quality ? quality.value : "";
+      state.verdict = verdict ? verdict.value : "";
       state.sort = sort && sort.value ? sort.value : "published";
       apply();
     }
@@ -430,13 +498,14 @@
     var clear = doc.getElementById("clear-filters");
     if (clear) {
       clear.addEventListener("click", function () {
-        ["filter-horizon", "filter-style", "filter-quality"].forEach(function (id) {
+        ["filter-horizon", "filter-style", "filter-quality", "filter-verdict"].forEach(function (id) {
           var el = doc.getElementById(id);
           if (el) el.value = "";
         });
         state.horizon = "";
         state.style = "";
         state.quality = "";
+        state.verdict = "";
         apply();
       });
     }
@@ -500,6 +569,8 @@
     renderRow: renderRow,
     renderCard: renderCard,
     renderDetail: renderDetail,
+    profitabilitySummary: profitabilitySummary,
+    VERDICT_CLASS: VERDICT_CLASS,
     emptyOverview: emptyOverview,
     mount: mount
   };
