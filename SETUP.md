@@ -25,6 +25,8 @@ You will create these outside the repo. Do not commit them anywhere except the t
 
 That creates `trades`, `daily_notes`, and `user_settings`. Each row is keyed by `(user_id, id)` and stores a `jsonb` payload, `updated_at`, and `deleted`. Row Level Security is on. `authenticated` can select, insert, update, and delete only where `auth.uid()` is that row's `user_id`. `anon` is revoked.
 
+`supabase/migrations/0003_vision.sql` must be run in Supabase as well, or My Vision stays in the browser only. Paste that file in a new SQL Editor query and run it once, after `0001` and `0002`. It creates `public.visions` (`user_id` primary key, `text`, `seed`, `updated_at`). Row Level Security matches the journal: `authenticated` can select, insert, update, and delete only where `(select auth.uid())` is that row's `user_id`. The grants match `0002`: every privilege is revoked from `authenticated`, then only those four operations are granted back. `anon` is revoked.
+
 The SQL editor runs as the database owner, so you can still inspect rows there. The public site cannot.
 
 ## 3. Create the Discord application
