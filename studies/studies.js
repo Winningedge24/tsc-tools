@@ -251,11 +251,55 @@
     return html;
   }
 
+  function expectancyApi() {
+    var host = typeof globalThis !== "undefined" ? globalThis : null;
+    return host && host.TscExpectancy ? host.TscExpectancy : null;
+  }
+
+  function renderTiles(study) {
+    var math = expectancyApi();
+    var tiles = math ? math.publishedTiles(study) : [
+      { id: "win_rate", label: "Win rate", special: "win-rate" },
+      { id: "sample", label: "Sample", value: study.sample_size || "" },
+      { id: "period", label: "Test period", value: study.test_period || "" },
+      { id: "market", label: "Market and timeframe", value: study.market_timeframe || "", wide: true },
+      { id: "costs", label: "Costs and slippage", value: study.costs_slippage || "", wide: true }
+    ];
+    var html = '<section class="stat-panel" aria-label="Published statistics"><h4>Statistics as published</h4><ul class="stat-tiles">';
+    tiles.forEach(function (tile) {
+      var wide = tile.wide ? " stat-wide" : "";
+      var body = tile.special === "win-rate" ? winRateHtml(study) : escapeHtml(tile.value);
+      var label = tile.special === "win-rate" || tile.id === "sample" || tile.id === "period" || tile.id === "market" || tile.id === "costs"
+        ? tile.label
+        : statLabel(tile.label);
+      html += '<li class="' + wide.trim() + '"><span class="k">' + escapeHtml(label) + '</span><div class="stat-value">' + body + "</div></li>";
+    });
+    var derived = math ? math.derivedTiles(study) : [];
+    derived.forEach(function (tile) {
+      html += '<li class="stat-derived stat-wide">';
+      html += '<span class="k">' + escapeHtml(tile.label) + "</span>";
+      html += '<span class="derived-flag">' + escapeHtml(tile.badge) + "</span>";
+      html += '<div class="stat-value">' + escapeHtml(tile.value) + "</div>";
+      html += '<p class="formula">' + escapeHtml(tile.formula) + "</p>";
+      if (tile.note) html += '<p class="note">' + escapeHtml(tile.note) + "</p>";
+      html += "</li>";
+    });
+    html += "</ul></section>";
+    return html;
+  }
+
+  function renderLesson(study) {
+    var math = expectancyApi();
+    var lesson = math ? math.lessonFor(study) : null;
+    if (!lesson) return "";
+    return '<aside class="money-box"><h4>How this setup makes money</h4><p>' + escapeHtml(lesson.money) + "</p>" +
+      "<h5>What to watch</h5><p>" + escapeHtml(lesson.watch) + "</p></aside>";
+  }
+
   function renderDetail(study, open) {
     var guide = study.beginner_guide || {};
     var rules = Array.isArray(guide.rules) ? guide.rules : [];
     var caveats = Array.isArray(study.caveats) ? study.caveats : [];
-    var stats = study.other_stats && typeof study.other_stats === "object" ? study.other_stats : {};
     var id = escapeHtml(study.id);
     var html = '<article class="study-detail" id="' + id + '" tabindex="-1">';
     html += "<details" + (open ? " open" : "") + ">";
@@ -267,6 +311,8 @@
     html += '<div class="study-body">';
     html += '<h3 class="sr-only">' + escapeHtml(study.setup_name) + "</h3>";
     html += '<p class="takeaway">' + escapeHtml(study.takeaway) + "</p>";
+    html += renderTiles(study);
+    html += renderLesson(study);
     html += '<section class="guide"><h4>Beginner guide</h4>';
     html += "<h5>What it is</h5><p>" + escapeHtml(guide.what_it_is) + "</p>";
     html += "<h5>Rules the study used</h5><ol>";
@@ -276,15 +322,6 @@
     html += "<h5>When it tends to fail</h5><p>" + escapeHtml(guide.fails_when) + "</p>";
     html += "<h5>How this might apply to MNQ and ES</h5><p>" + escapeHtml(guide.mnq_es_application) + "</p>";
     html += "</section>";
-    html += '<section><h4>Key stats</h4><dl class="stat-list">';
-    html += statRow("Win rate", winRateHtml(study));
-    html += statRow("Sample", escapeHtml(study.sample_size));
-    html += statRow("Test period", escapeHtml(study.test_period));
-    html += statRow("Market and timeframe", escapeHtml(study.market_timeframe));
-    Object.keys(stats).forEach(function (key) {
-      html += statRow(statLabel(key), escapeHtml(stats[key]));
-    });
-    html += "</dl></section>";
     html += '<aside class="caveat-box"><h4>Caveats</h4>';
     html += '<p><span class="cite-label">Costs and slippage</span> ' + escapeHtml(study.costs_slippage) + "</p>";
     if (caveats.length) {
@@ -428,6 +465,8 @@
     });
     apply();
     if (openId) revealHash(doc, studies);
+    var math = expectancyApi();
+    if (math && math.bindPresets) math.bindPresets(doc, studies);
   }
 
   function mount(doc) {

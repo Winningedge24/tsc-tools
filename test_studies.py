@@ -44,7 +44,12 @@ class StudyPageTests(unittest.TestCase):
         self.assertIn('class="page-foot"', html)
         self.assertIn("Educational only, not financial advice", html)
         self.assertIn('href="studies.css?v=', html)
+        self.assertIn('src="expectancy.js?v=', html)
         self.assertIn('src="studies.js?v=', html)
+        self.assertIn('id="expectancy-form"', html)
+        self.assertIn('id="rr-table"', html)
+        self.assertIn("How to be profitable with any setup", html)
+        self.assertIn("Not a guarantee", html)
         self.assertIn('data-nav="studies"', html)
         self.assertIn('data-nav="journal"', html)
         self.assertIn('href="../journal/"', html)
@@ -122,6 +127,7 @@ class StudyDataTests(unittest.TestCase):
 class StudyRenderTests(unittest.TestCase):
     def js(self, body: str):
         script = (
+            "const e = require('./studies/expectancy.js');\n"
             "const s = require('./studies/studies.js');\n"
             "const studies = require('./studies/studies.json');\n" + body
         )
@@ -261,6 +267,170 @@ class StudyRenderTests(unittest.TestCase):
         self.assertEqual(data["quality"][3], "bull-flag-bulkowski")
         self.assertEqual(data["count"], "Showing 4 of 10 studies")
         self.assertEqual(data["next"], "win-asc")
+
+
+class ExpectancyTests(unittest.TestCase):
+    def js(self, body: str):
+        script = "const e = require('./studies/expectancy.js');\n" + body
+        completed = subprocess.run(
+            ["node", "-e", script],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if completed.returncode != 0:
+            self.fail(completed.stderr or completed.stdout)
+        return json.loads(completed.stdout)
+
+    def test_breakeven_reward_risk_table(self) -> None:
+        data = self.js(
+            """
+            process.stdout.write(JSON.stringify({
+              table: e.rewardRiskTable().map(function (row) { return [row.label, row.display, row.breakeven]; }),
+              half: e.breakevenWinRate({ avgWin: 0.5, avgLoss: 1, cost: 0 }),
+              even: e.breakevenWinRate({ avgWin: 1, avgLoss: 1, cost: 0 }),
+              oneHalf: e.breakevenWinRate({ avgWin: 1.5, avgLoss: 1, cost: 0 }),
+              two: e.breakevenWinRate({ avgWin: 2, avgLoss: 1, cost: 0 }),
+              three: e.breakevenWinRate({ avgWin: 3, avgLoss: 1, cost: 0 }),
+              withCost: e.breakevenWinRate({ avgWin: 10, avgLoss: 10, cost: 1 })
+            }));
+            """
+        )
+        self.assertEqual(
+            [row[1] for row in data["table"]],
+            ["66.7%", "50%", "40%", "33.3%", "25%"],
+        )
+        self.assertAlmostEqual(data["half"], 66.6667, places=3)
+        self.assertAlmostEqual(data["even"], 50, places=4)
+        self.assertAlmostEqual(data["oneHalf"], 40, places=4)
+        self.assertAlmostEqual(data["two"], 33.3333, places=3)
+        self.assertAlmostEqual(data["three"], 25, places=4)
+        self.assertAlmostEqual(data["withCost"], 55, places=4)
+
+    def test_expectancy_profit_factor_and_month(self) -> None:
+        data = self.js(
+            """
+            const input = { winRatePct: 40, avgWin: 5.4, avgLoss: 2.2, cost: 0, tradesPerMonth: 10, unit: "%" };
+            const result = e.calculatorResult(input);
+            const afterCost = e.expectancyPerTrade({ winRatePct: 50, avgWin: 10, avgLoss: 10, cost: 1 });
+            process.stdout.write(JSON.stringify({
+              exp: e.expectancyPerTrade(input),
+              pf: e.profitFactor(input),
+              month: e.monthlyPnl(result.expectancy, 10),
+              text: result.expectancyText,
+              pfText: result.profitFactorText,
+              afterCost: afterCost,
+              bad: e.expectancyPerTrade({ winRatePct: 140, avgWin: 1, avgLoss: 1, cost: 0 }),
+              example: e.MNQ_EXAMPLE_COST
+            }));
+            """
+        )
+        self.assertAlmostEqual(data["exp"], 0.84, places=2)
+        self.assertAlmostEqual(data["pf"], 1.6364, places=3)
+        self.assertAlmostEqual(data["month"], 8.4, places=2)
+        self.assertEqual(data["text"], "+0.84 percentage points")
+        self.assertEqual(data["pfText"], "1.64")
+        self.assertAlmostEqual(data["afterCost"], -1, places=4)
+        self.assertIsNone(data["bad"])
+        self.assertEqual(data["example"], 2)
+
+    def test_derived_label_never_invents_a_win_rate(self) -> None:
+        data = self.js(
+            """
+            const studies = require('./studies/studies.json');
+            const out = {};
+            studies.forEach(function (study) {
+              const tiles = e.derivedTiles(study);
+              out[study.id] = {
+                tiles: tiles,
+                kinds: tiles.map(function (tile) { return tile.kind; }),
+                reported: e.winRateReported(study)
+              };
+            });
+            const bull = e.lessonFor(studies.find(function (study) { return study.id === "bull-flag-bulkowski"; }));
+            const blank = e.derivedTiles({ id: "made-up", win_rate_pct: null, other_stats: { avg_rise: "9%" } });
+            process.stdout.write(JSON.stringify({ out: out, bull: bull, blank: blank }));
+            """
+        )
+        studies = json.loads((STUDIES / "studies.json").read_text(encoding="utf-8"))
+        by_id = {study["id"]: study for study in studies}
+        for study_id, payload in data["out"].items():
+            self.assertNotIn("win-rate", payload["kinds"], study_id)
+            for tile in payload["tiles"]:
+                self.assertTrue(tile["derived"], study_id)
+                self.assertEqual(tile["badge"], "Derived from published figures")
+                self.assertTrue(tile["formula"], study_id)
+                self.assertNotEqual(tile["kind"], "win-rate")
+            if by_id[study_id]["win_rate_pct"] is None:
+                self.assertEqual(payload["tiles"], [], study_id)
+        self.assertEqual(data["blank"], [])
+        self.assertIn("not reported", data["bull"]["money"].lower())
+        self.assertNotIn("56%", data["bull"]["money"])
+        self.assertNotIn("56%", data["bull"]["watch"])
+        turtle = data["out"]["turtle-donchian-breakout"]["tiles"]
+        self.assertIn("breakeven", [tile["kind"] for tile in turtle])
+        breakeven = next(tile for tile in turtle if tile["label"].endswith("Turtle System 1"))
+        self.assertEqual(breakeven["value"], "28.9%")
+        self.assertIn("2.2 / (5.4 + 2.2)", breakeven["formula"])
+        self.assertIn("System 1: winners averaged +5.4% vs losers -2.2%", breakeven["note"])
+
+    def test_lessons_and_presets_use_published_figures(self) -> None:
+        import re
+
+        data = self.js(
+            """
+            const studies = require('./studies/studies.json');
+            const lessons = {};
+            const tiles = {};
+            studies.forEach(function (study) {
+              const lesson = e.lessonFor(study);
+              lessons[study.id] = lesson;
+              tiles[study.id] = e.publishedTiles(study).map(function (tile) { return tile.id; });
+            });
+            const presets = e.presets();
+            const journal = e.journalInputs(JSON.stringify({
+              trades: [{ pnl: 100 }, { pnl: 50 }, { pnl: -40 }, { pnl: 0 }]
+            }));
+            const empty = e.journalInputs('{"trades":[]}');
+            const oneSided = e.journalInputs(JSON.stringify({ trades: [{ pnl: 25 }, { pnl: 25 }] }));
+            process.stdout.write(JSON.stringify({
+              lessons: lessons,
+              tiles: tiles,
+              presets: presets,
+              journal: journal,
+              empty: empty,
+              oneSided: oneSided
+            }));
+            """
+        )
+        studies = json.loads((STUDIES / "studies.json").read_text(encoding="utf-8"))
+        for study in studies:
+            blob = json.dumps(study)
+            lesson = data["lessons"][study["id"]]
+            self.assertIsNotNone(lesson, study["id"])
+            self.assertIn("money", lesson)
+            self.assertTrue(lesson["watch"])
+            for number in re.findall(r"\d+(?:\.\d+)?", lesson["money"] + " " + lesson["watch"]):
+                self.assertIn(number, blob, f"{number} in {study['id']} lesson is not in the published study")
+            for key in study["other_stats"]:
+                self.assertIn(key, data["tiles"][study["id"]], study["id"])
+            if study["win_rate_pct"] is None:
+                self.assertIn("not reported", lesson["money"].lower())
+        joined = json.dumps(data["presets"])
+        self.assertIn("5.4", joined)
+        self.assertIn("5.67", joined)
+        self.assertIn("average winning trade about 5.67x the average losing trade", joined)
+        for preset in data["presets"]:
+            study = next(item for item in studies if item["id"] == preset["id"])
+            self.assertIn(preset["source"], json.dumps(study))
+        self.assertTrue(data["journal"]["ok"])
+        self.assertAlmostEqual(data["journal"]["winRatePct"], 50, places=4)
+        self.assertAlmostEqual(data["journal"]["avgWin"], 75, places=4)
+        self.assertAlmostEqual(data["journal"]["avgLoss"], 40, places=4)
+        self.assertEqual(data["journal"]["cost"], 0)
+        self.assertFalse(data["empty"]["ok"])
+        self.assertEqual(data["oneSided"]["reason"], "one-sided")
 
 
 if __name__ == "__main__":

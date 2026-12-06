@@ -8,7 +8,7 @@
   <title>Strategy Studies · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=5">
-  <link rel="stylesheet" href="studies.css?v=1">
+  <link rel="stylesheet" href="studies.css?v=2">
 </head>
 <body data-page="studies">
   <a class="skip" href="#content">Skip to content</a>
@@ -64,7 +64,7 @@
       <p class="level">Learn</p>
       <h1>Strategy Studies</h1>
       <p class="lede">Ten published tests of trading setups, written in plain English. Every figure is the one the source printed. When a study did not publish a trade win rate, this page says so and shows the metric they did publish. It does not invent one.</p>
-      <p class="intro-links"><a href="#overview">Jump to the ten studies</a></p>
+      <p class="intro-links"><a href="#profitable">How to be profitable with any setup</a> <a href="#calculator">Expectancy calculator</a> <a href="#overview">Jump to the ten studies</a></p>
     </div>
 
     <section class="explainer" aria-labelledby="what-study">
@@ -76,6 +76,84 @@
     <aside class="callout warn" role="note">
       <p><strong>Educational only, not financial advice.</strong> These are other people's published results. Many assume little or no slippage, and some of the results shrink or disappear once realistic costs are applied. The caveats box on each study is the place those assumptions are spelled out. Past results do not predict future results. Futures are leveraged; you can lose more than you deposit.</p>
     </aside>
+
+    <section class="how-to" id="profitable" aria-labelledby="profitable-heading">
+      <h2 id="profitable-heading">How to be profitable with any setup</h2>
+      <p>Profit comes from expectancy, not from win rate alone. Expectancy is the average result per trade:</p>
+      <p class="formula">win% × average win − loss% × average loss − cost per trade</p>
+      <p>If that number is above zero after costs, the average trade made money in the numbers you used. If it is below zero, a high win rate did not save it. None of this promises the next trade.</p>
+      <h3>Breakeven win rate</h3>
+      <p>The breakeven win rate is the win rate where expectancy is zero before costs. The formula is average loss ÷ (average win + average loss). That is the same as 1 ÷ (1 + reward:risk) when reward:risk is the size of the average win divided by the average loss. You need a higher win rate than the table, and costs push the bar higher still.</p>
+      <div class="table-wrap">
+        <table class="rr-table" id="rr-table">
+          <caption>Breakeven win rate before costs. A live trade also pays commission and slippage.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Reward:risk</th>
+              <th scope="col">Breakeven win rate</th>
+            </tr>
+          </thead>
+          <tbody id="rr-rows"></tbody>
+        </table>
+      </div>
+      <h3>Why costs matter</h3>
+      <p>Commission and slippage come out of every trade. A setup can win most of the time and still lose if the wins are small. The studies that assumed zero slippage are the ones where this shows up. Read the costs line and the caveats box before you treat a win rate as an edge.</p>
+      <h3>Position size</h3>
+      <p>Risk a fixed, small fraction of the account on each trade, so a losing streak cannot empty the account. One of these studies risked about 1% of the account per trade. Fixed risk means the dollar amount you lose at the stop stays the one you chose, even on the trade you feel sure about. The <a href="../calculator/">position calculator</a> turns that dollar risk into a contract count.</p>
+      <h3>Sample size</h3>
+      <p>A win rate from a handful of trades is mostly luck. As a rule of thumb, 30 trades is only a start, and 100 or more is a sturdier look at the same rules. That is not a promise that 100 trades prove an edge. It is a reason not to trust a stat that has barely any trades behind it.</p>
+      <h3>Backtest, then forward-test, then journal</h3>
+      <p>First check the rules on old data. Then run them forward on data you did not use, or in simulation. Then log live trades in the <a href="../journal/">trading journal</a> and mark whether the setup was backtested. The journal keeps that answer next to the trade. The <a href="../trading-class/#/read/stars/0">Win Rate &amp; Profit Factor</a> chapter walks through the words.</p>
+      <h3>Profit factor</h3>
+      <p>Profit factor is gross winning results divided by gross losing results. Above 1, the winners were larger in total than the losers. Below 1, the book lost. A profit factor above 1 in a backtest is a description of that test, not a promise that the next month will pay you.</p>
+      <p class="study-disclaimer">Educational only, not financial advice. Nothing on this page promises a profit. Futures are leveraged; you can lose more than you deposit.</p>
+    </section>
+
+    <section class="how-to" id="calculator" aria-labelledby="calc-heading">
+      <h2 id="calc-heading">Expectancy calculator</h2>
+      <p>Type your own numbers, or fill them from a study that published an average win and an average loss. The result is arithmetic. It is not a guarantee.</p>
+      <div class="preset-row" role="group" aria-label="Fill the calculator from published averages">
+        <button type="button" data-preset="turtle-s1">Turtle System 1</button>
+        <button type="button" data-preset="turtle-s2">Turtle System 2</button>
+        <button type="button" data-preset="vwap-ratio">VWAP ratio</button>
+        <button type="button" id="preset-journal">Your stats</button>
+      </div>
+      <p id="preset-note" class="note">Your stats reads trades saved in this browser under tsc-journal-v1. It does not upload them.</p>
+      <form id="expectancy-form" class="calc-form">
+        <div class="calc-grid">
+          <label for="calc-win">Win rate %
+            <input id="calc-win" inputmode="decimal" step="any" min="0" max="100">
+          </label>
+          <label for="calc-avg-win">Avg win
+            <input id="calc-avg-win" inputmode="decimal" step="any" min="0">
+          </label>
+          <label for="calc-avg-loss">Avg loss
+            <input id="calc-avg-loss" inputmode="decimal" step="any" min="0">
+          </label>
+          <label for="calc-cost">Cost per trade
+            <input id="calc-cost" inputmode="decimal" step="any" min="0" value="2">
+          </label>
+          <label for="calc-trades">Trades per month
+            <input id="calc-trades" inputmode="decimal" step="any" min="0">
+          </label>
+          <label for="calc-unit">Unit
+            <select id="calc-unit">
+              <option value="$">Dollars</option>
+              <option value="%">Percentage points</option>
+              <option value="average loss">Average-loss units</option>
+            </select>
+          </label>
+        </div>
+        <p class="note">Cost defaults to an example MNQ round trip, not a figure from these studies: $1.00 of slippage (one MNQ tick, $0.50, on each side) plus $1.00 of commission. Replace it with your broker's number.</p>
+        <div class="calc-out" aria-live="polite">
+          <p><span class="k">Expectancy per trade</span> <strong id="calc-expectancy">Enter a win rate, average win, and average loss.</strong></p>
+          <p><span class="k">Breakeven win rate</span> <strong id="calc-breakeven">—</strong></p>
+          <p><span class="k">Profit factor</span> <strong id="calc-pf">—</strong></p>
+          <p><span class="k">Expected monthly P&amp;L</span> <strong id="calc-month">Add trades per month to see a monthly figure.</strong></p>
+        </div>
+        <p class="study-disclaimer">Not a guarantee. This only does the arithmetic on the numbers above. It does not predict the next trade.</p>
+      </form>
+    </section>
 
     <section aria-labelledby="overview-heading">
       <h2 id="overview-heading">The ten studies</h2>
@@ -162,6 +240,7 @@
   </main>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/site-nav.js?v=4"></script>
-  <script src="studies.js?v=1"></script>
+  <script src="expectancy.js?v=1"></script>
+  <script src="studies.js?v=2"></script>
 </body>
 </html>
