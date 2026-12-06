@@ -8,7 +8,7 @@
   <title>Strategy Studies · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=7">
-  <link rel="stylesheet" href="studies.css?v=2">
+  <link rel="stylesheet" href="studies.css?v=3">
 </head>
 <body data-page="studies">
   <a class="skip" href="#content">Skip to content</a>
@@ -184,6 +184,16 @@
                 <option value="quant-research">Quant research</option>
               </select>
             </label>
+            <label for="filter-verdict">Result
+              <select id="filter-verdict">
+                <option value="">Any</option>
+                <option value="Profitable">Profitable</option>
+                <option value="Profitable before costs only">Profitable before costs only</option>
+                <option value="Mixed">Mixed</option>
+                <option value="Lost money">Lost money</option>
+                <option value="Not reported">Not reported</option>
+              </select>
+            </label>
             <label for="sort-studies">Sort
               <select id="sort-studies">
                 <option value="published">Published order</option>
@@ -191,6 +201,7 @@
                 <option value="win-desc">Win rate, high to low</option>
                 <option value="win-asc">Win rate, low to high</option>
                 <option value="quality">Source quality</option>
+                <option value="verdict">Result</option>
               </select>
             </label>
           </div>
@@ -242,6 +253,6 @@
   <script src="../assets/app-chrome.js?v=1"></script>
   <script src="../assets/site-nav.js?v=6"></script>
   <script src="expectancy.js?v=1"></script>
-  <script src="studies.js?v=2"></script>
+  <script src="studies.js?v=3"></script>
 </body>
 </html>
