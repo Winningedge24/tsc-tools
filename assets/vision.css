@@ -1,4 +1,4 @@
-/* My Vision card. Loaded only by the hub. Does not change shared chrome. */
+/* My Vision card. Curated banners only. Does not change shared chrome. */
 
 .vision-card {
   width: min(1080px, calc(100vw - 40px));
@@ -10,23 +10,42 @@
   overflow: hidden;
 }
 
-.vision-card.is-editing {
-  padding: 12px 14px 14px;
+.vision-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #12312e;
+  touch-action: pan-y;
 }
 
-.vision-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
+.vision-frame:focus-visible {
+  outline: 3px solid #14332f;
+  outline-offset: -3px;
+}
+
+.vision-frame picture,
+.vision-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.vision-photo {
+  object-fit: cover;
+  display: block;
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 .vision-kicker {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  left: 10px;
   margin: 0;
   padding: 3px 8px;
   border-radius: var(--radius-pill);
-  background: var(--accent-soft);
+  background: rgba(255, 255, 255, 0.92);
   color: var(--accent-ink);
   font-size: 0.68rem;
   font-weight: 700;
@@ -34,48 +53,105 @@
   text-transform: uppercase;
 }
 
-.vision-prompt {
-  display: block;
-  margin: 0 0 8px;
+.vision-arrow {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+
+.vision-prev { left: 10px; }
+.vision-next { right: 10px; }
+
+.vision-goal {
+  position: absolute;
+  z-index: 2;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(12, 28, 26, 0.62);
+  color: #fff;
+}
+
+.vision-goal-label {
+  flex: none;
   font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.35;
+  font-size: 0.92rem;
 }
 
-.vision-text {
-  display: block;
-  width: 100%;
-  min-height: 84px;
-  padding: 10px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  background: #fff;
-  color: var(--ink);
+.vision-goal-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
   font: inherit;
-  line-height: 1.45;
-  resize: vertical;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
-.vision-count {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 0.72rem;
-  text-align: right;
+.vision-goal-input::placeholder { color: rgba(255, 255, 255, 0.78); }
+.vision-goal:focus-within { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9); }
+.vision-goal-input:focus { outline: none; }
+
+.vision-dots {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 8px 0;
+}
+
+.vision-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.vision-dot span {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+}
+
+.vision-dot[aria-current="true"] span {
+  width: 18px;
+  background: var(--accent);
 }
 
 .vision-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 8px;
+  padding: 4px 14px 0;
 }
 
 .vision-chip,
-.vision-save,
-.vision-regen,
-.vision-edit {
+.vision-set,
+.vision-arrow,
+.vision-dot {
   font: inherit;
-  cursor: pointer;
 }
 
 .vision-chip {
@@ -87,31 +163,19 @@
   color: var(--accent-ink);
   font-size: 0.8125rem;
   font-weight: 700;
+  cursor: pointer;
 }
 
 .vision-chip:hover { background: #d7ebe7; }
-
-.vision-privacy {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 0.75rem;
-  line-height: 1.4;
-}
-
-.vision-error {
-  margin: 6px 0 0;
-  color: var(--danger);
-  font-size: 0.8rem;
-}
 
 .vision-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
+  padding: 10px 14px 0;
 }
 
-.vision-save {
+.vision-set {
   min-height: 40px;
   padding: 8px 16px;
   border: 0;
@@ -119,124 +183,20 @@
   background: var(--accent);
   color: #fff;
   font-weight: 700;
+  cursor: pointer;
 }
 
-.vision-save:disabled,
-.vision-regen:disabled {
-  opacity: 0.55;
+.vision-set:disabled {
+  opacity: 0.7;
   cursor: default;
 }
 
-.vision-frame {
-  position: relative;
-  aspect-ratio: 3 / 1;
-  background: #d7ebe7;
-}
-
-.vision-media,
-.vision-photo,
-.vision-shimmer,
-.vision-fallback {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.vision-photo {
-  object-fit: cover;
-  display: block;
-}
-
-.vision-shimmer {
-  background: linear-gradient(90deg, #d7ebe7 0%, #f7fbfb 45%, #d7ebe7 80%);
-  background-size: 200% 100%;
-  animation: vision-shimmer 1.3s ease-in-out infinite;
-}
-
-.vision-fallback {
-  display: flex;
-  align-items: flex-end;
-  padding: 36px 14px 14px;
-  background:
-    radial-gradient(120% 90% at 85% 0%, rgba(255, 214, 140, 0.95), transparent 52%),
-    linear-gradient(135deg, #0c4a45 0%, #14756a 46%, #c9842a 100%);
-  color: #fff;
-}
-
-.vision-fallback-text {
+.vision-count {
   margin: 0;
-  max-height: 100%;
-  overflow: auto;
-  font-size: 1.02rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.35;
-  text-shadow: 0 1px 2px rgba(12, 36, 32, 0.28);
-}
-
-.vision-frame .vision-kicker,
-.vision-frame .vision-edit {
-  position: absolute;
-  z-index: 2;
-  top: 8px;
-}
-
-.vision-frame .vision-kicker {
-  left: 8px;
-  background: rgba(255, 255, 255, 0.92);
-}
-
-.vision-frame .vision-edit {
-  right: 8px;
-}
-
-.vision-edit {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 32px;
-  padding: 4px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.94);
-  color: var(--accent-ink);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.vision-frame .vision-edit {
-  border-color: rgba(255, 255, 255, 0.8);
-}
-
-.vision-edit svg { display: block; }
-
-.vision-body {
-  padding: 10px 14px 12px;
-}
-
-.vision-caption {
-  margin: 0;
+  padding: 4px 14px 12px;
   color: var(--muted);
   font-size: 0.72rem;
-}
-
-.vision-copy {
-  margin: 6px 0 0;
-  font-size: 0.98rem;
-  line-height: 1.45;
-}
-
-.vision-regen {
-  margin-top: 8px;
-  min-height: 36px;
-  padding: 6px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  background: #fff;
-  color: var(--accent-ink);
-  font-size: 0.8125rem;
-  font-weight: 700;
+  text-align: right;
 }
 
 .vision-sr {
@@ -251,24 +211,20 @@
   border: 0;
 }
 
-@keyframes vision-shimmer {
-  0% { background-position: 100% 0; }
-  100% { background-position: -100% 0; }
-}
-
 @media (max-width: 720px) {
   .vision-card { width: 100%; }
-  .vision-card.is-editing { padding: 10px 12px 12px; }
   .vision-frame { aspect-ratio: 16 / 9; }
-  .vision-prompt { font-size: 1rem; }
-  .vision-text { min-height: 72px; }
-  .vision-body { padding: 8px 12px 12px; }
+  .vision-arrow { width: 36px; height: 36px; margin-top: -18px; }
+  .vision-goal { left: 8px; right: 8px; bottom: 8px; padding: 6px 10px; }
+  .vision-goal-label,
+  .vision-goal-input { font-size: 0.88rem; }
+  .vision-chips { padding: 4px 12px 0; }
   .vision-chip { font-size: 0.75rem; padding: 4px 8px; }
-  .vision-edit-word { display: none; }
-  .vision-fallback { padding: 34px 12px 12px; }
-  .vision-fallback-text { font-size: 0.95rem; }
+  .vision-dot { width: 36px; height: 36px; }
+  .vision-actions { padding: 8px 12px 0; }
+  .vision-count { padding: 4px 12px 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vision-shimmer { animation: none; }
+  .vision-photo { transition: none; }
 }

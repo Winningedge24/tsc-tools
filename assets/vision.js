@@ -1,8 +1,13 @@
 /* My Vision on the hub.
-   The words stay in localStorage under tsc-vision-v1.
-   They are sent only to Pollinations, to draw the banner, and to the
-   visions table when a Discord session from the journal sync is already
-   signed in. This file does not call any other host. */
+   Six curated banners live in assets/vision/. Nothing is sent to an
+   image service. localStorage key tsc-vision-v1 stores {banner, goal}.
+
+   Supabase reuses public.visions from 0003, which Sean may not have
+   run yet. text is the optional goal and seed is the banner index
+   1–6 (BANNERS order). 0003 requires text length between 1 and 300,
+   so a banner with no goal is kept in this browser and is not uploaded.
+   An older row whose seed is outside 1–6 was a Pollinations seed: the
+   text becomes the goal and the seed folds into a banner on the next sync. */
 (function (root, factory) {
   "use strict";
   var api = factory();
@@ -17,18 +22,20 @@
 
   var STORAGE_KEY = "tsc-vision-v1";
   var TABLE = "visions";
-  var MAX_CHARS = 300;
-  var SCENE_MAX = 140;
-  var IMAGE_TIMEOUT_MS = 25000;
-  var STYLE_SUFFIX = "cinematic wide banner, aspirational, warm golden light, no text";
-  var IMAGE_API = "https://image.pollinations.ai/prompt/";
-  var PROMPT = "What does your life look like when trading works?";
-  var PRIVACY_NOTE = "This text is sent to a free AI image service to make the banner, and synced to your account when you are signed in.";
-  var CAPTION = "AI-generated image";
-  var FALLBACK_NOTE = "Couldn't load a picture.";
+  var GOAL_MAX = 120;
+  var SWIPE_MIN = 40;
+  var IMAGE_SIZES = "(max-width: 720px) 100vw, 1080px";
   var CHIPS = ["Quit my 9-5", "Travel", "Buy a home", "Take care of family", "Financial freedom"];
+  var BANNERS = [
+    { id: "home-office", label: "Home office", alt: "A home office desk with trading screens and a city skyline at sunrise" },
+    { id: "beach-villa", label: "Beach villa", alt: "A laptop by an infinity pool, palm trees, and the ocean" },
+    { id: "penthouse-night", label: "Penthouse at night", alt: "A penthouse office with trading screens above a city at night" },
+    { id: "mountain-cabin", label: "Mountain cabin", alt: "A cabin desk looking out on snowy mountains at sunrise" },
+    { id: "dream-home", label: "Dream home", alt: "A modern house and a car in the driveway at sunset" },
+    { id: "first-class", label: "First class", alt: "A first class airplane seat with a laptop above the clouds" }
+  ];
 
-  function sanitizeVision(value) {
+  function sanitizeGoal(value) {
     var text = String(value == null ? "" : value);
     text = text.replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&amp;/gi, "&");
     text = text.replace(/<[^>]*>/g, " ");
@@ -37,36 +44,33 @@
     text = text.replace(/\b(?:javascript|data|vbscript):[^\s]*/gi, " ");
     text = text.replace(/[<>]/g, " ");
     text = text.replace(/\s+/g, " ").trim();
-    if (text.length > MAX_CHARS) text = text.slice(0, MAX_CHARS).trim();
+    if (text.length > GOAL_MAX) text = text.slice(0, GOAL_MAX).trim();
     return text;
   }
 
-  function sceneFromVision(value) {
-    var clean = sanitizeVision(value);
-    if (!clean) return "";
-    var cut = clean;
-    if (cut.length > SCENE_MAX) {
-      cut = cut.slice(0, SCENE_MAX);
-      var space = cut.lastIndexOf(" ");
-      if (space >= 40) cut = cut.slice(0, space);
+  function appendChip(value, chip) {
+    var base = sanitizeGoal(value);
+    var extra = sanitizeGoal(chip);
+    if (!extra) return base;
+    if (base.toLowerCase().indexOf(extra.toLowerCase()) !== -1) return base;
+    var joiner = "";
+    if (base) joiner = /[.!?]$/.test(base) ? " " : ", ";
+    var next = base + joiner + extra;
+    if (next.length > GOAL_MAX) return base;
+    return next;
+  }
+
+  function bannerIndex(id) {
+    for (var i = 0; i < BANNERS.length; i++) {
+      if (BANNERS[i].id === id) return i + 1;
     }
-    cut = cut.replace(/[,\s;:.!?-]+$/g, "");
-    return cut;
+    return 0;
   }
 
-  function buildImagePrompt(value) {
-    var scene = sceneFromVision(value);
-    if (!scene) return "";
-    return scene + ", " + STYLE_SUFFIX;
-  }
-
-  function normalizeSeed(value) {
-    var number = typeof value === "number" ? value : Number(String(value == null ? "" : value).trim());
-    if (!Number.isFinite(number)) return 1;
-    var seed = Math.floor(Math.abs(number));
-    if (seed > 2147483647) seed = seed % 2147483647;
-    if (seed < 1) seed = 1;
-    return seed;
+  function bannerFromLegacySeed(seed) {
+    var number = Math.floor(Number(seed));
+    if (!Number.isFinite(number) || number < 1) number = 1;
+    return BANNERS[(number - 1) % BANNERS.length].id;
   }
 
   function randomUnit(random) {
@@ -85,39 +89,20 @@
     return Math.random();
   }
 
-  function randomSeed(random) {
-    return normalizeSeed(Math.floor(randomUnit(random) * 2147483646) + 1);
+  function randomIndex(random) {
+    return Math.floor(randomUnit(random) * BANNERS.length);
   }
 
-  function nextSeed(current, random) {
-    var seed = randomSeed(random);
-    var previous = normalizeSeed(current);
-    if (seed === previous) seed = previous >= 2147483646 ? 1 : previous + 1;
-    return seed;
-  }
-
-  function imageRequestUrl(prompt, seed) {
-    var clean = String(prompt || "").trim();
-    if (!clean) return "";
-    return IMAGE_API + encodeURIComponent(clean) + "?width=1600&height=500&nologo=true&seed=" + normalizeSeed(seed);
-  }
-
-  function imageAlt(value) {
-    var scene = sceneFromVision(value);
-    if (!scene) return "Aspirational vision banner";
-    return "Aspirational vision banner: " + scene;
-  }
-
-  function appendChip(value, chip) {
-    var base = sanitizeVision(value);
-    var extra = sanitizeVision(chip);
-    if (!extra) return base;
-    if (base.toLowerCase().indexOf(extra.toLowerCase()) !== -1) return base;
-    var joiner = "";
-    if (base) joiner = /[.!?]$/.test(base) ? " " : ", ";
-    var next = base + joiner + extra;
-    if (next.length > MAX_CHARS) return base;
-    return next;
+  function bannerSources(id) {
+    var index = bannerIndex(id);
+    if (!index) return null;
+    var base = "assets/vision/" + BANNERS[index - 1].id;
+    return {
+      jpg: base + ".jpg",
+      srcset: base + "-800.webp 800w, " + base + "-1600.webp 1600w",
+      sizes: IMAGE_SIZES,
+      alt: BANNERS[index - 1].alt
+    };
   }
 
   function canonicalTimestamp(value) {
@@ -135,95 +120,103 @@
 
   function normalizeVision(raw) {
     if (!raw || typeof raw !== "object") return null;
-    var text = sanitizeVision(raw.text);
-    if (!text) return null;
-    var seed = raw.seed == null || raw.seed === "" ? 1 : normalizeSeed(raw.seed);
-    return {
-      text: text,
-      seed: seed,
-      updatedAt: canonicalTimestamp(raw.updatedAt || raw.updated_at)
-    };
+    var updatedAt = canonicalTimestamp(raw.updatedAt || raw.updated_at);
+    if (bannerIndex(raw.banner)) {
+      var goal = sanitizeGoal(raw.goal != null ? raw.goal : "");
+      return { banner: raw.banner, goal: goal, updatedAt: updatedAt };
+    }
+    var legacy = raw.text != null ? raw.text : raw.goal;
+    var trimmed = sanitizeGoal(legacy);
+    if (!trimmed) return null;
+    return { banner: bannerFromLegacySeed(raw.seed), goal: trimmed, updatedAt: updatedAt };
   }
 
   function mergeVision(local, remote) {
     var left = normalizeVision(local);
     var right = normalizeVision(remote);
-    if (!left && !right) return { vision: null, push: false };
-    if (!left) return { vision: right, push: false };
-    if (!right) return { vision: left, push: true };
+    var rewrite = !!(right && remote && remote.legacySeed);
+    if (!left && !right) return { vision: null, push: false, clearCloud: false };
+    if (!left) return { vision: right, push: rewrite && !!right.goal, clearCloud: false };
+    if (!right) return { vision: left, push: !!left.goal, clearCloud: false };
     var leftAt = left.updatedAt || "";
     var rightAt = right.updatedAt || "";
+    var winner = left;
+    var localWins = true;
     if (leftAt !== rightAt) {
-      if (!leftAt) return { vision: right, push: false };
-      if (!rightAt || leftAt > rightAt) return { vision: left, push: true };
-      return { vision: right, push: false };
+      if (!leftAt || (rightAt && rightAt > leftAt)) {
+        winner = right;
+        localWins = false;
+      }
+    } else if (left.banner === right.banner && left.goal === right.goal) {
+      localWins = false;
     }
-    if (left.text !== right.text || left.seed !== right.seed) return { vision: left, push: true };
-    return { vision: left, push: false };
+    var vision = { banner: winner.banner, goal: winner.goal, updatedAt: winner.updatedAt };
+    if (!vision.goal) return { vision: vision, push: false, clearCloud: localWins };
+    return { vision: vision, push: localWins || rewrite, clearCloud: false };
   }
 
   function visionFromRemote(row) {
     if (!row || typeof row !== "object") return null;
-    return normalizeVision({ text: row.text, seed: row.seed, updatedAt: row.updated_at });
+    var goal = sanitizeGoal(row.text);
+    if (!goal) return null;
+    var seed = Math.floor(Number(row.seed));
+    if (!Number.isFinite(seed)) seed = 1;
+    var legacySeed = seed < 1 || seed > BANNERS.length;
+    var banner = legacySeed ? bannerFromLegacySeed(seed) : BANNERS[seed - 1].id;
+    return {
+      banner: banner,
+      goal: goal,
+      updatedAt: canonicalTimestamp(row.updated_at),
+      legacySeed: legacySeed
+    };
   }
 
   function visionToRemote(userId, vision) {
     var clean = normalizeVision(vision);
-    if (!clean || !clean.updatedAt || !userId) return null;
+    if (!clean || !clean.goal || !clean.updatedAt || !userId) return null;
+    var index = bannerIndex(clean.banner);
+    if (!index) return null;
     return {
       user_id: userId,
-      text: clean.text,
-      seed: clean.seed,
+      text: clean.goal,
+      seed: index,
       updated_at: clean.updatedAt
     };
   }
 
-  function bannerDecision(input) {
-    var status = input && input.status;
-    var elapsed = Number(input && input.elapsedMs);
-    if (!Number.isFinite(elapsed) || elapsed < 0) elapsed = 0;
-    if (status === "loaded") return "image";
-    if (status === "error") return "fallback";
-    if (elapsed >= IMAGE_TIMEOUT_MS) return "fallback";
-    return "loading";
+  function swipeMove(dx, dy) {
+    var across = Number(dx);
+    var down = Number(dy);
+    if (!Number.isFinite(across) || !Number.isFinite(down)) return 0;
+    if (Math.abs(across) < SWIPE_MIN) return 0;
+    if (Math.abs(down) > Math.abs(across)) return 0;
+    return across < 0 ? 1 : -1;
   }
 
   function present(input) {
     var source = input || {};
-    var text = sanitizeVision(source.text);
-    var saved = source.mode === "saved" && !!text;
-    var banner = source.banner;
-    if (banner !== "loading" && banner !== "image" && banner !== "fallback") banner = saved ? "loading" : "none";
-    if (!saved) banner = "none";
+    var index = bannerIndex(source.banner) || 1;
+    var banner = BANNERS[index - 1];
+    var goal = sanitizeGoal(source.goal);
+    var savedGoal = sanitizeGoal(source.savedGoal);
+    var saved = source.savedBanner === banner.id && savedGoal === goal && bannerIndex(source.savedBanner) > 0;
+    var files = bannerSources(banner.id);
     return {
-      mode: saved ? "saved" : "edit",
-      text: text,
-      showEditor: !saved,
-      showSave: !saved,
-      showEdit: true,
-      showBanner: saved,
-      banner: banner,
-      showShimmer: saved && banner === "loading",
-      showCaption: saved && banner === "image",
-      caption: saved && banner === "image" ? CAPTION : "",
-      fallbackNote: saved && banner === "fallback" ? FALLBACK_NOTE : "",
-      overlayText: saved && banner === "fallback" ? text : "",
-      copyText: saved && banner !== "fallback" ? text : "",
-      showRegenerate: saved,
-      alt: saved && banner === "image" ? imageAlt(text) : "",
-      prompt: PROMPT,
-      privacy: PRIVACY_NOTE
-    };
-  }
-
-  function editorCopy() {
-    return {
-      prompt: PROMPT,
-      privacy: PRIVACY_NOTE,
-      saveLabel: "Save",
-      editLabel: "Edit",
-      regenerateLabel: "Regenerate",
-      caption: CAPTION,
+      banner: banner.id,
+      label: banner.label,
+      alt: banner.alt,
+      goal: goal,
+      goalLabel: "My goal:",
+      placeholder: "…",
+      setLabel: saved ? "Saved" : "Set as my vision",
+      saved: saved,
+      jpg: files.jpg,
+      srcset: files.srcset,
+      sizes: files.sizes,
+      showArrows: true,
+      showDots: true,
+      dotCount: BANNERS.length,
+      activeDot: index,
       chips: CHIPS.slice()
     };
   }
@@ -244,8 +237,8 @@
     var clean = normalizeVision(vision);
     if (!clean) return false;
     storage.setItem(STORAGE_KEY, JSON.stringify({
-      text: clean.text,
-      seed: clean.seed,
+      banner: clean.banner,
+      goal: clean.goal,
       updatedAt: clean.updatedAt
     }));
     return true;
@@ -262,22 +255,24 @@
     var storage = null;
     try { storage = scope.localStorage; } catch (err) { storage = null; }
 
-    var state = {
-      mode: "edit",
-      draft: "",
-      saved: readStored(storage),
-      banner: "loading"
-    };
-    if (state.saved) {
-      state.mode = "saved";
-      state.draft = state.saved.text;
+    var state = { index: randomIndex(), goal: "", saved: null };
+    var stored = readStored(storage);
+    if (stored) {
+      state.saved = stored;
+      state.goal = stored.goal;
+      state.index = bannerIndex(stored.banner) - 1;
+      try {
+        var raw = storage.getItem(STORAGE_KEY);
+        var parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && !parsed.banner) writeStored(storage, stored);
+      } catch (err) { /* keep the in-memory copy */ }
     }
 
-    var loadToken = 0;
     var epoch = 0;
     var userId = null;
     var client = null;
     var dirty = false;
+    var swipe = null;
 
     function clear(node) {
       while (node.firstChild) node.removeChild(node.firstChild);
@@ -290,232 +285,206 @@
       return node;
     }
 
-    function pencilButton() {
-      var button = el("button", "vision-edit");
+    function current() { return BANNERS[state.index]; }
+
+    function matchesSaved() {
+      if (!state.saved) return false;
+      return state.saved.banner === current().id && state.saved.goal === sanitizeGoal(state.goal);
+    }
+
+    function arrow(className, label, delta) {
+      var button = el("button", "vision-arrow " + className);
       button.type = "button";
-      button.setAttribute("aria-label", "Edit");
-      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" width="16" height="16"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
-      var word = el("span", "vision-edit-word", "Edit");
-      button.appendChild(word);
-      button.addEventListener("click", function () {
-        dirty = true;
-        state.mode = "edit";
-        state.draft = state.saved ? state.saved.text : state.draft;
-        render();
-        var field = host.querySelector("#vision-text");
-        if (field) field.focus();
-      });
+      button.setAttribute("aria-label", label);
+      button.innerHTML = delta < 0
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18"><path fill="currentColor" d="M15.4 5.4 9 11.8l6.4 6.4-1.4 1.4L6.2 11.8 14 4z"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18"><path fill="currentColor" d="m8.6 5.4 6.4 6.4-6.4 6.4 1.4 1.4 7.8-7.8L10 4z"/></svg>';
+      button.addEventListener("click", function () { move(delta); });
       return button;
     }
 
-    function persist(record) {
-      state.saved = record;
-      state.draft = record.text;
-      try { writeStored(storage, record); } catch (err) { /* keep the on-screen copy */ }
-      push(record);
-    }
-
     function render() {
-      var model = present({
-        mode: state.mode,
-        text: state.mode === "saved" && state.saved ? state.saved.text : state.draft,
-        banner: state.banner
-      });
+      var banner = current();
+      var files = bannerSources(banner.id);
       clear(host);
-      host.className = "vision-card " + (model.mode === "saved" ? "is-saved" : "is-editing");
+      host.className = "vision-card";
       host.setAttribute("role", "region");
       host.setAttribute("aria-label", "My Vision");
-      if (model.mode === "edit") renderEditor();
-      else renderSaved(model);
-    }
 
-    function renderEditor() {
-      var top = el("div", "vision-top");
-      top.appendChild(el("p", "vision-kicker", "My Vision"));
-      top.appendChild(pencilButton());
-      host.appendChild(top);
+      var frame = el("div", "vision-frame");
+      frame.tabIndex = 0;
+      frame.setAttribute("aria-roledescription", "carousel");
+      var picture = page.createElement("picture");
+      var source = page.createElement("source");
+      source.type = "image/webp";
+      source.srcset = files.srcset;
+      source.sizes = files.sizes;
+      var img = el("img", "vision-photo");
+      img.src = files.jpg;
+      img.alt = banner.alt;
+      img.width = 1600;
+      img.height = 900;
+      img.decoding = "async";
+      img.draggable = false;
+      picture.appendChild(source);
+      picture.appendChild(img);
+      frame.appendChild(picture);
+      frame.appendChild(el("p", "vision-kicker", "My Vision"));
+      frame.appendChild(arrow("vision-prev", "Previous banner", -1));
+      frame.appendChild(arrow("vision-next", "Next banner", 1));
 
-      var form = el("form", "vision-form");
-      form.noValidate = true;
-      var fieldId = "vision-text";
-      var label = el("label", "vision-prompt", PROMPT);
-      label.htmlFor = fieldId;
-      var field = el("textarea", "vision-text");
-      field.id = fieldId;
-      field.maxLength = MAX_CHARS;
-      field.rows = 3;
-      field.required = true;
-      field.value = state.draft || "";
-      field.setAttribute("aria-describedby", "vision-privacy vision-count");
-      var count = el("p", "vision-count", field.value.length + " / " + MAX_CHARS);
-      count.id = "vision-count";
+      var goal = el("label", "vision-goal");
+      goal.appendChild(el("span", "vision-goal-label", "My goal:"));
+      var field = el("input", "vision-goal-input");
+      field.id = "vision-goal";
+      field.type = "text";
+      field.maxLength = GOAL_MAX;
+      field.placeholder = "…";
+      field.autocomplete = "off";
+      field.value = state.goal || "";
+      field.setAttribute("aria-label", "My goal");
+      goal.appendChild(field);
+      frame.appendChild(goal);
+      host.appendChild(frame);
+
+      var dots = el("div", "vision-dots");
+      dots.setAttribute("role", "tablist");
+      dots.setAttribute("aria-label", "Banners");
+      BANNERS.forEach(function (item, index) {
+        var dot = el("button", "vision-dot");
+        dot.type = "button";
+        dot.setAttribute("role", "tab");
+        dot.setAttribute("aria-label", item.label);
+        dot.appendChild(el("span"));
+        dot.addEventListener("click", function () {
+          state.index = index;
+          paintSlide();
+        });
+        dots.appendChild(dot);
+      });
+      host.appendChild(dots);
+
       var chips = el("div", "vision-chips");
       chips.setAttribute("role", "group");
-      chips.setAttribute("aria-label", "Quick ideas");
+      chips.setAttribute("aria-label", "Optional goal ideas");
       CHIPS.forEach(function (chip) {
         var button = el("button", "vision-chip", chip);
         button.type = "button";
         button.addEventListener("click", function () {
           dirty = true;
-          state.draft = appendChip(field.value, chip);
-          field.value = state.draft;
-          count.textContent = field.value.length + " / " + MAX_CHARS;
-          save.disabled = !sanitizeVision(field.value);
+          state.goal = appendChip(field.value, chip);
+          field.value = state.goal;
           field.focus();
+          paintSlide();
         });
         chips.appendChild(button);
       });
-      var privacy = el("p", "vision-privacy", PRIVACY_NOTE);
-      privacy.id = "vision-privacy";
-      var error = el("p", "vision-error");
-      error.hidden = true;
-      error.setAttribute("role", "alert");
+      host.appendChild(chips);
+
       var actions = el("div", "vision-actions");
-      var save = el("button", "vision-save", "Save");
-      save.type = "submit";
-      save.disabled = !sanitizeVision(field.value);
-      actions.appendChild(save);
-      form.appendChild(label);
-      form.appendChild(field);
-      form.appendChild(count);
-      form.appendChild(chips);
-      form.appendChild(privacy);
-      form.appendChild(error);
-      form.appendChild(actions);
+      var setButton = el("button", "vision-set", "Set as my vision");
+      setButton.type = "button";
+      setButton.addEventListener("click", save);
+      actions.appendChild(setButton);
+      host.appendChild(actions);
+
+      var count = el("p", "vision-count");
+      count.id = "vision-count";
+      host.appendChild(count);
+
+      var status = el("p", "vision-sr vision-status");
+      status.setAttribute("role", "status");
+      host.appendChild(status);
+
       field.addEventListener("input", function () {
         dirty = true;
-        state.draft = field.value;
-        count.textContent = field.value.length + " / " + MAX_CHARS;
-        save.disabled = !sanitizeVision(field.value);
-        error.hidden = true;
+        state.goal = field.value;
+        count.textContent = field.value.length + " / " + GOAL_MAX;
+        paintSlide();
       });
-      form.addEventListener("submit", function (event) {
-        event.preventDefault();
-        var text = sanitizeVision(field.value);
-        if (!text) {
-          error.hidden = false;
-          error.textContent = "Write a line or two first.";
-          field.focus();
-          return;
+      frame.addEventListener("keydown", function (event) {
+        if (event.target !== frame) return;
+        if (event.key === "ArrowRight") { move(1); event.preventDefault(); }
+        else if (event.key === "ArrowLeft") { move(-1); event.preventDefault(); }
+      });
+      frame.addEventListener("pointerdown", function (event) {
+        if (event.target.closest && event.target.closest("input, button, a, label")) return;
+        swipe = { x: event.clientX, y: event.clientY, id: event.pointerId };
+        if (frame.setPointerCapture) {
+          try { frame.setPointerCapture(event.pointerId); } catch (err) { /* the swipe still tracks the pointer */ }
         }
-        var previous = state.saved;
-        var seed = previous && previous.text === text ? previous.seed : randomSeed();
-        epoch += 1;
-        dirty = false;
-        state.mode = "saved";
-        state.banner = "loading";
-        persist({ text: text, seed: seed, updatedAt: new Date().toISOString() });
-        render();
       });
-      host.appendChild(form);
-    }
-
-    function renderSaved(model) {
-      var frame = el("div", "vision-frame");
-      frame.appendChild(el("p", "vision-kicker", "My Vision"));
-      frame.appendChild(pencilButton());
-      var media = el("div", "vision-media");
-      frame.insertBefore(media, frame.firstChild);
-      host.appendChild(frame);
-
-      var body = el("div", "vision-body");
-      var caption = el("p", "vision-caption");
-      caption.hidden = true;
-      var copy = el("p", "vision-copy");
-      copy.textContent = model.copyText || "";
-      copy.hidden = !model.copyText;
-      var regen = el("button", "vision-regen", "Regenerate");
-      regen.type = "button";
-      regen.disabled = true;
-      regen.addEventListener("click", function () {
-        if (!state.saved) return;
-        epoch += 1;
-        state.banner = "loading";
-        persist({
-          text: state.saved.text,
-          seed: nextSeed(state.saved.seed),
-          updatedAt: new Date().toISOString()
-        });
-        render();
+      frame.addEventListener("pointermove", function (event) {
+        if (!swipe || event.pointerId !== swipe.id) return;
+        var across = event.clientX - swipe.x;
+        var down = event.clientY - swipe.y;
+        if (Math.abs(across) > 10 && Math.abs(across) > Math.abs(down)) event.preventDefault();
+      }, { passive: false });
+      frame.addEventListener("pointerup", function (event) {
+        if (!swipe || event.pointerId !== swipe.id) return;
+        var delta = swipeMove(event.clientX - swipe.x, event.clientY - swipe.y);
+        swipe = null;
+        if (delta) move(delta);
       });
-      body.appendChild(caption);
-      body.appendChild(copy);
-      body.appendChild(regen);
-      host.appendChild(body);
-
-      var status = el("p", "vision-sr");
-      status.setAttribute("role", "status");
-      status.textContent = "Making your banner";
-      host.appendChild(status);
-      beginLoad(media, caption, copy, regen, status);
+      frame.addEventListener("pointercancel", function () { swipe = null; });
+      paintSlide();
     }
 
-    function showFallback(media, caption, copy, status, text) {
-      clear(media);
-      var panel = el("div", "vision-fallback");
-      panel.setAttribute("role", "img");
-      panel.setAttribute("aria-label", imageAlt(text));
-      panel.appendChild(el("p", "vision-fallback-text", text));
-      media.appendChild(panel);
-      caption.hidden = false;
-      caption.textContent = FALLBACK_NOTE;
-      copy.textContent = "";
-      copy.hidden = true;
-      status.textContent = "Showing your vision without a picture";
-    }
-
-    function beginLoad(media, caption, copy, regen, status) {
-      var token = ++loadToken;
-      var record = state.saved;
-      if (!record) return;
-      var prompt = buildImagePrompt(record.text);
-      var url = imageRequestUrl(prompt, record.seed);
-      clear(media);
-      var shimmer = el("div", "vision-shimmer");
-      shimmer.appendChild(el("span", "vision-sr", "Making your banner"));
-      media.appendChild(shimmer);
-      host.setAttribute("aria-busy", "true");
-      if (!url) {
-        showFallback(media, caption, copy, status, record.text);
-        regen.disabled = false;
-        host.setAttribute("aria-busy", "false");
-        state.banner = "fallback";
-        return;
-      }
-      var started = Date.now();
-      var done = false;
-      function finish(statusName, elapsed) {
-        if (done || token !== loadToken) return;
-        var decision = bannerDecision({ status: statusName, elapsedMs: elapsed });
-        if (decision === "loading") return;
-        done = true;
-        clearTimeout(timer);
-        state.banner = decision;
-        host.setAttribute("aria-busy", "false");
-        regen.disabled = false;
-        if (decision === "image") {
-          clear(media);
-          photo.alt = imageAlt(record.text);
-          media.appendChild(photo);
-          caption.hidden = false;
-          caption.textContent = CAPTION;
-          copy.hidden = false;
-          copy.textContent = record.text;
-          status.textContent = "Banner ready";
-          return;
+    function paintSlide() {
+      var banner = current();
+      var files = bannerSources(banner.id);
+      var source = host.querySelector("source");
+      var img = host.querySelector(".vision-photo");
+      if (img && img.getAttribute("data-banner") !== banner.id) {
+        if (source) {
+          source.srcset = files.srcset;
+          source.sizes = files.sizes;
         }
-        showFallback(media, caption, copy, status, record.text);
+        img.src = files.jpg;
+        img.alt = banner.alt;
+        img.setAttribute("data-banner", banner.id);
       }
-      var photo = new scope.Image();
-      photo.className = "vision-photo";
-      photo.alt = imageAlt(record.text);
-      photo.referrerPolicy = "no-referrer";
-      photo.decoding = "async";
-      var timer = setTimeout(function () { finish("loading", IMAGE_TIMEOUT_MS); }, IMAGE_TIMEOUT_MS);
-      photo.onload = function () { finish("loaded", Date.now() - started); };
-      photo.onerror = function () { finish("error", Date.now() - started); };
-      photo.src = url;
-      if (photo.complete && photo.naturalWidth > 0) finish("loaded", Date.now() - started);
+      var dots = host.querySelectorAll(".vision-dot");
+      for (var i = 0; i < dots.length; i++) {
+        if (i === state.index) dots[i].setAttribute("aria-current", "true");
+        else dots[i].removeAttribute("aria-current");
+      }
+      var setButton = host.querySelector(".vision-set");
+      if (setButton) {
+        var saved = matchesSaved();
+        setButton.textContent = saved ? "Saved" : "Set as my vision";
+        setButton.disabled = saved;
+      }
+      var count = host.querySelector(".vision-count");
+      var field = host.querySelector(".vision-goal-input");
+      if (count && field) count.textContent = field.value.length + " / " + GOAL_MAX;
+      var status = host.querySelector(".vision-status");
+      if (status) status.textContent = banner.label + ", " + (state.index + 1) + " of " + BANNERS.length;
+    }
+
+    function move(delta) {
+      var count = BANNERS.length;
+      state.index = (state.index + delta + count) % count;
+      paintSlide();
+    }
+
+    function save() {
+      var goal = sanitizeGoal(state.goal);
+      var record = {
+        banner: current().id,
+        goal: goal,
+        updatedAt: new Date().toISOString()
+      };
+      epoch += 1;
+      dirty = false;
+      state.goal = goal;
+      state.saved = record;
+      var field = host.querySelector(".vision-goal-input");
+      if (field) field.value = goal;
+      try { writeStored(storage, record); } catch (err) { /* the card still shows the pick */ }
+      if (goal) push(record);
+      else clearCloud();
+      paintSlide();
     }
 
     function push(record) {
@@ -525,22 +494,29 @@
       Promise.resolve(client.from(TABLE).upsert(row, { onConflict: "user_id" })).then(function () {}, function () {});
     }
 
+    function clearCloud() {
+      if (!client || !userId) return;
+      Promise.resolve(client.from(TABLE).delete().eq("user_id", userId)).then(function () {}, function () {});
+    }
+
     function applyRemote(merged) {
       if (!merged || !merged.vision || dirty) return;
-      if (merged.push) {
-        push(merged.vision);
-        return;
-      }
-      var incoming = merged.vision;
-      var current = state.saved;
-      var changed = !current || current.text !== incoming.text || current.seed !== incoming.seed;
+      var incoming = {
+        banner: merged.vision.banner,
+        goal: merged.vision.goal,
+        updatedAt: merged.vision.updatedAt
+      };
       try { writeStored(storage, incoming); } catch (err) { /* ignore */ }
+      var changed = !state.saved || state.saved.banner !== incoming.banner || state.saved.goal !== incoming.goal;
       state.saved = incoming;
-      if (!changed) return;
-      state.draft = incoming.text;
-      state.mode = "saved";
-      state.banner = "loading";
-      render();
+      if (!dirty) state.goal = incoming.goal;
+      if (changed) {
+        state.index = bannerIndex(incoming.banner) - 1;
+        if (state.index < 0) state.index = 0;
+        render();
+      }
+      if (merged.clearCloud) clearCloud();
+      else if (merged.push) push(incoming);
     }
 
     function pullAndMerge() {
@@ -549,8 +525,7 @@
       var uid = userId;
       Promise.resolve(client.from(TABLE).select("text,seed,updated_at").maybeSingle()).then(function (result) {
         if (ticket !== epoch || uid !== userId || !result || result.error) return;
-        var merged = mergeVision(readStored(storage) || state.saved, visionFromRemote(result.data));
-        applyRemote(merged);
+        applyRemote(mergeVision(readStored(storage) || state.saved, visionFromRemote(result.data)));
       }, function () { /* the vision stays in this browser */ });
     }
 
@@ -611,33 +586,23 @@
   return {
     STORAGE_KEY: STORAGE_KEY,
     TABLE: TABLE,
-    MAX_CHARS: MAX_CHARS,
-    SCENE_MAX: SCENE_MAX,
-    IMAGE_TIMEOUT_MS: IMAGE_TIMEOUT_MS,
-    STYLE_SUFFIX: STYLE_SUFFIX,
-    IMAGE_API: IMAGE_API,
-    PROMPT: PROMPT,
-    PRIVACY_NOTE: PRIVACY_NOTE,
-    CAPTION: CAPTION,
-    FALLBACK_NOTE: FALLBACK_NOTE,
+    GOAL_MAX: GOAL_MAX,
     CHIPS: CHIPS,
-    sanitizeVision: sanitizeVision,
-    sceneFromVision: sceneFromVision,
-    buildImagePrompt: buildImagePrompt,
-    normalizeSeed: normalizeSeed,
-    randomSeed: randomSeed,
-    nextSeed: nextSeed,
-    imageRequestUrl: imageRequestUrl,
-    imageAlt: imageAlt,
+    BANNERS: BANNERS,
+    IMAGE_SIZES: IMAGE_SIZES,
+    sanitizeGoal: sanitizeGoal,
     appendChip: appendChip,
+    bannerIndex: bannerIndex,
+    bannerFromLegacySeed: bannerFromLegacySeed,
+    randomIndex: randomIndex,
+    bannerSources: bannerSources,
     canonicalTimestamp: canonicalTimestamp,
     normalizeVision: normalizeVision,
     mergeVision: mergeVision,
     visionFromRemote: visionFromRemote,
     visionToRemote: visionToRemote,
-    bannerDecision: bannerDecision,
+    swipeMove: swipeMove,
     present: present,
-    editorCopy: editorCopy,
     readStored: readStored,
     writeStored: writeStored,
     boot: boot
