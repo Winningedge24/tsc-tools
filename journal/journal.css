@@ -335,7 +335,7 @@ textarea:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .journal-dialog { transition: none; }
+  .journal-dialog { transition: none; animation: none; }
 }
 
 .how-card {
@@ -606,30 +606,36 @@ textarea:focus-visible {
   .backup-banner { margin-bottom: 8px; padding: 8px 12px; }
   .empty-state { padding: 12px; }
   .stat-grid { gap: 8px; }
-  #trade-dialog,
-  #import-dialog,
-  #guide-dialog,
-  #csv-dialog,
-  #log-dialog,
-  #reflect-home,
-  #reflect-dialog {
-    width: 100vw;
-    max-width: 100vw;
-    height: 100dvh;
-    max-height: 100dvh;
-    margin: 0;
-    border-radius: 0;
+  .journal-dialog {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: min(92dvh, 920px);
+    margin: auto 0 0;
+    border: 0;
+    border-radius: 18px 18px 0 0;
+    animation: sheet-up 0.22s ease;
   }
-  #trade-dialog .dialog-body,
-  #import-dialog .dialog-body,
-  #guide-dialog .dialog-body,
-  #csv-dialog .dialog-body,
-  #log-dialog .dialog-body,
-  #reflect-home .dialog-body,
-  #reflect-dialog .dialog-body {
-    max-height: 100dvh;
-    padding: 12px 12px calc(16px + env(safe-area-inset-bottom));
+  .journal-dialog::before {
+    content: "";
+    display: block;
+    width: 36px;
+    height: 4px;
+    margin: 8px auto 0;
+    border-radius: 999px;
+    background: var(--line-strong);
   }
+  .journal-dialog .dialog-body {
+    max-height: calc(92dvh - 24px);
+    padding: 8px 14px calc(16px + env(safe-area-inset-bottom));
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(18px); opacity: 0.72; }
+  to { transform: none; opacity: 1; }
 }
 
 @media (max-width: 480px) {

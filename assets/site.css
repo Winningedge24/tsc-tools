@@ -1595,3 +1595,198 @@ details.inline-fold > summary::-webkit-details-marker { display: none; }
   .page-foot { font-size: 0.72rem; }
   .phone-tabs button { font-size: 0.84rem; padding: 0 10px; }
 }
+
+.app-title,
+.app-tabs,
+.app-sheet { display: none; }
+
+@media (max-width: 768px) {
+  body.app-phone {
+    --bar: 48px;
+    padding-bottom: calc(62px + env(safe-area-inset-bottom));
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-overflow-scrolling: touch;
+  }
+  body.app-phone .wrap {
+    animation: app-fade 0.28s ease;
+  }
+  body.app-phone.app-sheet-open { overflow: hidden; }
+  body.app-phone .site-menu,
+  body.app-phone .nav-toggle,
+  body.app-phone .journal-nav,
+  body.app-phone .nav-backdrop { display: none !important; }
+  body.app-phone .brand span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  body.app-phone .topbar {
+    height: calc(var(--bar) + env(safe-area-inset-top));
+  }
+  body.app-phone .app-title {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.app-phone .tool section,
+  body.app-phone .tool details.section-fold,
+  body.app-phone .hub-card,
+  body.app-phone .hub-feature,
+  body.app-phone .how-card {
+    border-radius: 16px;
+  }
+  body.app-phone .app-tabs {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 2px;
+    height: calc(58px + env(safe-area-inset-bottom));
+    padding: 4px 6px env(safe-area-inset-bottom);
+    background: #fff;
+    border-top: 1px solid var(--line);
+  }
+  body.app-phone .app-tab {
+    flex: 1 1 0;
+    min-width: 44px;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 2px 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.15;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body.app-phone .app-tab svg { width: 22px; height: 22px; flex: none; }
+  body.app-phone .app-tab[aria-current="page"],
+  body.app-phone .app-tab.is-active { color: var(--accent-ink); background: var(--accent-soft); }
+  body.app-phone .app-tab-log svg {
+    width: 28px;
+    height: 28px;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+  }
+  body.app-phone .app-tab-log[aria-current="page"] svg { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--accent); }
+  body.app-phone .app-sheet {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+  }
+  body.app-phone .app-sheet[hidden] { display: none !important; }
+  body.app-phone .app-sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    border: 0;
+    background: rgba(18, 24, 32, 0.45);
+    color: transparent;
+  }
+  body.app-phone .app-sheet-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: min(78dvh, 560px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 14px calc(12px + env(safe-area-inset-bottom));
+    background: #fff;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -10px 32px rgba(22, 28, 36, 0.16);
+    animation: sheet-up 0.22s ease;
+  }
+  body.app-phone .app-sheet-grab {
+    width: 36px;
+    height: 4px;
+    margin: 2px auto 8px;
+    border-radius: 999px;
+    background: var(--line-strong);
+  }
+  body.app-phone .app-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  body.app-phone .app-sheet-head h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    letter-spacing: -0.02em;
+    text-transform: none;
+    color: var(--ink);
+  }
+  body.app-phone .app-sheet-close {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  body.app-phone .app-sheet-link {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: none;
+  }
+}
+
+@keyframes app-fade {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(18px); }
+  to { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.app-phone .wrap,
+  body.app-phone .app-sheet-panel,
+  .journal-dialog { animation: none; }
+}

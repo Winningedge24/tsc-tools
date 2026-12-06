@@ -1,0 +1,287 @@
+/* My Vision card. Loaded only by the hub. Does not change shared chrome. */
+
+.vision-card {
+  width: min(1080px, calc(100vw - 40px));
+  margin: 12px 0 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.vision-card.is-editing {
+  padding: 12px 14px 14px;
+}
+
+.vision-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.vision-kicker {
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.vision-prompt {
+  display: block;
+  margin: 0 0 8px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+
+.vision-text {
+  display: block;
+  width: 100%;
+  min-height: 84px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.vision-count {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-align: right;
+}
+
+.vision-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.vision-chip,
+.vision-save,
+.vision-regen,
+.vision-edit {
+  font: inherit;
+  cursor: pointer;
+}
+
+.vision-chip {
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.vision-chip:hover { background: #d7ebe7; }
+
+.vision-privacy {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.vision-error {
+  margin: 6px 0 0;
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+
+.vision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.vision-save {
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+.vision-save:disabled,
+.vision-regen:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.vision-frame {
+  position: relative;
+  aspect-ratio: 3 / 1;
+  background: #d7ebe7;
+}
+
+.vision-media,
+.vision-photo,
+.vision-shimmer,
+.vision-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.vision-photo {
+  object-fit: cover;
+  display: block;
+}
+
+.vision-shimmer {
+  background: linear-gradient(90deg, #d7ebe7 0%, #f7fbfb 45%, #d7ebe7 80%);
+  background-size: 200% 100%;
+  animation: vision-shimmer 1.3s ease-in-out infinite;
+}
+
+.vision-fallback {
+  display: flex;
+  align-items: flex-end;
+  padding: 36px 14px 14px;
+  background:
+    radial-gradient(120% 90% at 85% 0%, rgba(255, 214, 140, 0.95), transparent 52%),
+    linear-gradient(135deg, #0c4a45 0%, #14756a 46%, #c9842a 100%);
+  color: #fff;
+}
+
+.vision-fallback-text {
+  margin: 0;
+  max-height: 100%;
+  overflow: auto;
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  text-shadow: 0 1px 2px rgba(12, 36, 32, 0.28);
+}
+
+.vision-frame .vision-kicker,
+.vision-frame .vision-edit {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+}
+
+.vision-frame .vision-kicker {
+  left: 8px;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.vision-frame .vision-edit {
+  right: 8px;
+}
+
+.vision-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--accent-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.vision-frame .vision-edit {
+  border-color: rgba(255, 255, 255, 0.8);
+}
+
+.vision-edit svg { display: block; }
+
+.vision-body {
+  padding: 10px 14px 12px;
+}
+
+.vision-caption {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.vision-copy {
+  margin: 6px 0 0;
+  font-size: 0.98rem;
+  line-height: 1.45;
+}
+
+.vision-regen {
+  margin-top: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--accent-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.vision-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes vision-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@media (max-width: 768px) {
+  .vision-card { width: 100%; max-width: 100%; margin: 8px 0 6px; }
+  .vision-chip,
+  .vision-save,
+  .vision-regen,
+  .vision-edit { min-height: 44px; }
+  .vision-text { min-height: 88px; font-size: 16px; }
+}
+
+@media (max-width: 720px) {
+  .vision-card { width: 100%; max-width: 100%; }
+  .vision-card.is-editing { padding: 10px 12px 12px; }
+  .vision-frame { aspect-ratio: 16 / 9; }
+  .vision-prompt { font-size: 1rem; }
+  .vision-text { min-height: 72px; }
+  .vision-body { padding: 8px 12px 12px; }
+  .vision-chip { font-size: 0.75rem; padding: 4px 8px; min-height: 44px; }
+  .vision-save,
+  .vision-regen,
+  .vision-edit { min-height: 44px; }
+  .vision-text { font-size: 16px; }
+  .vision-edit-word { display: none; }
+  .vision-fallback { padding: 34px 12px 12px; }
+  .vision-fallback-text { font-size: 0.95rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vision-shimmer { animation: none; }
+}
