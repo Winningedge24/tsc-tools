@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Ten published trading-setup studies in plain English. Win rate as printed, sample size, costs, and caveats. Educational only, not financial advice.">
+  <title>Strategy Studies · TSC Tools</title>
+  <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+  <link rel="stylesheet" href="../assets/site.css?v=5">
+  <link rel="stylesheet" href="studies.css?v=1">
+</head>
+<body data-page="studies">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0f5c56"/>
+          <path d="M8 22.5 V11.5 L16 8 L24 11.5 V22.5 L16 26 Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M16 8 V26" stroke="#fff" stroke-width="1.8"/>
+          <path d="M11 16.5 H14.2 M17.8 15 H21" stroke="#d7f3ef" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span>TSC Tools</span>
+      </a>
+      <nav id="site-menu" class="site-menu" aria-label="Primary">
+        <a class="menu-link journal-drawer" href="../journal/" data-nav="journal">Journal</a>
+        <a class="menu-link" href="../" data-nav="home">Home</a>
+        <div class="menu-item">
+          <button type="button" class="menu-btn" id="courses-btn" aria-expanded="false" aria-controls="courses-panel">
+            Trading Academy
+          </button>
+          <div id="courses-panel" class="submenu" hidden>
+            <a href="../trading-class/"><span>All courses</span></a>
+            <a href="../trading-class/#/words"><span>Trading Words</span><span class="sub-meta">Beginner</span></a>
+            <a href="../trading-class/#/tools"><span>Indicators &amp; Tools</span><span class="sub-meta">Level 2</span></a>
+            <a href="../trading-class/#/ict"><span>ICT Concepts</span><span class="sub-meta">Level 3</span></a>
+          </div>
+        </div>
+        <a class="menu-link" href="./" data-nav="studies">Strategy Studies</a>
+        <a class="menu-link" href="../trading-class/#/glossary">Dictionary</a>
+        <a class="menu-link" href="../trading-class/#/progress">My Progress</a>
+        <div class="menu-item menu-more">
+          <button type="button" class="menu-btn" id="more-btn" aria-expanded="false" aria-controls="more-panel">
+            Tools
+          </button>
+          <div id="more-panel" class="submenu" hidden>
+            <a href="../calculator/" data-nav="calculator">Position calculator</a>
+            <a href="../meme-screener/" data-nav="tape">Hype Tape</a>
+            <a href="../meme-coins/" data-nav="pit">Meme Pit</a>
+          </div>
+        </div>
+      </nav>
+      <a class="journal-nav" href="../journal/" data-nav="journal">Journal<span class="journal-nav-count" id="journal-nav-count" hidden></span></a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle-box" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="sr-only" id="nav-toggle-label">Open menu</span>
+      </button>
+    </div>
+  </header>
+  <div class="nav-backdrop" id="nav-backdrop" hidden></div>
+  <main class="wrap studies" id="content">
+    <div class="page-intro">
+      <p class="level">Learn</p>
+      <h1>Strategy Studies</h1>
+      <p class="lede">Ten published tests of trading setups, written in plain English. Every figure is the one the source printed. When a study did not publish a trade win rate, this page says so and shows the metric they did publish. It does not invent one.</p>
+      <p class="intro-links"><a href="#overview">Jump to the ten studies</a></p>
+    </div>
+
+    <section class="explainer" aria-labelledby="what-study">
+      <h2 id="what-study">What a study is</h2>
+      <p>A backtest or study runs one setup's rules on old prices and writes down what would have happened: how often it won, how big the wins and losses were, and whether costs were included. It is a history of that rule, not a promise about the next trade.</p>
+      <p>Win rate on its own is not enough. Read it with reward-to-risk or profit factor. A setup can lose most of its trades and still make money when the winners are much larger than the losers. A setup can win most of its trades and still lose money when a few losers are huge, or when slippage and commissions are charged. The notes on each study say which of those the authors actually measured.</p>
+    </section>
+
+    <aside class="callout warn" role="note">
+      <p><strong>Educational only, not financial advice.</strong> These are other people's published results. Many assume little or no slippage, and some of the results shrink or disappear once realistic costs are applied. The caveats box on each study is the place those assumptions are spelled out. Past results do not predict future results. Futures are leveraged; you can lose more than you deposit.</p>
+    </aside>
+
+    <section aria-labelledby="overview-heading">
+      <h2 id="overview-heading">The ten studies</h2>
+      <form id="study-filters" class="filters">
+        <fieldset>
+          <legend>Filter and sort</legend>
+          <div class="filter-grid">
+            <label for="filter-horizon">Time
+              <select id="filter-horizon">
+                <option value="">Any</option>
+                <option value="intraday">Intraday</option>
+                <option value="swing">Swing</option>
+              </select>
+            </label>
+            <label for="filter-style">Idea
+              <select id="filter-style">
+                <option value="">Any</option>
+                <option value="trend">Trend</option>
+                <option value="mean-reversion">Mean-reversion</option>
+                <option value="breakout">Breakout</option>
+              </select>
+            </label>
+            <label for="filter-quality">Source
+              <select id="filter-quality">
+                <option value="">Any</option>
+                <option value="peer-reviewed">Peer-reviewed</option>
+                <option value="book">Book</option>
+                <option value="quant-research">Quant research</option>
+              </select>
+            </label>
+            <label for="sort-studies">Sort
+              <select id="sort-studies">
+                <option value="published">Published order</option>
+                <option value="name">Setup name (A to Z)</option>
+                <option value="win-desc">Win rate, high to low</option>
+                <option value="win-asc">Win rate, low to high</option>
+                <option value="quality">Source quality</option>
+              </select>
+            </label>
+          </div>
+          <p class="note filter-help">Intraday means in and out the same day. Swing means the study held longer than a day. Studies with no trade win rate stay at the bottom of a win-rate sort, and the metric they did publish stays on the card.</p>
+          <button type="button" id="clear-filters">Clear filters</button>
+        </fieldset>
+      </form>
+      <p id="study-status" class="study-count" role="status">Loading studies…</p>
+      <noscript>
+        <p>JavaScript is off, so the study list cannot be drawn. The data file is <a href="studies.json">studies.json</a>.</p>
+      </noscript>
+      <div class="study-table-wrap" id="overview">
+        <table class="study-table" id="study-table">
+          <caption>Published strategy studies. Choose a setup name to open its notes.</caption>
+          <thead>
+            <tr>
+              <th scope="col" aria-sort="none" data-sort-col="name"><button type="button" data-sort="name">Setup</button></th>
+              <th scope="col">Category</th>
+              <th scope="col">Market and timeframe</th>
+              <th scope="col" aria-sort="none" data-sort-col="win"><button type="button" data-sort="win">Win rate</button></th>
+              <th scope="col">Sample</th>
+              <th scope="col" aria-sort="none" data-sort-col="quality"><button type="button" data-sort="quality">Source</button></th>
+            </tr>
+          </thead>
+          <tbody id="study-rows"></tbody>
+        </table>
+      </div>
+      <div class="study-cards" id="study-cards" aria-label="Study cards"></div>
+    </section>
+
+    <section class="how-to" aria-labelledby="how-to">
+      <h2 id="how-to">How to use these</h2>
+      <ol>
+        <li>Pick one setup. Read the rules the study used, the win rate as published, and the caveats box before you try the idea.</li>
+        <li>When you take a trade, log it in the <a href="../journal/">trading journal</a>. The journal asks whether that setup is backtested, so you can tell a tested idea from a guess.</li>
+        <li>If win rate and profit factor are new words, read <a href="../trading-class/#/read/stars/0">Win Rate &amp; Profit Factor</a> in the <a href="../trading-class/">Trading Academy</a>.</li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="detail-heading">
+      <h2 id="detail-heading">Study by study</h2>
+      <p class="lede">Open a study for the plain-English takeaway, the rules, the stats, and the source. A link to one study looks like <a href="#orb-5min-qqq"><code>studies/#orb-5min-qqq</code></a>.</p>
+      <div class="study-list" id="study-details"></div>
+    </section>
+
+    <footer class="page-foot">Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.</footer>
+  </main>
+  <script src="../assets/journal-badge.js?v=3"></script>
+  <script src="../assets/site-nav.js?v=4"></script>
+  <script src="studies.js?v=1"></script>
+</body>
+</html>

@@ -224,6 +224,7 @@ body.nav-open .nav-toggle-box span:nth-child(3) { top: 6px; transform: rotate(-4
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .menu-btn::after {
@@ -456,6 +457,12 @@ h1 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-5);
   margin-bottom: var(--space-6);
+}
+
+.hub-grid .hub-feature {
+  margin-bottom: 0;
+  height: 100%;
+  align-content: start;
 }
 
 .hub-card {
@@ -1203,6 +1210,13 @@ summary:focus-visible,
 .hub-feature:focus-visible {
   outline: 3px solid #14332f;
   outline-offset: 3px;
+}
+
+@media (max-width: 1120px) {
+  .topbar-inner { padding: 0 12px; }
+  .menu-link,
+  .menu-btn { padding: 0 8px; font-size: 0.88rem; }
+  .journal-nav { padding: 0 10px; }
 }
 
 @media (max-width: 960px) {
