@@ -28,6 +28,9 @@ on:
       - "trading-class/**"
       - "journal/**"
       - "test_journal.py"
+      - "test_vision.py"
+      - "supabase/migrations/**"
+      - "SETUP.md"
       - ".github/workflows/trading-class.yml"
 
 permissions:
@@ -51,7 +54,7 @@ jobs:
           python-version: "3.12"
 
       - name: Run tests
-        run: python -m unittest test_trading_class.py test_trading_class_app.py test_journal.py
+        run: python -m unittest test_trading_class.py test_trading_class_app.py test_journal.py test_vision.py
 
   post:
     if: github.event_name == 'workflow_dispatch'
