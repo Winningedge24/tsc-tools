@@ -1,0 +1,592 @@
+[
+  {
+    "id": "orb-5min-qqq",
+    "setup_name": "5-Minute Opening Range Breakout (ORB)",
+    "category": [
+      "intraday",
+      "breakout",
+      "trend"
+    ],
+    "market_timeframe": "QQQ ETF (Nasdaq-100), first 5-minute candle after the 9:30 ET open, positions closed by end of day",
+    "test_period": "Jan 1, 2016 – Feb 17, 2023 (about 7 years)",
+    "sample_size": "1,795 trades (51% long / 49% short)",
+    "win_rate_pct": 24,
+    "win_rate_display": "24% (published 'Win Rate'; 1,795 trades)",
+    "other_stats": {
+      "avg_pnl_per_trade": "+0.13 R (R = distance from entry to stop)",
+      "reward_to_risk": "profit target 10R or end of day, whichever first; stop = low/high of first 5-min candle",
+      "total_return": "675% in text (676% in Table 2) vs 169% buy-and-hold QQQ, $25,000 start, net of commissions",
+      "annualized_return_sharpe": "31% per year, Sharpe 1.12 in text (Table 2 shows 33% yearly return and Sharpe 1.13)",
+      "alpha": "33% annualized vs QQQ, net of commissions, p = 0.0025",
+      "max_drawdown": "22% (QQQ buy-and-hold: 36%)",
+      "risk_rules": "1% of account risked per trade, max 4x leverage"
+    },
+    "costs_slippage": "Zero slippage assumed. Commission $0.0005 per share. No borrow or spread costs modeled.",
+    "caveats": [
+      "Backtest assumes perfect fills at the open of the second candle and at the stop; the authors themselves note a large account would not get that.",
+      "An independent replication (Clock Out Capital, Oct 2026) re-ran the published QQQ rule on 990 trades (2016-2019 test window): 24.5% win rate and +0.08 R per trade after commissions plus 1 cent/share slippage per side, but it failed their statistical bar and lost money at 2 cents of slippage per side; they report the break-even is near 2.2 cents.",
+      "Clock Out's replication notes both authors run day-trading education businesses (not proof the result is wrong, but a reason to check).",
+      "The authors say they did not optimize parameters; per Clock Out, their best-looking variant (a stop at 5% of ATR, no target) needed a median stop of only 8.7 cents on QQQ and lost money at 3 cents of slippage per side.",
+      "Single instrument, one 7-year window that includes the 2020-2022 high-volatility years."
+    ],
+    "source": {
+      "title": "Can Day Trading Really Be Profitable? Evidence of Sustainable Long-term Profits from Opening Range Breakout (ORB) Day Trading Strategy vs. Benchmark in the US Stock Market",
+      "authors": "Carlo Zarattini, Andrew Aziz",
+      "year": 2023,
+      "note": "First version April 24, 2023; numbers above are from the Sept 22, 2025 version. SSRN working paper, not peer-reviewed.",
+      "url": "https://concretumgroup.com/wp-content/uploads/2026/02/Can-Day-Trading-Really-Be-Profitable.pdf",
+      "canonical_url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4416622"
+    },
+    "additional_sources": [
+      {
+        "title": "We Tested the Opening Range Breakout on 4,924 Stocks (replication)",
+        "authors": "Clock Out Capital",
+        "year": 2026,
+        "url": "https://clockoutcapital.com/learn/opening-range-breakout-tested"
+      }
+    ],
+    "source_quality": "quant-research",
+    "takeaway": "Betting on the direction of the first 5 minutes lost about 3 trades in 4 but made money on paper because winners were far bigger than losers; the edge looks thin once realistic slippage is charged.",
+    "beginner_guide": {
+      "what_it_is": "The opening range is the high and low of the first few minutes after the market opens. An opening range breakout (ORB) trades in the direction the market moved in that first candle, betting the early move continues for the rest of the day.",
+      "rules": [
+        "Wait for the first 5-minute candle (9:30-9:35 ET) to close. Skip the day if it is a doji (open = close).",
+        "Entry: at the open of the second 5-minute candle - long if the first candle closed up, short if it closed down.",
+        "Stop: the low of the first candle for a long, the high of the first candle for a short. That distance is 1R.",
+        "Target: 10R, or exit at the close of the session if 10R is not reached (most trades ended at the close).",
+        "Size so that a stopped-out trade loses about 1% of the account (the study's rule)."
+      ],
+      "works_when": "Days with a strong directional move that keeps going from the open (trend days), and higher-volatility periods, which is where most of the published profit came from.",
+      "fails_when": "Choppy, range-bound days where price pokes through the first candle's range and reverses; the stop is tight, so many small losses stack up. Also when slippage or commissions eat the small average win per trade.",
+      "mnq_es_application": "MNQ and ES track the same indexes as QQQ and SPY, so the first 5-minute candle at 9:30 ET is the direct analogue. The study traded ETF shares; futures have different contract sizing, tick value and fees, so a futures version would need its own testing. With a roughly 1-in-4 win rate, expect long losing streaks even if the long-run math works.",
+      "disclaimer": "Educational only, not financial advice. Backtests are historical simulations; they do not predict future results and usually assume cleaner fills than a live account gets."
+    }
+  },
+  {
+    "id": "vwap-trend-qqq",
+    "setup_name": "VWAP Trend Trading (long above VWAP, short below)",
+    "category": [
+      "intraday",
+      "trend"
+    ],
+    "market_timeframe": "QQQ (and 3x leveraged TQQQ), 1-minute bars, always in the market during regular hours, flat overnight",
+    "test_period": "Jan 2, 2018 – Sep 28, 2023 (about 5.7 years)",
+    "sample_size": "21,967 trades on QQQ (about 22,399 on TQQQ)",
+    "win_rate_pct": 17.0,
+    "win_rate_display": "17.0% on QQQ (published 'Hit Ratio'; 17.2% on TQQQ)",
+    "other_stats": {
+      "gain_to_loss": "average winning trade about 5.67x the average losing trade (QQQ)",
+      "total_return": "671% ($25,000 to $192,656, net of commissions) vs 126% for buy-and-hold QQQ",
+      "sharpe_vol": "Sharpe 2.1, volatility 18% (buy-and-hold: Sharpe 0.7, vol 25%)",
+      "max_drawdown": "9.4% (buy-and-hold QQQ: 37%)",
+      "best_worst_trade": "best trade +6.5%, worst trade -1.4% (QQQ); worst day -5.1%",
+      "turnover": "about 15 position reversals per day per a reproduction by Quantefakt"
+    },
+    "costs_slippage": "Zero slippage and no spread assumed ('small account'). Commission $0.0005 per share. 100% of equity, no leverage on QQQ.",
+    "caveats": [
+      "The result depends entirely on the zero-slippage assumption. Quantefakt reproduced the paper (Sharpe 2.08 vs 2.1), then charged half the quoted spread per fill and Sharpe fell to 0.82 over the paper's period and 0.14 over 2017-2026.",
+      "Telonics Research charged one penny per fill: QQQ return fell from +458% to +1% and TQQQ from +4,643% to -99% (their May 2018-Sep 2023 run).",
+      "Telonics also ran it forward after publication (Oct 2023-Sep 2026) at zero slippage: Sharpe 0.63 and +28% vs +100% for buy-and-hold QQQ. Part of the fade may be calmer markets, since the strategy did best in the 2020 and 2022 high-volatility years.",
+      "~15 trades a day means costs matter more than for any other setup on this list.",
+      "Authors' stop rule: exit when a 1-minute candle closes on the other side of VWAP."
+    ],
+    "source": {
+      "title": "Volume Weighted Average Price (VWAP): The Holy Grail for Day Trading Systems",
+      "authors": "Carlo Zarattini, Andrew Aziz",
+      "year": 2023,
+      "note": "SSRN working paper (posted Nov 2023), not peer-reviewed.",
+      "url": "https://concretumgroup.com/wp-content/uploads/2026/02/Volume-Weighted-Average-Price.pdf",
+      "canonical_url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4631351"
+    },
+    "additional_sources": [
+      {
+        "title": "A Sharpe of 2.1, reproduced exactly and taken apart by one cent",
+        "authors": "Quantefakt",
+        "year": 2026,
+        "url": "https://www.quantefakt.com/blog/vwap-sharpe-2-1-one-cent/"
+      },
+      {
+        "title": "VWAP Trend Trading - Does the 'Holy Grail' Paper Hold Up?",
+        "authors": "Telonics Research",
+        "year": 2026,
+        "url": "https://telonicstrading.com/research-vwap.html"
+      }
+    ],
+    "source_quality": "quant-research",
+    "takeaway": "Following which side of VWAP price sits on wins only about 1 trade in 6 but wins big when it does; the headline numbers vanish once each trade pays realistic spread, so treat it as a way to read market direction, not a ready-made system.",
+    "beginner_guide": {
+      "what_it_is": "VWAP (volume-weighted average price) is the average price of the day, weighting each price by how much traded there. Traders read price above VWAP as buyers in control and below VWAP as sellers in control.",
+      "rules": [
+        "At 9:31 ET (after the first 1-minute candle closes), go long if price is above VWAP, short if below.",
+        "Stop / reversal: if a 1-minute candle closes on the other side of VWAP, close the trade and (in the study) flip to the opposite side.",
+        "Exit: hold until stopped or until the 4:00 PM ET close. Nothing is held overnight.",
+        "VWAP uses regular-hours trading only (no pre- or post-market).",
+        "Expect many small losing flips on choppy days - the study's win rate was only about 17%."
+      ],
+      "works_when": "Strong trend days where price opens on one side of VWAP and keeps running; the biggest gains came in high-volatility years.",
+      "fails_when": "Mean-reverting, choppy days with many false VWAP crosses (the study's worst day lost 5.1% for this reason), and any time spreads/slippage are paid on every flip.",
+      "mnq_es_application": "VWAP is a standard reference on MNQ and ES charts, so using it as a trend filter (e.g. only take longs above VWAP) is a natural way to apply the idea. Copying the study's flip-every-cross version on futures means paying fees and a tick or more on every flip; test that carefully before trusting it.",
+      "disclaimer": "Educational only, not financial advice. Backtests are historical simulations; they do not predict future results and usually assume cleaner fills than a live account gets."
+    }
+  },
+  {
+    "id": "rsi2-pullback-spy",
+    "setup_name": "RSI(2) Oversold Pullback (Connors)",
+    "category": [
+      "swing",
+      "mean-reversion"
+    ],
+    "market_timeframe": "SPY (S&P 500 ETF), daily closes, long only, holds for a few days",
+    "test_period": "Jan 1994 – Oct 2026 (about 32 years)",
+    "sample_size": "257 trades (RSI(2) < 10 version)",
+    "win_rate_pct": 75.9,
+    "win_rate_display": "75.9% (257 trades; RSI(2) < 10). Stricter RSI(2) < 5: 81.0% on 126 trades",
+    "other_stats": {
+      "avg_trade": "+0.616% net per trade after costs (+0.656% gross)",
+      "profit_factor": "2.91 (RSI<10), 3.29 (RSI<5)",
+      "time_in_market": "10.5% of the time",
+      "growth_vs_buy_hold": "grew x9.76 vs x29.06 for buy-and-hold SPY",
+      "max_drawdown": "-14.8% at daily closes vs -55.2% for buy-and-hold",
+      "by_period_net_per_trade": "+0.942% (1994-2005, 92 trades); +0.304% (2006-2015, 71 trades); +0.532% (2016-Oct 2026, 94 trades)",
+      "corroboration": "QuantifiedStrategies' SPY RSI test (1993-present, exact rules not shown on the page): 73% win rate, 583 trades, profit factor 2.0, max drawdown 23%"
+    },
+    "costs_slippage": "0.04% of price per round trip (0.10% also shown); dividends reinvested. Entry and exit at the close of the signal day, as in Connors' tests.",
+    "caveats": [
+      "It beat random dip-buying in uptrends by +0.316% per trade (the site's random control) but, invested only 10.5% of the time, it grew less than holding SPY - its appeal is smaller drawdowns, not higher total return.",
+      "The 2016-2026 holdout period had already been used by earlier tests by the same site, so it is not a clean out-of-sample test.",
+      "The same rule passed only 3 of 6 of the site's tests on QQQ and on the DAX.",
+      "No stop-loss, no target, no time limit in the tested rule; a trade can sit through further losses (the 2006-2015 decade was the weakest per trade).",
+      "The test is by an independent online research site (ripbacktest.com) that fixed its rules before running; the rules originate with Connors and Alvarez, Short Term Trading Strategies That Work (2008)."
+    ],
+    "source": {
+      "title": "RSI(2) Strategy on SPY: 32-Year Backtest of Larry Connors' Rules",
+      "authors": "ripbacktest.com (independent research site)",
+      "year": 2026,
+      "note": "Rules from Larry Connors & Cesar Alvarez, 'Short Term Trading Strategies That Work' (2008). Page dated Nov 6, 2026.",
+      "url": "https://ripbacktest.com/posts/rsi-2-strategy-spy/",
+      "canonical_url": "https://ripbacktest.com/posts/rsi-2-strategy-spy/"
+    },
+    "additional_sources": [
+      {
+        "title": "SPY Trading Strategy Using RSI - Backtest and Trading Rules",
+        "authors": "QuantifiedStrategies.com (Oddmund Groette)",
+        "year": 2024,
+        "url": "https://www.quantifiedstrategies.com/rsi2-on-spy/"
+      }
+    ],
+    "source_quality": "quant-research",
+    "takeaway": "Buying a sharp 2-day drop in an uptrending S&P 500 and selling the bounce won about 3 trades in 4 over 32 years, with far smaller drawdowns than holding but lower total growth.",
+    "beginner_guide": {
+      "what_it_is": "RSI(2) is a very fast version of the Relative Strength Index that measures how hard price has dropped over the last couple of days. The idea is that a big short-term dip inside a long-term uptrend usually snaps back within days.",
+      "rules": [
+        "Trend filter: SPY closes above its 200-day moving average.",
+        "Entry: buy at the close when RSI(2) is below 10 (stricter version: below 5).",
+        "Exit: sell at the first close above the 5-day moving average.",
+        "Stop and target: none in the tested rule (that is a risk a beginner would need to manage separately).",
+        "One position at a time; long only."
+      ],
+      "works_when": "Healthy bull markets and choppy uptrends where dips are bought quickly.",
+      "fails_when": "Real bear markets or crashes, where 'oversold' keeps getting more oversold; with no stop, losses can pile up. The 200-day filter is meant to keep you out of those, but it is not perfect.",
+      "mnq_es_application": "It was tested on daily SPY, so the closest direct use is swing trades on ES/MNQ held for several days, not day trading. Nasdaq (QQQ) results on the same rule were weaker than SPY in this source, so do not assume MNQ behaves the same. Overnight and multi-day holds on futures carry margin and gap risk.",
+      "disclaimer": "Educational only, not financial advice. Backtests are historical simulations; they do not predict future results and usually assume cleaner fills than a live account gets."
+    }
+  },
+  {
+    "id": "intraday-momentum-last-half-hour",
+    "setup_name": "Intraday Momentum: first half-hour predicts the last half-hour",
+    "category": [
+      "intraday",
+      "trend"
+    ],
+    "market_timeframe": "SPY (S&P 500 ETF), 30-minute returns; signal from prior close to 10:00 ET, trade the final 30 minutes (3:30-4:00 PM ET)",
+    "test_period": "Feb 1, 1993 – Dec 31, 2013 (about 21 years)",
+    "sample_size": "About 21 years of daily data, one signal per trading day (SPY from TAQ; days with fewer than 500 trades excluded)",
+    "win_rate_pct": null,
+    "win_rate_display": "Trade win rate not reported. The paper's 'success rate' (share of days with zero or positive return) was 54.37% for the timing strategy vs 50.42% for always-long",
+    "other_stats": {
+      "predictive_r2": "1.6% in-sample; 1.4% out-of-sample (2.6% / 2.0% when also using the 12th half-hour)",
+      "timing_strategy": "6.67% average annual return, std dev 6.19%, Sharpe 1.08 (buy-and-hold: 6.04%, std 20.57%, Sharpe 0.29)",
+      "after_spreads": "6.52% per year after bid/ask spreads vs 7.96% before, for 2005-2013 only (full-sample cost table also shown in the paper)",
+      "also_found": "stronger on volatile days, high-volume days, recession days and major macro-news days; also present in ten other actively traded ETFs"
+    },
+    "costs_slippage": "Paper tests bid/ask spread plus TradeStation-style commissions and fees for 1,000 SPY shares and finds profits remain after costs, especially after decimalization (2001) and 2005.",
+    "caveats": [
+      "Sample ends in 2013; the paper shows no data for the 2014+ era.",
+      "'Success rate' counts days with zero or positive returns, so it is not the same as a normal trade win rate.",
+      "Edge per day is small (R-squared of 1.6%); only the last 30 minutes are traded.",
+      "Tested on SPY, not on futures or the Nasdaq-100 specifically.",
+      "Peer-reviewed, but the paper does not test the years after 2013, so it cannot say whether the edge has persisted."
+    ],
+    "source": {
+      "title": "Market intraday momentum",
+      "authors": "Lei Gao, Yufeng Han, Sophia Zhengzi Li, Guofu Zhou",
+      "year": 2018,
+      "note": "Journal of Financial Economics 129(3), 394-414. Numbers read from the published article PDF copy (courtlistener).",
+      "url": "https://doi.org/10.1016/j.jfineco.2018.05.009",
+      "canonical_url": "https://doi.org/10.1016/j.jfineco.2018.05.009"
+    },
+    "additional_sources": [
+      {
+        "title": "Market intraday momentum (published article PDF copy)",
+        "authors": "Gao, Han, Li, Zhou",
+        "year": 2018,
+        "url": "https://storage.courtlistener.com/recap/gov.uscourts.nysd.590344/gov.uscourts.nysd.590344.161.2.pdf"
+      }
+    ],
+    "source_quality": "peer-reviewed",
+    "takeaway": "How the market behaves from yesterday's close to 10:00 AM has a small but statistically solid link to the direction of the last half-hour, especially on volatile days.",
+    "beginner_guide": {
+      "what_it_is": "Intraday momentum means the early-morning direction tends to repeat into the close. The study found that if the market is up from the prior close to 10:00 AM, the final 30 minutes tends to be up too, and the reverse if it is down.",
+      "rules": [
+        "Signal: return from the previous day's 4:00 PM close to 10:00 AM ET (the first half-hour of trading, measured from the prior close).",
+        "If the signal is positive, go long at 3:30 PM ET; if negative, go short.",
+        "Exit at the 4:00 PM ET close - the hold is only 30 minutes.",
+        "No stop or target in the study.",
+        "The effect was stronger on high-volatility days and on days with major economic news."
+      ],
+      "works_when": "Volatile days, recession periods, high-volume days and major data-release days (e.g. CPI, FOMC minutes, GDP).",
+      "fails_when": "Quiet days with little early move, and any period where late-day flows reverse the morning trend. The predictive power is small, so many individual days will go the wrong way.",
+      "mnq_es_application": "You can read it as a bias tool: when MNQ is well above or below the prior close by 10:00 AM, expect some tendency to push the same way into the close. The edge was measured on SPY in 1993-2013, so test it on recent MNQ data and include futures fees before using it.",
+      "disclaimer": "Educational only, not financial advice. Backtests are historical simulations; they do not predict future results and usually assume cleaner fills than a live account gets."
+    }
+  },
+  {
+    "id": "time-series-momentum-futures",
+    "setup_name": "Time-Series Momentum (12-month trend following)",
+    "category": [
+      "swing",
+      "trend"
+    ],
+    "market_timeframe": "58 liquid futures and forwards (equity indexes, bonds, currencies, commodities); monthly rebalance",
+    "test_period": "Jan 1985 – Dec 2009 (main test, about 25 years); earlier 1966-1985 sample also reported",
+    "sample_size": "58 instruments x about 25 years of monthly returns",
+    "win_rate_pct": null,
+    "win_rate_display": "Not reported. Published instead: all 58 instruments showed positive trend returns; 52 were statistically significant at 5%",
+    "other_stats": {
+      "sharpe": "Diversified portfolio Sharpe above 1 per year (gross), roughly 2.5x the equity market's Sharpe",
+      "per_instrument": "all 58 contracts positive; 52 statistically different from zero at the 5% level",
+      "earlier_sample": "1966-1985 (fewer instruments): statistically significant, Sharpe 1.1",
+      "vs_passive_long": "positive alpha vs always-long in 90% of instruments (26% significant)",
+      "crisis_behavior": "large profits in late 2008; sharp losses when the crisis ended in Mar-May 2009"
+    },
+    "costs_slippage": "No transaction costs are deducted in the headline results; position sizes scaled to 40% annualized volatility per instrument.",
+    "caveats": [
+      "Gross of costs and not a day-trading strategy - it is a monthly, multi-market portfolio.",
+      "Sample ends 2009; later decades were tougher for many trend followers (not covered by this paper). FinLab's 2016-2026 ETF test of Donchian trend rules (see the Turtle study) did much worse than the futures results, partly because ETFs cannot be leveraged like futures.",
+      "Two of the three authors were at AQR Capital Management, a firm that runs trend-following funds.",
+      "Peer-reviewed; the result is about a diversified portfolio, not a single contract such as MNQ."
+    ],
+    "source": {
+      "title": "Time series momentum",
+      "authors": "Tobias J. Moskowitz, Yao Hua Ooi, Lasse Heje Pedersen",
+      "year": 2012,
+      "note": "Journal of Financial Economics 104(2), 228-250.",
+      "url": "https://pages.stern.nyu.edu/~lpederse/papers/TimeSeriesMomentum.pdf",
+      "canonical_url": "https://doi.org/10.1016/j.jfineco.2011.11.003"
+    },
+    "additional_sources": [],
+    "source_quality": "peer-reviewed",
+    "takeaway": "Across 58 futures markets, going long what rose over the past year and short what fell has been profitable in every single market tested, which is the academic backbone of trend following.",
+    "beginner_guide": {
+      "what_it_is": "Time-series momentum means a market's own recent trend tends to continue. If a market is up over the last 12 months you hold it long; if it is down you hold it short.",
+      "rules": [
+        "Signal: sign of the market's excess return over the past 12 months (the study's main version; other look-back periods were tested too).",
+        "Position: long if positive, short if negative, held for one month, then re-checked.",
+        "Size each market by its volatility so each contributes similar risk (study target: 40% annualized volatility per market).",
+        "Diversify across many markets; no single-market stop in the study.",
+        "Expect long flat or losing stretches and a few big winning trends."
+      ],
+      "works_when": "Big sustained trends and extreme markets (it did well in crises); works best across many markets at once.",
+      "fails_when": "Sharp trend reversals (e.g. the market snap-back in spring 2009) and long sideways markets.",
+      "mnq_es_application": "This is a slow, multi-market investing idea rather than an MNQ day-trading setup. For an MNQ trader its useful message is directional: trading with the longer trend (e.g. a rising 12-month trend) has historically paid more than fighting it, so it can be used as a higher-timeframe bias.",
+      "disclaimer": "Educational only, not financial advice. Backtests are historical simulations; they do not predict future results and usually assume cleaner fills than a live account gets."
+    }
+  },
+  {
+    "id": "moving-average-rule-dow",
+    "setup_name": "Moving-Average Crossover / Trend Rule",
+    "category": [
+      "swing",
+      "trend"
+    ],
+    "market_timeframe": "Dow Jones Industrial Average, daily closes; 1-50, 1-150, 5-150, 1-200 and 2-200 day moving-average rules, with and without a 1% band",
+    "test_period": "1897 – 1986 (about 90 years, daily data)",
+    "sample_size": "About 90 years of daily data across 10 rules (e.g. 15,182 buy signals / 9,440 sell signals for the 1-200 rule)",
+    "win_rate_pct": null,
+    "win_rate_display": "Trade win rate not reported. Published instead: buy-signal days were positive 53-54% of the time, sell-signal days about 49%",
+    "other_stats": {
+      "buy_return": "average one-day return after buy signals 0.042% (about 12% per year) vs 0.017% unconditional",
+      "sell_return": "average one-day return after sell signals -0.025% (about -7% per year)",
+      "extra_return_example": "a leveraged buy / cash-on-sell version of the 1-50 rule with a 1% band earned about 3.4% extra per year before transaction costs (authors' own rough calculation)",
+      "robustness": "results were similar across subperiods and could not be explained by the four null models tested (random walk, AR(1), GARCH-M, EGARCH)"
+    },
+    "costs_slippage": "Transaction costs ignored; the authors warn costs should be carefully considered before anyone trades on the rules.",
+    "caveats": [
+      "Dow index data from 1897-1986; a stock index cannot be traded directly and modern costs and market structure differ.",
+      "The 53-54% is the fraction of buy-signal days with a positive return, not a trade win rate.",
+      "Authors warn of data-snooping risk and show all rules tested; later research (not opened for this list) is mixed on whether the edge persisted.",
+      "A modern 25-year check by STLab on 8 large US stocks (SMA 50/200 golden cross) found it survived costs but still lost to buy-and-hold on 7 of 8 (summarized on the STLab Bollinger page that was opened for this list)."
+    ],
+    "source": {
+      "title": "Simple Technical Trading Rules and the Stochastic Properties of Stock Returns",
+      "authors": "William Brock, Josef Lakonishok, Blake LeBaron",
+      "year": 1992,
+      "note": "The Journal of Finance 47(5), 1731-1764. PDF is a JSTOR-derived copy.",
+      "url": "https://repec.udesa.edu.ar/pub/Finanzas/Journals/Journal%20of%20Finance/47/5/2328994.pdf",
+      "canonical_url": "https://doi.org/10.1111/j.1540-6261.1992.tb04681.x"
+    },
+    "additional_sources": [],
+    "source_quality": "peer-reviewed",
+    "takeaway": "Over 90 years, days after a moving-average 'buy' signal earned more than days after a 'sell' signal, but the paper does not give a trade win rate and ignores costs.",
+    "beginner_guide": {
+      "what_it_is": "A moving average smooths price into a single trend line. A simple trend rule says: buy when price (or a short average) rises above a long-term average such as the 200-day, and sell or stay out when it falls below.",
+      "rules": [
+        "Pick a short average (1 to 5 days) and a long average (50, 150 or 200 days).",
+        "Buy signal when the short average rises above the long average; sell/short signal when it falls below.",
+        "Optional 1% band: ignore signals when the two are within 1% to avoid whipsaws.",
+        "Exit when the opposite signal appears (stop and target were not part of the tests).",
+        "In another version the authors recorded the 10 days after each crossover."
+      ],
+      "works_when": "Long trending markets where price makes extended moves in one direction.",
+      "fails_when": "Sideways markets, where price keeps crossing the average (whipsaws), and when fees and slippage are paid on every cross.",
+      "mnq_es_application": "A 200-day average on MNQ/ES charts is a common higher-timeframe filter (above = favor longs). The study tested a daily stock index over decades, not intraday futures, so any 5- or 15-minute version on MNQ is untested here.",
+      "disclaimer": "Educational only, not financial advice. Backtests are historical simulations; they do not predict future results and usually assume cleaner fills than a live account gets."
+    }
+  },
+  {
+    "id": "turtle-donchian-breakout",
+    "setup_name": "Turtle / Donchian Channel Breakout",
+    "category": [
+      "swing",
+      "breakout",
+      "trend"
+    ],
+    "market_timeframe": "18 US ETFs (stocks, bonds, metals, energy, agriculture, currencies), daily closes, long only; System 1 = 20-day breakout, System 2 = 55-day breakout",
+    "test_period": "Sep 1, 2016 – Nov 5, 2026 (about 10 years)",
+    "sample_size": "517 trades (System 1) and 321 trades (System 2)",
+    "win_rate_pct": 40,
+    "win_rate_display": "'About 40%' for both systems (published as approximate; 517 and 321 trades)",
+    "other_stats": {
+      "avg_win_vs_loss": "System 1: winners averaged +5.4% vs losers -2.2%; System 2: +7.0% vs -2.2%",
+      "cagr_sharpe": "System 1: 5.1% per year, daily Sharpe 0.44; System 2: 6.5%, 0.49 (QQQ with dividends: 19.2%, 0.89)",
+      "max_drawdown": "-38.4% (System 1), -32.4% (System 2); QQQ -35.1%",
+      "best_trade": "+60% (S1), +81% (S2); median trade lasted 14 and 15 trading days",
+      "halves": "System 1 returned 11.7% per year, Sharpe 0.96, in Sep 2016-Sep 2021 but -1.1% per year (Sharpe -0.01) afterward"
+    },
+    "costs_slippage": "Default cost of zero, and also 0.1% per side: System 1 Sharpe fell to 0.11 (0.6% per year), System 2 to 0.29 (3.3% per year). Real ETF spreads and slippage would add to this.",
+    "caveats": [
+      "This is a test of the original Turtle rules on ETFs; the original Turtles traded leveraged futures. Unleveraged ETFs cut position sizes to about a tenth of the intended 1% risk per unit.",
+      "Neither system beat QQQ or holding the same ETFs at fixed weights; it was a 10-year sample dominated by a strong stock market.",
+      "Trades were entered at the next open after a close-based signal, not intraday as the original Turtles did.",
+      "Strongest results came from energy and metals; bond and currency ETFs lost slightly.",
+      "The page is an independent blog backtest (FinLab); the Turtle rules are from Curtis Faith's 'Way of the Turtle' (2007)."
+    ],
+    "source": {
+      "title": "Turtle Trading Strategy Backtest: Donchian Rules on 18 ETFs",
+      "authors": "FinLab",
+      "year": 2026,
+      "note": "Page dated Nov 8, 2026. Rules from Curtis Faith, 'Way of the Turtle' (2007).",
+      "url": "https://finlab.finance/en/blog/turtle-trading-strategy-backtest",
+      "canonical_url": "https://finlab.finance/en/blog/turtle-trading-strategy-backtest"
+    },
+    "additional_sources": [],
+    "source_quality": "quant-research",
+    "takeaway": "Buying new 20- or 55-day highs wins only about 4 trades in 10 but the winners are much bigger than the losers; on unleveraged ETFs over the last 10 years it still trailed simply holding QQQ.",
+    "beginner_guide": {
+      "what_it_is": "A Donchian channel is the highest high and lowest low of the last N days. The Turtle traders of the 1980s bought when price broke above its N-day high and sold when it fell below a shorter-term low, aiming to catch big trends and cut losers quickly.",
+      "rules": [
+        "Entry: buy when the close is above the highest high of the previous 20 days (System 1) or 55 days (System 2).",
+        "Exit: sell when the close falls below the lowest low of the last 10 days (System 1) or 20 days (System 2).",
+        "Stop: also sell if price falls more than 2N below the last purchase, where N is the 20-day average true range.",
+        "Risk about 1% of the account per N of movement per unit; add up to 4 units in one market, each 0.5N higher.",
+        "System 1 skips a breakout if the previous breakout in that market would have won; this is the original rule."
+      ],
+      "works_when": "Big, sustained trends (energy and metals in this test), where a few large winners pay for many small losers.",
+      "fails_when": "Range-bound markets where breakouts fail repeatedly; trends that reverse quickly; and when slippage and costs are charged on frequent trades.",
+      "mnq_es_application": "Breakout-of-N-day-high logic is the same idea behind many MNQ trend entries (e.g. breaking the prior day's or week's high). The study was long-only on daily ETFs; intraday MNQ use would need its own testing, and expect a win rate near 40% with a few large winners.",
+      "disclaimer": "Educational only, not financial advice. Backtests are historical simulations; they do not predict future results and usually assume cleaner fills than a live account gets."
+    }
+  },
+  {
+    "id": "gap-fill-fade-es",
+    "setup_name": "Opening Gap Fill (fade the gap)",
+    "category": [
+      "intraday",
+      "mean-reversion"
+    ],
+    "market_timeframe": "ES (E-mini S&P 500 futures), 1-minute bars; fade the 9:30 ET opening gap back toward the prior day's close",
+    "test_period": "Jan 2020 – Sep 25, 2026 (about 6.7 years, 1,737 trading days)",
+    "sample_size": "1,391 trades (all gaps >= 0.10%, with stop); 907 trades (small gaps only)",
+    "win_rate_pct": 50.0,
+    "win_rate_display": "50.0% with a one-gap stop (1,391 trades); 61.7% with no stop; 51.3% for small gaps only (907 trades) - but all three lost money after costs",
+    "other_stats": {
+      "fill_rate": "Gaps of 0.10-0.25% filled the same day 73.8% of the time; 0.25-0.50%: 52.3%; 0.5-1%: 32.8%; 1% or more: 19.1%",
+      "net_per_trade": "-$14 (stop), -$21 (no stop), -$22 (small gaps only), per ES contract after costs",
+      "profit_factor": "0.97 (stop), 0.96 (no stop), 0.94 (small gaps)",
+      "net_total_1_contract": "-$19,787 (stop), -$29,887 (no stop), -$20,274 (small gaps)",
+      "trade_outcomes_stop_version": "40.4% hit the gap-fill target, 36.7% stopped out, 22.9% closed at the session close; median gap 19.50 points",
+      "older_spy_result_for_context": "QuantifiedStrategies reports an older SPY gap-fill test (Jan 2010-Aug 2012, extra filters, target 0.75 of the gap): 110 fills, 98 winners, average 0.19% per fill"
+    },
+    "costs_slippage": "$30.76 per contract round trip (commission plus one tick of slippage on each fill).",
+    "caveats": [
+      "The study's headline: the fill rate is real, the profit is not. All three versions were 'buried' for failing after costs.",
+      "ES futures, not MNQ; the dollar figures scale differently on MNQ, but the 'fills rarely beat costs' lesson carries over.",
+      "The older SPY result (98 of 110) comes from a vendor blog with unspecified extra filters, a short 2.7-year sample and no costs in the cited text, so do not read it as proof the method pays today.",
+      "Large gaps (1%+) filled the same day only about 19% of the time - fading them is the riskiest version.",
+      "Source is an independent research site that fixed its rules before the run."
+    ],
+    "source": {
+      "title": "Gap Fill Strategy: Do ES Gaps Fill? 6-Year Backtest",
+      "authors": "ripbacktest.com (independent research site)",
+      "year": 2026,
+      "note": "Backtest frozen Oct 22, 2026.",
+      "url": "https://ripbacktest.com/posts/es-gap-fill-strategy/",
+      "canonical_url": "https://ripbacktest.com/posts/es-gap-fill-strategy/"
+    },
+    "additional_sources": [
+      {
+        "title": "Gap Fill Trading Strategies - Analyzing Opening Gaps [Backtest]",
+        "authors": "QuantifiedStrategies.com",
+        "year": 2026,
+        "url": "https://www.quantifiedstrategies.com/gap-fill-trading-strategies/"
+      }
+    ],
+    "source_quality": "quant-research",
+    "takeaway": "Small opening gaps in ES usually fill the same day, but trading that fill lost money after costs over 6 years, so 'gaps always fill' is true but not automatically tradeable.",
+    "beginner_guide": {
+      "what_it_is": "An opening gap is the jump between yesterday's 4:00 PM close and today's 9:30 AM open. A gap fill trade bets the price will drift back to yesterday's close: sell a gap up, buy a gap down.",
+      "rules": [
+        "Measure the gap at 9:30 ET: today's open vs the prior regular-session close. The study only traded gaps of at least 0.10%.",
+        "Entry: at the 9:30 open - short a gap up, long a gap down.",
+        "Target: the previous day's close (the gap is 'filled').",
+        "Stop: tested with a stop one gap-width beyond the entry (risk = reward) and with no stop.",
+        "Exit anything still open at the session close."
+      ],
+      "works_when": "Small gaps (about 0.10-0.25%) in a quiet, range-bound market, which filled the same day about 74% of the time.",
+      "fails_when": "Large gaps on news or trend days, which often keep running away from the prior close; filling rates drop to about 19% for gaps of 1% or more.",
+      "mnq_es_application": "The gap and prior close are easy to see on MNQ/ES charts, so the fill levels make useful targets. The data shows fading every gap mechanically loses after fees and one tick of slippage, so treat it as a context or filter tool, not a stand-alone system.",
+      "disclaimer": "Educational only, not financial advice. Backtests are historical simulations; they do not predict future results and usually assume cleaner fills than a live account gets."
+    }
+  },
+  {
+    "id": "bollinger-lower-band-reversion",
+    "setup_name": "Bollinger Band Mean Reversion (buy the lower band)",
+    "category": [
+      "swing",
+      "mean-reversion"
+    ],
+    "market_timeframe": "Textbook rule on 8 large US stocks (daily 2001-2026 and hourly 2024-2026); SPY and QQQ results shown here; also crypto",
+    "test_period": "Daily: 2001 – 2026 (about 25 years). Hourly: about 2 years (Sep 2024 – Sep 2026)",
+    "sample_size": "SPY daily: 136 trades; QQQ daily: 124; SPY hourly: 63; QQQ hourly: 64 (18 runs in total)",
+    "win_rate_pct": 74.3,
+    "win_rate_display": "SPY daily 74.3% (136 trades); QQQ daily 71.0% (124 trades); SPY hourly 71.4%; QQQ hourly 70.3%; range across all 18 runs 56-80%",
+    "other_stats": {
+      "spy_daily": "strategy +160.42% vs buy-and-hold +652.13%, max drawdown 28.73%",
+      "qqq_daily": "strategy +70.24% vs buy-and-hold +2,279.40%, max drawdown 33.21%",
+      "spy_hourly": "+14.13% vs buy-and-hold +33.24%, max drawdown 7.59%",
+      "qqq_hourly": "+2.71% vs buy-and-hold +63.16%, max drawdown 10.24%",
+      "verdict": "profitable before costs in 15 of 18 runs but behind buy-and-hold in all 18",
+      "break_even_cost": "SPY daily 35.3 bps, QQQ daily 21.5 bps; QQQ hourly only 2.1 bps (dies at realistic costs); SPY hourly 10.5 bps"
+    },
+    "costs_slippage": "No costs in the headline backtest. The tool's cost panel re-runs trades at 5-50 bps afterward; QQQ hourly 'dies at realistic costs', SPY/QQQ daily survive.",
+    "caveats": [
+      "Long-only 'textbook' rule with no stop-loss; max drawdowns hit 28-72% on some daily runs because 'below the lower band' in 2008 or March 2020 was the start of a drop, not the bottom.",
+      "The 2-year hourly windows are short; the 25-year daily runs reflect one regime sequence.",
+      "Entries and exits fill at the close of the signal bar; no slippage or taxes in the headline numbers.",
+      "Source is a backtesting-tool vendor's teardown, not a peer-reviewed paper; QuantifiedStrategies' Bollinger pages exist but were blocked from automated reading."
+    ],
+    "source": {
+      "title": "Bollinger mean reversion backtest, 18 runs: all behind holding",
+      "authors": "STLab",
+      "year": 2026,
+      "note": "Teardown dated Sep 17, 2026; 'textbook definition', nothing tuned.",
+      "url": "https://stlab.app/library/teardowns/bollinger-mean-reversion-18-runs",
+      "canonical_url": "https://stlab.app/library/teardowns/bollinger-mean-reversion-18-runs"
+    },
+    "additional_sources": [],
+    "source_quality": "quant-research",
+    "takeaway": "Buying a close below the lower Bollinger Band won about 7 trades in 10 on SPY and QQQ but still trailed buy-and-hold because the occasional loss was large.",
+    "beginner_guide": {
+      "what_it_is": "Bollinger Bands draw a channel two standard deviations above and below a 20-bar moving average. Mean reversion says that when price closes far below the lower band it is 'stretched' and likely to snap back toward the average.",
+      "rules": [
+        "Indicator: 20-bar simple moving average with bands 2 standard deviations away.",
+        "Entry: buy when the close is below the lower band (long only in the test).",
+        "Exit: sell when the close returns to or above the middle band (the 20-bar average).",
+        "Stop and target: none in the textbook test, which is why drawdowns were large.",
+        "Optionally pair it with a trend filter and a hard stop (not tested here)."
+      ],
+      "works_when": "Range-bound or gently rising markets where dips are bought and price snaps back within a few bars.",
+      "fails_when": "Strong downtrends or crashes, where price rides the lower band down - a 70%+ win rate does not protect you from the few giant losers.",
+      "mnq_es_application": "Bollinger bands are standard on MNQ charts, so this is easy to watch; but for day trading, the 1-hour tests show the average win is small, and costs ate most of it on QQQ. A fast stop and a clear trend filter are essential, and this source tested stocks/ETFs, not futures.",
+      "disclaimer": "Educational only, not financial advice. Backtests are historical simulations; they do not predict future results and usually assume cleaner fills than a live account gets."
+    }
+  },
+  {
+    "id": "bull-flag-bulkowski",
+    "setup_name": "Bull Flag Chart Pattern",
+    "category": [
+      "swing",
+      "breakout",
+      "trend"
+    ],
+    "market_timeframe": "US stocks, daily charts, flags lasting under 3 weeks after a steep flagpole",
+    "test_period": "Statistics updated Aug 27, 2020; underlying sample years not itemized on the page (bull-market results)",
+    "sample_size": "'Hundreds of perfect trades' (exact count not stated on the flags page)",
+    "win_rate_pct": null,
+    "win_rate_display": "Not reported as a win rate. Published instead: break-even failure rate 44% for upward breakouts (share that fail to rise at least 5%)",
+    "other_stats": {
+      "avg_rise": "9% average rise for upward breakouts (measured on the short-term price swing, not to the ultimate high)",
+      "price_target": "46% of upward flags reached the measure-rule price target",
+      "down_breakouts": "bear flags: 45% break-even failure rate, average decline 8%, 46% meet target",
+      "volume": "volume trends down inside the flag in 74% of up-breakout flags",
+      "breakout_direction": "price broke upward 60% of the time",
+      "by_decade_avg_rise": "flags' average rise fell from 14% (1990s) to 12% (2000s) to 6% (2010s); median 9% / 7% / 4% (Bulkowski 'Time Performance' page)"
+    },
+    "costs_slippage": "Not applicable - pattern statistics, no commissions or slippage modeled; 'break-even failure rate' uses a 5% move as the cost-of-trading hurdle.",
+    "caveats": [
+      "The page says its numbers are based on what Bulkowski calls 'perfect trades' and does not spell out the selection, so live results on flags you pick in real time may be worse.",
+      "Daily charts and weeks-long flags: not 1-minute or 5-minute bull flags on MNQ.",
+      "Average rise has shrunk by decade (14% in the 1990s to 6% in the 2010s) per Bulkowski's own data.",
+      "Statistics come from the author's book/website (Encyclopedia of Chart Patterns); not independently peer-reviewed.",
+      "Flags are not ranked by Bulkowski because the performance measure is a short-term swing."
+    ],
+    "source": {
+      "title": "Flags (Bulkowski on Flags), Encyclopedia of Chart Patterns statistics",
+      "authors": "Thomas N. Bulkowski",
+      "year": 2020,
+      "note": "thepatternsite.com, statistics updated 8/27/2020; glossary definition of break-even failure rate also read.",
+      "url": "https://www.thepatternsite.com/flags.html",
+      "canonical_url": "https://www.thepatternsite.com/flags.html"
+    },
+    "additional_sources": [
+      {
+        "title": "Time Performance (chart pattern performance over decades)",
+        "authors": "Thomas N. Bulkowski",
+        "year": 2020,
+        "url": "https://thepatternsite.com/TimePerformance.html"
+      },
+      {
+        "title": "Glossary (break even failure rate)",
+        "authors": "Thomas N. Bulkowski",
+        "year": 2020,
+        "url": "https://www.thepatternsite.com/glossary.html"
+      }
+    ],
+    "source_quality": "book",
+    "takeaway": "On daily stock charts 44% of upward-breakout bull flags failed to rise even 5%, and the average swing was 9%, which is a modest edge, not a sure thing; the 'break-even failure rate' is the closest published stat to a win rate.",
+    "beginner_guide": {
+      "what_it_is": "A flag is a short pause shaped like a small tilted rectangle after a steep move (the flagpole). A bull flag after an upward pole suggests the uptrend may resume when price breaks out of the top of the flag.",
+      "rules": [
+        "Find a steep, fast price run (the flagpole) lasting several days.",
+        "Look for a tight, slightly downward-tilted flag that lasts less than 3 weeks, with volume drifting lower inside it.",
+        "Entry: when price breaks up out of the flag (Bulkowski measures from the open of the day after the breakout).",
+        "Target (measure rule): add the flagpole height times the 46% 'meet target' figure to the bottom of the flag - this is the page's own method.",
+        "Stop: not defined in the source; many traders place it just below the flag, but that is common practice, not a published rule."
+      ],
+      "works_when": "Tight flags after a near-vertical pole, flags with a downward tilt in an upward move, and breakouts near the yearly low (best performers, per Bulkowski).",
+      "fails_when": "Loose, jagged flags; weak or slow flagpoles; patterns longer than 3 weeks (those are rectangles or channels); flags in the recent decade when average gains were smaller.",
+      "mnq_es_application": "Many MNQ day traders use 1- to 5-minute bull flags, but Bulkowski's numbers are for daily stock charts and cannot be assumed to hold on intraday futures. Use it as a pattern vocabulary, then collect your own journal stats on MNQ flags before trusting any win rate.",
+      "disclaimer": "Educational only, not financial advice. Backtests are historical simulations; they do not predict future results and usually assume cleaner fills than a live account gets."
+    }
+  }
+]
