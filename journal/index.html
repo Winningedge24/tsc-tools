@@ -7,8 +7,8 @@
   <meta name="description" content="Free trading journal for Traders Support Collective. Log trades, see win rate and an equity curve, and keep daily notes. Saved in this browser. Optional Discord sign-in can sync it across your devices. Educational, not financial advice.">
   <title>Trading journal · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
-  <link rel="stylesheet" href="../assets/site.css?v=4">
-  <link rel="stylesheet" href="journal.css?v=5">
+  <link rel="stylesheet" href="../assets/site.css?v=6">
+  <link rel="stylesheet" href="journal.css?v=6">
 </head>
 <body data-page="journal">
   <a class="skip" href="#content">Skip to content</a>
@@ -85,9 +85,13 @@
       </div>
     </div>
     <p class="sync-notice" id="sync-notice" role="status" hidden></p>
-    <p class="privacy-note" id="privacy-note" hidden>Sign-in is optional. If you sign in with Discord, this browser keeps the journal and a copy is stored for that Discord account: trades, daily notes, deletions, custom chips, CSV column maps, and the starting balance. Only that account can read and write its rows. You can still export JSON while signed in. Signing out asks whether to keep or clear the copy in this browser.</p>
+    <details class="fold" id="privacy-note" data-fold="closed" open hidden>
+      <summary>About Discord sign-in</summary>
+      <p class="privacy-note">Sign-in is optional. If you sign in with Discord, this browser keeps the journal and a copy is stored for that Discord account: trades, daily notes, deletions, custom chips, CSV column maps, and the starting balance. Only that account can read and write its rows. You can still export JSON while signed in. Signing out asks whether to keep or clear the copy in this browser.</p>
+    </details>
 
-    <section class="how-card" id="how-to-journal" aria-labelledby="how-heading">
+    <details class="how-card fold" id="how-to-journal" data-phone-panel="more" data-fold="closed" open aria-labelledby="how-heading">
+      <summary>How to journal</summary>
       <div class="section-head">
         <h2 id="how-heading">How to journal</h2>
         <button type="button" class="btn" id="how-dismiss">Hide</button>
@@ -99,14 +103,26 @@
         <li>Read the coaching line before the next trade. A green trade that broke a rule is still a bad rep.</li>
       </ol>
       <button type="button" class="btn" id="how-replay">Show the short tour</button>
-    </section>
+    </details>
 
-    <p class="local-notice" id="local-notice">Your journal is saved only in this browser on this device. It is not on a TSC server. Clearing site data, or opening this page in another browser, starts empty. Export a JSON backup to keep a copy.</p>
+    <details class="fold" id="local-fold" data-fold="closed" open>
+      <summary>Saved in this browser</summary>
+      <p class="local-notice" id="local-notice">Your journal is saved only in this browser on this device. It is not on a TSC server. Clearing site data, or opening this page in another browser, starts empty. Export a JSON backup to keep a copy.</p>
+    </details>
     <p class="backup-banner" id="backup-banner" role="status">Last backup: never</p>
     <p class="callout danger" id="storage-error" hidden></p>
     <noscript><p class="callout warn">The journal needs JavaScript to save trades in this browser. Nothing is sent to a server.</p></noscript>
 
-    <form id="filters" class="filter-bar" aria-label="Filter the dashboard">
+    <div class="phone-tabs" role="tablist" aria-label="Journal sections">
+      <button type="button" role="tab" id="phone-tab-trades" data-phone-tab="trades" aria-pressed="true" aria-selected="true" aria-controls="trades-panel">Trades</button>
+      <button type="button" role="tab" id="phone-tab-curve" data-phone-tab="curve" aria-pressed="false" aria-selected="false" aria-controls="stats-panel">Curve</button>
+      <button type="button" role="tab" id="phone-tab-insights" data-phone-tab="insights" aria-pressed="false" aria-selected="false" aria-controls="insights">Insights</button>
+      <button type="button" role="tab" id="phone-tab-more" data-phone-tab="more" aria-pressed="false" aria-selected="false" aria-controls="notes-panel">More</button>
+    </div>
+
+    <details class="fold" data-fold="closed" open>
+      <summary>Filters</summary>
+      <form id="filters" class="filter-bar" aria-label="Filter the dashboard">
       <div class="field">
         <label for="filter-from">From</label>
         <input id="filter-from" type="date">
@@ -135,16 +151,17 @@
         </select>
       </div>
       <button type="button" class="btn" id="filter-clear">Clear filters</button>
-    </form>
-    <p class="note" id="filter-range-note" hidden>The start date is after the end date.</p>
+      </form>
+      <p class="note" id="filter-range-note" hidden>The start date is after the end date.</p>
+    </details>
 
-    <section aria-labelledby="stats-heading">
+    <section id="stats-panel" aria-labelledby="stats-heading" data-phone-panel="curve">
       <h2 id="stats-heading">Stats</h2>
       <p class="note" id="stats-scope">Stats use the filters above.</p>
       <div class="stat-grid" id="stats"></div>
     </section>
 
-    <section aria-labelledby="equity-heading">
+    <section id="equity-panel" aria-labelledby="equity-heading" data-phone-panel="curve">
       <h2 id="equity-heading">Equity curve</h2>
       <div class="equity-tools">
         <label for="start-balance">Starting balance</label>
@@ -154,23 +171,28 @@
       <div id="equity"></div>
     </section>
 
-    <section aria-labelledby="insights-heading" id="insights">
+    <section aria-labelledby="insights-heading" id="insights" data-phone-panel="insights">
       <h2 id="insights-heading">Patterns</h2>
       <div id="insights-weekly"></div>
       <div id="insights-body"></div>
     </section>
 
-    <section aria-labelledby="trades-heading">
+    <section id="trades-panel" aria-labelledby="trades-heading" data-phone-panel="trades">
       <div class="section-head">
         <h2 id="trades-heading">Trades</h2>
         <div class="journal-actions">
           <button type="button" class="btn primary" id="add-trade">Log a trade</button>
           <button type="button" class="btn primary" id="journal-open">Journal</button>
-          <button type="button" class="btn" id="add-trade-manual">Advanced / manual entry</button>
-          <button type="button" class="btn" id="import-csv">Import broker CSV</button>
-          <button type="button" class="btn" id="review-next" hidden>Review next trade</button>
-          <button type="button" class="btn" id="load-sample">Load sample trades</button>
-          <button type="button" class="btn" id="remove-sample" hidden>Remove sample trades</button>
+          <details class="inline-fold" data-fold="closed" open>
+            <summary>More actions</summary>
+            <div class="journal-actions">
+              <button type="button" class="btn" id="add-trade-manual">Advanced / manual entry</button>
+              <button type="button" class="btn" id="import-csv">Import broker CSV</button>
+              <button type="button" class="btn" id="review-next" hidden>Review next trade</button>
+              <button type="button" class="btn" id="load-sample">Load sample trades</button>
+              <button type="button" class="btn" id="remove-sample" hidden>Remove sample trades</button>
+            </div>
+          </details>
         </div>
       </div>
       <div class="list-tools">
@@ -220,7 +242,7 @@
       <div class="trade-cards" id="trade-cards"></div>
     </section>
 
-    <section aria-labelledby="notes-heading">
+    <section id="notes-panel" aria-labelledby="notes-heading" data-phone-panel="more">
       <h2 id="notes-heading">Daily notes</h2>
       <p class="note">A pre-market plan and a post-session review for one date. One note per day, saved with the trades.</p>
       <article id="daily-recap" class="recap-card" aria-live="polite"></article>
@@ -247,8 +269,8 @@
       <ul class="note-list" id="note-list"></ul>
     </section>
 
-    <section id="backup" aria-labelledby="backup-heading">
-      <h2 id="backup-heading">Backup</h2>
+    <details class="section-fold" id="backup" data-phone-panel="more" data-fold="closed" open aria-labelledby="backup-heading">
+      <summary id="backup-heading">Backup</summary>
       <p id="backup-status">Last backup: never</p>
       <p class="note">JSON is the full backup, including notes and deletions. CSV is a spreadsheet of the trades only. A reminder shows after 7 days without a JSON backup, or after 20 new trades. Image files are not stored.</p>
       <div class="journal-actions">
@@ -258,7 +280,7 @@
         <button type="button" class="btn danger" id="reset-storage" hidden>Reset this browser</button>
       </div>
       <input id="import-file" class="sr-only" type="file" accept="application/json,.json">
-    </section>
+    </details>
 
     <footer class="page-foot">Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.</footer>
   </div>
@@ -612,14 +634,14 @@
   <p id="live" class="sr-only" role="status" aria-live="polite"></p>
   <script src="../assets/supabase-config.js?v=2"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
-  <script src="../assets/site-nav.js?v=4"></script>
-  <script src="guide.js?v=5"></script>
-  <script src="csv-import.js?v=5"></script>
-  <script src="journal.js?v=5"></script>
-  <script src="capture.js?v=5"></script>
-  <script src="sync.js?v=5"></script>
-  <script src="journal-ui.js?v=5"></script>
-  <script src="capture-ui.js?v=5"></script>
-  <script src="sync-ui.js?v=5"></script>
+  <script src="../assets/site-nav.js?v=6"></script>
+  <script src="guide.js?v=6"></script>
+  <script src="csv-import.js?v=6"></script>
+  <script src="journal.js?v=6"></script>
+  <script src="capture.js?v=6"></script>
+  <script src="sync.js?v=6"></script>
+  <script src="journal-ui.js?v=6"></script>
+  <script src="capture-ui.js?v=6"></script>
+  <script src="sync-ui.js?v=6"></script>
 </body>
 </html>

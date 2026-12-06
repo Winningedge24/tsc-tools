@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="description" content="Free futures position size calculator. Enter your account, risk, and trade levels to see how many contracts to trade, your dollar risk and reward, and the reward-to-risk ratio.">
   <title>TSC Futures Position Size Calculator</title>
-  <link rel="stylesheet" href="../assets/site.css?v=4">
+  <link rel="stylesheet" href="../assets/site.css?v=6">
 </head>
 <body data-page="calculator">
   <a class="skip" href="#content">Skip to content</a>
@@ -63,10 +63,10 @@
       <p class="lede">Enter your account, risk, and how many points your stop and target are to see how many contracts to trade, your dollar risk and reward, and the reward-to-risk ratio. You can also switch to prices. Target is optional.</p>
     </div>
 
-    <div class="explainer">
-      <h2>What this does</h2>
+    <details class="explainer fold" data-fold="closed" open>
+      <summary>What this does</summary>
       <p>It tells you how many contracts to trade so that if your stop gets hit, you only lose the amount you chose.</p>
-    </div>
+    </details>
 
     <section>
       <h2>Trade setup</h2>
@@ -151,16 +151,16 @@
       <div id="result"></div>
     </section>
 
-    <section>
-      <h2>Your plan</h2>
+    <details class="section-fold" data-fold="closed" open>
+      <summary>Your plan</summary>
       <div id="plan"></div>
-    </section>
+    </details>
 
-    <section>
-      <h2>Breakdown</h2>
+    <details class="section-fold" data-fold="closed" open>
+      <summary>Breakdown</summary>
       <div id="breakdown"></div>
       <p class="note">Contracts are rounded down so you never go over your risk budget. Commissions and slippage are not included.</p>
-    </section>
+    </details>
 
     <details class="specs">
       <summary>Contract specs</summary>
@@ -183,7 +183,7 @@
     <footer class="page-foot">Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.</footer>
   </div>
   <script src="../assets/journal-badge.js?v=3"></script>
-  <script src="../assets/site-nav.js?v=4"></script>
+  <script src="../assets/site-nav.js?v=6"></script>
   <script>
     const SPECS = {
       ES:  { name: "E-mini S&P 500",           pv: 50,    tick: 0.25 },

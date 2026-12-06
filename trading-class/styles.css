@@ -533,11 +533,22 @@ main:focus-visible { outline: none; }
   .chapter-tile { grid-template-columns: 104px 1fr; }
   .progress-row { grid-template-columns: 96px 1fr; }
   .progress-row .btn { grid-column: 1 / -1; justify-self: start; }
-  h1 { font-size: 1.7rem; }
-  .term-title { font-size: 1.7rem; }
-  .page-line { font-size: 1.08rem; }
-  .wrap { padding: 22px 16px 48px; }
-  .reader { padding: 20px 16px 16px; }
+  h1 { font-size: 1.45rem; }
+  .term-title { font-size: 1.45rem; }
+  .page-line { font-size: 1.02rem; }
+  .wrap { padding: 14px 12px 28px; }
+  .page-intro { margin-bottom: 12px; }
+  .reader { padding: 14px 12px 12px; }
+  .card-body { padding: 10px 10px 12px; }
+  .page-foot { margin-top: 14px; font-size: 0.75rem; line-height: 1.35; }
+}
+
+@media (max-width: 480px) {
+  h1 { font-size: 1.28rem; }
+  .term-title { font-size: 1.3rem; }
+  .chapter-tile { grid-template-columns: 84px 1fr; gap: 8px; padding: 8px; }
+  .page-line { font-size: 1rem; }
+  .wrap { padding: 10px 10px 22px; }
 }
 
 @media (max-width: 460px) {
