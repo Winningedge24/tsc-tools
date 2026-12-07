@@ -63,6 +63,11 @@ This redirect is Discord → Supabase. It is not the journal page.
 
    Add any other local port you use the same way (`http://localhost:<port>/journal/`).
 
+   The hub banner's **Log in with Discord** button returns to the journal URL above, because that URL is already allowed. To land on the hub instead, add:
+
+   - `https://winningedge24.github.io/tsc-tools/`
+   - `https://winningedge24.github.io/tsc-tools/index.html`
+
 ## 6. Paste the public config
 
 1. In Supabase, open **Project Settings** → **API**.
