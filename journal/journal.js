@@ -1138,6 +1138,87 @@
     return draft;
   }
 
+  function monthPad(n) { return String(n).padStart(2, "0"); }
+
+  function monthKey(date) {
+    return date.getUTCFullYear() + "-" + monthPad(date.getUTCMonth() + 1) + "-" + monthPad(date.getUTCDate());
+  }
+
+  function monthCell(date, inMonth, byDay, noteDays) {
+    var key = monthKey(date);
+    var bucket = byDay[key] || { net: 0, count: 0 };
+    var tone = "";
+    if (bucket.count) tone = bucket.net > 0 ? "win" : bucket.net < 0 ? "loss" : "flat";
+    return {
+      date: key,
+      inMonth: inMonth,
+      netPnl: bucket.count ? bucket.net : 0,
+      count: bucket.count,
+      tone: tone,
+      hasNote: !!noteDays[key]
+    };
+  }
+
+  function monthCalendar(trades, notes, year, month) {
+    var y = Number(year);
+    var m = Number(month);
+    var months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    var summary = { netPnl: 0, tradeCount: 0, winDays: 0, lossDays: 0, flatDays: 0, winRate: null };
+    if (!Number.isFinite(y) || !Number.isFinite(m) || m < 1 || m > 12 || Math.round(m) !== m) {
+      return { year: y, month: m, label: "", weeks: [], summary: summary };
+    }
+    var byDay = {};
+    (Array.isArray(trades) ? trades : []).forEach(function (trade) {
+      var day = String(trade && trade.tradedAt || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+      if (!byDay[day]) byDay[day] = { net: 0, count: 0 };
+      byDay[day].net = roundMoney(byDay[day].net + pnlOf(trade));
+      byDay[day].count += 1;
+    });
+    var noteDays = {};
+    (Array.isArray(notes) ? notes : []).forEach(function (note) {
+      var day = String(note && note.date || "");
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day)) noteDays[day] = true;
+    });
+    var firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+    var daysIn = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    var cells = [];
+    for (var lead = 0; lead < firstDow; lead++) {
+      cells.push(monthCell(new Date(Date.UTC(y, m - 1, 1 - (firstDow - lead))), false, byDay, noteDays));
+    }
+    for (var day = 1; day <= daysIn; day++) {
+      cells.push(monthCell(new Date(Date.UTC(y, m - 1, day)), true, byDay, noteDays));
+    }
+    var extra = 1;
+    while (cells.length % 7 !== 0) {
+      cells.push(monthCell(new Date(Date.UTC(y, m - 1, daysIn + extra)), false, byDay, noteDays));
+      extra += 1;
+    }
+    var weeks = [];
+    for (var index = 0; index < cells.length; index += 7) {
+      var days = cells.slice(index, index + 7);
+      var net = 0;
+      var count = 0;
+      days.forEach(function (item) {
+        net += item.netPnl;
+        count += item.count;
+      });
+      weeks.push({ days: days, netPnl: roundMoney(net), count: count });
+    }
+    cells.forEach(function (item) {
+      if (!item.inMonth) return;
+      summary.tradeCount += item.count;
+      summary.netPnl = roundMoney(summary.netPnl + item.netPnl);
+      if (!item.count) return;
+      if (item.netPnl > 0) summary.winDays += 1;
+      else if (item.netPnl < 0) summary.lossDays += 1;
+      else summary.flatDays += 1;
+    });
+    var decided = summary.winDays + summary.lossDays;
+    summary.winRate = decided ? summary.winDays / decided : null;
+    return { year: y, month: m, label: months[m - 1] + " " + y, weeks: weeks, summary: summary };
+  }
+
   function serializeJournal(journal, options) {
     var copy = clone(journal);
     copy.app = APP_ID;
@@ -1174,6 +1255,7 @@
     deleteRecord: deleteRecord,
     stripSamples: stripSamples,
     sampleJournal: sampleJournal,
+    monthCalendar: monthCalendar,
     serializeJournal: serializeJournal,
     parseTagList: parseTagList,
     ENTRY_VERSION: guideApi.ENTRY_VERSION,
