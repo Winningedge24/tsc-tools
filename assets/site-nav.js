@@ -485,6 +485,9 @@
 
       function paint(session) {
         var user = session && session.user ? session.user : null;
+        try {
+          page.dispatchEvent(new CustomEvent("tsc-auth", { detail: { user: user } }));
+        } catch (err) { /* the banner can stay on the signed-out profile */ }
         if (!user) {
           login.hidden = false;
           signed.hidden = true;

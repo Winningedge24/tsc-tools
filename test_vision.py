@@ -99,8 +99,6 @@ class VisionTests(unittest.TestCase):
             "My goal",
             "Set as my vision",
             "vision-chip",
-            "vision-login",
-            "Log in with Discord",
             "Regenerate",
             ".from(",
             "upsert",
@@ -150,7 +148,9 @@ class VisionTests(unittest.TestCase):
         self.assertIn("assets/vision/yacht-1600.webp 1600w", data["srcset"])
         self.assertEqual(data["jpg"], "assets/vision/yacht.jpg")
         self.assertTrue(all(item.startswith("center ") for item in data["focus"]))
-        self.assertEqual(data["view"]["tagline"], "Trade for the life you want")
+        self.assertEqual(data["view"]["greeting"], "Welcome, trader")
+        self.assertTrue(data["view"]["showLogin"])
+        self.assertFalse(data["view"]["showStats"])
         self.assertEqual(data["view"]["banner"], "yacht")
         self.assertEqual(data["view"]["dotCount"], 10)
         self.assertNotIn("loginLabel", data["view"])
@@ -208,6 +208,60 @@ class VisionTests(unittest.TestCase):
         self.assertEqual(data["menu"], ["Journal", "Sync status", "Sign out"])
         self.assertTrue(data["loggedOut"])
         self.assertIsNone(data["legacy"])
+
+    def test_profile_uses_discord_and_local_journal_stats(self) -> None:
+        data = self.js(
+            r"""
+            const journal = { trades: [
+              { id: 'a', tradedAt: '2026-12-01T10:00', pnl: 100 },
+              { id: 'b', tradedAt: '2026-12-02T10:00', pnl: -40 },
+              { id: 'c', tradedAt: '2026-12-03T10:00', pnl: 20 },
+              { id: 'd', tradedAt: '2026-12-04T10:00', pnl: 10 }
+            ]};
+            const empty = v.statLine(v.journalStats(null));
+            const line = v.statLine(v.journalStats(journal));
+            const scratch = v.journalStats({ trades: [{ id: 's', tradedAt: '2026-12-01', pnl: 0 }] });
+            const signed = v.present({
+              signedIn: true,
+              hour: 18,
+              name: 'Alex Trader',
+              journal: journal
+            });
+            process.stdout.write(JSON.stringify({
+              empty: empty,
+              line: line,
+              scratch: scratch.streak,
+              initials: v.initials('Alex Trader'),
+              one: v.initials('Sam'),
+              url: v.avatarUrl({ user_metadata: { picture: 'https://cdn.example/a.png' } }),
+              bad: v.avatarUrl({ user_metadata: { avatar_url: 'javascript:alert(1)' } }),
+              greet: v.profileGreeting(18, 'Alex Trader', true),
+              welcome: v.profileGreeting(9, '', false),
+              night: v.greetingWhen(23),
+              signed: signed
+            }));
+            """
+        )
+        self.assertEqual(data["empty"]["net"], "—")
+        self.assertEqual(data["empty"]["winRate"], "—")
+        self.assertEqual(data["empty"]["trades"], "—")
+        self.assertEqual(data["empty"]["streak"], "—")
+        self.assertFalse(data["empty"]["show"])
+        self.assertEqual(data["line"]["net"], "+$90")
+        self.assertEqual(data["line"]["winRate"], "75%")
+        self.assertEqual(data["line"]["trades"], "4")
+        self.assertEqual(data["line"]["streak"], "2 wins")
+        self.assertIsNone(data["scratch"])
+        self.assertEqual(data["initials"], "AT")
+        self.assertEqual(data["one"], "SA")
+        self.assertEqual(data["url"], "https://cdn.example/a.png")
+        self.assertEqual(data["bad"], "")
+        self.assertEqual(data["greet"], "Good evening, Alex Trader")
+        self.assertEqual(data["welcome"], "Welcome, trader")
+        self.assertEqual(data["night"], "Still up")
+        self.assertEqual(data["signed"]["handle"], "Discord member")
+        self.assertTrue(data["signed"]["showStats"])
+        self.assertFalse(data["signed"]["showLogin"])
 
 
 if __name__ == "__main__":
