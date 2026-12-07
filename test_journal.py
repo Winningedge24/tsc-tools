@@ -119,6 +119,7 @@ class JournalPageTests(unittest.TestCase):
             "meme-coins/index.html",
             "trading-class/index.html",
             "journal/index.html",
+            "news/index.html",
         ):
             html = (ROOT / rel).read_text(encoding="utf-8")
             self.assertIn("journal-nav", html)

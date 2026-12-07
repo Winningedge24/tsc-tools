@@ -274,6 +274,7 @@ class SharedChromeTests(unittest.TestCase):
             ROOT / "trading-class" / "index.html",
             ROOT / "journal" / "index.html",
             ROOT / "studies" / "index.html",
+            ROOT / "news" / "index.html",
         ]
         for path in pages:
             html = path.read_text(encoding="utf-8")
