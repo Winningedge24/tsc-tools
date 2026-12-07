@@ -2534,6 +2534,111 @@
           "stage": "cooling_off"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-07T07:00:40-08:00",
+      "mentions": {
+        "TSLA": {
+          "mentions": 111,
+          "stage": "heating_up"
+        },
+        "AG": {
+          "mentions": 24,
+          "stage": "early_buzz"
+        },
+        "GOOGL": {
+          "mentions": 17,
+          "stage": "heating_up"
+        },
+        "GLP": {
+          "mentions": 17,
+          "stage": "early_buzz"
+        },
+        "PB": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "BYND": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "NYT": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "INTC": {
+          "mentions": 18,
+          "stage": "heating_up"
+        },
+        "OPEN": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 699,
+          "stage": "heating_up"
+        },
+        "MU": {
+          "mentions": 53,
+          "stage": "heating_up"
+        },
+        "META": {
+          "mentions": 19,
+          "stage": "heating_up"
+        },
+        "ATS": {
+          "mentions": 7,
+          "stage": "early_buzz"
+        },
+        "SNDK": {
+          "mentions": 29,
+          "stage": "heating_up"
+        },
+        "GOOG": {
+          "mentions": 17,
+          "stage": "heating_up"
+        },
+        "IBKR": {
+          "mentions": 13,
+          "stage": "early_buzz"
+        },
+        "CIA": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        },
+        "ET": {
+          "mentions": 26,
+          "stage": "heating_up"
+        },
+        "MSFT": {
+          "mentions": 9,
+          "stage": "heating_up"
+        },
+        "AAPL": {
+          "mentions": 15,
+          "stage": "heating_up"
+        },
+        "MAGA": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "CRWV": {
+          "mentions": 13,
+          "stage": "heating_up"
+        },
+        "AMD": {
+          "mentions": 35,
+          "stage": "heating_up"
+        },
+        "MSTR": {
+          "mentions": 56,
+          "stage": "peak_frenzy"
+        },
+        "ASTS": {
+          "mentions": 7,
+          "stage": "early_buzz"
+        }
+      }
     }
   ]
 }
