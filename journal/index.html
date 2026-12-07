@@ -7,8 +7,8 @@
   <meta name="description" content="Free trading journal for Traders Support Collective. Log trades, see win rate and an equity curve, and keep daily notes. Saved in this browser. Optional Discord sign-in can sync it across your devices. Educational, not financial advice.">
   <title>Trading journal · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
-  <link rel="stylesheet" href="../assets/site.css?v=9">
-  <link rel="stylesheet" href="journal.css?v=7">
+  <link rel="stylesheet" href="../assets/site.css?v=10">
+  <link rel="stylesheet" href="journal.css?v=8">
 </head>
 <body data-page="journal">
   <a class="skip" href="#content">Skip to content</a>
@@ -177,6 +177,17 @@
       <h2 id="insights-heading">Patterns</h2>
       <div id="insights-weekly"></div>
       <div id="insights-body"></div>
+    </section>
+
+    <section id="calendar" class="calendar" aria-labelledby="cal-label" data-phone-panel="trades">
+      <div class="cal-nav">
+        <button type="button" class="btn" id="cal-prev" aria-label="Previous month">Prev</button>
+        <h2 id="cal-label">Calendar</h2>
+        <button type="button" class="btn" id="cal-next" aria-label="Next month">Next</button>
+        <button type="button" class="btn" id="cal-today">Today</button>
+      </div>
+      <div class="cal-summary" id="cal-summary" aria-live="polite"></div>
+      <div class="cal-grid" id="cal-grid" role="grid" aria-labelledby="cal-label"></div>
     </section>
 
     <section id="trades-panel" aria-labelledby="trades-heading" data-phone-panel="trades">
@@ -544,13 +555,13 @@
   </dialog>
 
   <dialog id="log-dialog" class="journal-dialog tool" aria-labelledby="log-title">
-    <form id="log-form" class="dialog-body" autocomplete="off">
+    <form id="log-form" class="dialog-body sheet-form" autocomplete="off">
       <div class="section-head">
         <h2 id="log-title">Log a trade</h2>
         <button type="button" class="btn" id="log-cancel">Close</button>
       </div>
+      <div class="sheet-scroll">
       <p class="note">Symbol, side, time, size, and the result. The session comes from the clock. No reflection questions. Save now and journal it later.</p>
-      <div id="log-errors" class="callout danger" role="alert" hidden></div>
       <div class="field">
         <label for="log-symbol">Symbol</label>
         <input id="log-symbol" maxlength="16" value="MNQ" required>
@@ -584,6 +595,8 @@
         <label for="log-pnl">P&amp;L ($)</label>
         <input id="log-pnl" inputmode="decimal" placeholder="0.00">
       </div>
+      </div>
+      <p id="log-errors" class="callout danger" role="alert" hidden></p>
       <div class="journal-actions">
         <button type="button" class="btn primary" id="log-save">Save trade</button>
         <button type="button" class="btn" id="log-csv">Import broker CSV</button>
@@ -633,18 +646,35 @@
     </div>
   </dialog>
 
+  <dialog id="day-dialog" class="journal-dialog day-dialog tool" aria-labelledby="day-title">
+    <div class="dialog-body">
+      <div class="section-head">
+        <h2 id="day-title">Day</h2>
+        <button type="button" class="btn" id="day-close">Close</button>
+      </div>
+      <p id="day-summary" class="note"></p>
+      <div id="day-trades"></div>
+      <div id="day-note" class="day-note"></div>
+      <div class="journal-actions">
+        <button type="button" class="btn primary" id="day-log">Log a trade</button>
+        <button type="button" class="btn" id="day-journal">Journal this day</button>
+      </div>
+    </div>
+  </dialog>
+
+  <p id="save-confirm" class="save-confirm" role="status" hidden>Saved</p>
   <p id="live" class="sr-only" role="status" aria-live="polite"></p>
   <script src="../assets/supabase-config.js?v=2"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=2"></script>
-  <script src="../assets/site-nav.js?v=9"></script>
-  <script src="guide.js?v=7"></script>
-  <script src="csv-import.js?v=7"></script>
-  <script src="journal.js?v=7"></script>
-  <script src="capture.js?v=7"></script>
-  <script src="sync.js?v=7"></script>
-  <script src="journal-ui.js?v=7"></script>
-  <script src="capture-ui.js?v=7"></script>
-  <script src="sync-ui.js?v=7"></script>
+  <script src="../assets/site-nav.js?v=10"></script>
+  <script src="guide.js?v=8"></script>
+  <script src="csv-import.js?v=8"></script>
+  <script src="journal.js?v=8"></script>
+  <script src="capture.js?v=8"></script>
+  <script src="sync.js?v=8"></script>
+  <script src="journal-ui.js?v=8"></script>
+  <script src="capture-ui.js?v=8"></script>
+  <script src="sync-ui.js?v=8"></script>
 </body>
 </html>
