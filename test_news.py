@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -281,6 +282,7 @@ async function main() {
   assert.ok(decoded.includes('posted_at.lt."2026-12-07T15:00:00.000Z"'));
   assert.ok(decoded.includes("id.lt.15"));
   assert.ok(decoded.includes("limit=30"));
+  assert.ok(decoded.includes("image_url"));
 
   const nasty = "<img src=x onerror=alert(1)>&'\"></script><script>alert(1)</script>";
   const nowMs = Date.parse("2026-12-07T16:00:00.000Z");
@@ -297,6 +299,7 @@ async function main() {
         source: nasty,
         published_at: published,
         summary: nasty,
+        image_url: "javascript:alert(1)",
         posted_at: posted
       }, {
         id: 8,
@@ -306,6 +309,7 @@ async function main() {
         source: "Desk",
         published_at: published,
         summary: "A plain briefing.",
+        image_url: "https://cdn.example.com/outlook.jpg?q=1",
         posted_at: "2026-12-07T15:30:00.000Z"
       }]
     }]
@@ -338,6 +342,8 @@ async function main() {
   assert.ok(!tags(card).includes("SCRIPT"));
   assert.strictEqual(card.querySelector(".news-title").children.length, 0);
   assert.strictEqual(card.querySelector(".news-brief p").children.length, 0);
+  assert.strictEqual(card.querySelector("img"), null);
+  assert.ok(card.className.indexOf("has-image") === -1);
 
   const linked = byId(list, 8);
   const anchor = linked.querySelector("a");
@@ -347,6 +353,16 @@ async function main() {
   assert.ok(anchor.getAttribute("href").startsWith("https://example.com/outlook"));
   assert.ok(!anchor.getAttribute("href").includes("<"));
   assert.strictEqual(linked.querySelector(".news-badge").textContent, "Weekly outlook");
+  const photo = linked.querySelector("img");
+  assert.ok(photo);
+  assert.strictEqual(photo.getAttribute("src"), "https://cdn.example.com/outlook.jpg?q=1");
+  assert.strictEqual(photo.getAttribute("alt"), "Weekly outlook");
+  assert.strictEqual(photo.getAttribute("loading"), "lazy");
+  assert.strictEqual(photo.getAttribute("referrerpolicy"), "no-referrer");
+  assert.strictEqual(photo.parentNode.className, "news-thumb");
+  assert.ok(linked.className.indexOf("has-image") !== -1);
+  assert.ok(tags(linked).includes("IMG"));
+  assert.ok(!tags(linked).includes("SCRIPT"));
 
   const rows = [];
   for (let id = 30; id >= 1; id -= 1) {
@@ -461,6 +477,69 @@ async function main() {
   await hashed.handle.whenIdle();
   assert.ok(decodeURIComponent(hashed.calls[0].url).includes("channel=eq.leadership"));
 
+  const imageDoc = new Document();
+  const withHttp = news.renderItem(imageDoc, {
+    id: 11,
+    channel: "market",
+    title: nasty,
+    url: "http://example.com/story",
+    source: "CNBC",
+    published_at: published,
+    summary: "",
+    image_url: "http://cdn.example.com/cnbc.jpg",
+    posted_at: posted
+  }, nowMs);
+  const httpImg = withHttp.querySelector("img");
+  assert.strictEqual(httpImg.getAttribute("src"), "http://cdn.example.com/cnbc.jpg");
+  assert.strictEqual(httpImg.getAttribute("alt"), nasty);
+  assert.ok(!tags(withHttp).includes("SCRIPT"));
+  httpImg.dispatchEvent({ type: "error" });
+  assert.strictEqual(withHttp.querySelector("img"), null);
+  assert.strictEqual(withHttp.querySelector(".news-thumb"), null);
+  assert.strictEqual(withHttp.className, "news-card");
+  assert.strictEqual(withHttp.querySelector(".news-title").textContent, nasty);
+
+  ["", null, "not a url", "data:image/png,abc", "javascript:alert(1)", "https://user:pass@cdn.example.com/a.jpg"].forEach((imageUrl) => {
+    const bare = news.renderItem(imageDoc, {
+      id: 12,
+      channel: "world",
+      title: "No photo",
+      url: "",
+      source: "BBC",
+      published_at: published,
+      summary: "",
+      image_url: imageUrl,
+      posted_at: posted
+    }, nowMs);
+    assert.strictEqual(bare.querySelector("img"), null, String(imageUrl));
+    assert.strictEqual(bare.className, "news-card");
+  });
+
+  const keptImage = news.normalize({
+    id: 13,
+    channel: "crypto",
+    title: "Cointelegraph",
+    url: "https://example.com/coin",
+    source: "Cointelegraph",
+    published_at: published,
+    summary: "Brief",
+    image_url: "https://cdn.example.com/coin.jpg",
+    posted_at: posted
+  });
+  assert.strictEqual(keptImage.image_url, "https://cdn.example.com/coin.jpg");
+  const droppedImage = news.normalize({
+    id: 14,
+    channel: "crypto",
+    title: "Cointelegraph",
+    url: "https://example.com/coin-2",
+    source: "Cointelegraph",
+    published_at: published,
+    summary: "Brief",
+    image_url: null,
+    posted_at: posted
+  });
+  assert.strictEqual(droppedImage.image_url, "");
+
   const offline = harness({ config: { SUPABASE_URL: "", SUPABASE_ANON_KEY: "" }, queue: [] });
   await offline.handle.whenIdle();
   assert.strictEqual(offline.calls.length, 0);
@@ -535,6 +614,15 @@ class NewsPageTests(unittest.TestCase):
         self.assertIn("../assets/app-chrome.js?v=", html)
         self.assertIn("../assets/supabase-config.js?v=", html)
         self.assertIn('src="news.js?v=', html)
+        js_version = re.search(r"news\.js\?v=(\d+)", html)
+        css_version = re.search(r"news\.css\?v=(\d+)", html)
+        self.assertIsNotNone(js_version)
+        self.assertIsNotNone(css_version)
+        self.assertGreaterEqual(int(js_version.group(1)), 2)
+        self.assertGreaterEqual(int(css_version.group(1)), 2)
+        self.assertIn("image_url", js)
+        self.assertIn('referrerpolicy", "no-referrer"', js)
+        self.assertIn('loading", "lazy"', js)
         self.assertIn("Updated hourly on weekdays", html)
         self.assertIn(">Load more<", html)
         self.assertIn("AI briefing", js)
