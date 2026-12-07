@@ -105,6 +105,30 @@
     return Math.round(value * 100) / 100;
   }
 
+  /* Dollar P&L from a decimal keypad. The field holds the absolute amount.
+     loss true, or a leading minus, stores a negative. Zero stays zero. */
+  function signedPnl(raw, loss) {
+    var text = String(raw == null ? "" : raw).trim();
+    var typedLoss = /^-/.test(text);
+    var abs = text.replace(/^[+-]/, "");
+    var isLoss = typedLoss || loss === true;
+    if (!abs) return { ok: true, empty: true, loss: isLoss, text: "", value: null, display: "" };
+    if (!/^\d+(\.\d+)?$/.test(abs)) {
+      return { ok: false, empty: false, loss: isLoss, text: (isLoss ? "-" : "") + abs, value: null, display: abs };
+    }
+    var amount = Number(abs);
+    if (amount === 0) return { ok: true, empty: false, loss: false, text: "0", value: 0, display: "0" };
+    var value = roundMoney(isLoss ? -amount : amount);
+    return {
+      ok: true,
+      empty: false,
+      loss: value < 0,
+      text: value < 0 ? "-" + abs : abs,
+      value: value,
+      display: abs
+    };
+  }
+
   function pointValueFor(symbol) {
     var key = String(symbol || "").trim().toUpperCase();
     if (Object.prototype.hasOwnProperty.call(POINT_VALUES, key)) return POINT_VALUES[key];
@@ -1238,6 +1262,7 @@
     escapeHtml: escapeHtml,
     pointValueFor: pointValueFor,
     calcPnlFromPrices: calcPnlFromPrices,
+    signedPnl: signedPnl,
     normalizeTrade: normalizeTrade,
     normalizeNote: normalizeNote,
     validateImport: validateImport,

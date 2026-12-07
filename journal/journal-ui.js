@@ -726,6 +726,7 @@
     doc.getElementById("trade-stop").value = "";
     doc.getElementById("trade-target").value = "";
     doc.getElementById("trade-pnl").value = "";
+    setTradeSign(false);
     doc.getElementById("trade-setup").value = "";
     doc.getElementById("trade-tags").value = "";
     doc.getElementById("trade-emotions").value = "";
@@ -756,7 +757,7 @@
     doc.getElementById("trade-exit").value = trade.exit == null ? "" : String(trade.exit);
     doc.getElementById("trade-stop").value = trade.stop == null ? "" : String(trade.stop);
     doc.getElementById("trade-target").value = trade.target == null ? "" : String(trade.target);
-    doc.getElementById("trade-pnl").value = String(trade.pnl);
+    paintTradePnl(trade.pnl);
     doc.getElementById("trade-setup").value = trade.setup || "";
     doc.getElementById("trade-tags").value = (trade.tags || []).join(", ");
     doc.getElementById("trade-notes").value = trade.notes || "";
@@ -808,6 +809,25 @@
     lastAutoSymbol = symbol.trim().toUpperCase();
   }
 
+  function setTradeSign(loss) {
+    doc.getElementById("trade-pnl-win").setAttribute("aria-pressed", loss ? "false" : "true");
+    doc.getElementById("trade-pnl-loss").setAttribute("aria-pressed", loss ? "true" : "false");
+  }
+
+  function tradeIsLoss() {
+    return doc.getElementById("trade-pnl-loss").getAttribute("aria-pressed") === "true";
+  }
+
+  function paintTradePnl(value) {
+    var parsed = api.signedPnl(value, false);
+    setTradeSign(parsed.loss);
+    doc.getElementById("trade-pnl").value = parsed.display;
+  }
+
+  function tradePnlText() {
+    return api.signedPnl(doc.getElementById("trade-pnl").value, tradeIsLoss()).text;
+  }
+
   function calculatePnl() {
     var pnl = api.calcPnlFromPrices({
       side: currentSide(),
@@ -821,7 +841,7 @@
       hint.textContent = "Enter entry, exit, contracts, and point value to calculate P&L.";
       return;
     }
-    doc.getElementById("trade-pnl").value = String(pnl);
+    paintTradePnl(pnl);
     hint.textContent = "Filled " + formatMoney(pnl) + " from prices. You can still type over it.";
   }
 
@@ -836,8 +856,10 @@
       size: numberOrNull("trade-size"),
       pointValue: numberOrNull("trade-point")
     });
-    var pnlValue = numberOrNull("trade-pnl");
-    var pnlMode = calculated != null && pnlValue != null && Math.abs(Number(pnlValue) - calculated) < 0.001 ? "points" : "manual";
+    var pnlText = tradePnlText();
+    var pnlValue = pnlText === "" ? null : Number(pnlText);
+    if (pnlText !== "" && !Number.isFinite(pnlValue)) pnlValue = pnlText;
+    var pnlMode = calculated != null && typeof pnlValue === "number" && Math.abs(pnlValue - calculated) < 0.001 ? "points" : "manual";
     var raw = {
       id: existing ? existing.id : api.createId(),
       createdAt: existing ? existing.createdAt : now,
@@ -850,7 +872,7 @@
       exit: doc.getElementById("trade-exit").value,
       stop: doc.getElementById("trade-stop").value,
       target: doc.getElementById("trade-target").value,
-      pnl: doc.getElementById("trade-pnl").value,
+      pnl: pnlText,
       pnlMode: pnlMode,
       pointValue: doc.getElementById("trade-point").value,
       setup: doc.getElementById("trade-setup").value,
@@ -1022,6 +1044,15 @@
   doc.getElementById("rules-partly").addEventListener("click", function () { setAdherence("partly"); });
   doc.getElementById("rules-no").addEventListener("click", function () { setAdherence("none"); });
   doc.getElementById("rules-unset").addEventListener("click", function () { setAdherence(""); });
+  doc.getElementById("trade-pnl-win").addEventListener("click", function () { setTradeSign(false); });
+  doc.getElementById("trade-pnl-loss").addEventListener("click", function () { setTradeSign(true); });
+  doc.getElementById("trade-pnl").addEventListener("input", function () {
+    var input = doc.getElementById("trade-pnl");
+    if (!/^[+-]/.test(input.value)) return;
+    var parsed = api.signedPnl(input.value, tradeIsLoss());
+    setTradeSign(parsed.loss);
+    input.value = parsed.display;
+  });
   doc.body.addEventListener("click", function (event) {
     var chip = event.target.closest("[data-chip]");
     if (!chip) return;
@@ -1543,7 +1574,18 @@
     var setupOther = doc.getElementById("guide-setup-other");
     if (setupOther) guide.setupOther = setupOther.value;
     var pnl = doc.getElementById("guide-pnl");
-    if (pnl) guide.pnl = pnl.value.trim();
+    if (pnl) {
+      var typed = pnl.value.trim();
+      if (/^-/.test(typed)) {
+        guide.result = "loss";
+        var parsed = api.signedPnl(typed, true);
+        pnl.value = parsed.display;
+        Array.prototype.forEach.call(doc.querySelectorAll("[data-result]"), function (button) {
+          button.setAttribute("aria-pressed", button.getAttribute("data-result") === "loss" ? "true" : "false");
+        });
+        guide.pnl = parsed.display;
+      } else guide.pnl = typed.replace(/^\+/, "");
+    }
     var entry = doc.getElementById("guide-entry");
     if (entry) guide.entry = entry.value.trim();
     var exit = doc.getElementById("guide-exit");

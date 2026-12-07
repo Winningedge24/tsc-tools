@@ -644,6 +644,28 @@ textarea:focus-visible {
   .hero-actions { display: grid; grid-template-columns: 1fr 1fr; }
 }
 
+.pnl-entry {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.pnl-entry .segmented {
+  margin: 0;
+  flex: 0 0 auto;
+}
+.pnl-entry .segmented button { min-width: 4.4rem; padding: 8px 12px; }
+.pnl-entry input { flex: 1 1 auto; min-width: 0; }
+.pnl-entry .segmented button[aria-pressed="true"]#log-pnl-win,
+.pnl-entry .segmented button[aria-pressed="true"]#trade-pnl-win {
+  background: var(--ok);
+  color: #fff;
+}
+.pnl-entry .segmented button[aria-pressed="true"]#log-pnl-loss,
+.pnl-entry .segmented button[aria-pressed="true"]#trade-pnl-loss {
+  background: var(--danger);
+  color: #fff;
+}
+
 .sheet-form {
   display: flex;
   flex-direction: column;
