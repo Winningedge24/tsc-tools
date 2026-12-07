@@ -1,7 +1,9 @@
-/* Thin rotating banner on the hub.
-   Ten curated photos live in assets/vision/. Nothing is typed and
-   nothing is sent to an image service. Sign-in lives in the site header.
-   tsc-vision-v1 is ignored. public.visions is unused; no new migration. */
+/* Thin rotating banner and profile header on the hub.
+   Ten curated photos live in assets/vision/. Nothing is typed into an
+   image service. Sign-in lives in the site header.
+   Display name and bio are stored by hub-hello under tsc-profile-v1.
+   tsc-vision-v1 is ignored. public.visions is a goal sentence plus a
+   banner seed, so this file does not read or write it. */
 (function (root, factory) {
   "use strict";
   var api = factory();
@@ -83,8 +85,9 @@
   }
 
   function profileGreeting(hour, name, signedIn) {
-    if (!signedIn) return "Welcome, trader";
-    var who = String(name || "").replace(/\s+/g, " ").trim() || "trader";
+    var who = String(name || "").replace(/\s+/g, " ").trim();
+    if (!who && !signedIn) return "Welcome, trader";
+    if (!who) who = "trader";
     return greetingWhen(hour) + ", " + who;
   }
 
@@ -103,15 +106,36 @@
     return "";
   }
 
-  function profileName(user) {
-    var scope = typeof globalThis !== "undefined" ? globalThis : null;
-    if (scope && scope.TscJournalSync && typeof scope.TscJournalSync.discordProfile === "function") {
-      return scope.TscJournalSync.discordProfile(user).name;
-    }
+  function tidyName(value, max) {
+    var text = String(value == null ? "" : value).replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
+    if (text.length > max) text = text.slice(0, max).trim();
+    return text;
+  }
+
+  function discordName(user) {
     var meta = user && user.user_metadata && typeof user.user_metadata === "object" ? user.user_metadata : {};
     var claims = meta.custom_claims && typeof meta.custom_claims === "object" ? meta.custom_claims : {};
-    var name = String(claims.global_name || meta.full_name || meta.name || meta.preferred_username || "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
-    return name || "Trader";
+    var globalName = tidyName(claims.global_name || meta.global_name || meta.full_name || meta.name || "", 80);
+    if (globalName && globalName !== "Discord account") return globalName;
+    var username = tidyName(meta.preferred_username || meta.user_name || meta.username || "", 80);
+    if (username) return username;
+    var scope = typeof globalThis !== "undefined" ? globalThis : null;
+    if (scope && scope.TscJournalSync && typeof scope.TscJournalSync.discordProfile === "function") {
+      var fromSync = tidyName(scope.TscJournalSync.discordProfile(user).name, 80);
+      if (fromSync && fromSync !== "Discord account") return fromSync;
+    }
+    return "";
+  }
+
+  function displayName(custom, user, signedIn) {
+    var chosen = tidyName(custom, 32);
+    if (chosen) return chosen;
+    if (signedIn) return discordName(user);
+    return "";
+  }
+
+  function profileName(user) {
+    return discordName(user) || "Trader";
   }
 
   function tradePnl(trade) {
@@ -304,14 +328,25 @@
     avatarWrap.appendChild(avatarMark);
     avatarWrap.appendChild(silhouette);
     var identity = el("div", "vision-identity");
+    var idTop = el("div", "vision-id-top");
+    var idCopy = el("div", "vision-id-copy");
     var hello = page.getElementById("hub-greeting");
     if (hello) {
       hello.classList.add("vision-hello");
-      identity.appendChild(hello);
+      idCopy.appendChild(hello);
     } else {
       hello = el("p", "vision-hello", "Welcome, trader");
-      identity.appendChild(hello);
+      idCopy.appendChild(hello);
     }
+    var bioEl = el("button", "vision-bio is-empty", "Add a bio");
+    bioEl.type = "button";
+    idCopy.appendChild(bioEl);
+    var editBtn = el("button", "vision-edit", "Edit profile");
+    editBtn.type = "button";
+    editBtn.setAttribute("aria-haspopup", "dialog");
+    editBtn.setAttribute("aria-controls", "profile-dialog");
+    idTop.appendChild(idCopy);
+    idTop.appendChild(editBtn);
     var handle = el("p", "vision-handle", "Discord member");
     handle.hidden = true;
     var login = el("button", "vision-login", "Log in with Discord");
@@ -332,6 +367,7 @@
       statsLink.appendChild(item);
       statNodes[label] = value;
     });
+    identity.appendChild(idTop);
     identity.appendChild(handle);
     identity.appendChild(login);
     identity.appendChild(statsLink);
@@ -339,17 +375,161 @@
     profile.appendChild(identity);
     host.appendChild(profile);
 
+    var dialog = page.createElement("dialog");
+    dialog.className = "profile-dialog";
+    dialog.id = "profile-dialog";
+    dialog.setAttribute("aria-labelledby", "profile-sheet-title");
+    dialog.innerHTML =
+      '<form class="profile-form">' +
+        '<div class="profile-grab" aria-hidden="true"></div>' +
+        '<h2 id="profile-sheet-title">Edit profile</h2>' +
+        '<div class="profile-guest">' +
+          '<p class="profile-guest-copy">Log in with Discord to use your Discord name.</p>' +
+          '<button type="button" class="profile-guest-login">Log in with Discord</button>' +
+        "</div>" +
+        '<label class="profile-field" for="profile-name"><span>Display name <em>(optional)</em></span>' +
+          '<input id="profile-name" name="display-name" maxlength="32" autocomplete="nickname" aria-describedby="profile-name-hint">' +
+        "</label>" +
+        '<p class="profile-hint" id="profile-name-hint"></p>' +
+        '<label class="profile-field" for="profile-bio"><span>Bio</span>' +
+          '<textarea id="profile-bio" name="bio" maxlength="150" rows="4" aria-describedby="profile-bio-count"></textarea>' +
+        "</label>" +
+        '<p class="profile-count" id="profile-bio-count">0 / 150</p>' +
+        '<div class="profile-actions">' +
+          '<button type="button" class="profile-cancel">Cancel</button>' +
+          '<button type="submit" class="profile-save">Save</button>' +
+        "</div>" +
+      "</form>";
+    if (page.body) page.body.appendChild(dialog);
+    var form = dialog.querySelector(".profile-form");
+    var guest = dialog.querySelector(".profile-guest");
+    var nameInput = dialog.querySelector("#profile-name");
+    var bioInput = dialog.querySelector("#profile-bio");
+    var hint = dialog.querySelector("#profile-name-hint");
+    var count = dialog.querySelector("#profile-bio-count");
+    var currentUser = null;
+    var lastFocus = null;
+
+    function storedProfile() {
+      var api = scope.TscHubHello;
+      if (api && typeof api.readStored === "function") return api.readStored();
+      var empty = { name: "", bio: "" };
+      if (!storage) return empty;
+      try {
+        var data = JSON.parse(storage.getItem("tsc-profile-v1") || "null");
+        if (!data || typeof data !== "object") return empty;
+        return { name: tidyName(data.name, 32), bio: plainBio(data.bio) };
+      } catch (err) { return empty; }
+    }
+
+    function plainBio(value) {
+      var api = scope.TscHubHello;
+      if (api && typeof api.cleanBio === "function") return api.cleanBio(value);
+      return String(value == null ? "" : value).replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<[^>\n]*>/g, "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim().slice(0, 150);
+    }
+
     function readJournal() {
       if (!storage) return null;
       try { return storage.getItem(JOURNAL_KEY); } catch (err) { return null; }
     }
 
+    function signedInUser(user) {
+      return !!(user && (user.id || user.user_metadata || user.email));
+    }
+
+    function paintCount() {
+      var len = bioInput.value.length;
+      count.textContent = len + " / 150";
+      count.classList.toggle("is-low", len >= 130);
+    }
+
+    function paintFormHints() {
+      var signedIn = signedInUser(currentUser);
+      var account = signedIn ? discordName(currentUser) : "";
+      nameInput.placeholder = account || "Trader";
+      hint.textContent = account ? "Leave blank to use your Discord name." : "Leave blank to stay Trader.";
+      guest.hidden = signedIn;
+    }
+
+    function commitProfile(name, bio) {
+      var api = scope.TscHubHello;
+      if (api && typeof api.saveProfile === "function") {
+        api.saveProfile(name, bio);
+        return;
+      }
+      var nextName = tidyName(name, 32).replace(/[<>&"']/g, "");
+      var nextBio = plainBio(bio);
+      if (!storage) return;
+      try {
+        if (!nextName && !nextBio) storage.removeItem("tsc-profile-v1");
+        else storage.setItem("tsc-profile-v1", JSON.stringify({ name: nextName, bio: nextBio, updatedAt: new Date().toISOString() }));
+      } catch (err) { /* the header still paints from the fields just saved */ }
+    }
+
+    function closeEditor() {
+      if (typeof dialog.close === "function" && dialog.open) dialog.close();
+      else dialog.removeAttribute("open");
+      page.body.classList.remove("profile-sheet-open");
+    }
+
+    function openEditor(focusBio) {
+      var profile = storedProfile();
+      nameInput.value = profile.name || "";
+      bioInput.value = plainBio(profile.bio);
+      paintCount();
+      paintFormHints();
+      lastFocus = page.activeElement;
+      page.body.classList.add("profile-sheet-open");
+      if (typeof dialog.showModal === "function") {
+        if (!dialog.open) dialog.showModal();
+      } else dialog.setAttribute("open", "");
+      (focusBio ? bioInput : nameInput).focus();
+    }
+
+    editBtn.addEventListener("click", function () { openEditor(false); });
+    bioEl.addEventListener("click", function () { openEditor(true); });
+    dialog.querySelector(".profile-cancel").addEventListener("click", closeEditor);
+    dialog.querySelector(".profile-guest-login").addEventListener("click", function () {
+      var header = page.querySelector(".site-auth-login");
+      if (header && !header.hidden) header.click();
+    });
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      commitProfile(nameInput.value, bioInput.value);
+      closeEditor();
+      paintProfile(currentUser);
+    });
+    bioInput.addEventListener("input", function () {
+      if (bioInput.value.length > 150) bioInput.value = bioInput.value.slice(0, 150);
+      paintCount();
+    });
+    dialog.addEventListener("click", function (event) {
+      if (event.target === dialog) closeEditor();
+    });
+    dialog.addEventListener("close", function () {
+      page.body.classList.remove("profile-sheet-open");
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    });
+    page.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" || !dialog.open) return;
+      event.preventDefault();
+      closeEditor();
+    });
+
     function paintProfile(user) {
-      var signedIn = !!(user && (user.id || user.user_metadata || user.email));
-      var name = signedIn ? profileName(user) : "";
-      hello.textContent = profileGreeting(new Date().getHours(), name, signedIn);
+      currentUser = user || null;
+      var signedIn = signedInUser(currentUser);
+      var profile = storedProfile();
+      var name = displayName(profile.name, currentUser, signedIn);
+      var lineText = profileGreeting(new Date().getHours(), name, signedIn);
+      hello.textContent = lineText;
+      if (page && typeof page.title === "string") page.title = lineText + " · TSC Tools";
+      var bio = plainBio(profile.bio);
+      bioEl.textContent = bio || "Add a bio";
+      bioEl.classList.toggle("is-empty", !bio);
       handle.hidden = !signedIn;
       login.hidden = signedIn;
+      if (dialog.open) paintFormHints();
       var line = statLine(journalStats(readJournal()));
       statsLink.hidden = !signedIn && !line.show;
       statNodes["Net P&L"].textContent = line.net;
@@ -357,20 +537,21 @@
       statNodes["Trades"].textContent = line.trades;
       statNodes["Streak"].textContent = line.streak;
       statNodes["Net P&L"].className = line.net.charAt(0) === "+" ? "is-up" : line.net.charAt(0) === "-" ? "is-down" : "";
-      var picture = signedIn ? avatarUrl(user) : "";
+      var picture = signedIn ? avatarUrl(currentUser) : "";
+      var avatarName = name || "Trader";
       if (picture) {
         avatarImg.hidden = false;
         avatarImg.src = picture;
         avatarMark.hidden = true;
         silhouette.hidden = true;
-        avatarWrap.setAttribute("aria-label", name);
+        avatarWrap.setAttribute("aria-label", avatarName);
       } else if (signedIn) {
         avatarImg.removeAttribute("src");
         avatarImg.hidden = true;
         avatarMark.hidden = false;
-        avatarMark.textContent = initials(name);
+        avatarMark.textContent = initials(avatarName);
         silhouette.hidden = true;
-        avatarWrap.setAttribute("aria-label", name);
+        avatarWrap.setAttribute("aria-label", avatarName);
       } else {
         avatarImg.removeAttribute("src");
         avatarImg.hidden = true;
@@ -382,6 +563,9 @@
 
     page.addEventListener("tsc-auth", function (event) {
       paintProfile(event.detail && event.detail.user);
+    });
+    page.addEventListener("tsc-profile", function () {
+      paintProfile(currentUser);
     });
     paintProfile(null);
 
@@ -522,6 +706,8 @@
     profileGreeting: profileGreeting,
     initials: initials,
     avatarUrl: avatarUrl,
+    discordName: discordName,
+    displayName: displayName,
     profileName: profileName,
     journalStats: journalStats,
     formatMoney: formatMoney,
