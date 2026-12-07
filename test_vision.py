@@ -87,6 +87,17 @@ class VisionTests(unittest.TestCase):
         self.assertNotIn("vision-banner", css)
         self.assertNotIn("my-vision", css)
         self.assertNotIn("vision", nav)
+        self.assertNotIn('id="hub-name"', html)
+        self.assertNotIn("Clear name", html)
+        self.assertNotIn("Edit name", html)
+        self.assertNotIn("hub-name-form", html)
+        for needed in ("Edit profile", "Add a bio", "Display name", "profile-dialog", "textContent", "maxlength=\"150\""):
+            self.assertIn(needed, source)
+        profiles = (ROOT / "supabase" / "migrations" / "0005_profiles.sql").read_text(encoding="utf-8")
+        self.assertIn("(select auth.uid()) = user_id", profiles)
+        self.assertIn("public.profiles", profiles)
+        self.assertNotIn(".from(", source)
+        self.assertNotIn("upsert", source)
         self.assertIn("aspect-ratio: 5 / 1", vision_css)
         self.assertIn("max-height: 250px", vision_css)
         self.assertIn("aspect-ratio: 3 / 1", vision_css)
@@ -237,7 +248,14 @@ class VisionTests(unittest.TestCase):
               bad: v.avatarUrl({ user_metadata: { avatar_url: 'javascript:alert(1)' } }),
               greet: v.profileGreeting(18, 'Alex Trader', true),
               welcome: v.profileGreeting(9, '', false),
+              namedOut: v.profileGreeting(9, 'Sean', false),
               night: v.greetingWhen(23),
+              globalName: v.displayName('', { user_metadata: { custom_claims: { global_name: 'Alex Trader' }, full_name: 'Alex T', preferred_username: 'alex_user' } }, true),
+              fullName: v.displayName('', { user_metadata: { full_name: 'Alex Trader', preferred_username: 'alex_user' } }, true),
+              username: v.displayName('', { user_metadata: { preferred_username: 'alex_user', user_name: 'old_name' } }, true),
+              custom: v.displayName('Sean', { user_metadata: { preferred_username: 'alex_user' } }, true),
+              cleared: v.displayName('   ', { user_metadata: { preferred_username: 'alex_user' } }, true),
+              guest: v.displayName('', null, false),
               signed: signed
             }));
             """
@@ -258,7 +276,14 @@ class VisionTests(unittest.TestCase):
         self.assertEqual(data["bad"], "")
         self.assertEqual(data["greet"], "Good evening, Alex Trader")
         self.assertEqual(data["welcome"], "Welcome, trader")
+        self.assertEqual(data["namedOut"], "Good morning, Sean")
         self.assertEqual(data["night"], "Still up")
+        self.assertEqual(data["globalName"], "Alex Trader")
+        self.assertEqual(data["fullName"], "Alex Trader")
+        self.assertEqual(data["username"], "alex_user")
+        self.assertEqual(data["custom"], "Sean")
+        self.assertEqual(data["cleared"], "alex_user")
+        self.assertEqual(data["guest"], "")
         self.assertEqual(data["signed"]["handle"], "Discord member")
         self.assertTrue(data["signed"]["showStats"])
         self.assertFalse(data["signed"]["showLogin"])
