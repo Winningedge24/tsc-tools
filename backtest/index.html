@@ -8,7 +8,7 @@
   <title>Replay backtest · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=10">
-  <link rel="stylesheet" href="backtest.css?v=1">
+  <link rel="stylesheet" href="backtest.css?v=2">
 </head>
 <body data-page="backtest">
   <a class="skip" href="#content">Skip to content</a>
@@ -95,34 +95,56 @@
 
     <div class="bt-stage">
       <div class="bt-chart-card">
-        <div class="bt-transport">
-          <button type="button" class="btn primary" id="play" aria-pressed="false">Play</button>
-          <button type="button" class="btn" id="pause">Pause</button>
-          <button type="button" class="btn" id="step">Step</button>
-          <label class="bt-mini">Speed
-            <select id="speed" aria-label="Playback speed">
-              <option value="1">1x</option>
-              <option value="2" selected>2x</option>
-              <option value="5">5x</option>
-              <option value="10">10x</option>
-            </select>
-          </label>
-          <label class="bt-mini">Timeframe
-            <select id="tf" aria-label="Chart timeframe"></select>
-          </label>
-          <label class="bt-check"><input type="checkbox" id="vwap" checked> Session VWAP</label>
+        <div class="bt-tvbar">
+          <div class="bt-symbol" id="tv-symbol">—</div>
+          <div class="bt-tfs" id="tf-buttons" role="group" aria-label="Timeframe"></div>
+          <select id="tf" class="bt-native" aria-hidden="true" tabindex="-1"></select>
+          <div class="bt-ind-wrap">
+            <button type="button" class="bt-tvbtn" id="ind-btn" aria-expanded="false" aria-controls="ind-menu">Indicators</button>
+            <div class="bt-menu" id="ind-menu" hidden>
+              <input id="ind-search" type="search" placeholder="Search indicators" aria-label="Search indicators" autocomplete="off">
+              <div id="ind-list"></div>
+              <p class="bt-menu-note">Indicators use only bars the replay has revealed.</p>
+            </div>
+          </div>
+          <div class="bt-replay">
+            <button type="button" class="btn primary" id="play" aria-pressed="false">Play</button>
+            <button type="button" class="btn" id="pause">Pause</button>
+            <button type="button" class="btn" id="step">Step</button>
+            <label class="bt-mini">Speed
+              <select id="speed" aria-label="Playback speed">
+                <option value="1">1x</option>
+                <option value="2" selected>2x</option>
+                <option value="5">5x</option>
+                <option value="10">10x</option>
+              </select>
+            </label>
+          </div>
+          <div class="bt-jump">
+            <label class="bt-mini" for="start-date">Start (ET)</label>
+            <input id="start-date" type="date" aria-label="Start date, Eastern time">
+            <input id="start-time" type="time" value="09:30" aria-label="Start time, Eastern time">
+            <button type="button" class="btn" id="go">Go</button>
+            <button type="button" class="btn" id="rth">RTH 9:30 ET</button>
+            <button type="button" class="btn" id="globex">Globex 18:00 ET</button>
+          </div>
+          <button type="button" class="bt-tvbtn bt-draw-toggle" id="draw-toggle" aria-expanded="false" aria-controls="toolbar">Draw</button>
         </div>
-        <div class="bt-start">
-          <label class="bt-mini" for="start-date">Start (ET)</label>
-          <input id="start-date" type="date" aria-label="Start date, Eastern time">
-          <input id="start-time" type="time" value="09:30" aria-label="Start time, Eastern time">
-          <button type="button" class="btn" id="go">Go</button>
-          <button type="button" class="btn" id="rth">RTH 9:30 ET</button>
-          <button type="button" class="btn" id="globex">Globex 18:00 ET</button>
-        </div>
-        <div class="bt-chart-wrap">
-          <div id="chart" class="bt-chart" role="img" aria-label="Replay candlestick chart. Future bars stay hidden."></div>
-          <p class="bt-pos" id="pos-badge" hidden></p>
+        <div class="bt-workspace">
+          <div class="bt-toolbar" id="toolbar" role="toolbar" aria-label="Drawing tools"></div>
+          <div class="bt-chart-col">
+            <div class="bt-plot" id="plot">
+              <div id="chart" class="bt-chart" role="img" aria-label="Replay candlestick chart. Future bars stay hidden."></div>
+              <canvas id="draw-layer" class="bt-draw" aria-hidden="true"></canvas>
+              <div class="bt-legend" id="legend">
+                <div class="bt-ohlc" id="ohlc"></div>
+                <div id="legend-studies"></div>
+                <div id="study-settings" hidden></div>
+              </div>
+              <p class="bt-pos" id="pos-badge" hidden></p>
+            </div>
+            <div id="pane-stack" class="bt-pane-stack" hidden></div>
+          </div>
         </div>
         <p class="bt-attr">Charting by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts</a> (Apache-2.0). Times shown in US Eastern. Volume is the histogram at the bottom.</p>
       </div>
@@ -279,14 +301,16 @@
   <script src="vendor/lightweight-charts.standalone.production.js"></script>
   <script src="../journal/guide.js?v=9"></script>
   <script src="../journal/journal.js?v=9"></script>
-  <script src="time.js?v=1"></script>
+  <script src="time.js?v=2"></script>
   <script src="parsers.js?v=1"></script>
-  <script src="engine.js?v=1"></script>
+  <script src="engine.js?v=2"></script>
   <script src="store.js?v=1"></script>
   <script src="journal-adapter.js?v=1"></script>
+  <script src="drawings.js?v=2"></script>
+  <script src="chart-ui.js?v=2"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=11"></script>
-  <script src="backtest.js?v=1"></script>
+  <script src="backtest.js?v=2"></script>
 </body>
 </html>

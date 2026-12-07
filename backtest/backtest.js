@@ -7,6 +7,7 @@
   var store = window.TscBacktestStore;
   var journal = window.TscBacktestJournal;
   var CAP = 1600;
+  var chartUi = null;
 
   var S = {
     bars: [],
@@ -20,6 +21,10 @@
     speed: 2,
     vwapOn: true,
     vwapMode: "globex",
+    studies: [],
+    studyCache: {},
+    bandFills: [],
+    hover: null,
     playing: false,
     timer: null,
     saveTimer: null,
@@ -143,6 +148,7 @@
     backdrop.hidden = !on;
     document.body.classList.toggle("bt-ticket-open", on);
     $("fab").setAttribute("aria-expanded", on ? "true" : "false");
+    if (on && chartUi) chartUi.closeDrawSheet();
   }
 
   function showPanel(name) {
@@ -195,7 +201,7 @@
     var speed = $("speed");
     if (speed && document.activeElement !== speed) speed.value = String(S.speed || 2);
     if (document.activeElement !== $("tf")) $("tf").value = S.tf || "1m";
-    $("vwap").checked = S.vwapOn !== false;
+    if (chartUi) chartUi.refreshTf();
     var dollars = s.riskMode === "dollars";
     $("mode-points").setAttribute("aria-pressed", dollars ? "false" : "true");
     $("mode-dollars").setAttribute("aria-pressed", dollars ? "true" : "false");
@@ -211,81 +217,7 @@
   }
 
   function ensureChart() {
-    if (S.chart || !window.LightweightCharts) return;
-    var el = $("chart");
-    var width = el.clientWidth || el.parentNode.clientWidth || 800;
-    var height = el.clientHeight || 520;
-    S.chart = LightweightCharts.createChart(el, {
-      width: width,
-      height: height,
-      layout: {
-        background: { type: "solid", color: "#ffffff" },
-        textColor: "#5c6773",
-        fontFamily: '"Segoe UI", system-ui, sans-serif',
-        fontSize: 12
-      },
-      grid: {
-        vertLines: { color: "#eef1f4" },
-        horzLines: { color: "#eef1f4" }
-      },
-      rightPriceScale: { borderColor: "#e3e7ec", scaleMargins: { top: 0.08, bottom: 0.24 } },
-      timeScale: { borderColor: "#e3e7ec", timeVisible: true, secondsVisible: false, rightOffset: 4 },
-      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
-      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
-    });
-    S.candle = S.chart.addCandlestickSeries({
-      upColor: "#0f6b4c",
-      downColor: "#9b2c2c",
-      borderUpColor: "#0f6b4c",
-      borderDownColor: "#9b2c2c",
-      wickUpColor: "#0f6b4c",
-      wickDownColor: "#9b2c2c",
-      priceFormat: { type: "price", precision: 2, minMove: 0.01 },
-      autoscaleInfoProvider: function (original) {
-        var res = original();
-        var pos = S.engine && S.engine.position;
-        if (!res || !res.priceRange || !pos) return res;
-        var range = res.priceRange;
-        var min = typeof range.minValue === "function" ? range.minValue() : range.minValue;
-        var max = typeof range.maxValue === "function" ? range.maxValue() : range.maxValue;
-        [pos.entry, pos.stop, pos.target].forEach(function (price) {
-          if (price == null || !isFinite(price)) return;
-          if (price < min) min = price;
-          if (price > max) max = price;
-        });
-        var pad = Math.max((max - min) * 0.08, Math.abs(max) * 0.0008);
-        if (typeof range.minValue === "function") {
-          return { priceRange: { minValue: min - pad, maxValue: max + pad } };
-        }
-        range.minValue = min - pad;
-        range.maxValue = max + pad;
-        return res;
-      }
-    });
-    S.volume = S.chart.addHistogramSeries({
-      priceFormat: { type: "volume" },
-      priceScaleId: "",
-      priceLineVisible: false,
-      lastValueVisible: false
-    });
-    S.volume.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-    S.vwap = S.chart.addLineSeries({
-      color: "#0f5c56",
-      lineWidth: 2,
-      priceLineVisible: false,
-      lastValueVisible: true,
-      crosshairMarkerVisible: false,
-      title: "VWAP"
-    });
-    if (window.ResizeObserver) {
-      new ResizeObserver(function () {
-        var w = el.clientWidth;
-        var h = el.clientHeight;
-        if (w > 0 && h > 0) S.chart.resize(w, h);
-      }).observe(el);
-    }
-    bindDrag(el);
+    if (chartUi) chartUi.ensureChart();
   }
 
   function chartRows(candles) {
@@ -301,65 +233,26 @@
     return out;
   }
 
-  function paintVwap(candles, rows) {
-    if (!S.vwap) return;
-    if (!S.vwapOn || !candles.length) {
-      S.vwap.setData([]);
-      return;
-    }
-    var start = candles[0].from;
-    var end = candles[candles.length - 1].to;
-    var key0 = engine.sessionKey(S.bars[start].t, S.vwapMode);
-    while (start > 0 && engine.sessionKey(S.bars[start - 1].t, S.vwapMode) === key0) start--;
-    var acc = { key: null, pv: 0, v: 0 };
-    var values = new Array(candles.length);
-    var ci = 0;
-    for (var i = start; i <= end; i++) {
-      var value = engine.vwapPush(acc, S.bars[i], S.vwapMode);
-      while (ci < candles.length && candles[ci].to === i) {
-        values[ci] = value;
-        ci++;
-      }
-    }
-    var data = [];
-    var last = -1;
-    for (var k = 0; k < rows.length; k++) {
-      if (values[k] == null || rows[k].time <= last) continue;
-      last = rows[k].time;
-      data.push({ time: rows[k].time, value: values[k] });
-    }
-    S.vwap.setData(data);
-  }
-
   function paint(reset) {
     if (!S.candle) return;
     var range = null;
     try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
     var follow = !range || !S.painted.length || range.to >= S.painted.length - 3;
     var tfMs = engine.timeframeMs($("tf").value || "1m");
-    var candles = S.bars.length ? engine.aggregate(S.bars, 0, S.cursor, tfMs) : [];
-    if (candles.length > CAP) candles = candles.slice(candles.length - CAP);
+    var all = S.bars.length ? engine.aggregate(S.bars, 0, S.cursor, tfMs) : [];
+    var candles = all.length > CAP ? all.slice(all.length - CAP) : all;
     var rows = chartRows(candles);
-    var vol = rows.map(function (row) {
-      return {
-        time: row.time,
-        value: row.volume,
-        color: row.close >= row.open ? "rgba(15,107,76,0.45)" : "rgba(155,44,44,0.45)"
-      };
-    });
     var canUpdate = !reset && S.painted.length && rows.length && rows[0].time === S.painted[0].time;
     if (canUpdate && (rows.length === S.painted.length || rows.length === S.painted.length + 1)) {
       var last = rows[rows.length - 1];
       S.candle.update({ time: last.time, open: last.open, high: last.high, low: last.low, close: last.close });
-      S.volume.update(vol[vol.length - 1]);
     } else {
       S.candle.setData(rows.map(function (row) {
         return { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close };
       }));
-      S.volume.setData(vol);
     }
     S.painted = rows;
-    paintVwap(candles, rows);
+    if (chartUi) chartUi.paintStudies(all, candles, rows);
     syncLines();
     if (reset || !range) {
       S.chart.timeScale().setVisibleLogicalRange({
@@ -373,67 +266,12 @@
         to: rows.length + 5
       });
     }
+    if (chartUi) chartUi.afterPaint();
     renderClock();
   }
 
-  function lineOpts(price, color, title, dashed) {
-    return {
-      price: price,
-      color: color,
-      lineWidth: 2,
-      lineStyle: dashed ? LightweightCharts.LineStyle.Dashed : LightweightCharts.LineStyle.Solid,
-      axisLabelVisible: true,
-      title: title
-    };
-  }
-
   function syncLines() {
-    if (!S.candle) return;
-    var pos = S.engine && S.engine.position;
-    function put(key, price, color, title, dashed) {
-      if (price == null || !pos) {
-        if (S.lines[key]) {
-          S.candle.removePriceLine(S.lines[key]);
-          S.lines[key] = null;
-        }
-        return;
-      }
-      if (!S.lines[key]) S.lines[key] = S.candle.createPriceLine(lineOpts(price, color, title, dashed));
-      else S.lines[key].applyOptions({ price: price });
-    }
-    put("entry", pos && pos.entry, "#5c6773", "Entry", false);
-    put("stop", pos && pos.stop, "#9b2c2c", "Stop", true);
-    put("target", pos && pos.target, "#0f6b4c", "Target", true);
-    if (S.painted.length) {
-      var last = S.painted[S.painted.length - 1];
-      S.candle.update({ time: last.time, open: last.open, high: last.high, low: last.low, close: last.close });
-    }
-  }
-
-  function priceAt(event) {
-    var rect = $("chart").getBoundingClientRect();
-    return S.candle.coordinateToPrice(event.clientY - rect.top);
-  }
-
-  function hitLine(event) {
-    var pos = S.engine && S.engine.position;
-    if (!pos) return "";
-    var rect = $("chart").getBoundingClientRect();
-    var y = event.clientY - rect.top;
-    function near(price) {
-      if (price == null) return false;
-      var cy = S.candle.priceToCoordinate(price);
-      return cy != null && Math.abs(cy - y) <= 10;
-    }
-    if (near(pos.stop)) return "stop";
-    if (near(pos.target)) return "target";
-    return "";
-  }
-
-  function snap(price) {
-    var inst = instrumentById(S.settings.instrument);
-    var tick = inst && inst.tick > 0 ? inst.tick : 0.01;
-    return Math.round(price / tick) * tick;
+    if (chartUi) chartUi.syncLines();
   }
 
   function distText(kind, price) {
@@ -452,39 +290,6 @@
     setField("stop-dist", distText("stop", pos.stop));
     setField("target-dist", distText("target", pos.target));
     readSettings();
-  }
-
-  function bindDrag(el) {
-    el.addEventListener("pointerdown", function (event) {
-      var hit = hitLine(event);
-      if (!hit) return;
-      S.drag = hit;
-      try { el.setPointerCapture(event.pointerId); } catch (err) { /* pointer already released */ }
-      event.preventDefault();
-      event.stopPropagation();
-    }, true);
-    el.addEventListener("pointermove", function (event) {
-      if (!S.drag) {
-        el.style.cursor = hitLine(event) ? "ns-resize" : "";
-        return;
-      }
-      var price = priceAt(event);
-      if (price == null) return;
-      price = snap(price);
-      if (S.drag === "stop") engine.setStop(S.engine, price);
-      else engine.setTarget(S.engine, price);
-      syncLines();
-      writeDist();
-      renderTicket();
-      event.preventDefault();
-    }, true);
-    function endDrag() {
-      if (!S.drag) return;
-      S.drag = "";
-      scheduleSave();
-    }
-    el.addEventListener("pointerup", endDrag, true);
-    el.addEventListener("pointercancel", endDrag, true);
   }
 
   function applyBracket() {
@@ -515,11 +320,13 @@
     if (!S.meta) {
       el.textContent = "No data yet";
       el.classList.remove("is-demo");
+      if (chartUi) chartUi.refreshMeta();
       return;
     }
     if (S.meta.demo) {
       el.textContent = "Demo data: BTC";
       el.classList.add("is-demo");
+      if (chartUi) chartUi.refreshMeta();
       return;
     }
     el.classList.remove("is-demo");
@@ -528,6 +335,7 @@
     bits.push(sourceLabel(S.meta.source));
     bits.push(S.bars.length.toLocaleString() + " bars");
     el.textContent = bits.join(" · ");
+    if (chartUi) chartUi.refreshMeta();
   }
 
   function renderTicket() {
@@ -737,6 +545,7 @@
     };
     if (fresh) {
       applyInstrument(dataset);
+      S.studies = chartUi ? chartUi.defaultStudies() : [];
       S.sessionId = uid("sess");
       S.sessionName = dataset.demo ? "BTC demo" : (dataset.symbol || dataset.name || "Replay");
       S.tf = "1m";
@@ -758,13 +567,18 @@
     $("symbol-row").hidden = true;
     $("map-row").hidden = true;
     ensureChart();
+    if (chartUi) {
+      chartUi.sync();
+      chartUi.onDataset(S.meta && S.meta.id);
+      chartUi.applyPriceFormat();
+    }
     S.painted = [];
     paint(true);
     renderLive();
     var detail = S.bars.length
       ? S.bars.length.toLocaleString() + " bars, " + time.formatEt(S.bars[0].t) + " ET through " + time.formatEt(S.bars[S.bars.length - 1].t) + " ET."
       : "No bars loaded.";
-    $("data-detail").textContent = detail + " Saved in this browser. A replay remembers the cursor, the trades, and the settings.";
+    $("data-detail").textContent = detail + " Saved in this browser. A replay remembers the cursor, the trades, and the settings. Drawings are saved with this file.";
     if (S.meta && $("dataset").value !== S.meta.id) $("dataset").value = S.meta.id;
     scheduleSave();
   }
@@ -853,10 +667,11 @@
       name: S.sessionName,
       datasetId: S.meta.id,
       cursor: S.cursor,
-      tf: $("tf").value || "1m",
+      tf: $("tf").value || S.tf || "1m",
       speed: Number($("speed").value) || 2,
-      vwapOn: $("vwap").checked,
+      vwapOn: chartUi ? chartUi.vwapOn() : S.vwapOn !== false,
       vwapMode: S.vwapMode,
+      indicators: chartUi ? chartUi.captureIndicators() : S.studies,
       trades: S.engine ? S.engine.trades : [],
       position: S.engine ? S.engine.position : null,
       settings: S.settings,
@@ -914,6 +729,7 @@
       S.speed = session.speed || 2;
       S.vwapOn = session.vwapOn !== false;
       S.vwapMode = session.vwapMode || (dataset.demo ? "utc" : "globex");
+      S.studies = chartUi ? chartUi.studiesFromSession(session) : (session.indicators || []);
       S.cursor = session.cursor || 0;
       resetEngine();
       S.engine.trades = session.trades || [];
@@ -1235,16 +1051,12 @@
     });
     $("tf").addEventListener("change", function () {
       S.tf = this.value;
+      if (chartUi) chartUi.refreshTf();
       S.painted = [];
       paint(true);
       if (S.meta && S.meta.barMs && S.meta.barMs > engine.timeframeMs(S.tf) * 1.5) {
         setStatus("These bars are wider than " + S.tf + ", so a smaller timeframe cannot add detail.");
       }
-      scheduleSave();
-    });
-    $("vwap").addEventListener("change", function () {
-      S.vwapOn = this.checked;
-      paint(false);
       scheduleSave();
     });
     $("go").addEventListener("click", function () { seek(readStart()); });
@@ -1283,6 +1095,10 @@
       var inst = instrumentById(this.value);
       if (inst && inst.id !== "custom") $("point-value").value = String(inst.pointValue);
       readSettings();
+      if (chartUi) {
+        chartUi.applyPriceFormat();
+        chartUi.afterPaint();
+      }
       renderTicket();
       scheduleSave();
     });
@@ -1296,6 +1112,7 @@
       $(id).addEventListener("input", function () {
         readSettings();
         if (id === "stop-dist" || id === "target-dist") applyBracket();
+        if (chartUi && (id === "contracts" || id === "point-value")) chartUi.afterPaint();
         renderTicket();
         if (!$("panel-results").hidden) renderStats();
         scheduleSave();
@@ -1379,10 +1196,19 @@
     $("fab").addEventListener("click", function () { setTicket(true); });
     $("ticket-close").addEventListener("click", function () { setTicket(false); });
     $("ticket-backdrop").addEventListener("click", function () { setTicket(false); });
+    if (chartUi) chartUi.bindChrome();
     document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape") { setTicket(false); return; }
+      if (event.key === "Escape") {
+        setTicket(false);
+        if (chartUi) chartUi.closeOverlays();
+        return;
+      }
       var tag = (event.target && event.target.tagName || "").toLowerCase();
       if (tag === "input" || tag === "select" || tag === "textarea") return;
+      if ((event.key === "Delete" || event.key === "Backspace") && chartUi && chartUi.deleteSelected()) {
+        event.preventDefault();
+        return;
+      }
       if (event.key === " ") {
         event.preventDefault();
         if (S.playing) pause();
@@ -1405,6 +1231,36 @@
       setStatus("The replay scripts did not load.");
       return;
     }
+    chartUi = window.TscBacktestChart.create({
+      $: $,
+      S: S,
+      engine: engine,
+      time: time,
+      uid: uid,
+      esc: esc,
+      px: px,
+      instrumentById: instrumentById,
+      onBracketDrag: function () {
+        writeDist();
+        renderTicket();
+      },
+      onBracketEnd: function () { scheduleSave(); },
+      onStudiesChange: function () { scheduleSave(); },
+      repaint: function () { paint(false); },
+      spec: function () {
+        var inst = instrumentById(S.settings.instrument);
+        var stop = S.settings.stopDist;
+        var target = S.settings.targetDist;
+        var rr = stop != null && target != null && stop > 0 && target > 0 ? target / stop : 2;
+        return {
+          tick: inst && inst.tick > 0 ? inst.tick : 0.01,
+          pointValue: S.settings.pointValue || 1,
+          contracts: S.settings.contracts || 1,
+          rr: rr
+        };
+      }
+    });
+    S.studies = chartUi.defaultStudies();
     bind();
     ensureChart();
     if (!window.LightweightCharts) setStatus("The chart library did not load. Reload the page.");

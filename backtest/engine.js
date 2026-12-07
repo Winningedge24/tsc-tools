@@ -398,6 +398,263 @@
     };
   }
 
+  /* Causal indicators. Index i depends only on bars 0..i, so a replay
+     that has not revealed the future cannot leak it in. EMA and RMA
+     seed with a simple average of the first period of non-null values,
+     matching TradingView. Keltner Channels are an EMA with Wilder ATR.
+     DMI matches TradingView's Directional Movement Index (ta.dmi):
+     +DM/-DM start on bar 1, true range includes bar 0, both are Wilder
+     smoothed, and ADX is a second Wilder smooth of DX. */
+
+  function empty(len) {
+    var out = new Array(len);
+    for (var i = 0; i < len; i++) out[i] = null;
+    return out;
+  }
+
+  function rma(values, period) {
+    var len = values ? values.length : 0;
+    var out = empty(len);
+    var p = period | 0;
+    if (!(p >= 1)) return out;
+    var sum = 0;
+    var count = 0;
+    var prev = null;
+    for (var i = 0; i < len; i++) {
+      var v = values[i];
+      if (v == null || !isFinite(v)) continue;
+      if (prev == null) {
+        sum += v;
+        count++;
+        if (count < p) continue;
+        prev = sum / p;
+        out[i] = prev;
+      } else {
+        prev = (prev * (p - 1) + v) / p;
+        out[i] = prev;
+      }
+    }
+    return out;
+  }
+
+  function ema(values, period) {
+    var len = values ? values.length : 0;
+    var out = empty(len);
+    var p = period | 0;
+    if (!(p >= 1)) return out;
+    var k = 2 / (p + 1);
+    var sum = 0;
+    var count = 0;
+    var prev = null;
+    for (var i = 0; i < len; i++) {
+      var v = values[i];
+      if (v == null || !isFinite(v)) continue;
+      if (prev == null) {
+        sum += v;
+        count++;
+        if (count < p) continue;
+        prev = sum / p;
+        out[i] = prev;
+      } else {
+        prev = v * k + prev * (1 - k);
+        out[i] = prev;
+      }
+    }
+    return out;
+  }
+
+  function sma(values, period) {
+    var len = values ? values.length : 0;
+    var out = empty(len);
+    var p = period | 0;
+    if (!(p >= 1)) return out;
+    var sum = 0;
+    var count = 0;
+    for (var i = 0; i < len; i++) {
+      var v = Number(values[i]);
+      if (!isFinite(v)) {
+        sum = 0;
+        count = 0;
+        continue;
+      }
+      sum += v;
+      count++;
+      if (count > p) {
+        sum -= Number(values[i - p]);
+        count = p;
+      }
+      if (count === p) out[i] = sum / p;
+    }
+    return out;
+  }
+
+  function trueRanges(bars) {
+    var len = bars ? bars.length : 0;
+    var out = empty(len);
+    for (var i = 0; i < len; i++) {
+      var bar = bars[i];
+      var span = bar.h - bar.l;
+      if (!i) {
+        out[i] = span;
+        continue;
+      }
+      var prev = bars[i - 1].c;
+      out[i] = Math.max(span, Math.abs(bar.h - prev), Math.abs(bar.l - prev));
+    }
+    return out;
+  }
+
+  function atr(bars, period) {
+    return rma(trueRanges(bars || []), period);
+  }
+
+  function closesOf(bars) {
+    var out = new Array(bars.length);
+    for (var i = 0; i < bars.length; i++) out[i] = bars[i].c;
+    return out;
+  }
+
+  function keltner(bars, emaLength, atrLength, mult) {
+    var src = bars || [];
+    var mid = ema(closesOf(src), emaLength);
+    var range = atr(src, atrLength);
+    var m = Number(mult);
+    if (!isFinite(m)) m = 2;
+    var out = empty(src.length);
+    for (var i = 0; i < src.length; i++) {
+      if (mid[i] == null || range[i] == null) continue;
+      out[i] = {
+        mid: mid[i],
+        upper: mid[i] + m * range[i],
+        lower: mid[i] - m * range[i]
+      };
+    }
+    return out;
+  }
+
+  function bollinger(values, period, mult) {
+    var src = values || [];
+    var mid = sma(src, period);
+    var p = period | 0;
+    var m = Number(mult);
+    if (!isFinite(m)) m = 2;
+    var out = empty(src.length);
+    if (!(p >= 1)) return out;
+    for (var i = 0; i < src.length; i++) {
+      if (mid[i] == null) continue;
+      var sum = 0;
+      for (var j = i - p + 1; j <= i; j++) {
+        var d = src[j] - mid[i];
+        sum += d * d;
+      }
+      var dev = Math.sqrt(sum / p) * m;
+      out[i] = { mid: mid[i], upper: mid[i] + dev, lower: mid[i] - dev };
+    }
+    return out;
+  }
+
+  function rsi(values, period) {
+    var src = values || [];
+    var gains = empty(src.length);
+    var losses = empty(src.length);
+    for (var i = 1; i < src.length; i++) {
+      var change = src[i] - src[i - 1];
+      gains[i] = change > 0 ? change : 0;
+      losses[i] = change < 0 ? -change : 0;
+    }
+    var avgG = rma(gains, period);
+    var avgL = rma(losses, period);
+    var out = empty(src.length);
+    for (var k = 0; k < src.length; k++) {
+      if (avgG[k] == null || avgL[k] == null) continue;
+      if (avgL[k] === 0) out[k] = 100;
+      else out[k] = 100 - 100 / (1 + avgG[k] / avgL[k]);
+    }
+    return out;
+  }
+
+  function macd(values, fast, slow, signal) {
+    var src = values || [];
+    var fastE = ema(src, fast);
+    var slowE = ema(src, slow);
+    var line = empty(src.length);
+    for (var i = 0; i < src.length; i++) {
+      if (fastE[i] == null || slowE[i] == null) continue;
+      line[i] = fastE[i] - slowE[i];
+    }
+    var sig = ema(line, signal);
+    var out = empty(src.length);
+    for (var k = 0; k < src.length; k++) {
+      if (line[k] == null) continue;
+      out[k] = {
+        macd: line[k],
+        signal: sig[k],
+        hist: sig[k] == null ? null : line[k] - sig[k]
+      };
+    }
+    return out;
+  }
+
+  function dmi(bars, diLength, adxSmoothing) {
+    var src = bars || [];
+    var n = src.length;
+    var plusDM = empty(n);
+    var minusDM = empty(n);
+    var tr = empty(n);
+    for (var i = 0; i < n; i++) {
+      if (!i) {
+        tr[i] = src[i].h - src[i].l;
+        continue;
+      }
+      var up = src[i].h - src[i - 1].h;
+      var down = src[i - 1].l - src[i].l;
+      plusDM[i] = up > down && up > 0 ? up : 0;
+      minusDM[i] = down > up && down > 0 ? down : 0;
+      var prev = src[i - 1].c;
+      tr[i] = Math.max(src[i].h - src[i].l, Math.abs(src[i].h - prev), Math.abs(src[i].l - prev));
+    }
+    var smPlus = rma(plusDM, diLength);
+    var smMinus = rma(minusDM, diLength);
+    var smTr = rma(tr, diLength);
+    var plus = empty(n);
+    var minus = empty(n);
+    var dx = empty(n);
+    var lastPlus = null;
+    var lastMinus = null;
+    for (var k = 0; k < n; k++) {
+      var rawP = null;
+      var rawM = null;
+      if (smPlus[k] != null && smMinus[k] != null && smTr[k]) {
+        rawP = 100 * smPlus[k] / smTr[k];
+        rawM = 100 * smMinus[k] / smTr[k];
+      }
+      if (rawP == null || !isFinite(rawP)) plus[k] = lastPlus;
+      else {
+        plus[k] = rawP;
+        lastPlus = rawP;
+      }
+      if (rawM == null || !isFinite(rawM)) minus[k] = lastMinus;
+      else {
+        minus[k] = rawM;
+        lastMinus = rawM;
+      }
+      if (plus[k] == null || minus[k] == null) continue;
+      var sum = plus[k] + minus[k];
+      dx[k] = Math.abs(plus[k] - minus[k]) / (sum === 0 ? 1 : sum);
+    }
+    var adxR = rma(dx, adxSmoothing);
+    var out = empty(n);
+    for (var j = 0; j < n; j++) {
+      if (plus[j] == null && minus[j] == null) continue;
+      out[j] = {
+        plus: plus[j],
+        minus: minus[j],
+        adx: adxR[j] == null ? null : 100 * adxR[j]
+      };
+    }
+    return out;
+  }
+
   function money(value) {
     if (value == null || !isFinite(value)) return "—";
     var sign = value < 0 ? "-" : "";
@@ -424,6 +681,14 @@
     indexAtOrAfter: indexAtOrAfter,
     sessionKey: sessionKey,
     vwapPush: vwapPush,
+    ema: ema,
+    sma: sma,
+    atr: atr,
+    keltner: keltner,
+    bollinger: bollinger,
+    rsi: rsi,
+    macd: macd,
+    dmi: dmi,
     summarize: summarize,
     money: money
   };
