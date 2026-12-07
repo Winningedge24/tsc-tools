@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Manual replay backtester for futures practice. Upload your own CSV or try a Bitcoin demo. The file stays in your browser. Educational only, not financial advice.">
+  <title>Replay backtest · TSC Tools</title>
+  <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+  <link rel="stylesheet" href="../assets/site.css?v=8">
+  <link rel="stylesheet" href="backtest.css?v=1">
+</head>
+<body data-page="backtest">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0f5c56"/>
+          <path d="M8 22.5 V11.5 L16 8 L24 11.5 V22.5 L16 26 Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M16 8 V26" stroke="#fff" stroke-width="1.8"/>
+          <path d="M11 16.5 H14.2 M17.8 15 H21" stroke="#d7f3ef" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span>TSC Tools</span>
+      </a>
+      <nav id="site-menu" class="site-menu" aria-label="Primary">
+        <a class="menu-link journal-drawer" href="../journal/" data-nav="journal">Journal</a>
+        <a class="menu-link" href="../" data-nav="home">Home</a>
+        <a class="menu-link" href="../news/" data-nav="news">News</a>
+        <div class="menu-item">
+          <button type="button" class="menu-btn" id="courses-btn" aria-expanded="false" aria-controls="courses-panel">
+            Trading Academy
+          </button>
+          <div id="courses-panel" class="submenu" hidden>
+            <a href="../trading-class/"><span>All courses</span></a>
+            <a href="../trading-class/#/words"><span>Trading Words</span><span class="sub-meta">Beginner</span></a>
+            <a href="../trading-class/#/tools"><span>Indicators &amp; Tools</span><span class="sub-meta">Level 2</span></a>
+            <a href="../trading-class/#/ict"><span>ICT Concepts</span><span class="sub-meta">Level 3</span></a>
+          </div>
+        </div>
+        <a class="menu-link" href="../studies/" data-nav="studies">Strategy Studies</a>
+        <a class="menu-link" href="../trading-class/#/glossary">Dictionary</a>
+        <a class="menu-link" href="../trading-class/#/progress">My Progress</a>
+        <div class="menu-item menu-more">
+          <button type="button" class="menu-btn" id="more-btn" aria-expanded="false" aria-controls="more-panel">
+            Tools
+          </button>
+          <div id="more-panel" class="submenu" hidden>
+            <a href="../calculator/" data-nav="calculator">Position calculator</a>
+            <a href="./" data-nav="backtest">Replay backtest</a>
+            <a href="../meme-screener/" data-nav="tape">Hype Tape</a>
+            <a href="../meme-coins/" data-nav="pit">Meme Pit</a>
+          </div>
+        </div>
+      </nav>
+      <a class="journal-nav" href="../journal/" data-nav="journal">Journal<span class="journal-nav-count" id="journal-nav-count" hidden></span></a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle-box" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="sr-only" id="nav-toggle-label">Open menu</span>
+      </button>
+    </div>
+  </header>
+  <div class="nav-backdrop" id="nav-backdrop" hidden></div>
+
+  <div class="wrap tool bt-wrap" id="content">
+    <div class="page-intro">
+      <p class="level">Practice</p>
+      <h1>Replay backtest</h1>
+      <p class="lede">Step through a chart one bar at a time and practice the entry. Upload your own file, or start on the Bitcoin demo. Nothing you upload leaves this browser.</p>
+    </div>
+
+    <div class="bt-databar">
+      <p class="bt-source" id="data-badge">No data yet</p>
+      <p class="bt-clock" id="clock">—</p>
+      <div class="bt-data-actions">
+        <button type="button" class="btn primary" id="upload-btn">Upload CSV</button>
+        <input id="file" type="file" accept=".csv,.txt,text/csv,text/plain" hidden>
+        <button type="button" class="btn" id="demo">Demo data: BTC</button>
+        <select id="dataset" aria-label="Saved data"><option value="">Saved data</option></select>
+        <button type="button" class="bt-textbtn" id="open-help">How to load data</button>
+      </div>
+    </div>
+    <p class="status" id="status" role="status"></p>
+
+    <div class="bt-picker" id="symbol-row" hidden>
+      <label for="symbol">This file has more than one contract</label>
+      <div class="bt-picker-row">
+        <select id="symbol"></select>
+        <button type="button" class="btn primary" id="use-symbol">Use this contract</button>
+      </div>
+      <p class="note">Pick the month you want, or the continuous / front-month symbol if that is what you downloaded. The other contracts stay in the file on this device.</p>
+    </div>
+
+    <div class="bt-picker" id="map-row" hidden></div>
+
+    <div class="bt-stage">
+      <div class="bt-chart-card">
+        <div class="bt-transport">
+          <button type="button" class="btn primary" id="play" aria-pressed="false">Play</button>
+          <button type="button" class="btn" id="pause">Pause</button>
+          <button type="button" class="btn" id="step">Step</button>
+          <label class="bt-mini">Speed
+            <select id="speed" aria-label="Playback speed">
+              <option value="1">1x</option>
+              <option value="2" selected>2x</option>
+              <option value="5">5x</option>
+              <option value="10">10x</option>
+            </select>
+          </label>
+          <label class="bt-mini">Timeframe
+            <select id="tf" aria-label="Chart timeframe"></select>
+          </label>
+          <label class="bt-check"><input type="checkbox" id="vwap" checked> Session VWAP</label>
+        </div>
+        <div class="bt-start">
+          <label class="bt-mini" for="start-date">Start (ET)</label>
+          <input id="start-date" type="date" aria-label="Start date, Eastern time">
+          <input id="start-time" type="time" value="09:30" aria-label="Start time, Eastern time">
+          <button type="button" class="btn" id="go">Go</button>
+          <button type="button" class="btn" id="rth">RTH 9:30 ET</button>
+          <button type="button" class="btn" id="globex">Globex 18:00 ET</button>
+        </div>
+        <div class="bt-chart-wrap">
+          <div id="chart" class="bt-chart" role="img" aria-label="Replay candlestick chart. Future bars stay hidden."></div>
+          <p class="bt-pos" id="pos-badge" hidden></p>
+        </div>
+        <p class="bt-attr">Charting by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts</a> (Apache-2.0). Times shown in US Eastern. Volume is the histogram at the bottom.</p>
+      </div>
+
+      <aside class="bt-ticket" id="ticket" aria-label="Order ticket">
+        <div class="bt-ticket-head">
+          <h2>Order</h2>
+          <button type="button" class="btn bt-sheet-only" id="ticket-close">Close</button>
+        </div>
+        <div class="bt-pair">
+          <div class="field">
+            <label for="instrument">Instrument</label>
+            <select id="instrument"></select>
+          </div>
+          <div class="field">
+            <label for="point-value">$ / point</label>
+            <input id="point-value" type="number" inputmode="decimal" min="0" step="any" value="2">
+          </div>
+        </div>
+        <div class="bt-pair">
+          <div class="field">
+            <label for="contracts">Contracts</label>
+            <input id="contracts" type="number" inputmode="numeric" min="1" step="1" value="1">
+          </div>
+          <div class="field">
+            <label for="commission">Commission / side ($)</label>
+            <input id="commission" type="number" inputmode="decimal" min="0" step="any" value="0">
+          </div>
+        </div>
+        <div class="bt-sides">
+          <button type="button" class="btn bt-buy" id="btn-buy">Buy</button>
+          <button type="button" class="btn bt-sell" id="btn-sell">Sell</button>
+        </div>
+        <div class="segmented" role="group" aria-label="Stop and target units">
+          <button type="button" id="mode-points" aria-pressed="true">Points</button>
+          <button type="button" id="mode-dollars" aria-pressed="false">Dollars</button>
+        </div>
+        <div class="bt-pair">
+          <div class="field">
+            <label for="stop-dist" id="stop-label">Stop (points)</label>
+            <input id="stop-dist" type="number" inputmode="decimal" step="any" value="10">
+          </div>
+          <div class="field">
+            <label for="target-dist" id="target-label">Target (points)</label>
+            <input id="target-dist" type="number" inputmode="decimal" step="any" value="20">
+          </div>
+        </div>
+        <p class="bt-hint" id="risk-hint"></p>
+        <p class="bt-open" id="open-line">Flat. Buy or Sell fills on the next bar.</p>
+        <div class="bt-sides">
+          <button type="button" class="btn" id="breakeven" disabled>Breakeven</button>
+          <button type="button" class="btn" id="flatten" disabled>Close</button>
+        </div>
+        <p class="note">Buy and Sell fill at the next bar's open. Drag the stop and target lines on the chart. If a bar touches both, the stop fills. If a bar opens through the stop, the fill is the open. Close flattens at the current bar's close. Commission is charged per side.</p>
+      </aside>
+    </div>
+
+    <div class="bt-tabs" role="tablist" aria-label="Replay details">
+      <button type="button" role="tab" id="tab-trades" data-tab="trades" aria-selected="true" aria-controls="panel-trades">Trades</button>
+      <button type="button" role="tab" id="tab-results" data-tab="results" aria-selected="false" aria-controls="panel-results">Results</button>
+      <button type="button" role="tab" id="tab-data" data-tab="data" aria-selected="false" aria-controls="panel-data">Data &amp; help</button>
+    </div>
+
+    <section class="bt-panel" id="panel-trades" role="tabpanel" aria-labelledby="tab-trades">
+      <div class="bt-actions">
+        <button type="button" class="btn" id="export">Export trades CSV</button>
+        <button type="button" class="btn" id="to-journal">Add to journal</button>
+      </div>
+      <p class="note" id="trades-empty">No closed trades yet. Take one on the replay, then it shows up here.</p>
+      <div class="table-wrap" id="trades-table"></div>
+    </section>
+
+    <section class="bt-panel" id="panel-results" role="tabpanel" aria-labelledby="tab-results" hidden>
+      <div class="metrics" id="metrics"></div>
+      <h2>Equity</h2>
+      <div id="equity" class="bt-equity"></div>
+      <h2>Account check</h2>
+      <div class="grid">
+        <div class="field">
+          <label for="account">Account size ($)</label>
+          <input id="account" type="number" inputmode="decimal" min="0" step="any" value="50000">
+        </div>
+        <div class="field">
+          <label for="trailing">Trailing max drawdown ($)</label>
+          <input id="trailing" type="number" inputmode="decimal" min="0" step="any" value="2000">
+        </div>
+        <div class="field">
+          <label for="daily-loss">Daily loss limit ($)</label>
+          <input id="daily-loss" type="number" inputmode="decimal" min="0" step="any" value="1000">
+        </div>
+      </div>
+      <div id="account-flag"></div>
+      <p class="note">The trailing floor follows the highest equity, including the open trade. The daily loss is that day's closed P&amp;L plus the open trade. Defaults are a starting point — use your account's actual limits. This is a simple check, not Topstep's official rules.</p>
+    </section>
+
+    <section class="bt-panel" id="panel-data" role="tabpanel" aria-labelledby="tab-data" hidden>
+      <h2>This replay</h2>
+      <div class="grid">
+        <div class="field">
+          <label for="session-name">Name</label>
+          <input id="session-name" maxlength="60" value="Replay">
+        </div>
+        <div class="field">
+          <label for="session">Saved in this browser</label>
+          <select id="session"></select>
+        </div>
+      </div>
+      <div class="bt-actions">
+        <button type="button" class="btn" id="new-session">New replay</button>
+        <button type="button" class="btn" id="delete-session">Delete replay</button>
+        <button type="button" class="btn" id="delete-data">Delete saved file</button>
+        <button type="button" class="btn" id="refresh-demo">Refresh demo</button>
+      </div>
+      <p class="note" id="data-detail">Bars are saved in this browser so you do not upload the file again next visit. Replays remember the cursor, the trades, and the settings.</p>
+
+      <h2 id="data-help">How to get a year of MNQ data</h2>
+      <p class="bt-disclaimer">This site is not affiliated with NinjaTrader, Databento, TradingView, or CME Group. You download your own data under your provider's terms. The file stays in this browser — it is never uploaded or shared by us. For educational purposes only, not financial advice. Past or simulated results do not guarantee future results.</p>
+
+      <h3>Databento</h3>
+      <ol class="bt-steps">
+        <li>Create a free Databento account. New accounts start with a credit.</li>
+        <li>Download a CSV with dataset <strong>GLBX.MDP3</strong>, symbol <strong>MNQ</strong>, schema <strong>ohlcv-1m</strong>, and the date range you want.</li>
+        <li>Upload that CSV here. If the file contains several contracts, pick one. A continuous or front-month symbol shows up in the same list.</li>
+      </ol>
+
+      <h3>NinjaTrader</h3>
+      <ol class="bt-steps">
+        <li>Create a free NinjaTrader account, install NinjaTrader 8 on Windows, and connect with the NinjaTrader connection.</li>
+        <li>Open the Historical Data window. On Download, choose MNQ, set the start date one year back, choose Minute, and click Download.</li>
+        <li>On Export, choose MNQ, Minute, Last, and the same dates. Save the .txt file, then upload it here.</li>
+      </ol>
+      <p class="note">NinjaTrader does not publish how far back the free history goes. If the download comes back short of a year, Databento is the reliable way to get a year of 1-minute MNQ.</p>
+
+      <h3>TradingView</h3>
+      <ol class="bt-steps">
+        <li>Open a 1-minute chart and use Export chart data. The CSV has time, open, high, low, close, and Volume.</li>
+        <li>Upload it here. Times are unix seconds.</li>
+      </ol>
+      <p class="note">That export is the bars loaded on the chart. Most plans limit how many bars a chart will load, so a year of 1-minute data usually does not fit in one export.</p>
+
+      <h3>Other CSV files</h3>
+      <p>A file with columns such as date, open, high, low, and close is detected automatically. If the headers are unusual, this page asks you to map the columns. Times without a timezone are read as US Eastern. NinjaTrader exports are read as US Eastern. Databento and TradingView times are absolute.</p>
+
+      <h3>How fills work</h3>
+      <p>Buy and Sell are market orders at the next bar's open. Play and Step move one candle of the timeframe you picked. Stops and targets are checked on each underlying bar. If one bar touches both the stop and the target, the stop fills — that is the conservative assumption. If a bar opens through the stop, the fill is the open, because the stop price did not trade. A manual close fills at the current bar's close. Commission is subtracted once per side.</p>
+    </section>
+
+    <footer class="page-foot">Not affiliated with NinjaTrader, Databento, TradingView, or CME Group. Your data file stays in this browser and is never uploaded or shared by us. Educational only, not financial advice. Simulated results do not guarantee future results.</footer>
+  </div>
+
+  <button type="button" class="bt-backdrop" id="ticket-backdrop" hidden>Close order ticket</button>
+  <button type="button" class="bt-fab" id="fab" aria-expanded="false" aria-controls="ticket">Order</button>
+
+  <script src="vendor/lightweight-charts.standalone.production.js"></script>
+  <script src="../journal/guide.js?v=7"></script>
+  <script src="../journal/journal.js?v=7"></script>
+  <script src="time.js?v=1"></script>
+  <script src="parsers.js?v=1"></script>
+  <script src="engine.js?v=1"></script>
+  <script src="store.js?v=1"></script>
+  <script src="journal-adapter.js?v=1"></script>
+  <script src="../assets/journal-badge.js?v=3"></script>
+  <script src="../assets/app-chrome.js?v=3"></script>
+  <script src="../assets/site-nav.js?v=9"></script>
+  <script src="backtest.js?v=1"></script>
+</body>
+</html>

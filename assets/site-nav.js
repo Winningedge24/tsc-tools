@@ -12,6 +12,18 @@
   if (!toggle || !menu || window.__tscNavBound) return;
   window.__tscNavBound = true;
 
+  var morePanel = document.getElementById("more-panel");
+  if (morePanel && !morePanel.querySelector("[data-nav='backtest']")) {
+    var backtestLink = document.createElement("a");
+    var brandLink = document.querySelector(".brand");
+    var rootHref = (brandLink && brandLink.getAttribute("href")) || "./";
+    if (rootHref.charAt(rootHref.length - 1) !== "/") rootHref += "/";
+    backtestLink.href = rootHref + "backtest/";
+    backtestLink.setAttribute("data-nav", "backtest");
+    backtestLink.textContent = "Replay backtest";
+    morePanel.appendChild(backtestLink);
+  }
+
   var page = document.body.getAttribute("data-page");
   if (page) {
     document.querySelectorAll("[data-nav]").forEach(function (el) {
@@ -25,7 +37,7 @@
     }
     var toolsBtn = document.getElementById("more-btn");
     if (toolsBtn) {
-      toolsBtn.classList.toggle("is-section", page === "calculator" || page === "tape" || page === "pit");
+      toolsBtn.classList.toggle("is-section", page === "calculator" || page === "tape" || page === "pit" || page === "backtest");
     }
   }
 

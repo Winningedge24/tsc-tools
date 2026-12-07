@@ -1,0 +1,1427 @@
+/* Replay UI. Bars stay in this browser. Chart: TradingView Lightweight Charts. */
+(function () {
+  "use strict";
+
+  var engine = window.TscBacktest;
+  var time = window.TscBacktestTime;
+  var store = window.TscBacktestStore;
+  var journal = window.TscBacktestJournal;
+  var CAP = 1600;
+
+  var S = {
+    bars: [],
+    meta: null,
+    cursor: 0,
+    engine: null,
+    settings: defaultSettings(),
+    sessionId: "",
+    sessionName: "Replay",
+    tf: "1m",
+    speed: 2,
+    vwapOn: true,
+    vwapMode: "globex",
+    playing: false,
+    timer: null,
+    saveTimer: null,
+    chart: null,
+    candle: null,
+    volume: null,
+    vwap: null,
+    lines: { stop: null, target: null, entry: null },
+    painted: [],
+    drag: "",
+    datasets: [],
+    pendingText: "",
+    pendingName: "",
+    booting: true
+  };
+
+  function $(id) { return document.getElementById(id); }
+
+  function defaultSettings() {
+    return {
+      instrument: "MNQ",
+      pointValue: 2,
+      contracts: 1,
+      commission: 0,
+      riskMode: "points",
+      stopDist: 10,
+      targetDist: 20,
+      account: 50000,
+      trailing: 2000,
+      dailyLoss: 1000
+    };
+  }
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+
+  function uid(prefix) {
+    return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  }
+
+  function hash(text) {
+    var h = 2166136261;
+    for (var i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36);
+  }
+
+  function num(value, fallback) {
+    if (value == null || String(value).trim() === "") return fallback;
+    var n = Number(value);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function blankNum(value) {
+    if (value == null || String(value).trim() === "") return null;
+    var n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function trimNum(value) {
+    if (value == null || !isFinite(value)) return "";
+    var rounded = Math.round(value * 100) / 100;
+    return String(rounded);
+  }
+
+  function px(value) {
+    if (value == null || !isFinite(value)) return "—";
+    return Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function instrumentById(id) {
+    var list = engine.INSTRUMENTS;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return list[list.length - 1];
+  }
+
+  function presetForSymbol(symbol) {
+    var s = String(symbol || "").toUpperCase();
+    if (s.indexOf("MNQ") === 0) return "MNQ";
+    if (s.indexOf("MES") === 0) return "MES";
+    if (s.indexOf("MYM") === 0) return null;
+    if (s.indexOf("NQ") === 0) return "NQ";
+    if (s.indexOf("ES") === 0) return "ES";
+    return null;
+  }
+
+  function sourceLabel(source) {
+    return {
+      databento: "Databento",
+      tradingview: "TradingView",
+      ninjatrader: "NinjaTrader",
+      generic: "CSV",
+      binance: "Demo data: BTC"
+    }[source] || source || "CSV";
+  }
+
+  function setStatus(text) {
+    $("status").textContent = text || "";
+  }
+
+  function dirty() {
+    return !!(S.engine && (S.engine.trades.length || S.engine.position));
+  }
+
+  function phone() {
+    return window.matchMedia("(max-width: 768px)").matches;
+  }
+
+  function setTicket(open) {
+    var ticket = $("ticket");
+    var backdrop = $("ticket-backdrop");
+    var on = !!(open && phone());
+    ticket.classList.toggle("is-open", on);
+    if (phone() && !on) ticket.setAttribute("inert", "");
+    else ticket.removeAttribute("inert");
+    backdrop.hidden = !on;
+    document.body.classList.toggle("bt-ticket-open", on);
+    $("fab").setAttribute("aria-expanded", on ? "true" : "false");
+  }
+
+  function showPanel(name) {
+    ["trades", "results", "data"].forEach(function (id) {
+      var on = id === name;
+      $("panel-" + id).hidden = !on;
+      $("tab-" + id).setAttribute("aria-selected", on ? "true" : "false");
+    });
+    if (name === "results") renderStats();
+    document.body.classList.toggle("bt-reading", name !== "trades");
+  }
+
+  function readSettings() {
+    S.settings.instrument = $("instrument").value || "MNQ";
+    S.settings.pointValue = Math.max(0.0001, num($("point-value").value, S.settings.pointValue));
+    S.settings.contracts = Math.max(1, num($("contracts").value, 1));
+    S.settings.commission = Math.max(0, num($("commission").value, 0));
+    S.settings.riskMode = $("mode-dollars").getAttribute("aria-pressed") === "true" ? "dollars" : "points";
+    S.settings.stopDist = blankNum($("stop-dist").value);
+    S.settings.targetDist = blankNum($("target-dist").value);
+    S.settings.account = Math.max(0, num($("account").value, 0));
+    S.settings.trailing = Math.max(0, num($("trailing").value, 0));
+    S.settings.dailyLoss = Math.max(0, num($("daily-loss").value, 0));
+    var name = $("session-name").value.trim();
+    if (name) S.sessionName = name.slice(0, 60);
+    if (S.engine) {
+      S.engine.pointValue = S.settings.pointValue;
+      S.engine.commission = S.settings.commission;
+    }
+  }
+
+  function setField(id, value) {
+    var el = $(id);
+    if (!el || document.activeElement === el) return;
+    if (el.value !== String(value)) el.value = value;
+  }
+
+  function writeSettings() {
+    var s = S.settings;
+    setField("instrument", s.instrument);
+    setField("point-value", s.pointValue);
+    setField("contracts", s.contracts);
+    setField("commission", s.commission);
+    setField("stop-dist", s.stopDist == null ? "" : s.stopDist);
+    setField("target-dist", s.targetDist == null ? "" : s.targetDist);
+    setField("account", s.account);
+    setField("trailing", s.trailing);
+    setField("daily-loss", s.dailyLoss);
+    setField("session-name", S.sessionName);
+    var speed = $("speed");
+    if (speed && document.activeElement !== speed) speed.value = String(S.speed || 2);
+    if (document.activeElement !== $("tf")) $("tf").value = S.tf || "1m";
+    $("vwap").checked = S.vwapOn !== false;
+    var dollars = s.riskMode === "dollars";
+    $("mode-points").setAttribute("aria-pressed", dollars ? "false" : "true");
+    $("mode-dollars").setAttribute("aria-pressed", dollars ? "true" : "false");
+    $("stop-label").textContent = dollars ? "Stop ($)" : "Stop (points)";
+    $("target-label").textContent = dollars ? "Target ($)" : "Target (points)";
+  }
+
+  function resetEngine() {
+    S.engine = engine.createState({
+      pointValue: S.settings.pointValue,
+      commission: S.settings.commission
+    });
+  }
+
+  function ensureChart() {
+    if (S.chart || !window.LightweightCharts) return;
+    var el = $("chart");
+    var width = el.clientWidth || el.parentNode.clientWidth || 800;
+    var height = el.clientHeight || 520;
+    S.chart = LightweightCharts.createChart(el, {
+      width: width,
+      height: height,
+      layout: {
+        background: { type: "solid", color: "#ffffff" },
+        textColor: "#5c6773",
+        fontFamily: '"Segoe UI", system-ui, sans-serif',
+        fontSize: 12
+      },
+      grid: {
+        vertLines: { color: "#eef1f4" },
+        horzLines: { color: "#eef1f4" }
+      },
+      rightPriceScale: { borderColor: "#e3e7ec", scaleMargins: { top: 0.08, bottom: 0.24 } },
+      timeScale: { borderColor: "#e3e7ec", timeVisible: true, secondsVisible: false, rightOffset: 4 },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
+    });
+    S.candle = S.chart.addCandlestickSeries({
+      upColor: "#0f6b4c",
+      downColor: "#9b2c2c",
+      borderUpColor: "#0f6b4c",
+      borderDownColor: "#9b2c2c",
+      wickUpColor: "#0f6b4c",
+      wickDownColor: "#9b2c2c",
+      priceFormat: { type: "price", precision: 2, minMove: 0.01 },
+      autoscaleInfoProvider: function (original) {
+        var res = original();
+        var pos = S.engine && S.engine.position;
+        if (!res || !res.priceRange || !pos) return res;
+        var range = res.priceRange;
+        var min = typeof range.minValue === "function" ? range.minValue() : range.minValue;
+        var max = typeof range.maxValue === "function" ? range.maxValue() : range.maxValue;
+        [pos.entry, pos.stop, pos.target].forEach(function (price) {
+          if (price == null || !isFinite(price)) return;
+          if (price < min) min = price;
+          if (price > max) max = price;
+        });
+        var pad = Math.max((max - min) * 0.08, Math.abs(max) * 0.0008);
+        if (typeof range.minValue === "function") {
+          return { priceRange: { minValue: min - pad, maxValue: max + pad } };
+        }
+        range.minValue = min - pad;
+        range.maxValue = max + pad;
+        return res;
+      }
+    });
+    S.volume = S.chart.addHistogramSeries({
+      priceFormat: { type: "volume" },
+      priceScaleId: "",
+      priceLineVisible: false,
+      lastValueVisible: false
+    });
+    S.volume.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+    S.vwap = S.chart.addLineSeries({
+      color: "#0f5c56",
+      lineWidth: 2,
+      priceLineVisible: false,
+      lastValueVisible: true,
+      crosshairMarkerVisible: false,
+      title: "VWAP"
+    });
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () {
+        var w = el.clientWidth;
+        var h = el.clientHeight;
+        if (w > 0 && h > 0) S.chart.resize(w, h);
+      }).observe(el);
+    }
+    bindDrag(el);
+  }
+
+  function chartRows(candles) {
+    var out = [];
+    var last = -1;
+    for (var i = 0; i < candles.length; i++) {
+      var c = candles[i];
+      var t = time.chartTime(c.t);
+      if (t <= last) t = last + 60;
+      last = t;
+      out.push({ time: t, open: c.o, high: c.h, low: c.l, close: c.c, volume: c.v });
+    }
+    return out;
+  }
+
+  function paintVwap(candles, rows) {
+    if (!S.vwap) return;
+    if (!S.vwapOn || !candles.length) {
+      S.vwap.setData([]);
+      return;
+    }
+    var start = candles[0].from;
+    var end = candles[candles.length - 1].to;
+    var key0 = engine.sessionKey(S.bars[start].t, S.vwapMode);
+    while (start > 0 && engine.sessionKey(S.bars[start - 1].t, S.vwapMode) === key0) start--;
+    var acc = { key: null, pv: 0, v: 0 };
+    var values = new Array(candles.length);
+    var ci = 0;
+    for (var i = start; i <= end; i++) {
+      var value = engine.vwapPush(acc, S.bars[i], S.vwapMode);
+      while (ci < candles.length && candles[ci].to === i) {
+        values[ci] = value;
+        ci++;
+      }
+    }
+    var data = [];
+    var last = -1;
+    for (var k = 0; k < rows.length; k++) {
+      if (values[k] == null || rows[k].time <= last) continue;
+      last = rows[k].time;
+      data.push({ time: rows[k].time, value: values[k] });
+    }
+    S.vwap.setData(data);
+  }
+
+  function paint(reset) {
+    if (!S.candle) return;
+    var range = null;
+    try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
+    var follow = !range || !S.painted.length || range.to >= S.painted.length - 3;
+    var tfMs = engine.timeframeMs($("tf").value || "1m");
+    var candles = S.bars.length ? engine.aggregate(S.bars, 0, S.cursor, tfMs) : [];
+    if (candles.length > CAP) candles = candles.slice(candles.length - CAP);
+    var rows = chartRows(candles);
+    var vol = rows.map(function (row) {
+      return {
+        time: row.time,
+        value: row.volume,
+        color: row.close >= row.open ? "rgba(15,107,76,0.45)" : "rgba(155,44,44,0.45)"
+      };
+    });
+    var canUpdate = !reset && S.painted.length && rows.length && rows[0].time === S.painted[0].time;
+    if (canUpdate && (rows.length === S.painted.length || rows.length === S.painted.length + 1)) {
+      var last = rows[rows.length - 1];
+      S.candle.update({ time: last.time, open: last.open, high: last.high, low: last.low, close: last.close });
+      S.volume.update(vol[vol.length - 1]);
+    } else {
+      S.candle.setData(rows.map(function (row) {
+        return { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close };
+      }));
+      S.volume.setData(vol);
+    }
+    S.painted = rows;
+    paintVwap(candles, rows);
+    syncLines();
+    if (reset || !range) {
+      S.chart.timeScale().setVisibleLogicalRange({
+        from: Math.max(0, rows.length - 90),
+        to: rows.length + 5
+      });
+    } else if (follow && rows.length) {
+      var width = Math.max(20, range.to - range.from);
+      S.chart.timeScale().setVisibleLogicalRange({
+        from: rows.length - width + 5,
+        to: rows.length + 5
+      });
+    }
+    renderClock();
+  }
+
+  function lineOpts(price, color, title, dashed) {
+    return {
+      price: price,
+      color: color,
+      lineWidth: 2,
+      lineStyle: dashed ? LightweightCharts.LineStyle.Dashed : LightweightCharts.LineStyle.Solid,
+      axisLabelVisible: true,
+      title: title
+    };
+  }
+
+  function syncLines() {
+    if (!S.candle) return;
+    var pos = S.engine && S.engine.position;
+    function put(key, price, color, title, dashed) {
+      if (price == null || !pos) {
+        if (S.lines[key]) {
+          S.candle.removePriceLine(S.lines[key]);
+          S.lines[key] = null;
+        }
+        return;
+      }
+      if (!S.lines[key]) S.lines[key] = S.candle.createPriceLine(lineOpts(price, color, title, dashed));
+      else S.lines[key].applyOptions({ price: price });
+    }
+    put("entry", pos && pos.entry, "#5c6773", "Entry", false);
+    put("stop", pos && pos.stop, "#9b2c2c", "Stop", true);
+    put("target", pos && pos.target, "#0f6b4c", "Target", true);
+    if (S.painted.length) {
+      var last = S.painted[S.painted.length - 1];
+      S.candle.update({ time: last.time, open: last.open, high: last.high, low: last.low, close: last.close });
+    }
+  }
+
+  function priceAt(event) {
+    var rect = $("chart").getBoundingClientRect();
+    return S.candle.coordinateToPrice(event.clientY - rect.top);
+  }
+
+  function hitLine(event) {
+    var pos = S.engine && S.engine.position;
+    if (!pos) return "";
+    var rect = $("chart").getBoundingClientRect();
+    var y = event.clientY - rect.top;
+    function near(price) {
+      if (price == null) return false;
+      var cy = S.candle.priceToCoordinate(price);
+      return cy != null && Math.abs(cy - y) <= 10;
+    }
+    if (near(pos.stop)) return "stop";
+    if (near(pos.target)) return "target";
+    return "";
+  }
+
+  function snap(price) {
+    var inst = instrumentById(S.settings.instrument);
+    var tick = inst && inst.tick > 0 ? inst.tick : 0.01;
+    return Math.round(price / tick) * tick;
+  }
+
+  function distText(kind, price) {
+    var pos = S.engine && S.engine.position;
+    if (!pos || price == null) return "";
+    var points = kind === "stop"
+      ? (pos.side === "long" ? pos.entry - price : price - pos.entry)
+      : (pos.side === "long" ? price - pos.entry : pos.entry - price);
+    var shown = S.settings.riskMode === "dollars" ? points * pos.pointValue * pos.contracts : points;
+    return trimNum(shown);
+  }
+
+  function writeDist() {
+    var pos = S.engine && S.engine.position;
+    if (!pos) return;
+    setField("stop-dist", distText("stop", pos.stop));
+    setField("target-dist", distText("target", pos.target));
+    readSettings();
+  }
+
+  function bindDrag(el) {
+    el.addEventListener("pointerdown", function (event) {
+      var hit = hitLine(event);
+      if (!hit) return;
+      S.drag = hit;
+      try { el.setPointerCapture(event.pointerId); } catch (err) { /* pointer already released */ }
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+    el.addEventListener("pointermove", function (event) {
+      if (!S.drag) {
+        el.style.cursor = hitLine(event) ? "ns-resize" : "";
+        return;
+      }
+      var price = priceAt(event);
+      if (price == null) return;
+      price = snap(price);
+      if (S.drag === "stop") engine.setStop(S.engine, price);
+      else engine.setTarget(S.engine, price);
+      syncLines();
+      writeDist();
+      renderTicket();
+      event.preventDefault();
+    }, true);
+    function endDrag() {
+      if (!S.drag) return;
+      S.drag = "";
+      scheduleSave();
+    }
+    el.addEventListener("pointerup", endDrag, true);
+    el.addEventListener("pointercancel", endDrag, true);
+  }
+
+  function applyBracket() {
+    var pos = S.engine && S.engine.position;
+    if (!pos) return;
+    var prices = engine.bracketPrices(pos.side, pos.entry, {
+      contracts: pos.contracts,
+      riskMode: S.settings.riskMode,
+      stopDist: S.settings.stopDist,
+      targetDist: S.settings.targetDist
+    }, pos.pointValue);
+    engine.setStop(S.engine, prices.stop);
+    engine.setTarget(S.engine, prices.target);
+    syncLines();
+  }
+
+  function renderClock() {
+    if (!S.bars.length) {
+      $("clock").textContent = "—";
+      return;
+    }
+    var bar = S.bars[Math.min(S.cursor, S.bars.length - 1)];
+    $("clock").textContent = time.formatEt(bar.t) + " ET · bar " + (S.cursor + 1).toLocaleString() + " / " + S.bars.length.toLocaleString();
+  }
+
+  function updateBadge() {
+    var el = $("data-badge");
+    if (!S.meta) {
+      el.textContent = "No data yet";
+      el.classList.remove("is-demo");
+      return;
+    }
+    if (S.meta.demo) {
+      el.textContent = "Demo data: BTC";
+      el.classList.add("is-demo");
+      return;
+    }
+    el.classList.remove("is-demo");
+    var bits = [];
+    if (S.meta.symbol) bits.push(S.meta.symbol);
+    bits.push(sourceLabel(S.meta.source));
+    bits.push(S.bars.length.toLocaleString() + " bars");
+    el.textContent = bits.join(" · ");
+  }
+
+  function renderTicket() {
+    var pos = S.engine && S.engine.position;
+    var atEnd = !S.bars.length || S.cursor >= S.bars.length - 1;
+    $("btn-buy").disabled = !!pos || atEnd;
+    $("btn-sell").disabled = !!pos || atEnd;
+    $("breakeven").disabled = !pos;
+    $("flatten").disabled = !pos;
+    $("contracts").disabled = !!pos;
+    $("instrument").disabled = !!pos;
+    var open = $("open-line");
+    var badge = $("pos-badge");
+    if (!pos) {
+      open.textContent = atEnd ? "End of the data. Pick an earlier start to replay again." : "Flat. Buy or Sell fills on the next bar.";
+      open.className = "bt-open";
+      badge.hidden = true;
+    } else {
+      var mark = S.bars[S.cursor] ? engine.unrealized(S.engine, S.bars[S.cursor]) : 0;
+      var signed = (mark > 0 ? "+" : "") + engine.money(mark);
+      var text = (pos.side === "long" ? "Long " : "Short ") + pos.contracts + " @ " + px(pos.entry) + " · " + signed;
+      open.textContent = text + " · stop " + px(pos.stop) + " · target " + px(pos.target);
+      open.className = "bt-open " + (mark > 0 ? "good" : mark < 0 ? "bad" : "");
+      badge.hidden = false;
+      badge.textContent = text;
+      badge.className = "bt-pos " + (mark > 0 ? "good" : mark < 0 ? "bad" : "");
+    }
+    var stop = S.settings.stopDist;
+    var target = S.settings.targetDist;
+    var qty = S.settings.contracts;
+    var pv = S.settings.pointValue;
+    var hint;
+    if (S.settings.riskMode === "points") {
+      hint = (stop == null ? "No stop" : "Risk " + engine.money(stop * pv * qty)) +
+        (target == null ? "" : " · Target " + engine.money(target * pv * qty));
+    } else {
+      hint = "Dollars are converted with " + engine.money(pv) + " per point × " + qty + ".";
+    }
+    $("risk-hint").textContent = hint;
+    $("play").setAttribute("aria-pressed", S.playing ? "true" : "false");
+    $("play").disabled = atEnd;
+  }
+
+  function renderTrades() {
+    var trades = (S.engine && S.engine.trades) || [];
+    $("trades-empty").hidden = trades.length > 0;
+    $("export").disabled = !trades.length;
+    $("to-journal").disabled = !trades.length;
+    if (!trades.length) {
+      $("trades-table").innerHTML = "";
+      return;
+    }
+    var html = "<table><thead><tr><th>Time (ET)</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&L</th><th>Why</th></tr></thead><tbody>";
+    for (var i = trades.length - 1; i >= 0; i--) {
+      var t = trades[i];
+      var cls = t.pnl > 0 ? "good" : t.pnl < 0 ? "bad" : "";
+      html += "<tr><td>" + esc(time.formatEt(t.entryTime)) + "</td><td>" + esc(t.side) + "</td><td>" +
+        esc(t.contracts) + "</td><td>" + esc(px(t.entry)) + "</td><td>" + esc(px(t.exit)) +
+        "</td><td class=\"" + cls + "\">" + esc(engine.money(t.pnl)) + "</td><td>" + esc(t.reason) + "</td></tr>";
+    }
+    html += "</tbody></table>";
+    $("trades-table").innerHTML = html;
+  }
+
+  function equitySvg(points) {
+    if (!points || points.length < 2) return "<p class=\"note\">Equity shows up after the first closed trade.</p>";
+    var w = 640;
+    var h = 180;
+    var min = 0;
+    var max = 0;
+    points.forEach(function (p) {
+      if (p.equity < min) min = p.equity;
+      if (p.equity > max) max = p.equity;
+    });
+    if (min === max) { min -= 1; max += 1; }
+    var coords = points.map(function (p, i) {
+      var x = (i / (points.length - 1)) * (w - 16) + 8;
+      var y = 12 + (1 - (p.equity - min) / (max - min)) * (h - 28);
+      return { x: x, y: y };
+    });
+    var d = coords.map(function (p, i) { return (i ? "L" : "M") + p.x.toFixed(1) + " " + p.y.toFixed(1); }).join(" ");
+    var zeroY = 12 + (1 - (0 - min) / (max - min)) * (h - 28);
+    var area = d + " L" + coords[coords.length - 1].x.toFixed(1) + " " + (h - 8) + " L" + coords[0].x.toFixed(1) + " " + (h - 8) + " Z";
+    return "<svg viewBox=\"0 0 " + w + " " + h + "\" role=\"img\" aria-label=\"Equity curve\">" +
+      "<line x1=\"8\" x2=\"" + (w - 8) + "\" y1=\"" + zeroY.toFixed(1) + "\" y2=\"" + zeroY.toFixed(1) + "\" stroke=\"#e3e7ec\"/>" +
+      "<path d=\"" + area + "\" fill=\"rgba(15,92,86,0.12)\"></path>" +
+      "<path d=\"" + d + "\" fill=\"none\" stroke=\"#0f5c56\" stroke-width=\"2\"></path></svg>";
+  }
+
+  function renderStats() {
+    var trades = (S.engine && S.engine.trades) || [];
+    var open = 0;
+    var openTime = null;
+    if (S.engine && S.engine.position && S.bars[S.cursor]) {
+      open = engine.unrealized(S.engine, S.bars[S.cursor]);
+      openTime = S.bars[S.cursor].t;
+    }
+    var stats = engine.summarize(trades, {
+      accountSize: S.settings.account,
+      trailingDrawdown: S.settings.trailing,
+      dailyLossLimit: S.settings.dailyLoss,
+      openPnl: open,
+      openTime: openTime,
+      startTime: S.bars.length ? S.bars[0].t : null
+    });
+    function cell(label, value, cls) {
+      return "<div class=\"metric" + (cls ? " " + cls : "") + "\"><div class=\"val\">" + esc(value) + "</div><div class=\"lbl\">" + esc(label) + "</div></div>";
+    }
+    var pf = stats.profitFactor == null ? "—" : (stats.profitFactor === Infinity ? "∞" : stats.profitFactor.toFixed(2));
+    var wr = stats.winRate == null ? "—" : (stats.winRate * 100).toFixed(1) + "%";
+    $("metrics").innerHTML =
+      cell("Net P&L", engine.money(stats.net), stats.net > 0 ? "success" : stats.net < 0 ? "danger" : "") +
+      cell("Win rate", wr) +
+      cell("Profit factor", pf) +
+      cell("Expectancy", stats.expectancy == null ? "—" : engine.money(stats.expectancy)) +
+      cell("Avg win", stats.avgWin == null ? "—" : engine.money(stats.avgWin), "success") +
+      cell("Avg loss", stats.avgLoss == null ? "—" : engine.money(stats.avgLoss), "danger") +
+      cell("Max drawdown", engine.money(stats.maxDrawdown), "danger") +
+      cell("Trades", String(stats.count));
+    $("equity").innerHTML = equitySvg(stats.equity) +
+      "<p class=\"bt-equity-cap\">Closed-trade equity" + (open ? ", plus the open trade at " + esc(engine.money(open)) : "") + ".</p>";
+    var flag = $("account-flag");
+    var lines = [];
+    lines.push("Equity " + engine.money(stats.accountEquity) + (stats.trailingFloor == null ? "" : " · floor " + engine.money(stats.trailingFloor)));
+    if (S.settings.dailyLoss > 0) {
+      lines.push("Worst day " + (stats.worstDay || "—") + " " + engine.money(stats.worstDayPnl) + " · limit " + engine.money(S.settings.dailyLoss));
+    }
+    var cls = stats.breached ? "danger" : "ok";
+    var head = stats.breached ? "Limit breached." : "Inside the limits you entered.";
+    if (stats.trailBreach) head += " Trailing drawdown.";
+    if (stats.dailyBreach) head += " Daily loss.";
+    flag.innerHTML = "<div class=\"callout " + cls + " bt-flag\"><strong>" + esc(head) + "</strong> " + esc(lines.join(" ")) + "</div>";
+  }
+
+  function renderLive() {
+    renderClock();
+    updateBadge();
+    renderTicket();
+    renderTrades();
+    if (!$("panel-results").hidden) renderStats();
+  }
+
+  function writeStart(utc) {
+    var p = time.utcToEtParts(utc);
+    var m = p.month < 10 ? "0" + p.month : String(p.month);
+    var d = p.day < 10 ? "0" + p.day : String(p.day);
+    var h = p.hour < 10 ? "0" + p.hour : String(p.hour);
+    var min = p.minute < 10 ? "0" + p.minute : String(p.minute);
+    if (document.activeElement !== $("start-date")) $("start-date").value = p.year + "-" + m + "-" + d;
+    if (document.activeElement !== $("start-time")) $("start-time").value = h + ":" + min;
+  }
+
+  function readStart() {
+    var date = $("start-date").value;
+    var clock = $("start-time").value || "09:30";
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    var hm = /^(\d{2}):(\d{2})/.exec(clock);
+    if (!match) return null;
+    return time.etWallToUtcMs(Number(match[1]), Number(match[2]), Number(match[3]), hm ? Number(hm[1]) : 9, hm ? Number(hm[2]) : 30, 0);
+  }
+
+  function selectedDateParts() {
+    var date = $("start-date").value;
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if (match) return { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
+    if (!S.bars.length) return null;
+    var p = time.utcToEtParts(S.bars[S.cursor].t);
+    return { year: p.year, month: p.month, day: p.day };
+  }
+
+  function openingCursor(bars) {
+    if (bars.length < 30) return Math.max(0, bars.length - 1);
+    return Math.max(0, bars.length - 400);
+  }
+
+  function applyInstrument(dataset) {
+    if (dataset.demo) {
+      S.settings.instrument = "custom";
+      S.settings.pointValue = 1;
+      S.settings.stopDist = 80;
+      S.settings.targetDist = 160;
+      S.vwapMode = "utc";
+      S.vwapOn = true;
+      return;
+    }
+    var preset = presetForSymbol(dataset.symbol);
+    if (preset) {
+      S.settings.instrument = preset;
+      S.settings.pointValue = instrumentById(preset).pointValue;
+      S.settings.stopDist = 10;
+      S.settings.targetDist = 20;
+    }
+    S.vwapMode = "globex";
+    S.vwapOn = true;
+  }
+
+  function adopt(dataset, fresh) {
+    pause();
+    S.bars = dataset.bars || [];
+    S.meta = {
+      id: dataset.id,
+      name: dataset.name,
+      symbol: dataset.symbol || "",
+      source: dataset.source || "",
+      demo: dataset.demo === true,
+      barMs: dataset.barMs || null
+    };
+    if (fresh) {
+      applyInstrument(dataset);
+      S.sessionId = uid("sess");
+      S.sessionName = dataset.demo ? "BTC demo" : (dataset.symbol || dataset.name || "Replay");
+      S.tf = "1m";
+      resetEngine();
+      S.cursor = openingCursor(S.bars);
+    }
+    if (S.bars.length) {
+      S.cursor = Math.max(0, Math.min(S.cursor, S.bars.length - 1));
+      writeStart(S.bars[S.cursor].t);
+      var first = time.utcToEtParts(S.bars[0].t);
+      var last = time.utcToEtParts(S.bars[S.bars.length - 1].t);
+      function iso(p) {
+        return p.year + "-" + (p.month < 10 ? "0" : "") + p.month + "-" + (p.day < 10 ? "0" : "") + p.day;
+      }
+      $("start-date").min = iso(first);
+      $("start-date").max = iso(last);
+    }
+    writeSettings();
+    $("symbol-row").hidden = true;
+    $("map-row").hidden = true;
+    ensureChart();
+    S.painted = [];
+    paint(true);
+    renderLive();
+    var detail = S.bars.length
+      ? S.bars.length.toLocaleString() + " bars, " + time.formatEt(S.bars[0].t) + " ET through " + time.formatEt(S.bars[S.bars.length - 1].t) + " ET."
+      : "No bars loaded.";
+    $("data-detail").textContent = detail + " Saved in this browser. A replay remembers the cursor, the trades, and the settings.";
+    if (S.meta && $("dataset").value !== S.meta.id) $("dataset").value = S.meta.id;
+    scheduleSave();
+  }
+
+  function revealTo(index) {
+    if (!S.engine || index === S.cursor) return;
+    var result = engine.advance(S.engine, S.bars, S.cursor, index);
+    S.cursor = result.cursor;
+    paint(false);
+    renderLive();
+    var notes = [];
+    result.events.forEach(function (event) {
+      if (event.type === "fill") {
+        notes.push((event.position.side === "long" ? "Bought" : "Sold") + " " + event.position.contracts + " @ " + px(event.position.entry));
+      } else if (event.type === "close") {
+        notes.push(event.trade.reason + " " + engine.money(event.trade.pnl));
+      }
+    });
+    if (notes.length) setStatus(notes.join(" · "));
+    scheduleSave();
+  }
+
+  function stepChart() {
+    if (!S.bars.length || S.cursor >= S.bars.length - 1) return false;
+    var next = engine.stepCursor(S.bars, S.cursor, engine.timeframeMs($("tf").value || "1m"));
+    if (next === S.cursor) return false;
+    revealTo(next);
+    return true;
+  }
+
+  function play() {
+    if (S.playing || !S.bars.length) return;
+    S.playing = true;
+    renderTicket();
+    var speed = Math.max(1, Number($("speed").value) || 1);
+    var ms = Math.max(40, Math.round(420 / speed));
+    S.timer = setInterval(function () {
+      if (!stepChart()) pause();
+    }, ms);
+  }
+
+  function pause() {
+    S.playing = false;
+    if (S.timer) clearInterval(S.timer);
+    S.timer = null;
+    if ($("play")) $("play").setAttribute("aria-pressed", "false");
+  }
+
+  function place(side) {
+    if (!S.engine || S.engine.position || S.cursor >= S.bars.length - 1) return;
+    readSettings();
+    engine.queueMarket(S.engine, {
+      id: uid("tr"),
+      side: side,
+      contracts: S.settings.contracts,
+      riskMode: S.settings.riskMode,
+      stopDist: S.settings.stopDist,
+      targetDist: S.settings.targetDist
+    });
+    revealTo(S.cursor + 1);
+  }
+
+  function seek(utc) {
+    if (!S.bars.length || utc == null) return;
+    var idx = engine.indexAtOrAfter(S.bars, utc);
+    if (idx < 0) {
+      setStatus("No bar at that time. Data ends " + time.formatEt(S.bars[S.bars.length - 1].t) + " ET.");
+      return;
+    }
+    if (dirty() && !window.confirm("Move the start? Trades in this replay will be cleared.")) return;
+    pause();
+    resetEngine();
+    S.cursor = idx;
+    writeStart(S.bars[idx].t);
+    S.painted = [];
+    paint(true);
+    renderLive();
+    setStatus("Replay at " + time.formatEt(S.bars[idx].t) + " ET. Bars after this stay hidden.");
+    scheduleSave();
+  }
+
+  function captureSession() {
+    if (!S.meta || !S.sessionId) return null;
+    return {
+      id: S.sessionId,
+      name: S.sessionName,
+      datasetId: S.meta.id,
+      cursor: S.cursor,
+      tf: $("tf").value || "1m",
+      speed: Number($("speed").value) || 2,
+      vwapOn: $("vwap").checked,
+      vwapMode: S.vwapMode,
+      trades: S.engine ? S.engine.trades : [],
+      position: S.engine ? S.engine.position : null,
+      settings: S.settings,
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  function renderSessions() {
+    var book = store.readSessions();
+    var sel = $("session");
+    var html = "";
+    var list = book.sessions.slice().sort(function (a, b) {
+      return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
+    });
+    if (!list.length) html = "<option value=\"\">Nothing saved yet</option>";
+    list.forEach(function (session) {
+      html += "<option value=\"" + esc(session.id) + "\">" + esc(session.name || "Replay") + "</option>";
+    });
+    sel.innerHTML = html;
+    if (S.sessionId) sel.value = S.sessionId;
+  }
+
+  function saveSession() {
+    var session = captureSession();
+    if (!session) return;
+    try {
+      var book = store.readSessions();
+      var idx = -1;
+      for (var i = 0; i < book.sessions.length; i++) if (book.sessions[i].id === session.id) idx = i;
+      if (idx === -1) book.sessions.push(session);
+      else book.sessions[idx] = session;
+      if (book.sessions.length > 40) book.sessions = book.sessions.slice(book.sessions.length - 40);
+      book.activeId = session.id;
+      store.writeSessions(book);
+      if (!S.playing) renderSessions();
+    } catch (err) { /* private mode can refuse storage */ }
+  }
+
+  function scheduleSave() {
+    if (S.booting) return;
+    clearTimeout(S.saveTimer);
+    S.saveTimer = setTimeout(saveSession, 350);
+  }
+
+  function resume(session) {
+    return store.getDataset(session.datasetId).then(function (dataset) {
+      if (!dataset) {
+        setStatus("That replay's file is no longer saved in this browser.");
+        return loadDemo(false);
+      }
+      S.settings = session.settings || defaultSettings();
+      S.sessionId = session.id;
+      S.sessionName = session.name || "Replay";
+      S.tf = session.tf || "1m";
+      S.speed = session.speed || 2;
+      S.vwapOn = session.vwapOn !== false;
+      S.vwapMode = session.vwapMode || (dataset.demo ? "utc" : "globex");
+      S.cursor = session.cursor || 0;
+      resetEngine();
+      S.engine.trades = session.trades || [];
+      S.engine.position = session.position || null;
+      S.engine.pointValue = S.settings.pointValue;
+      S.engine.commission = S.settings.commission;
+      adopt(dataset, false);
+      setStatus("Resumed " + (session.name || "replay") + ".");
+    });
+  }
+
+  function refreshDatasets() {
+    return store.listDatasets().then(function (rows) {
+      S.datasets = rows || [];
+      var html = "<option value=\"\">Saved data</option>";
+      S.datasets.forEach(function (row) {
+        var label = row.demo ? "Demo data: BTC" : (row.name || "Upload");
+        if (!row.demo && row.symbol) label += " · " + row.symbol;
+        html += "<option value=\"" + esc(row.id) + "\">" + esc(label) + "</option>";
+      });
+      $("dataset").innerHTML = html;
+      if (S.meta) $("dataset").value = S.meta.id;
+    }).catch(function () { return null; });
+  }
+
+  function klineBars(rows) {
+    var seen = {};
+    var out = [];
+    (rows || []).forEach(function (row) {
+      var t = Number(row[0]);
+      if (!t || seen[t]) return;
+      seen[t] = true;
+      out.push({ t: t, o: Number(row[1]), h: Number(row[2]), l: Number(row[3]), c: Number(row[4]), v: Number(row[5]) });
+    });
+    out.sort(function (a, b) { return a.t - b.t; });
+    return out;
+  }
+
+  function fetchKlines(host) {
+    var end = Date.now();
+    var all = [];
+    function page(n) {
+      if (n >= 3) return Promise.resolve(all);
+      var url = host + "/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1000&endTime=" + end;
+      return fetch(url).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (rows) {
+        if (!Array.isArray(rows) || !rows.length) return all;
+        end = Number(rows[0][0]) - 1;
+        all = rows.concat(all);
+        if (rows.length < 1000) return all;
+        return page(n + 1);
+      });
+    }
+    return page(0).then(klineBars);
+  }
+
+  function fetchDemoBars() {
+    var hosts = ["https://data-api.binance.vision", "https://api.binance.com"];
+    function attempt(i) {
+      if (i >= hosts.length) return Promise.reject(new Error("Binance did not respond"));
+      return fetchKlines(hosts[i]).then(function (bars) {
+        if (!bars || bars.length < 2) throw new Error("empty");
+        return bars;
+      }).catch(function () { return attempt(i + 1); });
+    }
+    return attempt(0);
+  }
+
+  function demoDataset(bars) {
+    return {
+      id: "demo-btcusdt",
+      name: "Demo data: BTC",
+      symbol: "BTCUSDT",
+      source: "binance",
+      demo: true,
+      barMs: 60000,
+      bars: bars,
+      savedAt: new Date().toISOString()
+    };
+  }
+
+  function loadDemo(force) {
+    setStatus(force ? "Refreshing demo data: BTC…" : "Loading demo data: BTC…");
+    var cached = force ? Promise.resolve(null) : store.getDataset("demo-btcusdt").catch(function () { return null; });
+    return cached.then(function (row) {
+      if (row && row.bars && row.bars.length > 2 && !force) {
+        adopt(row, true);
+        setStatus("Demo data: BTC. " + row.bars.length.toLocaleString() + " one-minute bars, from this browser.");
+        var age = Date.now() - Date.parse(row.savedAt || 0);
+        if (!(age >= 0) || age > 18 * 3600000) {
+          fetchDemoBars().then(function (bars) { return store.putDataset(demoDataset(bars)); }).catch(function () {});
+        }
+        return refreshDatasets();
+      }
+      return fetchDemoBars().then(function (bars) {
+        var dataset = demoDataset(bars);
+        return store.putDataset(dataset).catch(function () {}).then(function () {
+          adopt(dataset, true);
+          setStatus("Demo data: BTC. " + bars.length.toLocaleString() + " one-minute bars from Binance. Not futures data.");
+          return refreshDatasets();
+        });
+      });
+    }).catch(function (err) {
+      setStatus("Demo data did not load. Upload a CSV, or try again. " + (err && err.message ? err.message : ""));
+      showPanel("data");
+    });
+  }
+
+  function showSymbols(result) {
+    var row = $("symbol-row");
+    row.hidden = false;
+    var sel = $("symbol");
+    sel.innerHTML = result.symbols.filter(function (item) { return item.symbol; }).map(function (item) {
+      return "<option value=\"" + esc(item.symbol) + "\">" + esc(item.symbol) + " (" + item.count.toLocaleString() + " bars)</option>";
+    }).join("");
+    showPanel("trades");
+  }
+
+  function showMapping(result) {
+    var row = $("map-row");
+    var fields = ["time", "open", "high", "low", "close", "volume", "symbol"];
+    var html = "<p>This file is not a known export. Map the columns.</p><div class=\"bt-map-grid\">";
+    fields.forEach(function (field) {
+      html += "<label>" + field + "<select data-map=\"" + field + "\"><option value=\"\">Skip</option>";
+      result.headers.forEach(function (header, index) {
+        html += "<option value=\"" + index + "\">" + esc(header || ("Column " + (index + 1))) + "</option>";
+      });
+      html += "</select></label>";
+    });
+    html += "</div><div class=\"bt-actions\"><button type=\"button\" class=\"btn primary\" id=\"apply-map\">Use these columns</button></div>";
+    row.innerHTML = html;
+    row.hidden = false;
+    $("apply-map").addEventListener("click", function () {
+      var mapping = {};
+      row.querySelectorAll("[data-map]").forEach(function (sel) {
+        if (sel.value !== "") mapping[sel.getAttribute("data-map")] = Number(sel.value);
+      });
+      parseText(S.pendingText, { mapping: mapping, delimiter: result.delimiter });
+    });
+  }
+
+  function datasetId(name, result, symbol) {
+    var first = result.bars[0] ? result.bars[0].t : 0;
+    var last = result.bars.length ? result.bars[result.bars.length - 1].t : 0;
+    return "ds-" + hash(name + "|" + result.bars.length + "|" + first + "|" + last + "|" + (symbol || ""));
+  }
+
+  function applyParse(result, options) {
+    if (!result) {
+      setStatus("Could not read that file.");
+      return;
+    }
+    if (result.needsMapping) {
+      showMapping(result);
+      setStatus(result.errors && result.errors[0] ? result.errors[0] : "Map the columns.");
+      return;
+    }
+    if (result.needsSymbol) {
+      showSymbols(result);
+      setStatus(result.warnings && result.warnings[0] ? result.warnings[0] : "Pick a contract.");
+      return;
+    }
+    if (!result.ok || !result.bars || result.bars.length < 2) {
+      setStatus(result.errors && result.errors[0] ? result.errors[0] : "Need at least two bars.");
+      return;
+    }
+    var symbol = (options && options.symbol) || (result.symbols[0] && result.symbols[0].symbol) || "";
+    var dataset = {
+      id: datasetId(S.pendingName || "upload", result, symbol),
+      name: S.pendingName || "Upload",
+      symbol: symbol,
+      source: result.format,
+      barMs: result.barMs,
+      bars: result.bars,
+      demo: false,
+      savedAt: new Date().toISOString()
+    };
+    store.putDataset(dataset).then(refreshDatasets).catch(function () {});
+    adopt(dataset, true);
+    var extra = (result.warnings || []).filter(Boolean).join(" ");
+    setStatus(result.bars.length.toLocaleString() + " bars from " + sourceLabel(result.format) + (symbol ? " · " + symbol : "") + (extra ? ". " + extra : "."));
+  }
+
+  function parseText(text, options) {
+    setStatus("Parsing…");
+    var worker = null;
+    try { worker = new Worker("worker.js"); } catch (err) { worker = null; }
+    if (!worker) {
+      try { applyParse(window.TscBacktestParse.parse(text, options || {}), options || {}); }
+      catch (err2) { setStatus("Could not parse that file."); }
+      return;
+    }
+    worker.onmessage = function (event) {
+      worker.terminate();
+      var data = event.data || {};
+      if (!data.ok) {
+        setStatus(data.error || "Could not parse that file.");
+        return;
+      }
+      applyParse(data.result, options || {});
+    };
+    worker.onerror = function () {
+      worker.terminate();
+      try { applyParse(window.TscBacktestParse.parse(text, options || {}), options || {}); }
+      catch (err3) { setStatus("Could not parse that file."); }
+    };
+    worker.postMessage({ id: uid("parse"), text: text, options: options || {} });
+  }
+
+  function onFile(file) {
+    if (!file) return;
+    if (dirty() && !window.confirm("Load this file? Trades in this replay will be cleared.")) {
+      $("file").value = "";
+      return;
+    }
+    setStatus("Reading " + file.name + "…");
+    var reader = new FileReader();
+    reader.onload = function () {
+      S.pendingText = String(reader.result || "");
+      S.pendingName = file.name;
+      $("file").value = "";
+      parseText(S.pendingText, {});
+    };
+    reader.onerror = function () { setStatus("That file could not be read."); };
+    reader.readAsText(file);
+  }
+
+  function exportCsv() {
+    var trades = (S.engine && S.engine.trades) || [];
+    if (!trades.length) return;
+    var lines = ["time_et,side,contracts,entry,exit,stop,target,pnl,reason,symbol"];
+    var symbol = (S.meta && S.meta.symbol) || S.settings.instrument;
+    trades.forEach(function (t) {
+      lines.push([
+        time.formatEt(t.entryTime), t.side, t.contracts, t.entry, t.exit,
+        t.stop == null ? "" : t.stop, t.target == null ? "" : t.target, t.pnl, t.reason, symbol
+      ].join(","));
+    });
+    var blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv" });
+    var link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "replay-trades.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+  }
+
+  function addJournal() {
+    var trades = (S.engine && S.engine.trades) || [];
+    if (!trades.length || !journal) return;
+    var symbol = S.meta && S.meta.symbol ? S.meta.symbol : (S.settings.instrument === "custom" ? "BTCUSDT" : S.settings.instrument);
+    var result = journal.addToBrowser(trades, {
+      symbol: symbol,
+      sessionId: S.sessionId,
+      pointValue: S.settings.pointValue
+    });
+    if (!result.added && !result.ok) {
+      setStatus(result.errors && result.errors[0] ? result.errors[0] : "Could not add those trades to the journal.");
+      return;
+    }
+    var msg = result.added
+      ? "Added " + result.added + " trade" + (result.added === 1 ? "" : "s") + " to the journal, tagged Backtest."
+      : "Those trades are already in the journal.";
+    if (result.skipped) msg += " " + result.skipped + " already saved.";
+    setStatus(msg);
+  }
+
+  function fillSelects() {
+    $("tf").innerHTML = engine.TIMEFRAMES.map(function (tf) {
+      return "<option value=\"" + tf.id + "\">" + tf.label + "</option>";
+    }).join("");
+    $("tf").value = "1m";
+    $("instrument").innerHTML = engine.INSTRUMENTS.map(function (item) {
+      var suffix = item.id === "custom" ? "" : " · $" + item.pointValue + "/pt";
+      return "<option value=\"" + item.id + "\">" + item.label + suffix + "</option>";
+    }).join("");
+  }
+
+  function bind() {
+    fillSelects();
+    $("upload-btn").addEventListener("click", function () { $("file").click(); });
+    $("file").addEventListener("change", function () {
+      if (this.files && this.files[0]) onFile(this.files[0]);
+    });
+    $("demo").addEventListener("click", function () {
+      if (dirty() && !window.confirm("Load the BTC demo? Trades in this replay will be cleared.")) return;
+      loadDemo(false);
+    });
+    $("refresh-demo").addEventListener("click", function () {
+      if (dirty() && !window.confirm("Refresh the BTC demo? Trades in this replay will be cleared.")) return;
+      loadDemo(true);
+    });
+    $("dataset").addEventListener("change", function () {
+      var id = this.value;
+      if (!id || (S.meta && id === S.meta.id)) return;
+      if (dirty() && !window.confirm("Load this saved file? Trades in this replay will be cleared.")) {
+        this.value = S.meta ? S.meta.id : "";
+        return;
+      }
+      store.getDataset(id).then(function (dataset) {
+        if (!dataset) return;
+        adopt(dataset, true);
+        setStatus("Loaded " + (dataset.demo ? "Demo data: BTC" : dataset.name) + ".");
+      }).catch(function () { setStatus("That saved file could not be opened."); });
+    });
+    $("use-symbol").addEventListener("click", function () {
+      if (!S.pendingText) return;
+      parseText(S.pendingText, { symbol: $("symbol").value });
+    });
+    $("play").addEventListener("click", play);
+    $("pause").addEventListener("click", pause);
+    $("step").addEventListener("click", function () { pause(); stepChart(); });
+    $("speed").addEventListener("change", function () {
+      if (S.playing) { pause(); play(); }
+      scheduleSave();
+    });
+    $("tf").addEventListener("change", function () {
+      S.tf = this.value;
+      S.painted = [];
+      paint(true);
+      if (S.meta && S.meta.barMs && S.meta.barMs > engine.timeframeMs(S.tf) * 1.5) {
+        setStatus("These bars are wider than " + S.tf + ", so a smaller timeframe cannot add detail.");
+      }
+      scheduleSave();
+    });
+    $("vwap").addEventListener("change", function () {
+      S.vwapOn = this.checked;
+      paint(false);
+      scheduleSave();
+    });
+    $("go").addEventListener("click", function () { seek(readStart()); });
+    $("rth").addEventListener("click", function () {
+      var p = selectedDateParts();
+      if (!p) return;
+      $("start-time").value = "09:30";
+      seek(time.rthUtc(p.year, p.month, p.day));
+    });
+    $("globex").addEventListener("click", function () {
+      var p = selectedDateParts();
+      if (!p) return;
+      $("start-time").value = "18:00";
+      seek(time.globexUtc(p.year, p.month, p.day));
+    });
+    $("btn-buy").addEventListener("click", function () { place("long"); });
+    $("btn-sell").addEventListener("click", function () { place("short"); });
+    $("breakeven").addEventListener("click", function () {
+      if (!engine.breakeven(S.engine)) return;
+      writeDist();
+      syncLines();
+      renderTicket();
+      scheduleSave();
+      setStatus("Stop moved to the entry.");
+    });
+    $("flatten").addEventListener("click", function () {
+      if (!S.engine.position) return;
+      var bar = S.bars[S.cursor];
+      var closed = engine.closeManual(S.engine, bar, S.cursor);
+      syncLines();
+      renderLive();
+      scheduleSave();
+      if (closed) setStatus("Closed at " + px(closed.trade.exit) + " · " + engine.money(closed.trade.pnl));
+    });
+    $("instrument").addEventListener("change", function () {
+      var inst = instrumentById(this.value);
+      if (inst && inst.id !== "custom") $("point-value").value = String(inst.pointValue);
+      readSettings();
+      renderTicket();
+      scheduleSave();
+    });
+    $("point-value").addEventListener("input", function () {
+      var inst = instrumentById($("instrument").value);
+      if (inst && inst.id !== "custom" && Number(this.value) !== inst.pointValue) $("instrument").value = "custom";
+      readSettings();
+      renderTicket();
+    });
+    ["contracts", "commission", "stop-dist", "target-dist", "account", "trailing", "daily-loss", "session-name"].forEach(function (id) {
+      $(id).addEventListener("input", function () {
+        readSettings();
+        if (id === "stop-dist" || id === "target-dist") applyBracket();
+        renderTicket();
+        if (!$("panel-results").hidden) renderStats();
+        scheduleSave();
+      });
+    });
+    function setMode(dollars) {
+      if ((S.settings.riskMode === "dollars") === dollars) return;
+      readSettings();
+      var scale = S.settings.pointValue * Math.max(1, S.settings.contracts);
+      if (scale > 0) {
+        if (S.settings.stopDist != null) S.settings.stopDist = dollars ? S.settings.stopDist * scale : S.settings.stopDist / scale;
+        if (S.settings.targetDist != null) S.settings.targetDist = dollars ? S.settings.targetDist * scale : S.settings.targetDist / scale;
+      }
+      S.settings.riskMode = dollars ? "dollars" : "points";
+      writeSettings();
+      if (S.engine && S.engine.position) applyBracket();
+      renderTicket();
+      scheduleSave();
+    }
+    $("mode-points").addEventListener("click", function () { setMode(false); });
+    $("mode-dollars").addEventListener("click", function () { setMode(true); });
+    $("export").addEventListener("click", exportCsv);
+    $("to-journal").addEventListener("click", addJournal);
+    $("new-session").addEventListener("click", function () {
+      if (!S.meta) return;
+      if (dirty() && !window.confirm("Start a new replay on this data? This one stays in the saved list.")) return;
+      saveSession();
+      S.sessionId = uid("sess");
+      S.sessionName = (S.meta.symbol || "Replay") + " replay";
+      resetEngine();
+      writeSettings();
+      syncLines();
+      renderLive();
+      saveSession();
+      setStatus("New replay. The previous one is still in the list.");
+    });
+    $("delete-session").addEventListener("click", function () {
+      if (!S.sessionId) return;
+      if (!window.confirm("Delete this saved replay?")) return;
+      var book = store.readSessions();
+      book.sessions = book.sessions.filter(function (session) { return session.id !== S.sessionId; });
+      book.activeId = "";
+      store.writeSessions(book);
+      S.sessionId = uid("sess");
+      resetEngine();
+      renderLive();
+      saveSession();
+    });
+    $("delete-data").addEventListener("click", function () {
+      if (!S.meta) return;
+      if (S.meta.demo) {
+        setStatus("The BTC demo stays available. Refresh it, or upload your own file.");
+        return;
+      }
+      if (!window.confirm("Delete the saved copy of this file from this browser?")) return;
+      var id = S.meta.id;
+      store.deleteDataset(id).then(function () {
+        var book = store.readSessions();
+        book.sessions = book.sessions.filter(function (session) { return session.datasetId !== id; });
+        book.activeId = "";
+        store.writeSessions(book);
+        return refreshDatasets();
+      }).then(function () { return loadDemo(false); }).catch(function () { loadDemo(false); });
+    });
+    $("session").addEventListener("change", function () {
+      var id = this.value;
+      if (!id || id === S.sessionId) return;
+      var book = store.readSessions();
+      var session = null;
+      book.sessions.forEach(function (item) { if (item.id === id) session = item; });
+      if (session) resume(session);
+    });
+    document.querySelectorAll("[data-tab]").forEach(function (btn) {
+      btn.addEventListener("click", function () { showPanel(btn.getAttribute("data-tab")); });
+    });
+    $("open-help").addEventListener("click", function () {
+      showPanel("data");
+      var help = $("data-help");
+      if (help && help.scrollIntoView) help.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    $("fab").addEventListener("click", function () { setTicket(true); });
+    $("ticket-close").addEventListener("click", function () { setTicket(false); });
+    $("ticket-backdrop").addEventListener("click", function () { setTicket(false); });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") { setTicket(false); return; }
+      var tag = (event.target && event.target.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "select" || tag === "textarea") return;
+      if (event.key === " ") {
+        event.preventDefault();
+        if (S.playing) pause();
+        else play();
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        pause();
+        stepChart();
+      }
+    });
+    var mq = window.matchMedia("(max-width: 768px)");
+    function onPhone() { setTicket(false); }
+    if (mq.addEventListener) mq.addEventListener("change", onPhone);
+    else if (mq.addListener) mq.addListener(onPhone);
+    setTicket(false);
+  }
+
+  function boot() {
+    if (!engine || !time || !store) {
+      setStatus("The replay scripts did not load.");
+      return;
+    }
+    bind();
+    ensureChart();
+    if (!window.LightweightCharts) setStatus("The chart library did not load. Reload the page.");
+    var book = store.readSessions();
+    var active = null;
+    book.sessions.forEach(function (session) { if (session.id === book.activeId) active = session; });
+    var start = active && active.datasetId ? resume(active) : loadDemo(false);
+    Promise.resolve(start).then(function () {
+      S.booting = false;
+      saveSession();
+      return refreshDatasets();
+    }).then(renderSessions).catch(function () {
+      S.booting = false;
+      return loadDemo(false);
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
