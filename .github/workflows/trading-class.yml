@@ -29,6 +29,8 @@ on:
       - "journal/**"
       - "test_journal.py"
       - "test_vision.py"
+      - "test_backtest.py"
+      - "backtest/**"
       - "supabase/migrations/**"
       - "SETUP.md"
       - ".github/workflows/trading-class.yml"
@@ -54,7 +56,7 @@ jobs:
           python-version: "3.12"
 
       - name: Run tests
-        run: python -m unittest test_trading_class.py test_trading_class_app.py test_journal.py test_vision.py
+        run: python -m unittest test_trading_class.py test_trading_class_app.py test_journal.py test_vision.py test_backtest.py
 
   post:
     if: github.event_name == 'workflow_dispatch'

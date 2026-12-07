@@ -1,0 +1,365 @@
+/* Node checks for the CSV parsers, fill rules, and journal adapter. */
+"use strict";
+
+var assert = require("assert");
+var time = require("./time.js");
+var parse = require("./parsers.js");
+var engine = require("./engine.js");
+var journal = require("./journal-adapter.js");
+
+var failures = 0;
+
+function check(name, fn) {
+  try {
+    fn();
+    console.log("ok  " + name);
+  } catch (err) {
+    failures++;
+    console.error("FAIL " + name);
+    console.error(err && err.stack ? err.stack : err);
+  }
+}
+
+check("eastern clock", function () {
+  var winter = time.etWallToUtcMs(2024, 1, 2, 9, 30, 0);
+  assert.strictEqual(winter, Date.UTC(2024, 0, 2, 14, 30, 0));
+  assert.strictEqual(time.formatEt(winter), "2024-01-02 09:30");
+  var summer = time.etWallToUtcMs(2024, 7, 2, 9, 30, 0);
+  assert.strictEqual(summer, Date.UTC(2024, 6, 2, 13, 30, 0));
+  assert.strictEqual(time.formatEt(summer), "2024-07-02 09:30");
+  assert.strictEqual(time.chartTime(winter), Math.floor(Date.UTC(2024, 0, 2, 9, 30) / 1000));
+  assert.strictEqual(time.rthUtc(2024, 1, 2), winter);
+  assert.strictEqual(time.globexUtc(2024, 1, 2), time.etWallToUtcMs(2024, 1, 1, 18, 0, 0));
+});
+
+check("databento ISO and symbol filter", function () {
+  var csv = [
+    "ts_event,open,high,low,close,volume,symbol",
+    "2024-01-02T14:30:00.000000000Z,21000.00,21010.50,20990.25,21005.00,1200,MNQH4",
+    "2024-01-02T14:31:00.000000000Z,21005.00,21012.00,21001.00,21008.00,800,MNQH4",
+    "2024-01-02T14:30:00.000000000Z,5000.00,5002.00,4998.00,5001.00,100,MESH4"
+  ].join("\n");
+  var pending = parse.parse(csv, {});
+  assert.strictEqual(pending.ok, true);
+  assert.strictEqual(pending.format, "databento");
+  assert.strictEqual(pending.needsSymbol, true);
+  assert.strictEqual(pending.bars.length, 0);
+  assert.strictEqual(pending.symbols.length, 2);
+  var mnq = parse.parse(csv, { symbol: "MNQH4" });
+  assert.strictEqual(mnq.bars.length, 2);
+  assert.strictEqual(mnq.bars[0].t, Date.UTC(2024, 0, 2, 14, 30, 0));
+  assert.strictEqual(mnq.bars[0].o, 21000);
+  assert.strictEqual(mnq.bars[0].h, 21010.5);
+  assert.strictEqual(mnq.bars[0].v, 1200);
+  assert.strictEqual(mnq.bars[1].c, 21008);
+});
+
+check("databento nanoseconds and 1e9 prices", function () {
+  var csv = [
+    "ts_event,rtype,publisher_id,instrument_id,open,high,low,close,volume,symbol",
+    "1704205800000000000,33,1,1,21000000000000,21010000000000,20990000000000,21005000000000,100,MNQH4",
+    "1704205860000000000,33,1,1,21005000000000,21012000000000,21001000000000,21008000000000,80,MNQH4"
+  ].join("\n");
+  var result = parse.parse(csv, { symbol: "MNQH4" });
+  assert.strictEqual(result.ok, true);
+  assert.strictEqual(result.scaledPrices, true);
+  assert.strictEqual(result.bars.length, 2);
+  assert.strictEqual(result.bars[0].o, 21000);
+  assert.strictEqual(result.bars[0].c, 21005);
+  assert.strictEqual(result.bars[0].t, 1704205800000);
+  assert.ok(result.bars[0].o < 1e6);
+});
+
+check("tradingview unix export", function () {
+  var csv = [
+    "time,open,high,low,close,Volume",
+    "1704205800,21000,21010,20990,21005,500",
+    "1704205860,21005,21012,21001,21008,400"
+  ].join("\n");
+  var result = parse.parse(csv, {});
+  assert.strictEqual(result.format, "tradingview");
+  assert.strictEqual(result.scaledPrices, false);
+  assert.strictEqual(result.bars.length, 2);
+  assert.strictEqual(result.bars[0].t, 1704205800000);
+  assert.strictEqual(result.bars[0].v, 500);
+  assert.strictEqual(result.bars[1].h, 21012);
+});
+
+check("ninjatrader semicolon export", function () {
+  var csv = [
+    "20240102 093000;21000;21010;20990;21005;500",
+    "20240102 093100;21005;21015;21002;21012;450"
+  ].join("\n");
+  var result = parse.parse(csv, {});
+  assert.strictEqual(result.format, "ninjatrader");
+  assert.strictEqual(result.bars.length, 2);
+  assert.strictEqual(result.bars[0].t, Date.UTC(2024, 0, 2, 14, 30, 0));
+  assert.strictEqual(result.bars[0].o, 21000);
+  assert.strictEqual(result.bars[1].c, 21012);
+  assert.strictEqual(result.bars[1].v, 450);
+  var headed = "Date;Open;High;Low;Close;Volume\n" + csv;
+  var again = parse.parse(headed, {});
+  assert.strictEqual(again.format, "ninjatrader");
+  assert.strictEqual(again.bars.length, 2);
+});
+
+check("generic column mapping", function () {
+  var csv = [
+    "When,Foo,Up,Down,Last,Qty",
+    "2024-01-02 09:30,100,101,99,100.5,10",
+    "2024-01-02 09:31,100.5,102,100,101.25,12"
+  ].join("\n");
+  var unmapped = parse.parse(csv, {});
+  assert.strictEqual(unmapped.needsMapping, true);
+  assert.ok(unmapped.headers.indexOf("when") !== -1);
+  var mapped = parse.parse(csv, {
+    mapping: { time: "When", open: "Foo", high: "Up", low: "Down", close: "Last", volume: "Qty" }
+  });
+  assert.strictEqual(mapped.ok, true);
+  assert.strictEqual(mapped.format, "generic");
+  assert.strictEqual(mapped.bars.length, 2);
+  assert.strictEqual(mapped.bars[0].t, time.etWallToUtcMs(2024, 1, 2, 9, 30, 0));
+  assert.strictEqual(mapped.bars[0].o, 100);
+  assert.strictEqual(mapped.bars[1].c, 101.25);
+  assert.strictEqual(mapped.bars[1].v, 12);
+});
+
+check("alias headers and quoted commas", function () {
+  var csv = [
+    "Date,Open,High,Low,Close,Volume",
+    "\"2024-01-02 09:30\",\"1,000.5\",1001,999,1000.25,8"
+  ].join("\n");
+  var result = parse.parse(csv, {});
+  assert.strictEqual(result.ok, true);
+  assert.strictEqual(result.bars.length, 1);
+  assert.strictEqual(result.bars[0].o, 1000.5);
+  assert.strictEqual(result.bars[0].c, 1000.25);
+});
+
+check("many ninja rows stay ordered", function () {
+  var lines = [];
+  for (var i = 0; i < 5000; i++) {
+    var minute = i % 60;
+    var hour = 9 + Math.floor(i / 60);
+    var hh = hour < 10 ? "0" + hour : String(hour);
+    var mm = minute < 10 ? "0" + minute : String(minute);
+    var px = 21000 + (i % 7);
+    lines.push("20240102 " + hh + mm + "00;" + px + ";" + (px + 2) + ";" + (px - 2) + ";" + (px + 1) + ";" + (100 + i));
+  }
+  var result = parse.parse(lines.join("\n"), {});
+  assert.strictEqual(result.ok, true);
+  assert.strictEqual(result.bars.length, 5000);
+  assert.ok(result.bars[1].t > result.bars[0].t);
+  assert.strictEqual(result.bars[0].v, 100);
+  assert.strictEqual(result.bars[4999].v, 5099);
+});
+
+function bar(t, o, h, l, c) {
+  return { t: t, o: o, h: h, l: l, c: c, v: 1 };
+}
+
+check("market fill is the next bar open", function () {
+  var t0 = Date.UTC(2024, 0, 2, 14, 30);
+  var bars = [bar(t0, 100, 101, 99, 100.5), bar(t0 + 60000, 102, 104, 101, 103)];
+  var state = engine.createState({ pointValue: 2, commission: 0 });
+  engine.queueMarket(state, { side: "long", contracts: 2, riskMode: "points", stopDist: 10, targetDist: 20 });
+  var step = engine.advance(state, bars, 0, 1);
+  assert.strictEqual(step.events[0].type, "fill");
+  assert.strictEqual(state.position.entry, 102);
+  assert.strictEqual(state.position.stop, 92);
+  assert.strictEqual(state.position.target, 122);
+  assert.strictEqual(state.position.contracts, 2);
+  assert.strictEqual(state.trades.length, 0);
+});
+
+check("stop fills before target on the same bar", function () {
+  var t0 = Date.UTC(2024, 0, 2, 14, 30);
+  var bars = [bar(t0, 100, 100, 100, 100), bar(t0 + 60000, 100, 110, 90, 100)];
+  var state = engine.createState({ pointValue: 2, commission: 0.5 });
+  engine.queueMarket(state, { id: "both", side: "long", contracts: 1, riskMode: "points", stopDist: 5, targetDist: 5 });
+  engine.advance(state, bars, 0, 1);
+  assert.strictEqual(state.position, null);
+  assert.strictEqual(state.trades.length, 1);
+  assert.strictEqual(state.trades[0].reason, "stop");
+  assert.strictEqual(state.trades[0].exit, 95);
+  assert.strictEqual(state.trades[0].gross, -10);
+  assert.strictEqual(state.trades[0].pnl, -11);
+  var shortState = engine.createState({ pointValue: 2, commission: 0 });
+  engine.queueMarket(shortState, { side: "short", contracts: 1, riskMode: "points", stopDist: 5, targetDist: 5 });
+  engine.advance(shortState, bars, 0, 1);
+  assert.strictEqual(shortState.trades[0].reason, "stop");
+  assert.strictEqual(shortState.trades[0].exit, 105);
+});
+
+check("gap through the stop fills at the open", function () {
+  var t0 = Date.UTC(2024, 0, 2, 14, 30);
+  var bars = [
+    bar(t0, 100, 100, 100, 100),
+    bar(t0 + 60000, 100, 101, 99, 100),
+    bar(t0 + 120000, 80, 85, 78, 82)
+  ];
+  var state = engine.createState({ pointValue: 2, commission: 0 });
+  engine.queueMarket(state, { side: "long", contracts: 1, riskMode: "points", stopDist: 10, targetDist: 30 });
+  engine.advance(state, bars, 0, 2);
+  assert.strictEqual(state.trades.length, 1);
+  assert.strictEqual(state.trades[0].reason, "stop");
+  assert.strictEqual(state.trades[0].exit, 80);
+  assert.strictEqual(state.trades[0].entry, 100);
+});
+
+check("dollars convert using point value and contracts", function () {
+  var prices = engine.bracketPrices("long", 100, {
+    side: "long", contracts: 2, riskMode: "dollars", stopDist: 40, targetDist: 80
+  }, 2);
+  assert.strictEqual(prices.stop, 90);
+  assert.strictEqual(prices.target, 120);
+});
+
+check("manual close, breakeven, and aggregation", function () {
+  var base = 1700000000000;
+  base = Math.floor(base / 300000) * 300000;
+  var bars = [];
+  for (var i = 0; i < 6; i++) {
+    var px = 50 + i;
+    bars.push(bar(base + i * 60000, px, px + 2, px - 1, px + 1));
+  }
+  var state = engine.createState({ pointValue: 5, commission: 1 });
+  engine.queueMarket(state, { side: "long", contracts: 1, riskMode: "points", stopDist: 20, targetDist: 40 });
+  engine.advance(state, bars, 0, 1);
+  assert.strictEqual(state.position.entry, bars[1].o);
+  assert.strictEqual(engine.breakeven(state), true);
+  assert.strictEqual(state.position.stop, state.position.entry);
+  var closed = engine.closeManual(state, bars[1], 1);
+  assert.strictEqual(closed.trade.reason, "manual");
+  assert.strictEqual(closed.trade.exit, bars[1].c);
+  assert.strictEqual(closed.trade.pnl, engine.roundMoney((bars[1].c - bars[1].o) * 5 - 2));
+  var candles = engine.aggregate(bars, 0, 4, 300000);
+  assert.strictEqual(candles.length, 1);
+  assert.strictEqual(candles[0].o, bars[0].o);
+  assert.strictEqual(candles[0].c, bars[4].c);
+  assert.strictEqual(candles[0].h, bars[4].h);
+  assert.strictEqual(candles[0].l, bars[0].l);
+  assert.strictEqual(candles[0].v, 5);
+  assert.strictEqual(engine.stepCursor(bars, 0, 300000), 4);
+  assert.strictEqual(engine.stepCursor(bars, 4, 300000), 5);
+});
+
+check("stats, drawdown, and account limits", function () {
+  var t0 = Date.UTC(2024, 0, 2, 15, 0);
+  var trades = [
+    { pnl: 10, exitTime: t0 },
+    { pnl: -4, exitTime: t0 + 60000 },
+    { pnl: 0, exitTime: t0 + 120000 }
+  ];
+  var stats = engine.summarize(trades, { accountSize: 50000, trailingDrawdown: 2000, dailyLossLimit: 500 });
+  assert.strictEqual(stats.count, 3);
+  assert.strictEqual(stats.wins, 1);
+  assert.strictEqual(stats.losses, 1);
+  assert.strictEqual(stats.scratches, 1);
+  assert.strictEqual(stats.winRate, 1 / 3);
+  assert.strictEqual(stats.profitFactor, 2.5);
+  assert.strictEqual(stats.expectancy, 2);
+  assert.strictEqual(stats.avgWin, 10);
+  assert.strictEqual(stats.avgLoss, -4);
+  assert.strictEqual(stats.net, 6);
+  assert.strictEqual(stats.maxDrawdown, 4);
+  assert.strictEqual(stats.breached, false);
+  var bust = engine.summarize([{ pnl: -2000, exitTime: t0 }], { accountSize: 50000, trailingDrawdown: 2000, dailyLossLimit: 0 });
+  assert.strictEqual(bust.trailBreach, true);
+  var day = engine.summarize([{ pnl: -600, exitTime: t0 }], { accountSize: 50000, trailingDrawdown: 0, dailyLossLimit: 500 });
+  assert.strictEqual(day.dailyBreach, true);
+  assert.strictEqual(day.worstDay, "2024-01-02");
+});
+
+check("session vwap resets and weights volume", function () {
+  var t0 = time.etWallToUtcMs(2024, 1, 2, 18, 0, 0);
+  var bars = [
+    { t: t0, o: 10, h: 10, l: 10, c: 10, v: 1 },
+    { t: t0 + 60000, o: 20, h: 20, l: 20, c: 20, v: 3 }
+  ];
+  var state = { key: null, pv: 0, v: 0 };
+  assert.strictEqual(engine.vwapPush(state, bars[0], "globex"), 10);
+  assert.strictEqual(engine.vwapPush(state, bars[1], "globex"), 17.5);
+  var nextSession = { key: null, pv: 0, v: 0 };
+  var later = time.etWallToUtcMs(2024, 1, 3, 18, 0, 0);
+  engine.vwapPush(nextSession, bars[0], "globex");
+  var reset = engine.vwapPush(nextSession, { t: later, o: 5, h: 5, l: 5, c: 5, v: 1 }, "globex");
+  assert.strictEqual(reset, 5);
+});
+
+check("journal adapter tags Backtest and keeps existing trades", function () {
+  var api = require("../journal/journal.js");
+  var t0 = Date.UTC(2024, 0, 2, 14, 31);
+  var old = api.normalizeTrade({
+    id: "old-trade",
+    createdAt: "2024-01-01T15:00:00.000Z",
+    updatedAt: "2024-01-01T15:00:00.000Z",
+    tradedAt: "2024-01-01T10:00",
+    symbol: "MES",
+    side: "long",
+    size: 1,
+    entry: 5000,
+    exit: 5001,
+    stop: 4990,
+    target: 5010,
+    pnl: 5,
+    pnlMode: "points",
+    pointValue: 5,
+    setup: "",
+    tags: [],
+    followedRules: null,
+    emotions: [],
+    mistakes: [],
+    notes: "",
+    chartUrl: "",
+    sample: false
+  }).trade;
+  old.calendarMark = "keep-me";
+  var existing = {
+    schemaVersion: 1,
+    trades: [old],
+    notes: [],
+    tombstones: [],
+    backup: { lastBackupAt: null }
+  };
+  var closed = [{
+    id: "replay-1",
+    side: "long",
+    contracts: 2,
+    entry: 21000,
+    exit: 21010,
+    stop: 20990,
+    target: 21020,
+    entryTime: t0,
+    exitTime: t0 + 60000,
+    reason: "target",
+    pnl: 40,
+    pointValue: 2
+  }];
+  var result = journal.addTrades(existing, closed, { symbol: "MNQH4", sessionId: "sess-1", pointValue: 2 }, "2024-01-02T20:00:00.000Z");
+  assert.strictEqual(result.ok, true);
+  assert.strictEqual(result.added, 1);
+  assert.strictEqual(result.journal.trades.length, 2);
+  assert.strictEqual(result.journal.trades[0].calendarMark, "keep-me");
+  var added = result.journal.trades[1];
+  assert.deepStrictEqual(added.tags, ["Backtest"]);
+  assert.strictEqual(added.symbol, "MNQH4");
+  assert.strictEqual(added.pnl, 40);
+  assert.strictEqual(added.importSource, "backtest");
+  assert.strictEqual(added.exitReason, "target");
+  assert.strictEqual(added.side, "long");
+  assert.strictEqual(added.size, 2);
+  var again = journal.addTrades(result.journal, closed, { symbol: "MNQH4", sessionId: "sess-1", pointValue: 2 }, "2024-01-02T20:05:00.000Z");
+  assert.strictEqual(again.added, 0);
+  assert.strictEqual(again.skipped, 1);
+  assert.strictEqual(again.journal.trades.length, 2);
+  var checked = api.validateImport(JSON.parse(result.json));
+  assert.strictEqual(checked.ok, true, checked.errors && checked.errors.join("; "));
+  assert.strictEqual(checked.journal.trades[1].tags[0], "Backtest");
+});
+
+if (failures) {
+  console.error(failures + " failed");
+  process.exit(1);
+}
+console.log("all passed");

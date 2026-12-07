@@ -24,7 +24,8 @@
     tape: "Hype Tape",
     pit: "Meme Pit",
     studies: "Studies",
-    news: "News"
+    news: "News",
+    backtest: "Backtest"
   };
 
   function icon(name) {
@@ -62,7 +63,7 @@
     if (page === "journal" && hash === "#log") return "log";
     if (page === "journal") return "journal";
     if (page === "home" && hash === "#hub-tools") return "tools";
-    if (page === "calculator" || page === "tape" || page === "pit") return "tools";
+    if (page === "calculator" || page === "tape" || page === "pit" || page === "backtest") return "tools";
     if (page === "studies") return "studies";
     if (page === "home") return "home";
     if (page === "news") return "more";
@@ -130,11 +131,16 @@
   addSheetLink("Dictionary", root + "trading-class/#/glossary");
   addSheetLink("My Progress", root + "trading-class/#/progress");
   addSheetLink("Position calculator", root + "calculator/");
+  addSheetLink("Replay backtest", root + "backtest/");
   addSheetLink("Hype Tape", root + "meme-screener/");
   addSheetLink("Meme Pit", root + "meme-coins/");
   if (page === "news") {
     var newsLink = sheetBody.querySelector('a[href$="news/"]');
     if (newsLink) newsLink.setAttribute("aria-current", "page");
+  }
+  if (page === "backtest") {
+    var backtestLink = sheetBody.querySelector('a[href$="backtest/"]');
+    if (backtestLink) backtestLink.setAttribute("aria-current", "page");
   }
 
   function paintActive() {
