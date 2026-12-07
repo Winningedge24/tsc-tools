@@ -112,6 +112,13 @@ class JournalPageTests(unittest.TestCase):
         self.assertIn('showSaved("Saved")', ui_src)
         self.assertIn("monthCalendar", (JOURNAL / "journal.js").read_text(encoding="utf-8"))
         self.assertIn("replaceState", (JOURNAL / "capture-ui.js").read_text(encoding="utf-8"))
+        self.assertIn('id="log-pnl-win"', html)
+        self.assertIn('id="log-pnl-loss"', html)
+        self.assertIn('id="trade-pnl-win"', html)
+        self.assertIn('id="trade-pnl-loss"', html)
+        self.assertIn('id="log-pnl" inputmode="decimal"', html)
+        self.assertIn('id="trade-pnl" inputmode="decimal"', html)
+        self.assertNotIn('id="trade-pnl" type="number"', html)
 
     def test_journal_is_in_the_nav_and_on_the_hub(self) -> None:
         home = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -450,6 +457,50 @@ class JournalLogicTests(unittest.TestCase):
         self.assertEqual(data["inMonthNet"], 45)
         self.assertTrue(data["feb29"])
         self.assertEqual(data["bad"], 0)
+
+    def test_signed_pnl_uses_the_loss_toggle_and_a_typed_minus(self) -> None:
+        data = self.js(
+            """
+            const win = j.signedPnl("80", false);
+            const loss = j.signedPnl("80.50", true);
+            const typed = j.signedPnl("-125.5", false);
+            const plus = j.signedPnl("+40", true);
+            const zero = j.signedPnl("0", true);
+            const empty = j.signedPnl("", true);
+            const bad = j.signedPnl("12abc", true);
+            const fast = require("./journal/capture.js").buildFastTrade({
+              symbol: "MNQ", side: "long", tradedAt: "2026-12-07T10:15", size: 1, pnl: j.signedPnl("50", true).text
+            }, { now: stamp("2026-12-07"), id: "loss-1" });
+            process.stdout.write(JSON.stringify({
+              win: win.value, winText: win.text, winDisplay: win.display, winLoss: win.loss,
+              loss: loss.value, lossDisplay: loss.display,
+              typed: typed.value, typedLoss: typed.loss, typedDisplay: typed.display,
+              plus: plus.value, plusLoss: plus.loss,
+              zero: zero.value, zeroLoss: zero.loss,
+              empty: empty.empty, emptyLoss: empty.loss,
+              bad: bad.ok,
+              fastOk: fast.ok, fastPnl: fast.ok ? fast.trade.pnl : null
+            }));
+            """
+        )
+        self.assertEqual(data["win"], 80)
+        self.assertEqual(data["winText"], "80")
+        self.assertEqual(data["winDisplay"], "80")
+        self.assertFalse(data["winLoss"])
+        self.assertEqual(data["loss"], -80.5)
+        self.assertEqual(data["lossDisplay"], "80.50")
+        self.assertEqual(data["typed"], -125.5)
+        self.assertTrue(data["typedLoss"])
+        self.assertEqual(data["typedDisplay"], "125.5")
+        self.assertEqual(data["plus"], -40)
+        self.assertTrue(data["plusLoss"])
+        self.assertEqual(data["zero"], 0)
+        self.assertFalse(data["zeroLoss"])
+        self.assertTrue(data["empty"])
+        self.assertTrue(data["emptyLoss"])
+        self.assertFalse(data["bad"])
+        self.assertTrue(data["fastOk"])
+        self.assertEqual(data["fastPnl"], -50)
 
     def test_unknown_import_mode_is_rejected(self) -> None:
         completed = subprocess.run(

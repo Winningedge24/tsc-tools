@@ -117,6 +117,29 @@
     node.textContent = session ? "Session: " + label + "." : "Add a time and the session fills in.";
   }
 
+  function setLogSign(loss) {
+    doc.getElementById("log-pnl-win").setAttribute("aria-pressed", loss ? "false" : "true");
+    doc.getElementById("log-pnl-loss").setAttribute("aria-pressed", loss ? "true" : "false");
+  }
+
+  function logIsLoss() {
+    return doc.getElementById("log-pnl-loss").getAttribute("aria-pressed") === "true";
+  }
+
+  function absorbLogSign() {
+    var input = doc.getElementById("log-pnl");
+    if (!input || !/^[+-]/.test(input.value)) return;
+    var parsed = api.signedPnl(input.value, logIsLoss());
+    setLogSign(parsed.loss);
+    input.value = parsed.display;
+  }
+
+  function paintLogPnl(value) {
+    var parsed = api.signedPnl(value, false);
+    setLogSign(parsed.loss);
+    doc.getElementById("log-pnl").value = parsed.display;
+  }
+
   function refreshPnl() {
     if (pnlTouched) return;
     var pnl = doc.getElementById("log-pnl");
@@ -129,7 +152,7 @@
       pointValue: api.pointValueFor(doc.getElementById("log-symbol").value)
     });
     if (computed == null) return;
-    pnl.value = String(computed);
+    paintLogPnl(computed);
   }
 
   function openLog(event) {
@@ -144,6 +167,7 @@
     doc.getElementById("log-entry").value = "";
     doc.getElementById("log-exit").value = "";
     doc.getElementById("log-pnl").value = "";
+    setLogSign(false);
     doc.getElementById("log-side-long").setAttribute("aria-pressed", "true");
     doc.getElementById("log-side-short").setAttribute("aria-pressed", "false");
     showError("log-errors", []);
@@ -160,7 +184,7 @@
       size: doc.getElementById("log-size").value,
       entry: doc.getElementById("log-entry").value,
       exit: doc.getElementById("log-exit").value,
-      pnl: doc.getElementById("log-pnl").value
+      pnl: api.signedPnl(doc.getElementById("log-pnl").value, logIsLoss()).text
     }, { now: new Date().toISOString() });
     if (!result.ok) {
       showError("log-errors", result.errors);
@@ -464,7 +488,12 @@
     doc.getElementById(id).addEventListener("input", refreshPnl);
   });
   doc.getElementById("log-when").addEventListener("input", paintSession);
-  doc.getElementById("log-pnl").addEventListener("input", function () { pnlTouched = true; });
+  doc.getElementById("log-pnl-win").addEventListener("click", function () { setLogSign(false); });
+  doc.getElementById("log-pnl-loss").addEventListener("click", function () { setLogSign(true); });
+  doc.getElementById("log-pnl").addEventListener("input", function () {
+    absorbLogSign();
+    pnlTouched = true;
+  });
   doc.getElementById("log-form").addEventListener("submit", function (event) {
     event.preventDefault();
     saveLog();

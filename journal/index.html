@@ -8,7 +8,7 @@
   <title>Trading journal · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=10">
-  <link rel="stylesheet" href="journal.css?v=8">
+  <link rel="stylesheet" href="journal.css?v=9">
 </head>
 <body data-page="journal">
   <a class="skip" href="#content">Skip to content</a>
@@ -367,7 +367,13 @@
       <div class="grid pnl-row">
         <div class="field">
           <label for="trade-pnl">P&amp;L ($)</label>
-          <input id="trade-pnl" type="number" inputmode="decimal" step="0.01" required placeholder="0.00">
+          <div class="pnl-entry">
+            <div class="segmented pnl-sign" role="group" aria-label="Win or loss">
+              <button type="button" id="trade-pnl-win" aria-pressed="true">Win</button>
+              <button type="button" id="trade-pnl-loss" aria-pressed="false">Loss</button>
+            </div>
+            <input id="trade-pnl" inputmode="decimal" required placeholder="0.00" autocomplete="off">
+          </div>
         </div>
         <div class="field calc-field">
           <span class="calc-label" id="calc-label">Optional auto-calc</span>
@@ -593,7 +599,13 @@
       </div>
       <div class="field">
         <label for="log-pnl">P&amp;L ($)</label>
-        <input id="log-pnl" inputmode="decimal" placeholder="0.00">
+        <div class="pnl-entry">
+          <div class="segmented pnl-sign" role="group" aria-label="Win or loss">
+            <button type="button" id="log-pnl-win" aria-pressed="true">Win</button>
+            <button type="button" id="log-pnl-loss" aria-pressed="false">Loss</button>
+          </div>
+          <input id="log-pnl" inputmode="decimal" placeholder="0.00" autocomplete="off">
+        </div>
       </div>
       </div>
       <p id="log-errors" class="callout danger" role="alert" hidden></p>
@@ -668,13 +680,13 @@
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=2"></script>
   <script src="../assets/site-nav.js?v=10"></script>
-  <script src="guide.js?v=8"></script>
-  <script src="csv-import.js?v=8"></script>
-  <script src="journal.js?v=8"></script>
-  <script src="capture.js?v=8"></script>
-  <script src="sync.js?v=8"></script>
-  <script src="journal-ui.js?v=8"></script>
-  <script src="capture-ui.js?v=8"></script>
-  <script src="sync-ui.js?v=8"></script>
+  <script src="guide.js?v=9"></script>
+  <script src="csv-import.js?v=9"></script>
+  <script src="journal.js?v=9"></script>
+  <script src="capture.js?v=9"></script>
+  <script src="sync.js?v=9"></script>
+  <script src="journal-ui.js?v=9"></script>
+  <script src="capture-ui.js?v=9"></script>
+  <script src="sync-ui.js?v=9"></script>
 </body>
 </html>
