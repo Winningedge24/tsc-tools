@@ -7,6 +7,7 @@
   var store = window.TscBacktestStore;
   var journal = window.TscBacktestJournal;
   var CAP = 1600;
+  var chartUi = null;
 
   var S = {
     bars: [],
@@ -20,6 +21,10 @@
     speed: 2,
     vwapOn: true,
     vwapMode: "globex",
+    studies: [],
+    studyCache: {},
+    bandFills: [],
+    hover: null,
     playing: false,
     timer: null,
     saveTimer: null,
@@ -33,7 +38,11 @@
     datasets: [],
     pendingText: "",
     pendingName: "",
-    booting: true
+    booting: true,
+    prop: null,
+    notes: "",
+    createdAt: "",
+    rangeStart: null
   };
 
   function $(id) { return document.getElementById(id); }
@@ -143,15 +152,17 @@
     backdrop.hidden = !on;
     document.body.classList.toggle("bt-ticket-open", on);
     $("fab").setAttribute("aria-expanded", on ? "true" : "false");
+    if (on && chartUi) chartUi.closeDrawSheet();
   }
 
   function showPanel(name) {
-    ["trades", "results", "data"].forEach(function (id) {
+    ["trades", "results", "sessions", "data"].forEach(function (id) {
       var on = id === name;
       $("panel-" + id).hidden = !on;
       $("tab-" + id).setAttribute("aria-selected", on ? "true" : "false");
     });
     if (name === "results") renderStats();
+    if (name === "sessions") renderSessions();
     document.body.classList.toggle("bt-reading", name !== "trades");
   }
 
@@ -163,9 +174,7 @@
     S.settings.riskMode = $("mode-dollars").getAttribute("aria-pressed") === "true" ? "dollars" : "points";
     S.settings.stopDist = blankNum($("stop-dist").value);
     S.settings.targetDist = blankNum($("target-dist").value);
-    S.settings.account = Math.max(0, num($("account").value, 0));
-    S.settings.trailing = Math.max(0, num($("trailing").value, 0));
-    S.settings.dailyLoss = Math.max(0, num($("daily-loss").value, 0));
+    readProp();
     var name = $("session-name").value.trim();
     if (name) S.sessionName = name.slice(0, 60);
     if (S.engine) {
@@ -188,14 +197,12 @@
     setField("commission", s.commission);
     setField("stop-dist", s.stopDist == null ? "" : s.stopDist);
     setField("target-dist", s.targetDist == null ? "" : s.targetDist);
-    setField("account", s.account);
-    setField("trailing", s.trailing);
-    setField("daily-loss", s.dailyLoss);
     setField("session-name", S.sessionName);
+    writeProp();
     var speed = $("speed");
     if (speed && document.activeElement !== speed) speed.value = String(S.speed || 2);
     if (document.activeElement !== $("tf")) $("tf").value = S.tf || "1m";
-    $("vwap").checked = S.vwapOn !== false;
+    if (chartUi) chartUi.refreshTf();
     var dollars = s.riskMode === "dollars";
     $("mode-points").setAttribute("aria-pressed", dollars ? "false" : "true");
     $("mode-dollars").setAttribute("aria-pressed", dollars ? "true" : "false");
@@ -211,81 +218,7 @@
   }
 
   function ensureChart() {
-    if (S.chart || !window.LightweightCharts) return;
-    var el = $("chart");
-    var width = el.clientWidth || el.parentNode.clientWidth || 800;
-    var height = el.clientHeight || 520;
-    S.chart = LightweightCharts.createChart(el, {
-      width: width,
-      height: height,
-      layout: {
-        background: { type: "solid", color: "#ffffff" },
-        textColor: "#5c6773",
-        fontFamily: '"Segoe UI", system-ui, sans-serif',
-        fontSize: 12
-      },
-      grid: {
-        vertLines: { color: "#eef1f4" },
-        horzLines: { color: "#eef1f4" }
-      },
-      rightPriceScale: { borderColor: "#e3e7ec", scaleMargins: { top: 0.08, bottom: 0.24 } },
-      timeScale: { borderColor: "#e3e7ec", timeVisible: true, secondsVisible: false, rightOffset: 4 },
-      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
-      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
-    });
-    S.candle = S.chart.addCandlestickSeries({
-      upColor: "#0f6b4c",
-      downColor: "#9b2c2c",
-      borderUpColor: "#0f6b4c",
-      borderDownColor: "#9b2c2c",
-      wickUpColor: "#0f6b4c",
-      wickDownColor: "#9b2c2c",
-      priceFormat: { type: "price", precision: 2, minMove: 0.01 },
-      autoscaleInfoProvider: function (original) {
-        var res = original();
-        var pos = S.engine && S.engine.position;
-        if (!res || !res.priceRange || !pos) return res;
-        var range = res.priceRange;
-        var min = typeof range.minValue === "function" ? range.minValue() : range.minValue;
-        var max = typeof range.maxValue === "function" ? range.maxValue() : range.maxValue;
-        [pos.entry, pos.stop, pos.target].forEach(function (price) {
-          if (price == null || !isFinite(price)) return;
-          if (price < min) min = price;
-          if (price > max) max = price;
-        });
-        var pad = Math.max((max - min) * 0.08, Math.abs(max) * 0.0008);
-        if (typeof range.minValue === "function") {
-          return { priceRange: { minValue: min - pad, maxValue: max + pad } };
-        }
-        range.minValue = min - pad;
-        range.maxValue = max + pad;
-        return res;
-      }
-    });
-    S.volume = S.chart.addHistogramSeries({
-      priceFormat: { type: "volume" },
-      priceScaleId: "",
-      priceLineVisible: false,
-      lastValueVisible: false
-    });
-    S.volume.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-    S.vwap = S.chart.addLineSeries({
-      color: "#0f5c56",
-      lineWidth: 2,
-      priceLineVisible: false,
-      lastValueVisible: true,
-      crosshairMarkerVisible: false,
-      title: "VWAP"
-    });
-    if (window.ResizeObserver) {
-      new ResizeObserver(function () {
-        var w = el.clientWidth;
-        var h = el.clientHeight;
-        if (w > 0 && h > 0) S.chart.resize(w, h);
-      }).observe(el);
-    }
-    bindDrag(el);
+    if (chartUi) chartUi.ensureChart();
   }
 
   function chartRows(candles) {
@@ -301,65 +234,26 @@
     return out;
   }
 
-  function paintVwap(candles, rows) {
-    if (!S.vwap) return;
-    if (!S.vwapOn || !candles.length) {
-      S.vwap.setData([]);
-      return;
-    }
-    var start = candles[0].from;
-    var end = candles[candles.length - 1].to;
-    var key0 = engine.sessionKey(S.bars[start].t, S.vwapMode);
-    while (start > 0 && engine.sessionKey(S.bars[start - 1].t, S.vwapMode) === key0) start--;
-    var acc = { key: null, pv: 0, v: 0 };
-    var values = new Array(candles.length);
-    var ci = 0;
-    for (var i = start; i <= end; i++) {
-      var value = engine.vwapPush(acc, S.bars[i], S.vwapMode);
-      while (ci < candles.length && candles[ci].to === i) {
-        values[ci] = value;
-        ci++;
-      }
-    }
-    var data = [];
-    var last = -1;
-    for (var k = 0; k < rows.length; k++) {
-      if (values[k] == null || rows[k].time <= last) continue;
-      last = rows[k].time;
-      data.push({ time: rows[k].time, value: values[k] });
-    }
-    S.vwap.setData(data);
-  }
-
   function paint(reset) {
     if (!S.candle) return;
     var range = null;
     try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
     var follow = !range || !S.painted.length || range.to >= S.painted.length - 3;
     var tfMs = engine.timeframeMs($("tf").value || "1m");
-    var candles = S.bars.length ? engine.aggregate(S.bars, 0, S.cursor, tfMs) : [];
-    if (candles.length > CAP) candles = candles.slice(candles.length - CAP);
+    var all = S.bars.length ? engine.aggregate(S.bars, 0, S.cursor, tfMs) : [];
+    var candles = all.length > CAP ? all.slice(all.length - CAP) : all;
     var rows = chartRows(candles);
-    var vol = rows.map(function (row) {
-      return {
-        time: row.time,
-        value: row.volume,
-        color: row.close >= row.open ? "rgba(15,107,76,0.45)" : "rgba(155,44,44,0.45)"
-      };
-    });
     var canUpdate = !reset && S.painted.length && rows.length && rows[0].time === S.painted[0].time;
     if (canUpdate && (rows.length === S.painted.length || rows.length === S.painted.length + 1)) {
       var last = rows[rows.length - 1];
       S.candle.update({ time: last.time, open: last.open, high: last.high, low: last.low, close: last.close });
-      S.volume.update(vol[vol.length - 1]);
     } else {
       S.candle.setData(rows.map(function (row) {
         return { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close };
       }));
-      S.volume.setData(vol);
     }
     S.painted = rows;
-    paintVwap(candles, rows);
+    if (chartUi) chartUi.paintStudies(all, candles, rows);
     syncLines();
     if (reset || !range) {
       S.chart.timeScale().setVisibleLogicalRange({
@@ -373,67 +267,12 @@
         to: rows.length + 5
       });
     }
+    if (chartUi) chartUi.afterPaint();
     renderClock();
   }
 
-  function lineOpts(price, color, title, dashed) {
-    return {
-      price: price,
-      color: color,
-      lineWidth: 2,
-      lineStyle: dashed ? LightweightCharts.LineStyle.Dashed : LightweightCharts.LineStyle.Solid,
-      axisLabelVisible: true,
-      title: title
-    };
-  }
-
   function syncLines() {
-    if (!S.candle) return;
-    var pos = S.engine && S.engine.position;
-    function put(key, price, color, title, dashed) {
-      if (price == null || !pos) {
-        if (S.lines[key]) {
-          S.candle.removePriceLine(S.lines[key]);
-          S.lines[key] = null;
-        }
-        return;
-      }
-      if (!S.lines[key]) S.lines[key] = S.candle.createPriceLine(lineOpts(price, color, title, dashed));
-      else S.lines[key].applyOptions({ price: price });
-    }
-    put("entry", pos && pos.entry, "#5c6773", "Entry", false);
-    put("stop", pos && pos.stop, "#9b2c2c", "Stop", true);
-    put("target", pos && pos.target, "#0f6b4c", "Target", true);
-    if (S.painted.length) {
-      var last = S.painted[S.painted.length - 1];
-      S.candle.update({ time: last.time, open: last.open, high: last.high, low: last.low, close: last.close });
-    }
-  }
-
-  function priceAt(event) {
-    var rect = $("chart").getBoundingClientRect();
-    return S.candle.coordinateToPrice(event.clientY - rect.top);
-  }
-
-  function hitLine(event) {
-    var pos = S.engine && S.engine.position;
-    if (!pos) return "";
-    var rect = $("chart").getBoundingClientRect();
-    var y = event.clientY - rect.top;
-    function near(price) {
-      if (price == null) return false;
-      var cy = S.candle.priceToCoordinate(price);
-      return cy != null && Math.abs(cy - y) <= 10;
-    }
-    if (near(pos.stop)) return "stop";
-    if (near(pos.target)) return "target";
-    return "";
-  }
-
-  function snap(price) {
-    var inst = instrumentById(S.settings.instrument);
-    var tick = inst && inst.tick > 0 ? inst.tick : 0.01;
-    return Math.round(price / tick) * tick;
+    if (chartUi) chartUi.syncLines();
   }
 
   function distText(kind, price) {
@@ -452,39 +291,6 @@
     setField("stop-dist", distText("stop", pos.stop));
     setField("target-dist", distText("target", pos.target));
     readSettings();
-  }
-
-  function bindDrag(el) {
-    el.addEventListener("pointerdown", function (event) {
-      var hit = hitLine(event);
-      if (!hit) return;
-      S.drag = hit;
-      try { el.setPointerCapture(event.pointerId); } catch (err) { /* pointer already released */ }
-      event.preventDefault();
-      event.stopPropagation();
-    }, true);
-    el.addEventListener("pointermove", function (event) {
-      if (!S.drag) {
-        el.style.cursor = hitLine(event) ? "ns-resize" : "";
-        return;
-      }
-      var price = priceAt(event);
-      if (price == null) return;
-      price = snap(price);
-      if (S.drag === "stop") engine.setStop(S.engine, price);
-      else engine.setTarget(S.engine, price);
-      syncLines();
-      writeDist();
-      renderTicket();
-      event.preventDefault();
-    }, true);
-    function endDrag() {
-      if (!S.drag) return;
-      S.drag = "";
-      scheduleSave();
-    }
-    el.addEventListener("pointerup", endDrag, true);
-    el.addEventListener("pointercancel", endDrag, true);
   }
 
   function applyBracket() {
@@ -515,11 +321,13 @@
     if (!S.meta) {
       el.textContent = "No data yet";
       el.classList.remove("is-demo");
+      if (chartUi) chartUi.refreshMeta();
       return;
     }
     if (S.meta.demo) {
       el.textContent = "Demo data: BTC";
       el.classList.add("is-demo");
+      if (chartUi) chartUi.refreshMeta();
       return;
     }
     el.classList.remove("is-demo");
@@ -528,6 +336,7 @@
     bits.push(sourceLabel(S.meta.source));
     bits.push(S.bars.length.toLocaleString() + " bars");
     el.textContent = bits.join(" · ");
+    if (chartUi) chartUi.refreshMeta();
   }
 
   function renderTicket() {
@@ -565,6 +374,12 @@
         (target == null ? "" : " · Target " + engine.money(target * pv * qty));
     } else {
       hint = "Dollars are converted with " + engine.money(pv) + " per point × " + qty + ".";
+    }
+    var cap = engine.contractLimit(S.prop, S.settings.instrument, qty);
+    if (!cap.ok && !pos) {
+      $("btn-buy").disabled = true;
+      $("btn-sell").disabled = true;
+      hint = cap.message;
     }
     $("risk-hint").textContent = hint;
     $("play").setAttribute("aria-pressed", S.playing ? "true" : "false");
@@ -649,17 +464,6 @@
       cell("Trades", String(stats.count));
     $("equity").innerHTML = equitySvg(stats.equity) +
       "<p class=\"bt-equity-cap\">Closed-trade equity" + (open ? ", plus the open trade at " + esc(engine.money(open)) : "") + ".</p>";
-    var flag = $("account-flag");
-    var lines = [];
-    lines.push("Equity " + engine.money(stats.accountEquity) + (stats.trailingFloor == null ? "" : " · floor " + engine.money(stats.trailingFloor)));
-    if (S.settings.dailyLoss > 0) {
-      lines.push("Worst day " + (stats.worstDay || "—") + " " + engine.money(stats.worstDayPnl) + " · limit " + engine.money(S.settings.dailyLoss));
-    }
-    var cls = stats.breached ? "danger" : "ok";
-    var head = stats.breached ? "Limit breached." : "Inside the limits you entered.";
-    if (stats.trailBreach) head += " Trailing drawdown.";
-    if (stats.dailyBreach) head += " Daily loss.";
-    flag.innerHTML = "<div class=\"callout " + cls + " bt-flag\"><strong>" + esc(head) + "</strong> " + esc(lines.join(" ")) + "</div>";
   }
 
   function renderLive() {
@@ -667,7 +471,9 @@
     updateBadge();
     renderTicket();
     renderTrades();
+    renderProp();
     if (!$("panel-results").hidden) renderStats();
+    if ($("panel-sessions") && !$("panel-sessions").hidden && !S.playing) renderSessions();
   }
 
   function writeStart(utc) {
@@ -737,14 +543,19 @@
     };
     if (fresh) {
       applyInstrument(dataset);
+      S.studies = chartUi ? chartUi.defaultStudies() : [];
       S.sessionId = uid("sess");
       S.sessionName = dataset.demo ? "BTC demo" : (dataset.symbol || dataset.name || "Replay");
       S.tf = "1m";
       resetEngine();
       S.cursor = openingCursor(S.bars);
+      S.createdAt = new Date().toISOString();
+      S.notes = "";
+      S.rangeStart = null;
     }
     if (S.bars.length) {
       S.cursor = Math.max(0, Math.min(S.cursor, S.bars.length - 1));
+      if (S.rangeStart == null) S.rangeStart = S.bars[S.cursor].t;
       writeStart(S.bars[S.cursor].t);
       var first = time.utcToEtParts(S.bars[0].t);
       var last = time.utcToEtParts(S.bars[S.bars.length - 1].t);
@@ -758,13 +569,18 @@
     $("symbol-row").hidden = true;
     $("map-row").hidden = true;
     ensureChart();
+    if (chartUi) {
+      chartUi.sync();
+      chartUi.onDataset(S.meta && S.meta.id);
+      chartUi.applyPriceFormat();
+    }
     S.painted = [];
     paint(true);
     renderLive();
     var detail = S.bars.length
       ? S.bars.length.toLocaleString() + " bars, " + time.formatEt(S.bars[0].t) + " ET through " + time.formatEt(S.bars[S.bars.length - 1].t) + " ET."
       : "No bars loaded.";
-    $("data-detail").textContent = detail + " Saved in this browser. A replay remembers the cursor, the trades, and the settings.";
+    $("data-detail").textContent = detail + " Saved in this browser. A replay remembers the cursor, the trades, and the settings. Drawings are saved with this file.";
     if (S.meta && $("dataset").value !== S.meta.id) $("dataset").value = S.meta.id;
     scheduleSave();
   }
@@ -816,6 +632,12 @@
   function place(side) {
     if (!S.engine || S.engine.position || S.cursor >= S.bars.length - 1) return;
     readSettings();
+    var cap = engine.contractLimit(S.prop, S.settings.instrument, S.settings.contracts);
+    if (!cap.ok) {
+      setStatus(cap.message);
+      renderTicket();
+      return;
+    }
     engine.queueMarket(S.engine, {
       id: uid("tr"),
       side: side,
@@ -838,6 +660,7 @@
     pause();
     resetEngine();
     S.cursor = idx;
+    S.rangeStart = S.bars[idx].t;
     writeStart(S.bars[idx].t);
     S.painted = [];
     paint(true);
@@ -846,37 +669,325 @@
     scheduleSave();
   }
 
+  function firmLabel(id) {
+    var firms = engine.PROP_FIRMS || [];
+    for (var i = 0; i < firms.length; i++) if (firms[i].id === id) return firms[i].label;
+    return "Custom";
+  }
+
+  function planLabel(id) {
+    var plan = engine.propPlan(id);
+    return plan ? plan.label : "Custom numbers";
+  }
+
+  function fillFirmSelect() {
+    var sel = $("prop-firm");
+    if (!sel || sel.options.length) return;
+    sel.innerHTML = engine.PROP_FIRMS.map(function (firm) {
+      return "<option value=\"" + esc(firm.id) + "\">" + esc(firm.label) + "</option>";
+    }).join("");
+  }
+
+  function fillPlanSelect(firm, selected) {
+    var sel = $("prop-plan");
+    if (!sel) return;
+    var list = firm === "custom" ? [] : engine.PROP_PLANS.filter(function (plan) { return plan.firm === firm; });
+    var html = list.map(function (plan) {
+      return "<option value=\"" + esc(plan.id) + "\">" + esc(plan.label) + "</option>";
+    }).join("");
+    html += "<option value=\"custom\">Custom numbers</option>";
+    sel.innerHTML = html;
+    var known = selected === "custom" || list.some(function (plan) { return plan.id === selected; });
+    sel.value = known ? selected : (list[0] ? list[0].id : "custom");
+  }
+
+  function readProp() {
+    if (!$("prop-on") || !$("prop-account")) return;
+    S.prop = {
+      enabled: $("prop-on").checked,
+      firm: $("prop-firm").value || "custom",
+      plan: $("prop-plan").value || "custom",
+      firmLabel: firmLabel($("prop-firm").value),
+      label: planLabel($("prop-plan").value),
+      accountSize: Math.max(0, num($("prop-account").value, 0)),
+      profitTarget: Math.max(0, num($("prop-target").value, 0)),
+      maxLoss: Math.max(0, num($("prop-loss").value, 0)),
+      drawdownType: $("prop-dd-type").value || "eod",
+      trailLock: $("prop-lock").value || "none",
+      trailBuffer: Math.max(0, num($("prop-buffer").value, 0)),
+      dailyLossLimit: Math.max(0, num($("prop-dll").value, 0)),
+      dailyLossMode: $("prop-dll-mode").value || "soft",
+      maxMini: Math.max(0, num($("prop-mini").value, 0)),
+      maxMicro: Math.max(0, num($("prop-micro").value, 0)),
+      consistency: String($("prop-consistency").value || "").trim() === "" ? null : Math.max(0, num($("prop-consistency").value, 0)) / 100,
+      consistencyOf: $("prop-consistency-of").value === "target" ? "target" : "profit",
+      minDays: Math.max(0, num($("prop-days").value, 0))
+    };
+  }
+
+  function writeProp() {
+    if (!$("prop-on")) return;
+    if (!S.prop) S.prop = engine.defaultProp();
+    var p = S.prop;
+    $("prop-on").checked = p.enabled === true;
+    fillFirmSelect();
+    if (document.activeElement !== $("prop-firm")) $("prop-firm").value = p.firm || "custom";
+    fillPlanSelect($("prop-firm").value || p.firm, p.plan);
+    setField("prop-account", p.accountSize);
+    setField("prop-target", p.profitTarget);
+    setField("prop-loss", p.maxLoss);
+    if (document.activeElement !== $("prop-dd-type")) $("prop-dd-type").value = p.drawdownType || "eod";
+    if (document.activeElement !== $("prop-lock")) $("prop-lock").value = p.trailLock || "none";
+    setField("prop-buffer", p.trailBuffer || 0);
+    setField("prop-dll", p.dailyLossLimit || 0);
+    if (document.activeElement !== $("prop-dll-mode")) $("prop-dll-mode").value = p.dailyLossMode || "soft";
+    setField("prop-mini", p.maxMini || 0);
+    setField("prop-micro", p.maxMicro || 0);
+    setField("prop-consistency", p.consistency == null ? "" : Math.round(p.consistency * 100));
+    if (document.activeElement !== $("prop-consistency-of")) $("prop-consistency-of").value = p.consistencyOf || "profit";
+    setField("prop-days", p.minDays || 0);
+  }
+
+  function applyPropPlan(id) {
+    var plan = engine.propPlan(id);
+    if (!plan) return;
+    var enabled = $("prop-on") && $("prop-on").checked;
+    S.prop = engine.copyPlan(plan);
+    S.prop.enabled = !!enabled;
+    writeProp();
+    renderProp();
+  }
+
+  function currentPropView() {
+    var open = 0;
+    var openTime = null;
+    var cursorTime = S.bars[S.cursor] ? S.bars[S.cursor].t : null;
+    if (S.engine && S.engine.position && S.bars[S.cursor]) {
+      open = engine.unrealized(S.engine, S.bars[S.cursor]);
+      openTime = S.bars[S.cursor].t;
+    }
+    var opts = engine.copyPlan(S.prop || engine.defaultProp());
+    opts.enabled = !!(S.prop && S.prop.enabled);
+    opts.openPnl = open;
+    opts.openTime = openTime;
+    opts.cursorTime = cursorTime;
+    return engine.evaluateProp((S.engine && S.engine.trades) || [], opts);
+  }
+
+  function renderProp() {
+    if (!$("prop-status")) return;
+    var view = currentPropView();
+    $("prop-balance").textContent = engine.money(view.balance);
+    $("prop-distance").textContent = view.distance == null ? "—" : engine.money(view.distance);
+    $("prop-daily").textContent = S.prop && S.prop.enabled && S.prop.dailyLossLimit > 0
+      ? engine.money(view.dailyLossUsed) + " / " + engine.money(S.prop.dailyLossLimit)
+      : (S.prop && S.prop.enabled ? "None" : "—");
+    var pct = view.progress == null ? "—" : Math.max(0, view.progress * 100).toFixed(0) + "%";
+    $("prop-progress").textContent = pct;
+    $("prop-consistency-out").textContent = view.consistency == null ? "—" : (view.consistency * 100).toFixed(0) + "%" + (view.consistencyLimit ? " / " + Math.round(view.consistencyLimit * 100) + "%" : "");
+    $("prop-status").textContent = view.status;
+    $("prop-detail").textContent = view.detail || "";
+    var box = $("prop-status").parentNode;
+    box.className = "bt-prop-stat" + (view.status === "Passed" ? " is-ok" : view.status === "Failed" ? " is-bad" : view.dailyHit ? " is-warn" : "");
+    var dist = $("prop-distance").parentNode;
+    dist.className = "bt-prop-stat" + (view.distance != null && view.distance <= 0 ? " is-bad" : "");
+  }
+
+  function sessionSummary(trades) {
+    var open = 0;
+    var openTime = null;
+    if (S.engine && S.engine.position && S.bars[S.cursor]) {
+      open = engine.unrealized(S.engine, S.bars[S.cursor]);
+      openTime = S.bars[S.cursor].t;
+    }
+    var stats = engine.summarize(trades, { openPnl: open, openTime: openTime });
+    var view = currentPropView();
+    return {
+      symbol: (S.meta && S.meta.symbol) || S.settings.instrument || "",
+      datasetName: S.meta ? (S.meta.demo ? "Demo data: BTC" : (S.meta.name || "")) : "",
+      rangeStart: S.rangeStart,
+      rangeEnd: S.bars[S.cursor] ? S.bars[S.cursor].t : null,
+      tf: $("tf").value || S.tf || "1m",
+      firm: S.prop && S.prop.enabled ? (S.prop.firmLabel || firmLabel(S.prop.firm)) : "",
+      plan: S.prop && S.prop.enabled ? (S.prop.label || planLabel(S.prop.plan)) : "",
+      trades: stats.count,
+      net: stats.net,
+      winRate: stats.winRate,
+      profitFactor: stats.profitFactor,
+      maxDrawdown: stats.maxDrawdown,
+      propStatus: view.status,
+      propDetail: view.detail || ""
+    };
+  }
+
   function captureSession() {
     if (!S.meta || !S.sessionId) return null;
+    if (!S.createdAt) S.createdAt = new Date().toISOString();
+    var trades = S.engine ? S.engine.trades : [];
     return {
       id: S.sessionId,
       name: S.sessionName,
+      notes: S.notes || "",
+      createdAt: S.createdAt,
       datasetId: S.meta.id,
       cursor: S.cursor,
-      tf: $("tf").value || "1m",
+      rangeStart: S.rangeStart,
+      tf: $("tf").value || S.tf || "1m",
       speed: Number($("speed").value) || 2,
-      vwapOn: $("vwap").checked,
+      vwapOn: chartUi ? chartUi.vwapOn() : S.vwapOn !== false,
       vwapMode: S.vwapMode,
-      trades: S.engine ? S.engine.trades : [],
+      indicators: chartUi ? chartUi.captureIndicators() : S.studies,
+      trades: trades,
       position: S.engine ? S.engine.position : null,
       settings: S.settings,
+      prop: S.prop,
+      drawings: chartUi ? chartUi.exportDrawings() : [],
+      summary: sessionSummary(trades),
       updatedAt: new Date().toISOString()
     };
+  }
+
+  function fmtPct(value) {
+    return value == null ? "—" : (value * 100).toFixed(1) + "%";
+  }
+
+  function fmtPf(value) {
+    if (value == null) return "—";
+    if (value === Infinity) return "∞";
+    return value.toFixed(2);
+  }
+
+  function rangeText(session) {
+    var summary = session.summary || {};
+    var start = summary.rangeStart || session.rangeStart;
+    var end = summary.rangeEnd;
+    if (!start && !end) return "—";
+    if (start && end) return time.formatEt(start) + " – " + time.formatEt(end);
+    return time.formatEt(start || end);
+  }
+
+  function sessionRow(session) {
+    var summary = session.summary || {};
+    var status = summary.propStatus || "Off";
+    var pill = status === "Passed" ? "ok" : status === "Failed" ? "bad" : status === "Active" ? "warn" : "";
+    return {
+      name: session.name || "Replay",
+      when: (session.createdAt || session.updatedAt || "").slice(0, 10),
+      symbol: summary.symbol || "",
+      data: summary.datasetName || "",
+      range: rangeText(session),
+      tf: summary.tf || session.tf || "",
+      prop: summary.firm ? (summary.firm + (summary.plan ? " · " + summary.plan : "")) : "Off",
+      trades: summary.trades == null ? "—" : String(summary.trades),
+      net: summary.net == null ? "—" : engine.money(summary.net),
+      win: fmtPct(summary.winRate),
+      pf: fmtPf(summary.profitFactor),
+      dd: summary.maxDrawdown == null ? "—" : engine.money(summary.maxDrawdown),
+      status: status,
+      pill: pill,
+      detail: summary.propDetail || "",
+      notes: session.notes || ""
+    };
+  }
+
+  function sessionActions(id) {
+    return "<div class=\"bt-session-actions\">" +
+      "<button type=\"button\" class=\"btn\" data-session-act=\"open\" data-session=\"" + esc(id) + "\">Reopen</button>" +
+      "<button type=\"button\" class=\"btn\" data-session-act=\"copy\" data-session=\"" + esc(id) + "\">Duplicate</button>" +
+      "<button type=\"button\" class=\"btn\" data-session-act=\"delete\" data-session=\"" + esc(id) + "\">Delete</button>" +
+      "</div>";
   }
 
   function renderSessions() {
     var book = store.readSessions();
     var sel = $("session");
-    var html = "";
     var list = book.sessions.slice().sort(function (a, b) {
       return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
     });
-    if (!list.length) html = "<option value=\"\">Nothing saved yet</option>";
+    if (sel) {
+      var html = list.length ? "" : "<option value=\"\">Nothing saved yet</option>";
+      list.forEach(function (session) {
+        html += "<option value=\"" + esc(session.id) + "\">" + esc(session.name || "Replay") + "</option>";
+      });
+      sel.innerHTML = html;
+      if (S.sessionId) sel.value = S.sessionId;
+    }
+    var empty = $("sessions-empty");
+    if (empty) empty.hidden = list.length > 0;
+    if (document.activeElement && $("panel-sessions") && $("panel-sessions").contains(document.activeElement)) return;
+    var table = $("session-table");
+    var cards = $("session-cards");
+    if (!table || !cards) return;
+    if (!list.length) {
+      table.innerHTML = "";
+      cards.innerHTML = "";
+      return;
+    }
+    var head = "<table><thead><tr><th>Name</th><th>Date</th><th>Data</th><th>Range (ET)</th><th>TF</th><th>Prop</th><th>Trades</th><th>Net</th><th>Win</th><th>PF</th><th>Max DD</th><th>Result</th><th></th></tr></thead><tbody>";
+    var cardHtml = "";
     list.forEach(function (session) {
-      html += "<option value=\"" + esc(session.id) + "\">" + esc(session.name || "Replay") + "</option>";
+      var row = sessionRow(session);
+      var netCls = (session.summary && session.summary.net > 0) ? "good" : (session.summary && session.summary.net < 0) ? "bad" : "";
+      head += "<tr><td><input data-session-name=\"" + esc(session.id) + "\" value=\"" + esc(row.name) + "\" maxlength=\"60\" aria-label=\"Session name\"></td><td>" +
+        esc(row.when) + "</td><td>" + esc(row.symbol || row.data) + "</td><td>" + esc(row.range) + "</td><td>" + esc(row.tf) + "</td><td>" + esc(row.prop) +
+        "</td><td>" + esc(row.trades) + "</td><td class=\"" + netCls + "\">" + esc(row.net) + "</td><td>" + esc(row.win) + "</td><td>" + esc(row.pf) +
+        "</td><td>" + esc(row.dd) + "</td><td><span class=\"bt-pill " + row.pill + "\">" + esc(row.status) + "</span></td><td>" + sessionActions(session.id) +
+        "<textarea data-session-notes=\"" + esc(session.id) + "\" rows=\"2\" maxlength=\"500\" aria-label=\"Session notes\">" + esc(row.notes) + "</textarea></td></tr>";
+      cardHtml += "<article class=\"bt-session-card\"><h3><input data-session-name=\"" + esc(session.id) + "\" value=\"" + esc(row.name) + "\" maxlength=\"60\" aria-label=\"Session name\"></h3>" +
+        "<p class=\"bt-session-meta\">" + esc(row.when) + " · " + esc(row.symbol || row.data) + " · " + esc(row.tf) + "</p>" +
+        "<p class=\"bt-session-meta\">" + esc(row.range) + "</p>" +
+        "<div class=\"bt-session-stats\"><span>" + esc(row.trades) + " trades</span><span class=\"" + netCls + "\">" + esc(row.net) + "</span><span>Win " + esc(row.win) +
+        "</span><span>PF " + esc(row.pf) + "</span><span>DD " + esc(row.dd) + "</span><span class=\"bt-pill " + row.pill + "\">" + esc(row.status) + "</span></div>" +
+        "<p class=\"bt-session-meta\">" + esc(row.prop) + (row.detail ? " · " + esc(row.detail) : "") + "</p>" +
+        "<textarea data-session-notes=\"" + esc(session.id) + "\" rows=\"2\" maxlength=\"500\" aria-label=\"Session notes\">" + esc(row.notes) + "</textarea>" +
+        sessionActions(session.id) + "</article>";
     });
-    sel.innerHTML = html;
-    if (S.sessionId) sel.value = S.sessionId;
+    table.innerHTML = head + "</tbody></table>";
+    cards.innerHTML = cardHtml;
+  }
+
+  function patchSession(id, fn) {
+    var book = store.readSessions();
+    book.sessions.forEach(function (session) { if (session.id === id) fn(session); });
+    store.writeSessions(book);
+  }
+
+  function sessionById(id) {
+    var found = null;
+    store.readSessions().sessions.forEach(function (session) { if (session.id === id) found = session; });
+    return found;
+  }
+
+  function exportSessionsCsv() {
+    var list = store.readSessions().sessions || [];
+    if (!list.length) return;
+    var lines = ["name,date,symbol,dataset,range_start_et,range_end_et,timeframe,prop_firm,prop_plan,trades,net,win_rate,profit_factor,max_drawdown,prop_result,notes"];
+    list.forEach(function (session) {
+      var row = sessionRow(session);
+      var summary = session.summary || {};
+      lines.push([
+        row.name, row.when, row.symbol, row.data,
+        summary.rangeStart ? time.formatEt(summary.rangeStart) : "",
+        summary.rangeEnd ? time.formatEt(summary.rangeEnd) : "",
+        row.tf, summary.firm || "", summary.plan || "", row.trades,
+        summary.net == null ? "" : summary.net,
+        summary.winRate == null ? "" : summary.winRate,
+        summary.profitFactor == null || summary.profitFactor === Infinity ? "" : summary.profitFactor,
+        summary.maxDrawdown == null ? "" : summary.maxDrawdown,
+        row.status, row.notes
+      ].map(function (value) {
+        var text = String(value == null ? "" : value);
+        return /[",\n]/.test(text) ? "\"" + text.replace(/"/g, "\"\"") + "\"" : text;
+      }).join(","));
+    });
+    var blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv" });
+    var link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "replay-sessions.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
   }
 
   function saveSession() {
@@ -910,10 +1021,15 @@
       S.settings = session.settings || defaultSettings();
       S.sessionId = session.id;
       S.sessionName = session.name || "Replay";
+      S.notes = session.notes || "";
+      S.createdAt = session.createdAt || session.updatedAt || "";
+      S.rangeStart = session.rangeStart || null;
+      S.prop = session.prop ? engine.copyPlan(session.prop) : engine.defaultProp();
       S.tf = session.tf || "1m";
       S.speed = session.speed || 2;
       S.vwapOn = session.vwapOn !== false;
       S.vwapMode = session.vwapMode || (dataset.demo ? "utc" : "globex");
+      S.studies = chartUi ? chartUi.studiesFromSession(session) : (session.indicators || []);
       S.cursor = session.cursor || 0;
       resetEngine();
       S.engine.trades = session.trades || [];
@@ -921,6 +1037,9 @@
       S.engine.pointValue = S.settings.pointValue;
       S.engine.commission = S.settings.commission;
       adopt(dataset, false);
+      if (chartUi && session.drawings) chartUi.importDrawings(session.drawings);
+      writeProp();
+      renderProp();
       setStatus("Resumed " + (session.name || "replay") + ".");
     });
   }
@@ -1235,16 +1354,12 @@
     });
     $("tf").addEventListener("change", function () {
       S.tf = this.value;
+      if (chartUi) chartUi.refreshTf();
       S.painted = [];
       paint(true);
       if (S.meta && S.meta.barMs && S.meta.barMs > engine.timeframeMs(S.tf) * 1.5) {
         setStatus("These bars are wider than " + S.tf + ", so a smaller timeframe cannot add detail.");
       }
-      scheduleSave();
-    });
-    $("vwap").addEventListener("change", function () {
-      S.vwapOn = this.checked;
-      paint(false);
       scheduleSave();
     });
     $("go").addEventListener("click", function () { seek(readStart()); });
@@ -1283,6 +1398,10 @@
       var inst = instrumentById(this.value);
       if (inst && inst.id !== "custom") $("point-value").value = String(inst.pointValue);
       readSettings();
+      if (chartUi) {
+        chartUi.applyPriceFormat();
+        chartUi.afterPaint();
+      }
       renderTicket();
       scheduleSave();
     });
@@ -1292,10 +1411,11 @@
       readSettings();
       renderTicket();
     });
-    ["contracts", "commission", "stop-dist", "target-dist", "account", "trailing", "daily-loss", "session-name"].forEach(function (id) {
+    ["contracts", "commission", "stop-dist", "target-dist", "session-name"].forEach(function (id) {
       $(id).addEventListener("input", function () {
         readSettings();
         if (id === "stop-dist" || id === "target-dist") applyBracket();
+        if (chartUi && (id === "contracts" || id === "point-value")) chartUi.afterPaint();
         renderTicket();
         if (!$("panel-results").hidden) renderStats();
         scheduleSave();
@@ -1319,12 +1439,113 @@
     $("mode-dollars").addEventListener("click", function () { setMode(true); });
     $("export").addEventListener("click", exportCsv);
     $("to-journal").addEventListener("click", addJournal);
+    if ($("session-new")) $("session-new").addEventListener("click", function () { $("new-session").click(); });
+    if ($("session-export")) $("session-export").addEventListener("click", exportSessionsCsv);
+    var sessionRoot = $("panel-sessions");
+    if (sessionRoot) {
+      sessionRoot.addEventListener("click", function (event) {
+        var btn = event.target.closest ? event.target.closest("[data-session-act]") : null;
+        if (!btn) return;
+        var id = btn.getAttribute("data-session");
+        var act = btn.getAttribute("data-session-act");
+        var session = sessionById(id);
+        if (!session) return;
+        if (act === "open") resume(session);
+        else if (act === "copy") {
+          var book = store.readSessions();
+          var copy = JSON.parse(JSON.stringify(session));
+          copy.id = uid("sess");
+          copy.name = (session.name || "Replay") + " copy";
+          copy.createdAt = new Date().toISOString();
+          copy.updatedAt = copy.createdAt;
+          book.sessions.push(copy);
+          store.writeSessions(book);
+          renderSessions();
+          setStatus("Duplicated " + (session.name || "session") + ".");
+        } else if (act === "delete") {
+          if (!window.confirm("Delete this saved session?")) return;
+          var saved = store.readSessions();
+          saved.sessions = saved.sessions.filter(function (item) { return item.id !== id; });
+          if (saved.activeId === id) saved.activeId = "";
+          store.writeSessions(saved);
+          if (id === S.sessionId) {
+            S.sessionId = uid("sess");
+            S.notes = "";
+            S.createdAt = new Date().toISOString();
+            resetEngine();
+            renderLive();
+            saveSession();
+          } else renderSessions();
+        }
+      });
+      sessionRoot.addEventListener("change", function (event) {
+        var name = event.target.getAttribute && event.target.getAttribute("data-session-name");
+        var notes = event.target.getAttribute && event.target.getAttribute("data-session-notes");
+        var id = name || notes;
+        if (!id) return;
+        var value = event.target.value;
+        if (name) {
+          if (id === S.sessionId) S.sessionName = value.slice(0, 60) || "Replay";
+          patchSession(id, function (session) { session.name = value.slice(0, 60) || "Replay"; });
+        } else {
+          if (id === S.sessionId) S.notes = value.slice(0, 500);
+          patchSession(id, function (session) { session.notes = value.slice(0, 500); });
+        }
+      });
+    }
+    fillFirmSelect();
+    if (!S.prop) S.prop = engine.defaultProp();
+    writeProp();
+    $("prop-on").addEventListener("change", function () {
+      readProp();
+      renderProp();
+      renderTicket();
+      scheduleSave();
+    });
+    $("prop-firm").addEventListener("change", function () {
+      fillPlanSelect(this.value, "");
+      if (this.value === "custom") {
+        readProp();
+        renderProp();
+        scheduleSave();
+        return;
+      }
+      applyPropPlan($("prop-plan").value);
+      scheduleSave();
+    });
+    $("prop-plan").addEventListener("change", function () {
+      if (this.value === "custom") {
+        readProp();
+        renderProp();
+      } else applyPropPlan(this.value);
+      scheduleSave();
+    });
+    ["prop-account", "prop-target", "prop-loss", "prop-buffer", "prop-dll", "prop-mini", "prop-micro", "prop-consistency", "prop-days"].forEach(function (id) {
+      $(id).addEventListener("input", function () {
+        if ($("prop-plan").value !== "custom") $("prop-plan").value = "custom";
+        readProp();
+        renderProp();
+        renderTicket();
+        scheduleSave();
+      });
+    });
+    ["prop-dd-type", "prop-lock", "prop-dll-mode", "prop-consistency-of"].forEach(function (id) {
+      $(id).addEventListener("change", function () {
+        if ($("prop-plan").value !== "custom") $("prop-plan").value = "custom";
+        readProp();
+        renderProp();
+        scheduleSave();
+      });
+    });
     $("new-session").addEventListener("click", function () {
       if (!S.meta) return;
       if (dirty() && !window.confirm("Start a new replay on this data? This one stays in the saved list.")) return;
       saveSession();
       S.sessionId = uid("sess");
       S.sessionName = (S.meta.symbol || "Replay") + " replay";
+      S.notes = "";
+      S.createdAt = new Date().toISOString();
+      S.rangeStart = S.bars[S.cursor] ? S.bars[S.cursor].t : null;
       resetEngine();
       writeSettings();
       syncLines();
@@ -1340,6 +1561,9 @@
       book.activeId = "";
       store.writeSessions(book);
       S.sessionId = uid("sess");
+      S.notes = "";
+      S.createdAt = new Date().toISOString();
+      S.rangeStart = S.bars[S.cursor] ? S.bars[S.cursor].t : null;
       resetEngine();
       renderLive();
       saveSession();
@@ -1379,10 +1603,19 @@
     $("fab").addEventListener("click", function () { setTicket(true); });
     $("ticket-close").addEventListener("click", function () { setTicket(false); });
     $("ticket-backdrop").addEventListener("click", function () { setTicket(false); });
+    if (chartUi) chartUi.bindChrome();
     document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape") { setTicket(false); return; }
+      if (event.key === "Escape") {
+        setTicket(false);
+        if (chartUi) chartUi.closeOverlays();
+        return;
+      }
       var tag = (event.target && event.target.tagName || "").toLowerCase();
       if (tag === "input" || tag === "select" || tag === "textarea") return;
+      if ((event.key === "Delete" || event.key === "Backspace") && chartUi && chartUi.deleteSelected()) {
+        event.preventDefault();
+        return;
+      }
       if (event.key === " ") {
         event.preventDefault();
         if (S.playing) pause();
@@ -1405,6 +1638,36 @@
       setStatus("The replay scripts did not load.");
       return;
     }
+    chartUi = window.TscBacktestChart.create({
+      $: $,
+      S: S,
+      engine: engine,
+      time: time,
+      uid: uid,
+      esc: esc,
+      px: px,
+      instrumentById: instrumentById,
+      onBracketDrag: function () {
+        writeDist();
+        renderTicket();
+      },
+      onBracketEnd: function () { scheduleSave(); },
+      onStudiesChange: function () { scheduleSave(); },
+      repaint: function () { paint(false); },
+      spec: function () {
+        var inst = instrumentById(S.settings.instrument);
+        var stop = S.settings.stopDist;
+        var target = S.settings.targetDist;
+        var rr = stop != null && target != null && stop > 0 && target > 0 ? target / stop : 2;
+        return {
+          tick: inst && inst.tick > 0 ? inst.tick : 0.01,
+          pointValue: S.settings.pointValue || 1,
+          contracts: S.settings.contracts || 1,
+          rr: rr
+        };
+      }
+    });
+    S.studies = chartUi.defaultStudies();
     bind();
     ensureChart();
     if (!window.LightweightCharts) setStatus("The chart library did not load. Reload the page.");

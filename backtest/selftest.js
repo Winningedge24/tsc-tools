@@ -28,6 +28,8 @@ check("eastern clock", function () {
   assert.strictEqual(summer, Date.UTC(2024, 6, 2, 13, 30, 0));
   assert.strictEqual(time.formatEt(summer), "2024-07-02 09:30");
   assert.strictEqual(time.chartTime(winter), Math.floor(Date.UTC(2024, 0, 2, 9, 30) / 1000));
+  assert.strictEqual(time.chartTimeToUtc(time.chartTime(winter)), winter);
+  assert.strictEqual(time.chartTimeToUtc(time.chartTime(summer)), summer);
   assert.strictEqual(time.rthUtc(2024, 1, 2), winter);
   assert.strictEqual(time.globexUtc(2024, 1, 2), time.etWallToUtcMs(2024, 1, 1, 18, 0, 0));
 });
@@ -285,6 +287,221 @@ check("session vwap resets and weights volume", function () {
   engine.vwapPush(nextSession, bars[0], "globex");
   var reset = engine.vwapPush(nextSession, { t: later, o: 5, h: 5, l: 5, c: 5, v: 1 }, "globex");
   assert.strictEqual(reset, 5);
+});
+
+function near(actual, expected, digits) {
+  assert.ok(Math.abs(actual - expected) < (digits || 1e-9), actual + " ~= " + expected);
+}
+
+check("ema sma bollinger and keltner", function () {
+  var closes = [1, 2, 3, 4, 5];
+  var ema3 = engine.ema(closes, 3);
+  assert.strictEqual(ema3[0], null);
+  assert.strictEqual(ema3[1], null);
+  assert.strictEqual(ema3[2], 2);
+  assert.strictEqual(ema3[3], 3);
+  assert.strictEqual(ema3[4], 4);
+  var sma3 = engine.sma(closes, 3);
+  assert.strictEqual(sma3[2], 2);
+  assert.strictEqual(sma3[3], 3);
+  assert.strictEqual(sma3[4], 4);
+  var bb = engine.bollinger(closes, 5, 2);
+  var dev = Math.sqrt(2);
+  near(bb[4].mid, 3);
+  near(bb[4].upper, 3 + 2 * dev);
+  near(bb[4].lower, 3 - 2 * dev);
+  var bars = [
+    { h: 2, l: 1, c: 1 },
+    { h: 3, l: 1, c: 2 },
+    { h: 3, l: 2, c: 3 },
+    { h: 4, l: 3, c: 4 },
+    { h: 5, l: 3, c: 4 }
+  ];
+  var kc = engine.keltner(bars, 3, 3, 2);
+  assert.strictEqual(kc[0], null);
+  assert.strictEqual(kc[1], null);
+  near(kc[2].mid, 2);
+  near(kc[2].upper, 14 / 3);
+  near(kc[2].lower, -2 / 3);
+  near(kc[3].mid, 3);
+  near(kc[3].upper, 3 + 2 * (11 / 9));
+  near(kc[4].mid, 3.5);
+  near(kc[4].upper, 3.5 + 2 * (40 / 27));
+  near(kc[4].lower, 3.5 - 2 * (40 / 27));
+});
+
+check("rsi and no lookahead", function () {
+  var closes = [10, 11, 10, 12, 11];
+  var out = engine.rsi(closes, 3);
+  assert.strictEqual(out[0], null);
+  assert.strictEqual(out[2], null);
+  near(out[3], 75);
+  near(out[4], 600 / 11);
+  var series = [];
+  for (var i = 0; i < 80; i++) series.push(100 + Math.sin(i / 3) * 5 + (i % 5) * 0.2);
+  var full = engine.rsi(series, 14);
+  var cut = engine.rsi(series.slice(0, 40), 14);
+  for (var j = 0; j < cut.length; j++) {
+    if (full[j] == null) assert.strictEqual(cut[j], null);
+    else near(cut[j], full[j], 1e-10);
+  }
+  var extended = series.concat([99999]);
+  var more = engine.rsi(extended, 14);
+  for (j = 0; j < full.length; j++) {
+    if (full[j] == null) assert.strictEqual(more[j], null);
+    else near(more[j], full[j], 1e-10);
+  }
+  var kcFull = engine.keltner(series.map(function (c, idx) {
+    return { h: c + 1, l: c - 1, c: c };
+  }), 20, 10, 2);
+  var prefixBars = series.slice(0, 40).map(function (c) {
+    return { h: c + 1, l: c - 1, c: c };
+  });
+  var kcCut = engine.keltner(prefixBars, 20, 10, 2);
+  for (j = 0; j < kcCut.length; j++) {
+    if (kcFull[j] == null) assert.strictEqual(kcCut[j], null);
+    else near(kcCut[j].upper, kcFull[j].upper, 1e-8);
+  }
+});
+
+check("dmi adx matches wilder and ignores the future", function () {
+  var bars = [
+    { h: 10, l: 8, c: 9 },
+    { h: 11, l: 9, c: 10 },
+    { h: 12, l: 10, c: 11 },
+    { h: 11, l: 9, c: 10 },
+    { h: 13, l: 11, c: 12 },
+    { h: 12, l: 10, c: 11 },
+    { h: 14, l: 12, c: 13 },
+    { h: 13, l: 11, c: 12 }
+  ];
+  var out = engine.dmi(bars, 3, 3);
+  assert.strictEqual(out[0], null);
+  assert.strictEqual(out[2], null);
+  near(out[3].plus, 100 / 3);
+  near(out[3].minus, 100 / 6);
+  assert.strictEqual(out[3].adx, null);
+  near(out[4].plus, 1000 / 21);
+  near(out[4].minus, 200 / 21);
+  assert.strictEqual(out[4].adx, null);
+  near(out[5].plus, 100 / 3);
+  near(out[5].minus, 65 / 3);
+  near(out[5].adx, 4000 / 99);
+  var longer = bars.slice();
+  for (var i = 0; i < 30; i++) {
+    var last = longer[longer.length - 1];
+    var drift = (i % 4) - 1;
+    longer.push({
+      h: last.h + 1 + drift,
+      l: last.l + drift,
+      c: last.c + 0.5 + drift
+    });
+  }
+  var full = engine.dmi(longer, 14, 14);
+  var cut = engine.dmi(longer.slice(0, 24), 14, 14);
+  for (var j = 0; j < cut.length; j++) {
+    if (full[j] == null) assert.strictEqual(cut[j], null);
+    else {
+      near(cut[j].plus, full[j].plus, 1e-8);
+      near(cut[j].minus, full[j].minus, 1e-8);
+      if (full[j].adx == null) assert.strictEqual(cut[j].adx, null);
+      else near(cut[j].adx, full[j].adx, 1e-8);
+    }
+  }
+  var spiked = longer.concat([{ h: 500, l: 1, c: 400 }]);
+  var after = engine.dmi(spiked, 14, 14);
+  for (j = 0; j < full.length; j++) {
+    if (full[j] == null) assert.strictEqual(after[j], null);
+    else {
+      near(after[j].plus, full[j].plus, 1e-8);
+      if (full[j].adx == null) assert.strictEqual(after[j].adx, null);
+      else near(after[j].adx, full[j].adx, 1e-8);
+    }
+  }
+});
+
+check("prop drawdown types, daily loss, and contract cap", function () {
+  var day1 = Date.UTC(2024, 0, 2, 15, 0);
+  var day2 = Date.UTC(2024, 0, 3, 15, 0);
+  var day3 = Date.UTC(2024, 0, 4, 15, 0);
+  var base = {
+    enabled: true,
+    accountSize: 50000,
+    profitTarget: 3000,
+    maxLoss: 2000,
+    drawdownType: "eod",
+    trailLock: "start",
+    dailyLossLimit: 1000,
+    dailyLossMode: "fail",
+    consistency: null,
+    minDays: 0
+  };
+  function evalProp(trades, extra) {
+    var opts = {};
+    Object.keys(base).forEach(function (key) { opts[key] = base[key]; });
+    Object.keys(extra || {}).forEach(function (key) { opts[key] = extra[key]; });
+    return engine.evaluateProp(trades, opts);
+  }
+  var sameDay = evalProp([{ pnl: 500, exitTime: day1 }], { cursorTime: day1, dailyLossLimit: 0 });
+  assert.strictEqual(sameDay.floor, 48000);
+  assert.strictEqual(sameDay.status, "Active");
+  var nextDay = evalProp([{ pnl: 500, exitTime: day1 }], { cursorTime: day2, dailyLossLimit: 0 });
+  assert.strictEqual(nextDay.floor, 48500);
+  var neverDown = evalProp([
+    { pnl: 500, exitTime: day1 },
+    { pnl: -100, exitTime: day2 }
+  ], { cursorTime: day3, dailyLossLimit: 0 });
+  assert.strictEqual(neverDown.floor, 48500);
+  var locked = evalProp([{ pnl: 3000, exitTime: day1 }], { cursorTime: day2, dailyLossLimit: 0, profitTarget: 0 });
+  assert.strictEqual(locked.floor, 50000);
+  var intra = evalProp([{ pnl: 500, exitTime: day1 }], { drawdownType: "intraday", trailLock: "none", cursorTime: day1, dailyLossLimit: 0 });
+  assert.strictEqual(intra.floor, 48500);
+  var marked = evalProp([], { drawdownType: "intraday", trailLock: "none", openPnl: 1000, dailyLossLimit: 0, profitTarget: 0 });
+  assert.strictEqual(marked.balance, 51000);
+  assert.strictEqual(marked.floor, 49000);
+  var fixed = evalProp([{ pnl: 5000, exitTime: day1 }], { drawdownType: "static", cursorTime: day2, dailyLossLimit: 0 });
+  assert.strictEqual(fixed.floor, 48000);
+  var bust = evalProp([{ pnl: -1000, exitTime: day1 }], { cursorTime: day1 });
+  assert.strictEqual(bust.status, "Failed");
+  assert.ok(bust.rules.indexOf("Daily loss limit") !== -1);
+  assert.strictEqual(bust.dailyLossUsed, 1000);
+  var warn = evalProp([{ pnl: -1000, exitTime: day1 }], { cursorTime: day1, dailyLossMode: "soft" });
+  assert.strictEqual(warn.failed, false);
+  assert.strictEqual(warn.dailyHit, true);
+  assert.strictEqual(warn.status, "Active");
+  var stillAbove = evalProp([
+    { pnl: 2000, exitTime: day1 },
+    { pnl: -1000, exitTime: day2 }
+  ], { cursorTime: day2, dailyLossMode: "below-start", maxLoss: 5000, profitTarget: 9000 });
+  assert.strictEqual(stillAbove.balance, 51000);
+  assert.strictEqual(stillAbove.dailyHit, true);
+  assert.strictEqual(stillAbove.failed, false);
+  var under = evalProp([{ pnl: -1000, exitTime: day1 }], { cursorTime: day1, dailyLossMode: "below-start" });
+  assert.strictEqual(under.status, "Failed");
+  var raised = evalProp([
+    { pnl: 2200, exitTime: day1 },
+    { pnl: 800, exitTime: day2 }
+  ], { cursorTime: day3, consistency: 0.55, consistencyOf: "target", minDays: 2, dailyLossLimit: 0, maxLoss: 5000 });
+  assert.strictEqual(raised.target, 4000);
+  assert.strictEqual(raised.passed, false);
+  var cleared = evalProp([
+    { pnl: 2200, exitTime: day1 },
+    { pnl: 1800, exitTime: day2 }
+  ], { cursorTime: day3, consistency: 0.55, consistencyOf: "target", minDays: 2, dailyLossLimit: 0, maxLoss: 5000 });
+  assert.strictEqual(cleared.status, "Passed");
+  var top = engine.propPlan("topstep-50k");
+  assert.strictEqual(top.profitTarget, 3000);
+  assert.strictEqual(top.maxLoss, 2000);
+  assert.strictEqual(top.maxMini, 5);
+  assert.strictEqual(top.maxMicro, 50);
+  var apex = engine.propPlan("apex-50k");
+  assert.strictEqual(apex.drawdownType, "intraday");
+  assert.strictEqual(apex.maxMicro, 60);
+  assert.strictEqual(apex.consistency, null);
+  var blocked = engine.contractLimit({ enabled: true, maxMini: 5, maxMicro: 50 }, "MNQ", 51);
+  assert.strictEqual(blocked.ok, false);
+  assert.strictEqual(engine.contractLimit({ enabled: true, maxMini: 5, maxMicro: 50 }, "NQ", 5).ok, true);
+  assert.strictEqual(engine.contractLimit({ enabled: false, maxMini: 1, maxMicro: 1 }, "NQ", 4).ok, true);
 });
 
 check("journal adapter tags Backtest and keeps existing trades", function () {

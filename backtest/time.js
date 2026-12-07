@@ -72,6 +72,20 @@
     return Math.floor(Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) / 1000);
   }
 
+  function chartTimeToUtc(chartSec) {
+    var ms = Math.round(Number(chartSec) * 1000);
+    if (!isFinite(ms)) return null;
+    var shifted = new Date(ms);
+    return etWallToUtcMs(
+      shifted.getUTCFullYear(),
+      shifted.getUTCMonth() + 1,
+      shifted.getUTCDate(),
+      shifted.getUTCHours(),
+      shifted.getUTCMinutes(),
+      shifted.getUTCSeconds()
+    );
+  }
+
   function formatEt(utcMs) {
     var p = utcToEtParts(utcMs);
     return p.year + "-" + pad(p.month) + "-" + pad(p.day) + " " + pad(p.hour) + ":" + pad(p.minute);
@@ -102,6 +116,7 @@
     utcToEtParts: utcToEtParts,
     isEdtInstant: isEdtInstant,
     chartTime: chartTime,
+    chartTimeToUtc: chartTimeToUtc,
     formatEt: formatEt,
     formatTradedAt: formatTradedAt,
     dateKey: dateKey,
