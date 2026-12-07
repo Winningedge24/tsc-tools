@@ -231,8 +231,14 @@ class HubGreetingTests(unittest.TestCase):
             "  night: h.greetingWhen(22),\n"
             "  early: h.greetingWhen(4),\n"
             "  name: h.cleanName('  <b>Sean</b>  '),\n"
-            "  clipped: h.cleanName('ABCDEFGHIJKLMNOPQRSTUVWXYZ'),\n"
+            "  clipped: h.cleanName('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcd'),\n"
             "  round: h.readProfile(h.profileJson('Sean')).name,\n"
+            "  bio: h.readProfile(h.profileJson('Sean', 'Hello')).bio,\n"
+            "  safeBio: h.cleanBio('  <img src=x onerror=alert(1)>I\\'m here<script>alert(1)</script>  '),\n"
+            "  bioLimit: h.cleanBio('x'.repeat(180)).length,\n"
+            "  missing: h.remoteUnavailable({ code: 'PGRST205', message: 'Could not find the table public.profiles in the schema cache' }),\n"
+            "  denied: h.remoteUnavailable({ code: '42501', message: 'permission denied' }),\n"
+            "  keptLocal: h.chooseProfile({ name: 'Sean', bio: 'Hi', updatedAt: '' }, null).source,\n"
             "  chips: chips.map(c => c.label),\n"
             "  stat: h.journalStatLine({ trades: [{ pnl: 10, needsReview: true }, { pnl: -5, needsReview: true }, { pnl: 1 }] })\n"
             "}));\n"
@@ -251,8 +257,14 @@ class HubGreetingTests(unittest.TestCase):
         self.assertEqual(data["night"], "Still up")
         self.assertEqual(data["early"], "Still up")
         self.assertEqual(data["name"], "Sean")
-        self.assertEqual(len(data["clipped"]), 24)
+        self.assertEqual(len(data["clipped"]), 32)
         self.assertEqual(data["round"], "Sean")
+        self.assertEqual(data["bio"], "Hello")
+        self.assertEqual(data["safeBio"], "I'm here")
+        self.assertEqual(data["bioLimit"], 150)
+        self.assertTrue(data["missing"])
+        self.assertFalse(data["denied"])
+        self.assertEqual(data["keptLocal"], "local")
         self.assertEqual(data["chips"], ["Continue: Indicators chapter 4", "3 trades to journal"])
         home = (ROOT / "index.html").read_text(encoding="utf-8")
         self.assertIn('id="hub-journal"', home)

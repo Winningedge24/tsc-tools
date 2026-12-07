@@ -1,7 +1,9 @@
 /* Thin hub banner. Does not change shared chrome or the bottom tabs. */
 
+.page-intro:has(#my-vision) { max-width: none; }
+
 .vision-banner {
-  width: min(1080px, calc(100vw - 40px));
+  width: 100%;
   margin: 10px 0 12px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -106,13 +108,63 @@
 
 .vision-silhouette svg { width: 46px; height: 46px; }
 
-.vision-identity { min-width: 0; padding-top: 10px; }
+.vision-identity { flex: 1; min-width: 0; padding-top: 10px; }
+
+.vision-id-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.vision-id-copy { flex: 1; min-width: 0; }
+
+.vision-edit {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+  min-height: 32px;
+  padding: 6px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vision-edit:hover { background: var(--accent-soft); }
+
+.vision-bio {
+  display: block;
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.vision-bio.is-empty {
+  color: var(--muted);
+  font-weight: 600;
+}
 
 .vision-hello {
   margin: 0;
   font-size: 1.35rem;
   line-height: 1.15;
   min-height: 0;
+  overflow-wrap: anywhere;
 }
 
 .vision-handle {
@@ -220,17 +272,180 @@
   border: 0;
 }
 
+.profile-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(80dvh, 640px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.profile-dialog::backdrop { background: rgba(18, 24, 32, 0.45); }
+
+.profile-form { padding: 18px 18px 16px; }
+
+.profile-grab { display: none; }
+
+.profile-dialog h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  text-transform: none;
+}
+
+.profile-guest {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+
+.profile-guest-copy {
+  margin: 0 0 8px;
+  color: var(--accent-ink);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.profile-guest-login {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: #5865f2;
+  color: #fff;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.profile-field span {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.profile-field em {
+  font-style: normal;
+  font-weight: 600;
+}
+
+.profile-field input,
+.profile-field textarea {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.profile-field textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.profile-hint,
+.profile-count {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.profile-count { text-align: right; }
+.profile-count.is-low { color: var(--warn-ink); font-weight: 700; }
+
+.profile-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.profile-cancel,
+.profile-save {
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.profile-cancel {
+  border: 1px solid var(--line-strong);
+  background: #fff;
+  color: var(--ink);
+}
+
+.profile-save {
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+}
+
+body.profile-sheet-open { overflow: hidden; }
+
 @media (max-width: 768px) {
   .vision-banner { width: 100%; margin: 8px 0 8px; }
   .vision-frame { aspect-ratio: 3 / 1; max-height: none; }
   .vision-profile {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 8px;
     padding: 0 12px 12px;
   }
-  .vision-avatar { width: 64px; height: 64px; margin-top: -32px; border-width: 3px; }
-  .vision-identity { padding-top: 0; }
+  .vision-avatar { width: 64px; height: 64px; margin-top: -32px; border-width: 3px; align-self: flex-start; }
+  .vision-identity { width: 100%; padding-top: 0; }
+  .vision-id-top { flex-direction: column; align-items: stretch; gap: 8px; }
+  .vision-edit { width: 100%; min-height: 36px; margin-top: 4px; }
+  .profile-dialog {
+    position: fixed;
+    inset: auto 0 0 0;
+    top: auto;
+    width: 100%;
+    max-width: 100%;
+    height: fit-content;
+    max-height: min(88dvh, 720px);
+    margin: 0;
+    border: 0;
+    border-radius: 18px 18px 0 0;
+    animation: profile-sheet-up 0.22s ease;
+  }
+  .profile-form { padding: 8px 14px calc(16px + env(safe-area-inset-bottom)); }
+  .profile-grab {
+    display: block;
+    width: 36px;
+    height: 4px;
+    margin: 2px auto 10px;
+    border-radius: 999px;
+    background: var(--line-strong);
+  }
+  .profile-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .profile-cancel,
+  .profile-save,
+  .profile-guest-login,
+  .profile-field input,
+  .profile-field textarea { min-height: 44px; }
   .vision-silhouette svg { width: 34px; height: 34px; }
   .vision-avatar-mark { font-size: 1.05rem; }
   .vision-hello { font-size: 1.12rem; }
@@ -239,7 +454,13 @@
   .vision-stat b { font-size: 0.92rem; }
 }
 
+@keyframes profile-sheet-up {
+  from { transform: translateY(18px); }
+  to { transform: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vision-layer,
-  .vision-layer.is-cut { transition: none; }
+  .vision-layer.is-cut,
+  .profile-dialog { transition: none; animation: none; }
 }
