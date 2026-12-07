@@ -268,6 +268,65 @@ class StudyRenderTests(unittest.TestCase):
         self.assertEqual(data["count"], "Showing 4 of 10 studies")
         self.assertEqual(data["next"], "win-asc")
 
+    def test_every_study_has_a_profitability_verdict_and_reason(self) -> None:
+        data = self.js(
+            """
+            const allowed = ["Profitable", "Profitable before costs only", "Mixed", "Lost money", "Not reported"];
+            const rows = studies.map(function (study) {
+              return {
+                id: study.id,
+                verdict: study.profitability && study.profitability.verdict,
+                reason: study.profitability && study.profitability.reason,
+                cite: study.profitability && study.profitability.cite,
+                winNull: study.win_rate_pct === null
+              };
+            });
+            const lost = s.filterStudies(studies, { verdict: "Lost money" }).map(function (study) { return study.id; });
+            const sorted = s.sortStudies(studies, "verdict").map(function (study) { return study.profitability.verdict; });
+            const gap = s.renderCard(studies.find(function (study) { return study.id === "gap-fill-fade-es"; }));
+            const bull = s.renderDetail(studies.find(function (study) { return study.id === "bull-flag-bulkowski"; }), false);
+            const momentum = s.renderRow(studies.find(function (study) { return study.id === "intraday-momentum-last-half-hour"; }));
+            process.stdout.write(JSON.stringify({
+              rows: rows,
+              summary: s.profitabilitySummary(studies),
+              lost: lost,
+              sorted: sorted,
+              gap: gap,
+              bull: bull,
+              momentum: momentum
+            }));
+            """
+        )
+        allowed = {
+            "Profitable",
+            "Profitable before costs only",
+            "Mixed",
+            "Lost money",
+            "Not reported",
+        }
+        self.assertEqual(len(data["rows"]), 10)
+        for row in data["rows"]:
+            self.assertIn(row["verdict"], allowed, row["id"])
+            self.assertTrue(row["reason"] and row["reason"].strip(), row["id"])
+            self.assertTrue(row["cite"] and row["cite"].strip(), row["id"])
+            self.assertTrue(row["reason"].endswith("."), row["id"])
+        by_id = {row["id"]: row for row in data["rows"]}
+        self.assertEqual(by_id["rsi2-pullback-spy"]["verdict"], "Profitable")
+        self.assertEqual(by_id["intraday-momentum-last-half-hour"]["verdict"], "Profitable")
+        self.assertTrue(by_id["intraday-momentum-last-half-hour"]["winNull"])
+        self.assertEqual(by_id["time-series-momentum-futures"]["verdict"], "Profitable before costs only")
+        self.assertEqual(by_id["gap-fill-fade-es"]["verdict"], "Lost money")
+        self.assertEqual(by_id["bull-flag-bulkowski"]["verdict"], "Not reported")
+        self.assertEqual(data["summary"], "3 of 10 profitable after costs")
+        self.assertEqual(data["lost"], ["gap-fill-fade-es"])
+        self.assertEqual(data["sorted"][0], "Profitable")
+        self.assertEqual(data["sorted"][-1], "Not reported")
+        self.assertIn("Lost money", data["gap"])
+        self.assertIn("Not reported", data["bull"])
+        self.assertIn("Cited figure", data["bull"])
+        self.assertIn("Profitable", data["momentum"])
+        self.assertIn("6.52%", data["momentum"])
+
 
 class ExpectancyTests(unittest.TestCase):
     def js(self, body: str):
