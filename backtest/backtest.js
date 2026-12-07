@@ -177,6 +177,7 @@
     readProp();
     var name = $("session-name").value.trim();
     if (name) S.sessionName = name.slice(0, 60);
+    renderSessionTitle();
     if (S.engine) {
       S.engine.pointValue = S.settings.pointValue;
       S.engine.commission = S.settings.commission;
@@ -198,6 +199,7 @@
     setField("stop-dist", s.stopDist == null ? "" : s.stopDist);
     setField("target-dist", s.targetDist == null ? "" : s.targetDist);
     setField("session-name", S.sessionName);
+    renderSessionTitle();
     writeProp();
     var speed = $("speed");
     if (speed && document.activeElement !== speed) speed.value = String(S.speed || 2);
@@ -890,12 +892,24 @@
     };
   }
 
-  function sessionActions(id) {
-    return "<div class=\"bt-session-actions\">" +
-      "<button type=\"button\" class=\"btn\" data-session-act=\"open\" data-session=\"" + esc(id) + "\">Reopen</button>" +
+  function renderSessionTitle() {
+    var el = $("tv-session");
+    if (!el) return;
+    el.textContent = S.sessionName || "Replay";
+  }
+
+  function sessionActions(id, current) {
+    var reopen = current ? "" :
+      "<button type=\"button\" class=\"btn\" data-session-act=\"open\" data-session=\"" + esc(id) + "\">Reopen</button>";
+    return "<div class=\"bt-session-actions\">" + reopen +
       "<button type=\"button\" class=\"btn\" data-session-act=\"copy\" data-session=\"" + esc(id) + "\">Duplicate</button>" +
       "<button type=\"button\" class=\"btn\" data-session-act=\"delete\" data-session=\"" + esc(id) + "\">Delete</button>" +
       "</div>";
+  }
+
+  function sessionNameField(session, row, current) {
+    var pill = current ? "<span class=\"bt-pill current\">Current</span>" : "";
+    return "<div class=\"bt-session-name\"><input data-session-name=\"" + esc(session.id) + "\" value=\"" + esc(row.name) + "\" maxlength=\"60\" aria-label=\"Session name\">" + pill + "</div>";
   }
 
   function renderSessions() {
@@ -914,7 +928,9 @@
     }
     var empty = $("sessions-empty");
     if (empty) empty.hidden = list.length > 0;
-    if (document.activeElement && $("panel-sessions") && $("panel-sessions").contains(document.activeElement)) return;
+    var active = document.activeElement;
+    var editing = active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA");
+    if (editing && $("panel-sessions") && $("panel-sessions").contains(active)) return;
     var table = $("session-table");
     var cards = $("session-cards");
     if (!table || !cards) return;
@@ -925,22 +941,25 @@
     }
     var head = "<table><thead><tr><th>Name</th><th>Date</th><th>Data</th><th>Range (ET)</th><th>TF</th><th>Prop</th><th>Trades</th><th>Net</th><th>Win</th><th>PF</th><th>Max DD</th><th>Result</th><th></th></tr></thead><tbody>";
     var cardHtml = "";
+    var currentId = S.sessionId || book.activeId;
     list.forEach(function (session) {
       var row = sessionRow(session);
+      var current = session.id === currentId;
+      var mark = current ? " class=\"is-current\" aria-current=\"true\"" : "";
       var netCls = (session.summary && session.summary.net > 0) ? "good" : (session.summary && session.summary.net < 0) ? "bad" : "";
-      head += "<tr><td><input data-session-name=\"" + esc(session.id) + "\" value=\"" + esc(row.name) + "\" maxlength=\"60\" aria-label=\"Session name\"></td><td>" +
+      head += "<tr" + mark + "><td>" + sessionNameField(session, row, current) + "</td><td>" +
         esc(row.when) + "</td><td>" + esc(row.symbol || row.data) + "</td><td>" + esc(row.range) + "</td><td>" + esc(row.tf) + "</td><td>" + esc(row.prop) +
         "</td><td>" + esc(row.trades) + "</td><td class=\"" + netCls + "\">" + esc(row.net) + "</td><td>" + esc(row.win) + "</td><td>" + esc(row.pf) +
-        "</td><td>" + esc(row.dd) + "</td><td><span class=\"bt-pill " + row.pill + "\">" + esc(row.status) + "</span></td><td>" + sessionActions(session.id) +
+        "</td><td>" + esc(row.dd) + "</td><td><span class=\"bt-pill " + row.pill + "\">" + esc(row.status) + "</span></td><td>" + sessionActions(session.id, current) +
         "<textarea data-session-notes=\"" + esc(session.id) + "\" rows=\"2\" maxlength=\"500\" aria-label=\"Session notes\">" + esc(row.notes) + "</textarea></td></tr>";
-      cardHtml += "<article class=\"bt-session-card\"><h3><input data-session-name=\"" + esc(session.id) + "\" value=\"" + esc(row.name) + "\" maxlength=\"60\" aria-label=\"Session name\"></h3>" +
+      cardHtml += "<article class=\"bt-session-card" + (current ? " is-current" : "") + "\"" + (current ? " aria-current=\"true\"" : "") + "><h3>" + sessionNameField(session, row, current) + "</h3>" +
         "<p class=\"bt-session-meta\">" + esc(row.when) + " · " + esc(row.symbol || row.data) + " · " + esc(row.tf) + "</p>" +
         "<p class=\"bt-session-meta\">" + esc(row.range) + "</p>" +
         "<div class=\"bt-session-stats\"><span>" + esc(row.trades) + " trades</span><span class=\"" + netCls + "\">" + esc(row.net) + "</span><span>Win " + esc(row.win) +
         "</span><span>PF " + esc(row.pf) + "</span><span>DD " + esc(row.dd) + "</span><span class=\"bt-pill " + row.pill + "\">" + esc(row.status) + "</span></div>" +
         "<p class=\"bt-session-meta\">" + esc(row.prop) + (row.detail ? " · " + esc(row.detail) : "") + "</p>" +
         "<textarea data-session-notes=\"" + esc(session.id) + "\" rows=\"2\" maxlength=\"500\" aria-label=\"Session notes\">" + esc(row.notes) + "</textarea>" +
-        sessionActions(session.id) + "</article>";
+        sessionActions(session.id, current) + "</article>";
     });
     table.innerHTML = head + "</tbody></table>";
     cards.innerHTML = cardHtml;
@@ -1040,6 +1059,7 @@
       if (chartUi && session.drawings) chartUi.importDrawings(session.drawings);
       writeProp();
       renderProp();
+      renderSessions();
       setStatus("Resumed " + (session.name || "replay") + ".");
     });
   }
@@ -1450,7 +1470,10 @@
         var act = btn.getAttribute("data-session-act");
         var session = sessionById(id);
         if (!session) return;
-        if (act === "open") resume(session);
+        if (act === "open") {
+          if (id === S.sessionId) return;
+          resume(session);
+        }
         else if (act === "copy") {
           var book = store.readSessions();
           var copy = JSON.parse(JSON.stringify(session));
@@ -1478,6 +1501,13 @@
           } else renderSessions();
         }
       });
+      sessionRoot.addEventListener("input", function (event) {
+        var id = event.target.getAttribute && event.target.getAttribute("data-session-name");
+        if (!id || id !== S.sessionId) return;
+        S.sessionName = event.target.value.trim().slice(0, 60) || "Replay";
+        setField("session-name", S.sessionName);
+        renderSessionTitle();
+      });
       sessionRoot.addEventListener("change", function (event) {
         var name = event.target.getAttribute && event.target.getAttribute("data-session-name");
         var notes = event.target.getAttribute && event.target.getAttribute("data-session-notes");
@@ -1485,8 +1515,13 @@
         if (!id) return;
         var value = event.target.value;
         if (name) {
-          if (id === S.sessionId) S.sessionName = value.slice(0, 60) || "Replay";
-          patchSession(id, function (session) { session.name = value.slice(0, 60) || "Replay"; });
+          var next = value.trim().slice(0, 60) || "Replay";
+          if (id === S.sessionId) {
+            S.sessionName = next;
+            setField("session-name", S.sessionName);
+            renderSessionTitle();
+          }
+          patchSession(id, function (session) { session.name = next; });
         } else {
           if (id === S.sessionId) S.notes = value.slice(0, 500);
           patchSession(id, function (session) { session.notes = value.slice(0, 500); });

@@ -127,11 +127,27 @@
   border-bottom: 1px solid var(--line);
   border-radius: var(--radius) var(--radius) 0 0;
 }
+.bt-symbol-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
 .bt-symbol {
   font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   min-width: 4.5rem;
+  flex: none;
+}
+.bt-session-label {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  min-width: 0;
 }
 .bt-tfs { display: inline-flex; flex-wrap: wrap; gap: 2px; }
 .bt-tf, .bt-tvbtn {
@@ -549,12 +565,20 @@
   margin-top: 8px;
 }
 .bt-session-card h3 { margin: 0 0 4px; font-size: 1rem; text-transform: none; letter-spacing: 0; color: var(--ink); }
+.bt-session-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.bt-session-name .bt-pill { flex: none; }
+.bt-session-table tr.is-current td { background: var(--accent-soft); }
+.bt-session-card.is-current {
+  background: var(--accent-soft);
+  border-color: #c9e4df;
+}
 .bt-session-meta { margin: 0 0 6px; color: var(--muted); font-size: 0.8rem; }
 .bt-session-stats { display: flex; flex-wrap: wrap; gap: 6px 12px; font-variant-numeric: tabular-nums; font-size: 0.86rem; }
 .bt-session-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .bt-session-actions .btn, .bt-session-table .btn { min-height: 36px; padding: 4px 8px; font-size: 0.8rem; }
 .tool .bt-session-card input, .tool .bt-session-card textarea,
 .tool .bt-session-table input, .tool .bt-session-table textarea { width: 100%; min-height: 36px; font-size: 16px; }
+.tool .bt-session-name input { width: auto; flex: 1 1 auto; min-width: 7rem; }
 .bt-pill {
   display: inline-flex;
   align-items: center;
@@ -569,6 +593,7 @@
 .bt-pill.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
 .bt-pill.bad { background: var(--danger-bg); color: var(--danger); border-color: transparent; }
 .bt-pill.warn { background: var(--warn-bg); color: var(--warn-ink); border-color: transparent; }
+.bt-pill.current { background: var(--surface); color: var(--accent-ink); border-color: #c9e4df; }
 
 .bt-fab, .bt-backdrop { display: none; }
 
@@ -593,6 +618,11 @@
   .bt-stage { grid-template-columns: 1fr; }
   .bt-chart-card { border-radius: 0; border-left: 0; border-right: 0; }
   .bt-tvbar { border-radius: 0; }
+  .bt-session-label {
+    max-width: min(46vw, 12rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .bt-plot { height: min(48vh, 440px); min-height: 260px; }
   .bt-draw-toggle { display: inline-flex; }
   .bt-toolbar {
