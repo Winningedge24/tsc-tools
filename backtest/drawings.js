@@ -1011,6 +1011,15 @@
       },
       isGrabbing: function () {
         return !!(state.gesture && state.gesture.kind !== "draft");
+      },
+      exportItems: function () { return clone(state.items); },
+      importItems: function (items) {
+        state.items = clone(items || []);
+        state.selected = "";
+        state.draft = null;
+        state.gesture = null;
+        persist();
+        render();
       }
     };
   }

@@ -1392,7 +1392,9 @@
         });
         applyGesture();
       },
-      deleteSelected: function () { return drawings ? drawings.deleteSelected() : false; }
+      deleteSelected: function () { return drawings ? drawings.deleteSelected() : false; },
+      exportDrawings: function () { return drawings ? drawings.exportItems() : []; },
+      importDrawings: function (items) { if (drawings) drawings.importItems(items || []); }
     };
   }
 

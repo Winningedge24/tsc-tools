@@ -655,6 +655,267 @@
     return out;
   }
 
+  /* Prop-firm evaluation presets. Checked December 7, 2026 against each
+     firm's own help pages. Rules change — the page tells the trader to
+     verify, and every number stays editable.
+     Topstep Trading Combine (EOD trail locks at the start, optional DLL
+     does not fail the account, best day above 55% of the profit target
+     raises the target, 2 minimum days):
+     https://help.topstep.com/en/articles/8284197-trading-combine-parameters
+     https://help.topstep.com/en/articles/8284204-what-is-the-maximum-loss-limit
+     https://help.topstep.com/en/articles/10490293-daily-loss-limit-in-the-trading-combine-and-express-funded-account
+     https://help.topstep.com/en/articles/8284208-consistency-at-topstep
+     Apex intraday evaluation (real-time trail, no DLL, no consistency,
+     no minimum days; on Rithmic and WealthCharts the trail stops at the
+     profit-target balance, while Tradovate trails without a stop):
+     https://apextraderfunding.com/help-center/evaluation-accounts-ea/intraday-trailing-drawdown-evaluations/
+     https://apextraderfunding.com/help-center/intraday-trailing-drawdown-accounts/intraday-trailing-drawdown-explained/
+     https://apextraderfunding.com/help-center/additional-helpful-items/position-sizing-evaluation/
+     Tradeify Select evaluation (EOD trail, enforced live, does not lock
+     on an evaluation, 40% consistency, 3 minimum days, no DLL on these sizes):
+     https://help.tradeify.co/en/articles/12853921-select-evaluation-accounts
+     https://help.tradeify.co/en/articles/10495897-rules-trailing-max-drawdowns
+     My Funded Futures evaluations (help article updated September 24, 2026).
+     Builder is EOD with a soft daily loss limit and no consistency.
+     Pro is EOD, 50% consistency, 2 days, no DLL.
+     Rapid's help section is titled Intraday; the plans page also describes
+     an intraday trail. The help table still labels that row "(EOD)":
+     https://help.myfundedfutures.com/en/articles/11802636-traders-evaluation-simplified
+     https://help.myfundedfutures.com/en/articles/11994562-consistency-rule-at-my-fundedfutures
+     https://myfundedfutures.com/plans/rapid
+     LucidDaily (50% consistency, trail locks $100 above the start, DLL is
+     optional and a soft breach):
+     https://support.lucidtrading.com/en/articles/15996664-luciddaily-evaluation
+     https://support.lucidtrading.com/en/articles/15998336-luciddaily-consistency
+     https://support.lucidtrading.com/en/articles/15998425-luciddaily-drawdown
+     https://support.lucidtrading.com/en/articles/16033858-luciddaily-customization
+     https://support.lucidtrading.com/en/articles/16085900-luciddaily-daily-loss-limit
+     Take Profit Trader Test (Classic is EOD and locks at the start,
+     Intraday trails live, the EOD plan adds a DLL that fails the account
+     only while balance is under the start, 50% consistency, 3 days):
+     https://takeprofittraderhelp.zendesk.com/hc/en-us/articles/40866438124957-Classic-Plan-Overview-Specifications
+     https://takeprofittraderhelp.zendesk.com/hc/en-us/articles/40866422052125-Intraday-Plan-Overview-Specifications
+     https://takeprofittraderhelp.zendesk.com/hc/en-us/articles/15170265979165-Rule-3-Stay-Within-Your-Drawdown-and-Daily-Loss-Limit
+     https://takeprofittraderhelp.zendesk.com/hc/en-us/articles/15170316538013-Rule-5-Be-Consistent
+     https://takeprofittraderhelp.zendesk.com/hc/en-us/articles/40739474201501-Classic-vs-EOD-vs-Intraday-Which-Plan-Is-Right-for-You
+  */
+  var PROP_PLANS = [
+    { id: "topstep-50k", firm: "topstep", firmLabel: "Topstep", label: "50K Combine", accountSize: 50000, profitTarget: 3000, maxLoss: 2000, drawdownType: "eod", trailLock: "start", trailBuffer: 0, dailyLossLimit: 1000, dailyLossMode: "soft", maxMini: 5, maxMicro: 50, consistency: 0.55, consistencyOf: "target", minDays: 2 },
+    { id: "topstep-100k", firm: "topstep", firmLabel: "Topstep", label: "100K Combine", accountSize: 100000, profitTarget: 6000, maxLoss: 3000, drawdownType: "eod", trailLock: "start", trailBuffer: 0, dailyLossLimit: 2000, dailyLossMode: "soft", maxMini: 10, maxMicro: 100, consistency: 0.55, consistencyOf: "target", minDays: 2 },
+    { id: "topstep-150k", firm: "topstep", firmLabel: "Topstep", label: "150K Combine", accountSize: 150000, profitTarget: 9000, maxLoss: 4500, drawdownType: "eod", trailLock: "start", trailBuffer: 0, dailyLossLimit: 3000, dailyLossMode: "soft", maxMini: 15, maxMicro: 150, consistency: 0.55, consistencyOf: "target", minDays: 2 },
+    { id: "apex-25k", firm: "apex", firmLabel: "Apex", label: "25K Intraday", accountSize: 25000, profitTarget: 1500, maxLoss: 1000, drawdownType: "intraday", trailLock: "target", trailBuffer: 0, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 4, maxMicro: 40, consistency: null, consistencyOf: "profit", minDays: 0 },
+    { id: "apex-50k", firm: "apex", firmLabel: "Apex", label: "50K Intraday", accountSize: 50000, profitTarget: 3000, maxLoss: 2000, drawdownType: "intraday", trailLock: "target", trailBuffer: 0, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 6, maxMicro: 60, consistency: null, consistencyOf: "profit", minDays: 0 },
+    { id: "apex-100k", firm: "apex", firmLabel: "Apex", label: "100K Intraday", accountSize: 100000, profitTarget: 6000, maxLoss: 3000, drawdownType: "intraday", trailLock: "target", trailBuffer: 0, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 8, maxMicro: 80, consistency: null, consistencyOf: "profit", minDays: 0 },
+    { id: "apex-150k", firm: "apex", firmLabel: "Apex", label: "150K Intraday", accountSize: 150000, profitTarget: 9000, maxLoss: 4000, drawdownType: "intraday", trailLock: "target", trailBuffer: 0, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 12, maxMicro: 120, consistency: null, consistencyOf: "profit", minDays: 0 },
+    { id: "tradeify-50k", firm: "tradeify", firmLabel: "Tradeify", label: "Select 50K", accountSize: 50000, profitTarget: 3000, maxLoss: 2000, drawdownType: "eod", trailLock: "none", trailBuffer: 0, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 4, maxMicro: 40, consistency: 0.4, consistencyOf: "profit", minDays: 3 },
+    { id: "tradeify-100k", firm: "tradeify", firmLabel: "Tradeify", label: "Select 100K", accountSize: 100000, profitTarget: 6000, maxLoss: 3000, drawdownType: "eod", trailLock: "none", trailBuffer: 0, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 8, maxMicro: 80, consistency: 0.4, consistencyOf: "profit", minDays: 3 },
+    { id: "tradeify-150k", firm: "tradeify", firmLabel: "Tradeify", label: "Select 150K", accountSize: 150000, profitTarget: 9000, maxLoss: 4500, drawdownType: "eod", trailLock: "none", trailBuffer: 0, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 12, maxMicro: 120, consistency: 0.4, consistencyOf: "profit", minDays: 3 },
+    { id: "mff-builder-50k", firm: "mff", firmLabel: "My Funded Futures", label: "Builder 50K", accountSize: 50000, profitTarget: 3000, maxLoss: 2000, drawdownType: "eod", trailLock: "none", trailBuffer: 0, dailyLossLimit: 1000, dailyLossMode: "soft", maxMini: 4, maxMicro: 40, consistency: null, consistencyOf: "profit", minDays: 1 },
+    { id: "mff-pro-50k", firm: "mff", firmLabel: "My Funded Futures", label: "Pro 50K", accountSize: 50000, profitTarget: 3000, maxLoss: 2000, drawdownType: "eod", trailLock: "none", trailBuffer: 0, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 3, maxMicro: 30, consistency: 0.5, consistencyOf: "profit", minDays: 2 },
+    { id: "mff-pro-100k", firm: "mff", firmLabel: "My Funded Futures", label: "Pro 100K", accountSize: 100000, profitTarget: 6000, maxLoss: 3000, drawdownType: "eod", trailLock: "none", trailBuffer: 0, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 6, maxMicro: 60, consistency: 0.5, consistencyOf: "profit", minDays: 2 },
+    { id: "mff-rapid-50k", firm: "mff", firmLabel: "My Funded Futures", label: "Rapid 50K", accountSize: 50000, profitTarget: 3000, maxLoss: 2000, drawdownType: "intraday", trailLock: "none", trailBuffer: 0, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 5, maxMicro: 50, consistency: 0.5, consistencyOf: "profit", minDays: 2 },
+    { id: "lucid-50k-eod", firm: "lucid", firmLabel: "Lucid", label: "Daily 50K EOD", accountSize: 50000, profitTarget: 3000, maxLoss: 2000, drawdownType: "eod", trailLock: "buffer", trailBuffer: 100, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 4, maxMicro: 40, consistency: 0.5, consistencyOf: "profit", minDays: 0 },
+    { id: "lucid-50k-intraday", firm: "lucid", firmLabel: "Lucid", label: "Daily 50K intraday", accountSize: 50000, profitTarget: 3000, maxLoss: 2000, drawdownType: "intraday", trailLock: "buffer", trailBuffer: 100, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 4, maxMicro: 40, consistency: 0.5, consistencyOf: "profit", minDays: 0 },
+    { id: "lucid-50k-dll", firm: "lucid", firmLabel: "Lucid", label: "Daily 50K + DLL", accountSize: 50000, profitTarget: 3000, maxLoss: 2000, drawdownType: "eod", trailLock: "buffer", trailBuffer: 100, dailyLossLimit: 1200, dailyLossMode: "soft", maxMini: 4, maxMicro: 40, consistency: 0.5, consistencyOf: "profit", minDays: 0 },
+    { id: "lucid-100k-eod", firm: "lucid", firmLabel: "Lucid", label: "Daily 100K EOD", accountSize: 100000, profitTarget: 6000, maxLoss: 3000, drawdownType: "eod", trailLock: "buffer", trailBuffer: 100, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 6, maxMicro: 60, consistency: 0.5, consistencyOf: "profit", minDays: 0 },
+    { id: "tpt-classic-25k", firm: "tpt", firmLabel: "Take Profit Trader", label: "Classic 25K", accountSize: 25000, profitTarget: 1500, maxLoss: 1000, drawdownType: "eod", trailLock: "start", trailBuffer: 0, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 3, maxMicro: 30, consistency: 0.5, consistencyOf: "profit", minDays: 3 },
+    { id: "tpt-classic-50k", firm: "tpt", firmLabel: "Take Profit Trader", label: "Classic 50K", accountSize: 50000, profitTarget: 3000, maxLoss: 2000, drawdownType: "eod", trailLock: "start", trailBuffer: 0, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 6, maxMicro: 60, consistency: 0.5, consistencyOf: "profit", minDays: 3 },
+    { id: "tpt-classic-150k", firm: "tpt", firmLabel: "Take Profit Trader", label: "Classic 150K", accountSize: 150000, profitTarget: 9000, maxLoss: 4500, drawdownType: "eod", trailLock: "start", trailBuffer: 0, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 12, maxMicro: 120, consistency: 0.5, consistencyOf: "profit", minDays: 3 },
+    { id: "tpt-intraday-50k", firm: "tpt", firmLabel: "Take Profit Trader", label: "Intraday 50K", accountSize: 50000, profitTarget: 3000, maxLoss: 2000, drawdownType: "intraday", trailLock: "start", trailBuffer: 0, dailyLossLimit: 0, dailyLossMode: "soft", maxMini: 6, maxMicro: 60, consistency: 0.5, consistencyOf: "profit", minDays: 3 },
+    { id: "tpt-eod-50k", firm: "tpt", firmLabel: "Take Profit Trader", label: "EOD 50K", accountSize: 50000, profitTarget: 3000, maxLoss: 2000, drawdownType: "eod", trailLock: "start", trailBuffer: 0, dailyLossLimit: 1000, dailyLossMode: "below-start", maxMini: 6, maxMicro: 60, consistency: 0.5, consistencyOf: "profit", minDays: 3 }
+  ];
+
+  var PROP_FIRMS = [
+    { id: "topstep", label: "Topstep" },
+    { id: "apex", label: "Apex" },
+    { id: "tradeify", label: "Tradeify" },
+    { id: "mff", label: "My Funded Futures" },
+    { id: "lucid", label: "Lucid" },
+    { id: "tpt", label: "Take Profit Trader" },
+    { id: "custom", label: "Custom" }
+  ];
+
+  function propPlan(id) {
+    for (var i = 0; i < PROP_PLANS.length; i++) if (PROP_PLANS[i].id === id) return PROP_PLANS[i];
+    return null;
+  }
+
+  function copyPlan(plan) {
+    var src = plan || {};
+    return {
+      enabled: src.enabled === true,
+      firm: src.firm || "custom",
+      plan: src.id || src.plan || "custom",
+      firmLabel: src.firmLabel || "Custom",
+      label: src.label || "Custom",
+      accountSize: num(src.accountSize) || 0,
+      profitTarget: num(src.profitTarget) || 0,
+      maxLoss: num(src.maxLoss) || 0,
+      drawdownType: src.drawdownType === "intraday" || src.drawdownType === "static" ? src.drawdownType : "eod",
+      trailLock: src.trailLock === "start" || src.trailLock === "target" || src.trailLock === "buffer" ? src.trailLock : "none",
+      trailBuffer: num(src.trailBuffer) || 0,
+      dailyLossLimit: num(src.dailyLossLimit) || 0,
+      dailyLossMode: src.dailyLossMode === "fail" || src.dailyLossMode === "below-start" ? src.dailyLossMode : "soft",
+      maxMini: num(src.maxMini) || 0,
+      maxMicro: num(src.maxMicro) || 0,
+      consistency: src.consistency == null || src.consistency === "" ? null : num(src.consistency),
+      consistencyOf: src.consistencyOf === "target" ? "target" : "profit",
+      minDays: num(src.minDays) || 0
+    };
+  }
+
+  function defaultProp() {
+    var prop = copyPlan(propPlan("topstep-50k"));
+    prop.enabled = false;
+    return prop;
+  }
+
+  function raiseFloor(floor, highBalance, prop) {
+    if (prop.drawdownType === "static" || !(prop.maxLoss > 0)) return floor;
+    var next = roundMoney(highBalance - prop.maxLoss);
+    if (prop.trailLock === "start") next = Math.min(next, prop.accountSize);
+    else if (prop.trailLock === "buffer") next = Math.min(next, roundMoney(prop.accountSize + (prop.trailBuffer || 0)));
+    else if (prop.trailLock === "target" && prop.profitTarget > 0) next = Math.min(next, roundMoney(prop.accountSize + prop.profitTarget));
+    return next > floor ? next : floor;
+  }
+
+  function evaluateProp(trades, opts) {
+    var raw = opts || {};
+    var prop = copyPlan(raw);
+    if (raw.enabled === true) prop.enabled = true;
+    var account = prop.accountSize;
+    var list = trades || [];
+    var openPnl = num(raw.openPnl) || 0;
+    var cursorKey = raw.cursorTime && time.dateKey ? time.dateKey(raw.cursorTime) : "";
+    var openKey = raw.openTime && time.dateKey ? time.dateKey(raw.openTime) : "";
+    var dayPnls = {};
+    var dayOrder = [];
+    var balance = account;
+    var peak = account;
+    var floor = prop.maxLoss > 0 ? roundMoney(account - prop.maxLoss) : null;
+    var failed = false;
+    var rules = [];
+    list.forEach(function (trade) {
+      balance = roundMoney(balance + (Number(trade.pnl) || 0));
+      var key = time.dateKey ? time.dateKey(trade.exitTime) : String(trade.exitTime).slice(0, 10);
+      if (!dayPnls[key] && dayPnls[key] !== 0) {
+        dayPnls[key] = 0;
+        dayOrder.push(key);
+      }
+      dayPnls[key] = roundMoney(dayPnls[key] + (Number(trade.pnl) || 0));
+      if (prop.drawdownType === "intraday" && balance > peak) {
+        peak = balance;
+        if (floor != null) floor = raiseFloor(floor, peak, prop);
+      }
+      if (floor != null && balance <= floor) failed = true;
+    });
+    if (prop.drawdownType === "eod" && floor != null) {
+      var bal = account;
+      var high = account;
+      var eodFloor = floor;
+      dayOrder.forEach(function (key) {
+        if (cursorKey && key === cursorKey) return;
+        bal = roundMoney(bal + dayPnls[key]);
+        if (bal <= eodFloor) failed = true;
+        if (bal > high) {
+          high = bal;
+          eodFloor = raiseFloor(eodFloor, high, prop);
+        }
+      });
+      floor = eodFloor;
+      if (high > peak) peak = high;
+    }
+    var live = roundMoney(balance + openPnl);
+    if (prop.drawdownType === "intraday" && live > peak) {
+      peak = live;
+      if (floor != null) floor = raiseFloor(floor, peak, prop);
+    }
+    if (floor != null && live <= floor) failed = true;
+    if (failed && rules.indexOf("Max loss") === -1) rules.push("Max loss");
+    var todayKey = cursorKey || openKey || (dayOrder.length ? dayOrder[dayOrder.length - 1] : "");
+    var today = todayKey && dayPnls[todayKey] != null ? dayPnls[todayKey] : 0;
+    if (openPnl && (!openKey || !todayKey || openKey === todayKey)) today = roundMoney(today + openPnl);
+    var dailyHit = prop.dailyLossLimit > 0 && today <= -prop.dailyLossLimit;
+    if (dailyHit) {
+      var failDaily = prop.dailyLossMode === "fail" || (prop.dailyLossMode === "below-start" && live < account);
+      if (failDaily) {
+        failed = true;
+        rules.push("Daily loss limit");
+      }
+    }
+    var best = 0;
+    dayOrder.forEach(function (key) { if (dayPnls[key] > best) best = dayPnls[key]; });
+    if (today > best) best = today;
+    var net = roundMoney(live - account);
+    var consistencyPct = net > 0 && best > 0 ? best / net : null;
+    var effectiveTarget = prop.profitTarget;
+    if (prop.consistency != null && prop.consistency > 0 && prop.consistencyOf === "target" && best > prop.consistency * prop.profitTarget) {
+      effectiveTarget = roundMoney(best / prop.consistency);
+    }
+    var consistencyOk = true;
+    if (prop.consistency != null && prop.consistency > 0 && prop.consistencyOf === "profit" && consistencyPct != null) {
+      consistencyOk = consistencyPct <= prop.consistency + 1e-9;
+    }
+    var tradeDays = dayOrder.length;
+    if (openKey && dayOrder.indexOf(openKey) === -1) tradeDays += 1;
+    var profitOk = prop.profitTarget > 0 && net >= effectiveTarget - 0.001;
+    var daysOk = tradeDays >= (prop.minDays || 0);
+    var passed = prop.enabled && !failed && profitOk && daysOk && consistencyOk;
+    var status = !prop.enabled ? "Off" : failed ? "Failed" : passed ? "Passed" : "Active";
+    var detail = "";
+    if (!prop.enabled) detail = "Prop mode is off.";
+    else if (failed) detail = rules.join(". ") + ".";
+    else if (passed) detail = "Profit target, consistency, and minimum days are met.";
+    else {
+      var bits = [];
+      if (!profitOk) bits.push(engineMoneyGap(effectiveTarget - net) + " to the profit target");
+      if (!daysOk) bits.push((prop.minDays - tradeDays) + " more trading day" + (prop.minDays - tradeDays === 1 ? "" : "s"));
+      if (!consistencyOk && consistencyPct != null) bits.push("best day is " + (consistencyPct * 100).toFixed(0) + "% of profit");
+      detail = bits.length ? bits.join(" · ") : "Still working the objectives.";
+    }
+    return {
+      enabled: prop.enabled,
+      status: status,
+      detail: detail,
+      rules: rules,
+      balance: live,
+      net: net,
+      floor: floor,
+      distance: floor == null ? null : roundMoney(live - floor),
+      dailyPnl: roundMoney(today),
+      dailyLossUsed: roundMoney(Math.max(0, -today)),
+      dailyHit: dailyHit,
+      dailyFails: prop.dailyLossMode !== "soft",
+      progress: effectiveTarget > 0 ? net / effectiveTarget : null,
+      target: effectiveTarget,
+      consistency: consistencyPct,
+      consistencyLimit: prop.consistency,
+      consistencyOk: consistencyOk,
+      tradeDays: tradeDays,
+      minDays: prop.minDays || 0,
+      bestDay: roundMoney(best),
+      failed: failed,
+      passed: passed
+    };
+  }
+
+  function engineMoneyGap(value) {
+    return "$" + Math.abs(roundMoney(value)).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  }
+
+  function contractLimit(prop, instrumentId, qty) {
+    var check = { ok: true, message: "" };
+    if (!prop || prop.enabled !== true) return check;
+    var count = num(qty) || 0;
+    var micros = { MNQ: 1, MES: 1, MYM: 1, M2K: 1 };
+    var isMicro = !!micros[instrumentId];
+    var cap = isMicro ? num(prop.maxMicro) || 0 : num(prop.maxMini) || 0;
+    if (!(cap > 0) || count <= cap) return check;
+    check.ok = false;
+    check.message = "That order is " + count + (isMicro ? " micros" : " minis") + ". This plan allows " + cap + ".";
+    return check;
+  }
+
   function money(value) {
     if (value == null || !isFinite(value)) return "—";
     var sign = value < 0 ? "-" : "";
@@ -690,6 +951,13 @@
     macd: macd,
     dmi: dmi,
     summarize: summarize,
+    PROP_FIRMS: PROP_FIRMS,
+    PROP_PLANS: PROP_PLANS,
+    propPlan: propPlan,
+    copyPlan: copyPlan,
+    defaultProp: defaultProp,
+    evaluateProp: evaluateProp,
+    contractLimit: contractLimit,
     money: money
   };
 });

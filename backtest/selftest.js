@@ -420,6 +420,90 @@ check("dmi adx matches wilder and ignores the future", function () {
   }
 });
 
+check("prop drawdown types, daily loss, and contract cap", function () {
+  var day1 = Date.UTC(2024, 0, 2, 15, 0);
+  var day2 = Date.UTC(2024, 0, 3, 15, 0);
+  var day3 = Date.UTC(2024, 0, 4, 15, 0);
+  var base = {
+    enabled: true,
+    accountSize: 50000,
+    profitTarget: 3000,
+    maxLoss: 2000,
+    drawdownType: "eod",
+    trailLock: "start",
+    dailyLossLimit: 1000,
+    dailyLossMode: "fail",
+    consistency: null,
+    minDays: 0
+  };
+  function evalProp(trades, extra) {
+    var opts = {};
+    Object.keys(base).forEach(function (key) { opts[key] = base[key]; });
+    Object.keys(extra || {}).forEach(function (key) { opts[key] = extra[key]; });
+    return engine.evaluateProp(trades, opts);
+  }
+  var sameDay = evalProp([{ pnl: 500, exitTime: day1 }], { cursorTime: day1, dailyLossLimit: 0 });
+  assert.strictEqual(sameDay.floor, 48000);
+  assert.strictEqual(sameDay.status, "Active");
+  var nextDay = evalProp([{ pnl: 500, exitTime: day1 }], { cursorTime: day2, dailyLossLimit: 0 });
+  assert.strictEqual(nextDay.floor, 48500);
+  var neverDown = evalProp([
+    { pnl: 500, exitTime: day1 },
+    { pnl: -100, exitTime: day2 }
+  ], { cursorTime: day3, dailyLossLimit: 0 });
+  assert.strictEqual(neverDown.floor, 48500);
+  var locked = evalProp([{ pnl: 3000, exitTime: day1 }], { cursorTime: day2, dailyLossLimit: 0, profitTarget: 0 });
+  assert.strictEqual(locked.floor, 50000);
+  var intra = evalProp([{ pnl: 500, exitTime: day1 }], { drawdownType: "intraday", trailLock: "none", cursorTime: day1, dailyLossLimit: 0 });
+  assert.strictEqual(intra.floor, 48500);
+  var marked = evalProp([], { drawdownType: "intraday", trailLock: "none", openPnl: 1000, dailyLossLimit: 0, profitTarget: 0 });
+  assert.strictEqual(marked.balance, 51000);
+  assert.strictEqual(marked.floor, 49000);
+  var fixed = evalProp([{ pnl: 5000, exitTime: day1 }], { drawdownType: "static", cursorTime: day2, dailyLossLimit: 0 });
+  assert.strictEqual(fixed.floor, 48000);
+  var bust = evalProp([{ pnl: -1000, exitTime: day1 }], { cursorTime: day1 });
+  assert.strictEqual(bust.status, "Failed");
+  assert.ok(bust.rules.indexOf("Daily loss limit") !== -1);
+  assert.strictEqual(bust.dailyLossUsed, 1000);
+  var warn = evalProp([{ pnl: -1000, exitTime: day1 }], { cursorTime: day1, dailyLossMode: "soft" });
+  assert.strictEqual(warn.failed, false);
+  assert.strictEqual(warn.dailyHit, true);
+  assert.strictEqual(warn.status, "Active");
+  var stillAbove = evalProp([
+    { pnl: 2000, exitTime: day1 },
+    { pnl: -1000, exitTime: day2 }
+  ], { cursorTime: day2, dailyLossMode: "below-start", maxLoss: 5000, profitTarget: 9000 });
+  assert.strictEqual(stillAbove.balance, 51000);
+  assert.strictEqual(stillAbove.dailyHit, true);
+  assert.strictEqual(stillAbove.failed, false);
+  var under = evalProp([{ pnl: -1000, exitTime: day1 }], { cursorTime: day1, dailyLossMode: "below-start" });
+  assert.strictEqual(under.status, "Failed");
+  var raised = evalProp([
+    { pnl: 2200, exitTime: day1 },
+    { pnl: 800, exitTime: day2 }
+  ], { cursorTime: day3, consistency: 0.55, consistencyOf: "target", minDays: 2, dailyLossLimit: 0, maxLoss: 5000 });
+  assert.strictEqual(raised.target, 4000);
+  assert.strictEqual(raised.passed, false);
+  var cleared = evalProp([
+    { pnl: 2200, exitTime: day1 },
+    { pnl: 1800, exitTime: day2 }
+  ], { cursorTime: day3, consistency: 0.55, consistencyOf: "target", minDays: 2, dailyLossLimit: 0, maxLoss: 5000 });
+  assert.strictEqual(cleared.status, "Passed");
+  var top = engine.propPlan("topstep-50k");
+  assert.strictEqual(top.profitTarget, 3000);
+  assert.strictEqual(top.maxLoss, 2000);
+  assert.strictEqual(top.maxMini, 5);
+  assert.strictEqual(top.maxMicro, 50);
+  var apex = engine.propPlan("apex-50k");
+  assert.strictEqual(apex.drawdownType, "intraday");
+  assert.strictEqual(apex.maxMicro, 60);
+  assert.strictEqual(apex.consistency, null);
+  var blocked = engine.contractLimit({ enabled: true, maxMini: 5, maxMicro: 50 }, "MNQ", 51);
+  assert.strictEqual(blocked.ok, false);
+  assert.strictEqual(engine.contractLimit({ enabled: true, maxMini: 5, maxMicro: 50 }, "NQ", 5).ok, true);
+  assert.strictEqual(engine.contractLimit({ enabled: false, maxMini: 1, maxMicro: 1 }, "NQ", 4).ok, true);
+});
+
 check("journal adapter tags Backtest and keeps existing trades", function () {
   var api = require("../journal/journal.js");
   var t0 = Date.UTC(2024, 0, 2, 14, 31);
