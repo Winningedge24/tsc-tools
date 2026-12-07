@@ -54,11 +54,24 @@
   }
 
   function saveTrade(trade, message) {
-    doc.dispatchEvent(new CustomEvent("tsc-journal-save-trade", { detail: { trade: trade, message: message } }));
+    var detail = { trade: trade, message: message || "Saved", ok: false, error: "" };
+    doc.dispatchEvent(new CustomEvent("tsc-journal-save-trade", { detail: detail }));
+    return detail;
   }
 
   function saveNote(note, message) {
-    doc.dispatchEvent(new CustomEvent("tsc-journal-save-note", { detail: { note: note, message: message } }));
+    var detail = { note: note, message: message || "Saved", ok: false, error: "" };
+    doc.dispatchEvent(new CustomEvent("tsc-journal-save-note", { detail: detail }));
+    return detail;
+  }
+
+  function leaveLogHash() {
+    if ((location.hash || "") !== "#log") return;
+    var next = location.pathname + location.search;
+    if (window.history && history.replaceState) history.replaceState(null, "", next);
+    else location.hash = "";
+    try { window.dispatchEvent(new HashChangeEvent("hashchange")); }
+    catch (err) { window.dispatchEvent(new Event("hashchange")); }
   }
 
   function chips(options, selected, attr) {
@@ -104,6 +117,29 @@
     node.textContent = session ? "Session: " + label + "." : "Add a time and the session fills in.";
   }
 
+  function setLogSign(loss) {
+    doc.getElementById("log-pnl-win").setAttribute("aria-pressed", loss ? "false" : "true");
+    doc.getElementById("log-pnl-loss").setAttribute("aria-pressed", loss ? "true" : "false");
+  }
+
+  function logIsLoss() {
+    return doc.getElementById("log-pnl-loss").getAttribute("aria-pressed") === "true";
+  }
+
+  function absorbLogSign() {
+    var input = doc.getElementById("log-pnl");
+    if (!input || !/^[+-]/.test(input.value)) return;
+    var parsed = api.signedPnl(input.value, logIsLoss());
+    setLogSign(parsed.loss);
+    input.value = parsed.display;
+  }
+
+  function paintLogPnl(value) {
+    var parsed = api.signedPnl(value, false);
+    setLogSign(parsed.loss);
+    doc.getElementById("log-pnl").value = parsed.display;
+  }
+
   function refreshPnl() {
     if (pnlTouched) return;
     var pnl = doc.getElementById("log-pnl");
@@ -116,18 +152,22 @@
       pointValue: api.pointValueFor(doc.getElementById("log-symbol").value)
     });
     if (computed == null) return;
-    pnl.value = String(computed);
+    paintLogPnl(computed);
   }
 
-  function openLog() {
+  function openLog(event) {
     logSide = "long";
     pnlTouched = false;
+    var preset = event && event.detail && /^\d{4}-\d{2}-\d{2}$/.test(event.detail.date) ? event.detail.date : "";
+    var when = localDateTime(new Date());
+    if (preset) when = preset + "T" + when.slice(11, 16);
     doc.getElementById("log-symbol").value = "MNQ";
-    doc.getElementById("log-when").value = localDateTime(new Date());
+    doc.getElementById("log-when").value = when;
     doc.getElementById("log-size").value = "1";
     doc.getElementById("log-entry").value = "";
     doc.getElementById("log-exit").value = "";
     doc.getElementById("log-pnl").value = "";
+    setLogSign(false);
     doc.getElementById("log-side-long").setAttribute("aria-pressed", "true");
     doc.getElementById("log-side-short").setAttribute("aria-pressed", "false");
     showError("log-errors", []);
@@ -144,10 +184,19 @@
       size: doc.getElementById("log-size").value,
       entry: doc.getElementById("log-entry").value,
       exit: doc.getElementById("log-exit").value,
-      pnl: doc.getElementById("log-pnl").value
+      pnl: api.signedPnl(doc.getElementById("log-pnl").value, logIsLoss()).text
     }, { now: new Date().toISOString() });
-    if (!result.ok) { showError("log-errors", result.errors); return; }
-    saveTrade(result.trade, "Trade logged. Journal it when you want the lesson.");
+    if (!result.ok) {
+      showError("log-errors", result.errors);
+      var box = doc.getElementById("log-errors");
+      if (box && box.scrollIntoView) box.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    var saved = saveTrade(result.trade, "Saved");
+    if (!saved.ok) {
+      showError("log-errors", [saved.error || "Couldn't save this trade."]);
+      return;
+    }
     closeDialog("log-dialog");
   }
 
@@ -198,16 +247,17 @@
     openDialog("reflect-dialog");
   }
 
-  function openDayJournal() {
+  function openDayJournal(dateArg) {
     reflectMode = "day";
     reflectTrade = null;
     reflectIndex = 0;
     day = blankDay();
     var today = localDay(new Date());
-    day.date = today;
+    var date = /^\d{4}-\d{2}-\d{2}$/.test(dateArg) ? dateArg : today;
+    day.date = date;
     var notes = readJournal().notes || [];
     notes.forEach(function (note) {
-      if (note.date !== today) return;
+      if (note.date !== date) return;
       day.existingId = note.id;
       day.createdAt = note.createdAt;
       day.planBias = note.planBias || "";
@@ -321,9 +371,10 @@
     var onSummary = reflectIndex >= steps.length;
     var step = onSummary ? null : steps[reflectIndex];
     var total = steps.length;
-    doc.getElementById("reflect-kicker").textContent = onSummary
+    var dated = reflectMode === "day" && day.date ? day.date + " · " : "";
+    doc.getElementById("reflect-kicker").textContent = dated + (onSummary
       ? (reflectMode === "day" ? "Daily recap" : "Your journal entry")
-      : "Question " + (reflectIndex + 1) + " of " + total;
+      : "Question " + (reflectIndex + 1) + " of " + total);
     doc.getElementById("reflect-title").textContent = onSummary
       ? (reflectMode === "day" ? "The day, written down" : (reflectTrade ? reflectTrade.symbol + " journal" : "Journal"))
       : step.title;
@@ -393,14 +444,16 @@
         trades: journal.trades
       });
       if (!note.ok) { showError("reflect-errors", note.errors); return; }
-      saveNote(note.note, "Day journal saved.");
+      var noted = saveNote(note.note, "Saved");
+      if (!noted.ok) { showError("reflect-errors", [noted.error || "Couldn't save this entry."]); return; }
       closeDialog("reflect-dialog");
       return;
     }
     if (!reflectTrade) return;
     var result = cap.applyReflection(reflectTrade, reflect, { now: now, summaryTouched: reflect.summaryTouched });
     if (!result.ok) { showError("reflect-errors", result.errors); return; }
-    saveTrade(result.trade, "Journal entry saved.");
+    var saved = saveTrade(result.trade, "Saved");
+    if (!saved.ok) { showError("reflect-errors", [saved.error || "Couldn't save this entry."]); return; }
     closeDialog("reflect-dialog");
   }
 
@@ -435,13 +488,22 @@
     doc.getElementById(id).addEventListener("input", refreshPnl);
   });
   doc.getElementById("log-when").addEventListener("input", paintSession);
-  doc.getElementById("log-pnl").addEventListener("input", function () { pnlTouched = true; });
+  doc.getElementById("log-pnl-win").addEventListener("click", function () { setLogSign(false); });
+  doc.getElementById("log-pnl-loss").addEventListener("click", function () { setLogSign(true); });
+  doc.getElementById("log-pnl").addEventListener("input", function () {
+    absorbLogSign();
+    pnlTouched = true;
+  });
   doc.getElementById("log-form").addEventListener("submit", function (event) {
     event.preventDefault();
     saveLog();
   });
   doc.getElementById("log-save").addEventListener("click", saveLog);
   doc.getElementById("log-cancel").addEventListener("click", function () { closeDialog("log-dialog"); });
+  doc.getElementById("log-dialog").addEventListener("close", leaveLogHash);
+  doc.addEventListener("tsc-journal-day", function (event) {
+    openDayJournal(event.detail && event.detail.date);
+  });
   doc.getElementById("log-csv").addEventListener("click", function () {
     var button = doc.getElementById("import-csv");
     if (button) button.click();

@@ -16,7 +16,7 @@
 
   var PAGE_SIZE = 30;
   var REFRESH_MS = 5 * 60 * 1000;
-  var SELECT = "id,channel,title,url,source,published_at,summary,posted_at";
+  var SELECT = "id,channel,title,url,source,published_at,summary,image_url,posted_at";
   var LABELS = {
     all: "All",
     market: "Market",
@@ -133,6 +133,7 @@
       source: typeof row.source === "string" ? row.source : "",
       published_at: canonicalTimestamp(row.published_at),
       summary: typeof row.summary === "string" ? row.summary : "",
+      image_url: safeUrl(row.image_url),
       posted_at: posted
     };
   }
@@ -165,10 +166,19 @@
     else el.removeAttribute("hidden");
   }
 
+  function dropImage(article, frame) {
+    if (frame.parentNode) frame.parentNode.removeChild(frame);
+    article.className = "news-card";
+  }
+
   function renderItem(doc, item, nowMs) {
     var article = doc.createElement("article");
-    article.className = "news-card";
+    var imageSrc = safeUrl(item.image_url);
+    article.className = imageSrc ? "news-card has-image" : "news-card";
     article.setAttribute("data-id", String(item.id));
+
+    var body = doc.createElement("div");
+    body.className = "news-card-body";
 
     var top = doc.createElement("div");
     top.className = "news-card-top";
@@ -185,7 +195,7 @@
       time.textContent = relativeTime(when, nowMs);
     }
     top.appendChild(time);
-    article.appendChild(top);
+    body.appendChild(top);
 
     var heading = doc.createElement("h2");
     heading.className = "news-title";
@@ -200,13 +210,13 @@
     } else {
       heading.textContent = item.title;
     }
-    article.appendChild(heading);
+    body.appendChild(heading);
 
     if (String(item.source || "").trim()) {
       var source = doc.createElement("p");
       source.className = "news-source";
       source.textContent = item.source;
-      article.appendChild(source);
+      body.appendChild(source);
     }
 
     if (String(item.summary || "").trim()) {
@@ -214,11 +224,27 @@
       details.className = "news-brief";
       var summary = doc.createElement("summary");
       summary.textContent = "AI briefing";
-      var body = doc.createElement("p");
-      body.textContent = item.summary;
+      var brief = doc.createElement("p");
+      brief.textContent = item.summary;
       details.appendChild(summary);
-      details.appendChild(body);
-      article.appendChild(details);
+      details.appendChild(brief);
+      body.appendChild(details);
+    }
+
+    article.appendChild(body);
+
+    if (imageSrc) {
+      var frame = doc.createElement("figure");
+      frame.className = "news-thumb";
+      var img = doc.createElement("img");
+      img.setAttribute("alt", item.title);
+      img.setAttribute("loading", "lazy");
+      img.setAttribute("decoding", "async");
+      img.setAttribute("referrerpolicy", "no-referrer");
+      img.addEventListener("error", function () { dropImage(article, frame); });
+      img.setAttribute("src", imageSrc);
+      frame.appendChild(img);
+      article.appendChild(frame);
     }
 
     return article;

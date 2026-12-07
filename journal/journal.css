@@ -643,3 +643,242 @@ textarea:focus-visible {
   .equity-frame svg { max-height: 168px; }
   .hero-actions { display: grid; grid-template-columns: 1fr 1fr; }
 }
+
+.pnl-entry {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.pnl-entry .segmented {
+  margin: 0;
+  flex: 0 0 auto;
+}
+.pnl-entry .segmented button { min-width: 4.4rem; padding: 8px 12px; }
+.pnl-entry input { flex: 1 1 auto; min-width: 0; }
+.pnl-entry .segmented button[aria-pressed="true"]#log-pnl-win,
+.pnl-entry .segmented button[aria-pressed="true"]#trade-pnl-win {
+  background: var(--ok);
+  color: #fff;
+}
+.pnl-entry .segmented button[aria-pressed="true"]#log-pnl-loss,
+.pnl-entry .segmented button[aria-pressed="true"]#trade-pnl-loss {
+  background: var(--danger);
+  color: #fff;
+}
+
+.sheet-form {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sheet-scroll {
+  overflow: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+}
+.sheet-form .journal-actions,
+.sheet-form .callout { flex: none; }
+
+.save-confirm {
+  position: fixed;
+  z-index: 70;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--ok);
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  box-shadow: var(--shadow);
+}
+.save-confirm.is-error { background: var(--danger); }
+
+.calendar {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  margin: 0 0 16px;
+  box-shadow: var(--shadow-sm);
+}
+.cal-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.cal-nav h2 {
+  flex: 1 1 8rem;
+  margin: 0;
+  text-align: center;
+  font-size: 1.15rem;
+}
+.cal-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.cal-summary p {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--bg);
+  border-radius: 10px;
+}
+.cal-summary span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.cal-summary strong { font-size: 1.02rem; }
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.cal-dow {
+  padding: 0 2px 4px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cal-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.15;
+  text-align: left;
+  cursor: pointer;
+}
+.cal-day.is-win { background: var(--ok-bg); color: var(--ok); }
+.cal-day.is-loss { background: var(--danger-bg); color: var(--danger); }
+.cal-day.is-flat { background: var(--bg); }
+.cal-day.is-out { opacity: 0.5; }
+.cal-day.is-today { box-shadow: inset 0 0 0 2px var(--accent); }
+.cal-day.is-open { box-shadow: inset 0 0 0 2px var(--ink); }
+.cal-num { font-size: 0.75rem; font-weight: 800; color: var(--ink); }
+.cal-day.is-win .cal-num,
+.cal-day.is-loss .cal-num { color: inherit; }
+.cal-pnl,
+.cal-count {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cal-pnl { font-size: 0.78rem; }
+.cal-count { font-size: 0.68rem; font-weight: 700; opacity: 0.85; }
+.cal-dot {
+  position: absolute;
+  top: 6px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.cal-week,
+.cal-week-h { display: none; }
+.day-trade {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: var(--bg);
+}
+.day-trade .btn { margin-top: 6px; }
+.day-note {
+  max-height: 28vh;
+  overflow: auto;
+  margin: 4px 0 12px;
+}
+.day-note p { margin: 0 0 8px; }
+
+@media (min-width: 960px) {
+  .cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(84px, 0.75fr); gap: 6px; }
+  .cal-week,
+  .cal-week-h { display: flex; }
+  .cal-day { min-height: 84px; padding: 8px; }
+  .cal-pnl { font-size: 0.92rem; }
+  .cal-count { font-size: 0.75rem; }
+  .cal-week {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    min-height: 84px;
+    padding: 8px;
+    border-radius: 8px;
+    background: var(--bg);
+  }
+  .cal-week.is-win { color: var(--ok); }
+  .cal-week.is-loss { color: var(--danger); }
+  .cal-week-h {
+    align-items: flex-end;
+    justify-content: flex-end;
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
+
+@media (max-width: 768px) {
+  .save-confirm { bottom: calc(70px + env(safe-area-inset-bottom)); }
+  .calendar { padding: 10px; margin-bottom: 10px; }
+  .cal-nav h2 { font-size: 1rem; }
+  .cal-summary { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .cal-summary p { padding: 6px 8px; }
+  .cal-summary strong { font-size: 0.95rem; }
+  .cal-grid { gap: 3px; }
+  .cal-day { min-height: 48px; padding: 3px 3px 2px; border-radius: 6px; }
+  .cal-num { font-size: 0.68rem; }
+  .cal-pnl { font-size: 0.6rem; }
+  .cal-count { font-size: 0.56rem; }
+  .cal-dot { top: 3px; right: 3px; width: 5px; height: 5px; }
+  #trades-panel { display: flex; flex-direction: column; }
+  #trades-panel > #list-count,
+  #trades-panel > #empty-state,
+  #trades-panel > #filter-empty,
+  #trades-panel > #trade-cards,
+  #trades-panel > #trade-table-wrap { order: 1; }
+  #trades-panel > #latest-summary,
+  #trades-panel > #review-banner { order: 2; }
+  #trades-panel > .section-head,
+  #trades-panel > .list-tools { order: 3; }
+  .journal-dialog.day-dialog {
+    height: fit-content;
+    max-height: min(86dvh, 640px);
+  }
+  .journal-dialog.day-dialog .dialog-body { max-height: none; }
+}
+
+@media (min-width: 769px) {
+  .journal-dialog.day-dialog {
+    width: min(560px, calc(100vw - 48px));
+    height: fit-content;
+    max-height: min(80vh, 720px);
+    margin: auto;
+  }
+}

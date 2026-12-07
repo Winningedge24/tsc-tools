@@ -64,6 +64,84 @@
     window.setTimeout(function () { el.live.textContent = message; }, 30);
   }
 
+  var saveTimer = null;
+  var calCursor = null;
+  var dayOpen = "";
+
+  function showSaved(text) {
+    var node = doc.getElementById("save-confirm");
+    if (!node) return;
+    node.classList.remove("is-error");
+    node.textContent = text || "Saved";
+    node.hidden = false;
+    if (saveTimer) window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(function () { node.hidden = true; }, 2600);
+  }
+
+  function showSaveError(text) {
+    var node = doc.getElementById("save-confirm");
+    var message = text || "Couldn't save this entry.";
+    if (node) {
+      node.classList.add("is-error");
+      node.textContent = message;
+      node.hidden = false;
+      if (saveTimer) window.clearTimeout(saveTimer);
+      saveTimer = window.setTimeout(function () {
+        node.hidden = true;
+        node.classList.remove("is-error");
+      }, 4200);
+    }
+    announce(message);
+  }
+
+  function viewedMonth() {
+    if (!calCursor) {
+      var now = new Date();
+      calCursor = { year: now.getFullYear(), month: now.getMonth() + 1 };
+    }
+    return calCursor;
+  }
+
+  function focusMonth(date) {
+    var match = /^(\d{4})-(\d{2})/.exec(String(date || ""));
+    if (!match) return;
+    calCursor = { year: Number(match[1]), month: Number(match[2]) };
+  }
+
+  function revealNode(node) {
+    if (!node) return;
+    var reduce = false;
+    try { reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
+    catch (err) { reduce = false; }
+    var bar = doc.querySelector(".app-tabs");
+    var barH = 0;
+    if (bar) {
+      var barStyle = window.getComputedStyle(bar);
+      if (barStyle.display !== "none") barH = bar.getBoundingClientRect().height;
+    }
+    var rect = node.getBoundingClientRect();
+    var topLimit = doc.body.classList.contains("app-phone") ? 112 : 76;
+    var bottomLimit = window.innerHeight - barH - 16;
+    if (rect.top >= topLimit && rect.bottom <= bottomLimit && rect.height > 0) return;
+    var next = window.scrollY + rect.top - topLimit - 8;
+    window.scrollTo({ top: Math.max(0, next), behavior: reduce ? "auto" : "smooth" });
+  }
+
+  function revealTrade(id) {
+    var tab = doc.getElementById("phone-tab-trades");
+    if (tab && doc.body.classList.contains("phone-panels") && tab.getAttribute("aria-pressed") !== "true") tab.click();
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () {
+        var nodes = doc.querySelectorAll('[data-trade-id="' + id + '"]');
+        var node = null;
+        for (var i = 0; i < nodes.length; i++) {
+          if (nodes[i].getClientRects().length) { node = nodes[i]; break; }
+        }
+        revealNode(node || nodes[0] || doc.getElementById("trade-cards") || doc.getElementById("calendar"));
+      });
+    });
+  }
+
   function formatMoney(value) {
     if (value == null || !Number.isFinite(Number(value))) return "—";
     var amount = Math.abs(Number(value)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -422,7 +500,7 @@
     var searchNote = search ? " Search only narrows the list." : "";
     el.listCount.textContent = hasTrades ? "Showing " + rows.length + " of " + filteredCount + " filtered trades." + searchNote : "";
     el.tradeBody.innerHTML = rows.map(function (trade) {
-      return "<tr>" +
+      return '<tr data-trade-id="' + api.escapeHtml(trade.id) + '">' +
         "<td>" + api.escapeHtml(formatWhen(trade.tradedAt)) + "</td>" +
         "<td><strong>" + api.escapeHtml(trade.symbol) + "</strong>" + (trade.sample ? ' <span class="badge">Sample</span>' : "") + (!api.isJournaled(trade) ? ' <span class="badge">Journal this</span>' : "") + "</td>" +
         '<td class="' + (trade.side === "short" ? "side-short" : "side-long") + '">' + (trade.side === "short" ? "Short" : "Long") + "</td>" +
@@ -437,7 +515,7 @@
     }).join("");
     el.tradeCards.innerHTML = rows.map(function (trade) {
       var tags = [trade.setup].concat(trade.tags || []).filter(Boolean).join(", ");
-      return '<article class="trade-card">' +
+      return '<article class="trade-card" data-trade-id="' + api.escapeHtml(trade.id) + '">' +
         '<div class="trade-card-top"><strong>' + api.escapeHtml(trade.symbol) + "</strong>" +
         '<span class="' + (trade.side === "short" ? "side-short" : "side-long") + '">' + (trade.side === "short" ? "Short" : "Long") + "</span>" +
         (trade.sample ? '<span class="badge">Sample</span>' : "") +
@@ -531,6 +609,8 @@
     renderReview();
     renderPlanGuide();
     renderRecap();
+    renderCalendar();
+    if (dayOpen && doc.getElementById("day-dialog") && doc.getElementById("day-dialog").open) paintDay();
   }
 
   function findTrade(id) {
@@ -646,6 +726,7 @@
     doc.getElementById("trade-stop").value = "";
     doc.getElementById("trade-target").value = "";
     doc.getElementById("trade-pnl").value = "";
+    setTradeSign(false);
     doc.getElementById("trade-setup").value = "";
     doc.getElementById("trade-tags").value = "";
     doc.getElementById("trade-emotions").value = "";
@@ -676,7 +757,7 @@
     doc.getElementById("trade-exit").value = trade.exit == null ? "" : String(trade.exit);
     doc.getElementById("trade-stop").value = trade.stop == null ? "" : String(trade.stop);
     doc.getElementById("trade-target").value = trade.target == null ? "" : String(trade.target);
-    doc.getElementById("trade-pnl").value = String(trade.pnl);
+    paintTradePnl(trade.pnl);
     doc.getElementById("trade-setup").value = trade.setup || "";
     doc.getElementById("trade-tags").value = (trade.tags || []).join(", ");
     doc.getElementById("trade-notes").value = trade.notes || "";
@@ -728,6 +809,25 @@
     lastAutoSymbol = symbol.trim().toUpperCase();
   }
 
+  function setTradeSign(loss) {
+    doc.getElementById("trade-pnl-win").setAttribute("aria-pressed", loss ? "false" : "true");
+    doc.getElementById("trade-pnl-loss").setAttribute("aria-pressed", loss ? "true" : "false");
+  }
+
+  function tradeIsLoss() {
+    return doc.getElementById("trade-pnl-loss").getAttribute("aria-pressed") === "true";
+  }
+
+  function paintTradePnl(value) {
+    var parsed = api.signedPnl(value, false);
+    setTradeSign(parsed.loss);
+    doc.getElementById("trade-pnl").value = parsed.display;
+  }
+
+  function tradePnlText() {
+    return api.signedPnl(doc.getElementById("trade-pnl").value, tradeIsLoss()).text;
+  }
+
   function calculatePnl() {
     var pnl = api.calcPnlFromPrices({
       side: currentSide(),
@@ -741,7 +841,7 @@
       hint.textContent = "Enter entry, exit, contracts, and point value to calculate P&L.";
       return;
     }
-    doc.getElementById("trade-pnl").value = String(pnl);
+    paintTradePnl(pnl);
     hint.textContent = "Filled " + formatMoney(pnl) + " from prices. You can still type over it.";
   }
 
@@ -756,8 +856,10 @@
       size: numberOrNull("trade-size"),
       pointValue: numberOrNull("trade-point")
     });
-    var pnlValue = numberOrNull("trade-pnl");
-    var pnlMode = calculated != null && pnlValue != null && Math.abs(Number(pnlValue) - calculated) < 0.001 ? "points" : "manual";
+    var pnlText = tradePnlText();
+    var pnlValue = pnlText === "" ? null : Number(pnlText);
+    if (pnlText !== "" && !Number.isFinite(pnlValue)) pnlValue = pnlText;
+    var pnlMode = calculated != null && typeof pnlValue === "number" && Math.abs(pnlValue - calculated) < 0.001 ? "points" : "manual";
     var raw = {
       id: existing ? existing.id : api.createId(),
       createdAt: existing ? existing.createdAt : now,
@@ -770,7 +872,7 @@
       exit: doc.getElementById("trade-exit").value,
       stop: doc.getElementById("trade-stop").value,
       target: doc.getElementById("trade-target").value,
-      pnl: doc.getElementById("trade-pnl").value,
+      pnl: pnlText,
       pnlMode: pnlMode,
       pointValue: doc.getElementById("trade-point").value,
       setup: doc.getElementById("trade-setup").value,
@@ -808,11 +910,19 @@
       showFormErrors(result.errors);
       return;
     }
+    var previousTrade = state;
     state = api.upsertTrade(state, result.trade);
-    if (!writeState()) return;
+    if (!writeState()) {
+      state = previousTrade;
+      showSaveError("Couldn't save this trade.");
+      return;
+    }
     closeTradeDialog();
+    focusMonth(result.trade.tradedAt);
     render();
-    announce(existing ? "Trade updated." : "Trade saved.");
+    showSaved("Saved");
+    revealTrade(result.trade.id);
+    announce("Saved");
   }
 
   function onTradeClick(event) {
@@ -934,6 +1044,15 @@
   doc.getElementById("rules-partly").addEventListener("click", function () { setAdherence("partly"); });
   doc.getElementById("rules-no").addEventListener("click", function () { setAdherence("none"); });
   doc.getElementById("rules-unset").addEventListener("click", function () { setAdherence(""); });
+  doc.getElementById("trade-pnl-win").addEventListener("click", function () { setTradeSign(false); });
+  doc.getElementById("trade-pnl-loss").addEventListener("click", function () { setTradeSign(true); });
+  doc.getElementById("trade-pnl").addEventListener("input", function () {
+    var input = doc.getElementById("trade-pnl");
+    if (!/^[+-]/.test(input.value)) return;
+    var parsed = api.signedPnl(input.value, tradeIsLoss());
+    setTradeSign(parsed.loss);
+    input.value = parsed.display;
+  });
   doc.body.addEventListener("click", function (event) {
     var chip = event.target.closest("[data-chip]");
     if (!chip) return;
@@ -1013,13 +1132,19 @@
       return;
     }
     el.noteErrors.hidden = true;
+    var previousNote = state;
     state = api.upsertNote(state, result.note);
-    if (!writeState()) return;
+    if (!writeState()) {
+      state = previousNote;
+      showSaveError("Couldn't save this note.");
+      return;
+    }
     noteDirty = false;
-    renderNotes();
-    syncNoteDelete();
-    renderBanner();
-    announce("Daily note saved.");
+    focusMonth(result.note.date);
+    render();
+    showSaved("Saved");
+    revealNote(result.note.date);
+    announce("Saved");
   });
   el.noteDelete.addEventListener("click", function () {
     var date = doc.getElementById("note-date").value;
@@ -1449,7 +1574,18 @@
     var setupOther = doc.getElementById("guide-setup-other");
     if (setupOther) guide.setupOther = setupOther.value;
     var pnl = doc.getElementById("guide-pnl");
-    if (pnl) guide.pnl = pnl.value.trim();
+    if (pnl) {
+      var typed = pnl.value.trim();
+      if (/^-/.test(typed)) {
+        guide.result = "loss";
+        var parsed = api.signedPnl(typed, true);
+        pnl.value = parsed.display;
+        Array.prototype.forEach.call(doc.querySelectorAll("[data-result]"), function (button) {
+          button.setAttribute("aria-pressed", button.getAttribute("data-result") === "loss" ? "true" : "false");
+        });
+        guide.pnl = parsed.display;
+      } else guide.pnl = typed.replace(/^\+/, "");
+    }
     var entry = doc.getElementById("guide-entry");
     if (entry) guide.entry = entry.value.trim();
     var exit = doc.getElementById("guide-exit");
@@ -1503,11 +1639,19 @@
     }
     result.trade.needsReview = false;
     if (existing && existing.sample) result.trade.sample = false;
+    var previousGuide = state;
     state = api.upsertTrade(state, result.trade);
-    if (!writeState()) return;
+    if (!writeState()) {
+      state = previousGuide;
+      showGuideError("Couldn't save this trade.");
+      return;
+    }
     closeGuide();
+    focusMonth(result.trade.tradedAt);
     render();
-    announce(existing ? "Trade updated." : "Trade saved.");
+    showSaved("Saved");
+    revealTrade(result.trade.id);
+    announce("Saved");
   }
   function onGuideClick(event) {
     var button = event.target.closest("button");
@@ -1827,26 +1971,62 @@
     doc.dispatchEvent(new CustomEvent("tsc-journal-home", { detail: { view: "picker" } }));
   });
   doc.addEventListener("tsc-journal-save-trade", function (event) {
-    var trade = event.detail && event.detail.trade;
+    var detail = event.detail || {};
+    var trade = detail.trade;
     if (!trade) return;
+    if (holdWrites) {
+      detail.ok = false;
+      detail.error = "This browser's journal could not be read, so the new entry was not saved.";
+      showSaveError(detail.error);
+      return;
+    }
+    var previousTrade = state;
     state = api.upsertTrade(state, trade);
-    if (!writeState()) return;
+    if (!writeState()) {
+      state = previousTrade;
+      detail.ok = false;
+      detail.error = "Couldn't save this trade in this browser.";
+      showSaveError(detail.error);
+      return;
+    }
+    detail.ok = true;
+    focusMonth(trade.tradedAt);
     render();
-    announce(event.detail.message || "Trade saved.");
+    showSaved("Saved");
+    revealTrade(trade.id);
+    announce("Saved");
   });
   doc.addEventListener("tsc-journal-save-note", function (event) {
-    var note = event.detail && event.detail.note;
+    var detail = event.detail || {};
+    var note = detail.note;
     if (!note) return;
+    if (holdWrites) {
+      detail.ok = false;
+      detail.error = "This browser's journal could not be read, so the new entry was not saved.";
+      showSaveError(detail.error);
+      return;
+    }
+    var previousNote = state;
     state = api.upsertNote(state, note);
-    if (!writeState()) return;
+    if (!writeState()) {
+      state = previousNote;
+      detail.ok = false;
+      detail.error = "Couldn't save this note in this browser.";
+      showSaveError(detail.error);
+      return;
+    }
+    detail.ok = true;
     var dateInput = doc.getElementById("note-date");
     if (dateInput && note.date) {
       dateInput.value = note.date;
       dateInput.setAttribute("data-current", note.date);
       loadNoteIntoForm(note.date);
     }
+    focusMonth(note.date);
     render();
-    announce(event.detail.message || "Daily note saved.");
+    showSaved("Saved");
+    revealNote(note.date);
+    announce("Saved");
   });
   doc.getElementById("csv-close").addEventListener("click", function () { doc.getElementById("csv-dialog").close(); });
   doc.getElementById("csv-map-apply").addEventListener("click", function () {
@@ -1953,9 +2133,12 @@
     var made = api.materializeBrokerTrades(csvParsed.add, { now: now, createId: api.createId });
     if (!made.trades.length) { showCsvError(made.errors.length ? made.errors : ["Nothing new to save."]); return; }
     made.trades.forEach(function (trade) { state = api.upsertTrade(state, trade); });
-    if (!writeState()) return;
+    if (!writeState()) { showSaveError("Couldn't save these trades."); return; }
     doc.getElementById("csv-dialog").close();
+    if (made.trades[0]) focusMonth(made.trades[0].tradedAt);
     render();
+    showSaved("Saved");
+    if (made.trades[0]) revealTrade(made.trades[0].id);
     announce(made.trades.length + " trades imported. Review fills in the setup and the grade.");
     if (location.hash === "#review") {
       var next = null;
@@ -1963,6 +2146,202 @@
       if (next) openGuide(next, "setup");
     }
   }
+
+  function shortMoney(value) {
+    var n = Number(value);
+    if (!Number.isFinite(n)) return "—";
+    var sign = n > 0 ? "+" : n < 0 ? "−" : "";
+    var abs = Math.abs(n);
+    var body;
+    if (abs >= 1000) {
+      var scaled = abs / 1000;
+      body = (scaled >= 10 ? scaled.toFixed(0) : scaled.toFixed(1)).replace(/\.0$/, "") + "k";
+    } else if (Math.abs(abs - Math.round(abs)) < 0.05) body = String(Math.round(abs));
+    else body = abs.toFixed(0);
+    return sign + "$" + body;
+  }
+
+  function longDate(date) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || "");
+    if (!match) return date || "";
+    var weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    var months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    var utc = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+    return weekdays[utc.getUTCDay()] + ", " + months[utc.getUTCMonth()] + " " + Number(match[3]) + ", " + match[1];
+  }
+
+  function shiftMonth(delta) {
+    var cursor = viewedMonth();
+    var month = cursor.month + delta;
+    var year = cursor.year;
+    while (month < 1) { month += 12; year -= 1; }
+    while (month > 12) { month -= 12; year += 1; }
+    calCursor = { year: year, month: month };
+    renderCalendar();
+  }
+
+  function renderCalendar() {
+    var grid = doc.getElementById("cal-grid");
+    var summary = doc.getElementById("cal-summary");
+    var label = doc.getElementById("cal-label");
+    if (!grid || !summary || !label || !api.monthCalendar) return;
+    var cursor = viewedMonth();
+    var model = api.monthCalendar(state.trades, state.notes, cursor.year, cursor.month);
+    label.textContent = model.label || "Calendar";
+    var stats = model.summary || { netPnl: 0, winDays: 0, lossDays: 0, winRate: null, tradeCount: 0 };
+    var rate = stats.winRate == null ? "—" : Math.round(stats.winRate * 100) + "%";
+    summary.innerHTML =
+      '<p><span>Net P&amp;L</span><strong class="' + moneyClass(stats.netPnl) + '">' + api.escapeHtml(stats.tradeCount ? formatMoney(stats.netPnl) : "—") + "</strong></p>" +
+      '<p><span>Win days</span><strong>' + stats.winDays + "</strong></p>" +
+      '<p><span>Loss days</span><strong>' + stats.lossDays + "</strong></p>" +
+      '<p><span>Day win rate</span><strong>' + api.escapeHtml(rate) + "</strong></p>";
+    var today = localDay(new Date());
+    var dows = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    var html = dows.map(function (name) {
+      return '<div class="cal-dow" role="columnheader">' + name + "</div>";
+    }).join("") + '<div class="cal-dow cal-week-h" role="columnheader">Week</div>';
+    (model.weeks || []).forEach(function (week) {
+      html += week.days.map(function (day) {
+        var classes = "cal-day";
+        if (!day.inMonth) classes += " is-out";
+        if (day.tone) classes += " is-" + day.tone;
+        if (day.date === today) classes += " is-today";
+        if (day.date === dayOpen) classes += " is-open";
+        var num = String(Number(day.date.slice(8, 10)));
+        var labelText = longDate(day.date) + ". ";
+        if (!day.count) labelText += "No trades.";
+        else labelText += "Net " + formatMoney(day.netPnl) + ". " + day.count + (day.count === 1 ? " trade." : " trades.");
+        if (day.hasNote) labelText += " Has a note.";
+        var body = '<span class="cal-num">' + num + "</span>";
+        if (day.hasNote) body += '<span class="cal-dot" aria-hidden="true"></span>';
+        if (day.count) {
+          body += '<span class="cal-pnl">' + api.escapeHtml(shortMoney(day.netPnl)) + "</span>";
+          body += '<span class="cal-count">' + day.count + "</span>";
+        }
+        return '<button type="button" class="' + classes + '" data-cal-day="' + day.date + '" aria-label="' + api.escapeHtml(labelText) + '"' +
+          (day.date === dayOpen ? ' aria-current="date"' : "") + ">" + body + "</button>";
+      }).join("");
+      var weekLabel = "Week total " + (week.count ? formatMoney(week.netPnl) + ", " + week.count + (week.count === 1 ? " trade" : " trades") : "no trades");
+      html += '<div class="cal-week' + (week.netPnl > 0 ? " is-win" : week.netPnl < 0 ? " is-loss" : "") + '" role="gridcell" aria-label="' + api.escapeHtml(weekLabel) + '">' +
+        '<span class="cal-pnl">' + api.escapeHtml(week.count ? shortMoney(week.netPnl) : "—") + "</span>" +
+        (week.count ? '<span class="cal-count">' + week.count + "</span>" : "") +
+        "</div>";
+    });
+    grid.innerHTML = html;
+  }
+
+  function paintDay() {
+    var date = dayOpen;
+    var title = doc.getElementById("day-title");
+    var summary = doc.getElementById("day-summary");
+    var list = doc.getElementById("day-trades");
+    var noteBox = doc.getElementById("day-note");
+    if (!title || !summary || !list || !noteBox) return;
+    title.textContent = longDate(date);
+    var trades = state.trades.filter(function (trade) {
+      return String(trade.tradedAt || "").slice(0, 10) === date;
+    }).slice().sort(function (a, b) {
+      return String(a.tradedAt).localeCompare(String(b.tradedAt));
+    });
+    var net = 0;
+    trades.forEach(function (trade) { net += Number(trade.pnl) || 0; });
+    net = Math.round(net * 100) / 100;
+    summary.textContent = trades.length
+      ? trades.length + (trades.length === 1 ? " trade" : " trades") + " · " + formatMoney(net)
+      : "No trades this day.";
+    if (!trades.length) list.innerHTML = '<p class="empty-state">Nothing logged for this day yet.</p>';
+    else {
+      list.innerHTML = trades.map(function (trade) {
+        var journal = api.isJournaled && api.isJournaled(trade)
+          ? ""
+          : '<button type="button" class="btn" data-day-journal-trade="' + api.escapeHtml(trade.id) + '">Journal this</button>';
+        return '<article class="day-trade">' +
+          '<div class="trade-card-top"><strong>' + api.escapeHtml(trade.symbol) + "</strong>" +
+          '<span class="' + (trade.side === "short" ? "side-short" : "side-long") + '">' + (trade.side === "short" ? "Short" : "Long") + "</span>" +
+          '<span class="' + moneyClass(trade.pnl) + '">' + api.escapeHtml(formatMoney(trade.pnl)) + "</span></div>" +
+          "<p>" + api.escapeHtml(formatWhen(trade.tradedAt)) + (trade.setup ? " · " + api.escapeHtml(trade.setup) : "") + "</p>" +
+          (trade.summary ? '<p class="summary-snippet">' + api.escapeHtml(trade.summary) + "</p>" : "") +
+          journal + "</article>";
+      }).join("");
+    }
+    var note = findNoteByDate(date);
+    if (!note || (!note.plan && !note.review)) noteBox.innerHTML = '<p class="note">No journal note for this day.</p>';
+    else {
+      var bits = [];
+      if (note.plan) bits.push("<p><strong>Plan.</strong> " + api.escapeHtml(note.plan) + "</p>");
+      if (note.review) bits.push("<p><strong>Review.</strong> " + api.escapeHtml(note.review) + "</p>");
+      noteBox.innerHTML = bits.join("");
+    }
+  }
+
+  function openDayView(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return;
+    dayOpen = date;
+    focusMonth(date);
+    renderCalendar();
+    paintDay();
+    var dialog = doc.getElementById("day-dialog");
+    if (!dialog) return;
+    Array.prototype.forEach.call(doc.querySelectorAll("dialog[open]"), function (other) {
+      if (other !== dialog) other.close();
+    });
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function revealNote(date) {
+    var tab = doc.getElementById("phone-tab-more");
+    if (tab && doc.body.classList.contains("phone-panels") && tab.getAttribute("aria-pressed") !== "true") tab.click();
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () {
+        var node = doc.querySelector('[data-note-date="' + date + '"]');
+        revealNode(node || doc.getElementById("note-list"));
+      });
+    });
+  }
+
+  var calPrev = doc.getElementById("cal-prev");
+  var calNext = doc.getElementById("cal-next");
+  var calToday = doc.getElementById("cal-today");
+  var calGrid = doc.getElementById("cal-grid");
+  if (calPrev) calPrev.addEventListener("click", function () { shiftMonth(-1); });
+  if (calNext) calNext.addEventListener("click", function () { shiftMonth(1); });
+  if (calToday) calToday.addEventListener("click", function () {
+    var now = new Date();
+    calCursor = { year: now.getFullYear(), month: now.getMonth() + 1 };
+    renderCalendar();
+    revealNode(doc.querySelector('[data-cal-day="' + localDay(now) + '"]'));
+  });
+  if (calGrid) calGrid.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-cal-day]");
+    if (!button) return;
+    openDayView(button.getAttribute("data-cal-day"));
+  });
+  var dayClose = doc.getElementById("day-close");
+  var dayDialog = doc.getElementById("day-dialog");
+  if (dayClose && dayDialog) dayClose.addEventListener("click", function () { dayDialog.close(); });
+  if (dayDialog) dayDialog.addEventListener("close", function () {
+    dayOpen = "";
+    renderCalendar();
+  });
+  var dayLog = doc.getElementById("day-log");
+  if (dayLog) dayLog.addEventListener("click", function () {
+    var date = dayOpen;
+    if (dayDialog && dayDialog.open) dayDialog.close();
+    doc.dispatchEvent(new CustomEvent("tsc-journal-log", { detail: { date: date } }));
+  });
+  var dayJournal = doc.getElementById("day-journal");
+  if (dayJournal) dayJournal.addEventListener("click", function () {
+    var date = dayOpen;
+    if (dayDialog && dayDialog.open) dayDialog.close();
+    doc.dispatchEvent(new CustomEvent("tsc-journal-day", { detail: { date: date } }));
+  });
+  var dayTrades = doc.getElementById("day-trades");
+  if (dayTrades) dayTrades.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-day-journal-trade]");
+    if (!button) return;
+    if (dayDialog && dayDialog.open) dayDialog.close();
+    doc.dispatchEvent(new CustomEvent("tsc-journal-reflect", { detail: { id: button.getAttribute("data-day-journal-trade") } }));
+  });
 
   var balanceInput = doc.getElementById("start-balance");
   if (balanceInput) {
