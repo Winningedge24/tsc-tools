@@ -98,6 +98,20 @@ class JournalPageTests(unittest.TestCase):
             self.assertIn(f'id="{element_id}"', html)
         self.assertIn("only in this browser", html)
         self.assertIn("Last backup:", html)
+        self.assertIn('id="calendar"', html)
+        self.assertIn('id="cal-prev"', html)
+        self.assertIn('id="cal-next"', html)
+        self.assertIn('id="cal-today"', html)
+        self.assertIn('id="cal-grid"', html)
+        self.assertIn('id="day-dialog"', html)
+        self.assertIn('id="day-log"', html)
+        self.assertIn('id="save-confirm"', html)
+        self.assertNotIn('id="save-confirm" class="sr-only"', html)
+        self.assertIn(">Saved<", html)
+        ui_src = (JOURNAL / "journal-ui.js").read_text(encoding="utf-8")
+        self.assertIn('showSaved("Saved")', ui_src)
+        self.assertIn("monthCalendar", (JOURNAL / "journal.js").read_text(encoding="utf-8"))
+        self.assertIn("replaceState", (JOURNAL / "capture-ui.js").read_text(encoding="utf-8"))
 
     def test_journal_is_in_the_nav_and_on_the_hub(self) -> None:
         home = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -374,6 +388,68 @@ class JournalLogicTests(unittest.TestCase):
         self.assertFalse(data["quiet"])
         self.assertTrue(data["many"])
         self.assertEqual(data["today"], "Last backup: today")
+
+    def test_month_calendar_groups_days_weeks_and_win_rate(self) -> None:
+        data = self.js(
+            """
+            const cal = j.monthCalendar([
+              trade({ id: "a", tradedAt: "2026-12-01T09:30", createdAt: stamp("2026-12-01"), pnl: 100 }),
+              trade({ id: "b", tradedAt: "2026-12-01T10:30", createdAt: stamp("2026-12-01"), pnl: -40 }),
+              trade({ id: "c", tradedAt: "2026-12-08T10:30", createdAt: stamp("2026-12-08"), pnl: -15 }),
+              trade({ id: "d", tradedAt: "2026-11-30T10:00", createdAt: stamp("2026-11-30"), pnl: 999 }),
+              trade({ id: "e", tradedAt: "2026-12-15T11:00", createdAt: stamp("2026-12-15"), pnl: 0 })
+            ], [{ date: "2026-12-08" }, { date: "2026-12-20" }], 2026, 12);
+            const dec1 = cal.weeks.flatMap(w => w.days).find(d => d.date === "2026-12-01");
+            const dec8 = cal.weeks.flatMap(w => w.days).find(d => d.date === "2026-12-08");
+            const dec15 = cal.weeks.flatMap(w => w.days).find(d => d.date === "2026-12-15");
+            const dec20 = cal.weeks.flatMap(w => w.days).find(d => d.date === "2026-12-20");
+            const nov30 = cal.weeks.flatMap(w => w.days).find(d => d.date === "2026-11-30");
+            const inMonthNet = cal.weeks.reduce((sum, week) => sum + week.days.filter(d => d.inMonth).reduce((s, d) => s + d.netPnl, 0), 0);
+            const feb = j.monthCalendar([], [], 2024, 2);
+            process.stdout.write(JSON.stringify({
+              label: cal.label,
+              weeks: cal.weeks.length,
+              weekLen: cal.weeks.every(w => w.days.length === 7),
+              weekSums: cal.weeks.every(w => Math.abs(w.netPnl - w.days.reduce((s, d) => s + d.netPnl, 0)) < 0.001),
+              dec1,
+              dec8,
+              dec15,
+              dec20,
+              nov30In: nov30 && nov30.inMonth,
+              nov30Pnl: nov30 && nov30.netPnl,
+              summary: cal.summary,
+              inMonthNet,
+              feb29: feb.weeks.flatMap(w => w.days).some(d => d.date === "2024-02-29" && d.inMonth),
+              bad: j.monthCalendar([], [], 2026, 13).weeks.length
+            }));
+            """
+        )
+        self.assertEqual(data["label"], "December 2026")
+        self.assertGreaterEqual(data["weeks"], 5)
+        self.assertTrue(data["weekLen"])
+        self.assertTrue(data["weekSums"])
+        self.assertEqual(data["dec1"]["netPnl"], 60)
+        self.assertEqual(data["dec1"]["count"], 2)
+        self.assertEqual(data["dec1"]["tone"], "win")
+        self.assertTrue(data["dec1"]["inMonth"])
+        self.assertEqual(data["dec8"]["tone"], "loss")
+        self.assertEqual(data["dec8"]["netPnl"], -15)
+        self.assertTrue(data["dec8"]["hasNote"])
+        self.assertEqual(data["dec15"]["tone"], "flat")
+        self.assertEqual(data["dec15"]["count"], 1)
+        self.assertFalse(data["dec20"]["count"])
+        self.assertTrue(data["dec20"]["hasNote"])
+        self.assertFalse(data["nov30In"])
+        self.assertEqual(data["nov30Pnl"], 999)
+        self.assertEqual(data["summary"]["tradeCount"], 4)
+        self.assertEqual(data["summary"]["netPnl"], 45)
+        self.assertEqual(data["summary"]["winDays"], 1)
+        self.assertEqual(data["summary"]["lossDays"], 1)
+        self.assertEqual(data["summary"]["flatDays"], 1)
+        self.assertEqual(data["summary"]["winRate"], 0.5)
+        self.assertEqual(data["inMonthNet"], 45)
+        self.assertTrue(data["feb29"])
+        self.assertEqual(data["bad"], 0)
 
     def test_unknown_import_mode_is_rejected(self) -> None:
         completed = subprocess.run(
