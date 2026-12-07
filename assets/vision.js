@@ -1,12 +1,6 @@
 /* Thin rotating banner on the hub.
    Ten curated photos live in assets/vision/. Nothing is typed and
-   nothing is sent to an image service.
-
-   Discord sign-in uses the journal sync client. The Supabase redirect
-   allow list in SETUP.md is the journal URL only, so this button
-   returns there. Add https://winningedge24.github.io/tsc-tools/ (and
-   index.html) if sign-in should land on the hub instead.
-
+   nothing is sent to an image service. Sign-in lives in the site header.
    tsc-vision-v1 is ignored. public.visions is unused; no new migration. */
 (function (root, factory) {
   "use strict";
@@ -24,8 +18,6 @@
   var ROTATE_MS = 6000;
   var SWIPE_MIN = 40;
   var TAGLINE = "Trade for the life you want";
-  var LOGIN_LABEL = "Log in with Discord";
-  var HUB_REDIRECT_TO_ADD = "https://winningedge24.github.io/tsc-tools/";
   var IMAGE_SIZES = "(max-width: 768px) 100vw, 1080px";
   var BANNERS = [
     { id: "home-office", label: "Home office", focus: "center 40%", alt: "A home office desk with trading screens and a city skyline at sunrise" },
@@ -64,20 +56,6 @@
     };
   }
 
-  function loginRedirect(locationLike) {
-    var loc = locationLike || {};
-    var origin = String(loc.origin || "");
-    var path = String(loc.pathname || "/");
-    if (!/^https?:\/\//i.test(origin)) return "";
-    var base = path.replace(/index\.html$/, "");
-    if (base.charAt(base.length - 1) !== "/") {
-      var slash = base.lastIndexOf("/");
-      base = slash >= 0 ? base.slice(0, slash + 1) : "/";
-    }
-    if (/\/journal\/$/.test(base)) return origin + base;
-    return origin + base + "journal/";
-  }
-
   function swipeMove(dx, dy) {
     var across = Number(dx);
     var down = Number(dy);
@@ -100,7 +78,6 @@
     var source = input || {};
     var index = Number(source.index);
     if (!Number.isFinite(index) || index < 0 || index >= BANNERS.length) index = 0;
-    var signedIn = !!(source.signedIn || source.user);
     var banner = BANNERS[index];
     var files = bannerSources(banner.id);
     return {
@@ -108,9 +85,6 @@
       alt: banner.alt,
       focus: banner.focus,
       tagline: TAGLINE,
-      loginLabel: LOGIN_LABEL,
-      showLogin: !signedIn,
-      showAccount: signedIn,
       rotateMs: ROTATE_MS,
       dotCount: BANNERS.length,
       activeDot: index + 1,
@@ -137,7 +111,6 @@
     var holds = { hover: false, focus: false, hidden: false };
     var timer = null;
     var swipe = null;
-    var client = null;
     var reduced = false;
     try {
       reduced = !!(scope.matchMedia && scope.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -175,22 +148,6 @@
 
     var tagline = el("p", "vision-tagline", TAGLINE);
     frame.appendChild(tagline);
-
-    var login = el("button", "vision-login", LOGIN_LABEL);
-    login.type = "button";
-    login.hidden = true;
-    frame.appendChild(login);
-
-    var account = el("p", "vision-account");
-    account.hidden = true;
-    var avatar = el("img", "vision-avatar");
-    avatar.alt = "";
-    avatar.width = 22;
-    avatar.height = 22;
-    var nameEl = el("span", "vision-name");
-    account.appendChild(avatar);
-    account.appendChild(nameEl);
-    frame.appendChild(account);
 
     var dots = el("div", "vision-dots");
     dots.setAttribute("role", "tablist");
@@ -324,85 +281,6 @@
       });
     }
 
-    function paintAccount(session) {
-      var user = session && session.user ? session.user : null;
-      if (!user) {
-        login.hidden = false;
-        account.hidden = true;
-        return;
-      }
-      var syncApi = scope.TscJournalSync;
-      var profile = syncApi && syncApi.discordProfile ? syncApi.discordProfile(user) : { name: "Discord account", avatar: "" };
-      login.hidden = true;
-      account.hidden = false;
-      nameEl.textContent = profile.name;
-      if (profile.avatar) {
-        avatar.hidden = false;
-        avatar.src = profile.avatar;
-      } else {
-        avatar.removeAttribute("src");
-        avatar.hidden = true;
-      }
-    }
-
-    function signIn() {
-      var syncApi = scope.TscJournalSync;
-      if (!client || !syncApi) return;
-      var redirectTo = loginRedirect(scope.location || {});
-      Promise.resolve(client.auth.signInWithOAuth(syncApi.discordSignInOptions(redirectTo))).then(function () {}, function () {});
-    }
-
-    login.addEventListener("click", signIn);
-
-    function loadLibrary(syncApi) {
-      if (scope.supabase && typeof scope.supabase.createClient === "function") return Promise.resolve(scope.supabase);
-      return new Promise(function (resolve, reject) {
-        var existing = page.querySelector("script[data-supabase-js]");
-        if (existing) {
-          existing.addEventListener("load", function () { resolve(scope.supabase); });
-          existing.addEventListener("error", function () { reject(new Error("Failed to fetch Supabase library")); });
-          return;
-        }
-        var script = page.createElement("script");
-        script.src = syncApi.SUPABASE_UMD_URL;
-        script.integrity = syncApi.SUPABASE_UMD_SRI;
-        script.crossOrigin = "anonymous";
-        script.setAttribute("data-supabase-js", "1");
-        script.onload = function () {
-          if (scope.supabase && typeof scope.supabase.createClient === "function") resolve(scope.supabase);
-          else reject(new Error("Failed to fetch Supabase library"));
-        };
-        script.onerror = function () { reject(new Error("Failed to fetch Supabase library")); };
-        page.head.appendChild(script);
-      });
-    }
-
-    function startAuth() {
-      if (scope.TSC_VISION_SESSION) {
-        paintAccount(scope.TSC_VISION_SESSION);
-        return;
-      }
-      var syncApi = scope.TscJournalSync;
-      if (!syncApi || typeof syncApi.resolveConfig !== "function") return;
-      var config = syncApi.resolveConfig(scope.TSC_SUPABASE || {});
-      if (!config.enabled) return;
-      login.hidden = false;
-      loadLibrary(syncApi).then(function (lib) {
-        client = lib.createClient(config.url, config.anonKey, syncApi.clientOptions());
-        return client.auth.getSession().then(function (result) {
-          paintAccount(result && result.data && result.data.session);
-          client.auth.onAuthStateChange(function (event, session) {
-            if (event === "TOKEN_REFRESHED") return;
-            paintAccount(session);
-          });
-        });
-      }).catch(function () { login.hidden = false; });
-    }
-
-    if (scope.TscVision) {
-      scope.TscVision.previewAccount = function (user) { paintAccount(user ? { user: user } : null); };
-    }
-
     showFirst();
     function showFirst() {
       var banner = BANNERS[state.index];
@@ -418,7 +296,6 @@
       layers[0].classList.add("is-on");
       paintDots();
       arm();
-      startAuth();
     }
   }
 
@@ -426,11 +303,8 @@
     STORAGE_KEY: STORAGE_KEY,
     ROTATE_MS: ROTATE_MS,
     TAGLINE: TAGLINE,
-    LOGIN_LABEL: LOGIN_LABEL,
-    HUB_REDIRECT_TO_ADD: HUB_REDIRECT_TO_ADD,
     BANNERS: BANNERS,
     bannerSources: bannerSources,
-    loginRedirect: loginRedirect,
     swipeMove: swipeMove,
     ignoreLegacy: ignoreLegacy,
     randomIndex: randomIndex,

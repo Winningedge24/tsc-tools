@@ -48,7 +48,7 @@
   position: absolute;
   z-index: 2;
   left: 14px;
-  right: 190px;
+  right: 16px;
   top: 50%;
   margin: 0;
   transform: translateY(-50%);
@@ -62,50 +62,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
-}
-
-.vision-login,
-.vision-account {
-  position: absolute;
-  z-index: 3;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: calc(100% - 24px);
-  min-height: 36px;
-  padding: 6px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.38);
-  border-radius: var(--radius-pill);
-  background: rgba(10, 16, 20, 0.62);
-  color: #fff;
-  font: inherit;
-  font-size: 0.84rem;
-  font-weight: 700;
-  line-height: 1.2;
-  text-decoration: none;
-  cursor: pointer;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
-}
-
-.vision-account { margin: 0; cursor: default; }
-
-.vision-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 12rem;
-}
-
-.vision-avatar {
-  width: 22px;
-  height: 22px;
-  border-radius: var(--radius-pill);
-  object-fit: cover;
-  flex: none;
 }
 
 .vision-dots {
@@ -161,15 +117,7 @@
 @media (max-width: 768px) {
   .vision-banner { width: 100%; margin: 8px 0 6px; }
   .vision-frame { aspect-ratio: 3 / 1; max-height: none; }
-  .vision-tagline { left: 10px; right: 176px; font-size: 0.82rem; }
-  .vision-login,
-  .vision-account {
-    right: 8px;
-    min-height: 34px;
-    padding: 5px 10px;
-    font-size: 0.75rem;
-  }
-  .vision-name { max-width: 7rem; }
+  .vision-tagline { left: 10px; right: 12px; font-size: 0.82rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
