@@ -23,7 +23,8 @@
     calculator: "Calculator",
     tape: "Hype Tape",
     pit: "Meme Pit",
-    studies: "Studies"
+    studies: "Studies",
+    news: "News"
   };
 
   function icon(name) {
@@ -64,6 +65,7 @@
     if (page === "calculator" || page === "tape" || page === "pit") return "tools";
     if (page === "studies") return "studies";
     if (page === "home") return "home";
+    if (page === "news") return "more";
     if ((location.pathname || "").indexOf("trading-class") !== -1) return "more";
     return "home";
   }
@@ -123,12 +125,17 @@
     sheetBody.appendChild(link);
   }
 
+  addSheetLink("News", root + "news/");
   addSheetLink("Trading Academy", root + "trading-class/");
   addSheetLink("Dictionary", root + "trading-class/#/glossary");
   addSheetLink("My Progress", root + "trading-class/#/progress");
   addSheetLink("Position calculator", root + "calculator/");
   addSheetLink("Hype Tape", root + "meme-screener/");
   addSheetLink("Meme Pit", root + "meme-coins/");
+  if (page === "news") {
+    var newsLink = sheetBody.querySelector('a[href$="news/"]');
+    if (newsLink) newsLink.setAttribute("aria-current", "page");
+  }
 
   function paintActive() {
     var on = activeTab();

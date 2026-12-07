@@ -18,6 +18,7 @@ HTML_PAGES = [
     "trading-class/index.html",
     "journal/index.html",
     "studies/index.html",
+    "news/index.html",
 ]
 
 

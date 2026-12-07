@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="News alerts for Traders Support Collective. Market, crypto, world, leadership, earnings, upcoming events, and the weekly outlook from the Discord feed. Educational only, not financial advice.">
+  <title>News · TSC Tools</title>
+  <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+  <link rel="stylesheet" href="../assets/site.css?v=7">
+  <link rel="stylesheet" href="news.css?v=1">
+</head>
+<body data-page="news">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0f5c56"/>
+          <path d="M8 22.5 V11.5 L16 8 L24 11.5 V22.5 L16 26 Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M16 8 V26" stroke="#fff" stroke-width="1.8"/>
+          <path d="M11 16.5 H14.2 M17.8 15 H21" stroke="#d7f3ef" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span>TSC Tools</span>
+      </a>
+      <nav id="site-menu" class="site-menu" aria-label="Primary">
+        <a class="menu-link journal-drawer" href="../journal/" data-nav="journal">Journal</a>
+        <a class="menu-link" href="../" data-nav="home">Home</a>
+        <a class="menu-link" href="./" data-nav="news">News</a>
+        <div class="menu-item">
+          <button type="button" class="menu-btn" id="courses-btn" aria-expanded="false" aria-controls="courses-panel">
+            Trading Academy
+          </button>
+          <div id="courses-panel" class="submenu" hidden>
+            <a href="../trading-class/"><span>All courses</span></a>
+            <a href="../trading-class/#/words"><span>Trading Words</span><span class="sub-meta">Beginner</span></a>
+            <a href="../trading-class/#/tools"><span>Indicators &amp; Tools</span><span class="sub-meta">Level 2</span></a>
+            <a href="../trading-class/#/ict"><span>ICT Concepts</span><span class="sub-meta">Level 3</span></a>
+          </div>
+        </div>
+        <a class="menu-link" href="../studies/" data-nav="studies">Strategy Studies</a>
+        <a class="menu-link" href="../trading-class/#/glossary">Dictionary</a>
+        <a class="menu-link" href="../trading-class/#/progress">My Progress</a>
+        <div class="menu-item menu-more">
+          <button type="button" class="menu-btn" id="more-btn" aria-expanded="false" aria-controls="more-panel">
+            Tools
+          </button>
+          <div id="more-panel" class="submenu" hidden>
+            <a href="../calculator/" data-nav="calculator">Position calculator</a>
+            <a href="../meme-screener/" data-nav="tape">Hype Tape</a>
+            <a href="../meme-coins/" data-nav="pit">Meme Pit</a>
+          </div>
+        </div>
+      </nav>
+      <a class="journal-nav" href="../journal/" data-nav="journal">Journal<span class="journal-nav-count" id="journal-nav-count" hidden></span></a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle-box" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="sr-only" id="nav-toggle-label">Open menu</span>
+      </button>
+    </div>
+  </header>
+  <div class="nav-backdrop" id="nav-backdrop" hidden></div>
+  <main class="wrap narrow" id="content">
+    <div class="page-intro">
+      <p class="level">Alerts</p>
+      <h1>News</h1>
+      <p class="lede">Market, crypto, world, leadership, earnings, upcoming events, and the weekly outlook from the Discord news feed. Educational only, not financial advice.</p>
+      <p class="stamp news-cadence" id="news-cadence">Updated hourly on weekdays</p>
+      <p class="stamp" id="news-updated"></p>
+    </div>
+
+    <div class="news-tabs" id="news-tabs" role="tablist" aria-label="News channels">
+      <button type="button" role="tab" data-channel="all" aria-selected="true">All</button>
+      <button type="button" role="tab" data-channel="market" aria-selected="false">Market</button>
+      <button type="button" role="tab" data-channel="crypto" aria-selected="false">Crypto</button>
+      <button type="button" role="tab" data-channel="world" aria-selected="false">World</button>
+      <button type="button" role="tab" data-channel="leadership" aria-selected="false">Leadership</button>
+      <button type="button" role="tab" data-channel="earnings" aria-selected="false">Earnings</button>
+      <button type="button" role="tab" data-channel="events" aria-selected="false">Upcoming events</button>
+      <button type="button" role="tab" data-channel="outlook" aria-selected="false">Weekly outlook</button>
+    </div>
+
+    <div class="news-pill-bar">
+      <button type="button" class="news-pill" id="news-new" hidden>New items</button>
+    </div>
+    <div class="news-status-row">
+      <p class="status" id="news-status" role="status">Loading news…</p>
+      <button type="button" class="news-retry" id="news-retry" hidden>Try again</button>
+    </div>
+    <div class="news-list" id="news-list" aria-busy="false"></div>
+    <button type="button" class="news-more" id="news-more" hidden>Load more</button>
+    <noscript><p class="callout warn">News needs JavaScript to load the latest alerts.</p></noscript>
+
+    <footer class="page-foot">Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.</footer>
+  </main>
+  <script src="../assets/supabase-config.js?v=2"></script>
+  <script src="../assets/journal-badge.js?v=3"></script>
+  <script src="../assets/app-chrome.js?v=2"></script>
+  <script src="../assets/site-nav.js?v=6"></script>
+  <script src="news.js?v=1"></script>
+</body>
+</html>

@@ -29,6 +29,10 @@ That creates `trades`, `daily_notes`, and `user_settings`. Each row is keyed by 
 
 The SQL editor runs as the database owner, so you can still inspect rows there. The public site cannot.
 
+`supabase/migrations/0004_news.sql` must be run once after `0003`, or the News page has nothing to read. Paste that file in a new SQL Editor query. It creates `public.news_items` (`id` identity, `channel`, `title`, `url`, `source`, `published_at`, `summary`, `image_url`, `posted_at`). `channel` is one of `market`, `crypto`, `world`, `leadership`, `earnings`, `events`, or `outlook`. `summary` is the AI briefing. Leave `url` null when an item has no link. A unique column treats `''` as one shared value, so a second blank link would fail.
+
+Row Level Security is on. `anon` and `authenticated` can select every row (`using (true)`). There is no insert, update, or delete policy, and those roles are not granted write. The Discord news workflow writes with the service-role key, which stays out of this repository. The service role is granted select, insert, update, and delete, plus use of `news_items_id_seq`, because a new public table is not in the Data API until that grant exists. The News page reads with the publishable key already in `assets/supabase-config.js`.
+
 ## 3. Create the Discord application
 
 1. Open [discord.com/developers/applications](https://discord.com/developers/applications) and click **New Application**.
