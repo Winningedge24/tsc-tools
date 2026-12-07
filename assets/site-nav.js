@@ -3,6 +3,7 @@
    code in app.js so course chapters and hash routes stay in that file. */
 (function () {
   "use strict";
+  if (typeof document === "undefined") return;
 
   var toggle = document.getElementById("nav-toggle");
   var menu = document.getElementById("site-menu");
@@ -307,3 +308,254 @@
 
   if (window.TscJournalBadge) window.TscJournalBadge.paint(document);
 })();
+
+/* Header Discord control. Loaded on every page that includes this file.
+   Supabase is fetched only after the public config is present. A failed
+   library load leaves the header unchanged. */
+(function (root, factory) {
+  "use strict";
+  var api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  if (root) root.TscSiteAuth = api;
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { api.mount(document); });
+    else api.mount(document);
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var LOGIN_LABEL = "Log in with Discord";
+  var ALLOWED_REDIRECTS = [
+    "https://winningedge24.github.io/tsc-tools/journal/",
+    "https://winningedge24.github.io/tsc-tools/journal/index.html",
+    "http://localhost:8000/journal/",
+    "http://127.0.0.1:8000/journal/"
+  ];
+
+  function pageUrl(locationLike) {
+    var loc = locationLike || {};
+    var origin = String(loc.origin || "");
+    var path = String(loc.pathname || "/");
+    if (!/^https?:\/\//i.test(origin)) return "";
+    return origin + path;
+  }
+
+  function journalFallback(locationLike) {
+    var loc = locationLike || {};
+    var origin = String(loc.origin || "");
+    var path = String(loc.pathname || "/");
+    if (!/^https?:\/\//i.test(origin)) return "";
+    var base = path.replace(/index\.html$/, "");
+    if (base.charAt(base.length - 1) !== "/") {
+      var slash = base.lastIndexOf("/");
+      base = slash >= 0 ? base.slice(0, slash + 1) : "/";
+    }
+    if (/\/journal\/$/.test(base)) return origin + base;
+    return origin + base + "journal/";
+  }
+
+  function loginRedirect(locationLike) {
+    var current = pageUrl(locationLike);
+    if (!current) return "";
+    if (ALLOWED_REDIRECTS.indexOf(current) !== -1) return current;
+    return journalFallback(locationLike);
+  }
+
+  function present(input) {
+    var signedIn = !!(input && (input.signedIn || input.user));
+    return {
+      loginLabel: LOGIN_LABEL,
+      showLogin: !signedIn,
+      showAccount: signedIn,
+      items: ["Journal", "Sync status", "Sign out"]
+    };
+  }
+
+  function mount(doc) {
+    var page = doc || (typeof document !== "undefined" ? document : null);
+    if (!page || !page.querySelector) return;
+    var bar = page.querySelector(".topbar-inner");
+    if (!bar || bar.querySelector(".site-auth")) return;
+    var scope = typeof globalThis !== "undefined" ? globalThis : window;
+
+    function fail() { /* header stays as it was */ }
+
+    function assetBase() {
+      var link = page.querySelector('link[href*="site.css"]');
+      var href = link ? link.getAttribute("href") || "" : "assets/site.css";
+      return href.replace(/site\.css(?:\?.*)?$/, "");
+    }
+
+    function loadScript(src, mark) {
+      return new Promise(function (resolve, reject) {
+        var scripts = page.getElementsByTagName("script");
+        var file = src.split("/").pop().split("?")[0];
+        for (var i = 0; i < scripts.length; i++) {
+          var have = scripts[i].getAttribute("src") || "";
+          if (have.indexOf(file) === -1) continue;
+          if (file === "supabase-config.js" && scope.TSC_SUPABASE) { resolve(); return; }
+          if (file === "sync.js" && scope.TscJournalSync) { resolve(); return; }
+          if (mark && scope.supabase && scope.supabase.createClient) { resolve(); return; }
+          scripts[i].addEventListener("load", function () { resolve(); });
+          scripts[i].addEventListener("error", function () { reject(new Error("script")); });
+          return;
+        }
+        var script = page.createElement("script");
+        script.src = src;
+        script.onload = function () { resolve(); };
+        script.onerror = function () { reject(new Error("script")); };
+        if (mark) {
+          script.integrity = mark.integrity;
+          script.crossOrigin = "anonymous";
+          script.setAttribute("data-supabase-js", "1");
+        }
+        page.head.appendChild(script);
+      });
+    }
+
+    var base = assetBase();
+    var rootBase = base.replace(/assets\/$/, "");
+    loadScript(base + "supabase-config.js?v=2").then(function () {
+      return loadScript(rootBase + "journal/sync.js?v=7");
+    }).then(function () {
+      var syncApi = scope.TscJournalSync;
+      if (!syncApi || typeof syncApi.resolveConfig !== "function") throw new Error("sync");
+      var config = syncApi.resolveConfig(scope.TSC_SUPABASE || {});
+      if (!config.enabled) return;
+      if (scope.supabase && typeof scope.supabase.createClient === "function") return open(syncApi, config);
+      return loadScript(syncApi.SUPABASE_UMD_URL, { integrity: syncApi.SUPABASE_UMD_SRI }).then(function () {
+        if (!scope.supabase || typeof scope.supabase.createClient !== "function") throw new Error("library");
+        return open(syncApi, config);
+      });
+    }).catch(fail);
+
+    function open(syncApi, config) {
+      var client = scope.supabase.createClient(config.url, config.anonKey, syncApi.clientOptions());
+      var host = page.createElement("div");
+      host.className = "site-auth";
+      host.innerHTML =
+        '<button type="button" class="site-auth-login">' +
+          '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.3 5.2A17 17 0 0 0 15 4l-.4.7a15 15 0 0 1 3.6 1.4 16 16 0 0 0-13.4 0A12 12 0 0 1 8.4 4.7L8 4a17 17 0 0 0-4.3 1.2C1.2 8.7.4 12.1.7 15.4A17.4 17.4 0 0 0 6 18l.8-1.1a11.3 11.3 0 0 1-1.7-.8l.4-.3c3.2 1.5 6.7 1.5 9.9 0l.4.3c-.5.3-1.1.6-1.7.8l.8 1.1a17.4 17.4 0 0 0 5.3-2.6c.4-3.8-.6-7.1-2.9-10.2ZM8.7 13.7c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.9.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.9.9 1.8 2-.8 2-1.8 2Z"/></svg>' +
+          '<span class="site-auth-label">Log in with Discord</span>' +
+        "</button>" +
+        '<div class="site-auth-signed" hidden>' +
+          '<button type="button" class="site-auth-chip" aria-expanded="false" aria-controls="site-auth-menu" aria-haspopup="menu">' +
+            '<img class="site-auth-avatar" alt="" width="22" height="22" hidden>' +
+            '<span class="site-auth-name"></span>' +
+          "</button>" +
+          '<div id="site-auth-menu" class="site-auth-menu" role="menu" hidden>' +
+            '<a class="site-auth-item" role="menuitem" data-auth="journal">Journal</a>' +
+            '<p class="site-auth-sync"><span class="site-auth-sync-kicker">Sync status</span><span class="site-auth-sync-text">Journal stays in this browser</span></p>' +
+            '<button type="button" class="site-auth-item" role="menuitem" data-auth="sign-out">Sign out</button>' +
+          "</div>" +
+        "</div>";
+      var login = host.querySelector(".site-auth-login");
+      login.setAttribute("aria-label", LOGIN_LABEL);
+      var signed = host.querySelector(".site-auth-signed");
+      var chip = host.querySelector(".site-auth-chip");
+      var menu = host.querySelector(".site-auth-menu");
+      var avatar = host.querySelector(".site-auth-avatar");
+      var nameEl = host.querySelector(".site-auth-name");
+      var journal = host.querySelector("[data-auth='journal']");
+      journal.setAttribute("href", rootBase() + "journal/");
+      var syncText = host.querySelector(".site-auth-sync-text");
+      bar.appendChild(host);
+      page.body.classList.add("has-site-auth");
+
+      function rootBase() {
+        return assetBase().replace(/assets\/$/, "");
+      }
+
+      function closeMenu() {
+        menu.hidden = true;
+        chip.setAttribute("aria-expanded", "false");
+      }
+
+      function openMenu() {
+        readSync();
+        menu.hidden = false;
+        chip.setAttribute("aria-expanded", "true");
+      }
+
+      function readSync() {
+        var node = page.getElementById("sync-status");
+        var text = node && node.textContent ? node.textContent.replace(/\s+/g, " ").trim() : "";
+        syncText.textContent = text || "Journal stays in this browser";
+      }
+
+      function paint(session) {
+        var user = session && session.user ? session.user : null;
+        try {
+          page.dispatchEvent(new CustomEvent("tsc-auth", { detail: { user: user } }));
+        } catch (err) { /* the banner can stay on the signed-out profile */ }
+        if (!user) {
+          login.hidden = false;
+          signed.hidden = true;
+          closeMenu();
+          return;
+        }
+        var profile = syncApi.discordProfile(user);
+        login.hidden = true;
+        signed.hidden = false;
+        nameEl.textContent = profile.name;
+        chip.setAttribute("aria-label", profile.name);
+        if (profile.avatar) {
+          avatar.hidden = false;
+          avatar.src = profile.avatar;
+        } else {
+          avatar.removeAttribute("src");
+          avatar.hidden = true;
+        }
+      }
+
+      login.addEventListener("click", function () {
+        var redirectTo = loginRedirect(scope.location || {});
+        Promise.resolve(client.auth.signInWithOAuth(syncApi.discordSignInOptions(redirectTo))).then(function () {}, fail);
+      });
+      chip.addEventListener("click", function () {
+        if (menu.hidden) openMenu();
+        else closeMenu();
+      });
+      host.querySelector("[data-auth='sign-out']").addEventListener("click", function () {
+        closeMenu();
+        var native = page.getElementById("sign-out");
+        if (native) { native.click(); return; }
+        Promise.resolve(client.auth.signOut()).then(function () { paint(null); }, fail);
+      });
+      page.addEventListener("click", function (event) {
+        if (!host.contains(event.target)) closeMenu();
+      });
+      page.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") closeMenu();
+      });
+      var syncNode = page.getElementById("sync-status");
+      if (syncNode && scope.MutationObserver) {
+        new scope.MutationObserver(readSync).observe(syncNode, { childList: true, characterData: true, subtree: true });
+      }
+
+      if (scope.TscSiteAuth) {
+        scope.TscSiteAuth.previewAccount = function (user) { paint(user ? { user: user } : null); };
+      }
+      if (scope.TSC_SITE_AUTH_SESSION) {
+        paint(scope.TSC_SITE_AUTH_SESSION);
+        return;
+      }
+      client.auth.getSession().then(function (result) {
+        paint(result && result.data && result.data.session);
+        client.auth.onAuthStateChange(function (event, session) {
+          if (event === "TOKEN_REFRESHED") return;
+          paint(session);
+        });
+      }).catch(fail);
+    }
+  }
+
+  return {
+    LOGIN_LABEL: LOGIN_LABEL,
+    ALLOWED_REDIRECTS: ALLOWED_REDIRECTS,
+    loginRedirect: loginRedirect,
+    journalFallback: journalFallback,
+    present: present,
+    mount: mount
+  };
+});
