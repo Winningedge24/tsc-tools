@@ -1,12 +1,6 @@
 /* Thin rotating banner on the hub.
    Ten curated photos live in assets/vision/. Nothing is typed and
-   nothing is sent to an image service.
-
-   Discord sign-in uses the journal sync client. The Supabase redirect
-   allow list in SETUP.md is the journal URL only, so this button
-   returns there. Add https://winningedge24.github.io/tsc-tools/ (and
-   index.html) if sign-in should land on the hub instead.
-
+   nothing is sent to an image service. Sign-in lives in the site header.
    tsc-vision-v1 is ignored. public.visions is unused; no new migration. */
 (function (root, factory) {
   "use strict";
@@ -21,11 +15,9 @@
   "use strict";
 
   var STORAGE_KEY = "tsc-vision-v1";
+  var JOURNAL_KEY = "tsc-journal-v1";
   var ROTATE_MS = 6000;
   var SWIPE_MIN = 40;
-  var TAGLINE = "Trade for the life you want";
-  var LOGIN_LABEL = "Log in with Discord";
-  var HUB_REDIRECT_TO_ADD = "https://winningedge24.github.io/tsc-tools/";
   var IMAGE_SIZES = "(max-width: 768px) 100vw, 1080px";
   var BANNERS = [
     { id: "home-office", label: "Home office", focus: "center 40%", alt: "A home office desk with trading screens and a city skyline at sunrise" },
@@ -64,20 +56,6 @@
     };
   }
 
-  function loginRedirect(locationLike) {
-    var loc = locationLike || {};
-    var origin = String(loc.origin || "");
-    var path = String(loc.pathname || "/");
-    if (!/^https?:\/\//i.test(origin)) return "";
-    var base = path.replace(/index\.html$/, "");
-    if (base.charAt(base.length - 1) !== "/") {
-      var slash = base.lastIndexOf("/");
-      base = slash >= 0 ? base.slice(0, slash + 1) : "/";
-    }
-    if (/\/journal\/$/.test(base)) return origin + base;
-    return origin + base + "journal/";
-  }
-
   function swipeMove(dx, dy) {
     var across = Number(dx);
     var down = Number(dy);
@@ -96,26 +74,142 @@
     return null;
   }
 
+  function greetingWhen(hour) {
+    var h = Number(hour);
+    if (h >= 5 && h <= 11) return "Good morning";
+    if (h >= 12 && h <= 16) return "Good afternoon";
+    if (h >= 17 && h <= 21) return "Good evening";
+    return "Still up";
+  }
+
+  function profileGreeting(hour, name, signedIn) {
+    if (!signedIn) return "Welcome, trader";
+    var who = String(name || "").replace(/\s+/g, " ").trim() || "trader";
+    return greetingWhen(hour) + ", " + who;
+  }
+
+  function initials(name) {
+    var parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "T";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+  }
+
+  function avatarUrl(user) {
+    var meta = user && user.user_metadata && typeof user.user_metadata === "object" ? user.user_metadata : {};
+    var url = String(meta.avatar_url || meta.picture || "");
+    if (/^https:\/\//i.test(url)) return url;
+    if (/^data:image\/(?:png|jpeg|gif|webp|svg\+xml)[;,]/i.test(url)) return url;
+    return "";
+  }
+
+  function profileName(user) {
+    var scope = typeof globalThis !== "undefined" ? globalThis : null;
+    if (scope && scope.TscJournalSync && typeof scope.TscJournalSync.discordProfile === "function") {
+      return scope.TscJournalSync.discordProfile(user).name;
+    }
+    var meta = user && user.user_metadata && typeof user.user_metadata === "object" ? user.user_metadata : {};
+    var claims = meta.custom_claims && typeof meta.custom_claims === "object" ? meta.custom_claims : {};
+    var name = String(claims.global_name || meta.full_name || meta.name || meta.preferred_username || "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
+    return name || "Trader";
+  }
+
+  function tradePnl(trade) {
+    var value = Number(trade && trade.pnl);
+    return Number.isFinite(value) ? value : 0;
+  }
+
+  function compareTradeTime(a, b) {
+    var aTime = String(a && a.tradedAt || "");
+    var bTime = String(b && b.tradedAt || "");
+    if (aTime < bTime) return -1;
+    if (aTime > bTime) return 1;
+    var aId = String(a && a.id || "");
+    var bId = String(b && b.id || "");
+    if (aId < bId) return -1;
+    if (aId > bId) return 1;
+    return 0;
+  }
+
+  function journalStats(raw) {
+    var journal = raw;
+    if (typeof raw === "string") {
+      try { journal = JSON.parse(raw); } catch (err) { journal = null; }
+    }
+    var trades = journal && Array.isArray(journal.trades) ? journal.trades.filter(function (trade) { return trade && typeof trade === "object"; }) : [];
+    if (!trades.length) return { trades: 0, net: null, winRate: null, streak: null };
+    var net = 0;
+    var wins = 0;
+    trades.forEach(function (trade) {
+      var pnl = tradePnl(trade);
+      net += pnl;
+      if (pnl > 0) wins += 1;
+    });
+    var ordered = trades.slice().sort(compareTradeTime);
+    var streak = null;
+    var last = tradePnl(ordered[ordered.length - 1]);
+    if (last !== 0) {
+      var kind = last > 0 ? "win" : "loss";
+      var count = 0;
+      for (var i = ordered.length - 1; i >= 0; i--) {
+        var pnl = tradePnl(ordered[i]);
+        if (kind === "win" && pnl > 0) count += 1;
+        else if (kind === "loss" && pnl < 0) count += 1;
+        else break;
+      }
+      streak = count + (kind === "win" ? (count === 1 ? " win" : " wins") : (count === 1 ? " loss" : " losses"));
+    }
+    return {
+      trades: trades.length,
+      net: Math.round(net * 100) / 100,
+      winRate: Math.round((wins / trades.length) * 100),
+      streak: streak
+    };
+  }
+
+  function formatMoney(value) {
+    var number = Number(value);
+    if (!Number.isFinite(number)) return "—";
+    var digits = Math.abs(number - Math.round(number)) < 0.001 ? 0 : 2;
+    var body = Math.abs(number).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    if (number > 0) return "+$" + body;
+    if (number < 0) return "-$" + body;
+    return "$0";
+  }
+
+  function statLine(stats) {
+    var empty = !stats || !stats.trades;
+    return {
+      net: empty ? "—" : formatMoney(stats.net),
+      winRate: empty ? "—" : stats.winRate + "%",
+      trades: empty ? "—" : String(stats.trades),
+      streak: empty || !stats.streak ? "—" : stats.streak,
+      show: !empty
+    };
+  }
+
   function present(input) {
     var source = input || {};
     var index = Number(source.index);
     if (!Number.isFinite(index) || index < 0 || index >= BANNERS.length) index = 0;
-    var signedIn = !!(source.signedIn || source.user);
     var banner = BANNERS[index];
     var files = bannerSources(banner.id);
+    var signedIn = !!(source.signedIn || source.user);
+    var stats = statLine(journalStats(source.journal));
     return {
       banner: banner.id,
       alt: banner.alt,
       focus: banner.focus,
-      tagline: TAGLINE,
-      loginLabel: LOGIN_LABEL,
-      showLogin: !signedIn,
-      showAccount: signedIn,
       rotateMs: ROTATE_MS,
       dotCount: BANNERS.length,
       activeDot: index + 1,
       jpg: files.jpg,
-      srcset: files.srcset
+      srcset: files.srcset,
+      greeting: profileGreeting(source.hour, source.name, signedIn),
+      handle: signedIn ? "Discord member" : "",
+      showLogin: !signedIn,
+      showStats: signedIn || stats.show,
+      stats: stats
     };
   }
 
@@ -137,7 +231,6 @@
     var holds = { hover: false, focus: false, hidden: false };
     var timer = null;
     var swipe = null;
-    var client = null;
     var reduced = false;
     try {
       reduced = !!(scope.matchMedia && scope.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -173,24 +266,8 @@
     frame.appendChild(layers[0]);
     frame.appendChild(layers[1]);
 
-    var tagline = el("p", "vision-tagline", TAGLINE);
-    frame.appendChild(tagline);
-
-    var login = el("button", "vision-login", LOGIN_LABEL);
-    login.type = "button";
-    login.hidden = true;
-    frame.appendChild(login);
-
-    var account = el("p", "vision-account");
-    account.hidden = true;
-    var avatar = el("img", "vision-avatar");
-    avatar.alt = "";
-    avatar.width = 22;
-    avatar.height = 22;
-    var nameEl = el("span", "vision-name");
-    account.appendChild(avatar);
-    account.appendChild(nameEl);
-    frame.appendChild(account);
+    var shade = el("div", "vision-shade");
+    frame.appendChild(shade);
 
     var dots = el("div", "vision-dots");
     dots.setAttribute("role", "tablist");
@@ -214,6 +291,99 @@
     host.setAttribute("role", "region");
     host.setAttribute("aria-label", "My Vision");
     host.appendChild(frame);
+
+    var profile = el("div", "vision-profile");
+    var avatarWrap = el("div", "vision-avatar");
+    var avatarImg = el("img", "vision-avatar-img");
+    avatarImg.alt = "";
+    avatarImg.hidden = true;
+    var avatarMark = el("span", "vision-avatar-mark", "T");
+    var silhouette = el("span", "vision-silhouette");
+    silhouette.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2" fill="currentColor"/><path fill="currentColor" d="M5 19.2c1.2-3.2 3.6-4.7 7-4.7s5.8 1.5 7 4.7"/></svg>';
+    avatarWrap.appendChild(avatarImg);
+    avatarWrap.appendChild(avatarMark);
+    avatarWrap.appendChild(silhouette);
+    var identity = el("div", "vision-identity");
+    var hello = page.getElementById("hub-greeting");
+    if (hello) {
+      hello.classList.add("vision-hello");
+      identity.appendChild(hello);
+    } else {
+      hello = el("p", "vision-hello", "Welcome, trader");
+      identity.appendChild(hello);
+    }
+    var handle = el("p", "vision-handle", "Discord member");
+    handle.hidden = true;
+    var login = el("button", "vision-login", "Log in with Discord");
+    login.type = "button";
+    login.addEventListener("click", function () {
+      var header = page.querySelector(".site-auth-login");
+      if (header && !header.hidden) header.click();
+    });
+    var statsLink = el("a", "vision-stats");
+    statsLink.href = "journal/";
+    var statNodes = {};
+    ["Net P&L", "Win rate", "Trades", "Streak"].forEach(function (label) {
+      var item = el("span", "vision-stat");
+      var value = el("b", "", "—");
+      var caption = el("span", "", label);
+      item.appendChild(value);
+      item.appendChild(caption);
+      statsLink.appendChild(item);
+      statNodes[label] = value;
+    });
+    identity.appendChild(handle);
+    identity.appendChild(login);
+    identity.appendChild(statsLink);
+    profile.appendChild(avatarWrap);
+    profile.appendChild(identity);
+    host.appendChild(profile);
+
+    function readJournal() {
+      if (!storage) return null;
+      try { return storage.getItem(JOURNAL_KEY); } catch (err) { return null; }
+    }
+
+    function paintProfile(user) {
+      var signedIn = !!(user && (user.id || user.user_metadata || user.email));
+      var name = signedIn ? profileName(user) : "";
+      hello.textContent = profileGreeting(new Date().getHours(), name, signedIn);
+      handle.hidden = !signedIn;
+      login.hidden = signedIn;
+      var line = statLine(journalStats(readJournal()));
+      statsLink.hidden = !signedIn && !line.show;
+      statNodes["Net P&L"].textContent = line.net;
+      statNodes["Win rate"].textContent = line.winRate;
+      statNodes["Trades"].textContent = line.trades;
+      statNodes["Streak"].textContent = line.streak;
+      statNodes["Net P&L"].className = line.net.charAt(0) === "+" ? "is-up" : line.net.charAt(0) === "-" ? "is-down" : "";
+      var picture = signedIn ? avatarUrl(user) : "";
+      if (picture) {
+        avatarImg.hidden = false;
+        avatarImg.src = picture;
+        avatarMark.hidden = true;
+        silhouette.hidden = true;
+        avatarWrap.setAttribute("aria-label", name);
+      } else if (signedIn) {
+        avatarImg.removeAttribute("src");
+        avatarImg.hidden = true;
+        avatarMark.hidden = false;
+        avatarMark.textContent = initials(name);
+        silhouette.hidden = true;
+        avatarWrap.setAttribute("aria-label", name);
+      } else {
+        avatarImg.removeAttribute("src");
+        avatarImg.hidden = true;
+        avatarMark.hidden = true;
+        silhouette.hidden = false;
+        avatarWrap.setAttribute("aria-label", "Trader");
+      }
+    }
+
+    page.addEventListener("tsc-auth", function (event) {
+      paintProfile(event.detail && event.detail.user);
+    });
+    paintProfile(null);
 
     function paintDots() {
       var nodes = dots.querySelectorAll(".vision-dot");
@@ -324,85 +494,6 @@
       });
     }
 
-    function paintAccount(session) {
-      var user = session && session.user ? session.user : null;
-      if (!user) {
-        login.hidden = false;
-        account.hidden = true;
-        return;
-      }
-      var syncApi = scope.TscJournalSync;
-      var profile = syncApi && syncApi.discordProfile ? syncApi.discordProfile(user) : { name: "Discord account", avatar: "" };
-      login.hidden = true;
-      account.hidden = false;
-      nameEl.textContent = profile.name;
-      if (profile.avatar) {
-        avatar.hidden = false;
-        avatar.src = profile.avatar;
-      } else {
-        avatar.removeAttribute("src");
-        avatar.hidden = true;
-      }
-    }
-
-    function signIn() {
-      var syncApi = scope.TscJournalSync;
-      if (!client || !syncApi) return;
-      var redirectTo = loginRedirect(scope.location || {});
-      Promise.resolve(client.auth.signInWithOAuth(syncApi.discordSignInOptions(redirectTo))).then(function () {}, function () {});
-    }
-
-    login.addEventListener("click", signIn);
-
-    function loadLibrary(syncApi) {
-      if (scope.supabase && typeof scope.supabase.createClient === "function") return Promise.resolve(scope.supabase);
-      return new Promise(function (resolve, reject) {
-        var existing = page.querySelector("script[data-supabase-js]");
-        if (existing) {
-          existing.addEventListener("load", function () { resolve(scope.supabase); });
-          existing.addEventListener("error", function () { reject(new Error("Failed to fetch Supabase library")); });
-          return;
-        }
-        var script = page.createElement("script");
-        script.src = syncApi.SUPABASE_UMD_URL;
-        script.integrity = syncApi.SUPABASE_UMD_SRI;
-        script.crossOrigin = "anonymous";
-        script.setAttribute("data-supabase-js", "1");
-        script.onload = function () {
-          if (scope.supabase && typeof scope.supabase.createClient === "function") resolve(scope.supabase);
-          else reject(new Error("Failed to fetch Supabase library"));
-        };
-        script.onerror = function () { reject(new Error("Failed to fetch Supabase library")); };
-        page.head.appendChild(script);
-      });
-    }
-
-    function startAuth() {
-      if (scope.TSC_VISION_SESSION) {
-        paintAccount(scope.TSC_VISION_SESSION);
-        return;
-      }
-      var syncApi = scope.TscJournalSync;
-      if (!syncApi || typeof syncApi.resolveConfig !== "function") return;
-      var config = syncApi.resolveConfig(scope.TSC_SUPABASE || {});
-      if (!config.enabled) return;
-      login.hidden = false;
-      loadLibrary(syncApi).then(function (lib) {
-        client = lib.createClient(config.url, config.anonKey, syncApi.clientOptions());
-        return client.auth.getSession().then(function (result) {
-          paintAccount(result && result.data && result.data.session);
-          client.auth.onAuthStateChange(function (event, session) {
-            if (event === "TOKEN_REFRESHED") return;
-            paintAccount(session);
-          });
-        });
-      }).catch(function () { login.hidden = false; });
-    }
-
-    if (scope.TscVision) {
-      scope.TscVision.previewAccount = function (user) { paintAccount(user ? { user: user } : null); };
-    }
-
     showFirst();
     function showFirst() {
       var banner = BANNERS[state.index];
@@ -418,19 +509,23 @@
       layers[0].classList.add("is-on");
       paintDots();
       arm();
-      startAuth();
     }
   }
 
   return {
     STORAGE_KEY: STORAGE_KEY,
     ROTATE_MS: ROTATE_MS,
-    TAGLINE: TAGLINE,
-    LOGIN_LABEL: LOGIN_LABEL,
-    HUB_REDIRECT_TO_ADD: HUB_REDIRECT_TO_ADD,
+    JOURNAL_KEY: JOURNAL_KEY,
     BANNERS: BANNERS,
     bannerSources: bannerSources,
-    loginRedirect: loginRedirect,
+    greetingWhen: greetingWhen,
+    profileGreeting: profileGreeting,
+    initials: initials,
+    avatarUrl: avatarUrl,
+    profileName: profileName,
+    journalStats: journalStats,
+    formatMoney: formatMoney,
+    statLine: statLine,
     swipeMove: swipeMove,
     ignoreLegacy: ignoreLegacy,
     randomIndex: randomIndex,

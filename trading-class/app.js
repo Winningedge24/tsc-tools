@@ -2011,6 +2011,7 @@
   }
 
   function initMenu() {
+    if (window.__tscNavBound) return;
     var toggle = document.getElementById("nav-toggle");
     var menu = document.getElementById("site-menu");
     var backdrop = document.getElementById("nav-backdrop");
