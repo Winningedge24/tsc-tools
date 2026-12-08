@@ -51,8 +51,11 @@
     var rangeLock = false;
     var crossLock = false;
     var settingsId = "";
+    var selectedId = "";
+    var legendCollapsed = false;
     var swallowClick = false;
     var pointers = {};
+    try { legendCollapsed = window.localStorage.getItem("tsc-bt-legend-collapsed") === "1"; } catch (err) { legendCollapsed = false; }
 
     function toHex(value, fallback) {
       var v = String(value || "").trim();
@@ -293,8 +296,14 @@
       stack.hidden = false;
       var look = theme();
       var width = el.clientWidth || ($("plot") && $("plot").clientWidth) || 640;
-      var chart = LightweightCharts.createChart(el, chartOptions(look, false, { top: 0.12, bottom: 0.12 }));
+      var chart = LightweightCharts.createChart(el, chartOptions(look, false, { top: 0.22, bottom: 0.08 }));
       chart.resize(width, 132);
+      var paneLegend = document.createElement("div");
+      paneLegend.className = "bt-pane-legend";
+      var paneRows = document.createElement("div");
+      paneRows.className = "bt-pane-rows";
+      paneLegend.appendChild(paneRows);
+      el.appendChild(paneLegend);
       chart.timeScale().subscribeVisibleLogicalRangeChange(function (range) {
         if (rangeLock || !range || !S.chart) return;
         rangeLock = true;
@@ -340,11 +349,9 @@
       ["rsi", "macd", "dmi"].forEach(function (kind) {
         var pane = panes[kind];
         if (!pane) return;
-        var show = S.studies.some(function (study) {
-          return study.type === kind && study.visible !== false;
-        });
-        pane.el.hidden = !show;
-        if (show) {
+        var exists = S.studies.some(function (study) { return study.type === kind; });
+        pane.el.hidden = !exists;
+        if (exists) {
           any = true;
           var w = pane.el.clientWidth || ($("plot") && $("plot").clientWidth) || 0;
           var h = pane.el.clientHeight || 132;
@@ -421,18 +428,18 @@
       if (!slot) return;
       var show = study.visible !== false;
       if (study.type === "ema" || study.type === "sma" || study.type === "vwap" || study.type === "rsi") {
-        slot.series[0].applyOptions({ color: study.color, lineVisible: show });
+        slot.series[0].applyOptions({ color: study.color, lineVisible: show, lastValueVisible: show });
       } else if (study.type === "kc" || study.type === "bb") {
         slot.series.forEach(function (series, idx) {
-          series.applyOptions({ color: study.color, lineWidth: idx === 1 ? 2 : 1, lineVisible: show });
+          series.applyOptions({ color: study.color, lineWidth: idx === 1 ? 2 : 1, lineVisible: show, lastValueVisible: show });
         });
       } else if (study.type === "macd") {
-        slot.series[1].applyOptions({ color: study.color, lineVisible: show });
-        slot.series[2].applyOptions({ color: study.signalColor || "#9a6b12", lineVisible: show });
+        slot.series[1].applyOptions({ color: study.color, lineVisible: show, lastValueVisible: show });
+        slot.series[2].applyOptions({ color: study.signalColor || "#9a6b12", lineVisible: show, lastValueVisible: show });
       } else if (study.type === "dmi") {
-        slot.series[0].applyOptions({ color: study.color, lineVisible: show });
-        slot.series[1].applyOptions({ color: study.color2 || theme().down, lineVisible: show });
-        slot.series[2].applyOptions({ color: study.color3 || "#9a6b12", lineVisible: show });
+        slot.series[0].applyOptions({ color: study.color, lineVisible: show, lastValueVisible: show });
+        slot.series[1].applyOptions({ color: study.color2 || theme().down, lineVisible: show, lastValueVisible: show });
+        slot.series[2].applyOptions({ color: study.color3 || "#9a6b12", lineVisible: show, lastValueVisible: show });
       }
     }
 
@@ -648,18 +655,76 @@
       put("target", pos && pos.target, look.up, "Target", true);
     }
 
+    function paneKind(study) {
+      if (!study) return "";
+      if (study.type === "rsi" || study.type === "macd" || study.type === "dmi") return study.type;
+      if (study.type === "volume" && panes.volume) return "volume";
+      return "";
+    }
+
     function labelOf(study) {
       var p = study.params || {};
-      if (study.type === "ema") return "EMA " + p.length;
-      if (study.type === "sma") return "SMA " + p.length;
+      var src = " close";
+      if (study.type === "ema") return "EMA " + p.length + src;
+      if (study.type === "sma") return "SMA " + p.length + src;
       if (study.type === "vwap") return "VWAP";
-      if (study.type === "kc") return "KC " + p.length + " " + p.mult + " ATR " + p.atr;
-      if (study.type === "bb") return "BB " + p.length + " " + p.mult;
+      if (study.type === "kc") return "KC " + p.length + " " + p.mult + src;
+      if (study.type === "bb") return "BB " + p.length + " " + p.mult + src;
       if (study.type === "volume") return "Vol";
-      if (study.type === "rsi") return "RSI " + p.length;
-      if (study.type === "macd") return "MACD " + p.fast + " " + p.slow + " " + p.signal;
+      if (study.type === "rsi") return "RSI " + p.length + src;
+      if (study.type === "macd") return "MACD " + p.fast + " " + p.slow + src;
       if (study.type === "dmi") return "DMI " + p.length + " " + p.smooth;
       return study.type;
+    }
+
+    function partCount(study) {
+      if (study.type === "kc" || study.type === "bb" || study.type === "macd" || study.type === "dmi") return 3;
+      return 1;
+    }
+
+    function valueParts(study, idx) {
+      var blank = [{ text: "—", color: "" }];
+      var hidden = study.visible === false;
+      function part(text, color) {
+        return { text: text, color: hidden ? "" : (color || "") };
+      }
+      if (idx == null || idx < 0) return blank;
+      if (study.type === "volume") {
+        var row = S.painted[idx];
+        if (!row) return blank;
+        var look = theme();
+        var volColor = row.close >= row.open ? (study.color || look.up) : (study.color2 || look.down);
+        return [part(formatVol(row.volume), volColor)];
+      }
+      var cache = S.studyCache && S.studyCache[study.id];
+      var value = cache ? cache[idx] : null;
+      if (value == null) return blank;
+      if (study.type === "kc" || study.type === "bb") {
+        return [
+          part(deps.px(value.upper), study.color),
+          part(deps.px(value.mid), study.color),
+          part(deps.px(value.lower), study.color)
+        ];
+      }
+      if (study.type === "macd") {
+        var tone = theme();
+        var histColor = value.hist == null ? study.color : (value.hist >= 0 ? tone.up : tone.down);
+        return [
+          part(deps.px(value.macd), study.color),
+          part(value.signal == null ? "—" : deps.px(value.signal), study.signalColor || "#9a6b12"),
+          part(value.hist == null ? "—" : deps.px(value.hist), histColor)
+        ];
+      }
+      if (study.type === "dmi") {
+        var ink = theme();
+        return [
+          part(value.plus == null ? "—" : deps.px(value.plus), study.color),
+          part(value.minus == null ? "—" : deps.px(value.minus), study.color2 || ink.down),
+          part(value.adx == null ? "—" : deps.px(value.adx), study.color3 || "#9a6b12")
+        ];
+      }
+      if (typeof value !== "number") return blank;
+      return [part(deps.px(value), study.color)];
     }
 
     function formatVol(value) {
@@ -670,25 +735,11 @@
       return String(Math.round(n));
     }
 
-    function valueText(study, idx) {
-      if (idx == null || idx < 0) return "—";
-      if (study.type === "volume") {
-        var row = S.painted[idx];
-        return row ? formatVol(row.volume) : "—";
-      }
-      var cache = S.studyCache && S.studyCache[study.id];
-      var value = cache ? cache[idx] : null;
-      if (value == null) return "—";
-      if (study.type === "kc" || study.type === "bb") {
-        return deps.px(value.upper) + "  " + deps.px(value.mid) + "  " + deps.px(value.lower);
-      }
-      if (study.type === "macd") {
-        return deps.px(value.macd) + "  " + (value.signal == null ? "—" : deps.px(value.signal)) + "  " + (value.hist == null ? "—" : deps.px(value.hist));
-      }
-      if (study.type === "dmi") {
-        return "+DI " + deps.px(value.plus) + "  −DI " + deps.px(value.minus) + "  ADX " + (value.adx == null ? "—" : deps.px(value.adx));
-      }
-      return deps.px(value);
+    function symbolLabel() {
+      if (!S.meta) return "";
+      if (S.meta.symbol) return S.meta.symbol;
+      if (S.meta.demo) return "BTCUSDT";
+      return (S.settings && S.settings.instrument) || "";
     }
 
     function paintOhlc(idx) {
@@ -705,7 +756,9 @@
       var dir = row.close >= row.open ? "up" : "down";
       var ch = change > 0 ? "up" : change < 0 ? "down" : "";
       var sign = change > 0 ? "+" : "";
+      var sym = symbolLabel();
       el.innerHTML =
+        (sym ? '<span class="bt-ohlc-sym">' + deps.esc(sym) + "</span>" : "") +
         '<span class="bt-ohlc-px ' + dir + '">O ' + deps.px(row.open) + "</span>" +
         '<span class="bt-ohlc-px ' + dir + '">H ' + deps.px(row.high) + "</span>" +
         '<span class="bt-ohlc-px ' + dir + '">L ' + deps.px(row.low) + "</span>" +
@@ -718,34 +771,123 @@
       if (idx < 0) idx = null;
       paintOhlc(idx);
       var nodes = document.querySelectorAll("[data-leg-val]");
+      var grouped = {};
       for (var i = 0; i < nodes.length; i++) {
-        var study = findStudy(nodes[i].getAttribute("data-leg-val"));
-        nodes[i].textContent = study ? valueText(study, idx) : "";
+        var id = nodes[i].getAttribute("data-leg-val");
+        if (!grouped[id]) grouped[id] = [];
+        grouped[id].push(nodes[i]);
       }
+      Object.keys(grouped).forEach(function (id) {
+        var study = findStudy(id);
+        var parts = study ? valueParts(study, idx) : [];
+        var spans = grouped[id];
+        for (var j = 0; j < spans.length; j++) {
+          var part = parts[j] || { text: "—", color: "" };
+          spans[j].textContent = part.text;
+          if (part.color) spans[j].style.color = part.color;
+          else spans[j].style.removeProperty("color");
+        }
+      });
+    }
+
+    function rowHtml(study) {
+      var off = study.visible === false ? " is-off" : "";
+      var selected = study.id === selectedId ? " is-selected" : "";
+      var name = deps.esc(labelOf(study));
+      var id = deps.esc(study.id);
+      var parts = "";
+      var count = partCount(study);
+      for (var i = 0; i < count; i++) {
+        parts += '<span class="bt-leg-val" data-leg-val="' + id + '" data-leg-part="' + i + '"></span>';
+      }
+      return '<div class="bt-leg' + off + selected + '" data-study="' + id + '">' +
+        '<button type="button" class="bt-leg-hit" data-act="select" data-id="' + id + '">' +
+        '<span class="bt-leg-name">' + name + "</span>" +
+        '<span class="bt-leg-vals">' + parts + "</span>" +
+        "</button>" +
+        '<span class="bt-leg-tools">' +
+        '<button type="button" class="bt-iconbtn" data-act="eye" data-id="' + id + '" aria-label="' + (study.visible === false ? "Show " : "Hide ") + name + '"></button>' +
+        '<button type="button" class="bt-iconbtn" data-act="gear" data-id="' + id + '" aria-expanded="' + (settingsId === study.id ? "true" : "false") + '" aria-label="Settings for ' + name + '">⚙</button>' +
+        '<button type="button" class="bt-iconbtn" data-act="x" data-id="' + id + '" aria-label="Remove ' + name + '">×</button>' +
+        "</span></div>";
+    }
+
+    function fillEyes(root) {
+      if (!root) return;
+      root.querySelectorAll('[data-act="eye"]').forEach(function (btn) {
+        btn.innerHTML = eyeIcon(findStudy(btn.getAttribute("data-id")));
+      });
+    }
+
+    function foldHtml(count) {
+      if (!count) return "";
+      var pill = legendCollapsed
+        ? '<button type="button" class="bt-leg-pill" data-act="legend-fold">+' + count + "</button>"
+        : "";
+      var mark = legendCollapsed ? "v" : "^";
+      var label = legendCollapsed ? "Expand indicator legend" : "Collapse indicator legend";
+      return '<div class="bt-leg-fold">' + pill +
+        '<button type="button" class="bt-leg-caret" data-act="legend-fold" aria-expanded="' + (legendCollapsed ? "false" : "true") + '" aria-label="' + label + '">' + mark + "</button></div>";
+    }
+
+    function renderPaneLegends() {
+      Object.keys(panes).forEach(function (kind) {
+        var pane = panes[kind];
+        var rows = pane.el.querySelector(".bt-pane-rows");
+        if (!rows) return;
+        var html = "";
+        S.studies.forEach(function (study) {
+          if (paneKind(study) !== kind) return;
+          html += rowHtml(study);
+        });
+        rows.innerHTML = html;
+        fillEyes(rows);
+      });
     }
 
     function renderLegendStructure() {
       var host = $("legend-studies");
       if (!host) return;
-      var html = "";
+      var overlays = [];
       S.studies.forEach(function (study) {
-        var off = study.visible === false ? " is-off" : "";
-        var name = deps.esc(labelOf(study));
-        html += '<div class="bt-leg' + off + '" data-study="' + deps.esc(study.id) + '">' +
-          '<span class="bt-leg-swatch" style="background:' + deps.esc(study.color) + '"></span>' +
-          '<span class="bt-leg-name">' + name + "</span>" +
-          '<span class="bt-leg-val" data-leg-val="' + deps.esc(study.id) + '"></span>' +
-          '<button type="button" class="bt-iconbtn" data-act="eye" data-id="' + deps.esc(study.id) + '" aria-label="' + (study.visible === false ? "Show " : "Hide ") + name + '">' + icon("cursor").replace("M5 3.5", "M2 12") + "</button>" +
-          '<button type="button" class="bt-iconbtn" data-act="gear" data-id="' + deps.esc(study.id) + '" aria-expanded="' + (settingsId === study.id ? "true" : "false") + '" aria-label="Settings for ' + name + '">⚙</button>' +
-          '<button type="button" class="bt-iconbtn" data-act="x" data-id="' + deps.esc(study.id) + '" aria-label="Remove ' + name + '">×</button>' +
-          "</div>";
+        if (!paneKind(study)) overlays.push(study);
       });
+      var html = "";
+      if (!legendCollapsed) {
+        overlays.forEach(function (study) { html += rowHtml(study); });
+      }
+      html += foldHtml(overlays.length);
       host.innerHTML = html;
-      host.querySelectorAll('[data-act="eye"]').forEach(function (btn) {
-        btn.innerHTML = eyeIcon(findStudy(btn.getAttribute("data-id")));
-      });
+      fillEyes(host);
+      renderPaneLegends();
       renderLegendValues();
       renderSettings();
+      paintSelection();
+    }
+
+    function paintSelection() {
+      var rows = document.querySelectorAll(".bt-leg[data-study]");
+      for (var i = 0; i < rows.length; i++) {
+        var on = rows[i].getAttribute("data-study") === selectedId;
+        rows[i].classList.toggle("is-selected", on);
+      }
+    }
+
+    function rememberFold() {
+      try { window.localStorage.setItem("tsc-bt-legend-collapsed", legendCollapsed ? "1" : "0"); } catch (err) { /* ignore */ }
+    }
+
+    function toggleLegendFold() {
+      legendCollapsed = !legendCollapsed;
+      rememberFold();
+      if (legendCollapsed && selectedId) {
+        var study = findStudy(selectedId);
+        if (study && !paneKind(study)) {
+          selectedId = "";
+          if (settingsId === study.id) settingsId = "";
+        }
+      }
+      renderLegendStructure();
     }
 
     function eyeIcon(study) {
@@ -763,16 +905,35 @@
       return '<label>' + label + '<input data-color="' + key + '" type="color" value="' + deps.esc(value || "#0f5c56") + '"></label>';
     }
 
+    function placeSettings(study) {
+      var host = $("study-settings");
+      if (!host) return;
+      var open = document.querySelectorAll(".bt-pane.is-settings");
+      for (var i = 0; i < open.length; i++) open[i].classList.remove("is-settings");
+      var parent = $("legend");
+      var kind = paneKind(study);
+      if (kind && panes[kind]) {
+        var box = panes[kind].el.querySelector(".bt-pane-legend");
+        if (box) {
+          parent = box;
+          panes[kind].el.classList.add("is-settings");
+        }
+      }
+      if (parent && host.parentNode !== parent) parent.appendChild(host);
+    }
+
     function renderSettings() {
       var host = $("study-settings");
       if (!host) return;
       var study = settingsId ? findStudy(settingsId) : null;
       if (!study) {
+        placeSettings(null);
         host.hidden = true;
         host.innerHTML = "";
         markGears();
         return;
       }
+      placeSettings(study);
       var html = '<div class="bt-settings-head"><strong>' + deps.esc(labelOf(study)) + '</strong><button type="button" class="bt-iconbtn" data-act="settings-close" aria-label="Close settings">×</button></div><div class="bt-settings-grid">';
       var p = study.params || {};
       if (study.type === "ema" || study.type === "sma" || study.type === "rsi") html += field(study, "length", "Length", "1", "1", "400");
@@ -837,7 +998,7 @@
     }
 
     function markGears() {
-      var nodes = document.querySelectorAll("#legend [data-act='gear']");
+      var nodes = document.querySelectorAll("[data-act='gear']");
       for (var i = 0; i < nodes.length; i++) {
         var on = !!settingsId && nodes[i].getAttribute("data-id") === settingsId;
         nodes[i].setAttribute("aria-expanded", on ? "true" : "false");
@@ -858,9 +1019,28 @@
     function settingsCloseTarget(target) {
       if (!target || !target.closest) return null;
       var btn = target.closest('[data-act="settings-close"]');
-      var legend = $("legend");
-      if (!btn || !legend || !legend.contains(btn)) return null;
+      var host = $("study-settings");
+      if (!btn || !host || !host.contains(btn)) return null;
       return btn;
+    }
+
+    function inStudyChrome(target) {
+      if (!target || !target.closest) return false;
+      return !!(target.closest("#legend") || target.closest(".bt-pane-legend") || target.closest("#study-settings"));
+    }
+
+    function openSettings(id) {
+      selectedId = id;
+      if (settingsId === id) {
+        closeSettings();
+        paintSelection();
+        return;
+      }
+      settingsId = id;
+      setMenu(false);
+      setDrawSheet(false);
+      renderSettings();
+      paintSelection();
     }
 
     function touch() {
@@ -870,12 +1050,11 @@
 
     function changed() {
       S.studies.forEach(function (study) {
-        var row = document.querySelector('[data-study="' + study.id + '"]');
-        if (!row) return;
-        var name = row.querySelector(".bt-leg-name");
-        if (name) name.textContent = labelOf(study);
-        var swatch = row.querySelector(".bt-leg-swatch");
-        if (swatch) swatch.style.background = study.color;
+        var rows = document.querySelectorAll('[data-study="' + study.id + '"]');
+        for (var i = 0; i < rows.length; i++) {
+          var name = rows[i].querySelector(".bt-leg-name");
+          if (name) name.textContent = labelOf(study);
+        }
       });
       renderLegendValues();
       touch();
@@ -891,6 +1070,7 @@
     function removeStudy(id) {
       S.studies = S.studies.filter(function (study) { return study.id !== id; });
       if (settingsId === id) settingsId = "";
+      if (selectedId === id) selectedId = "";
       sync();
       touch();
     }
@@ -910,6 +1090,7 @@
         }
       }
       refreshPanes();
+      renderLegendValues();
       touch();
     }
 
@@ -935,6 +1116,8 @@
       if (open) {
         closeSettings();
         setDrawSheet(false);
+        selectedId = "";
+        paintSelection();
       }
       menu.hidden = !open;
       btn.setAttribute("aria-expanded", open ? "true" : "false");
@@ -978,6 +1161,8 @@
       if (open) {
         setMenu(false);
         closeSettings();
+        selectedId = "";
+        paintSelection();
       }
       bar.classList.toggle("is-open", open);
       var btn = $("draw-toggle");
@@ -1245,6 +1430,8 @@
         borderDownColor: look.down,
         wickUpColor: look.up,
         wickDownColor: look.down,
+        priceLineVisible: true,
+        lastValueVisible: true,
         priceFormat: { type: "price", precision: 2, minMove: 0.01 },
         autoscaleInfoProvider: function (original) {
           var res = original();
@@ -1345,44 +1532,43 @@
           setMenu(false);
         });
       }
-      var legend = $("legend");
-      if (legend) {
-        legend.addEventListener("pointerdown", function (event) {
-          if (!settingsCloseTarget(event.target)) return;
+      document.addEventListener("click", function (event) {
+        if (swallowClick) {
+          swallowClick = false;
           event.preventDefault();
           event.stopPropagation();
-          armSwallow();
+          return;
+        }
+        var btn = event.target && event.target.closest ? event.target.closest("[data-act]") : null;
+        if (!btn || !inStudyChrome(btn)) return;
+        var act = btn.getAttribute("data-act");
+        if (act === "legend-fold") {
+          event.preventDefault();
+          toggleLegendFold();
+          return;
+        }
+        if (act === "settings-close") {
+          event.preventDefault();
           closeSettings();
-        });
-        legend.addEventListener("click", function (event) {
-          if (swallowClick) {
-            swallowClick = false;
-            event.preventDefault();
-            event.stopPropagation();
-            return;
-          }
-          var btn = event.target.closest ? event.target.closest("[data-act]") : null;
-          if (!btn || !legend.contains(btn)) return;
-          var act = btn.getAttribute("data-act");
-          if (act === "settings-close") {
-            event.preventDefault();
-            closeSettings();
-            return;
-          }
-          var id = btn.getAttribute("data-id");
-          if (act === "eye") toggleStudy(id);
-          else if (act === "x") removeStudy(id);
-          else if (act === "gear") {
+          return;
+        }
+        var id = btn.getAttribute("data-id");
+        if (act === "select") {
+          event.preventDefault();
+          if (selectedId === id) {
+            selectedId = "";
             if (settingsId === id) closeSettings();
-            else {
-              settingsId = id;
-              setMenu(false);
-              setDrawSheet(false);
-              renderSettings();
-            }
+          } else {
+            selectedId = id;
+            if (settingsId && settingsId !== id) closeSettings();
           }
-        });
-      }
+          paintSelection();
+          return;
+        }
+        if (act === "eye") toggleStudy(id);
+        else if (act === "x") removeStudy(id);
+        else if (act === "gear") openSettings(id);
+      });
       var tools = $("toolbar");
       if (tools) {
         tools.addEventListener("click", function (event) {
@@ -1425,12 +1611,24 @@
       document.addEventListener("pointerdown", function (event) {
         var target = event.target;
         if (!target || !target.closest) return;
+        if (settingsCloseTarget(target)) {
+          event.preventDefault();
+          event.stopPropagation();
+          armSwallow();
+          closeSettings();
+          return;
+        }
         var menu = $("ind-menu");
         var indBtn = $("ind-btn");
         var inMenu = !!(menu && (menu.contains(target) || target === indBtn || (indBtn && indBtn.contains(target))));
         if (menu && !menu.hidden && !inMenu) setMenu(false);
-        var legend = $("legend");
-        if (settingsId && legend && !legend.contains(target)) {
+        if (inStudyChrome(target)) return;
+        var hadSettings = !!settingsId;
+        if (selectedId) {
+          selectedId = "";
+          paintSelection();
+        }
+        if (hadSettings) {
           closeSettings();
           event.stopPropagation();
         }
@@ -1457,6 +1655,8 @@
       closeOverlays: function () {
         setMenu(false);
         closeSettings();
+        selectedId = "";
+        paintSelection();
         setDrawSheet(false);
         if (drawings) drawings.cancel();
         document.querySelectorAll("[data-tool]").forEach(function (btn) {
