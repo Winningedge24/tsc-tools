@@ -2639,6 +2639,111 @@
           "stage": "early_buzz"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-08T07:00:43-08:00",
+      "mentions": {
+        "RDDT": {
+          "mentions": 16,
+          "stage": "early_buzz"
+        },
+        "SCHD": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "BBC": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "RKLB": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "PWC": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "IP": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 914,
+          "stage": "heating_up"
+        },
+        "AVGO": {
+          "mentions": 28,
+          "stage": "early_buzz"
+        },
+        "JD": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "ORCL": {
+          "mentions": 28,
+          "stage": "early_buzz"
+        },
+        "MSFT": {
+          "mentions": 23,
+          "stage": "heating_up"
+        },
+        "ASTS": {
+          "mentions": 14,
+          "stage": "heating_up"
+        },
+        "GME": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        },
+        "MU": {
+          "mentions": 76,
+          "stage": "heating_up"
+        },
+        "LULU": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "TSLA": {
+          "mentions": 105,
+          "stage": "peak_frenzy"
+        },
+        "SMCI": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        },
+        "AMD": {
+          "mentions": 48,
+          "stage": "heating_up"
+        },
+        "META": {
+          "mentions": 27,
+          "stage": "heating_up"
+        },
+        "MSTR": {
+          "mentions": 60,
+          "stage": "peak_frenzy"
+        },
+        "SNDK": {
+          "mentions": 29,
+          "stage": "heating_up"
+        },
+        "GOOGL": {
+          "mentions": 21,
+          "stage": "heating_up"
+        },
+        "ET": {
+          "mentions": 33,
+          "stage": "peak_frenzy"
+        },
+        "GOOG": {
+          "mentions": 21,
+          "stage": "heating_up"
+        },
+        "AAPL": {
+          "mentions": 17,
+          "stage": "heating_up"
+        }
+      }
     }
   ]
 }
