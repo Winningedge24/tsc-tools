@@ -369,6 +369,7 @@
 .bt-iconbtn { width: 24px; height: 24px; color: var(--muted); }
 .bt-settings { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 .bt-settings-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bt-settings-head .bt-iconbtn { flex: none; }
 .bt-settings-head strong { font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .bt-settings-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .bt-settings-grid label {
@@ -649,6 +650,7 @@
   .tool .bt-tvbar select { max-width: 42vw; }
   .bt-attr { padding-bottom: 8px; }
   .bt-legend { max-width: calc(100% - 16px); font-size: 11px; }
+  .bt-settings-head .bt-iconbtn { width: 44px; height: 44px; }
   .bt-ticket {
     display: block;
     position: fixed;
