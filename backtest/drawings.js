@@ -1,6 +1,7 @@
 /* Drawing overlay for the replay chart. Points are anchored by UTC time
    and price, so a drawing stays put when the timeframe changes.
-   Each dataset keeps its own list in localStorage. */
+   localStorage keeps one list per dataset as the signed-out cache.
+   The replay session is what syncs drawings across devices. */
 (function (root, factory) {
   "use strict";
   var api = factory();
@@ -1096,6 +1097,26 @@
       },
       isGrabbing: function () {
         return !!(state.gesture && (state.gesture.kind === "body" || state.gesture.kind === "handle"));
+      },
+      hitAt: function (event) {
+        if (!event) return null;
+        var loc = local(event);
+        if (!inPlot(loc.x, loc.y)) return null;
+        return hitTest(loc.x, loc.y);
+      },
+      select: function (id) {
+        if (state.gesture && state.gesture.snapshot && state.gesture.id) {
+          var moving = find(state.gesture.id);
+          if (moving) restore(moving, state.gesture.snapshot);
+        }
+        state.draft = null;
+        state.gesture = null;
+        var next = id && find(id) ? id : "";
+        if (state.selected !== next) setSelected(next);
+        else if (opts.onSelect) opts.onSelect(next);
+        if (editor) closeEditor(false);
+        else render();
+        return !!state.selected;
       },
       exportItems: function () { return clone(state.items); },
       importItems: function (items) {

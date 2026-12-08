@@ -38,6 +38,7 @@
     datasets: [],
     pendingText: "",
     pendingName: "",
+    waitingSession: null,
     booting: true,
     prop: null,
     notes: "",
@@ -326,6 +327,13 @@
       if (chartUi) chartUi.refreshMeta();
       return;
     }
+    if (S.waitingSession && !S.bars.length) {
+      el.classList.remove("is-demo");
+      var waitingName = (S.waitingSession.summary && S.waitingSession.summary.datasetName) || S.meta.name || S.meta.symbol || "Saved replay";
+      el.textContent = waitingName + " · not on this device";
+      if (chartUi) chartUi.refreshMeta();
+      return;
+    }
     if (S.meta.demo) {
       el.textContent = "Demo data: BTC";
       el.classList.add("is-demo");
@@ -583,7 +591,7 @@
     var detail = S.bars.length
       ? S.bars.length.toLocaleString() + " bars, " + time.formatEt(S.bars[0].t) + " ET through " + time.formatEt(S.bars[S.bars.length - 1].t) + " ET."
       : "No bars loaded.";
-    $("data-detail").textContent = detail + " Saved in this browser. A replay remembers the cursor, the trades, and the settings. Drawings are saved with this file.";
+    $("data-detail").textContent = detail + " Saved in this browser. A replay remembers the cursor, the trades, the settings, and the drawings.";
     if (S.meta && $("dataset").value !== S.meta.id) $("dataset").value = S.meta.id;
     scheduleSave();
   }
@@ -1013,6 +1021,7 @@
   }
 
   function saveSession() {
+    if (S.waitingSession) return;
     var session = captureSession();
     if (!session) return;
     try {
@@ -1034,36 +1043,87 @@
     S.saveTimer = setTimeout(saveSession, 350);
   }
 
+  function applySessionFields(session, dataset) {
+    S.settings = session.settings || defaultSettings();
+    S.sessionId = session.id;
+    S.sessionName = session.name || "Replay";
+    S.notes = session.notes || "";
+    S.createdAt = session.createdAt || session.updatedAt || "";
+    S.rangeStart = session.rangeStart || null;
+    S.prop = session.prop ? engine.copyPlan(session.prop) : engine.defaultProp();
+    S.tf = session.tf || (session.summary && session.summary.tf) || "1m";
+    S.speed = session.speed || 2;
+    S.vwapOn = session.vwapOn !== false;
+    S.vwapMode = session.vwapMode || (dataset && dataset.demo ? "utc" : "globex");
+    S.studies = chartUi ? chartUi.studiesFromSession(session) : (session.indicators || []);
+    S.cursor = session.cursor || 0;
+    resetEngine();
+    S.engine.trades = session.trades || [];
+    S.engine.position = session.position || null;
+    S.engine.pointValue = S.settings.pointValue;
+    S.engine.commission = S.settings.commission;
+  }
+
+  function holdForDataset(session) {
+    applySessionFields(session, null);
+    var summary = session.summary || {};
+    S.meta = {
+      id: session.datasetId,
+      name: summary.datasetName || "",
+      symbol: summary.symbol || "",
+      source: "",
+      demo: session.datasetId === "demo-btcusdt" || summary.datasetName === "Demo data: BTC",
+      barMs: null
+    };
+    S.bars = [];
+    S.painted = [];
+    S.waitingSession = session;
+    ensureChart();
+    if (chartUi) {
+      chartUi.refreshMeta();
+      chartUi.refreshTf();
+      chartUi.onDataset(session.datasetId || "");
+      if (session.drawings) chartUi.importDrawings(session.drawings);
+    }
+    if (S.chart) paint(true);
+    writeSettings();
+    writeProp();
+    renderProp();
+    renderSessions();
+    updateBadge();
+    $("data-detail").textContent = "This replay is saved. Load the same file to see the bars. The cursor, trades, settings, and drawings stay with the replay.";
+    setStatus(store.missingDatasetPrompt(session));
+  }
+
+  function resumeWithDataset(session, dataset) {
+    S.waitingSession = null;
+    applySessionFields(session, dataset);
+    adopt(dataset, false);
+    if (chartUi && session.drawings) chartUi.importDrawings(session.drawings);
+    writeProp();
+    renderProp();
+    renderSessions();
+    setStatus("Resumed " + (session.name || "replay") + ".");
+  }
+
+  function takeWaiting(dataset) {
+    var waiting = S.waitingSession;
+    if (!waiting || !dataset || String(waiting.datasetId) !== String(dataset.id)) return false;
+    resumeWithDataset(waiting, dataset);
+    return true;
+  }
+
   function resume(session) {
+    if (!session) return Promise.resolve();
+    S.waitingSession = null;
     return store.getDataset(session.datasetId).then(function (dataset) {
       if (!dataset) {
-        setStatus("That replay's file is no longer saved in this browser.");
-        return loadDemo(false);
+        holdForDataset(session);
+        return;
       }
-      S.settings = session.settings || defaultSettings();
-      S.sessionId = session.id;
-      S.sessionName = session.name || "Replay";
-      S.notes = session.notes || "";
-      S.createdAt = session.createdAt || session.updatedAt || "";
-      S.rangeStart = session.rangeStart || null;
-      S.prop = session.prop ? engine.copyPlan(session.prop) : engine.defaultProp();
-      S.tf = session.tf || "1m";
-      S.speed = session.speed || 2;
-      S.vwapOn = session.vwapOn !== false;
-      S.vwapMode = session.vwapMode || (dataset.demo ? "utc" : "globex");
-      S.studies = chartUi ? chartUi.studiesFromSession(session) : (session.indicators || []);
-      S.cursor = session.cursor || 0;
-      resetEngine();
-      S.engine.trades = session.trades || [];
-      S.engine.position = session.position || null;
-      S.engine.pointValue = S.settings.pointValue;
-      S.engine.commission = S.settings.commission;
-      adopt(dataset, false);
-      if (chartUi && session.drawings) chartUi.importDrawings(session.drawings);
-      writeProp();
-      renderProp();
-      renderSessions();
-      setStatus("Resumed " + (session.name || "replay") + ".");
+      resumeWithDataset(session, dataset);
+    }).catch(function () {
+      holdForDataset(session);
     });
   }
 
@@ -1144,6 +1204,7 @@
     var cached = force ? Promise.resolve(null) : store.getDataset("demo-btcusdt").catch(function () { return null; });
     return cached.then(function (row) {
       if (row && row.bars && row.bars.length > 2 && !force) {
+        if (takeWaiting(row)) return refreshDatasets();
         adopt(row, true);
         setStatus("Demo data: BTC. " + row.bars.length.toLocaleString() + " one-minute bars, from this browser.");
         var age = Date.now() - Date.parse(row.savedAt || 0);
@@ -1155,6 +1216,7 @@
       return fetchDemoBars().then(function (bars) {
         var dataset = demoDataset(bars);
         return store.putDataset(dataset).catch(function () {}).then(function () {
+          if (takeWaiting(dataset)) return refreshDatasets();
           adopt(dataset, true);
           setStatus("Demo data: BTC. " + bars.length.toLocaleString() + " one-minute bars from Binance. Not futures data.");
           return refreshDatasets();
@@ -1236,6 +1298,7 @@
       savedAt: new Date().toISOString()
     };
     store.putDataset(dataset).then(refreshDatasets).catch(function () {});
+    if (takeWaiting(dataset)) return;
     adopt(dataset, true);
     var extra = (result.warnings || []).filter(Boolean).join(" ");
     setStatus(result.bars.length.toLocaleString() + " bars from " + sourceLabel(result.format) + (symbol ? " · " + symbol : "") + (extra ? ". " + extra : "."));
@@ -1269,7 +1332,7 @@
 
   function onFile(file) {
     if (!file) return;
-    if (dirty() && !window.confirm("Load this file? Trades in this replay will be cleared.")) {
+    if (!S.waitingSession && dirty() && !window.confirm("Load this file? Trades in this replay will be cleared.")) {
       $("file").value = "";
       return;
     }
@@ -1344,6 +1407,10 @@
       if (this.files && this.files[0]) onFile(this.files[0]);
     });
     $("demo").addEventListener("click", function () {
+      if (S.waitingSession && S.waitingSession.datasetId === "demo-btcusdt") {
+        loadDemo(false);
+        return;
+      }
       if (dirty() && !window.confirm("Load the BTC demo? Trades in this replay will be cleared.")) return;
       loadDemo(false);
     });
@@ -1353,13 +1420,15 @@
     });
     $("dataset").addEventListener("change", function () {
       var id = this.value;
-      if (!id || (S.meta && id === S.meta.id)) return;
-      if (dirty() && !window.confirm("Load this saved file? Trades in this replay will be cleared.")) {
-        this.value = S.meta ? S.meta.id : "";
+      if (!id || (S.meta && id === S.meta.id && S.bars.length)) return;
+      var fulfilling = S.waitingSession && String(S.waitingSession.datasetId) === String(id);
+      if (!fulfilling && dirty() && !window.confirm("Load this saved file? Trades in this replay will be cleared.")) {
+        this.value = S.meta && S.bars.length ? S.meta.id : "";
         return;
       }
       store.getDataset(id).then(function (dataset) {
         if (!dataset) return;
+        if (takeWaiting(dataset)) return;
         adopt(dataset, true);
         setStatus("Loaded " + (dataset.demo ? "Demo data: BTC" : dataset.name) + ".");
       }).catch(function () { setStatus("That saved file could not be opened."); });
@@ -1727,6 +1796,7 @@
       },
       onBracketEnd: function () { scheduleSave(); },
       onStudiesChange: function () { scheduleSave(); },
+      onDrawingsChange: function () { scheduleSave(); },
       repaint: function () { paint(false); },
       spec: function () {
         var inst = instrumentById(S.settings.instrument);
