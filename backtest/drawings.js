@@ -26,6 +26,7 @@
       gesture: null
     };
     var editor = null;
+    var haloPass = false;
 
     function spec() {
       var raw = opts.getSpec ? opts.getSpec() : {};
@@ -58,9 +59,22 @@
       return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha + ")";
     }
 
+    function coarsePointer() {
+      try {
+        if (window.matchMedia) {
+          if (window.matchMedia("(pointer: coarse)").matches) return true;
+          if (window.matchMedia("(max-width: 768px)").matches) return true;
+        }
+      } catch (err) { /* matchMedia can throw in locked-down browsers */ }
+      return false;
+    }
+
     function hitRadius() {
-      var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
-      return coarse ? 14 : 6;
+      return coarsePointer() ? 18 : 6;
+    }
+
+    function tapSlop() {
+      return coarsePointer() ? 12 : 4;
     }
 
     function uid() {
@@ -229,6 +243,24 @@
       return null;
     }
 
+    function setSelected(id) {
+      var next = id || "";
+      if (state.selected === next) return;
+      state.selected = next;
+      if (opts.onSelect) opts.onSelect(next);
+    }
+
+    function removeById(id) {
+      if (!id) return false;
+      var next = state.items.filter(function (item) { return item.id !== id; });
+      if (next.length === state.items.length) return false;
+      state.items = next;
+      if (state.selected === id) setSelected("");
+      persist();
+      render();
+      return true;
+    }
+
     function persist() {
       if (!state.datasetId) return;
       try {
@@ -245,7 +277,7 @@
       if (state.datasetId && state.datasetId !== next) persist();
       state.datasetId = next;
       state.items = [];
-      state.selected = "";
+      setSelected("");
       state.draft = null;
       state.gesture = null;
       closeEditor(false);
@@ -318,18 +350,27 @@
     }
 
     function stroke(color, width, dash) {
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      if (haloPass) {
+        ctx.strokeStyle = ink();
+        ctx.lineWidth = (width || 1.5) + 4;
+        ctx.setLineDash([]);
+        return;
+      }
       ctx.strokeStyle = color;
       ctx.lineWidth = width || 1.5;
       ctx.setLineDash(dash || []);
     }
 
     function handleAt(x, y) {
+      var s = coarsePointer() ? 7 : 4;
       ctx.fillStyle = "#ffffff";
       ctx.strokeStyle = ink();
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 1.5;
       ctx.setLineDash([]);
-      ctx.fillRect(x - 4, y - 4, 8, 8);
-      ctx.strokeRect(x - 4, y - 4, 8, 8);
+      ctx.fillRect(x - s, y - s, s * 2, s * 2);
+      ctx.strokeRect(x - s, y - s, s * 2, s * 2);
     }
 
     function rayEnd(x1, y1, x2, y2, box) {
@@ -385,11 +426,13 @@
         ctx.lineTo(box.w, y);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = color;
-        ctx.font = "11px " + (opts.font || "Segoe UI, sans-serif");
-        ctx.textAlign = "right";
-        ctx.textBaseline = "bottom";
-        ctx.fillText(fmtPx(item.points[0].p), box.w - 4, y - 2);
+        if (!haloPass) {
+          ctx.fillStyle = color;
+          ctx.font = "11px " + (opts.font || "Segoe UI, sans-serif");
+          ctx.textAlign = "right";
+          ctx.textBaseline = "bottom";
+          ctx.fillText(fmtPx(item.points[0].p), box.w - 4, y - 2);
+        }
         return;
       }
       if (item.type === "vline") {
@@ -413,8 +456,10 @@
         if (item.type === "rect") {
           var left = Math.min(xa, xb);
           var top = Math.min(ya, yb);
-          ctx.fillStyle = hexAlpha(color, 0.12);
-          ctx.fillRect(left, top, Math.abs(xb - xa), Math.abs(yb - ya));
+          if (!haloPass) {
+            ctx.fillStyle = hexAlpha(color, 0.12);
+            ctx.fillRect(left, top, Math.abs(xb - xa), Math.abs(yb - ya));
+          }
           stroke(color, 1.5, preview ? [4, 3] : []);
           ctx.strokeRect(left, top, Math.abs(xb - xa), Math.abs(yb - ya));
           return;
@@ -434,11 +479,13 @@
           ctx.moveTo(xStart, y);
           ctx.lineTo(box.w, y);
           ctx.stroke();
-          ctx.fillStyle = color;
-          ctx.font = "11px " + (opts.font || "Segoe UI, sans-serif");
-          ctx.textAlign = "left";
-          ctx.textBaseline = "bottom";
-          ctx.fillText(level + "  " + fmtPx(price), xStart + 4, y - 1);
+          if (!haloPass) {
+            ctx.fillStyle = color;
+            ctx.font = "11px " + (opts.font || "Segoe UI, sans-serif");
+            ctx.textAlign = "left";
+            ctx.textBaseline = "bottom";
+            ctx.fillText(level + "  " + fmtPx(price), xStart + 4, y - 1);
+          }
         });
         return;
       }
@@ -447,9 +494,18 @@
         var ty = yForPrice(item.points[0].p);
         if (tx == null || ty == null) return;
         ctx.font = "13px " + (opts.font || "Segoe UI, sans-serif");
-        ctx.fillStyle = color;
         ctx.textAlign = "left";
         ctx.textBaseline = "bottom";
+        if (haloPass) {
+          var label = item.text || "Text";
+          var width = Math.max(16, ctx.measureText(label).width);
+          ctx.fillStyle = "rgba(255,255,255,0.92)";
+          ctx.fillRect(tx - 4, ty - 18, width + 8, 22);
+          stroke(color, 1.5, []);
+          ctx.strokeRect(tx - 4, ty - 18, width + 8, 22);
+          return;
+        }
+        ctx.fillStyle = color;
         ctx.fillText(item.text || "", tx, ty);
         return;
       }
@@ -465,10 +521,12 @@
       if (x1 == null || x2 == null || yE == null || yS == null || yT == null) return;
       var profit = upColor();
       var loss = downColor();
-      ctx.fillStyle = hexAlpha(profit, 0.16);
-      ctx.fillRect(x1, Math.min(yE, yT), x2 - x1, Math.abs(yT - yE));
-      ctx.fillStyle = hexAlpha(loss, 0.16);
-      ctx.fillRect(x1, Math.min(yE, yS), x2 - x1, Math.abs(yS - yE));
+      if (!haloPass) {
+        ctx.fillStyle = hexAlpha(profit, 0.16);
+        ctx.fillRect(x1, Math.min(yE, yT), x2 - x1, Math.abs(yT - yE));
+        ctx.fillStyle = hexAlpha(loss, 0.16);
+        ctx.fillRect(x1, Math.min(yE, yS), x2 - x1, Math.abs(yS - yE));
+      }
       stroke(profit, 1.25, []);
       ctx.strokeRect(x1, Math.min(yE, yT), x2 - x1, Math.abs(yT - yE));
       stroke(loss, 1.25, []);
@@ -491,6 +549,7 @@
       ctx.textBaseline = "middle";
       var midX = (x1 + x2) / 2;
       function placeText(text, y, color) {
+        if (haloPass) return;
         ctx.fillStyle = color;
         var width = ctx.measureText(text).width;
         var boxW = Math.abs(x2 - x1);
@@ -558,13 +617,23 @@
       ctx.save();
       clipPlot();
       drawBands();
-      state.items.forEach(function (item) { drawItem(item, false); });
+      var selected = null;
+      state.items.forEach(function (item) {
+        if (state.selected && item.id === state.selected) {
+          selected = item;
+          return;
+        }
+        drawItem(item, false);
+      });
       if (state.draft) drawItem(state.draft, true);
-      ctx.restore();
-      if (state.selected) {
-        var sel = find(state.selected);
-        if (sel) drawHandles(sel);
+      if (selected) {
+        haloPass = true;
+        drawItem(selected, false);
+        haloPass = false;
+        drawItem(selected, false);
       }
+      ctx.restore();
+      if (selected) drawHandles(selected);
     }
 
     function distSeg(px, py, x1, y1, x2, y2) {
@@ -747,7 +816,7 @@
         var item = makePointItem("text", [point]);
         item.text = value.slice(0, 80);
         state.items.push(item);
-        state.selected = item.id;
+        setSelected(item.id);
         persist();
       }
       render();
@@ -786,11 +855,18 @@
     function pointerDown(event) {
       if (event.button != null && event.button !== 0) return false;
       var loc = local(event);
+      if (state.tool === "eraser") {
+        if (!inPlot(loc.x, loc.y)) return false;
+        var erased = hitTest(loc.x, loc.y);
+        if (!erased) return false;
+        removeById(erased.id);
+        return true;
+      }
       if (state.tool === "select") {
         if (!inPlot(loc.x, loc.y)) return false;
         var hit = hitTest(loc.x, loc.y);
         if (!hit) {
-          state.selected = "";
+          setSelected("");
           render();
           return false;
         }
@@ -799,14 +875,16 @@
           openEditor(item.points[0], item);
           return true;
         }
-        state.selected = hit.id;
+        setSelected(hit.id);
         var origin = readPoint(event) || { t: 0, p: 0 };
         state.gesture = {
-          kind: hit.handle ? "handle" : "body",
+          kind: "pending",
           id: hit.id,
           handle: hit.handle,
           origin: origin,
-          snapshot: clone(item)
+          snapshot: clone(item),
+          x: loc.x,
+          y: loc.y
         };
         render();
         return true;
@@ -817,7 +895,7 @@
         openEditor(pt, null);
         return true;
       }
-      state.selected = "";
+      setSelected("");
       if (state.tool === "hline" || state.tool === "hray" || state.tool === "vline") {
         state.draft = makePointItem(state.tool, [pt]);
         state.gesture = { kind: "draft", origin: pt };
@@ -899,9 +977,17 @@
 
     function pointerMove(event) {
       if (!state.gesture && !state.draft) return false;
+      var g = state.gesture;
+      if (g && g.kind === "pending") {
+        var loc = local(event);
+        var dx = loc.x - g.x;
+        var dy = loc.y - g.y;
+        var slop = tapSlop();
+        if (dx * dx + dy * dy < slop * slop) return true;
+        g.kind = g.handle ? "handle" : "body";
+      }
       var cur = readPoint(event);
       if (!cur) return true;
-      var g = state.gesture;
       if (g && g.kind === "draft" && state.draft) updateDraft(state.draft, g.origin, cur);
       else if (g && (g.kind === "body" || g.kind === "handle")) {
         var item = find(g.id);
@@ -915,19 +1001,22 @@
     }
 
     function pointerUp() {
+      var g = state.gesture;
+      var tapped = !!(g && g.kind === "pending");
       var changed = false;
       if (state.draft) {
         if (meaningful(state.draft)) {
           state.items.push(state.draft);
-          state.selected = state.draft.id;
+          setSelected(state.draft.id);
           changed = true;
         }
         state.draft = null;
       }
-      if (state.gesture && state.gesture.kind !== "draft") changed = true;
+      if (g && g.kind !== "draft" && g.kind !== "pending") changed = true;
       state.gesture = null;
       if (changed) persist();
       render();
+      if (tapped && state.tool === "select" && state.selected && opts.onTapSelect) opts.onTapSelect(state.selected);
       return changed;
     }
 
@@ -974,20 +1063,16 @@
       pointerMove: pointerMove,
       pointerUp: pointerUp,
       cursorFor: cursorFor,
+      hasSelection: function () { return !!state.selected && !!find(state.selected); },
       deleteSelected: function () {
-        if (!state.selected) return false;
-        var id = state.selected;
-        state.items = state.items.filter(function (item) { return item.id !== id; });
-        state.selected = "";
-        persist();
-        render();
-        return true;
+        return removeById(state.selected);
       },
       clearAll: function () {
-        if (!state.items.length) return false;
+        if (!state.items.length && !state.draft) return false;
         state.items = [];
-        state.selected = "";
         state.draft = null;
+        state.gesture = null;
+        setSelected("");
         persist();
         render();
         return true;
@@ -996,7 +1081,7 @@
         closeEditor(false);
         state.draft = null;
         state.gesture = null;
-        state.selected = "";
+        setSelected("");
         if (state.tool !== "select") setTool("select");
         else render();
       },
@@ -1010,14 +1095,14 @@
         render();
       },
       isGrabbing: function () {
-        return !!(state.gesture && state.gesture.kind !== "draft");
+        return !!(state.gesture && (state.gesture.kind === "body" || state.gesture.kind === "handle"));
       },
       exportItems: function () { return clone(state.items); },
       importItems: function (items) {
         state.items = clone(items || []);
-        state.selected = "";
         state.draft = null;
         state.gesture = null;
+        setSelected("");
         persist();
         render();
       }

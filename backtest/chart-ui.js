@@ -37,6 +37,7 @@
     text: '<path d="M6 6h12M12 6v12M9 18h6"/>',
     magnet: '<path d="M7 12V8a5 5 0 0 1 10 0v4"/><path d="M7 12v2.5M17 12v2.5M7 16.5h3.2M13.8 16.5H17"/>',
     trash: '<path d="M5 8h14M9 8V6h6v2M8 8l1 11h6l1-11"/>',
+    eraser: '<path d="M4 14.5 13.2 5.3a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8L10 19.5H5.2L4 14.5z"/><path d="M8 20h12"/>',
     clear: '<path d="M4 13 12 5l7 7-7 7H4v-6z"/>'
   };
 
@@ -1179,7 +1180,16 @@
         btn.setAttribute("aria-pressed", on ? "true" : "false");
       });
       applyGesture();
-      if (phone()) setDrawSheet(false);
+      syncDrawActions();
+      if (phone() && tool !== "select") setDrawSheet(false);
+    }
+
+    function syncDrawActions() {
+      var selected = !!(drawings && drawings.hasSelection && drawings.hasSelection());
+      document.querySelectorAll('#toolbar [data-action="delete"]').forEach(function (btn) {
+        btn.disabled = !selected;
+        btn.classList.toggle("is-on", selected);
+      });
     }
 
     function applyGesture() {
@@ -1214,7 +1224,7 @@
         ["short", "short", "Short position"],
         ["text", "text", "Text"]
       ];
-      var html = "";
+      var html = '<div class="bt-tool-scroll">';
       tools.forEach(function (tool) {
         var on = tool[0] === "select";
         html += '<button type="button" class="bt-tool' + (on ? " is-on" : "") + '" data-tool="' + tool[0] + '" aria-pressed="' + (on ? "true" : "false") + '" title="' + tool[2] + '" aria-label="' + tool[2] + '">' + icon(tool[1]) + "</button>";
@@ -1222,8 +1232,12 @@
       html += '<span class="bt-tool-gap"></span>';
       html += '<button type="button" class="bt-tool" data-action="magnet" aria-pressed="false" title="Magnet: snap to open, high, low, close" aria-label="Magnet snap to OHLC">' + icon("magnet") + "</button>";
       html += '<label class="bt-swatch" title="Drawing color"><input id="draw-color" type="color" value="' + theme().accent + '" aria-label="Drawing color"></label>';
-      html += '<button type="button" class="bt-tool" data-action="delete" title="Delete selected drawing" aria-label="Delete selected drawing">' + icon("trash") + "</button>";
-      html += '<button type="button" class="bt-tool" data-action="clear" title="Clear all drawings" aria-label="Clear all drawings">' + icon("clear") + "</button>";
+      html += "</div>";
+      html += '<div class="bt-tool-actions">';
+      html += '<button type="button" class="bt-tool bt-action" data-tool="eraser" aria-pressed="false" title="Eraser" aria-label="Eraser">' + icon("eraser") + '<span class="bt-action-label">Eraser</span></button>';
+      html += '<button type="button" class="bt-tool bt-action" data-action="delete" disabled title="Delete selected drawing" aria-label="Delete selected drawing">' + icon("trash") + '<span class="bt-action-label">Delete</span></button>';
+      html += '<button type="button" class="bt-tool bt-action bt-clear" data-action="clear" title="Clear all drawings" aria-label="Clear all drawings">' + icon("clear") + '<span class="bt-action-label">Clear all drawings</span></button>';
+      html += "</div>";
       host.innerHTML = html;
     }
 
@@ -1243,7 +1257,14 @@
         getUp: function () { return theme().up; },
         getDown: function () { return theme().down; },
         font: look.font,
-        onTool: function () { applyGesture(); }
+        onTool: function () { applyGesture(); },
+        onSelect: function () { syncDrawActions(); },
+        onTapSelect: function () {
+          syncDrawActions();
+          if (!phone()) return;
+          armSwallow();
+          setTimeout(function () { setDrawSheet(true); }, 30);
+        }
       });
       drawings.setColor(look.accent);
       if (S.meta && S.meta.id) drawings.setDataset(S.meta.id);
@@ -1278,7 +1299,8 @@
     }
 
     function bindPointers(el) {
-      el.addEventListener("pointerdown", function (event) {
+      document.addEventListener("pointerdown", function (event) {
+        if (!event.target || !el.contains(event.target)) return;
         if (event.button != null && event.button !== 0) return;
         pointers[event.pointerId] = true;
         if (Object.keys(pointers).length > 1) {
@@ -1298,9 +1320,9 @@
             try { el.setPointerCapture(event.pointerId); } catch (err2) { /* ignore */ }
           }
           event.preventDefault();
-          if (drawings.getTool() === "select") event.stopPropagation();
+          event.stopPropagation();
         }
-      }, true);
+      }, { capture: true, passive: false });
       el.addEventListener("pointermove", function (event) {
         if (S.drag) {
           var price = priceAt(event);
@@ -1572,6 +1594,12 @@
       var tools = $("toolbar");
       if (tools) {
         tools.addEventListener("click", function (event) {
+          if (swallowClick) {
+            swallowClick = false;
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
           var btn = event.target.closest ? event.target.closest("button") : null;
           if (!btn || !tools.contains(btn)) return;
           if (btn.getAttribute("data-tool")) {
@@ -1586,7 +1614,7 @@
             btn.setAttribute("aria-pressed", on ? "true" : "false");
           } else if (action === "delete" && drawings) drawings.deleteSelected();
           else if (action === "clear" && drawings && drawings.clearAll) {
-            if (window.confirm("Remove every drawing on this chart?")) drawings.clearAll();
+            if (window.confirm("Clear all drawings?")) drawings.clearAll();
           }
         });
       }

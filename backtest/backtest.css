@@ -306,6 +306,11 @@
 }
 .bt-tool:hover, .bt-iconbtn:hover, .bt-tf:hover, .bt-tvbtn:hover { background: var(--accent-soft); }
 .bt-tool-gap { height: 8px; }
+.bt-tool-scroll,
+.bt-tool-actions { display: contents; }
+.bt-action-label { display: none; }
+.bt-tool:disabled { opacity: 0.38; cursor: default; }
+.bt-tool:disabled:hover { background: transparent; }
 .bt-swatch {
   display: flex;
   align-items: center;
@@ -709,15 +714,44 @@
     right: 0;
     bottom: calc(62px + env(safe-area-inset-bottom));
     width: auto;
-    flex-direction: row;
-    overflow-x: auto;
+    flex-direction: column;
+    align-items: stretch;
+    overflow: hidden;
+    gap: 4px;
     border-right: 0;
     border-top: 1px solid var(--line);
     box-shadow: 0 -8px 24px rgba(22, 28, 36, 0.12);
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
   }
   .bt-toolbar.is-open { display: flex; }
+  .bt-tool-scroll {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 2px;
+    overflow-x: auto;
+    width: 100%;
+  }
+  .bt-tool-actions {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
   .bt-tool, .bt-swatch { width: 44px; height: 44px; flex: none; }
+  .bt-tool.bt-action {
+    width: auto;
+    padding: 0 10px;
+    gap: 4px;
+  }
+  .bt-action-label {
+    display: inline;
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
   .bt-tool-gap { width: 8px; height: auto; }
   body.bt-draw-open .bt-fab { display: none; }
   .tool .bt-tvbar input[type="date"],

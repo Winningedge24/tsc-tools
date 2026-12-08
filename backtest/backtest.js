@@ -547,6 +547,7 @@
       applyInstrument(dataset);
       S.studies = chartUi ? chartUi.defaultStudies() : [];
       S.sessionId = uid("sess");
+      if (S.booting) S.provisionalId = S.sessionId;
       S.sessionName = dataset.demo ? "BTC demo" : (dataset.symbol || dataset.name || "Replay");
       S.tf = "1m";
       resetEngine();
@@ -928,6 +929,8 @@
     }
     var empty = $("sessions-empty");
     if (empty) empty.hidden = list.length > 0;
+    var syncNote = $("sessions-sync");
+    if (syncNote) syncNote.hidden = !!(store.isSignedIn && store.isSignedIn());
     var active = document.activeElement;
     var editing = active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA");
     if (editing && $("panel-sessions") && $("panel-sessions").contains(active)) return;
@@ -1639,6 +1642,15 @@
     $("ticket-close").addEventListener("click", function () { setTicket(false); });
     $("ticket-backdrop").addEventListener("click", function () { setTicket(false); });
     if (chartUi) chartUi.bindChrome();
+    document.addEventListener("pointerdown", function () { handsOff = false; }, true);
+    document.addEventListener("keydown", function () { handsOff = false; }, true);
+    if (store.onChange) {
+      store.onChange(function (book, info) {
+        renderSessions();
+        if (S.booting || !info || !info.hydrated) return;
+        followCloudSession();
+      });
+    }
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
         setTicket(false);
@@ -1646,7 +1658,7 @@
         return;
       }
       var tag = (event.target && event.target.tagName || "").toLowerCase();
-      if (tag === "input" || tag === "select" || tag === "textarea") return;
+      if (tag === "input" || tag === "select" || tag === "textarea" || (event.target && event.target.isContentEditable)) return;
       if ((event.key === "Delete" || event.key === "Backspace") && chartUi && chartUi.deleteSelected()) {
         event.preventDefault();
         return;
@@ -1666,6 +1678,33 @@
     if (mq.addEventListener) mq.addEventListener("change", onPhone);
     else if (mq.addListener) mq.addListener(onPhone);
     setTicket(false);
+  }
+
+  var handsOff = true;
+  var followedCloud = false;
+
+  function followCloudSession() {
+    if (followedCloud || !handsOff || !store.isSignedIn || !store.isSignedIn()) return Promise.resolve(false);
+    var book = store.readSessions();
+    if (!book.activeId || book.activeId === S.sessionId) {
+      followedCloud = true;
+      return Promise.resolve(false);
+    }
+    var session = sessionById(book.activeId);
+    if (!session || !session.datasetId) return Promise.resolve(false);
+    followedCloud = true;
+    var drop = S.provisionalId;
+    return Promise.resolve(resume(session)).then(function () {
+      if (!drop || drop === S.sessionId) return true;
+      var saved = store.readSessions();
+      var junk = null;
+      saved.sessions.forEach(function (item) { if (item.id === drop) junk = item; });
+      if (!junk || (junk.trades && junk.trades.length)) return true;
+      saved.sessions = saved.sessions.filter(function (item) { return item.id !== drop; });
+      if (saved.activeId === drop) saved.activeId = S.sessionId;
+      store.writeSessions(saved);
+      return true;
+    });
   }
 
   function boot() {
@@ -1710,12 +1749,18 @@
     var active = null;
     book.sessions.forEach(function (session) { if (session.id === book.activeId) active = session; });
     var start = active && active.datasetId ? resume(active) : loadDemo(false);
-    Promise.resolve(start).then(function () {
+    var ready = store.whenReady ? store.whenReady() : Promise.resolve({ signedIn: false, hydrated: false });
+    Promise.all([Promise.resolve(start), ready]).then(function (parts) {
+      var info = parts[1] || {};
+      if (info.hydrated) return followCloudSession();
+      return false;
+    }).then(function () {
       S.booting = false;
       saveSession();
       return refreshDatasets();
     }).then(renderSessions).catch(function () {
       S.booting = false;
+      saveSession();
       return loadDemo(false);
     });
   }
