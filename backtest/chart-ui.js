@@ -51,6 +51,7 @@
     var rangeLock = false;
     var crossLock = false;
     var settingsId = "";
+    var swallowClick = false;
     var pointers = {};
 
     function toHex(value, fallback) {
@@ -735,7 +736,7 @@
           '<span class="bt-leg-name">' + name + "</span>" +
           '<span class="bt-leg-val" data-leg-val="' + deps.esc(study.id) + '"></span>' +
           '<button type="button" class="bt-iconbtn" data-act="eye" data-id="' + deps.esc(study.id) + '" aria-label="' + (study.visible === false ? "Show " : "Hide ") + name + '">' + icon("cursor").replace("M5 3.5", "M2 12") + "</button>" +
-          '<button type="button" class="bt-iconbtn" data-act="gear" data-id="' + deps.esc(study.id) + '" aria-label="Settings for ' + name + '">⚙</button>' +
+          '<button type="button" class="bt-iconbtn" data-act="gear" data-id="' + deps.esc(study.id) + '" aria-expanded="' + (settingsId === study.id ? "true" : "false") + '" aria-label="Settings for ' + name + '">⚙</button>' +
           '<button type="button" class="bt-iconbtn" data-act="x" data-id="' + deps.esc(study.id) + '" aria-label="Remove ' + name + '">×</button>' +
           "</div>";
       });
@@ -769,9 +770,10 @@
       if (!study) {
         host.hidden = true;
         host.innerHTML = "";
+        markGears();
         return;
       }
-      var html = '<div class="bt-settings-head"><strong>' + deps.esc(labelOf(study)) + '</strong><button type="button" class="bt-iconbtn" id="settings-close" aria-label="Close settings">×</button></div><div class="bt-settings-grid">';
+      var html = '<div class="bt-settings-head"><strong>' + deps.esc(labelOf(study)) + '</strong><button type="button" class="bt-iconbtn" data-act="settings-close" aria-label="Close settings">×</button></div><div class="bt-settings-grid">';
       var p = study.params || {};
       if (study.type === "ema" || study.type === "sma" || study.type === "rsi") html += field(study, "length", "Length", "1", "1", "400");
       if (study.type === "kc") {
@@ -831,11 +833,34 @@
           changed();
         });
       }
-      var close = $("settings-close");
-      if (close) close.addEventListener("click", function () {
-        settingsId = "";
-        renderSettings();
-      });
+      markGears();
+    }
+
+    function markGears() {
+      var nodes = document.querySelectorAll("#legend [data-act='gear']");
+      for (var i = 0; i < nodes.length; i++) {
+        var on = !!settingsId && nodes[i].getAttribute("data-id") === settingsId;
+        nodes[i].setAttribute("aria-expanded", on ? "true" : "false");
+      }
+    }
+
+    function closeSettings() {
+      if (!settingsId) return;
+      settingsId = "";
+      renderSettings();
+    }
+
+    function armSwallow() {
+      swallowClick = true;
+      setTimeout(function () { swallowClick = false; }, 450);
+    }
+
+    function settingsCloseTarget(target) {
+      if (!target || !target.closest) return null;
+      var btn = target.closest('[data-act="settings-close"]');
+      var legend = $("legend");
+      if (!btn || !legend || !legend.contains(btn)) return null;
+      return btn;
     }
 
     function touch() {
@@ -906,15 +931,22 @@
       var menu = $("ind-menu");
       var btn = $("ind-btn");
       if (!menu || !btn) return;
+      open = !!open;
+      if (open) {
+        closeSettings();
+        setDrawSheet(false);
+      }
       menu.hidden = !open;
       btn.setAttribute("aria-expanded", open ? "true" : "false");
+      var search = $("ind-search");
       if (open) {
-        var search = $("ind-search");
         if (search) {
           search.value = "";
           renderCatalog("");
           setTimeout(function () { try { search.focus(); } catch (err) { /* ignore */ } }, 0);
         }
+      } else if (search && document.activeElement === search) {
+        search.blur();
       }
     }
 
@@ -942,10 +974,15 @@
     function setDrawSheet(open) {
       var bar = $("toolbar");
       if (!bar) return;
-      bar.classList.toggle("is-open", !!open);
+      open = !!open;
+      if (open) {
+        setMenu(false);
+        closeSettings();
+      }
+      bar.classList.toggle("is-open", open);
       var btn = $("draw-toggle");
       if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
-      document.body.classList.toggle("bt-draw-open", !!open && phone());
+      document.body.classList.toggle("bt-draw-open", open && phone());
     }
 
     function selectTool(tool) {
@@ -1305,21 +1342,44 @@
           var btn = event.target.closest ? event.target.closest("[data-add]") : null;
           if (!btn) return;
           addStudy(btn.getAttribute("data-add"));
-          renderCatalog(search ? search.value : "");
+          setMenu(false);
         });
       }
       var legend = $("legend");
       if (legend) {
+        legend.addEventListener("pointerdown", function (event) {
+          if (!settingsCloseTarget(event.target)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          armSwallow();
+          closeSettings();
+        });
         legend.addEventListener("click", function (event) {
+          if (swallowClick) {
+            swallowClick = false;
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
           var btn = event.target.closest ? event.target.closest("[data-act]") : null;
-          if (!btn) return;
-          var id = btn.getAttribute("data-id");
+          if (!btn || !legend.contains(btn)) return;
           var act = btn.getAttribute("data-act");
+          if (act === "settings-close") {
+            event.preventDefault();
+            closeSettings();
+            return;
+          }
+          var id = btn.getAttribute("data-id");
           if (act === "eye") toggleStudy(id);
           else if (act === "x") removeStudy(id);
           else if (act === "gear") {
-            settingsId = settingsId === id ? "" : id;
-            renderSettings();
+            if (settingsId === id) closeSettings();
+            else {
+              settingsId = id;
+              setMenu(false);
+              setDrawSheet(false);
+              renderSettings();
+            }
           }
         });
       }
@@ -1356,11 +1416,25 @@
           setDrawSheet(!$("toolbar").classList.contains("is-open"));
         });
       }
+      document.addEventListener("click", function (event) {
+        if (!swallowClick) return;
+        swallowClick = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }, true);
       document.addEventListener("pointerdown", function (event) {
+        var target = event.target;
+        if (!target || !target.closest) return;
         var menu = $("ind-menu");
-        var btn = $("ind-btn");
-        if (menu && !menu.hidden && !menu.contains(event.target) && event.target !== btn) setMenu(false);
-      });
+        var indBtn = $("ind-btn");
+        var inMenu = !!(menu && (menu.contains(target) || target === indBtn || (indBtn && indBtn.contains(target))));
+        if (menu && !menu.hidden && !inMenu) setMenu(false);
+        var legend = $("legend");
+        if (settingsId && legend && !legend.contains(target)) {
+          closeSettings();
+          event.stopPropagation();
+        }
+      }, true);
       renderLegendStructure();
     }
 
@@ -1382,8 +1456,8 @@
       closeDrawSheet: function () { setDrawSheet(false); },
       closeOverlays: function () {
         setMenu(false);
-        settingsId = "";
-        renderSettings();
+        closeSettings();
+        setDrawSheet(false);
         if (drawings) drawings.cancel();
         document.querySelectorAll("[data-tool]").forEach(function (btn) {
           var on = btn.getAttribute("data-tool") === "select";
