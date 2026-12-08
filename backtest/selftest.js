@@ -575,6 +575,46 @@ check("journal adapter tags Backtest and keeps existing trades", function () {
   assert.strictEqual(checked.journal.trades[1].tags[0], "Backtest");
 });
 
+check("session drawings merge by id and stay under 1MB", function () {
+  var store = require("./store.js");
+  var book = {
+    version: 1,
+    activeId: "a",
+    sessions: [{
+      id: "a",
+      datasetId: "ds-1",
+      drawings: [{ id: "1", type: "trend" }],
+      updatedAt: "2020-01-01T00:00:00.000Z"
+    }]
+  };
+  var cache = { "ds-1": [{ id: "1", type: "trend" }, { id: "2", type: "hline" }, { id: "2", type: "dup" }] };
+  var once = store.mergeDrawingsIntoBook(book, cache);
+  assert.strictEqual(once.changed, true);
+  assert.strictEqual(once.book.sessions[0].drawings.length, 2);
+  assert.strictEqual(once.book.sessions[0].drawings[0].id, "1");
+  assert.strictEqual(once.book.sessions[0].drawings[1].id, "2");
+  assert.notStrictEqual(once.book.sessions[0].updatedAt, "2020-01-01T00:00:00.000Z");
+  var twice = store.mergeDrawingsIntoBook(once.book, cache);
+  assert.strictEqual(twice.changed, false);
+  assert.strictEqual(twice.book.sessions[0].drawings.length, 2);
+  assert.strictEqual(twice.book.sessions[0].updatedAt, once.book.sessions[0].updatedAt);
+  var kept = store.sessionPayload({ id: "s1", name: "Replay", drawings: [{ id: "a", type: "trend" }] }, "s1");
+  assert.strictEqual(kept.drawings.length, 1);
+  assert.strictEqual(kept.bookActiveId, "s1");
+  var huge = store.sessionPayload({
+    id: "s2",
+    name: "Replay",
+    drawings: [{ id: "big", text: new Array(950000).join("x") }, { id: "keep", type: "hline" }]
+  }, "");
+  assert.ok(huge);
+  assert.ok(store.byteLength(JSON.stringify(huge)) <= store.PAYLOAD_LIMIT);
+  assert.ok(huge.drawings.length < 2);
+  assert.strictEqual(store.missingDatasetPrompt({
+    tf: "5m",
+    summary: { datasetName: "mnq.csv", symbol: "MNQH4", tf: "1m" }
+  }), "Load mnq.csv (MNQH4) · 5m to continue this replay. The cursor is saved.");
+});
+
 if (failures) {
   console.error(failures + " failed");
   process.exit(1);

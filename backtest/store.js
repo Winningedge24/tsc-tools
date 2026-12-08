@@ -1,7 +1,9 @@
 /* Parsed bars live in IndexedDB and stay on this device.
    Replay sessions (cursor, trades, settings, drawings) live in localStorage.
-   When the site header has a Discord session, those sessions also sync to
-   public.backtest_sessions through the public anon key. No service-role key. */
+   Drawings also stay in tsc-bt-drawings-v1, one list per dataset, as the
+   signed-out cache. When the site header has a Discord session, the session
+   object — drawings included — syncs to public.backtest_sessions through the
+   public anon key. No service-role key. The row stays under 1MB. */
 (function (root, factory) {
   "use strict";
   var api = factory();
@@ -13,6 +15,8 @@
   var DB_NAME = "tsc-backtest-v1";
   var DB_STORE = "datasets";
   var SESSION_KEY = "tsc-backtest-sessions-v1";
+  var DRAW_KEY = "tsc-bt-drawings-v1";
+  var DRAW_MERGED_KEY = "tsc-bt-drawings-merged-v1";
   var CLOUD_TABLE = "backtest_sessions";
   var SAVE_MS = 800;
   var READY_MS = 5000;
@@ -276,14 +280,113 @@
     };
   }
 
-  function cloudRow(session, activeId) {
-    if (!session || !session.id || !userId) return null;
+  function byteLength(text) {
+    var n = 0;
+    for (var i = 0; i < text.length; i++) {
+      var c = text.charCodeAt(i);
+      if (c < 0x80) n += 1;
+      else if (c < 0x800) n += 2;
+      else if (c >= 0xD800 && c <= 0xDBFF) {
+        n += 4;
+        i += 1;
+      } else n += 3;
+    }
+    return n;
+  }
+
+  function sessionPayload(session, activeId) {
+    if (!session || session.id == null || session.id === "") return null;
     var data = clone(session);
     delete data.bookActiveId;
     data.bookActiveId = activeId || "";
+    if (!Array.isArray(data.drawings)) data.drawings = [];
+    else data.drawings = data.drawings.slice();
     var encoded = "";
     try { encoded = JSON.stringify(data); } catch (err) { return null; }
-    if (encoded.length > PAYLOAD_LIMIT) return null;
+    var drawings = data.drawings;
+    while (drawings.length && byteLength(encoded) > PAYLOAD_LIMIT) {
+      drawings.pop();
+      data.drawings = drawings;
+      try { encoded = JSON.stringify(data); } catch (err2) { return null; }
+    }
+    if (byteLength(encoded) > PAYLOAD_LIMIT) return null;
+    return data;
+  }
+
+  function readDrawCache() {
+    try {
+      if (typeof localStorage === "undefined") return {};
+      var data = JSON.parse(localStorage.getItem(DRAW_KEY) || "{}");
+      if (!data || typeof data !== "object" || Array.isArray(data)) return {};
+      return data;
+    } catch (err) {
+      return {};
+    }
+  }
+
+  function drawingsWereMerged() {
+    try {
+      return typeof localStorage !== "undefined" && localStorage.getItem(DRAW_MERGED_KEY) === "1";
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function markDrawingsMerged() {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(DRAW_MERGED_KEY, "1");
+    } catch (err) { /* private mode */ }
+  }
+
+  function unionDrawings(existing, extra) {
+    var seen = {};
+    var out = [];
+    function add(list) {
+      (list || []).forEach(function (item) {
+        if (!item || typeof item !== "object") return;
+        var id = item.id == null ? "" : String(item.id);
+        if (!id || seen[id]) return;
+        seen[id] = true;
+        out.push(item);
+      });
+    }
+    add(existing);
+    var before = out.length;
+    add(extra);
+    return { items: out, added: out.length > before };
+  }
+
+  function mergeDrawingsIntoBook(book, cache) {
+    var next = normalizeBook(book);
+    var changed = false;
+    var stamp = new Date().toISOString();
+    next.sessions.forEach(function (session) {
+      var local = cache && session.datasetId ? cache[String(session.datasetId)] : null;
+      if (!Array.isArray(local) || !local.length) return;
+      var merged = unionDrawings(session.drawings, local);
+      if (!merged.added) return;
+      session.drawings = merged.items;
+      session.updatedAt = stamp;
+      changed = true;
+    });
+    return { book: next, changed: changed };
+  }
+
+  function missingDatasetPrompt(session) {
+    var summary = session && session.summary ? session.summary : {};
+    var name = summary.datasetName || "the same data file";
+    var symbol = summary.symbol || "";
+    var tf = (session && session.tf) || summary.tf || "";
+    var label = String(name);
+    if (symbol && label.indexOf(String(symbol)) === -1) label += " (" + symbol + ")";
+    if (tf) label += " · " + tf;
+    return "Load " + label + " to continue this replay. The cursor is saved.";
+  }
+
+  function cloudRow(session, activeId) {
+    if (!session || !session.id || !userId) return null;
+    var data = sessionPayload(session, activeId);
+    if (!data) return null;
     var name = String(session.name || "Replay").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 80) || "Replay";
     var row = {
       id: rowIdForSession(session.id),
@@ -371,9 +474,12 @@
       if (serial !== authSerial) return;
       if (!result || result.error) throw result && result.error;
       var merged = mergeSessionBooks(readSessions(), result.data || []);
+      var foldDrawings = !drawingsWereMerged();
+      if (foldDrawings) merged.book = mergeDrawingsIntoBook(merged.book, readDrawCache()).book;
       applyingCloud = true;
       try { writeSessions(merged.book); }
       finally { applyingCloud = false; }
+      if (foldDrawings) markDrawingsMerged();
       return enqueuePush(readSessions());
     });
   }
@@ -442,6 +548,11 @@
     rowIdForSession: rowIdForSession,
     sessionFromCloudRow: sessionFromCloudRow,
     mergeSessionBooks: mergeSessionBooks,
+    mergeDrawingsIntoBook: mergeDrawingsIntoBook,
+    sessionPayload: sessionPayload,
+    missingDatasetPrompt: missingDatasetPrompt,
+    byteLength: byteLength,
+    PAYLOAD_LIMIT: PAYLOAD_LIMIT,
     compactBars: compactBars,
     expandBars: expandBars
   };

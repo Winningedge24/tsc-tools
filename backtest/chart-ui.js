@@ -56,6 +56,10 @@
     var legendCollapsed = false;
     var swallowClick = false;
     var pointers = {};
+    var hold = null;
+    var drawClickGuard = null;
+    var LONG_PRESS_MS = 500;
+    var LONG_PRESS_SLOP = 10;
     try { legendCollapsed = window.localStorage.getItem("tsc-bt-legend-collapsed") === "1"; } catch (err) { legendCollapsed = false; }
 
     function toHex(value, fallback) {
@@ -1038,6 +1042,7 @@
         return;
       }
       settingsId = id;
+      closeDrawMenu();
       setMenu(false);
       setDrawSheet(false);
       renderSettings();
@@ -1115,6 +1120,7 @@
       if (!menu || !btn) return;
       open = !!open;
       if (open) {
+        closeDrawMenu();
         closeSettings();
         setDrawSheet(false);
         selectedId = "";
@@ -1160,6 +1166,7 @@
       if (!bar) return;
       open = !!open;
       if (open) {
+        closeDrawMenu();
         setMenu(false);
         closeSettings();
         selectedId = "";
@@ -1258,6 +1265,7 @@
         getDown: function () { return theme().down; },
         font: look.font,
         onTool: function () { applyGesture(); },
+        onChange: function () { if (deps.onDrawingsChange) deps.onDrawingsChange(); },
         onSelect: function () { syncDrawActions(); },
         onTapSelect: function () {
           syncDrawActions();
@@ -1298,32 +1306,220 @@
       return "";
     }
 
+    function syncSwatch() {
+      var swatch = $("draw-color");
+      if (!swatch || !drawings) return;
+      var color = drawings.selectedColor();
+      if (/^#[0-9a-fA-F]{6}$/.test(color)) swatch.value = color;
+    }
+
+    function closeDrawMenu() {
+      var menu = $("draw-menu");
+      if (!menu || menu.hidden) return;
+      menu.hidden = true;
+    }
+
+    function ensureDrawMenu() {
+      var menu = $("draw-menu");
+      if (menu) return menu;
+      menu = document.createElement("div");
+      menu.id = "draw-menu";
+      menu.className = "bt-draw-menu";
+      menu.hidden = true;
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("aria-label", "Drawing");
+      menu.innerHTML = '<button type="button" role="menuitem" data-draw-act="delete">' + icon("trash") + "<span>Delete</span></button>";
+      document.body.appendChild(menu);
+      menu.addEventListener("contextmenu", function (event) { event.preventDefault(); });
+      menu.addEventListener("click", function (event) {
+        var btn = event.target && event.target.closest ? event.target.closest("[data-draw-act]") : null;
+        if (!btn || btn.getAttribute("data-draw-act") !== "delete") return;
+        event.preventDefault();
+        if (drawings) drawings.deleteSelected();
+        syncSwatch();
+        closeDrawMenu();
+      });
+      return menu;
+    }
+
+    function openDrawMenu(x, y) {
+      setMenu(false);
+      closeSettings();
+      setDrawSheet(false);
+      var menu = ensureDrawMenu();
+      var pad = 8;
+      var left = x;
+      var top = y;
+      menu.hidden = false;
+      menu.style.left = Math.round(left) + "px";
+      menu.style.top = Math.round(top) + "px";
+      var rect = menu.getBoundingClientRect();
+      if (left + rect.width > window.innerWidth - pad) left = window.innerWidth - rect.width - pad;
+      if (top + rect.height > window.innerHeight - pad) top = window.innerHeight - rect.height - pad;
+      if (left < pad) left = pad;
+      if (top < pad) top = pad;
+      menu.style.left = Math.round(left) + "px";
+      menu.style.top = Math.round(top) + "px";
+    }
+
+    function clearHoldTimer() {
+      if (hold && hold.timer) {
+        clearTimeout(hold.timer);
+        hold.timer = 0;
+      }
+    }
+
+    function finishHold(mode, eventLike) {
+      if (!hold || hold.settled) return false;
+      hold.settled = true;
+      clearHoldTimer();
+      var fired = hold.fired;
+      var handed = hold.handed;
+      var origin = hold.point;
+      hold = null;
+      if (fired) {
+        drawClickGuard = { x: origin.clientX, y: origin.clientY, until: Date.now() + 400 };
+        return true;
+      }
+      if (handed) {
+        if (mode === "up" && drawings) {
+          drawings.pointerUp(eventLike);
+          syncSwatch();
+        } else if (mode === "cancel" && drawings) drawings.cancelGesture();
+        return true;
+      }
+      if (mode === "up" && drawings && drawings.pointerDown(origin)) {
+        drawings.pointerUp(eventLike);
+        syncSwatch();
+      } else if (mode === "cancel" && drawings) drawings.cancelGesture();
+      return true;
+    }
+
+    function holdMoved(x, y) {
+      if (!hold || hold.settled || hold.fired || hold.handed) return;
+      var dx = x - hold.x;
+      var dy = y - hold.y;
+      if (dx * dx + dy * dy <= LONG_PRESS_SLOP * LONG_PRESS_SLOP) return;
+      hold.handed = true;
+      clearHoldTimer();
+      if (drawings && drawings.pointerDown(hold.point)) {
+        drawings.pointerMove({ clientX: x, clientY: y, button: 0 });
+      }
+    }
+
+    function armHold(x, y, pointerId, hit) {
+      if (hold && !hold.settled) return true;
+      hold = {
+        id: pointerId,
+        x: x,
+        y: y,
+        hitId: hit.id,
+        point: { clientX: x, clientY: y, button: 0 },
+        fired: false,
+        handed: false,
+        settled: false,
+        timer: 0
+      };
+      hold.timer = setTimeout(function () {
+        if (!hold || hold.settled || hold.handed || hold.fired) return;
+        if (hold.hitId !== hit.id) return;
+        hold.fired = true;
+        if (!drawings || !drawings.select(hit.id)) return;
+        syncSwatch();
+        openDrawMenu(hold.x, hold.y);
+      }, LONG_PRESS_MS);
+      return true;
+    }
+
+    function tryArmHold(x, y, pointerId) {
+      if (!drawings) return false;
+      if (hold && !hold.settled) {
+        if (hold.id == null && pointerId != null) hold.id = pointerId;
+        return true;
+      }
+      if (hitLine({ clientX: x, clientY: y })) return false;
+      var hit = drawings.hitAt({ clientX: x, clientY: y, button: 0 });
+      if (!hit) return false;
+      return armHold(x, y, pointerId, hit);
+    }
+
+    function holdMatches(event) {
+      if (!hold || hold.settled || !event) return false;
+      if (hold.id == null) return event.pointerType === "touch";
+      return event.pointerId === hold.id;
+    }
+
     function bindPointers(el) {
+      el.addEventListener("touchstart", function (event) {
+        if (!event.changedTouches || !event.changedTouches.length) return;
+        if (event.touches && event.touches.length > 1) {
+          finishHold("cancel");
+          return;
+        }
+        var t = event.changedTouches[0];
+        if (!tryArmHold(t.clientX, t.clientY, null)) return;
+        if (event.cancelable) event.preventDefault();
+        event.stopPropagation();
+      }, { capture: true, passive: false });
+      el.addEventListener("touchmove", function (event) {
+        if (!hold || hold.settled) return;
+        var t = event.changedTouches && event.changedTouches[0];
+        if (!t) return;
+        holdMoved(t.clientX, t.clientY);
+        if (event.cancelable) event.preventDefault();
+        event.stopPropagation();
+      }, { capture: true, passive: false });
+      function endOwnedTouch(event) {
+        if (!hold || hold.settled) return;
+        var t = event.changedTouches && event.changedTouches[0];
+        if (!t) return;
+        finishHold(event.type === "touchcancel" ? "cancel" : "up", { clientX: t.clientX, clientY: t.clientY, button: 0 });
+        if (event.cancelable) event.preventDefault();
+        event.stopPropagation();
+      }
+      el.addEventListener("touchend", endOwnedTouch, { capture: true, passive: false });
+      el.addEventListener("touchcancel", endOwnedTouch, { capture: true, passive: false });
       document.addEventListener("pointerdown", function (event) {
         if (!event.target || !el.contains(event.target)) return;
         if (event.button != null && event.button !== 0) return;
+        if (event.pointerType !== "touch" && event.ctrlKey) return;
         pointers[event.pointerId] = true;
         if (Object.keys(pointers).length > 1) {
+          finishHold("cancel");
           if (drawings) drawings.cancelGesture();
           return;
         }
         var hit = hitLine(event);
         if (hit) {
+          finishHold("cancel");
           S.drag = hit;
           try { el.setPointerCapture(event.pointerId); } catch (err) { /* ignore */ }
           event.preventDefault();
           event.stopPropagation();
           return;
         }
+        if (event.pointerType === "touch" && tryArmHold(event.clientX, event.clientY, event.pointerId)) {
+          event.preventDefault();
+          event.stopPropagation();
+          try { el.setPointerCapture(event.pointerId); } catch (err2) { /* ignore */ }
+          return;
+        }
         if (drawings && drawings.pointerDown(event)) {
           if (drawings.getTool() !== "text") {
-            try { el.setPointerCapture(event.pointerId); } catch (err2) { /* ignore */ }
+            try { el.setPointerCapture(event.pointerId); } catch (err3) { /* ignore */ }
           }
           event.preventDefault();
           event.stopPropagation();
         }
       }, { capture: true, passive: false });
       el.addEventListener("pointermove", function (event) {
+        if (holdMatches(event)) {
+          holdMoved(event.clientX, event.clientY);
+          if (hold && hold.handed && drawings) drawings.pointerMove(event);
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         if (S.drag) {
           var price = priceAt(event);
           if (price != null) {
@@ -1352,17 +1548,41 @@
           if (deps.onBracketEnd) deps.onBracketEnd();
           return;
         }
+        if (event && holdMatches(event)) {
+          finishHold(event.type === "pointercancel" ? "cancel" : "up", event);
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         if (drawings) {
           drawings.pointerUp(event);
-          var swatch = $("draw-color");
-          if (swatch) {
-            var color = drawings.selectedColor();
-            if (/^#[0-9a-fA-F]{6}$/.test(color)) swatch.value = color;
-          }
+          syncSwatch();
         }
       }
       el.addEventListener("pointerup", endPointer, true);
       el.addEventListener("pointercancel", endPointer, true);
+      el.addEventListener("contextmenu", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (hold && !hold.settled) {
+          hold.fired = true;
+          clearHoldTimer();
+        }
+        if (!drawings) {
+          closeDrawMenu();
+          return;
+        }
+        var hit = drawings.hitAt(event);
+        if (!hit || !drawings.select(hit.id)) {
+          closeDrawMenu();
+          return;
+        }
+        syncSwatch();
+        openDrawMenu(event.clientX, event.clientY);
+      }, true);
+      el.addEventListener("wheel", function () {
+        closeDrawMenu();
+      }, { capture: true, passive: true });
     }
 
     function timeIndex(list, stamp) {
@@ -1493,6 +1713,7 @@
       }
       S.chart.timeScale().subscribeVisibleLogicalRangeChange(function () {
         if (rangeLock) return;
+        closeDrawMenu();
         syncPaneRanges();
         if (drawings) drawings.render();
       });
@@ -1612,9 +1833,14 @@
             drawings.setMagnet(on);
             btn.classList.toggle("is-on", on);
             btn.setAttribute("aria-pressed", on ? "true" : "false");
-          } else if (action === "delete" && drawings) drawings.deleteSelected();
-          else if (action === "clear" && drawings && drawings.clearAll) {
-            if (window.confirm("Clear all drawings?")) drawings.clearAll();
+          } else if (action === "delete" && drawings) {
+            drawings.deleteSelected();
+            closeDrawMenu();
+          } else if (action === "clear" && drawings && drawings.clearAll) {
+            if (window.confirm("Clear all drawings?")) {
+              drawings.clearAll();
+              closeDrawMenu();
+            }
           }
         });
       }
@@ -1631,14 +1857,30 @@
         });
       }
       document.addEventListener("click", function (event) {
+        if (drawClickGuard) {
+          var guard = drawClickGuard;
+          drawClickGuard = null;
+          var gdx = event.clientX - guard.x;
+          var gdy = event.clientY - guard.y;
+          if (Date.now() <= guard.until && gdx * gdx + gdy * gdy <= 400) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
+        }
         if (!swallowClick) return;
         swallowClick = false;
         event.preventDefault();
         event.stopPropagation();
       }, true);
+      window.addEventListener("scroll", function () { closeDrawMenu(); }, true);
       document.addEventListener("pointerdown", function (event) {
         var target = event.target;
         if (!target || !target.closest) return;
+        var drawMenu = $("draw-menu");
+        var inDrawMenu = !!(drawMenu && !drawMenu.hidden && drawMenu.contains(target));
+        if (drawMenu && !drawMenu.hidden && !inDrawMenu) closeDrawMenu();
+        if (inDrawMenu) return;
         if (settingsCloseTarget(target)) {
           event.preventDefault();
           event.stopPropagation();
@@ -1681,6 +1923,7 @@
       onDataset: function (id) { if (drawings) drawings.setDataset(id || ""); },
       closeDrawSheet: function () { setDrawSheet(false); },
       closeOverlays: function () {
+        closeDrawMenu();
         setMenu(false);
         closeSettings();
         selectedId = "";
@@ -1694,7 +1937,11 @@
         });
         applyGesture();
       },
-      deleteSelected: function () { return drawings ? drawings.deleteSelected() : false; },
+      deleteSelected: function () {
+        var removed = drawings ? drawings.deleteSelected() : false;
+        if (removed) closeDrawMenu();
+        return removed;
+      },
       exportDrawings: function () { return drawings ? drawings.exportItems() : []; },
       importDrawings: function (items) { if (drawings) drawings.importItems(items || []); }
     };
