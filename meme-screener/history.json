@@ -2744,6 +2744,111 @@
           "stage": "heating_up"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-09T07:00:39-08:00",
+      "mentions": {
+        "LULU": {
+          "mentions": 109,
+          "stage": "heating_up"
+        },
+        "WMT": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "PWC": {
+          "mentions": 61,
+          "stage": "heating_up"
+        },
+        "IQ": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        },
+        "MSFT": {
+          "mentions": 65,
+          "stage": "heating_up"
+        },
+        "NVDA": {
+          "mentions": 1030,
+          "stage": "peak_frenzy"
+        },
+        "GOOGL": {
+          "mentions": 59,
+          "stage": "heating_up"
+        },
+        "CRWD": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "GOOG": {
+          "mentions": 52,
+          "stage": "heating_up"
+        },
+        "NET": {
+          "mentions": 21,
+          "stage": "early_buzz"
+        },
+        "NYT": {
+          "mentions": 30,
+          "stage": "early_buzz"
+        },
+        "MU": {
+          "mentions": 115,
+          "stage": "heating_up"
+        },
+        "SMCI": {
+          "mentions": 33,
+          "stage": "heating_up"
+        },
+        "CRWV": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "AMD": {
+          "mentions": 66,
+          "stage": "heating_up"
+        },
+        "ET": {
+          "mentions": 56,
+          "stage": "heating_up"
+        },
+        "AVGO": {
+          "mentions": 46,
+          "stage": "heating_up"
+        },
+        "SNDK": {
+          "mentions": 39,
+          "stage": "peak_frenzy"
+        },
+        "MSTR": {
+          "mentions": 39,
+          "stage": "cooling_off"
+        },
+        "TSLA": {
+          "mentions": 44,
+          "stage": "cooling_off"
+        },
+        "NBIS": {
+          "mentions": 18,
+          "stage": "early_buzz"
+        },
+        "META": {
+          "mentions": 33,
+          "stage": "peak_frenzy"
+        },
+        "GME": {
+          "mentions": 19,
+          "stage": "peak_frenzy"
+        },
+        "PANW": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "JUST": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        }
+      }
     }
   ]
 }
