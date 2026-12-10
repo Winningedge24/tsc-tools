@@ -1033,7 +1033,51 @@ body:not(.bt-mode-replay) .bt-fab { display: none !important; }
 }
 .bt-nick-btn svg { width: 14px; height: 14px; }
 .bt-acct-meta { margin: 2px 0 0; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.bt-months { margin: 8px 0 0; color: var(--ink); font-size: 0.82rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bt-charge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.bt-charge-amt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.bt-charge-amt input,
+.tool .bt-charge-amt input {
+  width: 5.6rem;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.bt-charge-btn { flex: 1 1 10rem; min-height: 44px; margin: 0; }
 .bt-acct-panel .btn { width: 100%; margin-top: 4px; }
+.bt-acct-panel .bt-charge-btn { width: auto; margin-top: 0; }
+.bt-prop-charges { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.bt-preset-meta, .bt-verify {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+.bt-preset-meta a { color: var(--accent-ink); }
+.bt-per { flex: none; color: var(--muted); font-size: 0.85rem; font-weight: 700; }
+.bt-eval-dialog .bt-money { display: flex; align-items: center; gap: 8px; }
+.bt-eval-dialog .bt-money input { width: auto; flex: 1; }
 .bt-acct-spent { margin: 8px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .bt-blown {
   display: flex;
