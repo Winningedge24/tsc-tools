@@ -2849,6 +2849,111 @@
           "stage": "early_buzz"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-10T07:00:41-08:00",
+      "mentions": {
+        "ADBE": {
+          "mentions": 61,
+          "stage": "early_buzz"
+        },
+        "IBKR": {
+          "mentions": 19,
+          "stage": "early_buzz"
+        },
+        "CHWY": {
+          "mentions": 12,
+          "stage": "early_buzz"
+        },
+        "AMC": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "ARM": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "BYND": {
+          "mentions": 20,
+          "stage": "early_buzz"
+        },
+        "AVGO": {
+          "mentions": 225,
+          "stage": "heating_up"
+        },
+        "MU": {
+          "mentions": 197,
+          "stage": "heating_up"
+        },
+        "NVDA": {
+          "mentions": 1008,
+          "stage": "peak_frenzy"
+        },
+        "GME": {
+          "mentions": 49,
+          "stage": "heating_up"
+        },
+        "AMZN": {
+          "mentions": 22,
+          "stage": "early_buzz"
+        },
+        "ET": {
+          "mentions": 68,
+          "stage": "heating_up"
+        },
+        "GLD": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "GOOGL": {
+          "mentions": 54,
+          "stage": "peak_frenzy"
+        },
+        "GOOG": {
+          "mentions": 48,
+          "stage": "peak_frenzy"
+        },
+        "TSLA": {
+          "mentions": 40,
+          "stage": "peak_frenzy"
+        },
+        "AMD": {
+          "mentions": 42,
+          "stage": "cooling_off"
+        },
+        "MSFT": {
+          "mentions": 38,
+          "stage": "cooling_off"
+        },
+        "SNDK": {
+          "mentions": 28,
+          "stage": "peak_frenzy"
+        },
+        "CRWV": {
+          "mentions": 16,
+          "stage": "peak_frenzy"
+        },
+        "PUMP": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "LULU": {
+          "mentions": 21,
+          "stage": "cooling_off"
+        },
+        "META": {
+          "mentions": 20,
+          "stage": "cooling_off"
+        },
+        "MSTR": {
+          "mentions": 19,
+          "stage": "cooling_off"
+        },
+        "AAPL": {
+          "mentions": 17,
+          "stage": "peak_frenzy"
+        }
+      }
     }
   ]
 }
