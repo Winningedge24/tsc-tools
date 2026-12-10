@@ -7,6 +7,7 @@
   var store = window.TscBacktestStore;
   var journal = window.TscBacktestJournal;
   var CAP = 1600;
+  var VIEW_MODE_KEY = "tsc-bt-sessions-view";
   var chartUi = null;
 
   var S = {
@@ -43,7 +44,22 @@
     prop: null,
     notes: "",
     createdAt: "",
-    rangeStart: null
+    rangeStart: null,
+    description: "",
+    symbol: "",
+    sessionStart: null,
+    sessionEnd: null,
+    startBalance: 50000,
+    status: "active",
+    layout: null,
+    progress: 0,
+    lastOpenedAt: "",
+    awaitingData: false,
+    view: "home",
+    filter: "all",
+    listMode: "list",
+    picked: {},
+    menuFor: ""
   };
 
   function $(id) { return document.getElementById(id); }
@@ -177,7 +193,7 @@
     S.settings.targetDist = blankNum($("target-dist").value);
     readProp();
     var name = $("session-name").value.trim();
-    if (name) S.sessionName = name.slice(0, 60);
+    if (name) S.sessionName = name.slice(0, 80);
     renderSessionTitle();
     if (S.engine) {
       S.engine.pointValue = S.settings.pointValue;
@@ -351,7 +367,7 @@
 
   function renderTicket() {
     var pos = S.engine && S.engine.position;
-    var atEnd = !S.bars.length || S.cursor >= S.bars.length - 1;
+    var atEnd = !S.bars.length || S.cursor >= endLimitIndex();
     $("btn-buy").disabled = !!pos || atEnd;
     $("btn-sell").disabled = !!pos || atEnd;
     $("breakeven").disabled = !pos;
@@ -361,7 +377,9 @@
     var open = $("open-line");
     var badge = $("pos-badge");
     if (!pos) {
-      open.textContent = atEnd ? "End of the data. Pick an earlier start to replay again." : "Flat. Buy or Sell fills on the next bar.";
+      open.textContent = blockedByEnd()
+        ? "Session complete. The replay reached the end date."
+        : (atEnd ? "End of the data. Pick an earlier start to replay again." : "Flat. Buy or Sell fills on the next bar.");
       open.className = "bt-open";
       badge.hidden = true;
     } else {
@@ -482,6 +500,7 @@
     renderTicket();
     renderTrades();
     renderProp();
+    renderSessionTitle();
     if (!$("panel-results").hidden) renderStats();
     if ($("panel-sessions") && !$("panel-sessions").hidden && !S.playing) renderSessions();
   }
@@ -598,6 +617,9 @@
 
   function revealTo(index) {
     if (!S.engine || index === S.cursor) return;
+    var limit = endLimitIndex();
+    if (index > limit) index = limit;
+    if (index === S.cursor) return;
     var result = engine.advance(S.engine, S.bars, S.cursor, index);
     S.cursor = result.cursor;
     paint(false);
@@ -615,10 +637,19 @@
   }
 
   function stepChart() {
-    if (!S.bars.length || S.cursor >= S.bars.length - 1) return false;
+    if (!S.bars.length || blockedByEnd() || S.cursor >= S.bars.length - 1) {
+      if (blockedByEnd()) markSessionComplete();
+      return false;
+    }
     var next = engine.stepCursor(S.bars, S.cursor, engine.timeframeMs($("tf").value || "1m"));
-    if (next === S.cursor) return false;
+    var limit = endLimitIndex();
+    if (next > limit) next = limit;
+    if (next === S.cursor) {
+      if (blockedByEnd()) markSessionComplete();
+      return false;
+    }
     revealTo(next);
+    if (blockedByEnd()) markSessionComplete();
     return true;
   }
 
@@ -667,6 +698,8 @@
       setStatus("No bar at that time. Data ends " + time.formatEt(S.bars[S.bars.length - 1].t) + " ET.");
       return;
     }
+    var limit = endLimitIndex();
+    if (idx > limit) idx = limit;
     if (dirty() && !window.confirm("Move the start? Trades in this replay will be cleared.")) return;
     pause();
     resetEngine();
@@ -676,7 +709,8 @@
     S.painted = [];
     paint(true);
     renderLive();
-    setStatus("Replay at " + time.formatEt(S.bars[idx].t) + " ET. Bars after this stay hidden.");
+    if (sessionEndActive() && S.cursor >= limit) markSessionComplete();
+    else setStatus("Replay at " + time.formatEt(S.bars[idx].t) + " ET. Bars after this stay hidden.");
     scheduleSave();
   }
 
@@ -835,10 +869,21 @@
     if (!S.meta || !S.sessionId) return null;
     if (!S.createdAt) S.createdAt = new Date().toISOString();
     var trades = S.engine ? S.engine.trades : [];
+    var progress = cursorProgress();
+    S.progress = progress;
     return {
       id: S.sessionId,
       name: S.sessionName,
       notes: S.notes || "",
+      description: S.description || "",
+      symbol: S.symbol || (S.meta && S.meta.symbol) || "",
+      start: S.sessionStart,
+      end: S.sessionEnd,
+      startBalance: S.startBalance,
+      status: S.status === "completed" ? "completed" : "active",
+      layout: S.layout || null,
+      progress: progress,
+      last_opened_at: S.lastOpenedAt || new Date().toISOString(),
       createdAt: S.createdAt,
       datasetId: S.meta.id,
       cursor: S.cursor,
@@ -903,8 +948,15 @@
 
   function renderSessionTitle() {
     var el = $("tv-session");
-    if (!el) return;
-    el.textContent = S.sessionName || "Replay";
+    if (el) el.textContent = S.sessionName || "Replay";
+    var name = $("replay-name");
+    if (name) name.textContent = S.sessionName || "Replay";
+    var bal = $("replay-balance");
+    if (!bal) return;
+    var net = 0;
+    var trades = (S.engine && S.engine.trades) || [];
+    for (var i = 0; i < trades.length; i++) net += Number(trades[i].pnl) || 0;
+    bal.textContent = engine.money((Number(S.startBalance) || 0) + net);
   }
 
   function sessionActions(id, current) {
@@ -918,7 +970,7 @@
 
   function sessionNameField(session, row, current) {
     var pill = current ? "<span class=\"bt-pill current\">Current</span>" : "";
-    return "<div class=\"bt-session-name\"><input data-session-name=\"" + esc(session.id) + "\" value=\"" + esc(row.name) + "\" maxlength=\"60\" aria-label=\"Session name\">" + pill + "</div>";
+    return "<div class=\"bt-session-name\"><input data-session-name=\"" + esc(session.id) + "\" value=\"" + esc(row.name) + "\" maxlength=\"80\" aria-label=\"Session name\">" + pill + "</div>";
   }
 
   function renderSessions() {
@@ -1048,6 +1100,20 @@
     S.sessionId = session.id;
     S.sessionName = session.name || "Replay";
     S.notes = session.notes || "";
+    S.description = session.description || "";
+    S.symbol = session.symbol || (session.summary && session.summary.symbol) || (session.settings && session.settings.instrument) || "";
+    S.sessionStart = session.start == null || session.start === "" ? null : Number(session.start);
+    S.sessionEnd = session.end == null || session.end === "" ? null : Number(session.end);
+    if (S.sessionStart != null && !isFinite(S.sessionStart)) S.sessionStart = null;
+    if (S.sessionEnd != null && !isFinite(S.sessionEnd)) S.sessionEnd = null;
+    S.startBalance = session.startBalance != null && session.startBalance !== ""
+      ? Number(session.startBalance)
+      : ((session.settings && session.settings.account) || S.settings.account || 50000);
+    if (!isFinite(S.startBalance)) S.startBalance = 50000;
+    S.status = session.status === "completed" ? "completed" : "active";
+    S.layout = session.layout || null;
+    S.progress = session.progress != null && isFinite(Number(session.progress)) ? Number(session.progress) : 0;
+    S.lastOpenedAt = session.last_opened_at || S.lastOpenedAt || new Date().toISOString();
     S.createdAt = session.createdAt || session.updatedAt || "";
     S.rangeStart = session.rangeStart || null;
     S.prop = session.prop ? engine.copyPlan(session.prop) : engine.defaultProp();
@@ -1108,8 +1174,14 @@
 
   function takeWaiting(dataset) {
     var waiting = S.waitingSession;
-    if (!waiting || !dataset || String(waiting.datasetId) !== String(dataset.id)) return false;
+    if (!waiting || !dataset) return false;
+    var anyFile = !waiting.datasetId && S.awaitingData;
+    if (!anyFile && String(waiting.datasetId) !== String(dataset.id)) return false;
+    if (!waiting.datasetId && !anyFile) return false;
+    var startAt = waiting.start == null || waiting.start === "" ? S.sessionStart : Number(waiting.start);
+    S.awaitingData = false;
     resumeWithDataset(waiting, dataset);
+    if (anyFile) placeCursorAt(startAt);
     return true;
   }
 
@@ -1402,6 +1474,7 @@
 
   function bind() {
     fillSelects();
+    bindHome();
     $("upload-btn").addEventListener("click", function () { $("file").click(); });
     $("file").addEventListener("change", function () {
       if (this.files && this.files[0]) onFile(this.files[0]);
@@ -1550,7 +1623,7 @@
           var book = store.readSessions();
           var copy = JSON.parse(JSON.stringify(session));
           copy.id = uid("sess");
-          copy.name = (session.name || "Replay") + " copy";
+          copy.name = ((session.name || "Replay") + " copy").slice(0, 80);
           copy.createdAt = new Date().toISOString();
           copy.updatedAt = copy.createdAt;
           book.sessions.push(copy);
@@ -1576,7 +1649,7 @@
       sessionRoot.addEventListener("input", function (event) {
         var id = event.target.getAttribute && event.target.getAttribute("data-session-name");
         if (!id || id !== S.sessionId) return;
-        S.sessionName = event.target.value.trim().slice(0, 60) || "Replay";
+        S.sessionName = event.target.value.trim().slice(0, 80) || "Replay";
         setField("session-name", S.sessionName);
         renderSessionTitle();
       });
@@ -1587,7 +1660,7 @@
         if (!id) return;
         var value = event.target.value;
         if (name) {
-          var next = value.trim().slice(0, 60) || "Replay";
+          var next = value.trim().slice(0, 80) || "Replay";
           if (id === S.sessionId) {
             S.sessionName = next;
             setField("session-name", S.sessionName);
@@ -1711,21 +1784,22 @@
     $("ticket-close").addEventListener("click", function () { setTicket(false); });
     $("ticket-backdrop").addEventListener("click", function () { setTicket(false); });
     if (chartUi) chartUi.bindChrome();
-    document.addEventListener("pointerdown", function () { handsOff = false; }, true);
-    document.addEventListener("keydown", function () { handsOff = false; }, true);
     if (store.onChange) {
-      store.onChange(function (book, info) {
+      store.onChange(function () {
         renderSessions();
-        if (S.booting || !info || !info.hydrated) return;
-        followCloudSession();
+        if (S.view !== "replay") renderHome();
       });
     }
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
+        closeSessionMenu();
+        var rename = $("rename-dialog");
+        if (rename && rename.open && rename.close) rename.close();
         setTicket(false);
         if (chartUi) chartUi.closeOverlays();
         return;
       }
+      if (S.view !== "replay") return;
       var tag = (event.target && event.target.tagName || "").toLowerCase();
       if (tag === "input" || tag === "select" || tag === "textarea" || (event.target && event.target.isContentEditable)) return;
       if ((event.key === "Delete" || event.key === "Backspace") && chartUi && chartUi.deleteSelected()) {
@@ -1749,31 +1823,732 @@
     setTicket(false);
   }
 
-  var handsOff = true;
-  var followedCloud = false;
-
-  function followCloudSession() {
-    if (followedCloud || !handsOff || !store.isSignedIn || !store.isSignedIn()) return Promise.resolve(false);
-    var book = store.readSessions();
-    if (!book.activeId || book.activeId === S.sessionId) {
-      followedCloud = true;
-      return Promise.resolve(false);
+  function readListMode() {
+    try {
+      return localStorage.getItem(VIEW_MODE_KEY) === "grid" ? "grid" : "list";
+    } catch (err) {
+      return "list";
     }
-    var session = sessionById(book.activeId);
-    if (!session || !session.datasetId) return Promise.resolve(false);
-    followedCloud = true;
-    var drop = S.provisionalId;
-    return Promise.resolve(resume(session)).then(function () {
-      if (!drop || drop === S.sessionId) return true;
-      var saved = store.readSessions();
-      var junk = null;
-      saved.sessions.forEach(function (item) { if (item.id === drop) junk = item; });
-      if (!junk || (junk.trades && junk.trades.length)) return true;
-      saved.sessions = saved.sessions.filter(function (item) { return item.id !== drop; });
-      if (saved.activeId === drop) saved.activeId = S.sessionId;
-      store.writeSessions(saved);
+  }
+
+  function writeListMode(mode) {
+    S.listMode = mode === "grid" ? "grid" : "list";
+    try { localStorage.setItem(VIEW_MODE_KEY, S.listMode); } catch (err) { /* private mode */ }
+  }
+
+  function sessionStatusOf(session) {
+    return session && session.status === "completed" ? "completed" : "active";
+  }
+
+  function sessionSymbolOf(session) {
+    if (!session) return "";
+    return session.symbol || (session.summary && session.summary.symbol) || (session.settings && session.settings.instrument) || "";
+  }
+
+  function sessionTradeCount(session) {
+    var n = session && session.summary && session.summary.trades != null
+      ? Number(session.summary.trades)
+      : ((session && session.trades && session.trades.length) || 0);
+    if (!isFinite(n) || n < 0) n = 0;
+    return n;
+  }
+
+  function sessionProgressValue(session) {
+    if (!session) return 0;
+    if (session.progress != null && session.progress !== "" && isFinite(Number(session.progress))) {
+      return Math.max(0, Math.min(100, Math.round(Number(session.progress))));
+    }
+    var start = session.start == null || session.start === "" ? null : Number(session.start);
+    var end = session.end == null || session.end === "" ? null : Number(session.end);
+    var cursorTime = session.summary && session.summary.rangeEnd != null ? Number(session.summary.rangeEnd) : null;
+    if (start != null && end != null && end > start && cursorTime != null && isFinite(cursorTime)) {
+      var ratio = (cursorTime - start) / (end - start);
+      if (ratio < 0) ratio = 0;
+      if (ratio > 1) ratio = 1;
+      return Math.round(ratio * 100);
+    }
+    return 0;
+  }
+
+  function sortedSessions() {
+    return store.readSessions().sessions.slice().sort(function (a, b) {
+      var aStamp = String(a.last_opened_at || a.updatedAt || a.createdAt || "");
+      var bStamp = String(b.last_opened_at || b.updatedAt || b.createdAt || "");
+      return bStamp.localeCompare(aStamp);
+    });
+  }
+
+  function lastOpenedSession(list) {
+    var best = null;
+    var stamp = "";
+    (list || []).forEach(function (session) {
+      var next = String(session.last_opened_at || session.updatedAt || session.createdAt || "");
+      if (!best || next >= stamp) {
+        best = session;
+        stamp = next;
+      }
+    });
+    return best;
+  }
+
+  function closeSessionMenu() {
+    var menu = $("session-menu");
+    if (menu) menu.hidden = true;
+    S.menuFor = "";
+    document.querySelectorAll(".bt-more[aria-expanded='true']").forEach(function (btn) {
+      btn.setAttribute("aria-expanded", "false");
+    });
+  }
+
+  function showView(name) {
+    S.view = name === "create" || name === "replay" ? name : "home";
+    var home = $("sessions-home");
+    var create = $("create-view");
+    var replay = $("replay-view");
+    if (home) home.hidden = S.view !== "home";
+    if (create) create.hidden = S.view !== "create";
+    if (replay) replay.hidden = S.view !== "replay";
+    document.body.classList.remove("bt-mode-home", "bt-mode-create", "bt-mode-replay");
+    document.body.classList.add("bt-mode-" + S.view);
+    if (S.view !== "replay") {
+      pause();
+      setTicket(false);
+      closeSessionMenu();
+    }
+    if (S.view === "home") renderHome();
+    if (S.view === "create") prepareCreateForm();
+    if (S.view === "replay") {
+      ensureChart();
+      renderSessionTitle();
+      if (window.requestAnimationFrame) {
+        requestAnimationFrame(function () {
+          if (S.bars.length) paint(true);
+          if (chartUi) chartUi.afterPaint();
+        });
+      }
+    }
+    if (window.scrollTo) window.scrollTo(0, 0);
+  }
+
+  function renderHome() {
+    var list = sortedSessions();
+    var syncNote = $("home-sync");
+    if (syncNote) syncNote.hidden = !!(store.isSignedIn && store.isSignedIn());
+    renderContinue(list);
+    renderStatsCard(list);
+    renderSessionRows(list);
+    var listBtn = $("view-list");
+    var gridBtn = $("view-grid");
+    if (listBtn) listBtn.setAttribute("aria-pressed", S.listMode === "list" ? "true" : "false");
+    if (gridBtn) gridBtn.setAttribute("aria-pressed", S.listMode === "grid" ? "true" : "false");
+    var rows = $("session-rows");
+    if (rows) rows.className = "bt-rows is-" + (S.listMode === "grid" ? "grid" : "list");
+    ["all", "active", "completed"].forEach(function (id) {
+      var btn = $("filter-" + id);
+      if (btn) btn.setAttribute("aria-selected", S.filter === id ? "true" : "false");
+    });
+    updateBulk();
+  }
+
+  function renderContinue(list) {
+    var bar = $("continue-bar");
+    if (!bar) return;
+    var session = lastOpenedSession(list);
+    if (!session) {
+      bar.hidden = true;
+      return;
+    }
+    var pct = sessionProgressValue(session);
+    var name = session.name || "Replay";
+    bar.hidden = false;
+    bar.setAttribute("data-open", session.id);
+    $("continue-label").textContent = "Continue \"" + name + "\"";
+    $("continue-pct").textContent = pct + "%";
+    $("continue-fill").style.width = pct + "%";
+  }
+
+  function renderStatsCard(list) {
+    var trades = [];
+    (list || []).forEach(function (session) {
+      (session.trades || []).forEach(function (trade) { trades.push(trade); });
+    });
+    var stats = engine.summarize(trades, {});
+    var tradesEl = $("stat-trades");
+    var winEl = $("stat-win");
+    var netEl = $("stat-net");
+    var pfEl = $("stat-pf");
+    if (tradesEl) tradesEl.textContent = String(stats.count || 0);
+    if (winEl) winEl.textContent = stats.winRate == null ? "—" : (stats.winRate * 100).toFixed(1) + "%";
+    if (netEl) {
+      netEl.textContent = engine.money(stats.net || 0);
+      netEl.className = stats.net > 0 ? "good" : stats.net < 0 ? "bad" : "";
+    }
+    if (pfEl) pfEl.textContent = fmtPf(stats.profitFactor);
+  }
+
+  function renderSessionRows(list) {
+    var host = $("session-rows");
+    var empty = $("home-empty");
+    if (!host) return;
+    var filtered = (list || []).filter(function (session) {
+      if (S.filter === "active") return sessionStatusOf(session) === "active";
+      if (S.filter === "completed") return sessionStatusOf(session) === "completed";
       return true;
     });
+    if (empty) {
+      empty.hidden = filtered.length > 0;
+      empty.textContent = list.length ? "No sessions in this tab." : "No sessions yet. Create one to start a replay.";
+    }
+    if (!filtered.length) {
+      host.innerHTML = "";
+      return;
+    }
+    var play = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M5 3.2v9.6L13 8 5 3.2z\"/></svg>";
+    host.innerHTML = filtered.map(function (session) {
+      var id = esc(session.id);
+      var name = session.name || "Replay";
+      var count = sessionTradeCount(session);
+      var symbol = sessionSymbolOf(session);
+      var checked = S.picked[session.id] ? " checked" : "";
+      return "<article class=\"bt-row\">" +
+        "<label class=\"bt-pick\"><input type=\"checkbox\" data-pick=\"" + id + "\"" + checked + " aria-label=\"Select " + esc(name) + "\"></label>" +
+        "<button type=\"button\" class=\"bt-play\" data-open=\"" + id + "\" aria-label=\"Play " + esc(name) + "\">" + play + "</button>" +
+        "<div class=\"bt-row-main\">" +
+          "<button type=\"button\" class=\"bt-row-name\" data-open=\"" + id + "\">" + esc(name) + "</button>" +
+          "<div class=\"bt-row-meta\"><span>" + count + (count === 1 ? " trade" : " trades") + "</span>" +
+            (symbol ? "<span class=\"bt-pill\">" + esc(symbol) + "</span>" : "") +
+          "</div></div>" +
+        "<button type=\"button\" class=\"bt-more\" data-more=\"" + id + "\" aria-expanded=\"false\" aria-label=\"Actions for " + esc(name) + "\">⋮</button>" +
+        "</article>";
+    }).join("");
+  }
+
+  function updateBulk() {
+    var ids = Object.keys(S.picked).filter(function (id) { return S.picked[id]; });
+    var bar = $("bulk-bar");
+    if (!bar) return;
+    bar.hidden = ids.length === 0;
+    var count = $("bulk-count");
+    if (count) count.textContent = ids.length + " selected";
+  }
+
+  function rememberSession(session) {
+    var book = store.readSessions();
+    var idx = -1;
+    for (var i = 0; i < book.sessions.length; i++) if (book.sessions[i].id === session.id) idx = i;
+    if (idx === -1) book.sessions.push(session);
+    else book.sessions[idx] = session;
+    if (book.sessions.length > 40) book.sessions = book.sessions.slice(book.sessions.length - 40);
+    book.activeId = session.id;
+    store.writeSessions(book);
+  }
+
+  function sessionEndActive() {
+    if (S.sessionEnd == null || !isFinite(Number(S.sessionEnd)) || !S.bars.length) return false;
+    return engine.indexAtOrAfter(S.bars, Number(S.sessionEnd)) >= 0;
+  }
+
+  function endLimitIndex() {
+    if (!S.bars.length) return 0;
+    if (!sessionEndActive()) return S.bars.length - 1;
+    var idx = engine.indexAtOrAfter(S.bars, Number(S.sessionEnd));
+    if (S.bars[idx].t > Number(S.sessionEnd)) return Math.max(0, idx - 1);
+    return idx;
+  }
+
+  function blockedByEnd() {
+    return sessionEndActive() && S.cursor >= endLimitIndex();
+  }
+
+  function cursorProgress() {
+    if (S.status === "completed" && blockedByEnd()) return 100;
+    if (S.sessionStart == null || S.sessionEnd == null || !(Number(S.sessionEnd) > Number(S.sessionStart))) {
+      var kept = Number(S.progress);
+      return isFinite(kept) ? Math.max(0, Math.min(100, Math.round(kept))) : 0;
+    }
+    var t = S.bars[S.cursor] ? S.bars[S.cursor].t : Number(S.sessionStart);
+    var ratio = (t - Number(S.sessionStart)) / (Number(S.sessionEnd) - Number(S.sessionStart));
+    if (ratio < 0) ratio = 0;
+    if (ratio > 1) ratio = 1;
+    return Math.round(ratio * 100);
+  }
+
+  function markSessionComplete() {
+    if (S.status === "completed") return;
+    S.status = "completed";
+    S.progress = 100;
+    setStatus("Session complete. The replay reached the end date.");
+    renderSessionTitle();
+    renderTicket();
+    scheduleSave();
+  }
+
+  function placeCursorAt(utc) {
+    if (!S.bars.length || utc == null || !isFinite(Number(utc))) return;
+    var idx = engine.indexAtOrAfter(S.bars, Number(utc));
+    if (idx < 0) {
+      setStatus("No bar at the start date. Data ends " + time.formatEt(S.bars[S.bars.length - 1].t) + " ET.");
+      idx = S.bars.length - 1;
+    }
+    var limit = endLimitIndex();
+    if (idx > limit) idx = limit;
+    pause();
+    resetEngine();
+    S.cursor = idx;
+    S.rangeStart = S.bars[idx].t;
+    writeStart(S.bars[idx].t);
+    S.painted = [];
+    paint(true);
+    renderLive();
+    if (blockedByEnd()) markSessionComplete();
+    else {
+      setStatus("Replay at " + time.formatEt(S.bars[idx].t) + " ET. Bars after this stay hidden.");
+      scheduleSave();
+    }
+  }
+
+  function launchSession(session, atStart) {
+    if (!session) return Promise.resolve();
+    showView("replay");
+    if (!session.datasetId) {
+      S.awaitingData = true;
+      holdForDataset(session);
+      return Promise.resolve();
+    }
+    S.awaitingData = false;
+    return store.getDataset(session.datasetId).then(function (dataset) {
+      if (!dataset) {
+        holdForDataset(session);
+        return;
+      }
+      resumeWithDataset(session, dataset);
+      if (atStart) placeCursorAt(Number(session.start));
+    }).catch(function () {
+      holdForDataset(session);
+    });
+  }
+
+  function openStoredSession(id) {
+    var session = sessionById(id);
+    if (!session) return;
+    closeSessionMenu();
+    var now = new Date().toISOString();
+    session.last_opened_at = now;
+    patchSession(id, function (item) { item.last_opened_at = now; });
+    launchSession(session, false);
+  }
+
+  function leaveReplay() {
+    pause();
+    if (S.saveTimer) {
+      clearTimeout(S.saveTimer);
+      S.saveTimer = null;
+    }
+    saveSession();
+    showView("home");
+  }
+
+  function matchDataset(rows, symbol) {
+    var want = String(symbol || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!want) return null;
+    var best = null;
+    (rows || []).forEach(function (row) {
+      var sym = String(row.symbol || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (!sym) return;
+      var ok = sym === want || sym.indexOf(want) === 0 || want.indexOf(sym) === 0;
+      if (!ok) return;
+      if (!best || String(row.savedAt || "") > String(best.savedAt || "")) best = row;
+    });
+    return best;
+  }
+
+  function buildSession(fields, layoutSource) {
+    var now = new Date().toISOString();
+    var settings = defaultSettings();
+    settings.account = fields.balance;
+    var preset = presetForSymbol(fields.symbol);
+    if (preset) {
+      settings.instrument = preset;
+      settings.pointValue = instrumentById(preset).pointValue;
+    } else if (String(fields.symbol).toUpperCase().indexOf("BTC") === 0) {
+      settings.instrument = "custom";
+      settings.pointValue = 1;
+    }
+    var studies = chartUi ? chartUi.defaultStudies() : [];
+    var tf = "1m";
+    var speed = 2;
+    var vwapOn = true;
+    var vwapMode = String(fields.symbol).toUpperCase().indexOf("BTC") === 0 ? "utc" : "globex";
+    var layout = { mode: "scratch" };
+    if (layoutSource) {
+      tf = layoutSource.tf || (layoutSource.summary && layoutSource.summary.tf) || tf;
+      speed = layoutSource.speed || speed;
+      vwapOn = layoutSource.vwapOn !== false;
+      vwapMode = layoutSource.vwapMode || vwapMode;
+      studies = chartUi ? chartUi.studiesFromSession(layoutSource) : (layoutSource.indicators || studies);
+      layout = {
+        mode: "copy",
+        sourceId: layoutSource.id,
+        name: layoutSource.name || "",
+        tf: tf,
+        speed: speed,
+        vwapOn: vwapOn,
+        vwapMode: vwapMode,
+        indicators: studies
+      };
+    }
+    return {
+      id: uid("sess"),
+      name: fields.name,
+      description: fields.description,
+      notes: "",
+      symbol: fields.symbol,
+      start: fields.start,
+      end: fields.end,
+      startBalance: fields.balance,
+      status: "active",
+      layout: layout,
+      progress: 0,
+      last_opened_at: now,
+      createdAt: now,
+      updatedAt: now,
+      datasetId: "",
+      cursor: 0,
+      rangeStart: fields.start,
+      tf: tf,
+      speed: speed,
+      vwapOn: vwapOn,
+      vwapMode: vwapMode,
+      indicators: studies,
+      trades: [],
+      position: null,
+      settings: settings,
+      prop: engine.defaultProp(),
+      drawings: [],
+      summary: {
+        symbol: fields.symbol,
+        datasetName: fields.symbol,
+        rangeStart: fields.start,
+        rangeEnd: null,
+        tf: tf,
+        trades: 0,
+        net: 0,
+        winRate: null,
+        profitFactor: null,
+        maxDrawdown: 0
+      }
+    };
+  }
+
+  function parseEtLocal(value) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value || "");
+    if (!match) return null;
+    return time.etWallToUtcMs(Number(match[1]), Number(match[2]), Number(match[3]), Number(match[4]), Number(match[5]), 0);
+  }
+
+  function readCreateForm() {
+    var name = $("create-name").value.trim();
+    var symbol = $("create-symbol").value.trim();
+    var startRaw = $("create-start").value;
+    var endRaw = $("create-end").value;
+    var start = parseEtLocal(startRaw);
+    var end = parseEtLocal(endRaw);
+    var balanceRaw = $("create-balance").value.trim();
+    var balance = Number(balanceRaw);
+    var errors = [];
+    if (!name) errors.push("Session name is required.");
+    else if (name.length > 80) errors.push("Session name must be 80 characters or fewer.");
+    if (!symbol) errors.push("Symbol is required.");
+    if (!startRaw) errors.push("Start date is required.");
+    else if (start == null) errors.push("Start date is not valid.");
+    if (!endRaw) errors.push("End date is required.");
+    else if (end == null) errors.push("End date is not valid.");
+    if (start != null && end != null && !(end > start)) errors.push("End date must be after the start date.");
+    if (!balanceRaw || !isFinite(balance) || balance <= 0) errors.push("Start balance is required.");
+    return {
+      errors: errors,
+      name: name.slice(0, 80),
+      description: $("create-desc").value.slice(0, 500),
+      symbol: symbol.slice(0, 32),
+      start: start,
+      end: end,
+      balance: balance,
+      layoutId: $("create-layout").value || ""
+    };
+  }
+
+  function fillSymbolOptions() {
+    var list = $("symbol-options");
+    if (!list) return;
+    var seen = {};
+    var symbols = ["MNQ", "NQ", "MES", "ES", "BTCUSDT"];
+    (S.datasets || []).forEach(function (row) { if (row.symbol) symbols.push(row.symbol); });
+    list.innerHTML = symbols.filter(function (symbol) {
+      var key = String(symbol).toUpperCase();
+      if (!key || seen[key]) return false;
+      seen[key] = true;
+      return true;
+    }).map(function (symbol) {
+      return "<option value=\"" + esc(symbol) + "\"></option>";
+    }).join("");
+  }
+
+  function fillLayoutOptions() {
+    var sel = $("create-layout");
+    if (!sel) return;
+    var current = sel.value;
+    var html = "<option value=\"\">Start from scratch</option>";
+    sortedSessions().forEach(function (session) {
+      html += "<option value=\"" + esc(session.id) + "\">" + esc(session.name || "Replay") + "</option>";
+    });
+    sel.innerHTML = html;
+    if (current) sel.value = current;
+  }
+
+  function markBalanceButtons() {
+    var value = Number($("create-balance").value);
+    document.querySelectorAll("[data-balance]").forEach(function (btn) {
+      btn.classList.toggle("is-on", Number(btn.getAttribute("data-balance")) === value);
+    });
+  }
+
+  function prepareCreateForm() {
+    var form = $("create-form");
+    if (form) form.reset();
+    var err = $("create-error");
+    if (err) err.textContent = "";
+    fillSymbolOptions();
+    fillLayoutOptions();
+    markBalanceButtons();
+    var name = $("create-name");
+    if (name && name.focus) name.focus();
+  }
+
+  function submitCreate(event) {
+    event.preventDefault();
+    var fields = readCreateForm();
+    var err = $("create-error");
+    if (fields.errors.length) {
+      if (err) err.textContent = fields.errors[0];
+      return;
+    }
+    if (err) err.textContent = "";
+    var source = fields.layoutId ? sessionById(fields.layoutId) : null;
+    var session = buildSession(fields, source);
+    var launch = function (rows) {
+      S.datasets = rows || S.datasets || [];
+      var match = matchDataset(S.datasets, session.symbol);
+      if (match) session.datasetId = match.id;
+      rememberSession(session);
+      launchSession(session, true);
+    };
+    store.listDatasets().then(launch).catch(function () { launch(S.datasets); });
+  }
+
+  function renameSession(id, name) {
+    var next = String(name || "").trim().slice(0, 80);
+    if (!next) return;
+    if (id === S.sessionId) {
+      S.sessionName = next;
+      setField("session-name", next);
+      renderSessionTitle();
+      saveSession();
+    }
+    patchSession(id, function (session) {
+      session.name = next;
+      session.updatedAt = new Date().toISOString();
+    });
+    renderHome();
+    renderSessions();
+  }
+
+  function duplicateStored(session) {
+    if (!session) return;
+    var copy = JSON.parse(JSON.stringify(session));
+    copy.id = uid("sess");
+    copy.name = ((session.name || "Session") + " copy").slice(0, 80);
+    copy.createdAt = new Date().toISOString();
+    copy.updatedAt = copy.createdAt;
+    copy.last_opened_at = "";
+    var book = store.readSessions();
+    book.sessions.push(copy);
+    if (book.sessions.length > 40) book.sessions = book.sessions.slice(book.sessions.length - 40);
+    store.writeSessions(book);
+    renderHome();
+    renderSessions();
+  }
+
+  function setStoredStatus(id, status) {
+    var next = status === "completed" ? "completed" : "active";
+    if (id === S.sessionId) {
+      S.status = next;
+      saveSession();
+    }
+    patchSession(id, function (session) {
+      session.status = next;
+      session.updatedAt = new Date().toISOString();
+    });
+    renderHome();
+    renderSessions();
+  }
+
+  function deleteStored(ids) {
+    var drop = {};
+    ids.forEach(function (id) { drop[id] = true; });
+    var book = store.readSessions();
+    book.sessions = book.sessions.filter(function (session) { return !drop[session.id]; });
+    if (drop[book.activeId]) {
+      book.activeId = book.sessions.length ? String(book.sessions[book.sessions.length - 1].id) : "";
+    }
+    store.writeSessions(book);
+    ids.forEach(function (id) { delete S.picked[id]; });
+    if (drop[S.sessionId]) {
+      S.sessionId = "";
+      S.meta = null;
+      S.bars = [];
+      S.waitingSession = null;
+      S.awaitingData = false;
+      resetEngine();
+    }
+    closeSessionMenu();
+    renderHome();
+    renderSessions();
+  }
+
+  function openSessionMenu(id, anchor) {
+    var session = sessionById(id);
+    var menu = $("session-menu");
+    if (!session || !menu || !anchor) return;
+    S.menuFor = id;
+    var toggle = $("menu-toggle");
+    if (toggle) toggle.textContent = sessionStatusOf(session) === "completed" ? "Reopen" : "Mark complete";
+    document.querySelectorAll(".bt-more[aria-expanded='true']").forEach(function (btn) {
+      btn.setAttribute("aria-expanded", "false");
+    });
+    anchor.setAttribute("aria-expanded", "true");
+    menu.hidden = false;
+    var rect = anchor.getBoundingClientRect();
+    var width = menu.offsetWidth || 180;
+    var left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
+    var top = rect.bottom + 4;
+    if (top + 200 > window.innerHeight) top = Math.max(8, rect.top - 4 - menu.offsetHeight);
+    menu.style.left = left + "px";
+    menu.style.top = top + "px";
+  }
+
+  function bindHome() {
+    $("create-open").addEventListener("click", function () { showView("create"); });
+    $("create-cancel").addEventListener("click", function () { showView("home"); });
+    $("create-form").addEventListener("submit", submitCreate);
+    $("create-balance").addEventListener("input", markBalanceButtons);
+    document.querySelectorAll("[data-balance]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        $("create-balance").value = btn.getAttribute("data-balance");
+        markBalanceButtons();
+      });
+    });
+    $("continue-bar").addEventListener("click", function () {
+      var id = $("continue-bar").getAttribute("data-open");
+      if (id) openStoredSession(id);
+    });
+    $("stats-toggle").addEventListener("click", function () {
+      var open = this.getAttribute("aria-expanded") !== "false";
+      this.setAttribute("aria-expanded", open ? "false" : "true");
+      $("stats-body").hidden = open;
+    });
+    document.querySelectorAll("[data-filter]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        S.filter = btn.getAttribute("data-filter") || "all";
+        renderHome();
+      });
+    });
+    $("view-list").addEventListener("click", function () {
+      writeListMode("list");
+      renderHome();
+    });
+    $("view-grid").addEventListener("click", function () {
+      writeListMode("grid");
+      renderHome();
+    });
+    $("session-rows").addEventListener("click", function (event) {
+      var more = event.target.closest ? event.target.closest("[data-more]") : null;
+      if (more) {
+        event.stopPropagation();
+        var id = more.getAttribute("data-more");
+        if (S.menuFor === id && !$("session-menu").hidden) closeSessionMenu();
+        else openSessionMenu(id, more);
+        return;
+      }
+      var open = event.target.closest ? event.target.closest("[data-open]") : null;
+      if (!open) return;
+      openStoredSession(open.getAttribute("data-open"));
+    });
+    $("session-rows").addEventListener("change", function (event) {
+      var id = event.target.getAttribute && event.target.getAttribute("data-pick");
+      if (!id) return;
+      if (event.target.checked) S.picked[id] = true;
+      else delete S.picked[id];
+      updateBulk();
+    });
+    $("bulk-delete").addEventListener("click", function () {
+      var ids = Object.keys(S.picked).filter(function (id) { return S.picked[id]; });
+      if (!ids.length) return;
+      var label = ids.length === 1 ? "Delete this session?" : "Delete " + ids.length + " sessions?";
+      if (!window.confirm(label)) return;
+      deleteStored(ids);
+    });
+    $("session-menu").addEventListener("click", function (event) {
+      var btn = event.target.closest ? event.target.closest("[data-menu]") : null;
+      if (!btn) return;
+      var id = S.menuFor;
+      var session = sessionById(id);
+      var act = btn.getAttribute("data-menu");
+      closeSessionMenu();
+      if (!session) return;
+      if (act === "rename") beginRename(session);
+      else if (act === "duplicate") duplicateStored(session);
+      else if (act === "toggle") setStoredStatus(id, sessionStatusOf(session) === "completed" ? "active" : "completed");
+      else if (act === "delete") {
+        if (window.confirm("Delete this session?")) deleteStored([id]);
+      }
+    });
+    document.addEventListener("click", function (event) {
+      if (!S.menuFor) return;
+      var menu = $("session-menu");
+      if (menu && (menu === event.target || menu.contains(event.target))) return;
+      if (event.target.closest && event.target.closest("[data-more]")) return;
+      closeSessionMenu();
+    });
+    $("replay-back").addEventListener("click", leaveReplay);
+    var rename = $("rename-form");
+    if (rename) {
+      rename.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var id = rename.getAttribute("data-id");
+        var dialog = $("rename-dialog");
+        renameSession(id, $("rename-input").value);
+        if (dialog && dialog.close) dialog.close();
+      });
+    }
+    $("rename-cancel").addEventListener("click", function () {
+      var dialog = $("rename-dialog");
+      if (dialog && dialog.close) dialog.close();
+    });
+  }
+
+  function beginRename(session) {
+    var dialog = $("rename-dialog");
+    var input = $("rename-input");
+    var form = $("rename-form");
+    if (form) form.setAttribute("data-id", session.id);
+    if (input) input.value = session.name || "";
+    if (dialog && dialog.showModal) {
+      dialog.showModal();
+      if (input && input.focus) input.focus();
+      return;
+    }
+    var typed = window.prompt("Session name", session.name || "");
+    if (typed != null) renameSession(session.id, typed);
   }
 
   function boot() {
@@ -1812,26 +2587,19 @@
       }
     });
     S.studies = chartUi.defaultStudies();
+    S.listMode = readListMode();
     bind();
-    ensureChart();
     if (!window.LightweightCharts) setStatus("The chart library did not load. Reload the page.");
-    var book = store.readSessions();
-    var active = null;
-    book.sessions.forEach(function (session) { if (session.id === book.activeId) active = session; });
-    var start = active && active.datasetId ? resume(active) : loadDemo(false);
+    showView("home");
+    S.booting = false;
     var ready = store.whenReady ? store.whenReady() : Promise.resolve({ signedIn: false, hydrated: false });
-    Promise.all([Promise.resolve(start), ready]).then(function (parts) {
-      var info = parts[1] || {};
-      if (info.hydrated) return followCloudSession();
-      return false;
-    }).then(function () {
-      S.booting = false;
-      saveSession();
+    ready.then(function () {
       return refreshDatasets();
-    }).then(renderSessions).catch(function () {
-      S.booting = false;
-      saveSession();
-      return loadDemo(false);
+    }).then(function () {
+      renderHome();
+      renderSessions();
+    }).catch(function () {
+      renderHome();
     });
   }
 
