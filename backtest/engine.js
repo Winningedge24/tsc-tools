@@ -70,6 +70,10 @@
       stopDist: src.stopDist == null || src.stopDist === "" ? null : num(src.stopDist),
       targetDist: src.targetDist == null || src.targetDist === "" ? null : num(src.targetDist)
     };
+    if (src.attempt != null && src.attempt !== "") {
+      var attempt = num(src.attempt);
+      if (attempt != null) state.pending.attempt = attempt;
+    }
     return state.pending;
   }
 
@@ -125,6 +129,7 @@
       pnl: roundMoney(gross - fees),
       pointValue: pos.pointValue
     };
+    if (pos.attempt != null) trade.attempt = pos.attempt;
     state.trades.push(trade);
     state.position = null;
     return { type: "close", trade: trade };
@@ -173,6 +178,7 @@
       pointValue: state.pointValue,
       commission: state.commission
     };
+    if (order.attempt != null) state.position.attempt = order.attempt;
     state.pending = null;
     return { type: "fill", position: state.position };
   }
@@ -732,6 +738,7 @@
     { id: "mff", label: "My Funded Futures" },
     { id: "lucid", label: "Lucid" },
     { id: "tpt", label: "Take Profit Trader" },
+    { id: "alpha", label: "Alpha Futures" },
     { id: "custom", label: "Custom" }
   ];
 
@@ -916,6 +923,51 @@
     return check;
   }
 
+  function summarizeEvals(sessions) {
+    var spent = 0;
+    var lost = 0;
+    var passed = 0;
+    var blown = 0;
+    var active = 0;
+    var firms = {};
+    (sessions || []).forEach(function (session) {
+      var accounts = session && session.accounts;
+      if (!Array.isArray(accounts)) return;
+      accounts.forEach(function (acct) {
+        if (!acct || !acct.firm || acct.firm === "none") return;
+        var cost = Number(acct.cost);
+        if (!isFinite(cost) || cost < 0) cost = 0;
+        var name = String(acct.firmName || acct.firm);
+        spent += cost;
+        if (!firms[name]) firms[name] = { firm: name, evals: 0, spent: 0, blown: 0, passed: 0 };
+        firms[name].evals += 1;
+        firms[name].spent = roundMoney(firms[name].spent + cost);
+        if (acct.status === "Blown") {
+          blown += 1;
+          lost += cost;
+          firms[name].blown += 1;
+        } else if (acct.status === "Passed") {
+          passed += 1;
+          firms[name].passed += 1;
+        } else {
+          active += 1;
+        }
+      });
+    });
+    var decided = passed + blown;
+    var rows = Object.keys(firms).map(function (key) { return firms[key]; });
+    rows.sort(function (a, b) { return a.firm.localeCompare(b.firm); });
+    return {
+      spent: roundMoney(spent),
+      lost: roundMoney(lost),
+      passed: passed,
+      blown: blown,
+      active: active,
+      passRate: decided ? passed / decided : null,
+      firms: rows
+    };
+  }
+
   function money(value) {
     if (value == null || !isFinite(value)) return "—";
     var sign = value < 0 ? "-" : "";
@@ -957,6 +1009,7 @@
     copyPlan: copyPlan,
     defaultProp: defaultProp,
     evaluateProp: evaluateProp,
+    summarizeEvals: summarizeEvals,
     contractLimit: contractLimit,
     money: money
   };

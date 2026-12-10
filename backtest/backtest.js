@@ -59,7 +59,12 @@
     filter: "all",
     listMode: "list",
     picked: {},
-    menuFor: ""
+    menuFor: "",
+    accounts: [],
+    selectedAccount: 0,
+    books: {},
+    formMode: "create",
+    editingId: ""
   };
 
   function $(id) { return document.getElementById(id); }
@@ -173,13 +178,15 @@
   }
 
   function showPanel(name) {
-    ["trades", "results", "sessions", "data"].forEach(function (id) {
+    if (name === "sessions") name = "trades";
+    ["trades", "results", "data"].forEach(function (id) {
       var on = id === name;
-      $("panel-" + id).hidden = !on;
-      $("tab-" + id).setAttribute("aria-selected", on ? "true" : "false");
+      var panel = $("panel-" + id);
+      var tab = $("tab-" + id);
+      if (panel) panel.hidden = !on;
+      if (tab) tab.setAttribute("aria-selected", on ? "true" : "false");
     });
     if (name === "results") renderStats();
-    if (name === "sessions") renderSessions();
     document.body.classList.toggle("bt-reading", name !== "trades");
   }
 
@@ -233,6 +240,18 @@
     S.engine = engine.createState({
       pointValue: S.settings.pointValue,
       commission: S.settings.commission
+    });
+    S.books = {};
+    (S.accounts || []).forEach(function (acct) {
+      S.books[acct.n] = { position: null, pending: null };
+      acct.position = null;
+      acct.pending = null;
+      acct.pnl = 0;
+      acct.trades = 0;
+      if (acct.firm && acct.firm !== "none") {
+        acct.status = "Active";
+        acct.endedAt = null;
+      }
     });
   }
 
@@ -368,8 +387,9 @@
   function renderTicket() {
     var pos = S.engine && S.engine.position;
     var atEnd = !S.bars.length || S.cursor >= endLimitIndex();
-    $("btn-buy").disabled = !!pos || atEnd;
-    $("btn-sell").disabled = !!pos || atEnd;
+    var locked = selectedBlown();
+    $("btn-buy").disabled = !!pos || atEnd || locked;
+    $("btn-sell").disabled = !!pos || atEnd || locked;
     $("breakeven").disabled = !pos;
     $("flatten").disabled = !pos;
     $("contracts").disabled = !!pos;
@@ -377,9 +397,11 @@
     var open = $("open-line");
     var badge = $("pos-badge");
     if (!pos) {
-      open.textContent = blockedByEnd()
+      open.textContent = locked
+        ? "This account is blown. Order entry is locked."
+        : (blockedByEnd()
         ? "Session complete. The replay reached the end date."
-        : (atEnd ? "End of the data. Pick an earlier start to replay again." : "Flat. Buy or Sell fills on the next bar.");
+        : (atEnd ? "End of the data. Pick an earlier start to replay again." : "Flat. Buy or Sell fills on the next bar."));
       open.className = "bt-open";
       badge.hidden = true;
     } else {
@@ -415,19 +437,22 @@
   }
 
   function renderTrades() {
-    var trades = (S.engine && S.engine.trades) || [];
+    var trades = visibleTrades();
     $("trades-empty").hidden = trades.length > 0;
     $("export").disabled = !trades.length;
-    $("to-journal").disabled = !trades.length;
+    $("to-journal").disabled = !((S.engine && S.engine.trades) || []).length;
     if (!trades.length) {
       $("trades-table").innerHTML = "";
       return;
     }
-    var html = "<table><thead><tr><th>Time (ET)</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&L</th><th>Why</th></tr></thead><tbody>";
+    var showAcct = !!(S.accounts && S.accounts.length);
+    var html = "<table><thead><tr><th>Time (ET)</th>" + (showAcct ? "<th>Account</th>" : "") + "<th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&L</th><th>Why</th></tr></thead><tbody>";
     for (var i = trades.length - 1; i >= 0; i--) {
       var t = trades[i];
       var cls = t.pnl > 0 ? "good" : t.pnl < 0 ? "bad" : "";
-      html += "<tr><td>" + esc(time.formatEt(t.entryTime)) + "</td><td>" + esc(t.side) + "</td><td>" +
+      var owner = showAcct ? accountByN(t.attempt) : null;
+      var acctCell = showAcct ? "<td>" + esc(owner ? (owner.nickname || accountTitle(owner)) : "—") + "</td>" : "";
+      html += "<tr><td>" + esc(time.formatEt(t.entryTime)) + "</td>" + acctCell + "<td>" + esc(t.side) + "</td><td>" +
         esc(t.contracts) + "</td><td>" + esc(px(t.entry)) + "</td><td>" + esc(px(t.exit)) +
         "</td><td class=\"" + cls + "\">" + esc(engine.money(t.pnl)) + "</td><td>" + esc(t.reason) + "</td></tr>";
     }
@@ -461,7 +486,7 @@
   }
 
   function renderStats() {
-    var trades = (S.engine && S.engine.trades) || [];
+    var trades = visibleTrades();
     var open = 0;
     var openTime = null;
     if (S.engine && S.engine.position && S.bars[S.cursor]) {
@@ -495,14 +520,15 @@
   }
 
   function renderLive() {
+    syncSelectedBook();
     renderClock();
     updateBadge();
     renderTicket();
     renderTrades();
     renderProp();
     renderSessionTitle();
+    renderAccountSwitcher();
     if (!$("panel-results").hidden) renderStats();
-    if ($("panel-sessions") && !$("panel-sessions").hidden && !S.playing) renderSessions();
   }
 
   function writeStart(utc) {
@@ -577,6 +603,8 @@
       if (S.booting) S.provisionalId = S.sessionId;
       S.sessionName = dataset.demo ? "BTC demo" : (dataset.symbol || dataset.name || "Replay");
       S.tf = "1m";
+      clearEvalState();
+      S.prop = engine.defaultProp();
       resetEngine();
       S.cursor = openingCursor(S.bars);
       S.createdAt = new Date().toISOString();
@@ -620,7 +648,7 @@
     var limit = endLimitIndex();
     if (index > limit) index = limit;
     if (index === S.cursor) return;
-    var result = engine.advance(S.engine, S.bars, S.cursor, index);
+    var result = advanceAll(S.cursor, index);
     S.cursor = result.cursor;
     paint(false);
     renderLive();
@@ -673,6 +701,11 @@
 
   function place(side) {
     if (!S.engine || S.engine.position || S.cursor >= S.bars.length - 1) return;
+    if (selectedBlown()) {
+      setStatus("This account is blown. Order entry is locked. Add another account to keep trading.");
+      renderTicket();
+      return;
+    }
     readSettings();
     var cap = engine.contractLimit(S.prop, S.settings.instrument, S.settings.contracts);
     if (!cap.ok) {
@@ -686,8 +719,10 @@
       contracts: S.settings.contracts,
       riskMode: S.settings.riskMode,
       stopDist: S.settings.stopDist,
-      targetDist: S.settings.targetDist
+      targetDist: S.settings.targetDist,
+      attempt: S.selectedAccount || undefined
     });
+    syncSelectedBook();
     revealTo(S.cursor + 1);
   }
 
@@ -768,6 +803,7 @@
       consistencyOf: $("prop-consistency-of").value === "target" ? "target" : "profit",
       minDays: Math.max(0, num($("prop-days").value, 0))
     };
+    syncAccountFromProp();
   }
 
   function writeProp() {
@@ -800,10 +836,13 @@
     S.prop = engine.copyPlan(plan);
     S.prop.enabled = !!enabled;
     writeProp();
+    syncAccountFromProp();
     renderProp();
   }
 
   function currentPropView() {
+    var acct = accountByN(S.selectedAccount);
+    if (acct && acct.firm && acct.firm !== "none") return evalAccount(acct);
     var open = 0;
     var openTime = null;
     var cursorTime = S.bars[S.cursor] ? S.bars[S.cursor].t : null;
@@ -821,7 +860,11 @@
 
   function renderProp() {
     if (!$("prop-status")) return;
+    reviewAccounts();
     var view = currentPropView();
+    var acct = accountByN(S.selectedAccount);
+    var status = view.status === "Failed" ? "Blown" : view.status;
+    if (acct && (acct.status === "Blown" || acct.status === "Passed")) status = acct.status;
     $("prop-balance").textContent = engine.money(view.balance);
     $("prop-distance").textContent = view.distance == null ? "—" : engine.money(view.distance);
     $("prop-daily").textContent = S.prop && S.prop.enabled && S.prop.dailyLossLimit > 0
@@ -830,10 +873,10 @@
     var pct = view.progress == null ? "—" : Math.max(0, view.progress * 100).toFixed(0) + "%";
     $("prop-progress").textContent = pct;
     $("prop-consistency-out").textContent = view.consistency == null ? "—" : (view.consistency * 100).toFixed(0) + "%" + (view.consistencyLimit ? " / " + Math.round(view.consistencyLimit * 100) + "%" : "");
-    $("prop-status").textContent = view.status;
+    $("prop-status").textContent = status;
     $("prop-detail").textContent = view.detail || "";
     var box = $("prop-status").parentNode;
-    box.className = "bt-prop-stat" + (view.status === "Passed" ? " is-ok" : view.status === "Failed" ? " is-bad" : view.dailyHit ? " is-warn" : "");
+    box.className = "bt-prop-stat" + (status === "Passed" ? " is-ok" : status === "Blown" ? " is-bad" : view.dailyHit ? " is-warn" : "");
     var dist = $("prop-distance").parentNode;
     dist.className = "bt-prop-stat" + (view.distance != null && view.distance <= 0 ? " is-bad" : "");
   }
@@ -868,6 +911,8 @@
   function captureSession() {
     if (!S.meta || !S.sessionId) return null;
     if (!S.createdAt) S.createdAt = new Date().toISOString();
+    syncSelectedBook();
+    var accounts = snapshotAccounts();
     var trades = S.engine ? S.engine.trades : [];
     var progress = cursorProgress();
     S.progress = progress;
@@ -897,6 +942,8 @@
       position: S.engine ? S.engine.position : null,
       settings: S.settings,
       prop: S.prop,
+      accounts: accounts,
+      selectedAccount: S.selectedAccount || 0,
       drawings: chartUi ? chartUi.exportDrawings() : [],
       summary: sessionSummary(trades),
       updatedAt: new Date().toISOString()
@@ -953,24 +1000,15 @@
     if (name) name.textContent = S.sessionName || "Replay";
     var bal = $("replay-balance");
     if (!bal) return;
+    var acct = accountByN(S.selectedAccount);
+    if (acct && acct.firm !== "none") {
+      bal.textContent = engine.money(engine.roundMoney((Number(acct.accountSize) || 0) + realizedPnl(acct.n) + openPnlFor(acct.n)));
+      return;
+    }
     var net = 0;
     var trades = (S.engine && S.engine.trades) || [];
     for (var i = 0; i < trades.length; i++) net += Number(trades[i].pnl) || 0;
     bal.textContent = engine.money((Number(S.startBalance) || 0) + net);
-  }
-
-  function sessionActions(id, current) {
-    var reopen = current ? "" :
-      "<button type=\"button\" class=\"btn\" data-session-act=\"open\" data-session=\"" + esc(id) + "\">Reopen</button>";
-    return "<div class=\"bt-session-actions\">" + reopen +
-      "<button type=\"button\" class=\"btn\" data-session-act=\"copy\" data-session=\"" + esc(id) + "\">Duplicate</button>" +
-      "<button type=\"button\" class=\"btn\" data-session-act=\"delete\" data-session=\"" + esc(id) + "\">Delete</button>" +
-      "</div>";
-  }
-
-  function sessionNameField(session, row, current) {
-    var pill = current ? "<span class=\"bt-pill current\">Current</span>" : "";
-    return "<div class=\"bt-session-name\"><input data-session-name=\"" + esc(session.id) + "\" value=\"" + esc(row.name) + "\" maxlength=\"80\" aria-label=\"Session name\">" + pill + "</div>";
   }
 
   function renderSessions() {
@@ -987,45 +1025,8 @@
       sel.innerHTML = html;
       if (S.sessionId) sel.value = S.sessionId;
     }
-    var empty = $("sessions-empty");
-    if (empty) empty.hidden = list.length > 0;
-    var syncNote = $("sessions-sync");
-    if (syncNote) syncNote.hidden = !!(store.isSignedIn && store.isSignedIn());
-    var active = document.activeElement;
-    var editing = active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA");
-    if (editing && $("panel-sessions") && $("panel-sessions").contains(active)) return;
-    var table = $("session-table");
-    var cards = $("session-cards");
-    if (!table || !cards) return;
-    if (!list.length) {
-      table.innerHTML = "";
-      cards.innerHTML = "";
-      return;
-    }
-    var head = "<table><thead><tr><th>Name</th><th>Date</th><th>Data</th><th>Range (ET)</th><th>TF</th><th>Prop</th><th>Trades</th><th>Net</th><th>Win</th><th>PF</th><th>Max DD</th><th>Result</th><th></th></tr></thead><tbody>";
-    var cardHtml = "";
-    var currentId = S.sessionId || book.activeId;
-    list.forEach(function (session) {
-      var row = sessionRow(session);
-      var current = session.id === currentId;
-      var mark = current ? " class=\"is-current\" aria-current=\"true\"" : "";
-      var netCls = (session.summary && session.summary.net > 0) ? "good" : (session.summary && session.summary.net < 0) ? "bad" : "";
-      head += "<tr" + mark + "><td>" + sessionNameField(session, row, current) + "</td><td>" +
-        esc(row.when) + "</td><td>" + esc(row.symbol || row.data) + "</td><td>" + esc(row.range) + "</td><td>" + esc(row.tf) + "</td><td>" + esc(row.prop) +
-        "</td><td>" + esc(row.trades) + "</td><td class=\"" + netCls + "\">" + esc(row.net) + "</td><td>" + esc(row.win) + "</td><td>" + esc(row.pf) +
-        "</td><td>" + esc(row.dd) + "</td><td><span class=\"bt-pill " + row.pill + "\">" + esc(row.status) + "</span></td><td>" + sessionActions(session.id, current) +
-        "<textarea data-session-notes=\"" + esc(session.id) + "\" rows=\"2\" maxlength=\"500\" aria-label=\"Session notes\">" + esc(row.notes) + "</textarea></td></tr>";
-      cardHtml += "<article class=\"bt-session-card" + (current ? " is-current" : "") + "\"" + (current ? " aria-current=\"true\"" : "") + "><h3>" + sessionNameField(session, row, current) + "</h3>" +
-        "<p class=\"bt-session-meta\">" + esc(row.when) + " · " + esc(row.symbol || row.data) + " · " + esc(row.tf) + "</p>" +
-        "<p class=\"bt-session-meta\">" + esc(row.range) + "</p>" +
-        "<div class=\"bt-session-stats\"><span>" + esc(row.trades) + " trades</span><span class=\"" + netCls + "\">" + esc(row.net) + "</span><span>Win " + esc(row.win) +
-        "</span><span>PF " + esc(row.pf) + "</span><span>DD " + esc(row.dd) + "</span><span class=\"bt-pill " + row.pill + "\">" + esc(row.status) + "</span></div>" +
-        "<p class=\"bt-session-meta\">" + esc(row.prop) + (row.detail ? " · " + esc(row.detail) : "") + "</p>" +
-        "<textarea data-session-notes=\"" + esc(session.id) + "\" rows=\"2\" maxlength=\"500\" aria-label=\"Session notes\">" + esc(row.notes) + "</textarea>" +
-        sessionActions(session.id, current) + "</article>";
-    });
-    table.innerHTML = head + "</tbody></table>";
-    cards.innerHTML = cardHtml;
+    var exportBtn = $("home-export");
+    if (exportBtn) exportBtn.disabled = !list.length;
   }
 
   function patchSession(id, fn) {
@@ -1043,10 +1044,12 @@
   function exportSessionsCsv() {
     var list = store.readSessions().sessions || [];
     if (!list.length) return;
-    var lines = ["name,date,symbol,dataset,range_start_et,range_end_et,timeframe,prop_firm,prop_plan,trades,net,win_rate,profit_factor,max_drawdown,prop_result,notes"];
+    var lines = ["name,date,symbol,dataset,range_start_et,range_end_et,timeframe,prop_firm,prop_plan,trades,net,win_rate,profit_factor,max_drawdown,prop_result,notes,eval_accounts,eval_spent,latest_firm,latest_status"];
     list.forEach(function (session) {
       var row = sessionRow(session);
       var summary = session.summary || {};
+      var evals = engine.summarizeEvals([session]);
+      var latest = latestOf((session.accounts || []).filter(function (acct) { return acct && acct.firm && acct.firm !== "none"; }));
       lines.push([
         row.name, row.when, row.symbol, row.data,
         summary.rangeStart ? time.formatEt(summary.rangeStart) : "",
@@ -1056,7 +1059,11 @@
         summary.winRate == null ? "" : summary.winRate,
         summary.profitFactor == null || summary.profitFactor === Infinity ? "" : summary.profitFactor,
         summary.maxDrawdown == null ? "" : summary.maxDrawdown,
-        row.status, row.notes
+        row.status, row.notes,
+        evals.passed + evals.blown + evals.active,
+        evals.spent,
+        latest ? (latest.firmName || "") : "",
+        latest ? latest.status : ""
       ].map(function (value) {
         var text = String(value == null ? "" : value);
         return /[",\n]/.test(text) ? "\"" + text.replace(/"/g, "\"\"") + "\"" : text;
@@ -1073,7 +1080,6 @@
   }
 
   function saveSession() {
-    if (S.waitingSession) return;
     var session = captureSession();
     if (!session) return;
     try {
@@ -1085,6 +1091,7 @@
       if (book.sessions.length > 40) book.sessions = book.sessions.slice(book.sessions.length - 40);
       book.activeId = session.id;
       store.writeSessions(book);
+      if (S.waitingSession && S.waitingSession.id === session.id) S.waitingSession = session;
       if (!S.playing) renderSessions();
     } catch (err) { /* private mode can refuse storage */ }
   }
@@ -1128,6 +1135,9 @@
     S.engine.position = session.position || null;
     S.engine.pointValue = S.settings.pointValue;
     S.engine.commission = S.settings.commission;
+    loadAccounts(session);
+    var selectedAcct = accountByN(S.selectedAccount);
+    if (selectedAcct && selectedAcct.firm !== "none") S.prop = propFromAccount(selectedAcct);
   }
 
   function holdForDataset(session) {
@@ -1155,6 +1165,8 @@
     writeSettings();
     writeProp();
     renderProp();
+    renderSessionTitle();
+    renderAccountSwitcher();
     renderSessions();
     updateBadge();
     $("data-detail").textContent = "This replay is saved. Load the same file to see the bars. The cursor, trades, settings, and drawings stay with the replay.";
@@ -1726,6 +1738,8 @@
       S.notes = "";
       S.createdAt = new Date().toISOString();
       S.rangeStart = S.bars[S.cursor] ? S.bars[S.cursor].t : null;
+      clearEvalState();
+      S.prop = engine.defaultProp();
       resetEngine();
       writeSettings();
       syncLines();
@@ -1744,7 +1758,10 @@
       S.notes = "";
       S.createdAt = new Date().toISOString();
       S.rangeStart = S.bars[S.cursor] ? S.bars[S.cursor].t : null;
+      clearEvalState();
+      S.prop = engine.defaultProp();
       resetEngine();
+      writeProp();
       renderLive();
       saveSession();
     });
@@ -1793,8 +1810,11 @@
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
         closeSessionMenu();
+        closeAccountPanel();
         var rename = $("rename-dialog");
         if (rename && rename.open && rename.close) rename.close();
+        var evalDialog = $("eval-dialog");
+        if (evalDialog && evalDialog.open && evalDialog.close) evalDialog.close();
         setTicket(false);
         if (chartUi) chartUi.closeOverlays();
         return;
@@ -1834,6 +1854,736 @@
   function writeListMode(mode) {
     S.listMode = mode === "grid" ? "grid" : "list";
     try { localStorage.setItem(VIEW_MODE_KEY, S.listMode); } catch (err) { /* private mode */ }
+  }
+
+  var EVAL_LABELS = {
+    none: "None",
+    topstep: "Topstep",
+    apex: "Apex",
+    mff: "My Funded Futures",
+    tradeify: "Tradeify",
+    tpt: "Take Profit Trader",
+    lucid: "Lucid Trading",
+    alpha: "Alpha Futures",
+    other: "Other"
+  };
+
+  var PENCIL = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M11.2 1.5l3.3 3.3-8.6 8.6H2.6V10.1l8.6-8.6zm1-1c.4-.4 1.1-.4 1.5 0l1.8 1.8c.4.4.4 1.1 0 1.5l-1.1 1.1-3.3-3.3 1.1-1.1z\"/></svg>";
+
+  function evalFirmLabel(id, custom) {
+    if (id === "other") return String(custom || "").trim() || "Other";
+    return EVAL_LABELS[id] || custom || "Custom";
+  }
+
+  function shortAcctId() {
+    var alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    var out = "";
+    for (var i = 0; i < 6; i++) out += alphabet[Math.floor(Math.random() * alphabet.length)];
+    return out;
+  }
+
+  function sizeLabel(amount) {
+    var n = Number(amount) || 0;
+    if (n >= 1000 && n % 1000 === 0) return "$" + (n / 1000) + "K";
+    if (n >= 1000 && n % 500 === 0) return "$" + (n / 1000).toFixed(1) + "K";
+    return "$" + Math.round(n).toLocaleString("en-US");
+  }
+
+  function accountTitle(acct) {
+    return sizeLabel(acct && acct.accountSize) + " Eval";
+  }
+
+  function accountButtonLabel(acct) {
+    if (!acct) return "No eval account";
+    var nick = String(acct.nickname || "").trim();
+    var title = accountTitle(acct);
+    return nick ? title + " (" + nick + ")" : title;
+  }
+
+  function accountByN(n) {
+    var found = null;
+    (S.accounts || []).forEach(function (acct) {
+      if (Number(acct.n) === Number(n)) found = acct;
+    });
+    return found;
+  }
+
+  function latestOf(list) {
+    var best = null;
+    (list || []).forEach(function (acct) {
+      if (!acct) return;
+      if (!best || Number(acct.n) >= Number(best.n)) best = acct;
+    });
+    return best;
+  }
+
+  function clearEvalState() {
+    S.accounts = [];
+    S.selectedAccount = 0;
+    S.books = {};
+  }
+
+  function blankProp() {
+    return {
+      enabled: false,
+      firm: "custom",
+      plan: "custom",
+      firmLabel: "Custom",
+      label: "Custom",
+      accountSize: 0,
+      profitTarget: 0,
+      maxLoss: 0,
+      drawdownType: "eod",
+      trailLock: "none",
+      trailBuffer: 0,
+      dailyLossLimit: 0,
+      dailyLossMode: "soft",
+      maxMini: 0,
+      maxMicro: 0,
+      consistency: null,
+      consistencyOf: "profit",
+      minDays: 0
+    };
+  }
+
+  function normalizeAccounts(list) {
+    if (!Array.isArray(list)) return [];
+    var used = {};
+    return list.map(function (raw, index) {
+      var acct = raw || {};
+      var firm = acct.firm === "other" || EVAL_LABELS[acct.firm] ? acct.firm : "none";
+      if (!EVAL_LABELS[firm]) firm = "none";
+      var id = String(acct.id || "");
+      if (!id || used[id]) id = shortAcctId();
+      used[id] = true;
+      return {
+        n: Number(acct.n) > 0 ? Number(acct.n) : index + 1,
+        id: id,
+        firm: firm,
+        firmName: firm === "none" ? "" : (acct.firmName || evalFirmLabel(firm, "")),
+        nickname: String(acct.nickname || "").slice(0, 40),
+        accountSize: Math.max(0, Number(acct.accountSize) || 0),
+        cost: Math.max(0, Number(acct.cost) || 0),
+        maxDD: Math.max(0, Number(acct.maxDD) || 0),
+        ddType: acct.ddType === "intraday" || acct.ddType === "static" ? acct.ddType : "eod",
+        target: Math.max(0, Number(acct.target) || 0),
+        dailyLimit: Math.max(0, Number(acct.dailyLimit) || 0),
+        startedAt: acct.startedAt == null || acct.startedAt === "" || !isFinite(Number(acct.startedAt)) ? null : Number(acct.startedAt),
+        endedAt: acct.endedAt == null || acct.endedAt === "" || !isFinite(Number(acct.endedAt)) ? null : Number(acct.endedAt),
+        status: acct.status === "Passed" || acct.status === "Blown" ? acct.status : "Active",
+        pnl: Number(acct.pnl) || 0,
+        trades: Number(acct.trades) || 0,
+        prop: acct.prop || null,
+        position: acct.position || null,
+        pending: acct.pending || null
+      };
+    });
+  }
+
+  function propFromAccount(acct) {
+    var base = acct && acct.prop ? engine.copyPlan(acct.prop) : blankProp();
+    if (!acct || !acct.firm || acct.firm === "none") {
+      base.enabled = false;
+      return base;
+    }
+    base.enabled = true;
+    base.firm = acct.firm === "other" ? "custom" : acct.firm;
+    base.firmLabel = acct.firmName || evalFirmLabel(acct.firm, "");
+    base.plan = base.plan && base.plan !== "custom" ? base.plan : "custom";
+    base.label = accountTitle(acct);
+    base.accountSize = acct.accountSize;
+    base.profitTarget = acct.target;
+    base.maxLoss = acct.maxDD;
+    base.drawdownType = acct.ddType || "eod";
+    base.dailyLossLimit = acct.dailyLimit || 0;
+    if (base.dailyLossLimit > 0 && base.dailyLossMode === "soft") base.dailyLossMode = "fail";
+    return base;
+  }
+
+  function makeAccount(fields, n, startedAt) {
+    var acct = {
+      n: n,
+      id: shortAcctId(),
+      firm: fields.firm,
+      firmName: evalFirmLabel(fields.firm, fields.firmName),
+      nickname: (String(fields.nickname || "").trim() || ("Eval " + n)).slice(0, 40),
+      accountSize: fields.accountSize,
+      cost: fields.cost,
+      maxDD: fields.maxDD,
+      ddType: fields.ddType || "eod",
+      target: fields.target,
+      dailyLimit: fields.dailyLimit || 0,
+      startedAt: startedAt == null || !isFinite(Number(startedAt)) ? null : Number(startedAt),
+      endedAt: null,
+      status: "Active",
+      pnl: 0,
+      trades: 0,
+      prop: null,
+      position: null,
+      pending: null
+    };
+    acct.prop = propFromAccount(acct);
+    return acct;
+  }
+
+  function syncAccountFromProp() {
+    var acct = accountByN(S.selectedAccount);
+    if (!acct || !S.prop || !acct.firm || acct.firm === "none") return;
+    acct.accountSize = S.prop.accountSize;
+    acct.target = S.prop.profitTarget;
+    acct.maxDD = S.prop.maxLoss;
+    acct.ddType = S.prop.drawdownType || acct.ddType || "eod";
+    acct.dailyLimit = S.prop.dailyLossLimit || 0;
+    var nextFirm = S.prop.firm === "custom" ? "other" : S.prop.firm;
+    if (!EVAL_LABELS[nextFirm]) nextFirm = "other";
+    if (nextFirm !== acct.firm) {
+      acct.firm = nextFirm;
+      acct.firmName = nextFirm === "other" ? (S.prop.firmLabel || "Other") : evalFirmLabel(nextFirm, S.prop.firmLabel);
+    }
+    acct.prop = engine.copyPlan(S.prop);
+    acct.prop.enabled = true;
+    acct.prop.firmLabel = acct.firmName || acct.prop.firmLabel;
+  }
+
+  function ensureBook(n) {
+    if (!S.books) S.books = {};
+    if (!S.books[n]) S.books[n] = { position: null, pending: null };
+    return S.books[n];
+  }
+
+  function syncSelectedBook() {
+    if (!S.selectedAccount || !S.engine) return;
+    var book = ensureBook(S.selectedAccount);
+    book.position = S.engine.position;
+    book.pending = S.engine.pending;
+  }
+
+  function loadAccounts(session) {
+    S.accounts = normalizeAccounts(session && session.accounts);
+    S.books = {};
+    var selected = Number(session && session.selectedAccount) || 0;
+    if (!S.accounts.some(function (acct) { return acct.n === selected; })) {
+      selected = S.accounts.length ? latestOf(S.accounts).n : 0;
+    }
+    S.selectedAccount = selected;
+    S.accounts.forEach(function (acct) {
+      var position = acct.position || null;
+      if (acct.n === selected && !position && session && session.position) position = session.position;
+      if (position && position.attempt == null) position.attempt = acct.n;
+      S.books[acct.n] = { position: position, pending: acct.pending || null };
+    });
+    if (S.engine && selected && S.books[selected]) {
+      S.engine.position = S.books[selected].position;
+      S.engine.pending = S.books[selected].pending;
+    }
+  }
+
+  function snapshotAccounts() {
+    syncSelectedBook();
+    return (S.accounts || []).map(function (acct) {
+      var book = S.books[acct.n] || {};
+      return {
+        n: acct.n,
+        id: acct.id,
+        firm: acct.firm,
+        firmName: acct.firmName,
+        nickname: acct.nickname,
+        accountSize: acct.accountSize,
+        cost: acct.cost,
+        maxDD: acct.maxDD,
+        ddType: acct.ddType,
+        target: acct.target,
+        dailyLimit: acct.dailyLimit,
+        startedAt: acct.startedAt,
+        endedAt: acct.endedAt,
+        status: acct.status,
+        pnl: realizedPnl(acct.n),
+        trades: accountTrades(acct.n).length,
+        prop: acct.prop,
+        position: book.position || null,
+        pending: book.pending || null
+      };
+    });
+  }
+
+  function accountTrades(n) {
+    var trades = (S.engine && S.engine.trades) || [];
+    if (!n) return trades.slice();
+    return trades.filter(function (trade) { return trade.attempt === n; });
+  }
+
+  function visibleTrades() {
+    if (S.selectedAccount) return accountTrades(S.selectedAccount);
+    return (S.engine && S.engine.trades) || [];
+  }
+
+  function realizedPnl(n) {
+    var sum = 0;
+    accountTrades(n).forEach(function (trade) { sum += Number(trade.pnl) || 0; });
+    return engine.roundMoney(sum);
+  }
+
+  function openPnlFor(n) {
+    if (!n || !S.engine || !S.bars[S.cursor]) return 0;
+    var position = n === S.selectedAccount ? S.engine.position : (S.books[n] && S.books[n].position);
+    if (!position) return 0;
+    return engine.unrealized({
+      position: position,
+      pointValue: S.engine.pointValue,
+      commission: S.engine.commission
+    }, S.bars[S.cursor]);
+  }
+
+  function evalAccount(acct) {
+    if (!acct) return engine.evaluateProp([], { enabled: false });
+    var opts = propFromAccount(acct);
+    var open = openPnlFor(acct.n);
+    opts.openPnl = open;
+    opts.openTime = open && S.bars[S.cursor] ? S.bars[S.cursor].t : null;
+    opts.cursorTime = S.bars[S.cursor] ? S.bars[S.cursor].t : null;
+    return engine.evaluateProp(accountTrades(acct.n), opts);
+  }
+
+  function reviewAccounts() {
+    var barT = S.bars[S.cursor] ? S.bars[S.cursor].t : null;
+    var changed = false;
+    (S.accounts || []).forEach(function (acct) {
+      if (!acct.firm || acct.firm === "none") return;
+      var trades = accountTrades(acct.n);
+      var realized = realizedPnl(acct.n);
+      if (acct.pnl !== realized || acct.trades !== trades.length) {
+        acct.pnl = realized;
+        acct.trades = trades.length;
+        changed = true;
+      }
+      if (acct.status === "Blown" || acct.status === "Passed") return;
+      var view = evalAccount(acct);
+      if (view.failed) {
+        acct.status = "Blown";
+        acct.endedAt = barT;
+        var book = ensureBook(acct.n);
+        book.pending = null;
+        if (acct.n === S.selectedAccount && S.engine) S.engine.pending = null;
+        syncSelectedBook();
+        changed = true;
+      } else if (view.passed) {
+        acct.status = "Passed";
+        acct.endedAt = barT;
+        changed = true;
+      }
+    });
+    if (changed && !S.booting) scheduleSave();
+  }
+
+  function selectedBlown() {
+    var acct = accountByN(S.selectedAccount);
+    return !!(acct && acct.status === "Blown");
+  }
+
+  function advanceAll(from, to) {
+    if (S.selectedAccount && S.engine) {
+      (S.accounts || []).forEach(function (acct) {
+        if (acct.n === S.selectedAccount) return;
+        var book = ensureBook(acct.n);
+        var state = {
+          pointValue: S.engine.pointValue,
+          commission: S.engine.commission,
+          trades: S.engine.trades,
+          position: book.position,
+          pending: book.pending
+        };
+        engine.advance(state, S.bars, from, to);
+        book.position = state.position;
+        book.pending = state.pending;
+      });
+    }
+    var result = engine.advance(S.engine, S.bars, from, to);
+    syncSelectedBook();
+    return result;
+  }
+
+  function selectAccount(n) {
+    var acct = accountByN(n);
+    if (!acct) return;
+    if (n !== S.selectedAccount) {
+      syncSelectedBook();
+      S.selectedAccount = n;
+      var book = ensureBook(n);
+      if (S.engine) {
+        S.engine.position = book.position;
+        S.engine.pending = book.pending;
+      }
+      S.prop = propFromAccount(acct);
+      writeProp();
+      syncLines();
+    }
+    closeAccountPanel();
+    renderLive();
+    scheduleSave();
+  }
+
+  function spentOf(list) {
+    var sum = 0;
+    (list || []).forEach(function (acct) {
+      if (!acct || !acct.firm || acct.firm === "none") return;
+      sum += Number(acct.cost) || 0;
+    });
+    return engine.roundMoney(sum);
+  }
+
+  function plChip(kind, value) {
+    var n = Number(value) || 0;
+    var cls = n > 0 ? "good" : n < 0 ? "bad" : "";
+    var text = engine.money(n);
+    if (n > 0) text = "+" + text;
+    return "<span class=\"bt-pl " + cls + "\"><b>" + kind + "</b> " + esc(text) + "</span>";
+  }
+
+  function closeAccountPanel() {
+    var panel = $("acct-panel");
+    var btn = $("acct-toggle");
+    if (panel) panel.hidden = true;
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+
+  function toggleAccountPanel() {
+    var panel = $("acct-panel");
+    var btn = $("acct-toggle");
+    if (!panel || !btn) return;
+    var open = panel.hidden;
+    panel.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) renderAccountList();
+  }
+
+  function renderAccountList() {
+    var host = $("acct-list");
+    if (!host) return;
+    var list = (S.accounts || []).slice().sort(function (a, b) { return a.n - b.n; });
+    if (!list.length) {
+      host.innerHTML = "<p class=\"note\">No eval accounts yet.</p>";
+      return;
+    }
+    host.innerHTML = list.map(function (acct) {
+      var on = acct.n === S.selectedAccount;
+      var pill = acct.status === "Passed" ? "ok" : acct.status === "Blown" ? "bad" : "warn";
+      var bal = engine.roundMoney((Number(acct.accountSize) || 0) + realizedPnl(acct.n) + openPnlFor(acct.n));
+      return "<article class=\"bt-acct-card" + (on ? " is-on" : "") + "\" data-acct-pick=\"" + acct.n + "\" tabindex=\"0\" role=\"button\"" + (on ? " aria-current=\"true\"" : "") + ">" +
+        "<div class=\"bt-acct-card-top\"><strong>" + esc(accountTitle(acct)) + "</strong><span class=\"bt-pill " + pill + "\">" + esc(acct.status) + "</span></div>" +
+        "<div class=\"bt-acct-nick\"><span data-nick-label=\"" + acct.n + "\">" + esc(acct.nickname || ("Eval " + acct.n)) + "</span>" +
+        "<button type=\"button\" class=\"bt-nick-btn\" data-nick=\"" + acct.n + "\" aria-label=\"Rename " + esc(acct.nickname || "account") + "\">" + PENCIL + "</button></div>" +
+        "<p class=\"bt-acct-meta\">ACCT " + esc(acct.id) + "</p>" +
+        "<p class=\"bt-acct-meta\">BAL " + esc(engine.money(bal)) + "</p></article>";
+    }).join("");
+  }
+
+  function renderBlownBanner() {
+    var banner = $("blown-banner");
+    if (!banner) return;
+    var acct = accountByN(S.selectedAccount);
+    var blown = !!(acct && acct.status === "Blown");
+    banner.hidden = !blown;
+    if (!blown || !$("blown-text")) return;
+    var when = acct.endedAt ? time.formatEt(acct.endedAt) + " ET" : "this bar";
+    $("blown-text").textContent = accountButtonLabel(acct) + " is blown as of " + when + ". Order entry is locked.";
+  }
+
+  function renderAccountSwitcher() {
+    var acct = accountByN(S.selectedAccount);
+    var label = $("acct-label");
+    var chips = $("acct-chips");
+    var now = $("acct-now");
+    if (label) label.textContent = accountButtonLabel(acct);
+    if (chips) chips.innerHTML = acct ? plChip("RP&L", realizedPnl(acct.n)) + plChip("UP&L", openPnlFor(acct.n)) : "";
+    if (now) {
+      now.hidden = !acct;
+      now.textContent = acct ? ("Eval #" + acct.n + " · Spent so far " + engine.money(spentOf(S.accounts))) : "";
+    }
+    var count = $("acct-count");
+    var spent = $("acct-spent");
+    if (count) count.textContent = "Accounts (" + (S.accounts || []).length + ")";
+    if (spent) spent.textContent = "Spent on evals: " + engine.money(spentOf(S.accounts));
+    var panel = $("acct-panel");
+    if (panel && !panel.hidden) {
+      var editing = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-nick-input");
+      if (!editing) renderAccountList();
+    }
+    renderBlownBanner();
+  }
+
+  function editNickname(n, button) {
+    var acct = accountByN(n);
+    var row = button && button.parentNode;
+    if (!acct || !row) return;
+    var input = document.createElement("input");
+    input.setAttribute("data-nick-input", String(n));
+    input.maxLength = 40;
+    input.value = acct.nickname || "";
+    input.setAttribute("aria-label", "Account nickname");
+    var label = row.querySelector("[data-nick-label]");
+    if (label) row.insertBefore(input, label);
+    if (label && label.parentNode) label.parentNode.removeChild(label);
+    button.hidden = true;
+    input.focus();
+    if (input.select) input.select();
+    var done = false;
+    function commit() {
+      if (done) return;
+      done = true;
+      acct.nickname = input.value.trim().slice(0, 40) || ("Eval " + acct.n);
+      renderAccountSwitcher();
+      scheduleSave();
+    }
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        input.blur();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        input.value = acct.nickname || "";
+        input.blur();
+      }
+    });
+    input.addEventListener("blur", commit);
+  }
+
+  function toggleEvalName(prefix) {
+    var firm = $(prefix + "-firm");
+    var wrap = $(prefix + "-firm-name-wrap");
+    if (wrap && firm) wrap.hidden = firm.value !== "other";
+  }
+
+  function readEvalFields(prefix) {
+    var firm = $(prefix + "-firm").value;
+    var firmName = $(prefix + "-firm-name") ? $(prefix + "-firm-name").value.trim() : "";
+    var nickname = $(prefix + "-nick") ? $(prefix + "-nick").value.trim() : "";
+    var sizeRaw = $(prefix + "-size").value.trim();
+    var costRaw = $(prefix + "-cost").value.trim();
+    var ddRaw = $(prefix + "-dd").value.trim();
+    var targetRaw = $(prefix + "-target").value.trim();
+    var dllRaw = $(prefix + "-dll").value.trim();
+    var size = Number(sizeRaw);
+    var cost = Number(costRaw);
+    var maxDD = Number(ddRaw);
+    var target = Number(targetRaw);
+    var daily = dllRaw === "" ? 0 : Number(dllRaw);
+    var errors = [];
+    if (!firm || firm === "none") errors.push("Choose a prop firm.");
+    if (firm === "other" && !firmName) errors.push("Firm name is required.");
+    if (!sizeRaw || !isFinite(size) || size <= 0) errors.push("Account size is required.");
+    if (costRaw === "" || !isFinite(cost) || cost < 0) errors.push("Eval cost is required.");
+    if (ddRaw === "" || !isFinite(maxDD) || maxDD < 0) errors.push("Max drawdown is required.");
+    if (!targetRaw || !isFinite(target) || target <= 0) errors.push("Profit target is required.");
+    if (dllRaw !== "" && (!isFinite(daily) || daily < 0)) errors.push("Daily loss limit must be a number.");
+    return {
+      errors: errors,
+      firm: firm,
+      firmName: firmName,
+      nickname: nickname,
+      accountSize: size,
+      cost: cost,
+      maxDD: maxDD,
+      ddType: $(prefix + "-dd-type").value || "eod",
+      target: target,
+      dailyLimit: daily > 0 ? daily : 0
+    };
+  }
+
+  function readCreateEval() {
+    var firm = $("create-firm") ? $("create-firm").value : "none";
+    if (!firm || firm === "none") return { errors: [], firm: "none" };
+    return readEvalFields("create");
+  }
+
+  function syncCreateBalanceFromSize(keepBalance) {
+    var firm = $("create-firm") ? $("create-firm").value : "none";
+    var rest = $("create-eval-rest");
+    if (rest) rest.hidden = !firm || firm === "none";
+    toggleEvalName("create");
+    if (keepBalance || !firm || firm === "none") return;
+    var size = Number($("create-size") && $("create-size").value);
+    if (size > 0 && $("create-balance")) {
+      $("create-balance").value = String(size);
+      markBalanceButtons();
+    }
+  }
+
+  function etLocalInput(ms) {
+    if (ms == null || !isFinite(Number(ms))) return "";
+    var p = time.utcToEtParts(Number(ms));
+    function two(n) { return (n < 10 ? "0" : "") + n; }
+    return p.year + "-" + two(p.month) + "-" + two(p.day) + "T" + two(p.hour) + ":" + two(p.minute);
+  }
+
+  function fillEditForm(session) {
+    $("create-name").value = session.name || "";
+    $("create-desc").value = session.description || "";
+    $("create-symbol").value = sessionSymbolOf(session);
+    $("create-start").value = etLocalInput(session.start);
+    $("create-end").value = etLocalInput(session.end);
+    var acct = latestOf(session.accounts || []);
+    if (acct && acct.firm && acct.firm !== "none") {
+      $("create-firm").value = acct.firm;
+      $("create-firm-name").value = acct.firm === "other" ? (acct.firmName || "") : "";
+      $("create-nick").value = acct.nickname || "";
+      $("create-size").value = String(acct.accountSize || "");
+      $("create-cost").value = String(acct.cost != null ? acct.cost : "");
+      $("create-dd").value = String(acct.maxDD != null ? acct.maxDD : "");
+      $("create-dd-type").value = acct.ddType || "eod";
+      $("create-target").value = String(acct.target || "");
+      $("create-dll").value = acct.dailyLimit ? String(acct.dailyLimit) : "";
+    } else if ($("create-firm")) {
+      $("create-firm").value = "none";
+    }
+    syncCreateBalanceFromSize(true);
+    if (session.startBalance != null && $("create-balance")) $("create-balance").value = String(session.startBalance);
+    markBalanceButtons();
+    var count = (session.accounts || []).filter(function (item) { return item && item.firm && item.firm !== "none"; }).length;
+    if (count > 1 && $("create-error")) $("create-error").textContent = "These rules update the latest account. Earlier accounts stay as they are.";
+  }
+
+  function applyLiveEdit(session) {
+    var prevPos = {};
+    syncSelectedBook();
+    (S.accounts || []).forEach(function (acct) {
+      var book = S.books[acct.n] || {};
+      prevPos[acct.n] = { position: book.position || null, pending: book.pending || null };
+    });
+    S.sessionName = session.name || S.sessionName;
+    S.description = session.description || "";
+    S.symbol = session.symbol || S.symbol;
+    S.sessionStart = session.start == null ? null : Number(session.start);
+    S.sessionEnd = session.end == null ? null : Number(session.end);
+    S.startBalance = Number(session.startBalance) || S.startBalance;
+    if (S.settings) S.settings.account = S.startBalance;
+    S.accounts = normalizeAccounts(session.accounts);
+    S.books = {};
+    S.accounts.forEach(function (acct) {
+      var prev = prevPos[acct.n] || { position: acct.position || null, pending: acct.pending || null };
+      if (prev.position && prev.position.attempt == null) prev.position.attempt = acct.n;
+      S.books[acct.n] = { position: prev.position, pending: prev.pending };
+    });
+    var selected = Number(session.selectedAccount) || 0;
+    if (!accountByN(selected)) selected = S.accounts.length ? latestOf(S.accounts).n : 0;
+    S.selectedAccount = selected;
+    if (S.engine) {
+      var book = selected ? S.books[selected] : null;
+      S.engine.position = book ? book.position : null;
+      S.engine.pending = book ? book.pending : null;
+    }
+    var live = accountByN(selected);
+    S.prop = live && live.firm !== "none" ? propFromAccount(live) : engine.defaultProp();
+    writeSettings();
+    renderLive();
+  }
+
+  function saveEdit(fields) {
+    var session = sessionById(S.editingId);
+    var err = $("create-error");
+    if (!session) return;
+    var accounts = normalizeAccounts(session.accounts);
+    var latest = latestOf(accounts.filter(function (acct) { return acct.firm && acct.firm !== "none"; })) || latestOf(accounts);
+    if (!fields.eval || fields.eval.firm === "none") {
+      var traded = latest && (session.trades || []).some(function (trade) { return trade.attempt === latest.n; });
+      if (latest && latest.firm !== "none" && (latest.trades > 0 || traded)) {
+        if (err) err.textContent = "This account already has trades, so it stays on the session.";
+        return;
+      }
+      if (latest) accounts = accounts.filter(function (acct) { return acct.n !== latest.n; });
+    } else if (latest && latest.firm !== "none") {
+      latest.firm = fields.eval.firm;
+      latest.firmName = evalFirmLabel(fields.eval.firm, fields.eval.firmName);
+      if (fields.eval.nickname) latest.nickname = fields.eval.nickname.slice(0, 40);
+      latest.accountSize = fields.eval.accountSize;
+      latest.cost = fields.eval.cost;
+      latest.maxDD = fields.eval.maxDD;
+      latest.ddType = fields.eval.ddType;
+      latest.target = fields.eval.target;
+      latest.dailyLimit = fields.eval.dailyLimit;
+      latest.prop = propFromAccount(latest);
+    } else {
+      accounts.push(makeAccount(fields.eval, (latest ? latest.n : 0) + 1, fields.start));
+    }
+    session.name = fields.name;
+    session.description = fields.description;
+    session.symbol = fields.symbol;
+    session.start = fields.start;
+    session.end = fields.end;
+    session.startBalance = fields.balance;
+    if (session.settings) session.settings.account = fields.balance;
+    session.accounts = accounts;
+    var nextLatest = latestOf(accounts.filter(function (acct) { return acct.firm && acct.firm !== "none"; }));
+    if (nextLatest && !accounts.some(function (acct) { return acct.n === session.selectedAccount; })) session.selectedAccount = nextLatest.n;
+    if (!nextLatest) session.selectedAccount = 0;
+    session.prop = nextLatest ? propFromAccount(nextLatest) : engine.defaultProp();
+    if (session.summary) session.summary.symbol = fields.symbol;
+    session.updatedAt = new Date().toISOString();
+    rememberSession(session);
+    if (session.id === S.sessionId) applyLiveEdit(session);
+    S.formMode = "create";
+    S.editingId = "";
+    showView("home");
+  }
+
+  function beginEdit(session) {
+    S.formMode = "edit";
+    S.editingId = session.id;
+    showView("create");
+  }
+
+  function lastEvalAccount() {
+    return latestOf((S.accounts || []).filter(function (acct) { return acct && acct.firm && acct.firm !== "none"; }));
+  }
+
+  function openAddAccount() {
+    closeAccountPanel();
+    var last = lastEvalAccount();
+    var nextN = (latestOf(S.accounts) ? latestOf(S.accounts).n : 0) + 1;
+    if ($("eval-firm")) $("eval-firm").value = last && last.firm && last.firm !== "none" ? last.firm : "topstep";
+    if ($("eval-firm-name")) $("eval-firm-name").value = last && last.firm === "other" ? (last.firmName || "") : "";
+    if ($("eval-nick")) $("eval-nick").value = "Eval " + nextN;
+    if ($("eval-size")) $("eval-size").value = last ? String(last.accountSize || "") : "";
+    if ($("eval-cost")) $("eval-cost").value = last && last.cost != null ? String(last.cost) : "";
+    if ($("eval-dd")) $("eval-dd").value = last ? String(last.maxDD || "") : "";
+    if ($("eval-dd-type")) $("eval-dd-type").value = last ? (last.ddType || "eod") : "eod";
+    if ($("eval-target")) $("eval-target").value = last ? String(last.target || "") : "";
+    if ($("eval-dll")) $("eval-dll").value = last && last.dailyLimit ? String(last.dailyLimit) : "";
+    if ($("eval-error")) $("eval-error").textContent = "";
+    toggleEvalName("eval");
+    var dialog = $("eval-dialog");
+    if (dialog && dialog.showModal) dialog.showModal();
+  }
+
+  function submitAddAccount(event) {
+    event.preventDefault();
+    var fields = readEvalFields("eval");
+    var err = $("eval-error");
+    if (fields.errors.length) {
+      if (err) err.textContent = fields.errors[0];
+      return;
+    }
+    var n = (latestOf(S.accounts) ? latestOf(S.accounts).n : 0) + 1;
+    var started = S.bars[S.cursor] ? S.bars[S.cursor].t : S.sessionStart;
+    var acct = makeAccount(fields, n, started);
+    if (!S.accounts) S.accounts = [];
+    S.accounts.push(acct);
+    ensureBook(n);
+    var dialog = $("eval-dialog");
+    if (dialog && dialog.close) dialog.close();
+    selectAccount(n);
+    saveSession();
+    setStatus(accountButtonLabel(acct) + " starts now. Balance is " + engine.money(acct.accountSize) + ".");
+  }
+
+  function displayStatus(session) {
+    var latest = latestOf((session && session.accounts || []).filter(function (acct) { return acct && acct.firm && acct.firm !== "none"; }));
+    if (latest) {
+      if (latest.status === "Blown") return "blown";
+      if (latest.status === "Passed") return "passed";
+      return "active";
+    }
+    return session && session.status === "completed" ? "completed" : "active";
   }
 
   function sessionStatusOf(session) {
@@ -1920,6 +2670,7 @@
     if (S.view === "replay") {
       ensureChart();
       renderSessionTitle();
+      renderAccountSwitcher();
       if (window.requestAnimationFrame) {
         requestAnimationFrame(function () {
           if (S.bars.length) paint(true);
@@ -1943,7 +2694,7 @@
     if (gridBtn) gridBtn.setAttribute("aria-pressed", S.listMode === "grid" ? "true" : "false");
     var rows = $("session-rows");
     if (rows) rows.className = "bt-rows is-" + (S.listMode === "grid" ? "grid" : "list");
-    ["all", "active", "completed"].forEach(function (id) {
+    ["all", "active", "passed", "blown", "completed"].forEach(function (id) {
       var btn = $("filter-" + id);
       if (btn) btn.setAttribute("aria-selected", S.filter === id ? "true" : "false");
     });
@@ -1984,6 +2735,30 @@
       netEl.className = stats.net > 0 ? "good" : stats.net < 0 ? "bad" : "";
     }
     if (pfEl) pfEl.textContent = fmtPf(stats.profitFactor);
+    var evals = engine.summarizeEvals(list);
+    var spentEl = $("stat-spent");
+    var lostEl = $("stat-lost");
+    var countEl = $("stat-eval-count");
+    var passEl = $("stat-pass");
+    if (spentEl) spentEl.textContent = engine.money(evals.spent || 0);
+    if (lostEl) {
+      lostEl.textContent = engine.money(evals.lost || 0);
+      lostEl.className = evals.lost > 0 ? "bad" : "";
+    }
+    if (countEl) countEl.textContent = evals.passed + " / " + evals.blown;
+    if (passEl) passEl.textContent = evals.passRate == null ? "—" : (evals.passRate * 100).toFixed(0) + "%";
+    var firms = $("stat-firms");
+    if (firms) {
+      if (!evals.firms.length) {
+        firms.innerHTML = "<p class=\"note\">No evals yet.</p>";
+      } else {
+        var html = "<table><thead><tr><th>Firm</th><th>Evals</th><th>Spent</th><th>Blown</th><th>Passed</th></tr></thead><tbody>";
+        evals.firms.forEach(function (row) {
+          html += "<tr><td>" + esc(row.firm) + "</td><td>" + row.evals + "</td><td>" + esc(engine.money(row.spent)) + "</td><td>" + row.blown + "</td><td>" + row.passed + "</td></tr>";
+        });
+        firms.innerHTML = html + "</tbody></table>";
+      }
+    }
   }
 
   function renderSessionRows(list) {
@@ -1991,9 +2766,8 @@
     var empty = $("home-empty");
     if (!host) return;
     var filtered = (list || []).filter(function (session) {
-      if (S.filter === "active") return sessionStatusOf(session) === "active";
-      if (S.filter === "completed") return sessionStatusOf(session) === "completed";
-      return true;
+      if (S.filter === "all") return true;
+      return displayStatus(session) === S.filter;
     });
     if (empty) {
       empty.hidden = filtered.length > 0;
@@ -2010,6 +2784,15 @@
       var count = sessionTradeCount(session);
       var symbol = sessionSymbolOf(session);
       var checked = S.picked[session.id] ? " checked" : "";
+      var chip = displayStatus(session);
+      var chipLabel = { active: "Active", passed: "Passed", blown: "Blown", completed: "Completed" }[chip] || "Active";
+      var pill = chip === "passed" ? "ok" : chip === "blown" ? "bad" : chip === "active" ? "warn" : "";
+      var accounts = (session.accounts || []).filter(function (acct) { return acct && acct.firm && acct.firm !== "none"; });
+      var spent = 0;
+      accounts.forEach(function (acct) { spent += Number(acct.cost) || 0; });
+      var evalMeta = accounts.length
+        ? "<span>" + accounts.length + (accounts.length === 1 ? " account" : " accounts") + " · " + esc(engine.money(engine.roundMoney(spent))) + " spent</span>"
+        : "";
       return "<article class=\"bt-row\">" +
         "<label class=\"bt-pick\"><input type=\"checkbox\" data-pick=\"" + id + "\"" + checked + " aria-label=\"Select " + esc(name) + "\"></label>" +
         "<button type=\"button\" class=\"bt-play\" data-open=\"" + id + "\" aria-label=\"Play " + esc(name) + "\">" + play + "</button>" +
@@ -2017,6 +2800,8 @@
           "<button type=\"button\" class=\"bt-row-name\" data-open=\"" + id + "\">" + esc(name) + "</button>" +
           "<div class=\"bt-row-meta\"><span>" + count + (count === 1 ? " trade" : " trades") + "</span>" +
             (symbol ? "<span class=\"bt-pill\">" + esc(symbol) + "</span>" : "") +
+            evalMeta +
+            "<span class=\"bt-pill " + pill + "\">" + esc(chipLabel) + "</span>" +
           "</div></div>" +
         "<button type=\"button\" class=\"bt-more\" data-more=\"" + id + "\" aria-expanded=\"false\" aria-label=\"Actions for " + esc(name) + "\">⋮</button>" +
         "</article>";
@@ -2223,7 +3008,9 @@
       trades: [],
       position: null,
       settings: settings,
-      prop: engine.defaultProp(),
+      prop: fields.evalAccount ? propFromAccount(fields.evalAccount) : engine.defaultProp(),
+      accounts: fields.evalAccount ? [fields.evalAccount] : [],
+      selectedAccount: fields.evalAccount ? fields.evalAccount.n : 0,
       drawings: [],
       summary: {
         symbol: fields.symbol,
@@ -2265,6 +3052,12 @@
     else if (end == null) errors.push("End date is not valid.");
     if (start != null && end != null && !(end > start)) errors.push("End date must be after the start date.");
     if (!balanceRaw || !isFinite(balance) || balance <= 0) errors.push("Start balance is required.");
+    var evalFields = readCreateEval();
+    evalFields.errors.forEach(function (message) { errors.push(message); });
+    var evalAccount = null;
+    if (!errors.length && evalFields.firm && evalFields.firm !== "none") {
+      evalAccount = makeAccount(evalFields, 1, start);
+    }
     return {
       errors: errors,
       name: name.slice(0, 80),
@@ -2273,7 +3066,9 @@
       start: start,
       end: end,
       balance: balance,
-      layoutId: $("create-layout").value || ""
+      layoutId: $("create-layout").value || "",
+      eval: evalFields,
+      evalAccount: evalAccount
     };
   }
 
@@ -2313,12 +3108,23 @@
   }
 
   function prepareCreateForm() {
+    var editing = S.formMode === "edit" ? sessionById(S.editingId) : null;
+    if (!editing) {
+      S.formMode = "create";
+      S.editingId = "";
+    }
+    var title = $("create-view") && $("create-view").querySelector("h1");
+    var submit = $("create-submit");
+    if (title) title.textContent = editing ? "Edit session" : "New manual backtest";
+    if (submit) submit.textContent = editing ? "Save" : "Create session";
     var form = $("create-form");
-    if (form) form.reset();
+    if (form && !editing) form.reset();
     var err = $("create-error");
     if (err) err.textContent = "";
     fillSymbolOptions();
     fillLayoutOptions();
+    if (editing) fillEditForm(editing);
+    else syncCreateBalanceFromSize();
     markBalanceButtons();
     var name = $("create-name");
     if (name && name.focus) name.focus();
@@ -2333,6 +3139,10 @@
       return;
     }
     if (err) err.textContent = "";
+    if (S.formMode === "edit") {
+      saveEdit(fields);
+      return;
+    }
     var source = fields.layoutId ? sessionById(fields.layoutId) : null;
     var session = buildSession(fields, source);
     var launch = function (rows) {
@@ -2431,16 +3241,68 @@
     var width = menu.offsetWidth || 180;
     var left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
     var top = rect.bottom + 4;
-    if (top + 200 > window.innerHeight) top = Math.max(8, rect.top - 4 - menu.offsetHeight);
+    if (top + 260 > window.innerHeight) top = Math.max(8, rect.top - 4 - menu.offsetHeight);
     menu.style.left = left + "px";
     menu.style.top = top + "px";
   }
 
   function bindHome() {
-    $("create-open").addEventListener("click", function () { showView("create"); });
-    $("create-cancel").addEventListener("click", function () { showView("home"); });
+    $("create-open").addEventListener("click", function () {
+      S.formMode = "create";
+      S.editingId = "";
+      showView("create");
+    });
+    $("create-cancel").addEventListener("click", function () {
+      S.formMode = "create";
+      S.editingId = "";
+      showView("home");
+    });
     $("create-form").addEventListener("submit", submitCreate);
     $("create-balance").addEventListener("input", markBalanceButtons);
+    if ($("create-firm")) $("create-firm").addEventListener("change", function () { syncCreateBalanceFromSize(); });
+    if ($("create-size")) $("create-size").addEventListener("input", function () { syncCreateBalanceFromSize(); });
+    if ($("home-export")) $("home-export").addEventListener("click", exportSessionsCsv);
+    if ($("acct-toggle")) {
+      $("acct-toggle").addEventListener("click", function (event) {
+        event.stopPropagation();
+        toggleAccountPanel();
+      });
+    }
+    if ($("acct-list")) {
+      $("acct-list").addEventListener("click", function (event) {
+        var nick = event.target.closest ? event.target.closest("[data-nick]") : null;
+        if (nick) {
+          event.stopPropagation();
+          editNickname(Number(nick.getAttribute("data-nick")), nick);
+          return;
+        }
+        var card = event.target.closest ? event.target.closest("[data-acct-pick]") : null;
+        if (!card) return;
+        selectAccount(Number(card.getAttribute("data-acct-pick")));
+      });
+    }
+    ["acct-add", "blown-add", "prop-add"].forEach(function (id) {
+      var btn = $(id);
+      if (btn) btn.addEventListener("click", function (event) {
+        event.stopPropagation();
+        openAddAccount();
+      });
+    });
+    if ($("eval-firm")) $("eval-firm").addEventListener("change", function () { toggleEvalName("eval"); });
+    if ($("eval-form")) $("eval-form").addEventListener("submit", submitAddAccount);
+    if ($("eval-cancel")) {
+      $("eval-cancel").addEventListener("click", function () {
+        var dialog = $("eval-dialog");
+        if (dialog && dialog.close) dialog.close();
+      });
+    }
+    document.addEventListener("click", function (event) {
+      var wrap = $("acct-switch");
+      var panel = $("acct-panel");
+      if (!wrap || !panel || panel.hidden) return;
+      if (wrap.contains(event.target)) return;
+      closeAccountPanel();
+    });
     document.querySelectorAll("[data-balance]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         $("create-balance").value = btn.getAttribute("data-balance");
@@ -2505,7 +3367,8 @@
       var act = btn.getAttribute("data-menu");
       closeSessionMenu();
       if (!session) return;
-      if (act === "rename") beginRename(session);
+      if (act === "edit") beginEdit(session);
+      else if (act === "rename") beginRename(session);
       else if (act === "duplicate") duplicateStored(session);
       else if (act === "toggle") setStoredStatus(id, sessionStatusOf(session) === "completed" ? "active" : "completed");
       else if (act === "delete") {
