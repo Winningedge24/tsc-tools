@@ -502,6 +502,50 @@ check("prop drawdown types, daily loss, and contract cap", function () {
   assert.strictEqual(blocked.ok, false);
   assert.strictEqual(engine.contractLimit({ enabled: true, maxMini: 5, maxMicro: 50 }, "NQ", 5).ok, true);
   assert.strictEqual(engine.contractLimit({ enabled: false, maxMini: 1, maxMicro: 1 }, "NQ", 4).ok, true);
+  var state = engine.createState({ pointValue: 2, commission: 0 });
+  var bars = [
+    { t: day1, o: 100, h: 100, l: 100, c: 100 },
+    { t: day1 + 60000, o: 100, h: 110, l: 99, c: 108 }
+  ];
+  engine.queueMarket(state, { side: "long", contracts: 1, stopDist: 50, targetDist: 5, attempt: 4 });
+  engine.advance(state, bars, 0, 1);
+  assert.strictEqual(state.trades.length, 1);
+  assert.strictEqual(state.trades[0].attempt, 4);
+  assert.strictEqual(state.trades[0].reason, "target");
+  var plain = engine.createState({ pointValue: 2, commission: 0 });
+  engine.queueMarket(plain, { side: "long", contracts: 1, stopDist: 50, targetDist: 5 });
+  engine.advance(plain, bars, 0, 1);
+  assert.strictEqual(plain.trades[0].attempt, undefined);
+  var rollup = engine.summarizeEvals([
+    {
+      accounts: [
+        { firm: "topstep", firmName: "Topstep", cost: 150, status: "Blown" },
+        { firm: "topstep", firmName: "Topstep", cost: 150, status: "Blown" },
+        { firm: "topstep", firmName: "Topstep", cost: 150, status: "Blown" },
+        { firm: "topstep", firmName: "Topstep", cost: 150, status: "Passed" }
+      ]
+    },
+    {
+      accounts: [
+        { firm: "apex", firmName: "Apex", cost: 100, status: "Active" },
+        { firm: "none", firmName: "", cost: 999, status: "Blown" }
+      ]
+    }
+  ]);
+  assert.strictEqual(rollup.spent, 700);
+  assert.strictEqual(rollup.lost, 450);
+  assert.strictEqual(rollup.passed, 1);
+  assert.strictEqual(rollup.blown, 3);
+  assert.strictEqual(rollup.active, 1);
+  assert.strictEqual(rollup.passRate, 0.25);
+  assert.strictEqual(rollup.firms.length, 2);
+  assert.strictEqual(rollup.firms[0].firm, "Apex");
+  assert.strictEqual(rollup.firms[0].evals, 1);
+  assert.strictEqual(rollup.firms[1].firm, "Topstep");
+  assert.strictEqual(rollup.firms[1].spent, 600);
+  assert.strictEqual(rollup.firms[1].blown, 3);
+  assert.strictEqual(rollup.firms[1].passed, 1);
+  assert.strictEqual(engine.summarizeEvals([{ accounts: [] }]).passRate, null);
 });
 
 check("journal adapter tags Backtest and keeps existing trades", function () {

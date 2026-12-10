@@ -8,7 +8,7 @@
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=10">
-  <link rel="stylesheet" href="backtest.css?v=9">
+  <link rel="stylesheet" href="backtest.css?v=10">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -70,7 +70,10 @@
         <span aria-current="page">Backtesting</span>
       </nav>
       <div class="bt-home-head">
-        <h1>Backtesting</h1>
+        <div class="bt-home-title">
+          <h1>Backtesting</h1>
+          <button type="button" class="bt-textbtn" id="home-export">Export CSV</button>
+        </div>
       </div>
       <button type="button" class="bt-continue" id="continue-bar" hidden>
         <span class="bt-continue-top">
@@ -90,12 +93,22 @@
           <div><span>Win rate</span><strong id="stat-win">—</strong></div>
           <div><span>Net P&amp;L</span><strong id="stat-net">$0.00</strong></div>
           <div><span>Profit factor</span><strong id="stat-pf">—</strong></div>
+          <div><span>Total spent on evals</span><strong id="stat-spent">$0.00</strong></div>
+          <div><span>Lost on blown evals</span><strong id="stat-lost">$0.00</strong></div>
+          <div><span>Evals passed / blown</span><strong id="stat-eval-count">0 / 0</strong></div>
+          <div><span>Pass rate</span><strong id="stat-pass">—</strong></div>
+          <div class="bt-stat-wide">
+            <span>By firm</span>
+            <div id="stat-firms" class="bt-firms"></div>
+          </div>
         </div>
       </section>
       <div class="bt-home-tools">
         <div class="bt-filters" role="tablist" aria-label="Session status">
           <button type="button" role="tab" id="filter-all" data-filter="all" aria-selected="true">All</button>
           <button type="button" role="tab" id="filter-active" data-filter="active" aria-selected="false">Active</button>
+          <button type="button" role="tab" id="filter-passed" data-filter="passed" aria-selected="false">Passed</button>
+          <button type="button" role="tab" id="filter-blown" data-filter="blown" aria-selected="false">Blown</button>
           <button type="button" role="tab" id="filter-completed" data-filter="completed" aria-selected="false">Completed</button>
         </div>
         <div class="bt-viewtoggle" role="group" aria-label="Layout">
@@ -141,6 +154,68 @@
           </label>
         </div>
         <p class="note">Dates are US Eastern, the same clock as the replay.</p>
+        <fieldset class="bt-eval" id="create-eval">
+          <legend>Eval / account</legend>
+          <label class="field" for="create-firm">Prop firm
+            <select id="create-firm">
+              <option value="none">None</option>
+              <option value="topstep">Topstep</option>
+              <option value="apex">Apex</option>
+              <option value="mff">My Funded Futures</option>
+              <option value="tradeify">Tradeify</option>
+              <option value="tpt">Take Profit Trader</option>
+              <option value="lucid">Lucid Trading</option>
+              <option value="alpha">Alpha Futures</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <div id="create-eval-rest" hidden>
+            <label class="field" for="create-firm-name" id="create-firm-name-wrap" hidden>Firm name*
+              <input id="create-firm-name" maxlength="40" autocomplete="off">
+            </label>
+            <label class="field" for="create-nick">Nickname
+              <input id="create-nick" maxlength="40" autocomplete="off" placeholder="Eval 1">
+            </label>
+            <label class="field" for="create-size">Account size*
+              <span class="bt-money">
+                <span aria-hidden="true">$</span>
+                <input id="create-size" type="number" inputmode="decimal" min="1" step="1">
+              </span>
+            </label>
+            <label class="field" for="create-cost">Eval cost*
+              <span class="bt-money">
+                <span aria-hidden="true">$</span>
+                <input id="create-cost" type="number" inputmode="decimal" min="0" step="0.01">
+              </span>
+            </label>
+            <label class="field" for="create-dd">Max drawdown*
+              <span class="bt-money">
+                <span aria-hidden="true">$</span>
+                <input id="create-dd" type="number" inputmode="decimal" min="0" step="1">
+              </span>
+            </label>
+            <label class="field" for="create-dd-type">Drawdown type
+              <select id="create-dd-type">
+                <option value="intraday">Trailing intraday</option>
+                <option value="eod" selected>Trailing end-of-day</option>
+                <option value="static">Static</option>
+              </select>
+            </label>
+            <label class="field" for="create-target">Profit target*
+              <span class="bt-money">
+                <span aria-hidden="true">$</span>
+                <input id="create-target" type="number" inputmode="decimal" min="0" step="1">
+              </span>
+            </label>
+            <label class="field" for="create-dll">Daily loss limit
+              <span class="bt-money">
+                <span aria-hidden="true">$</span>
+                <input id="create-dll" type="number" inputmode="decimal" min="0" step="1" placeholder="Optional">
+              </span>
+            </label>
+            <p class="note">Choosing a firm turns on prop mode for this account. Start balance fills in from the account size.</p>
+          </div>
+        </fieldset>
         <label class="field" for="create-balance">Start balance*
           <span class="bt-money">
             <span aria-hidden="true">$</span>
@@ -167,6 +242,24 @@
         <p class="bt-replay-name" id="replay-name">Replay</p>
         <p class="bt-replay-bal">Balance <strong id="replay-balance">—</strong></p>
       </div>
+    </div>
+    <div class="bt-acct" id="acct-switch">
+      <button type="button" class="bt-acct-btn" id="acct-toggle" aria-expanded="false" aria-controls="acct-panel">
+        <span class="bt-acct-label" id="acct-label">No eval account</span>
+        <span class="bt-acct-chips" id="acct-chips"></span>
+        <span class="bt-acct-caret" aria-hidden="true"></span>
+      </button>
+      <p class="bt-acct-now" id="acct-now" hidden></p>
+      <div class="bt-acct-panel" id="acct-panel" role="region" aria-label="Accounts" hidden>
+        <p class="bt-acct-heading" id="acct-count">Accounts (0)</p>
+        <div id="acct-list"></div>
+        <button type="button" class="btn" id="acct-add">+ Add account</button>
+        <p class="bt-acct-spent" id="acct-spent">Spent on evals: $0.00</p>
+      </div>
+    </div>
+    <div class="bt-blown" id="blown-banner" hidden role="status">
+      <p id="blown-text">This account is blown. Order entry is locked.</p>
+      <button type="button" class="btn primary" id="blown-add">Add account</button>
     </div>
     <div class="page-intro">
       <p class="level">Practice</p>
@@ -313,7 +406,8 @@
     <section class="bt-prop" id="prop-panel" aria-label="Prop firm evaluation">
       <div class="bt-prop-head">
         <label class="bt-check" for="prop-on"><input type="checkbox" id="prop-on"> Prop mode</label>
-        <p class="bt-prop-note">Presets were copied from each firm's help pages on December 7, 2026. Rules change. Verify them on the firm's site. Every number stays editable.</p>
+        <button type="button" class="btn" id="prop-add">Add account</button>
+        <p class="bt-prop-note">Presets were copied from each firm's help pages on December 7, 2026. Rules change. Verify them on the firm's site. Every number stays editable. An eval account turns prop mode on and this panel tracks the selected account.</p>
       </div>
       <div class="bt-prop-grid">
         <label>Firm<select id="prop-firm" aria-label="Prop firm"></select></label>
@@ -362,7 +456,6 @@
     <div class="bt-tabs" role="tablist" aria-label="Replay details">
       <button type="button" role="tab" id="tab-trades" data-tab="trades" aria-selected="true" aria-controls="panel-trades">Trades</button>
       <button type="button" role="tab" id="tab-results" data-tab="results" aria-selected="false" aria-controls="panel-results">Results</button>
-      <button type="button" role="tab" id="tab-sessions" data-tab="sessions" aria-selected="false" aria-controls="panel-sessions">Sessions</button>
       <button type="button" role="tab" id="tab-data" data-tab="data" aria-selected="false" aria-controls="panel-data">Data &amp; help</button>
     </div>
 
@@ -379,18 +472,7 @@
       <div class="metrics" id="metrics"></div>
       <h2>Equity</h2>
       <div id="equity" class="bt-equity"></div>
-      <p class="note">The prop panel above is the account check. Turn on Prop mode, pick a firm and plan, and the replay tracks the drawdown, daily loss, target, and consistency.</p>
-    </section>
-
-    <section class="bt-panel" id="panel-sessions" role="tabpanel" aria-labelledby="tab-sessions" hidden>
-      <div class="bt-actions">
-        <button type="button" class="btn" id="session-export">Export sessions CSV</button>
-        <button type="button" class="btn" id="session-new">New replay</button>
-      </div>
-      <p class="note" id="sessions-sync">Sign in with Discord to sync sessions across devices</p>
-      <p class="note" id="sessions-empty">No saved sessions yet. This replay saves itself in this browser.</p>
-      <div class="table-wrap bt-session-table" id="session-table"></div>
-      <div class="bt-session-cards" id="session-cards"></div>
+      <p class="note">The prop panel above checks the selected account. Balance, drawdown, daily loss, and the profit target follow that account's trades.</p>
     </section>
 
     <section class="bt-panel" id="panel-data" role="tabpanel" aria-labelledby="tab-data" hidden>
@@ -453,11 +535,63 @@
   <button type="button" class="bt-fab" id="fab" aria-expanded="false" aria-controls="ticket">Order</button>
 
   <div class="bt-menu-pop" id="session-menu" role="menu" hidden>
+    <button type="button" role="menuitem" data-menu="edit">Edit</button>
     <button type="button" role="menuitem" data-menu="rename">Rename</button>
     <button type="button" role="menuitem" data-menu="duplicate">Duplicate</button>
     <button type="button" role="menuitem" id="menu-toggle" data-menu="toggle">Mark complete</button>
     <button type="button" role="menuitem" class="is-danger" data-menu="delete">Delete</button>
   </div>
+  <dialog class="bt-dialog bt-eval-dialog" id="eval-dialog">
+    <form id="eval-form">
+      <h2>Add account</h2>
+      <p class="note">Starts at the current bar. The chart keeps going, and this cost counts toward the session.</p>
+      <label class="field" for="eval-firm">Prop firm*
+        <select id="eval-firm" required>
+          <option value="topstep">Topstep</option>
+          <option value="apex">Apex</option>
+          <option value="mff">My Funded Futures</option>
+          <option value="tradeify">Tradeify</option>
+          <option value="tpt">Take Profit Trader</option>
+          <option value="lucid">Lucid Trading</option>
+          <option value="alpha">Alpha Futures</option>
+          <option value="other">Other</option>
+        </select>
+      </label>
+      <label class="field" for="eval-firm-name" id="eval-firm-name-wrap" hidden>Firm name*
+        <input id="eval-firm-name" maxlength="40" autocomplete="off">
+      </label>
+      <label class="field" for="eval-nick">Nickname
+        <input id="eval-nick" maxlength="40" autocomplete="off">
+      </label>
+      <label class="field" for="eval-size">Account size*
+        <input id="eval-size" type="number" inputmode="decimal" min="1" step="1" required>
+      </label>
+      <label class="field" for="eval-cost">Eval cost*
+        <input id="eval-cost" type="number" inputmode="decimal" min="0" step="0.01" required>
+      </label>
+      <label class="field" for="eval-dd">Max drawdown*
+        <input id="eval-dd" type="number" inputmode="decimal" min="0" step="1" required>
+      </label>
+      <label class="field" for="eval-dd-type">Drawdown type
+        <select id="eval-dd-type">
+          <option value="intraday">Trailing intraday</option>
+          <option value="eod">Trailing end-of-day</option>
+          <option value="static">Static</option>
+        </select>
+      </label>
+      <label class="field" for="eval-target">Profit target*
+        <input id="eval-target" type="number" inputmode="decimal" min="1" step="1" required>
+      </label>
+      <label class="field" for="eval-dll">Daily loss limit
+        <input id="eval-dll" type="number" inputmode="decimal" min="0" step="1" placeholder="Optional">
+      </label>
+      <p class="bt-form-error" id="eval-error" role="alert"></p>
+      <div class="bt-actions">
+        <button type="button" class="btn" id="eval-cancel">Cancel</button>
+        <button type="submit" class="btn primary">Start account</button>
+      </div>
+    </form>
+  </dialog>
   <dialog class="bt-dialog" id="rename-dialog">
     <form id="rename-form">
       <h2>Rename session</h2>
@@ -476,14 +610,14 @@
   <script src="../journal/journal.js?v=9"></script>
   <script src="time.js?v=2"></script>
   <script src="parsers.js?v=1"></script>
-  <script src="engine.js?v=3"></script>
-  <script src="store.js?v=9"></script>
+  <script src="engine.js?v=10"></script>
+  <script src="store.js?v=10"></script>
   <script src="journal-adapter.js?v=1"></script>
-  <script src="drawings.js?v=9"></script>
-  <script src="chart-ui.js?v=9"></script>
+  <script src="drawings.js?v=10"></script>
+  <script src="chart-ui.js?v=10"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=11"></script>
-  <script src="backtest.js?v=9"></script>
+  <script src="backtest.js?v=10"></script>
 </body>
 </html>
