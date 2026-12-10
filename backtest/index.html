@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <meta name="description" content="Manual replay backtester for futures practice. Upload your own CSV or try a Bitcoin demo. The file stays in your browser. Educational only, not financial advice.">
-  <title>Replay backtest · TSC Tools</title>
+  <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=10">
-  <link rel="stylesheet" href="backtest.css?v=8">
+  <link rel="stylesheet" href="backtest.css?v=9">
 </head>
-<body data-page="backtest">
+<body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
   <header class="topbar">
     <div class="topbar-inner">
@@ -63,6 +63,111 @@
   <div class="nav-backdrop" id="nav-backdrop" hidden></div>
 
   <div class="wrap tool bt-wrap" id="content">
+    <section class="bt-home" id="sessions-home" aria-label="Backtesting sessions">
+      <nav class="bt-crumb" aria-label="Breadcrumb">
+        <a href="../">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Backtesting</span>
+      </nav>
+      <div class="bt-home-head">
+        <h1>Backtesting</h1>
+      </div>
+      <button type="button" class="bt-continue" id="continue-bar" hidden>
+        <span class="bt-continue-top">
+          <span id="continue-label">Continue</span>
+          <span id="continue-pct">0%</span>
+        </span>
+        <span class="bt-progress" aria-hidden="true"><span id="continue-fill"></span></span>
+      </button>
+      <button type="button" class="btn primary" id="create-open">+ Create session</button>
+      <section class="bt-stats" aria-label="Stats">
+        <button type="button" class="bt-stats-toggle" id="stats-toggle" aria-expanded="true" aria-controls="stats-body">
+          <span>Stats</span>
+          <span class="bt-chevron" aria-hidden="true"></span>
+        </button>
+        <div class="bt-stats-body" id="stats-body">
+          <div><span>Total trades</span><strong id="stat-trades">0</strong></div>
+          <div><span>Win rate</span><strong id="stat-win">—</strong></div>
+          <div><span>Net P&amp;L</span><strong id="stat-net">$0.00</strong></div>
+          <div><span>Profit factor</span><strong id="stat-pf">—</strong></div>
+        </div>
+      </section>
+      <div class="bt-home-tools">
+        <div class="bt-filters" role="tablist" aria-label="Session status">
+          <button type="button" role="tab" id="filter-all" data-filter="all" aria-selected="true">All</button>
+          <button type="button" role="tab" id="filter-active" data-filter="active" aria-selected="false">Active</button>
+          <button type="button" role="tab" id="filter-completed" data-filter="completed" aria-selected="false">Completed</button>
+        </div>
+        <div class="bt-viewtoggle" role="group" aria-label="Layout">
+          <button type="button" id="view-list" aria-pressed="true">List</button>
+          <button type="button" id="view-grid" aria-pressed="false">Grid</button>
+        </div>
+      </div>
+      <p class="note" id="home-sync">Sign in with Discord to sync sessions across devices</p>
+      <p class="bt-empty" id="home-empty" hidden>No sessions yet. Create one to start a replay.</p>
+      <div class="bt-rows is-list" id="session-rows"></div>
+      <div class="bt-bulk" id="bulk-bar" hidden>
+        <span id="bulk-count">0 selected</span>
+        <button type="button" class="btn" id="bulk-delete">Delete</button>
+      </div>
+    </section>
+
+    <section class="bt-create" id="create-view" hidden>
+      <button type="button" class="bt-textbtn bt-cancel" id="create-cancel">Cancel</button>
+      <h1>New manual backtest</h1>
+      <p class="lede">Select a starting point for your session.</p>
+      <form class="bt-form" id="create-form" novalidate>
+        <label class="field" for="create-name">Session name*
+          <input id="create-name" name="name" maxlength="80" autocomplete="off" required>
+        </label>
+        <label class="field" for="create-desc">Description
+          <textarea id="create-desc" name="description" maxlength="500" rows="3"></textarea>
+        </label>
+        <label class="field" for="create-symbol">Symbol*
+          <input id="create-symbol" name="symbol" list="symbol-options" maxlength="32" autocomplete="off" required>
+          <datalist id="symbol-options"></datalist>
+        </label>
+        <label class="field" for="create-layout">Chart layout
+          <select id="create-layout" name="layout">
+            <option value="">Start from scratch</option>
+          </select>
+        </label>
+        <div class="bt-pair">
+          <label class="field" for="create-start">Start date*
+            <input id="create-start" name="start" type="datetime-local" required>
+          </label>
+          <label class="field" for="create-end">End date*
+            <input id="create-end" name="end" type="datetime-local" required>
+          </label>
+        </div>
+        <p class="note">Dates are US Eastern, the same clock as the replay.</p>
+        <label class="field" for="create-balance">Start balance*
+          <span class="bt-money">
+            <span aria-hidden="true">$</span>
+            <input id="create-balance" name="balance" type="number" inputmode="decimal" min="1" step="1" required>
+          </span>
+        </label>
+        <div class="bt-quick" role="group" aria-label="Starting balance shortcuts">
+          <button type="button" data-balance="5000">5K</button>
+          <button type="button" data-balance="10000">10K</button>
+          <button type="button" data-balance="25000">25K</button>
+          <button type="button" data-balance="50000">50K</button>
+          <button type="button" data-balance="100000">100K</button>
+          <button type="button" data-balance="250000">250K</button>
+        </div>
+        <p class="bt-form-error" id="create-error" role="alert"></p>
+        <button type="submit" class="btn primary" id="create-submit">Create session</button>
+      </form>
+    </section>
+
+    <div id="replay-view" hidden>
+    <div class="bt-replay-bar">
+      <button type="button" class="btn" id="replay-back">Back</button>
+      <div class="bt-replay-id">
+        <p class="bt-replay-name" id="replay-name">Replay</p>
+        <p class="bt-replay-bal">Balance <strong id="replay-balance">—</strong></p>
+      </div>
+    </div>
     <div class="page-intro">
       <p class="level">Practice</p>
       <h1>Replay backtest</h1>
@@ -293,7 +398,7 @@
       <div class="grid">
         <div class="field">
           <label for="session-name">Name</label>
-          <input id="session-name" maxlength="60" value="Replay">
+          <input id="session-name" maxlength="80" value="Replay">
         </div>
         <div class="field">
           <label for="session">Saved in this browser</label>
@@ -339,6 +444,7 @@
       <h3>How fills work</h3>
       <p>Buy and Sell are market orders at the next bar's open. Play and Step move one candle of the timeframe you picked. Stops and targets are checked on each underlying bar. If one bar touches both the stop and the target, the stop fills — that is the conservative assumption. If a bar opens through the stop, the fill is the open, because the stop price did not trade. A manual close fills at the current bar's close. Commission is subtracted once per side.</p>
     </section>
+    </div>
 
     <footer class="page-foot">Not affiliated with NinjaTrader, Databento, TradingView, or CME Group. Your data file stays in this browser and is never uploaded or shared by us. Educational only, not financial advice. Simulated results do not guarantee future results.</footer>
   </div>
@@ -346,19 +452,38 @@
   <button type="button" class="bt-backdrop" id="ticket-backdrop" hidden>Close order ticket</button>
   <button type="button" class="bt-fab" id="fab" aria-expanded="false" aria-controls="ticket">Order</button>
 
+  <div class="bt-menu-pop" id="session-menu" role="menu" hidden>
+    <button type="button" role="menuitem" data-menu="rename">Rename</button>
+    <button type="button" role="menuitem" data-menu="duplicate">Duplicate</button>
+    <button type="button" role="menuitem" id="menu-toggle" data-menu="toggle">Mark complete</button>
+    <button type="button" role="menuitem" class="is-danger" data-menu="delete">Delete</button>
+  </div>
+  <dialog class="bt-dialog" id="rename-dialog">
+    <form id="rename-form">
+      <h2>Rename session</h2>
+      <label class="field" for="rename-input">Session name
+        <input id="rename-input" maxlength="80" required>
+      </label>
+      <div class="bt-actions">
+        <button type="button" class="btn" id="rename-cancel">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="vendor/lightweight-charts.standalone.production.js"></script>
   <script src="../journal/guide.js?v=9"></script>
   <script src="../journal/journal.js?v=9"></script>
   <script src="time.js?v=2"></script>
   <script src="parsers.js?v=1"></script>
   <script src="engine.js?v=3"></script>
-  <script src="store.js?v=8"></script>
+  <script src="store.js?v=9"></script>
   <script src="journal-adapter.js?v=1"></script>
-  <script src="drawings.js?v=8"></script>
-  <script src="chart-ui.js?v=8"></script>
+  <script src="drawings.js?v=9"></script>
+  <script src="chart-ui.js?v=9"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=11"></script>
-  <script src="backtest.js?v=8"></script>
+  <script src="backtest.js?v=9"></script>
 </body>
 </html>
