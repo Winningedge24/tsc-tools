@@ -546,6 +546,43 @@ check("prop drawdown types, daily loss, and contract cap", function () {
   assert.strictEqual(rollup.firms[1].blown, 3);
   assert.strictEqual(rollup.firms[1].passed, 1);
   assert.strictEqual(engine.summarizeEvals([{ accounts: [] }]).passRate, null);
+  assert.strictEqual(engine.mapEvalDrawdown("trailing_eod"), "eod");
+  assert.strictEqual(engine.mapEvalDrawdown("trailing_intraday"), "intraday");
+  assert.strictEqual(engine.mapEvalDrawdown("static"), "static");
+  assert.strictEqual(engine.mapEvalDrawdown(null), "");
+  var raised = engine.parseEvalConsistency("Best day must stay under 55% of profit target; exceeding it raises your target.");
+  assert.strictEqual(raised.consistency, 0.55);
+  assert.strictEqual(raised.consistencyOf, "target");
+  assert.strictEqual(engine.parseEvalConsistency("None in evaluation").consistency, null);
+  assert.strictEqual(engine.parseEvalConsistency("40% max single day").consistencyOf, "profit");
+  var monthly = {
+    firm: "topstep",
+    firmName: "Topstep",
+    cost: 49,
+    billing: "monthly",
+    status: "Passed",
+    charges: [
+      { kind: "month", amount: 49, at: 1 },
+      { kind: "month", amount: 49, at: 2 },
+      { kind: "activation", amount: 149, at: 3 }
+    ]
+  };
+  assert.strictEqual(engine.accountSpend(monthly), 247);
+  var blownReset = {
+    firm: "tradeify",
+    firmName: "Tradeify",
+    cost: 145,
+    billing: "one_time",
+    status: "Blown",
+    charges: [
+      { kind: "purchase", amount: 145, at: 1 },
+      { kind: "reset", amount: 95, at: 2 }
+    ]
+  };
+  var charged = engine.summarizeEvals([{ accounts: [monthly, blownReset] }]);
+  assert.strictEqual(charged.spent, 487);
+  assert.strictEqual(charged.lost, 240);
+  assert.strictEqual(engine.accountSpend({ firm: "topstep", cost: 49, billing: "monthly" }), 49);
 });
 
 check("journal adapter tags Backtest and keeps existing trades", function () {

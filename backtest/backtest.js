@@ -875,6 +875,7 @@
     $("prop-consistency-out").textContent = view.consistency == null ? "—" : (view.consistency * 100).toFixed(0) + "%" + (view.consistencyLimit ? " / " + Math.round(view.consistencyLimit * 100) + "%" : "");
     $("prop-status").textContent = status;
     $("prop-detail").textContent = view.detail || "";
+    renderPropCharges();
     var box = $("prop-status").parentNode;
     box.className = "bt-prop-stat" + (status === "Passed" ? " is-ok" : status === "Blown" ? " is-bad" : view.dailyHit ? " is-warn" : "");
     var dist = $("prop-distance").parentNode;
@@ -1861,18 +1862,329 @@
     topstep: "Topstep",
     apex: "Apex",
     mff: "My Funded Futures",
+    mffu: "My Funded Futures (MFFU)",
     tradeify: "Tradeify",
     tpt: "Take Profit Trader",
+    take_profit_trader: "Take Profit Trader",
     lucid: "Lucid Trading",
     alpha: "Alpha Futures",
+    alpha_futures: "Alpha Futures",
     other: "Other"
   };
+  var FIRM_ALIAS = { mff: "mffu", tpt: "take_profit_trader", alpha: "alpha_futures" };
+  var PROP_FIRM_ALIAS = { mffu: "mff", take_profit_trader: "tpt", alpha_futures: "alpha" };
+  var PROP_CATALOG = null;
 
   var PENCIL = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M11.2 1.5l3.3 3.3-8.6 8.6H2.6V10.1l8.6-8.6zm1-1c.4-.4 1.1-.4 1.5 0l1.8 1.8c.4.4.4 1.1 0 1.5l-1.1 1.1-3.3-3.3 1.1-1.1z\"/></svg>";
 
   function evalFirmLabel(id, custom) {
     if (id === "other") return String(custom || "").trim() || "Other";
+    if (id === "none") return "";
+    var firm = catalogFirm(id);
+    if (firm && firm.name) return firm.name;
     return EVAL_LABELS[id] || custom || "Custom";
+  }
+
+  function catalogFirm(id) {
+    if (!PROP_CATALOG || !id || id === "none" || id === "other") return null;
+    var want = FIRM_ALIAS[id] || id;
+    var firms = PROP_CATALOG.firms || [];
+    for (var i = 0; i < firms.length; i++) {
+      if (firms[i].id === want || firms[i].id === id) return firms[i];
+    }
+    return null;
+  }
+
+  function optionExists(sel, value) {
+    if (!sel) return false;
+    var want = String(value);
+    for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === want) return true;
+    return false;
+  }
+
+  function orderedPlans(firm) {
+    var evals = [];
+    var instant = [];
+    (firm.plans || []).forEach(function (plan) {
+      if (plan.type === "instant_funded") instant.push(plan);
+      else evals.push(plan);
+    });
+    return evals.concat(instant);
+  }
+
+  function planLabelText(plan) {
+    if (plan.type === "instant_funded") return "Instant funded — " + plan.name;
+    return plan.name;
+  }
+
+  function sizeOptionText(size) {
+    var n = Number(size.accountSize) || 0;
+    var text = n >= 1000 && n % 1000 === 0 ? (n / 1000) + "K" : n.toLocaleString("en-US");
+    if (size.variant) text += " · " + size.variant;
+    return text;
+  }
+
+  function formatChecked(iso) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+    if (!match) return String(iso || "");
+    var months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    return months[Number(match[2]) - 1] + " " + Number(match[3]) + ", " + match[1];
+  }
+
+  function needsVerify(firm, plan) {
+    var notes = ((plan && plan.notes) || "") + " " + ((firm && firm.notes) || "");
+    return /third[\s-]?party/i.test(notes);
+  }
+
+  function selectedPlan(prefix) {
+    var firmEl = $(prefix + "-firm");
+    var sel = $(prefix + "-plan");
+    var firm = catalogFirm(firmEl && firmEl.value);
+    if (!firm || !sel || !sel.value) return null;
+    for (var i = 0; i < firm.plans.length; i++) if (firm.plans[i].id === sel.value) return firm.plans[i];
+    return null;
+  }
+
+  function selectedSize(prefix) {
+    var plan = selectedPlan(prefix);
+    var sel = $(prefix + "-size-pick");
+    if (!plan || !sel || sel.value === "" || sel.hidden) return null;
+    var idx = Number(sel.value);
+    if (!isFinite(idx) || !plan.sizes[idx]) return null;
+    return { index: idx, size: plan.sizes[idx], plan: plan };
+  }
+
+  function fillEvalFirmSelect(id) {
+    var sel = $(id);
+    if (!sel || !PROP_CATALOG) return;
+    var current = FIRM_ALIAS[sel.value] || sel.value;
+    var html = "<option value=\"none\">None</option>";
+    (PROP_CATALOG.firms || []).forEach(function (firm) {
+      if (!firm || !firm.id) return;
+      EVAL_LABELS[firm.id] = firm.name || firm.id;
+      html += "<option value=\"" + esc(firm.id) + "\">" + esc(firm.name || firm.id) + "</option>";
+    });
+    html += "<option value=\"other\">Other</option>";
+    sel.innerHTML = html;
+    if (current && optionExists(sel, current)) sel.value = current;
+    else sel.value = "none";
+  }
+
+  function fillPlanOptions(prefix, includeBlank) {
+    var sel = $(prefix + "-plan");
+    var firm = catalogFirm($(prefix + "-firm") && $(prefix + "-firm").value);
+    if (!sel) return;
+    if (!firm) { sel.innerHTML = ""; return; }
+    var html = includeBlank ? "<option value=\"\">Choose a plan</option>" : "";
+    orderedPlans(firm).forEach(function (plan) {
+      html += "<option value=\"" + esc(plan.id) + "\">" + esc(planLabelText(plan)) + "</option>";
+    });
+    sel.innerHTML = html;
+  }
+
+  function fillSizeOptions(prefix) {
+    var sel = $(prefix + "-size-pick");
+    var plan = selectedPlan(prefix);
+    if (!sel) return;
+    if (!plan) { sel.innerHTML = ""; return; }
+    sel.innerHTML = (plan.sizes || []).map(function (size, i) {
+      return "<option value=\"" + i + "\">" + esc(sizeOptionText(size)) + "</option>";
+    }).join("");
+  }
+
+  function firmHasPlan(firmId, planId) {
+    var firm = catalogFirm(firmId);
+    if (!firm || !planId) return false;
+    for (var i = 0; i < firm.plans.length; i++) if (firm.plans[i].id === planId) return true;
+    return false;
+  }
+
+  function selectSizeAmount(prefix, amount) {
+    var plan = selectedPlan(prefix);
+    var sel = $(prefix + "-size-pick");
+    if (!plan || !sel) return;
+    for (var i = 0; i < plan.sizes.length; i++) {
+      if (Number(plan.sizes[i].accountSize) === Number(amount)) {
+        sel.value = String(i);
+        return;
+      }
+    }
+  }
+
+  function setOptionalMoney(id, value, zeroOk) {
+    var el = $(id);
+    if (!el) return;
+    if (value == null || value === "" || value === "none") { el.value = ""; return; }
+    var n = Number(value);
+    if (!isFinite(n)) { el.value = ""; return; }
+    if (n === 0 && !zeroOk) { el.value = ""; return; }
+    el.value = String(n);
+  }
+
+  function setBillingMark(prefix, billing) {
+    var el = $(prefix + "-cost-per");
+    if (el) el.hidden = billing !== "monthly";
+  }
+
+  function clearPresetNote(prefix) {
+    var meta = $(prefix + "-preset-meta");
+    var verify = $(prefix + "-verify");
+    if (meta) { meta.hidden = true; meta.textContent = ""; }
+    if (verify) { verify.hidden = true; verify.textContent = ""; }
+    setBillingMark(prefix, "");
+  }
+
+  function updatePresetNote(prefix) {
+    var meta = $(prefix + "-preset-meta");
+    var verify = $(prefix + "-verify");
+    var picked = selectedSize(prefix);
+    var firm = catalogFirm($(prefix + "-firm") && $(prefix + "-firm").value);
+    var plan = picked ? picked.plan : selectedPlan(prefix);
+    if (!meta) return;
+    if (!picked || !PROP_CATALOG) {
+      if (plan && plan.billing) setBillingMark(prefix, plan.billing);
+      else if (!picked) clearPresetNote(prefix);
+      return;
+    }
+    var source = picked.size.source || "";
+    var safe = /^https?:\/\//i.test(source) ? source : "";
+    meta.hidden = false;
+    meta.innerHTML = "Prices and rules checked " + esc(formatChecked(PROP_CATALOG.checked)) + (safe ? " · <a href=\"" + esc(safe) + "\" target=\"_blank\" rel=\"noopener noreferrer\">Source</a>" : "");
+    var show = needsVerify(firm, plan);
+    if (verify) {
+      verify.hidden = !show;
+      verify.textContent = show ? "Verify at checkout" : "";
+    }
+    setBillingMark(prefix, plan && plan.billing);
+  }
+
+  function feedPropRules(size) {
+    var parsed = engine.parseEvalConsistency(size.consistency);
+    if ($("prop-days")) $("prop-days").value = size.minDays == null || size.minDays === "" ? "" : String(size.minDays);
+    if ($("prop-consistency")) $("prop-consistency").value = parsed.consistency == null ? "" : String(Math.round(parsed.consistency * 100));
+    if ($("prop-consistency-of") && parsed.consistency != null) $("prop-consistency-of").value = parsed.consistencyOf;
+    return parsed;
+  }
+
+  function layoutEval(prefix) {
+    var firmEl = $(prefix + "-firm");
+    var firm = firmEl ? firmEl.value : "none";
+    var rest = $(prefix + "-eval-rest");
+    if (rest) rest.hidden = !firm || firm === "none";
+    toggleEvalName(prefix);
+    var known = !!catalogFirm(firm);
+    var plan = selectedPlan(prefix);
+    var usePick = !!(known && plan && plan.sizes && plan.sizes.length);
+    var planWrap = $(prefix + "-plan-wrap");
+    var pickWrap = $(prefix + "-size-pick-wrap");
+    var pick = $(prefix + "-size-pick");
+    var custom = $(prefix + "-size-custom");
+    if (planWrap) planWrap.hidden = !known;
+    if (pickWrap) pickWrap.hidden = !usePick;
+    if (pick) pick.hidden = !usePick;
+    if (custom) custom.hidden = !!usePick;
+    if (!known) clearPresetNote(prefix);
+  }
+
+  function applySelectedSize(prefix) {
+    var picked = selectedSize(prefix);
+    if (!picked) return;
+    var size = picked.size;
+    if ($(prefix + "-size")) $(prefix + "-size").value = size.accountSize == null ? "" : String(size.accountSize);
+    if ($(prefix + "-cost")) $(prefix + "-cost").value = size.price == null ? "" : String(size.price);
+    setOptionalMoney(prefix + "-activation", size.activationFee, true);
+    if ($(prefix + "-dd")) $(prefix + "-dd").value = size.maxDrawdown == null ? "" : String(size.maxDrawdown);
+    var dd = engine.mapEvalDrawdown(size.drawdownType);
+    if (dd && $(prefix + "-dd-type")) $(prefix + "-dd-type").value = dd;
+    if ($(prefix + "-target")) $(prefix + "-target").value = size.profitTarget == null ? "" : String(size.profitTarget);
+    setOptionalMoney(prefix + "-dll", size.dailyLossLimit, false);
+    feedPropRules(size);
+    updatePresetNote(prefix);
+    if (prefix === "create") syncBalanceFromSize(false);
+  }
+
+  function writeEvalNumbers(prefix, acct) {
+    if ($(prefix + "-size")) $(prefix + "-size").value = acct && acct.accountSize ? String(acct.accountSize) : "";
+    if ($(prefix + "-cost")) $(prefix + "-cost").value = acct && acct.cost != null && acct.cost !== "" ? String(acct.cost) : "";
+    setOptionalMoney(prefix + "-activation", acct ? acct.activationFee : "", true);
+    if ($(prefix + "-dd")) $(prefix + "-dd").value = acct && acct.maxDD != null && acct.maxDD !== "" ? String(acct.maxDD) : "";
+    if ($(prefix + "-dd-type") && acct && acct.ddType) $(prefix + "-dd-type").value = acct.ddType;
+    if ($(prefix + "-target")) $(prefix + "-target").value = acct && acct.target ? String(acct.target) : "";
+    setOptionalMoney(prefix + "-dll", acct ? acct.dailyLimit : "", false);
+    setBillingMark(prefix, acct && acct.billing);
+  }
+
+  function onEvalFirmChange(prefix) {
+    var firm = $(prefix + "-firm") ? $(prefix + "-firm").value : "none";
+    if (catalogFirm(firm)) {
+      fillPlanOptions(prefix, false);
+      fillSizeOptions(prefix);
+      layoutEval(prefix);
+      applySelectedSize(prefix);
+      return;
+    }
+    layoutEval(prefix);
+    if (prefix === "create") syncBalanceFromSize(false);
+  }
+
+  function onEvalPlanChange(prefix) {
+    fillSizeOptions(prefix);
+    layoutEval(prefix);
+    if (selectedSize(prefix)) applySelectedSize(prefix);
+    else clearPresetNote(prefix);
+  }
+
+  function restoreEvalForm(prefix, acct) {
+    var firmEl = $(prefix + "-firm");
+    if (!firmEl) return;
+    fillEvalFirmSelect(prefix + "-firm");
+    var firm = "none";
+    if (acct && acct.firm && acct.firm !== "none") firm = FIRM_ALIAS[acct.firm] || acct.firm;
+    else if (prefix === "eval") firm = "topstep";
+    if (!optionExists(firmEl, firm)) firm = prefix === "eval" && optionExists(firmEl, "topstep") ? "topstep" : "none";
+    firmEl.value = firm;
+    if ($(prefix + "-firm-name")) $(prefix + "-firm-name").value = acct && acct.firm === "other" ? (acct.firmName || "") : "";
+    if ($(prefix + "-nick") && acct && acct.nickname) $(prefix + "-nick").value = acct.nickname;
+    var known = !!catalogFirm(firm);
+    var keepSaved = !!(acct && acct.firm && acct.firm !== "none");
+    if (known) {
+      var matchPlan = keepSaved && firmHasPlan(firm, acct.planId);
+      fillPlanOptions(prefix, keepSaved && !acct.planId);
+      if (matchPlan && $(prefix + "-plan")) $(prefix + "-plan").value = acct.planId;
+      fillSizeOptions(prefix);
+      if (keepSaved && acct.sizeIndex != null && optionExists($(prefix + "-size-pick"), String(acct.sizeIndex))) {
+        $(prefix + "-size-pick").value = String(acct.sizeIndex);
+      } else if (keepSaved) selectSizeAmount(prefix, acct.accountSize);
+    }
+    layoutEval(prefix);
+    if (known && !keepSaved) applySelectedSize(prefix);
+    else if (keepSaved) {
+      writeEvalNumbers(prefix, acct);
+      updatePresetNote(prefix);
+      if (!selectedSize(prefix)) setBillingMark(prefix, acct.billing);
+    } else clearPresetNote(prefix);
+  }
+
+  function loadPropCatalog() {
+    if (S.catalogPromise) return S.catalogPromise;
+    S.catalogPromise = fetch("data/prop-firms.json").then(function (res) {
+      if (!res.ok) throw new Error("catalog");
+      return res.json();
+    }).then(function (data) {
+      if (!data || !Array.isArray(data.firms)) throw new Error("catalog");
+      PROP_CATALOG = data;
+      fillEvalFirmSelect("create-firm");
+      fillEvalFirmSelect("eval-firm");
+      if (S.view === "create" && S.formMode === "edit" && S.editingId) {
+        var session = sessionById(S.editingId);
+        if (session) fillEditForm(session);
+      } else if (S.view === "create") {
+        var firm = $("create-firm") && $("create-firm").value;
+        if (catalogFirm(firm)) onEvalFirmChange("create");
+        else layoutEval("create");
+      }
+    }).catch(function () { /* list prices stay manual if the file is missing */ });
+    return S.catalogPromise;
   }
 
   function shortAcctId() {
@@ -1975,9 +2287,58 @@
         trades: Number(acct.trades) || 0,
         prop: acct.prop || null,
         position: acct.position || null,
-        pending: acct.pending || null
+        pending: acct.pending || null,
+        billing: acct.billing === "monthly" ? "monthly" : (acct.billing === "one_time" ? "one_time" : ""),
+        monthPrice: acct.monthPrice == null || acct.monthPrice === "" || !isFinite(Number(acct.monthPrice)) ? null : Math.max(0, Number(acct.monthPrice)),
+        resetFee: acct.resetFee == null || acct.resetFee === "" || !isFinite(Number(acct.resetFee)) ? null : Math.max(0, Number(acct.resetFee)),
+        activationFee: Math.max(0, Number(acct.activationFee) || 0),
+        planId: String(acct.planId || ""),
+        sizeIndex: acct.sizeIndex == null || acct.sizeIndex === "" || !isFinite(Number(acct.sizeIndex)) ? null : Number(acct.sizeIndex),
+        sourceUrl: String(acct.sourceUrl || ""),
+        charges: normalizeCharges(acct.charges)
       };
     });
+  }
+
+  function normalizeCharges(list) {
+    if (!Array.isArray(list)) return null;
+    return list.map(function (raw) {
+      var kind = raw && (raw.kind === "month" || raw.kind === "activation" || raw.kind === "reset" || raw.kind === "purchase") ? raw.kind : "";
+      if (!kind) return null;
+      var amount = Number(raw.amount);
+      if (!isFinite(amount) || amount < 0) amount = 0;
+      var at = raw.at == null || raw.at === "" || !isFinite(Number(raw.at)) ? null : Number(raw.at);
+      return { kind: kind, amount: engine.roundMoney(amount), at: at };
+    }).filter(Boolean);
+  }
+
+  function firmsMatch(acctFirm, propFirm) {
+    if (acctFirm === propFirm) return true;
+    var map = { mff: "mffu", tpt: "take_profit_trader", alpha: "alpha_futures" };
+    return map[propFirm] === acctFirm;
+  }
+
+  function applyPresetRules(acct, fields) {
+    if (!acct || !fields || !fields.planId) return;
+    if (!acct.prop) acct.prop = propFromAccount(acct);
+    acct.prop.minDays = fields.minDays == null || fields.minDays === "" ? 0 : Math.max(0, Number(fields.minDays) || 0);
+    acct.prop.consistency = fields.consistency == null || fields.consistency === "" ? null : Number(fields.consistency);
+    acct.prop.consistencyOf = fields.consistencyOf === "target" ? "target" : "profit";
+  }
+
+  function retargetInitialCharge(acct, billing, cost) {
+    var kind = billing === "monthly" ? "month" : "purchase";
+    var amount = engine.roundMoney(Math.max(0, Number(cost) || 0));
+    var at = acct.startedAt == null || !isFinite(Number(acct.startedAt)) ? null : Number(acct.startedAt);
+    if (!Array.isArray(acct.charges) || !acct.charges.length) {
+      acct.charges = [{ kind: kind, amount: amount, at: at }];
+      return;
+    }
+    var first = acct.charges[0];
+    if (first && (first.kind === "month" || first.kind === "purchase")) {
+      first.kind = kind;
+      first.amount = amount;
+    }
   }
 
   function propFromAccount(acct) {
@@ -1987,7 +2348,9 @@
       return base;
     }
     base.enabled = true;
-    base.firm = acct.firm === "other" ? "custom" : acct.firm;
+    var propFirm = acct.firm === "other" ? "custom" : acct.firm;
+    if (PROP_FIRM_ALIAS[propFirm]) propFirm = PROP_FIRM_ALIAS[propFirm];
+    base.firm = propFirm;
     base.firmLabel = acct.firmName || evalFirmLabel(acct.firm, "");
     base.plan = base.plan && base.plan !== "custom" ? base.plan : "custom";
     base.label = accountTitle(acct);
@@ -2001,6 +2364,10 @@
   }
 
   function makeAccount(fields, n, startedAt) {
+    var at = startedAt == null || !isFinite(Number(startedAt)) ? null : Number(startedAt);
+    var billing = fields.billing === "monthly" ? "monthly" : "one_time";
+    var cost = Math.max(0, Number(fields.cost) || 0);
+    var listPrice = fields.listPrice == null || !isFinite(Number(fields.listPrice)) ? null : Number(fields.listPrice);
     var acct = {
       n: n,
       id: shortAcctId(),
@@ -2008,21 +2375,34 @@
       firmName: evalFirmLabel(fields.firm, fields.firmName),
       nickname: (String(fields.nickname || "").trim() || ("Eval " + n)).slice(0, 40),
       accountSize: fields.accountSize,
-      cost: fields.cost,
+      cost: cost,
       maxDD: fields.maxDD,
       ddType: fields.ddType || "eod",
-      target: fields.target,
+      target: fields.target || 0,
       dailyLimit: fields.dailyLimit || 0,
-      startedAt: startedAt == null || !isFinite(Number(startedAt)) ? null : Number(startedAt),
+      startedAt: at,
       endedAt: null,
       status: "Active",
       pnl: 0,
       trades: 0,
       prop: null,
       position: null,
-      pending: null
+      pending: null,
+      billing: billing,
+      monthPrice: billing === "monthly" ? (listPrice == null ? cost : listPrice) : null,
+      resetFee: fields.resetFee == null || fields.resetFee === "" || !isFinite(Number(fields.resetFee)) ? null : Number(fields.resetFee),
+      activationFee: Math.max(0, Number(fields.activationFee) || 0),
+      planId: fields.planId || "",
+      sizeIndex: fields.sizeIndex == null || fields.sizeIndex === "" ? null : Number(fields.sizeIndex),
+      sourceUrl: fields.sourceUrl || "",
+      charges: [{
+        kind: billing === "monthly" ? "month" : "purchase",
+        amount: engine.roundMoney(cost),
+        at: at
+      }]
     };
     acct.prop = propFromAccount(acct);
+    applyPresetRules(acct, fields);
     return acct;
   }
 
@@ -2036,7 +2416,7 @@
     acct.dailyLimit = S.prop.dailyLossLimit || 0;
     var nextFirm = S.prop.firm === "custom" ? "other" : S.prop.firm;
     if (!EVAL_LABELS[nextFirm]) nextFirm = "other";
-    if (nextFirm !== acct.firm) {
+    if (!firmsMatch(acct.firm, nextFirm)) {
       acct.firm = nextFirm;
       acct.firmName = nextFirm === "other" ? (S.prop.firmLabel || "Other") : evalFirmLabel(nextFirm, S.prop.firmLabel);
     }
@@ -2101,7 +2481,15 @@
         trades: accountTrades(acct.n).length,
         prop: acct.prop,
         position: book.position || null,
-        pending: book.pending || null
+        pending: book.pending || null,
+        billing: acct.billing || "",
+        monthPrice: acct.monthPrice,
+        resetFee: acct.resetFee,
+        activationFee: acct.activationFee || 0,
+        planId: acct.planId || "",
+        sizeIndex: acct.sizeIndex == null ? null : acct.sizeIndex,
+        sourceUrl: acct.sourceUrl || "",
+        charges: acct.charges || null
       };
     });
   }
@@ -2224,11 +2612,134 @@
 
   function spentOf(list) {
     var sum = 0;
-    (list || []).forEach(function (acct) {
-      if (!acct || !acct.firm || acct.firm === "none") return;
-      sum += Number(acct.cost) || 0;
-    });
+    (list || []).forEach(function (acct) { sum += engine.accountSpend(acct); });
     return engine.roundMoney(sum);
+  }
+
+  function chargeLabel(amount) {
+    var n = engine.roundMoney(Number(amount) || 0);
+    if (Math.abs(n - Math.round(n)) < 0.001) return "$" + Math.round(n).toLocaleString("en-US");
+    return engine.money(n);
+  }
+
+  function monthStats(acct) {
+    var count = 0;
+    var sum = 0;
+    (acct && acct.charges || []).forEach(function (charge) {
+      if (!charge || charge.kind !== "month") return;
+      count += 1;
+      var amount = Number(charge.amount);
+      if (isFinite(amount) && amount > 0) sum += amount;
+    });
+    return { n: count, sum: engine.roundMoney(sum) };
+  }
+
+  function hasCharge(acct, kind) {
+    return (acct && acct.charges || []).some(function (charge) { return charge && charge.kind === kind; });
+  }
+
+  function chargeFlags(acct) {
+    var monthly = acct && acct.billing === "monthly";
+    var reset = !monthly && acct && acct.resetFee != null && isFinite(Number(acct.resetFee)) && Number(acct.resetFee) > 0;
+    var activate = !!(acct && acct.status === "Passed" && Number(acct.activationFee) > 0 && !hasCharge(acct, "activation"));
+    return { month: !!monthly, reset: !!reset, activation: activate, months: monthStats(acct) };
+  }
+
+  function chargeStamp(acct) {
+    if (S.bars && S.bars[S.cursor] && S.bars[S.cursor].t != null) return S.bars[S.cursor].t;
+    if (acct && acct.startedAt != null) return acct.startedAt;
+    if (S.sessionStart != null) return S.sessionStart;
+    return null;
+  }
+
+  function rememberChargeAmount(acct, kind, raw) {
+    if (!acct || raw === "" || raw == null) return 0;
+    var n = Number(raw);
+    if (!isFinite(n) || n < 0) return 0;
+    n = engine.roundMoney(n);
+    if (!(n > 0)) return 0;
+    if (kind === "month") acct.monthPrice = n;
+    else if (kind === "reset") acct.resetFee = n;
+    else if (kind === "activation") acct.activationFee = n;
+    return n;
+  }
+
+  function defaultChargeAmount(acct, kind) {
+    if (!acct) return 0;
+    if (kind === "month") return Number(acct.monthPrice != null ? acct.monthPrice : acct.cost) || 0;
+    if (kind === "reset") return Number(acct.resetFee) || 0;
+    return Number(acct.activationFee) || 0;
+  }
+
+  function pushCharge(acct, kind, raw) {
+    if (!acct || !kind) return;
+    if (kind === "month" && acct.billing !== "monthly") return;
+    if (kind === "reset" && acct.billing === "monthly") return;
+    if (kind === "activation" && (acct.status !== "Passed" || hasCharge(acct, "activation"))) return;
+    var amount = rememberChargeAmount(acct, kind, raw);
+    if (!(amount > 0)) return;
+    if (!Array.isArray(acct.charges)) acct.charges = [];
+    acct.charges.push({ kind: kind, amount: amount, at: chargeStamp(acct) });
+    renderAccountSwitcher();
+    renderPropCharges();
+    scheduleSave();
+  }
+
+  function chargeRowHtml(acct, kind, amount, verb, label) {
+    var shown = chargeLabel(amount);
+    var raw = amount == null || !isFinite(Number(amount)) ? "" : String(Number(amount));
+    return "<div class=\"bt-charge\">" +
+      "<label class=\"bt-charge-amt\">$ <input type=\"number\" min=\"0\" step=\"0.01\" inputmode=\"decimal\" data-amt-for=\"" + kind + "\" data-acct=\"" + acct.n + "\" value=\"" + esc(raw) + "\" aria-label=\"" + esc(label) + "\"></label>" +
+      "<button type=\"button\" class=\"btn bt-charge-btn\" data-charge=\"" + kind + "\" data-acct=\"" + acct.n + "\">" + esc(verb) + " (+" + esc(shown) + ")</button></div>";
+  }
+
+  function chargeControlHtml(acct) {
+    var flags = chargeFlags(acct);
+    var html = "";
+    if (flags.month) {
+      html += "<p class=\"bt-months\">Months paid: " + flags.months.n + " · " + esc(chargeLabel(flags.months.sum)) + "</p>";
+      html += chargeRowHtml(acct, "month", acct.monthPrice != null ? acct.monthPrice : acct.cost, "Add month", "Month price");
+    }
+    if (flags.reset) html += chargeRowHtml(acct, "reset", acct.resetFee, "Reset", "Reset fee");
+    if (flags.activation) html += chargeRowHtml(acct, "activation", acct.activationFee, "Activate", "Activation fee");
+    return html;
+  }
+
+  function setChargeButton(id, verb, amount) {
+    var btn = $(id);
+    if (btn) btn.textContent = verb + " (+" + chargeLabel(amount) + ")";
+  }
+
+  function renderPropCharges() {
+    var box = $("prop-charges");
+    if (!box) return;
+    var acct = accountByN(S.selectedAccount);
+    if (!acct || !acct.firm || acct.firm === "none") { box.hidden = true; return; }
+    var flags = chargeFlags(acct);
+    box.hidden = !(flags.month || flags.reset || flags.activation);
+    var months = $("prop-months");
+    if (months) {
+      months.hidden = !flags.month;
+      months.textContent = "Months paid: " + flags.months.n + " · " + chargeLabel(flags.months.sum);
+    }
+    var monthRow = $("prop-month-row");
+    var resetRow = $("prop-reset-row");
+    var actRow = $("prop-activate-row");
+    if (monthRow) monthRow.hidden = !flags.month;
+    if (resetRow) resetRow.hidden = !flags.reset;
+    if (actRow) actRow.hidden = !flags.activation;
+    if (flags.month) {
+      setField("prop-month-amt", acct.monthPrice != null ? acct.monthPrice : (acct.cost || 0));
+      setChargeButton("prop-add-month", "Add month", acct.monthPrice != null ? acct.monthPrice : acct.cost);
+    }
+    if (flags.reset) {
+      setField("prop-reset-amt", acct.resetFee || 0);
+      setChargeButton("prop-reset", "Reset", acct.resetFee);
+    }
+    if (flags.activation) {
+      setField("prop-activate-amt", acct.activationFee || 0);
+      setChargeButton("prop-activate", "Activate", acct.activationFee);
+    }
   }
 
   function plChip(kind, value) {
@@ -2273,7 +2784,8 @@
         "<div class=\"bt-acct-nick\"><span data-nick-label=\"" + acct.n + "\">" + esc(acct.nickname || ("Eval " + acct.n)) + "</span>" +
         "<button type=\"button\" class=\"bt-nick-btn\" data-nick=\"" + acct.n + "\" aria-label=\"Rename " + esc(acct.nickname || "account") + "\">" + PENCIL + "</button></div>" +
         "<p class=\"bt-acct-meta\">ACCT " + esc(acct.id) + "</p>" +
-        "<p class=\"bt-acct-meta\">BAL " + esc(engine.money(bal)) + "</p></article>";
+        "<p class=\"bt-acct-meta\">BAL " + esc(engine.money(bal)) + "</p>" +
+        chargeControlHtml(acct) + "</article>";
     }).join("");
   }
 
@@ -2305,9 +2817,11 @@
     if (spent) spent.textContent = "Spent on evals: " + engine.money(spentOf(S.accounts));
     var panel = $("acct-panel");
     if (panel && !panel.hidden) {
-      var editing = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-nick-input");
+      var active = document.activeElement;
+      var editing = active && panel.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName || "");
       if (!editing) renderAccountList();
     }
+    renderPropCharges();
     renderBlownBanner();
   }
 
@@ -2358,24 +2872,36 @@
     var firm = $(prefix + "-firm").value;
     var firmName = $(prefix + "-firm-name") ? $(prefix + "-firm-name").value.trim() : "";
     var nickname = $(prefix + "-nick") ? $(prefix + "-nick").value.trim() : "";
-    var sizeRaw = $(prefix + "-size").value.trim();
+    var picked = selectedSize(prefix);
+    var plan = picked ? picked.plan : selectedPlan(prefix);
+    var sizeRaw = $(prefix + "-size") ? $(prefix + "-size").value.trim() : "";
+    if ((!sizeRaw || Number(sizeRaw) <= 0) && picked) sizeRaw = String(picked.size.accountSize || "");
     var costRaw = $(prefix + "-cost").value.trim();
+    var actEl = $(prefix + "-activation");
+    var actRaw = actEl ? actEl.value.trim() : "";
     var ddRaw = $(prefix + "-dd").value.trim();
     var targetRaw = $(prefix + "-target").value.trim();
     var dllRaw = $(prefix + "-dll").value.trim();
     var size = Number(sizeRaw);
     var cost = Number(costRaw);
+    var activation = actRaw === "" ? 0 : Number(actRaw);
     var maxDD = Number(ddRaw);
-    var target = Number(targetRaw);
+    var target = targetRaw === "" ? 0 : Number(targetRaw);
     var daily = dllRaw === "" ? 0 : Number(dllRaw);
+    var instant = !!(plan && plan.type === "instant_funded");
+    var parsed = picked ? engine.parseEvalConsistency(picked.size.consistency) : { consistency: null, consistencyOf: "profit" };
     var errors = [];
     if (!firm || firm === "none") errors.push("Choose a prop firm.");
     if (firm === "other" && !firmName) errors.push("Firm name is required.");
     if (!sizeRaw || !isFinite(size) || size <= 0) errors.push("Account size is required.");
     if (costRaw === "" || !isFinite(cost) || cost < 0) errors.push("Eval cost is required.");
+    if (actRaw !== "" && (!isFinite(activation) || activation < 0)) errors.push("Activation fee must be a number.");
     if (ddRaw === "" || !isFinite(maxDD) || maxDD < 0) errors.push("Max drawdown is required.");
-    if (!targetRaw || !isFinite(target) || target <= 0) errors.push("Profit target is required.");
+    if (targetRaw !== "" && (!isFinite(target) || target < 0)) errors.push("Profit target must be a number.");
+    else if (!instant && (targetRaw === "" || !isFinite(target) || target <= 0)) errors.push("Profit target is required.");
     if (dllRaw !== "" && (!isFinite(daily) || daily < 0)) errors.push("Daily loss limit must be a number.");
+    var listPrice = picked && picked.size.price != null && isFinite(Number(picked.size.price)) ? Number(picked.size.price) : null;
+    var resetFee = picked && picked.size.resetFee != null && isFinite(Number(picked.size.resetFee)) ? Number(picked.size.resetFee) : null;
     return {
       errors: errors,
       firm: firm,
@@ -2385,8 +2911,18 @@
       cost: cost,
       maxDD: maxDD,
       ddType: $(prefix + "-dd-type").value || "eod",
-      target: target,
-      dailyLimit: daily > 0 ? daily : 0
+      target: target > 0 ? target : 0,
+      dailyLimit: daily > 0 ? daily : 0,
+      activationFee: actRaw === "" ? 0 : activation,
+      billing: plan && plan.billing === "monthly" ? "monthly" : (plan ? "one_time" : ""),
+      listPrice: listPrice,
+      resetFee: resetFee,
+      planId: plan ? plan.id : "",
+      sizeIndex: picked ? picked.index : null,
+      sourceUrl: picked && picked.size.source ? picked.size.source : "",
+      minDays: picked ? picked.size.minDays : null,
+      consistency: parsed.consistency,
+      consistencyOf: parsed.consistencyOf
     };
   }
 
@@ -2396,12 +2932,11 @@
     return readEvalFields("create");
   }
 
-  function syncCreateBalanceFromSize(keepBalance) {
+  function syncBalanceFromSize(keepBalance) {
+    layoutEval("create");
+    if (keepBalance) return;
     var firm = $("create-firm") ? $("create-firm").value : "none";
-    var rest = $("create-eval-rest");
-    if (rest) rest.hidden = !firm || firm === "none";
-    toggleEvalName("create");
-    if (keepBalance || !firm || firm === "none") return;
+    if (!firm || firm === "none") return;
     var size = Number($("create-size") && $("create-size").value);
     if (size > 0 && $("create-balance")) {
       $("create-balance").value = String(size);
@@ -2423,20 +2958,7 @@
     $("create-start").value = etLocalInput(session.start);
     $("create-end").value = etLocalInput(session.end);
     var acct = latestOf(session.accounts || []);
-    if (acct && acct.firm && acct.firm !== "none") {
-      $("create-firm").value = acct.firm;
-      $("create-firm-name").value = acct.firm === "other" ? (acct.firmName || "") : "";
-      $("create-nick").value = acct.nickname || "";
-      $("create-size").value = String(acct.accountSize || "");
-      $("create-cost").value = String(acct.cost != null ? acct.cost : "");
-      $("create-dd").value = String(acct.maxDD != null ? acct.maxDD : "");
-      $("create-dd-type").value = acct.ddType || "eod";
-      $("create-target").value = String(acct.target || "");
-      $("create-dll").value = acct.dailyLimit ? String(acct.dailyLimit) : "";
-    } else if ($("create-firm")) {
-      $("create-firm").value = "none";
-    }
-    syncCreateBalanceFromSize(true);
+    restoreEvalForm("create", acct && acct.firm && acct.firm !== "none" ? acct : null);
     if (session.startBalance != null && $("create-balance")) $("create-balance").value = String(session.startBalance);
     markBalanceButtons();
     var count = (session.accounts || []).filter(function (item) { return item && item.firm && item.firm !== "none"; }).length;
@@ -2492,6 +3014,7 @@
       }
       if (latest) accounts = accounts.filter(function (acct) { return acct.n !== latest.n; });
     } else if (latest && latest.firm !== "none") {
+      var samePreset = (latest.planId || "") === (fields.eval.planId || "") && (latest.sizeIndex == null ? null : Number(latest.sizeIndex)) === (fields.eval.sizeIndex == null ? null : Number(fields.eval.sizeIndex));
       latest.firm = fields.eval.firm;
       latest.firmName = evalFirmLabel(fields.eval.firm, fields.eval.firmName);
       if (fields.eval.nickname) latest.nickname = fields.eval.nickname.slice(0, 40);
@@ -2501,7 +3024,16 @@
       latest.ddType = fields.eval.ddType;
       latest.target = fields.eval.target;
       latest.dailyLimit = fields.eval.dailyLimit;
+      latest.billing = fields.eval.billing === "monthly" ? "monthly" : (fields.eval.planId ? "one_time" : (latest.billing || "one_time"));
+      if (latest.billing === "monthly") latest.monthPrice = fields.eval.listPrice != null ? Number(fields.eval.listPrice) : latest.cost;
+      if (fields.eval.planId) latest.resetFee = fields.eval.resetFee;
+      latest.activationFee = Math.max(0, Number(fields.eval.activationFee) || 0);
+      latest.planId = fields.eval.planId || "";
+      latest.sizeIndex = fields.eval.sizeIndex == null ? null : Number(fields.eval.sizeIndex);
+      if (fields.eval.sourceUrl) latest.sourceUrl = fields.eval.sourceUrl;
+      retargetInitialCharge(latest, latest.billing, latest.cost);
       latest.prop = propFromAccount(latest);
+      if (!samePreset) applyPresetRules(latest, fields.eval);
     } else {
       accounts.push(makeAccount(fields.eval, (latest ? latest.n : 0) + 1, fields.start));
     }
@@ -2540,19 +3072,15 @@
     closeAccountPanel();
     var last = lastEvalAccount();
     var nextN = (latestOf(S.accounts) ? latestOf(S.accounts).n : 0) + 1;
-    if ($("eval-firm")) $("eval-firm").value = last && last.firm && last.firm !== "none" ? last.firm : "topstep";
-    if ($("eval-firm-name")) $("eval-firm-name").value = last && last.firm === "other" ? (last.firmName || "") : "";
-    if ($("eval-nick")) $("eval-nick").value = "Eval " + nextN;
-    if ($("eval-size")) $("eval-size").value = last ? String(last.accountSize || "") : "";
-    if ($("eval-cost")) $("eval-cost").value = last && last.cost != null ? String(last.cost) : "";
-    if ($("eval-dd")) $("eval-dd").value = last ? String(last.maxDD || "") : "";
-    if ($("eval-dd-type")) $("eval-dd-type").value = last ? (last.ddType || "eod") : "eod";
-    if ($("eval-target")) $("eval-target").value = last ? String(last.target || "") : "";
-    if ($("eval-dll")) $("eval-dll").value = last && last.dailyLimit ? String(last.dailyLimit) : "";
     if ($("eval-error")) $("eval-error").textContent = "";
-    toggleEvalName("eval");
-    var dialog = $("eval-dialog");
-    if (dialog && dialog.showModal) dialog.showModal();
+    var show = function () {
+      restoreEvalForm("eval", last || null);
+      if ($("eval-nick")) $("eval-nick").value = "Eval " + nextN;
+      var dialog = $("eval-dialog");
+      if (dialog && dialog.showModal) dialog.showModal();
+    };
+    if (S.catalogPromise) S.catalogPromise.then(show).catch(show);
+    else show();
   }
 
   function submitAddAccount(event) {
@@ -2789,7 +3317,7 @@
       var pill = chip === "passed" ? "ok" : chip === "blown" ? "bad" : chip === "active" ? "warn" : "";
       var accounts = (session.accounts || []).filter(function (acct) { return acct && acct.firm && acct.firm !== "none"; });
       var spent = 0;
-      accounts.forEach(function (acct) { spent += Number(acct.cost) || 0; });
+      accounts.forEach(function (acct) { spent += engine.accountSpend(acct); });
       var evalMeta = accounts.length
         ? "<span>" + accounts.length + (accounts.length === 1 ? " account" : " accounts") + " · " + esc(engine.money(engine.roundMoney(spent))) + " spent</span>"
         : "";
@@ -3124,7 +3652,7 @@
     fillSymbolOptions();
     fillLayoutOptions();
     if (editing) fillEditForm(editing);
-    else syncCreateBalanceFromSize();
+    else layoutEval("create");
     markBalanceButtons();
     var name = $("create-name");
     if (name && name.focus) name.focus();
@@ -3259,8 +3787,10 @@
     });
     $("create-form").addEventListener("submit", submitCreate);
     $("create-balance").addEventListener("input", markBalanceButtons);
-    if ($("create-firm")) $("create-firm").addEventListener("change", function () { syncCreateBalanceFromSize(); });
-    if ($("create-size")) $("create-size").addEventListener("input", function () { syncCreateBalanceFromSize(); });
+    if ($("create-firm")) $("create-firm").addEventListener("change", function () { onEvalFirmChange("create"); });
+    if ($("create-plan")) $("create-plan").addEventListener("change", function () { onEvalPlanChange("create"); });
+    if ($("create-size-pick")) $("create-size-pick").addEventListener("change", function () { applySelectedSize("create"); });
+    if ($("create-size")) $("create-size").addEventListener("input", function () { syncBalanceFromSize(false); });
     if ($("home-export")) $("home-export").addEventListener("click", exportSessionsCsv);
     if ($("acct-toggle")) {
       $("acct-toggle").addEventListener("click", function (event) {
@@ -3276,6 +3806,20 @@
           editNickname(Number(nick.getAttribute("data-nick")), nick);
           return;
         }
+        var chargeBtn = event.target.closest ? event.target.closest("[data-charge]") : null;
+        if (chargeBtn) {
+          event.stopPropagation();
+          event.preventDefault();
+          var acctN = Number(chargeBtn.getAttribute("data-acct"));
+          var kind = chargeBtn.getAttribute("data-charge");
+          var input = document.querySelector("#acct-list [data-amt-for=\"" + kind + "\"][data-acct=\"" + acctN + "\"]");
+          pushCharge(accountByN(acctN), kind, input ? input.value : "");
+          return;
+        }
+        if (event.target.closest && event.target.closest(".bt-charge")) {
+          event.stopPropagation();
+          return;
+        }
         var card = event.target.closest ? event.target.closest("[data-acct-pick]") : null;
         if (!card) return;
         selectAccount(Number(card.getAttribute("data-acct-pick")));
@@ -3288,7 +3832,41 @@
         openAddAccount();
       });
     });
-    if ($("eval-firm")) $("eval-firm").addEventListener("change", function () { toggleEvalName("eval"); });
+    if ($("acct-list")) $("acct-list").addEventListener("input", function (event) {
+      var input = event.target;
+      if (!input || !input.getAttribute || !input.getAttribute("data-amt-for")) return;
+      var kind = input.getAttribute("data-amt-for");
+      var acct = accountByN(Number(input.getAttribute("data-acct")));
+      var amount = rememberChargeAmount(acct, kind, input.value);
+      var btn = input.closest ? input.closest(".bt-charge") : null;
+      var label = kind === "month" ? "Add month" : kind === "reset" ? "Reset" : "Activate";
+      if (btn) {
+        var button = btn.querySelector("[data-charge]");
+        if (button) button.textContent = label + " (+" + chargeLabel(input.value === "" ? 0 : amount || Number(input.value) || 0) + ")";
+      }
+      if (acct && acct.n === S.selectedAccount) renderPropCharges();
+    });
+    [["prop-add-month", "prop-month-amt", "month"], ["prop-reset", "prop-reset-amt", "reset"], ["prop-activate", "prop-activate-amt", "activation"]].forEach(function (pair) {
+      var btn = $(pair[0]);
+      var input = $(pair[1]);
+      if (btn) btn.addEventListener("click", function () {
+        pushCharge(accountByN(S.selectedAccount), pair[2], input ? input.value : "");
+      });
+      if (input) input.addEventListener("input", function () {
+        var acct = accountByN(S.selectedAccount);
+        var amount = rememberChargeAmount(acct, pair[2], input.value);
+        var verb = pair[2] === "month" ? "Add month" : pair[2] === "reset" ? "Reset" : "Activate";
+        setChargeButton(pair[0], verb, input.value === "" ? 0 : (amount || Number(input.value) || 0));
+        var cardInput = document.querySelector("#acct-list [data-amt-for=\"" + pair[2] + "\"][data-acct=\"" + (acct ? acct.n : "") + "\"]");
+        if (cardInput && document.activeElement !== cardInput) cardInput.value = input.value;
+        var cardBtn = document.querySelector("#acct-list [data-charge=\"" + pair[2] + "\"][data-acct=\"" + (acct ? acct.n : "") + "\"]");
+        if (cardBtn) cardBtn.textContent = verb + " (+" + chargeLabel(input.value === "" ? 0 : (amount || Number(input.value) || 0)) + ")";
+        scheduleSave();
+      });
+    });
+    if ($("eval-firm")) $("eval-firm").addEventListener("change", function () { onEvalFirmChange("eval"); });
+    if ($("eval-plan")) $("eval-plan").addEventListener("change", function () { onEvalPlanChange("eval"); });
+    if ($("eval-size-pick")) $("eval-size-pick").addEventListener("change", function () { applySelectedSize("eval"); });
     if ($("eval-form")) $("eval-form").addEventListener("submit", submitAddAccount);
     if ($("eval-cancel")) {
       $("eval-cancel").addEventListener("click", function () {
@@ -3419,6 +3997,7 @@
       setStatus("The replay scripts did not load.");
       return;
     }
+    loadPropCatalog();
     chartUi = window.TscBacktestChart.create({
       $: $,
       S: S,

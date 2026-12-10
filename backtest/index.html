@@ -7,8 +7,8 @@
   <meta name="description" content="Manual replay backtester for futures practice. Upload your own CSV or try a Bitcoin demo. The file stays in your browser. Educational only, not financial advice.">
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
-  <link rel="stylesheet" href="../assets/site.css?v=10">
-  <link rel="stylesheet" href="backtest.css?v=10">
+  <link rel="stylesheet" href="../assets/site.css?v=11">
+  <link rel="stylesheet" href="backtest.css?v=11">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -173,10 +173,16 @@
             <label class="field" for="create-firm-name" id="create-firm-name-wrap" hidden>Firm name*
               <input id="create-firm-name" maxlength="40" autocomplete="off">
             </label>
+            <label class="field" for="create-plan" id="create-plan-wrap" hidden>Plan
+              <select id="create-plan"></select>
+            </label>
             <label class="field" for="create-nick">Nickname
               <input id="create-nick" maxlength="40" autocomplete="off" placeholder="Eval 1">
             </label>
-            <label class="field" for="create-size">Account size*
+            <label class="field" for="create-size-pick" id="create-size-pick-wrap">Account size*
+              <select id="create-size-pick"></select>
+            </label>
+            <label class="field" for="create-size" id="create-size-custom" hidden>Account size*
               <span class="bt-money">
                 <span aria-hidden="true">$</span>
                 <input id="create-size" type="number" inputmode="decimal" min="1" step="1">
@@ -186,6 +192,13 @@
               <span class="bt-money">
                 <span aria-hidden="true">$</span>
                 <input id="create-cost" type="number" inputmode="decimal" min="0" step="0.01">
+                <span class="bt-per" id="create-cost-per" hidden>/mo</span>
+              </span>
+            </label>
+            <label class="field" for="create-activation">Activation fee
+              <span class="bt-money">
+                <span aria-hidden="true">$</span>
+                <input id="create-activation" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Optional">
               </span>
             </label>
             <label class="field" for="create-dd">Max drawdown*
@@ -213,7 +226,9 @@
                 <input id="create-dll" type="number" inputmode="decimal" min="0" step="1" placeholder="Optional">
               </span>
             </label>
-            <p class="note">Choosing a firm turns on prop mode for this account. Start balance fills in from the account size.</p>
+            <p class="bt-preset-meta" id="create-preset-meta" hidden></p>
+            <p class="bt-verify" id="create-verify" hidden>Verify at checkout</p>
+            <p class="note">Choosing a firm turns on prop mode for this account. Start balance fills in from the account size. Prices stay editable. A monthly plan logs the first month now; add later months from the account.</p>
           </div>
         </fieldset>
         <label class="field" for="create-balance">Start balance*
@@ -451,6 +466,27 @@
         <div class="bt-prop-stat"><span>Status</span><strong id="prop-status">Off</strong></div>
       </div>
       <p class="bt-prop-detail" id="prop-detail"></p>
+      <div class="bt-prop-charges" id="prop-charges" hidden>
+        <p class="bt-months" id="prop-months" hidden></p>
+        <div class="bt-charge" id="prop-month-row" hidden>
+          <label class="bt-charge-amt">$
+            <input id="prop-month-amt" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Month price">
+          </label>
+          <button type="button" class="btn bt-charge-btn" id="prop-add-month">Add month</button>
+        </div>
+        <div class="bt-charge" id="prop-reset-row" hidden>
+          <label class="bt-charge-amt">$
+            <input id="prop-reset-amt" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Reset fee">
+          </label>
+          <button type="button" class="btn bt-charge-btn" id="prop-reset">Reset</button>
+        </div>
+        <div class="bt-charge" id="prop-activate-row" hidden>
+          <label class="bt-charge-amt">$
+            <input id="prop-activate-amt" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Activation fee">
+          </label>
+          <button type="button" class="btn bt-charge-btn" id="prop-activate">Activate</button>
+        </div>
+      </div>
     </section>
 
     <div class="bt-tabs" role="tablist" aria-label="Replay details">
@@ -542,11 +578,12 @@
     <button type="button" role="menuitem" class="is-danger" data-menu="delete">Delete</button>
   </div>
   <dialog class="bt-dialog bt-eval-dialog" id="eval-dialog">
-    <form id="eval-form">
+    <form id="eval-form" novalidate>
       <h2>Add account</h2>
       <p class="note">Starts at the current bar. The chart keeps going, and this cost counts toward the session.</p>
       <label class="field" for="eval-firm">Prop firm*
-        <select id="eval-firm" required>
+        <select id="eval-firm">
+          <option value="none">None</option>
           <option value="topstep">Topstep</option>
           <option value="apex">Apex</option>
           <option value="mff">My Funded Futures</option>
@@ -557,20 +594,33 @@
           <option value="other">Other</option>
         </select>
       </label>
+      <div id="eval-eval-rest">
       <label class="field" for="eval-firm-name" id="eval-firm-name-wrap" hidden>Firm name*
         <input id="eval-firm-name" maxlength="40" autocomplete="off">
+      </label>
+      <label class="field" for="eval-plan" id="eval-plan-wrap" hidden>Plan
+        <select id="eval-plan"></select>
       </label>
       <label class="field" for="eval-nick">Nickname
         <input id="eval-nick" maxlength="40" autocomplete="off">
       </label>
-      <label class="field" for="eval-size">Account size*
-        <input id="eval-size" type="number" inputmode="decimal" min="1" step="1" required>
+      <label class="field" for="eval-size-pick" id="eval-size-pick-wrap">Account size*
+        <select id="eval-size-pick"></select>
+      </label>
+      <label class="field" for="eval-size" id="eval-size-custom" hidden>Account size*
+        <input id="eval-size" type="number" inputmode="decimal" min="1" step="1">
       </label>
       <label class="field" for="eval-cost">Eval cost*
-        <input id="eval-cost" type="number" inputmode="decimal" min="0" step="0.01" required>
+        <span class="bt-money">
+          <input id="eval-cost" type="number" inputmode="decimal" min="0" step="0.01">
+          <span class="bt-per" id="eval-cost-per" hidden>/mo</span>
+        </span>
+      </label>
+      <label class="field" for="eval-activation">Activation fee
+        <input id="eval-activation" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Optional">
       </label>
       <label class="field" for="eval-dd">Max drawdown*
-        <input id="eval-dd" type="number" inputmode="decimal" min="0" step="1" required>
+        <input id="eval-dd" type="number" inputmode="decimal" min="0" step="1">
       </label>
       <label class="field" for="eval-dd-type">Drawdown type
         <select id="eval-dd-type">
@@ -580,11 +630,14 @@
         </select>
       </label>
       <label class="field" for="eval-target">Profit target*
-        <input id="eval-target" type="number" inputmode="decimal" min="1" step="1" required>
+        <input id="eval-target" type="number" inputmode="decimal" min="0" step="1">
       </label>
       <label class="field" for="eval-dll">Daily loss limit
         <input id="eval-dll" type="number" inputmode="decimal" min="0" step="1" placeholder="Optional">
       </label>
+      <p class="bt-preset-meta" id="eval-preset-meta" hidden></p>
+      <p class="bt-verify" id="eval-verify" hidden>Verify at checkout</p>
+      </div>
       <p class="bt-form-error" id="eval-error" role="alert"></p>
       <div class="bt-actions">
         <button type="button" class="btn" id="eval-cancel">Cancel</button>
@@ -610,14 +663,14 @@
   <script src="../journal/journal.js?v=9"></script>
   <script src="time.js?v=2"></script>
   <script src="parsers.js?v=1"></script>
-  <script src="engine.js?v=10"></script>
-  <script src="store.js?v=10"></script>
+  <script src="engine.js?v=11"></script>
+  <script src="store.js?v=11"></script>
   <script src="journal-adapter.js?v=1"></script>
-  <script src="drawings.js?v=10"></script>
-  <script src="chart-ui.js?v=10"></script>
+  <script src="drawings.js?v=11"></script>
+  <script src="chart-ui.js?v=11"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=11"></script>
-  <script src="backtest.js?v=10"></script>
+  <script src="backtest.js?v=11"></script>
 </body>
 </html>

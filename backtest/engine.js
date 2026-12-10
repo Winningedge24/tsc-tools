@@ -923,6 +923,44 @@
     return check;
   }
 
+  function mapEvalDrawdown(type) {
+    if (type === "trailing_intraday") return "intraday";
+    if (type === "trailing_eod") return "eod";
+    if (type === "static") return "static";
+    return "";
+  }
+
+  function parseEvalConsistency(text) {
+    var none = { consistency: null, consistencyOf: "profit" };
+    if (text == null || text === "") return none;
+    var s = String(text);
+    if (/^\s*none\b/i.test(s)) return none;
+    var match = s.match(/(\d+(?:\.\d+)?)\s*%/);
+    if (!match) return none;
+    var pct = Number(match[1]) / 100;
+    if (!isFinite(pct)) return none;
+    var ofTarget = /profit target|raises your target|\btarget\b/i.test(s);
+    return { consistency: pct, consistencyOf: ofTarget ? "target" : "profit" };
+  }
+
+  /* Spend is the sum of logged charges (first month or purchase, later
+     months, resets, activation). Older accounts that only stored cost
+     still count that cost once. */
+  function accountSpend(acct) {
+    if (!acct || !acct.firm || acct.firm === "none") return 0;
+    if (Array.isArray(acct.charges) && acct.charges.length) {
+      var sum = 0;
+      acct.charges.forEach(function (charge) {
+        var n = Number(charge && charge.amount);
+        if (isFinite(n) && n > 0) sum += n;
+      });
+      return roundMoney(sum);
+    }
+    var cost = Number(acct.cost);
+    if (!isFinite(cost) || cost < 0) cost = 0;
+    return roundMoney(cost);
+  }
+
   function summarizeEvals(sessions) {
     var spent = 0;
     var lost = 0;
@@ -935,16 +973,15 @@
       if (!Array.isArray(accounts)) return;
       accounts.forEach(function (acct) {
         if (!acct || !acct.firm || acct.firm === "none") return;
-        var cost = Number(acct.cost);
-        if (!isFinite(cost) || cost < 0) cost = 0;
+        var paid = accountSpend(acct);
         var name = String(acct.firmName || acct.firm);
-        spent += cost;
+        spent += paid;
         if (!firms[name]) firms[name] = { firm: name, evals: 0, spent: 0, blown: 0, passed: 0 };
         firms[name].evals += 1;
-        firms[name].spent = roundMoney(firms[name].spent + cost);
+        firms[name].spent = roundMoney(firms[name].spent + paid);
         if (acct.status === "Blown") {
           blown += 1;
-          lost += cost;
+          lost += paid;
           firms[name].blown += 1;
         } else if (acct.status === "Passed") {
           passed += 1;
@@ -1010,6 +1047,9 @@
     defaultProp: defaultProp,
     evaluateProp: evaluateProp,
     summarizeEvals: summarizeEvals,
+    mapEvalDrawdown: mapEvalDrawdown,
+    parseEvalConsistency: parseEvalConsistency,
+    accountSpend: accountSpend,
     contractLimit: contractLimit,
     money: money
   };
