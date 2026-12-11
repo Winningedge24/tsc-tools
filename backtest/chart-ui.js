@@ -259,7 +259,8 @@
           timeVisible: timeVisible !== false,
           secondsVisible: false,
           visible: timeVisible !== false,
-          rightOffset: 4
+          rightOffset: 4,
+          shiftVisibleRangeOnNewBar: false
         },
         crosshair: {
           mode: LightweightCharts.CrosshairMode.Normal,
@@ -529,8 +530,21 @@
       return values;
     }
 
-    function paintStudies(all, view, rows) {
+    function writeSeries(series, data, incremental) {
+      if (!series) return;
+      var points = data || [];
+      if (incremental && points.length) {
+        try {
+          series.update(points[points.length - 1]);
+          return;
+        } catch (err) { /* series is empty or the time went backwards */ }
+      }
+      series.setData(points);
+    }
+
+    function paintStudies(all, view, rows, incremental) {
       if (!S.candle) return;
+      incremental = !!incremental;
       var look = theme();
       S.studyCache = {};
       S.bandFills = [];
@@ -549,19 +563,19 @@
           }
           var up = withAlpha(study.color || look.up, 0.45);
           var down = withAlpha(study.color2 || look.down, 0.45);
-          S.volume.setData(rows.map(function (row) {
+          writeSeries(S.volume, rows.map(function (row) {
             return {
               time: row.time,
               value: row.volume,
               color: row.close >= row.open ? up : down
             };
-          }));
+          }), incremental);
           return;
         }
         if (study.type === "vwap") {
           var vwapValues = computeVwap(view);
           S.studyCache[study.id] = vwapValues;
-          slot.series[0].setData(show ? overlayPoints(rows, vwapValues) : []);
+          writeSeries(slot.series[0], show ? overlayPoints(rows, vwapValues) : [], incremental);
           return;
         }
         var fullCloses = closes(all);
@@ -576,9 +590,9 @@
         S.studyCache[study.id] = values || [];
         if (!values) return;
         if (study.type === "kc" || study.type === "bb") {
-          slot.series[0].setData(show ? overlayPoints(rows, values, function (v) { return v && v.upper; }) : []);
-          slot.series[1].setData(show ? overlayPoints(rows, values, function (v) { return v && v.mid; }) : []);
-          slot.series[2].setData(show ? overlayPoints(rows, values, function (v) { return v && v.lower; }) : []);
+          writeSeries(slot.series[0], show ? overlayPoints(rows, values, function (v) { return v && v.upper; }) : [], incremental);
+          writeSeries(slot.series[1], show ? overlayPoints(rows, values, function (v) { return v && v.mid; }) : [], incremental);
+          writeSeries(slot.series[2], show ? overlayPoints(rows, values, function (v) { return v && v.lower; }) : [], incremental);
           if (show) {
             var times = [];
             var upper = [];
@@ -594,7 +608,7 @@
           return;
         }
         if (study.type === "rsi") {
-          slot.series[0].setData(show ? panePoints(rows, values) : []);
+          writeSeries(slot.series[0], show ? panePoints(rows, values) : [], incremental);
           return;
         }
         if (study.type === "macd") {
@@ -611,19 +625,20 @@
               color: point.hist >= 0 ? withAlpha(look.up, 0.75) : withAlpha(look.down, 0.75)
             });
           }
-          slot.series[0].setData(show ? hist : []);
-          slot.series[1].setData(show ? panePoints(rows, values, function (v) { return v && v.macd; }) : []);
-          slot.series[2].setData(show ? panePoints(rows, values, function (v) { return v && v.signal; }) : []);
+          writeSeries(slot.series[0], show ? hist : [], incremental);
+          writeSeries(slot.series[1], show ? panePoints(rows, values, function (v) { return v && v.macd; }) : [], incremental);
+          writeSeries(slot.series[2], show ? panePoints(rows, values, function (v) { return v && v.signal; }) : [], incremental);
           return;
         }
         if (study.type === "dmi") {
-          slot.series[0].setData(show ? panePoints(rows, values, function (v) { return v && v.plus; }) : []);
-          slot.series[1].setData(show ? panePoints(rows, values, function (v) { return v && v.minus; }) : []);
-          slot.series[2].setData(show ? panePoints(rows, values, function (v) { return v && v.adx; }) : []);
+          writeSeries(slot.series[0], show ? panePoints(rows, values, function (v) { return v && v.plus; }) : [], incremental);
+          writeSeries(slot.series[1], show ? panePoints(rows, values, function (v) { return v && v.minus; }) : [], incremental);
+          writeSeries(slot.series[2], show ? panePoints(rows, values, function (v) { return v && v.adx; }) : [], incremental);
           return;
         }
-        slot.series[0].setData(show ? overlayPoints(rows, values) : []);
+        writeSeries(slot.series[0], show ? overlayPoints(rows, values) : [], incremental);
       });
+      if (incremental) return;
       try {
         S.chart.priceScale("right").applyOptions({
           scaleMargins: { top: 0.08, bottom: volumeOn ? 0.22 : 0.08 }
@@ -1764,7 +1779,12 @@
       S.candle.applyOptions({ priceFormat: { type: "price", precision: prec, minMove: tick } });
     }
 
-    function afterPaint() {
+    function afterPaint(light) {
+      if (light) {
+        renderLegendValues();
+        if (drawings) drawings.render();
+        return;
+      }
       syncPaneRanges();
       if (drawings) drawings.render();
       renderLegendValues();

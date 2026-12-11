@@ -298,6 +298,12 @@
 .bt-transport-btn .bt-icon-pause { display: none; }
 .bt-transport-btn[aria-pressed="true"] .bt-icon-play { display: none; }
 .bt-transport-btn[aria-pressed="true"] .bt-icon-pause { display: block; }
+#reverse-play[aria-pressed="true"],
+#reverse-play[aria-pressed="true"]:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
 .bt-transport .bt-clock,
 .bt-step-pill {
   display: inline-flex;
@@ -573,28 +579,64 @@ body.bt-layout-drag, body.bt-layout-drag * { cursor: grabbing !important; user-s
 [data-panel].is-drop-left::after { left: 6px; }
 [data-panel].is-drop-right::after { right: 6px; }
 .bt-select-bar {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  padding: 0 10px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--line-strong);
-  background: #fff;
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 999px;
 }
-.bt-select-bar:hover { background: var(--accent-soft); color: var(--accent-ink); }
-.bt-select-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.bt-select-bar[aria-pressed="true"] {
+.bt-select-bar svg { width: 16px; height: 16px; display: block; }
+.bt-select-bar[aria-pressed="true"],
+.bt-select-bar[aria-pressed="true"]:hover {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
 }
-.bt-select-bar:disabled { opacity: 0.45; cursor: not-allowed; }
+.bt-rewind-dialog {
+  width: min(28rem, calc(100vw - 24px));
+  margin-top: 6vh;
+  margin-bottom: auto;
+}
+.bt-rewind-summary {
+  margin: 0 0 12px;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.bt-rewind-note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.bt-rewind-dialog .bt-sheet-foot .bt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.bt-rewind-dialog .bt-sheet-foot .btn,
+.bt-rewind-dialog .bt-sheet-foot .btn.primary {
+  width: auto;
+  flex: 1 1 7.5rem;
+  min-height: 40px;
+}
+.bt-rewind-options { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.bt-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tool .bt-choice input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  appearance: auto;
+  -webkit-appearance: auto;
+}
 .bt-nav-notice {
   flex: 1 0 100%;
   margin: 0;
@@ -2008,6 +2050,7 @@ body:not(.bt-mode-replay) .bt-fab { display: none !important; }
   background: transparent;
   overflow: hidden;
 }
+.bt-dialog.bt-rewind-dialog { margin: 4vh auto auto; }
 .bt-dialog[open] { display: flex; flex-direction: column; }
 .bt-dialog::backdrop { background: rgba(18, 24, 32, 0.45); }
 .bt-dialog h2 { margin: 0 0 8px; font-size: 1.15rem; }

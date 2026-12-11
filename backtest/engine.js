@@ -209,6 +209,144 @@
     return closePosition(state, bar.c, bar, index, "manual");
   }
 
+  function roundPx(value) {
+    return Math.round(value * 1e8) / 1e8;
+  }
+
+  function closeSlice(state, pos, qty, exitPrice, bar, index, reason) {
+    var part = {
+      side: pos.side,
+      contracts: qty,
+      entry: pos.entry,
+      pointValue: pos.pointValue
+    };
+    var gross = grossFor(part, exitPrice);
+    var fees = roundMoney((pos.commission || 0) * qty * 2);
+    var trade = {
+      id: (pos.id || "tr") + "-" + (state.trades.length + 1),
+      side: pos.side,
+      contracts: qty,
+      entry: pos.entry,
+      exit: exitPrice,
+      stop: pos.stop,
+      target: pos.target,
+      entryTime: pos.entryTime,
+      exitTime: bar.t,
+      entryIndex: pos.entryIndex,
+      exitIndex: index,
+      reason: reason,
+      gross: gross,
+      commission: fees,
+      pnl: roundMoney(gross - fees),
+      pointValue: pos.pointValue
+    };
+    if (pos.attempt != null) trade.attempt = pos.attempt;
+    state.trades.push(trade);
+    return trade;
+  }
+
+  /* Change an open position at the current bar's close.
+     Same side adds contracts at a weighted average entry.
+     An opposite order smaller than the position reduces it.
+     An equal opposite order flattens and does not open the other side.
+     A larger opposite order closes this side and opens the extra contracts. */
+  function applyMarket(state, bar, index, order) {
+    var pos = state.position;
+    if (!state || !pos || !bar) return null;
+    var src = order || {};
+    var qty = num(src.contracts);
+    if (!(qty > 0)) qty = 1;
+    var side = src.side === "short" ? "short" : "long";
+    var fill = bar.c;
+    state.pending = null;
+    if (pos.side === side) {
+      var nextQty = pos.contracts + qty;
+      pos.entry = roundPx((pos.entry * pos.contracts + fill * qty) / nextQty);
+      pos.contracts = nextQty;
+      return { type: "scale", position: pos };
+    }
+    if (qty < pos.contracts - 1e-6) {
+      var reduced = closeSlice(state, pos, qty, fill, bar, index, "manual");
+      pos.contracts = roundPx(pos.contracts - qty);
+      return { type: "reduce", trade: reduced, position: pos };
+    }
+    if (qty <= pos.contracts + 1e-6) {
+      return closePosition(state, fill, bar, index, "manual");
+    }
+    var closed = closePosition(state, fill, bar, index, "manual");
+    var remain = roundPx(qty - closed.trade.contracts);
+    var bracket = {
+      contracts: remain,
+      riskMode: src.riskMode === "dollars" ? "dollars" : "points",
+      stopDist: src.stopDist == null || src.stopDist === "" ? null : num(src.stopDist),
+      targetDist: src.targetDist == null || src.targetDist === "" ? null : num(src.targetDist)
+    };
+    var prices = bracketPrices(side, fill, bracket, state.pointValue);
+    state.position = {
+      id: src.id || ("ord-" + state.trades.length),
+      side: side,
+      contracts: remain,
+      entry: fill,
+      stop: prices.stop,
+      target: prices.target,
+      entryTime: bar.t,
+      entryIndex: index,
+      pointValue: state.pointValue,
+      commission: state.commission
+    };
+    if (src.attempt != null && src.attempt !== "") {
+      var attempt = num(src.attempt);
+      if (attempt != null) state.position.attempt = attempt;
+    }
+    return { type: "flip", trade: closed.trade, position: state.position };
+  }
+
+  function extendAggregate(bars, candles, toIndex, tfMs) {
+    var list = candles || [];
+    var end = Math.min(toIndex, bars.length - 1);
+    if (end < 0 || !bars.length) return list;
+    var bucketMs = tfMs > 0 ? tfMs : 60000;
+    var start = 0;
+    if (list.length) {
+      var last = list[list.length - 1];
+      if (last.to >= end && last.from <= end) return list;
+      start = last.to + 1;
+    }
+    if (start > end) return list;
+    var more = aggregate(bars, start, end, tfMs);
+    if (list.length && more.length) {
+      var prev = list[list.length - 1];
+      var nxt = more[0];
+      var prevBucket = prev.bucket != null ? prev.bucket : Math.floor(prev.t / bucketMs) * bucketMs;
+      var nextBucket = nxt.bucket != null ? nxt.bucket : Math.floor(nxt.t / bucketMs) * bucketMs;
+      if (prevBucket === nextBucket) {
+        if (nxt.h > prev.h) prev.h = nxt.h;
+        if (nxt.l < prev.l) prev.l = nxt.l;
+        prev.c = nxt.c;
+        prev.v += nxt.v;
+        prev.to = nxt.to;
+        more.shift();
+      }
+    }
+    for (var i = 0; i < more.length; i++) list.push(more[i]);
+    return list;
+  }
+
+  function trimAggregate(bars, candles, toIndex, tfMs) {
+    var list = candles || [];
+    var end = Math.max(0, Math.min(toIndex, bars.length - 1));
+    if (!bars.length) return list;
+    while (list.length && list[list.length - 1].from > end) list.pop();
+    if (!list.length) return aggregate(bars, 0, end, tfMs);
+    var last = list[list.length - 1];
+    if (last.to > end) {
+      var rebuilt = aggregate(bars, last.from, end, tfMs);
+      if (rebuilt.length) list[list.length - 1] = rebuilt[rebuilt.length - 1];
+      else list.pop();
+    }
+    return list;
+  }
+
   function breakeven(state) {
     if (!state.position) return false;
     state.position.stop = state.position.entry;
@@ -1032,6 +1170,9 @@
     bracketPrices: bracketPrices,
     advance: advance,
     closeManual: closeManual,
+    applyMarket: applyMarket,
+    extendAggregate: extendAggregate,
+    trimAggregate: trimAggregate,
     breakeven: breakeven,
     setStop: setStop,
     setTarget: setTarget,

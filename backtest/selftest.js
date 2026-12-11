@@ -250,6 +250,71 @@ check("manual close, breakeven, and aggregation", function () {
   assert.strictEqual(engine.stepCursorBack(bars, 2, 60000), 1);
 });
 
+check("buy then sell of the same size flattens", function () {
+  var t0 = Date.UTC(2024, 0, 2, 14, 30);
+  var bars = [bar(t0, 100, 101, 99, 100), bar(t0 + 60000, 102, 106, 101, 104)];
+  var state = engine.createState({ pointValue: 2, commission: 0 });
+  engine.queueMarket(state, { side: "long", contracts: 1, riskMode: "points", stopDist: 10, targetDist: 20 });
+  engine.advance(state, bars, 0, 1);
+  assert.strictEqual(state.position.side, "long");
+  assert.strictEqual(state.position.contracts, 1);
+  var closed = engine.applyMarket(state, bars[1], 1, { side: "short", contracts: 1 });
+  assert.strictEqual(closed.type, "close");
+  assert.strictEqual(state.position, null);
+  assert.strictEqual(state.trades.length, 1);
+  assert.strictEqual(state.trades[0].side, "long");
+  assert.strictEqual(state.trades[0].contracts, 1);
+  assert.strictEqual(state.trades[0].exit, 104);
+  var again = engine.createState({ pointValue: 2, commission: 0 });
+  engine.queueMarket(again, { side: "short", contracts: 1, riskMode: "points", stopDist: 10, targetDist: 20 });
+  engine.advance(again, bars, 0, 1);
+  var flat = engine.applyMarket(again, bars[1], 1, { side: "long", contracts: 1 });
+  assert.strictEqual(flat.type, "close");
+  assert.strictEqual(again.position, null);
+  assert.strictEqual(again.trades[0].side, "short");
+});
+
+check("scale in, scale out, and flip only when larger", function () {
+  var t0 = Date.UTC(2024, 0, 2, 14, 30);
+  var bars = [bar(t0, 100, 101, 99, 100), bar(t0 + 60000, 102, 106, 101, 104)];
+  var state = engine.createState({ pointValue: 2, commission: 0 });
+  engine.queueMarket(state, { side: "long", contracts: 1, riskMode: "points", stopDist: 50, targetDist: 50 });
+  engine.advance(state, bars, 0, 1);
+  engine.applyMarket(state, bars[1], 1, { side: "long", contracts: 1 });
+  assert.strictEqual(state.position.side, "long");
+  assert.strictEqual(state.position.contracts, 2);
+  assert.strictEqual(state.position.entry, 103);
+  assert.strictEqual(state.trades.length, 0);
+  engine.applyMarket(state, bars[1], 1, { side: "short", contracts: 1 });
+  assert.strictEqual(state.position.side, "long");
+  assert.strictEqual(state.position.contracts, 1);
+  assert.strictEqual(state.trades.length, 1);
+  var flipped = engine.applyMarket(state, bars[1], 1, { side: "short", contracts: 2, riskMode: "points", stopDist: 10, targetDist: 20 });
+  assert.strictEqual(flipped.type, "flip");
+  assert.strictEqual(state.position.side, "short");
+  assert.strictEqual(state.position.contracts, 1);
+  assert.strictEqual(state.position.entry, 104);
+  assert.strictEqual(state.trades.length, 2);
+});
+
+check("aggregate extends and trims without rebuilding earlier candles", function () {
+  var base = 1700000000000;
+  base = Math.floor(base / 60000) * 60000;
+  var bars = [];
+  for (var i = 0; i < 5; i++) bars.push(bar(base + i * 60000, 10 + i, 12 + i, 9 + i, 11 + i));
+  var candles = engine.aggregate(bars, 0, 2, 60000);
+  assert.strictEqual(candles.length, 3);
+  var first = candles[0];
+  engine.extendAggregate(bars, candles, 4, 60000);
+  assert.strictEqual(candles.length, 5);
+  assert.strictEqual(candles[0], first);
+  assert.strictEqual(candles[4].c, bars[4].c);
+  engine.trimAggregate(bars, candles, 1, 60000);
+  assert.strictEqual(candles.length, 2);
+  assert.strictEqual(candles[0], first);
+  assert.strictEqual(candles[1].c, bars[1].c);
+});
+
 check("stats, drawdown, and account limits", function () {
   var t0 = Date.UTC(2024, 0, 2, 15, 0);
   var trades = [
