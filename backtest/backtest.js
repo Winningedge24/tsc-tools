@@ -27,6 +27,7 @@
     bandFills: [],
     hover: null,
     playing: false,
+    reversing: false,
     barPick: false,
     timer: null,
     saveTimer: null,
@@ -187,7 +188,7 @@
 
   function showPanel(name) {
     if (name === "sessions") name = "trades";
-    ["trades", "positions", "results", "data"].forEach(function (id) {
+    ["trades", "positions", "results", "data", "settings"].forEach(function (id) {
       var on = id === name;
       var panel = $("panel-" + id);
       var tab = $("tab-" + id);
@@ -196,6 +197,7 @@
     });
     if (name === "results") renderStats();
     if (name === "positions") renderPositions();
+    if (name === "settings") syncRewindSettings();
     document.body.classList.toggle("bt-reading", name !== "trades");
   }
 
@@ -282,40 +284,115 @@
     return out;
   }
 
-  function paint(reset) {
+  var glideGen = 0;
+
+  function aggregatedCandles() {
+    var tfMs = engine.timeframeMs(($("tf") && $("tf").value) || S.tf || "1m");
+    if (!S.bars.length) {
+      S.candleCache = { tfMs: tfMs, cursor: -1, bars: S.bars, candles: [] };
+      return [];
+    }
+    var end = Math.max(0, Math.min(S.cursor, S.bars.length - 1));
+    var cache = S.candleCache;
+    if (!cache || cache.tfMs !== tfMs || cache.bars !== S.bars || !cache.candles) {
+      var built = engine.aggregate(S.bars, 0, end, tfMs);
+      S.candleCache = { tfMs: tfMs, cursor: end, bars: S.bars, candles: built };
+      return built;
+    }
+    if (end > cache.cursor) engine.extendAggregate(S.bars, cache.candles, end, tfMs);
+    else if (end < cache.cursor) engine.trimAggregate(S.bars, cache.candles, end, tfMs);
+    cache.cursor = end;
+    return cache.candles;
+  }
+
+  function stepInterval() {
+    var speed = Math.max(1, Number($("speed") && $("speed").value) || S.speed || 1);
+    return Math.max(40, Math.round(420 / speed));
+  }
+
+  function glideRange(target, duration) {
+    if (!S.chart) return;
+    var start = null;
+    try { start = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { start = null; }
+    if (!start) {
+      try { S.chart.timeScale().setVisibleLogicalRange(target); } catch (err2) { /* ignore */ }
+      return;
+    }
+    var delta = Math.abs(target.to - start.to);
+    if (delta < 0.02) return;
+    if (delta > 2.5) {
+      glideGen += 1;
+      try { S.chart.timeScale().setVisibleLogicalRange(target); } catch (err3) { /* ignore */ }
+      return;
+    }
+    var gen = ++glideGen;
+    var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+    var ms = duration > 0 ? duration : 180;
+    function tick(now) {
+      if (gen !== glideGen) return;
+      var p = Math.min(1, (now - t0) / ms);
+      var e = 1 - Math.pow(1 - p, 3);
+      try {
+        S.chart.timeScale().setVisibleLogicalRange({
+          from: start.from + (target.from - start.from) * e,
+          to: start.to + (target.to - start.to) * e
+        });
+      } catch (err4) { /* chart gone */ }
+      if (p < 1) S.rangeRaf = requestAnimationFrame(tick);
+      else S.rangeRaf = 0;
+    }
+    if (S.rangeRaf) cancelAnimationFrame(S.rangeRaf);
+    S.rangeRaf = requestAnimationFrame(tick);
+  }
+
+  function paint(reset, opts) {
     if (!S.candle) return;
+    var step = !!(opts && opts.step);
     var range = null;
     try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
     var follow = !range || !S.painted.length || range.to >= S.painted.length - 3;
-    var tfMs = engine.timeframeMs($("tf").value || "1m");
-    var all = S.bars.length ? engine.aggregate(S.bars, 0, S.cursor, tfMs) : [];
+    var all = aggregatedCandles();
     var candles = all.length > CAP ? all.slice(all.length - CAP) : all;
     var rows = chartRows(candles);
-    var canUpdate = !reset && S.painted.length && rows.length && rows[0].time === S.painted[0].time;
-    if (canUpdate && (rows.length === S.painted.length || rows.length === S.painted.length + 1)) {
+    var prevLen = S.painted.length;
+    var prevTime = prevLen ? S.painted[0].time : null;
+    var canUpdate = !reset && prevLen && rows.length && rows[0].time === prevTime &&
+      (rows.length === prevLen || rows.length === prevLen + 1);
+    if (canUpdate) {
       var last = rows[rows.length - 1];
-      S.candle.update({ time: last.time, open: last.open, high: last.high, low: last.low, close: last.close });
-    } else {
+      try {
+        S.candle.update({ time: last.time, open: last.open, high: last.high, low: last.low, close: last.close });
+      } catch (err2) {
+        canUpdate = false;
+      }
+    }
+    if (!canUpdate) {
       S.candle.setData(rows.map(function (row) {
         return { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close };
       }));
     }
     S.painted = rows;
-    if (chartUi) chartUi.paintStudies(all, candles, rows);
+    if (chartUi) chartUi.paintStudies(all, candles, rows, canUpdate);
     syncLines();
     if (reset || !range) {
+      glideGen += 1;
       S.chart.timeScale().setVisibleLogicalRange({
         from: Math.max(0, rows.length - 90),
         to: rows.length + 5
       });
     } else if (follow && rows.length) {
       var width = Math.max(20, range.to - range.from);
-      S.chart.timeScale().setVisibleLogicalRange({
+      var target = {
         from: rows.length - width + 5,
         to: rows.length + 5
-      });
+      };
+      if (step) glideRange(target, (S.playing || S.reversing) ? stepInterval() : 180);
+      else {
+        glideGen += 1;
+        S.chart.timeScale().setVisibleLogicalRange(target);
+      }
     }
-    if (chartUi) chartUi.afterPaint();
+    if (chartUi) chartUi.afterPaint(step);
     renderClock();
   }
 
@@ -388,11 +465,20 @@
 
   function syncPlayButton() {
     var btn = $("play");
-    if (!btn) return;
-    var on = !!S.playing;
-    btn.setAttribute("aria-pressed", on ? "true" : "false");
-    btn.setAttribute("aria-label", on ? "Pause" : "Play");
-    btn.title = on ? "Pause" : "Play";
+    var on = !!(S.playing || S.reversing);
+    if (btn) {
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.setAttribute("aria-label", on ? "Pause" : "Play");
+      btn.title = on ? "Pause" : "Play";
+      if (S.reversing) btn.disabled = false;
+    }
+    var rev = $("reverse-play");
+    if (rev) {
+      rev.setAttribute("aria-pressed", S.reversing ? "true" : "false");
+      var atStart = !S.bars.length || S.cursor <= 0;
+      rev.disabled = atStart;
+      rev.title = atStart ? "Already at the first bar" : "Reverse play";
+    }
   }
 
   function updateBadge() {
@@ -429,11 +515,12 @@
     var pos = S.engine && S.engine.position;
     var atEnd = !S.bars.length || S.cursor >= endLimitIndex();
     var locked = selectedBlown();
-    $("btn-buy").disabled = !!pos || atEnd || locked;
-    $("btn-sell").disabled = !!pos || atEnd || locked;
+    var flatBlocked = !pos && (atEnd || locked || !S.bars.length);
+    $("btn-buy").disabled = flatBlocked;
+    $("btn-sell").disabled = flatBlocked;
     $("breakeven").disabled = !pos;
     $("flatten").disabled = !pos;
-    $("contracts").disabled = !!pos;
+    $("contracts").disabled = false;
     $("instrument").disabled = !!pos;
     var open = $("open-line");
     var badge = $("pos-badge");
@@ -478,7 +565,7 @@
     }
     $("risk-hint").textContent = hint;
     syncPlayButton();
-    $("play").disabled = atEnd;
+    $("play").disabled = atEnd && !S.reversing && !S.playing;
     var back = $("step-back");
     if (back) {
       var atStart = !S.bars.length || S.cursor <= 0;
@@ -499,7 +586,7 @@
     if (flatAll) flatAll.disabled = !pos;
     if (cancel) cancel.disabled = !(S.engine && S.engine.pending);
     document.querySelectorAll("[data-qty]").forEach(function (btn) {
-      btn.disabled = !!pos;
+      btn.disabled = false;
       btn.classList.toggle("is-on", btn.getAttribute("data-qty") === String(qty));
     });
     renderQuotes();
@@ -769,6 +856,14 @@
     scheduleSave();
   }
 
+  function notePlaybackFrame() {
+    S.playFrames = (S.playFrames || 0) + 1;
+    renderClock();
+    renderQuotes();
+    renderSessionTitle();
+    if (S.playFrames % 8 === 0) renderTicket();
+  }
+
   function revealTo(index) {
     if (!S.engine || index === S.cursor) return;
     var limit = endLimitIndex();
@@ -776,8 +871,7 @@
     if (index === S.cursor) return;
     var result = advanceAll(S.cursor, index);
     S.cursor = result.cursor;
-    paint(false);
-    renderLive();
+    paint(false, { step: true });
     var notes = [];
     result.events.forEach(function (event) {
       if (event.type === "fill") {
@@ -786,6 +880,8 @@
         notes.push(event.trade.reason + " " + engine.money(event.trade.pnl));
       }
     });
+    if ((S.playing || S.reversing) && !notes.length) notePlaybackFrame();
+    else renderLive();
     if (notes.length) setStatus(notes.join(" · "));
     scheduleSave();
   }
@@ -807,22 +903,67 @@
     return true;
   }
 
+  function stopPlaybackLoop() {
+    if (S.timer) clearInterval(S.timer);
+    S.timer = null;
+    if (S.playRaf) cancelAnimationFrame(S.playRaf);
+    S.playRaf = 0;
+  }
+
+  function startPlaybackLoop() {
+    stopPlaybackLoop();
+    var nextAt = 0;
+    function frame(now) {
+      if (!S.playing && !S.reversing) return;
+      if (!nextAt) nextAt = now;
+      if (now >= nextAt) {
+        var ok = S.reversing ? rewindOne(true) : stepChart();
+        if (!ok) {
+          if (!S.rewindOpen) pause();
+          return;
+        }
+        var gap = stepInterval();
+        nextAt += gap;
+        if (now - nextAt > gap) nextAt = now + gap;
+      }
+      S.playRaf = requestAnimationFrame(frame);
+    }
+    S.playRaf = requestAnimationFrame(frame);
+  }
+
   function play() {
-    if (S.playing || !S.bars.length) return;
+    if (!S.bars.length || S.cursor >= endLimitIndex()) return;
+    S.reversing = false;
+    if (S.playing) return;
     S.playing = true;
-    renderTicket();
-    var speed = Math.max(1, Number($("speed").value) || 1);
-    var ms = Math.max(40, Math.round(420 / speed));
-    S.timer = setInterval(function () {
-      if (!stepChart()) pause();
-    }, ms);
+    S.playFrames = 0;
+    syncPlayButton();
+    startPlaybackLoop();
+  }
+
+  function reversePlay() {
+    if (S.reversing) {
+      pause();
+      return;
+    }
+    if (!S.bars.length || S.cursor <= 0) return;
+    S.playing = false;
+    S.reversing = true;
+    S.playFrames = 0;
+    syncPlayButton();
+    startPlaybackLoop();
   }
 
   function pause() {
+    var was = S.playing || S.reversing;
     S.playing = false;
-    if (S.timer) clearInterval(S.timer);
-    S.timer = null;
+    S.reversing = false;
+    stopPlaybackLoop();
     syncPlayButton();
+    if (was) {
+      renderLive();
+      scheduleSave();
+    }
   }
 
   function replayMoveBlock() {
@@ -1072,14 +1213,269 @@
     renderJumpCalendar();
   }
 
-  function moveCursor(index, source) {
-    if (!S.bars.length) return false;
+  var REWIND_KEY = "tsc-bt-rewind";
+
+  function rewindPref() {
+    try {
+      var value = localStorage.getItem(REWIND_KEY);
+      if (value === "keep" || value === "delete" || value === "ask") return value;
+    } catch (err) { /* private mode */ }
+    return "ask";
+  }
+
+  function setRewindPref(value) {
+    var next = value === "keep" || value === "delete" ? value : "ask";
+    try { localStorage.setItem(REWIND_KEY, next); } catch (err) { /* private mode */ }
+    syncRewindSettings();
+  }
+
+  function syncRewindSettings() {
+    var pref = rewindPref();
+    document.querySelectorAll('input[name="rewind-pref"]').forEach(function (input) {
+      input.checked = input.value === pref;
+    });
+  }
+
+  function clampCursor(index) {
+    if (!S.bars.length) return 0;
     var limit = endLimitIndex();
     if (index < 0) index = 0;
     if (index > S.bars.length - 1) index = S.bars.length - 1;
     if (index > limit) index = limit;
-    var backward = index < S.cursor;
-    if ((backward || source === "date" || source === "bar") && index !== S.cursor) {
+    return index;
+  }
+
+  function afterTarget(index, timeValue, targetIndex) {
+    if (index != null && index !== "" && isFinite(Number(index))) return Number(index) > targetIndex;
+    if (timeValue != null && timeValue !== "" && S.bars[targetIndex]) return Number(timeValue) > S.bars[targetIndex].t;
+    return false;
+  }
+
+  function attemptOf(trade) {
+    if (trade && trade.attempt != null && trade.attempt !== "") return trade.attempt;
+    return S.selectedAccount || 0;
+  }
+
+  function booksNow() {
+    syncSelectedBook();
+    var out = [];
+    if (S.accounts && S.accounts.length) {
+      S.accounts.forEach(function (acct) {
+        out.push({ attempt: acct.n, book: ensureBook(acct.n) });
+      });
+    } else if (S.engine) out.push({ attempt: 0, book: S.engine });
+    return out;
+  }
+
+  function orderIsAfter(order, targetIndex) {
+    if (!order) return false;
+    var unknown = (order.placedIndex == null || order.placedIndex === "") && (order.placedTime == null || order.placedTime === "");
+    if (unknown) return true;
+    return afterTarget(order.placedIndex, order.placedTime, targetIndex);
+  }
+
+  function collectAffected(targetIndex) {
+    var closed = 0;
+    var positions = 0;
+    var orders = 0;
+    ((S.engine && S.engine.trades) || []).forEach(function (trade) {
+      if (afterTarget(trade.entryIndex, trade.entryTime, targetIndex) || afterTarget(trade.exitIndex, trade.exitTime, targetIndex)) closed += 1;
+    });
+    booksNow().forEach(function (item) {
+      var book = item.book;
+      if (book.position && afterTarget(book.position.entryIndex, book.position.entryTime, targetIndex)) positions += 1;
+      if (orderIsAfter(book.pending, targetIndex)) orders += 1;
+    });
+    return { closed: closed, positions: positions, orders: orders, total: closed + positions + orders };
+  }
+
+  function affectedSentence(hit) {
+    var parts = [];
+    if (hit.closed === 1) parts.push("1 closed trade");
+    else if (hit.closed) parts.push(hit.closed + " closed trades");
+    if (hit.positions === 1) parts.push("1 open position");
+    else if (hit.positions) parts.push(hit.positions + " open positions");
+    if (hit.orders === 1) parts.push("1 working order");
+    else if (hit.orders) parts.push(hit.orders + " working orders");
+    var noun = hit.total === 1 ? "1 trade would be affected" : hit.total + " trades would be affected";
+    return noun + " (" + parts.join(", ") + "). Keep them, or delete the ones taken after this bar and recalculate balance, P&L, and drawdown.";
+  }
+
+  function positionFromClosed(trade) {
+    return {
+      id: trade.id,
+      side: trade.side,
+      contracts: trade.contracts,
+      entry: trade.entry,
+      stop: trade.stop == null ? null : trade.stop,
+      target: trade.target == null ? null : trade.target,
+      entryTime: trade.entryTime,
+      entryIndex: trade.entryIndex,
+      pointValue: trade.pointValue || (S.engine && S.engine.pointValue) || 1,
+      commission: S.engine ? S.engine.commission : 0,
+      attempt: trade.attempt
+    };
+  }
+
+  function mergeSlice(pos, trade) {
+    if (!pos) return positionFromClosed(trade);
+    if (pos.side !== trade.side) return pos;
+    var q1 = Number(pos.contracts) || 0;
+    var q2 = Number(trade.contracts) || 0;
+    var next = q1 + q2;
+    if (next > 0) pos.entry = (Number(pos.entry) * q1 + Number(trade.entry) * q2) / next;
+    pos.contracts = next;
+    if (trade.entryIndex != null && (pos.entryIndex == null || Number(trade.entryIndex) < Number(pos.entryIndex))) {
+      pos.entryIndex = trade.entryIndex;
+      pos.entryTime = trade.entryTime;
+      if (trade.id) pos.id = trade.id;
+    }
+    if (pos.stop == null && trade.stop != null) pos.stop = trade.stop;
+    if (pos.target == null && trade.target != null) pos.target = trade.target;
+    return pos;
+  }
+
+  function refreshAccountAfterRewind(acct) {
+    if (!acct) return;
+    acct.pnl = realizedPnl(acct.n);
+    acct.trades = accountTrades(acct.n).length;
+    if (!acct.firm || acct.firm === "none") return;
+    if (acct.status !== "Blown" && acct.status !== "Passed") return;
+    var view = evalAccount(acct);
+    if (view.failed) acct.status = "Blown";
+    else if (view.passed) acct.status = "Passed";
+    else {
+      acct.status = "Active";
+      acct.endedAt = null;
+    }
+  }
+
+  function applyRewindDelete(targetIndex) {
+    if (!S.engine) return 0;
+    var kept = [];
+    var reopen = {};
+    var removed = 0;
+    (S.engine.trades || []).forEach(function (trade) {
+      var entryAfter = afterTarget(trade.entryIndex, trade.entryTime, targetIndex);
+      var exitAfter = afterTarget(trade.exitIndex, trade.exitTime, targetIndex);
+      if (!entryAfter && !exitAfter) {
+        kept.push(trade);
+        return;
+      }
+      removed += 1;
+      if (!entryAfter && exitAfter) {
+        var key = String(attemptOf(trade));
+        if (!reopen[key]) reopen[key] = [];
+        reopen[key].push(trade);
+      }
+    });
+    S.engine.trades = kept;
+    booksNow().forEach(function (item) {
+      var book = item.book;
+      if (book.position && afterTarget(book.position.entryIndex, book.position.entryTime, targetIndex)) {
+        book.position = null;
+        removed += 1;
+      }
+      if (orderIsAfter(book.pending, targetIndex)) {
+        book.pending = null;
+        removed += 1;
+      }
+      (reopen[String(item.attempt)] || []).forEach(function (trade) {
+        book.position = mergeSlice(book.position, trade);
+      });
+    });
+    if (S.accounts && S.accounts.length && S.engine && S.selectedAccount && S.books[S.selectedAccount]) {
+      S.engine.position = S.books[S.selectedAccount].position;
+      S.engine.pending = S.books[S.selectedAccount].pending;
+    }
+    (S.accounts || []).forEach(refreshAccountAfterRewind);
+    syncLines();
+    return removed;
+  }
+
+  function commitCursor(index, source, keepPlaying) {
+    if (!S.bars.length) return false;
+    index = clampCursor(index);
+    if (!keepPlaying && (S.playing || S.reversing)) pause();
+    showNavNotice("");
+    if (index === S.cursor) {
+      renderLive();
+      return true;
+    }
+    var limit = endLimitIndex();
+    if (S.status === "completed" && index < limit) S.status = "active";
+    S.cursor = index;
+    var step = source === "step";
+    if (!step) S.painted = [];
+    paint(!step, step ? { step: true } : null);
+    if (keepPlaying && step) notePlaybackFrame();
+    else renderLive();
+    setStatus("Replay at " + time.formatEt(S.bars[S.cursor].t) + " ET.");
+    scheduleSave();
+    return true;
+  }
+
+  function openRewindModal(index, source, hit, resume) {
+    S.rewind = { index: index, source: source, resume: !!resume };
+    S.rewindOpen = true;
+    var box = $("rewind-repeat");
+    if (box) box.checked = false;
+    var summary = $("rewind-summary");
+    if (summary) summary.textContent = affectedSentence(hit);
+    var dialog = $("rewind-dialog");
+    if (dialog && dialog.showModal && !dialog.open) dialog.showModal();
+  }
+
+  function closeRewindModal() {
+    S.rewindOpen = false;
+    var dialog = $("rewind-dialog");
+    if (dialog && dialog.open && dialog.close) dialog.close();
+  }
+
+  function finishRewind(mode) {
+    var pending = S.rewind;
+    if (!pending) {
+      closeRewindModal();
+      return;
+    }
+    var repeat = $("rewind-repeat") && $("rewind-repeat").checked;
+    if (repeat) setRewindPref(mode);
+    if (mode === "delete") applyRewindDelete(pending.index);
+    closeRewindModal();
+    S.rewind = null;
+    var resume = pending.resume;
+    commitCursor(pending.index, pending.source, false);
+    if (resume) reversePlay();
+  }
+
+  function cancelRewind() {
+    S.rewind = null;
+    S.rewindResume = false;
+    closeRewindModal();
+  }
+
+  function beginRewind(index, source, fromReverse) {
+    if (!S.bars.length) return false;
+    index = clampCursor(index);
+    if (index >= S.cursor) return commitCursor(index, source, fromReverse);
+    var hit = collectAffected(index);
+    if (!hit.total) return commitCursor(index, source, fromReverse);
+    var pref = rewindPref();
+    if (pref === "keep") return commitCursor(index, source, fromReverse);
+    if (pref === "delete") {
+      applyRewindDelete(index);
+      return commitCursor(index, source, fromReverse);
+    }
+    pause();
+    openRewindModal(index, source, hit, fromReverse);
+    return false;
+  }
+
+  function moveCursor(index, source) {
+    if (!S.bars.length) return false;
+    index = clampCursor(index);
+    if (index < S.cursor) return beginRewind(index, source, false);
+    if ((source === "date" || source === "bar") && index !== S.cursor) {
       var block = replayMoveBlock();
       if (block) {
         showNavNotice(block);
@@ -1087,34 +1483,19 @@
         return false;
       }
     }
-    showNavNotice("");
-    if (S.playing) pause();
-    if (index === S.cursor) {
-      renderLive();
-      return true;
-    }
-    if (S.status === "completed" && index < limit) S.status = "active";
-    S.cursor = index;
-    if (source !== "step") S.painted = [];
-    paint(source !== "step");
-    renderLive();
-    setStatus("Replay at " + time.formatEt(S.bars[S.cursor].t) + " ET.");
-    scheduleSave();
-    return true;
+    return commitCursor(index, source, false);
+  }
+
+  function rewindOne(fromReverse) {
+    if (!S.bars.length || S.cursor <= 0) return false;
+    var prev = engine.stepCursorBack(S.bars, S.cursor, engine.timeframeMs($("tf").value || "1m"));
+    if (prev >= S.cursor) return false;
+    return beginRewind(prev, "step", fromReverse);
   }
 
   function stepBack() {
-    if (S.playing) pause();
-    if (!S.bars.length || S.cursor <= 0) return false;
-    var block = replayMoveBlock();
-    if (block) {
-      showNavNotice(block);
-      setStatus(block);
-      return false;
-    }
-    var prev = engine.stepCursorBack(S.bars, S.cursor, engine.timeframeMs($("tf").value || "1m"));
-    if (prev >= S.cursor) return false;
-    return moveCursor(prev, "step");
+    if (S.playing || S.reversing) pause();
+    return rewindOne(false);
   }
 
   function closeJumpPop() {
@@ -1194,11 +1575,13 @@
     if (utc > last) utc = last;
     var idx = engine.indexAtOrAfter(S.bars, utc);
     if (idx < 0) idx = S.bars.length - 1;
-    var block = replayMoveBlock();
-    if (block && idx !== S.cursor) {
-      showNavNotice(block);
-      setStatus(block);
-      return;
+    if (idx >= S.cursor) {
+      var block = replayMoveBlock();
+      if (block && idx !== S.cursor) {
+        showNavNotice(block);
+        setStatus(block);
+        return;
+      }
     }
     closeJumpPop();
     moveCursor(idx, "date");
@@ -1229,26 +1612,87 @@
 
   function onBarPick(row) {
     if (!S.barPick || !row || row.to == null) return;
-    if (S.playing) pause();
+    if (S.playing || S.reversing) pause();
     var index = row.to;
-    var block = replayMoveBlock();
-    if (block && index !== S.cursor) {
-      showNavNotice(block);
-      setStatus(block);
-      return;
+    if (index >= S.cursor) {
+      var block = replayMoveBlock();
+      if (block && index !== S.cursor) {
+        showNavNotice(block);
+        setStatus(block);
+        return;
+      }
     }
     cancelBarPick();
     moveCursor(index, "bar");
   }
 
+  function stampPending() {
+    if (!S.engine || !S.engine.pending) return;
+    S.engine.pending.placedIndex = S.cursor;
+    S.engine.pending.placedTime = S.bars[S.cursor] ? S.bars[S.cursor].t : null;
+  }
+
+  function adjustOpen(side) {
+    var bar = S.bars[S.cursor];
+    if (!bar || !S.engine || !S.engine.position) return;
+    var qty = Math.max(1, S.settings.contracts);
+    var before = S.engine.position.contracts;
+    var beforeSide = S.engine.position.side;
+    var result = engine.applyMarket(S.engine, bar, S.cursor, {
+      id: uid("tr"),
+      side: side,
+      contracts: qty,
+      riskMode: S.settings.riskMode,
+      stopDist: S.settings.stopDist,
+      targetDist: S.settings.targetDist,
+      attempt: S.selectedAccount || undefined
+    });
+    syncSelectedBook();
+    syncLines();
+    renderLive();
+    scheduleSave();
+    if (!result) return;
+    if (result.type === "scale" && S.engine.position) {
+      setStatus("Added " + qty + ". " + (side === "long" ? "Long " : "Short ") + S.engine.position.contracts + " @ " + px(S.engine.position.entry) + ".");
+    } else if (result.type === "reduce" && S.engine.position) {
+      setStatus("Closed " + qty + ". " + (S.engine.position.side === "long" ? "Long " : "Short ") + S.engine.position.contracts + " still open.");
+    } else if (result.type === "flip" && result.position) {
+      setStatus("Closed " + beforeSide + " " + before + ". Opened " + result.position.side + " " + result.position.contracts + " @ " + px(result.position.entry) + ".");
+    } else if (result.trade) {
+      setStatus("Closed " + beforeSide + " " + before + " at " + px(result.trade.exit) + ". Flat.");
+    }
+  }
+
   function place(side) {
-    if (!S.engine || S.engine.position || S.cursor >= S.bars.length - 1) return;
+    if (!S.engine || !S.bars.length || !S.bars[S.cursor]) return;
+    readSettings();
+    var qty = Math.max(1, S.settings.contracts);
+    if (S.engine.position) {
+      adjustOpen(side);
+      return;
+    }
+    if (S.engine.pending && S.engine.pending.side !== side && qty === S.engine.pending.contracts) {
+      S.engine.pending = null;
+      syncSelectedBook();
+      renderLive();
+      scheduleSave();
+      setStatus("Canceled the working order. Flat, nothing filled.");
+      return;
+    }
+    if (S.engine.pending && S.engine.pending.side !== side && qty < S.engine.pending.contracts) {
+      S.engine.pending.contracts = S.engine.pending.contracts - qty;
+      syncSelectedBook();
+      renderLive();
+      scheduleSave();
+      setStatus("Working order reduced to " + S.engine.pending.contracts + ".");
+      return;
+    }
+    if (S.cursor >= S.bars.length - 1) return;
     if (selectedBlown()) {
       setStatus("This account is blown. Order entry is locked. Add another account to keep trading.");
       renderTicket();
       return;
     }
-    readSettings();
     var cap = engine.contractLimit(S.prop, S.settings.instrument, S.settings.contracts);
     if (!cap.ok) {
       setStatus(cap.message);
@@ -1264,6 +1708,7 @@
       targetDist: S.settings.targetDist,
       attempt: S.selectedAccount || undefined
     });
+    stampPending();
     syncSelectedBook();
     revealTo(S.cursor + 1);
   }
@@ -1636,14 +2081,15 @@
       book.activeId = session.id;
       store.writeSessions(book);
       if (S.waitingSession && S.waitingSession.id === session.id) S.waitingSession = session;
-      if (!S.playing) renderSessions();
+      if (!S.playing && !S.reversing) renderSessions();
     } catch (err) { /* private mode can refuse storage */ }
   }
 
   function scheduleSave() {
     if (S.booting) return;
     clearTimeout(S.saveTimer);
-    S.saveTimer = setTimeout(saveSession, 350);
+    var delay = (S.playing || S.reversing) ? 2000 : 350;
+    S.saveTimer = setTimeout(saveSession, delay);
   }
 
   function applySessionFields(session, dataset) {
@@ -2317,9 +2763,10 @@
       parseText(S.pendingText, { symbol: $("symbol").value });
     });
     $("play").addEventListener("click", function () {
-      if (S.playing) pause();
+      if (S.playing || S.reversing) pause();
       else play();
     });
+    if ($("reverse-play")) $("reverse-play").addEventListener("click", reversePlay);
     if ($("pause")) $("pause").addEventListener("click", pause);
     $("step").addEventListener("click", function () { pause(); stepChart(); });
     if ($("step-back")) $("step-back").addEventListener("click", stepBack);
@@ -2400,7 +2847,7 @@
     $("speed").addEventListener("input", syncSpeedLabel);
     $("speed").addEventListener("change", function () {
       syncSpeedLabel();
-      if (S.playing) { pause(); play(); }
+      if (S.playing || S.reversing) startPlaybackLoop();
       scheduleSave();
     });
     $("tf").addEventListener("change", function () {
@@ -2728,6 +3175,23 @@
     document.querySelectorAll("[data-tab]").forEach(function (btn) {
       btn.addEventListener("click", function () { showPanel(btn.getAttribute("data-tab")); });
     });
+    document.querySelectorAll('input[name="rewind-pref"]').forEach(function (input) {
+      input.addEventListener("change", function () {
+        if (this.checked) setRewindPref(this.value);
+      });
+    });
+    if ($("rewind-keep")) $("rewind-keep").addEventListener("click", function () { finishRewind("keep"); });
+    if ($("rewind-delete")) $("rewind-delete").addEventListener("click", function () { finishRewind("delete"); });
+    if ($("rewind-cancel")) $("rewind-cancel").addEventListener("click", cancelRewind);
+    if ($("rewind-form")) $("rewind-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      finishRewind("keep");
+    });
+    if ($("rewind-dialog")) $("rewind-dialog").addEventListener("cancel", function (event) {
+      event.preventDefault();
+      cancelRewind();
+    });
+    syncRewindSettings();
     $("open-help").addEventListener("click", function () {
       showPanel("data");
       var help = $("data-help");
@@ -2758,6 +3222,10 @@
     });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
+        if (S.rewindOpen) {
+          cancelRewind();
+          return;
+        }
         var jumpPop = $("jump-pop");
         var jumpOpen = !!(jumpPop && !jumpPop.hidden);
         var picking = !!S.barPick;
@@ -2781,6 +3249,7 @@
         return;
       }
       if (S.view !== "replay") return;
+      if (document.querySelector("dialog[open]")) return;
       var tag = (event.target && event.target.tagName || "").toLowerCase();
       if (tag === "input" || tag === "select" || tag === "textarea" || (event.target && event.target.isContentEditable)) return;
       if ((event.key === "Delete" || event.key === "Backspace") && chartUi && chartUi.deleteSelected()) {
@@ -2790,7 +3259,7 @@
       if (event.key === " ") {
         if (tag === "button") return;
         event.preventDefault();
-        if (S.playing) pause();
+        if (S.playing || S.reversing) pause();
         else play();
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
