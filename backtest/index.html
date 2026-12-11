@@ -7,8 +7,8 @@
   <meta name="description" content="Manual replay backtester for futures practice. Upload your own CSV or try a Bitcoin demo. The file stays in your browser. Educational only, not financial advice.">
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
-  <link rel="stylesheet" href="../assets/site.css?v=11">
-  <link rel="stylesheet" href="backtest.css?v=11">
+  <link rel="stylesheet" href="../assets/site.css?v=12">
+  <link rel="stylesheet" href="backtest.css?v=12">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -126,10 +126,13 @@
     </section>
 
     <section class="bt-create" id="create-view" hidden>
-      <button type="button" class="bt-textbtn bt-cancel" id="create-cancel">Cancel</button>
-      <h1>New manual backtest</h1>
-      <p class="lede">Select a starting point for your session.</p>
-      <form class="bt-form" id="create-form" novalidate>
+      <form class="bt-form bt-sheet" id="create-form" novalidate>
+        <div class="bt-sheet-head">
+          <button type="button" class="bt-textbtn bt-cancel" id="create-cancel">Cancel</button>
+          <h1>New manual backtest</h1>
+          <p class="lede">Select a starting point for your session.</p>
+        </div>
+        <div class="bt-sheet-body">
         <label class="field" for="create-name">Session name*
           <input id="create-name" name="name" maxlength="80" autocomplete="off" required>
         </label>
@@ -246,7 +249,10 @@
           <button type="button" data-balance="250000">250K</button>
         </div>
         <p class="bt-form-error" id="create-error" role="alert"></p>
-        <button type="submit" class="btn primary" id="create-submit">Create session</button>
+        </div>
+        <div class="bt-sheet-foot">
+          <button type="submit" class="btn primary" id="create-submit">Create session</button>
+        </div>
       </form>
     </section>
 
@@ -365,11 +371,12 @@
         <p class="bt-attr">Charting by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts</a> (Apache-2.0). Times shown in US Eastern. Volume is the histogram at the bottom.</p>
       </div>
 
-      <aside class="bt-ticket" id="ticket" aria-label="Order ticket">
-        <div class="bt-ticket-head">
+      <aside class="bt-ticket bt-sheet" id="ticket" aria-label="Order ticket">
+        <div class="bt-ticket-head bt-sheet-head">
           <h2>Order</h2>
           <button type="button" class="btn bt-sheet-only" id="ticket-close">Close</button>
         </div>
+        <div class="bt-sheet-body">
         <div class="bt-pair">
           <div class="field">
             <label for="instrument">Instrument</label>
@@ -390,10 +397,6 @@
             <input id="commission" type="number" inputmode="decimal" min="0" step="any" value="0">
           </div>
         </div>
-        <div class="bt-sides">
-          <button type="button" class="btn bt-buy" id="btn-buy">Buy</button>
-          <button type="button" class="btn bt-sell" id="btn-sell">Sell</button>
-        </div>
         <div class="segmented" role="group" aria-label="Stop and target units">
           <button type="button" id="mode-points" aria-pressed="true">Points</button>
           <button type="button" id="mode-dollars" aria-pressed="false">Dollars</button>
@@ -410,11 +413,18 @@
         </div>
         <p class="bt-hint" id="risk-hint"></p>
         <p class="bt-open" id="open-line">Flat. Buy or Sell fills on the next bar.</p>
-        <div class="bt-sides">
-          <button type="button" class="btn" id="breakeven" disabled>Breakeven</button>
-          <button type="button" class="btn" id="flatten" disabled>Close</button>
-        </div>
         <p class="note">Buy and Sell fill at the next bar's open. Drag the stop and target lines on the chart. If a bar touches both, the stop fills. If a bar opens through the stop, the fill is the open. Close flattens at the current bar's close. Commission is charged per side.</p>
+        </div>
+        <div class="bt-sheet-foot">
+          <div class="bt-sides">
+            <button type="button" class="btn bt-buy" id="btn-buy">Buy</button>
+            <button type="button" class="btn bt-sell" id="btn-sell">Sell</button>
+          </div>
+          <div class="bt-sides">
+            <button type="button" class="btn" id="breakeven" disabled>Breakeven</button>
+            <button type="button" class="btn" id="flatten" disabled>Close</button>
+          </div>
+        </div>
       </aside>
     </div>
 
@@ -578,9 +588,12 @@
     <button type="button" role="menuitem" class="is-danger" data-menu="delete">Delete</button>
   </div>
   <dialog class="bt-dialog bt-eval-dialog" id="eval-dialog">
-    <form id="eval-form" novalidate>
-      <h2>Add account</h2>
-      <p class="note">Starts at the current bar. The chart keeps going, and this cost counts toward the session.</p>
+    <form id="eval-form" class="bt-sheet" novalidate>
+      <div class="bt-sheet-head">
+        <h2>Add account</h2>
+        <p class="note">Starts at the current bar. The chart keeps going, and this cost counts toward the session.</p>
+      </div>
+      <div class="bt-sheet-body">
       <label class="field" for="eval-firm">Prop firm*
         <select id="eval-firm">
           <option value="none">None</option>
@@ -639,21 +652,30 @@
       <p class="bt-verify" id="eval-verify" hidden>Verify at checkout</p>
       </div>
       <p class="bt-form-error" id="eval-error" role="alert"></p>
-      <div class="bt-actions">
-        <button type="button" class="btn" id="eval-cancel">Cancel</button>
-        <button type="submit" class="btn primary">Start account</button>
+      </div>
+      <div class="bt-sheet-foot">
+        <div class="bt-actions">
+          <button type="button" class="btn" id="eval-cancel">Cancel</button>
+          <button type="submit" class="btn primary">Start account</button>
+        </div>
       </div>
     </form>
   </dialog>
   <dialog class="bt-dialog" id="rename-dialog">
-    <form id="rename-form">
-      <h2>Rename session</h2>
-      <label class="field" for="rename-input">Session name
-        <input id="rename-input" maxlength="80" required>
-      </label>
-      <div class="bt-actions">
-        <button type="button" class="btn" id="rename-cancel">Cancel</button>
-        <button type="submit" class="btn primary">Save</button>
+    <form id="rename-form" class="bt-sheet">
+      <div class="bt-sheet-head">
+        <h2>Rename session</h2>
+      </div>
+      <div class="bt-sheet-body">
+        <label class="field" for="rename-input">Session name
+          <input id="rename-input" maxlength="80" required>
+        </label>
+      </div>
+      <div class="bt-sheet-foot">
+        <div class="bt-actions">
+          <button type="button" class="btn" id="rename-cancel">Cancel</button>
+          <button type="submit" class="btn primary">Save</button>
+        </div>
       </div>
     </form>
   </dialog>
@@ -670,7 +692,7 @@
   <script src="chart-ui.js?v=11"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
-  <script src="../assets/site-nav.js?v=11"></script>
-  <script src="backtest.js?v=11"></script>
+  <script src="../assets/site-nav.js?v=12"></script>
+  <script src="backtest.js?v=12"></script>
 </body>
 </html>

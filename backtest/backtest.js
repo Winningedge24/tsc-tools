@@ -164,6 +164,17 @@
     return window.matchMedia("(max-width: 768px)").matches;
   }
 
+  function bindDialogScrollLock() {
+    var dialogs = document.querySelectorAll("dialog");
+    if (!dialogs.length || !window.MutationObserver) return;
+    var sync = function () {
+      document.body.classList.toggle("bt-dialog-open", !!document.querySelector("dialog[open]"));
+    };
+    Array.prototype.forEach.call(dialogs, function (dialog) {
+      new MutationObserver(sync).observe(dialog, { attributes: true, attributeFilter: ["open"] });
+    });
+  }
+
   function setTicket(open) {
     var ticket = $("ticket");
     var backdrop = $("ticket-backdrop");
@@ -1798,6 +1809,7 @@
       var help = $("data-help");
       if (help && help.scrollIntoView) help.scrollIntoView({ behavior: "smooth", block: "start" });
     });
+    bindDialogScrollLock();
     $("fab").addEventListener("click", function () { setTicket(true); });
     $("ticket-close").addEventListener("click", function () { setTicket(false); });
     $("ticket-backdrop").addEventListener("click", function () { setTicket(false); });

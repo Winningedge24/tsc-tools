@@ -185,7 +185,7 @@ class CatalogMenuTests(unittest.TestCase):
         self.assertIn("position: sticky", css)
         self.assertIn(".nav-toggle", css)
         self.assertIn(":focus-visible", css)
-        self.assertIn("translateX(100%)", css)
+        self.assertIn("translateX(-100%)", css)
         self.assertIn('"#/progress"', js)
         self.assertIn("chapters-panel", js)
         self.assertIn("Beginner", js)
