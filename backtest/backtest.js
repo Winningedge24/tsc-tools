@@ -239,6 +239,7 @@
     writeProp();
     var speed = $("speed");
     if (speed && document.activeElement !== speed) speed.value = String(S.speed || 2);
+    syncSpeedLabel();
     if (document.activeElement !== $("tf")) $("tf").value = S.tf || "1m";
     if (chartUi) chartUi.refreshTf();
     var dollars = s.riskMode === "dollars";
@@ -363,11 +364,34 @@
     if (!S.bars.length) {
       el.textContent = "—";
       el.removeAttribute("title");
+      syncStepPill();
       return;
     }
     var bar = S.bars[Math.min(S.cursor, S.bars.length - 1)];
     el.textContent = time.formatEt(bar.t) + " ET";
     el.title = "Bar " + (S.cursor + 1).toLocaleString() + " / " + S.bars.length.toLocaleString();
+    syncStepPill();
+  }
+
+  function syncStepPill() {
+    var pill = $("step-pill");
+    if (!pill) return;
+    pill.textContent = ($("tf") && $("tf").value) || S.tf || "1m";
+  }
+
+  function syncSpeedLabel() {
+    var speed = $("speed");
+    var read = $("speed-readout");
+    if (read && speed) read.textContent = (speed.value || "1") + "x";
+  }
+
+  function syncPlayButton() {
+    var btn = $("play");
+    if (!btn) return;
+    var on = !!S.playing;
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.setAttribute("aria-label", on ? "Pause" : "Play");
+    btn.title = on ? "Pause" : "Play";
   }
 
   function updateBadge() {
@@ -452,7 +476,7 @@
       hint += " This replay still fills at the next bar's open.";
     }
     $("risk-hint").textContent = hint;
-    $("play").setAttribute("aria-pressed", S.playing ? "true" : "false");
+    syncPlayButton();
     $("play").disabled = atEnd;
     var rev = $("btn-reverse");
     var flatAll = $("btn-flatten-all");
@@ -781,7 +805,7 @@
     S.playing = false;
     if (S.timer) clearInterval(S.timer);
     S.timer = null;
-    if ($("play")) $("play").setAttribute("aria-pressed", "false");
+    syncPlayButton();
   }
 
   function place(side) {
@@ -1608,10 +1632,15 @@
       if (!S.pendingText) return;
       parseText(S.pendingText, { symbol: $("symbol").value });
     });
-    $("play").addEventListener("click", play);
-    $("pause").addEventListener("click", pause);
+    $("play").addEventListener("click", function () {
+      if (S.playing) pause();
+      else play();
+    });
+    if ($("pause")) $("pause").addEventListener("click", pause);
     $("step").addEventListener("click", function () { pause(); stepChart(); });
+    $("speed").addEventListener("input", syncSpeedLabel);
     $("speed").addEventListener("change", function () {
+      syncSpeedLabel();
       if (S.playing) { pause(); play(); }
       scheduleSave();
     });
@@ -1977,6 +2006,7 @@
         return;
       }
       if (event.key === " ") {
+        if (tag === "button") return;
         event.preventDefault();
         if (S.playing) pause();
         else play();

@@ -8,7 +8,7 @@
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=12">
-  <link rel="stylesheet" href="backtest.css?v=13">
+  <link rel="stylesheet" href="backtest.css?v=14">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -328,20 +328,6 @@
             </div>
           </div>
           <button type="button" class="bt-tvbtn" id="chart-settings-btn" aria-expanded="false" aria-controls="chart-settings-menu" aria-label="Chart settings">Chart</button>
-          <div class="bt-replay">
-            <button type="button" class="btn primary" id="play" aria-pressed="false">Play</button>
-            <button type="button" class="btn" id="pause">Pause</button>
-            <button type="button" class="btn" id="step">Step</button>
-            <label class="bt-mini">Speed
-              <select id="speed" aria-label="Playback speed">
-                <option value="1">1x</option>
-                <option value="2" selected>2x</option>
-                <option value="5">5x</option>
-                <option value="10">10x</option>
-              </select>
-            </label>
-            <span class="bt-clock" id="clock">—</span>
-          </div>
           <div class="bt-chart-menu" id="chart-settings-menu">
           <div class="bt-jump">
             <label class="bt-mini" for="start-date">Start (ET)</label>
@@ -475,6 +461,27 @@
         </div>
       </aside>
     </div>
+    </div>
+
+    <div class="bt-transport" role="group" aria-label="Replay playback">
+      <label class="bt-speed">
+        <span id="speed-readout">2x</span>
+        <input id="speed" type="range" min="1" max="10" step="1" value="2" aria-label="Playback speed from 1x to 10x">
+      </label>
+      <div class="bt-transport-play">
+        <button type="button" class="bt-transport-btn" id="step-back" disabled title="This replay only steps forward" aria-label="Step back">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6v12L9 12zM8 6H6v12h2z" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="bt-transport-btn bt-transport-toggle" id="play" aria-pressed="false" aria-label="Play" title="Play">
+          <svg class="bt-icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+          <svg class="bt-icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="bt-transport-btn" id="step" aria-label="Step forward" title="Step forward">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12l8-6zM16 6h2v12h-2z" fill="currentColor"/></svg>
+        </button>
+      </div>
+      <span class="bt-clock" id="clock">—</span>
+      <span class="bt-step-pill" id="step-pill">1m</span>
     </div>
 
     <section class="bt-dock" id="bt-dock" aria-label="Replay details">
@@ -752,6 +759,6 @@
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=12"></script>
-  <script src="backtest.js?v=13"></script>
+  <script src="backtest.js?v=14"></script>
 </body>
 </html>
