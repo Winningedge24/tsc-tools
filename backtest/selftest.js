@@ -700,6 +700,65 @@ check("session drawings merge by id and stay under 1MB", function () {
   }), "Load mnq.csv (MNQH4) · 5m to continue this replay. The cursor is saved.");
 });
 
+check("dataset hash, gzip, quota, and catalog", function () {
+  var store = require("./store.js");
+  assert.strictEqual(store.sha256Bytes("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  assert.strictEqual(store.sha256Bytes(new Uint8Array(0)), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+  var file = new Uint8Array([65, 66, 67, 10, 49, 44, 50]);
+  var once = store.sha256Bytes(store.hashMaterial(file, "MNQH4"));
+  var twice = store.sha256Bytes(store.hashMaterial(file, "MNQH4"));
+  var other = store.sha256Bytes(store.hashMaterial(file, "MESH4"));
+  assert.strictEqual(once, twice);
+  assert.notStrictEqual(once, other);
+  var hello = store.gzipStore(new Uint8Array([104, 101, 108, 108, 111]));
+  var back = store.gzipUnwrapStore(hello);
+  assert.ok(back);
+  assert.strictEqual(Array.prototype.map.call(back, function (n) { return n; }).join(","), "104,101,108,108,111");
+  var big = new Uint8Array(70000);
+  for (var i = 0; i < big.length; i++) big[i] = i & 255;
+  var wrapped = store.gzipUnwrapStore(store.gzipStore(big));
+  assert.strictEqual(wrapped.length, big.length);
+  assert.strictEqual(wrapped[0], 0);
+  assert.strictEqual(wrapped[65535], 255);
+  assert.strictEqual(wrapped[69999], (69999 & 255));
+  var room = store.quotaDecision(9 * 1024 * 1024, 512 * 1024);
+  assert.strictEqual(room.ok, true);
+  var over = store.quotaDecision(9 * 1024 * 1024, 2 * 1024 * 1024);
+  assert.strictEqual(over.ok, false);
+  assert.strictEqual(over.limit, 10 * 1024 * 1024);
+  var path = store.datasetStoragePath("user-1", "ds-abc");
+  assert.strictEqual(path.indexOf("user-1/"), 0);
+  assert.ok(/\.json\.gz$/.test(path));
+  assert.strictEqual(store.datasetStoragePath("", "ds-abc"), "");
+  assert.strictEqual(store.publishPlan({ id: "ds-1", storagePath: "user-1/ds-1.json.gz" }, true), "reuse");
+  assert.strictEqual(store.publishPlan({ id: "ds-1", storagePath: "" }, false), "reuse");
+  assert.strictEqual(store.publishPlan({ id: "ds-1", storagePath: "" }, true), "upload");
+  assert.strictEqual(store.publishPlan(null, false), "local");
+  var merged = store.mergeDatasetCatalogs(
+    [{ id: "ds-a", filename: "a.csv", symbol: "MNQ", hash: "h1", storagePath: "", compressedBytes: 10, savedAt: "2024-01-01T00:00:00.000Z" }],
+    [{ id: "ds-a", filename: "a.csv", symbol: "MNQ", hash: "h1", storagePath: "user-1/ds-a.json.gz", compressedBytes: 40, savedAt: "2024-02-01T00:00:00.000Z" }]
+  );
+  assert.strictEqual(merged.length, 1);
+  assert.strictEqual(merged[0].storagePath, "user-1/ds-a.json.gz");
+  assert.strictEqual(merged[0].compressedBytes, 40);
+  var split = store.splitCloudRows([
+    { id: "row-1", data: { id: "sess-1", name: "Replay" } },
+    { id: "cat", data: { kind: "dataset-catalog", datasets: [{ id: "ds-a", filename: "a.csv" }] } }
+  ]);
+  assert.strictEqual(split.sessions.length, 1);
+  assert.strictEqual(split.datasets.length, 1);
+  assert.strictEqual(split.datasets[0].id, "ds-a");
+  var book = store.mergeSessionBooks({
+    version: 1,
+    activeId: "sess-1",
+    sessions: [{ id: "sess-1", datasetId: "ds-a", updatedAt: "2024-01-01T00:00:00.000Z" }],
+    datasets: [{ id: "ds-a", filename: "a.csv", symbol: "MNQ" }]
+  }, []).book;
+  assert.strictEqual(book.datasets.length, 1);
+  assert.strictEqual(book.datasets[0].filename, "a.csv");
+  assert.strictEqual(book.sessions[0].datasetId, "ds-a");
+});
+
 if (failures) {
   console.error(failures + " failed");
   process.exit(1);
