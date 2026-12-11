@@ -263,6 +263,16 @@
     return i;
   }
 
+  function stepCursorBack(bars, cursor, tfMs) {
+    if (!bars.length || cursor <= 0) return 0;
+    var bucketMs = tfMs > 0 ? tfMs : 60000;
+    var bucket = Math.floor(bars[cursor].t / bucketMs);
+    var i = cursor;
+    while (i > 0 && Math.floor(bars[i - 1].t / bucketMs) === bucket) i--;
+    if (i <= 0) return 0;
+    return i - 1;
+  }
+
   function indexAtOrAfter(bars, utcMs) {
     if (!bars.length) return -1;
     var lo = 0;
@@ -1028,6 +1038,7 @@
     unrealized: unrealized,
     aggregate: aggregate,
     stepCursor: stepCursor,
+    stepCursorBack: stepCursorBack,
     indexAtOrAfter: indexAtOrAfter,
     sessionKey: sessionKey,
     vwapPush: vwapPush,

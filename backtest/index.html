@@ -8,7 +8,7 @@
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=12">
-  <link rel="stylesheet" href="backtest.css?v=17">
+  <link rel="stylesheet" href="backtest.css?v=18">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -358,6 +358,7 @@
           <div class="bt-chart-col">
             <div class="bt-plot" id="plot">
               <div id="chart" class="bt-chart" role="img" aria-label="Replay candlestick chart. Future bars stay hidden."></div>
+              <p class="bt-bar-hint" id="bar-hint" hidden>Click any bar on the chart to set replay point · Esc to cancel</p>
               <canvas id="draw-layer" class="bt-draw" aria-hidden="true"></canvas>
               <div class="bt-legend" id="legend">
                 <div class="bt-ohlc" id="ohlc"></div>
@@ -472,7 +473,7 @@
         <input id="speed" type="range" min="1" max="10" step="1" value="2" aria-label="Playback speed from 1x to 10x">
       </label>
       <div class="bt-transport-play">
-        <button type="button" class="bt-transport-btn" id="step-back" disabled title="This replay only steps forward" aria-label="Step back">
+        <button type="button" class="bt-transport-btn" id="step-back" disabled title="Step back" aria-label="Step back">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6v12L9 12zM8 6H6v12h2z" fill="currentColor"/></svg>
         </button>
         <button type="button" class="bt-transport-btn bt-transport-toggle" id="play" aria-pressed="false" aria-label="Play" title="Play">
@@ -483,8 +484,27 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12l8-6zM16 6h2v12h-2z" fill="currentColor"/></svg>
         </button>
       </div>
-      <span class="bt-clock" id="clock">—</span>
+      <div class="bt-clock-wrap" id="clock-wrap">
+        <button type="button" class="bt-clock" id="clock" aria-haspopup="dialog" aria-expanded="false" aria-controls="jump-pop" title="Jump to a time in this file">
+          <span id="clock-text">—</span>
+          <svg class="bt-clock-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.2 4.3 6 8l3.8-3.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="bt-jump-pop" id="jump-pop" hidden role="dialog" aria-label="Jump to date">
+          <p class="bt-jump-kicker">Jump to date</p>
+          <p class="bt-jump-range" id="jump-range">Load a file to see the available range.</p>
+          <label class="bt-jump-field" for="jump-when">Date and time (US Eastern)
+            <input id="jump-when" type="datetime-local" step="60">
+          </label>
+          <p class="bt-jump-note" id="jump-note" hidden></p>
+          <div class="bt-jump-actions">
+            <button type="button" class="btn" id="jump-cancel">Cancel</button>
+            <button type="button" class="btn primary" id="jump-go">Go</button>
+          </div>
+        </div>
+      </div>
       <span class="bt-step-pill" id="step-pill">1m</span>
+      <button type="button" class="bt-select-bar" id="select-bar" aria-pressed="false" title="Select a bar on the chart" disabled>Select bar</button>
+      <p class="bt-nav-notice" id="nav-notice" hidden role="status"></p>
     </div>
 
     <section class="bt-dock" id="bt-dock" aria-label="Replay details">
@@ -754,14 +774,14 @@
   <script src="../journal/journal.js?v=9"></script>
   <script src="time.js?v=2"></script>
   <script src="parsers.js?v=1"></script>
-  <script src="engine.js?v=11"></script>
+  <script src="engine.js?v=12"></script>
   <script src="store.js?v=11"></script>
   <script src="journal-adapter.js?v=1"></script>
   <script src="drawings.js?v=11"></script>
-  <script src="chart-ui.js?v=12"></script>
+  <script src="chart-ui.js?v=13"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=12"></script>
-  <script src="backtest.js?v=16"></script>
+  <script src="backtest.js?v=17"></script>
 </body>
 </html>

@@ -27,6 +27,7 @@
     bandFills: [],
     hover: null,
     playing: false,
+    barPick: false,
     timer: null,
     saveTimer: null,
     chart: null,
@@ -276,7 +277,7 @@
       var t = time.chartTime(c.t);
       if (t <= last) t = last + 60;
       last = t;
-      out.push({ time: t, open: c.o, high: c.h, low: c.l, close: c.c, volume: c.v });
+      out.push({ time: t, open: c.o, high: c.h, low: c.l, close: c.c, volume: c.v, from: c.from, to: c.to });
     }
     return out;
   }
@@ -356,16 +357,20 @@
 
   function renderClock() {
     var el = $("clock");
+    var label = $("clock-text");
     if (!el) return;
     if (!S.bars.length) {
-      el.textContent = "—";
-      el.removeAttribute("title");
+      if (label) label.textContent = "—";
+      else el.textContent = "—";
+      el.title = "Jump to a time in this file";
       syncStepPill();
       return;
     }
     var bar = S.bars[Math.min(S.cursor, S.bars.length - 1)];
-    el.textContent = time.formatEt(bar.t) + " ET";
-    el.title = "Bar " + (S.cursor + 1).toLocaleString() + " / " + S.bars.length.toLocaleString();
+    var text = time.formatEt(bar.t) + " ET";
+    if (label) label.textContent = text;
+    else el.textContent = text;
+    el.title = "Jump to a time in this file. Bar " + (S.cursor + 1).toLocaleString() + " / " + S.bars.length.toLocaleString();
     syncStepPill();
   }
 
@@ -474,6 +479,19 @@
     $("risk-hint").textContent = hint;
     syncPlayButton();
     $("play").disabled = atEnd;
+    var back = $("step-back");
+    if (back) {
+      var atStart = !S.bars.length || S.cursor <= 0;
+      back.disabled = atStart;
+      back.title = atStart ? "Already at the first bar" : "Step back";
+    }
+    var pick = $("select-bar");
+    if (pick) pick.disabled = !S.bars.length;
+    if (!S.bars.length && S.barPick) {
+      S.barPick = false;
+      syncBarPick();
+    }
+    syncNavNotice();
     var rev = $("btn-reverse");
     var flatAll = $("btn-flatten-all");
     var cancel = $("btn-cancel");
@@ -802,6 +820,204 @@
     if (S.timer) clearInterval(S.timer);
     S.timer = null;
     syncPlayButton();
+  }
+
+  function replayMoveBlock() {
+    syncSelectedBook();
+    var position = !!(S.engine && S.engine.position);
+    var pending = !!(S.engine && S.engine.pending);
+    if (S.books) {
+      Object.keys(S.books).forEach(function (key) {
+        var book = S.books[key];
+        if (!book) return;
+        if (book.position) position = true;
+        if (book.pending) pending = true;
+      });
+    }
+    if (!position && !pending) return "";
+    if (position && pending) return "Flatten the open position and cancel working orders before moving the replay.";
+    if (position) return "Flatten the open position before moving the replay.";
+    return "Cancel working orders before moving the replay.";
+  }
+
+  function showNavNotice(text) {
+    var el = $("nav-notice");
+    if (el) {
+      el.hidden = !text;
+      el.textContent = text || "";
+    }
+    var note = $("jump-note");
+    var pop = $("jump-pop");
+    if (note && pop && !pop.hidden) {
+      note.hidden = !text;
+      note.textContent = text || "";
+    }
+  }
+
+  function syncNavNotice() {
+    var el = $("nav-notice");
+    if (!el || el.hidden) return;
+    if (!replayMoveBlock()) showNavNotice("");
+  }
+
+  function etLocalValue(utc) {
+    var p = time.utcToEtParts(utc);
+    function pad(n) { return (n < 10 ? "0" : "") + n; }
+    return p.year + "-" + pad(p.month) + "-" + pad(p.day) + "T" + pad(p.hour) + ":" + pad(p.minute);
+  }
+
+  function moveCursor(index, source) {
+    if (!S.bars.length) return false;
+    var limit = endLimitIndex();
+    if (index < 0) index = 0;
+    if (index > S.bars.length - 1) index = S.bars.length - 1;
+    if (index > limit) index = limit;
+    var backward = index < S.cursor;
+    if ((backward || source === "date" || source === "bar") && index !== S.cursor) {
+      var block = replayMoveBlock();
+      if (block) {
+        showNavNotice(block);
+        setStatus(block);
+        return false;
+      }
+    }
+    showNavNotice("");
+    if (S.playing) pause();
+    if (index === S.cursor) {
+      renderLive();
+      return true;
+    }
+    if (S.status === "completed" && index < limit) S.status = "active";
+    S.cursor = index;
+    if (source !== "step") S.painted = [];
+    paint(source !== "step");
+    renderLive();
+    setStatus("Replay at " + time.formatEt(S.bars[S.cursor].t) + " ET.");
+    scheduleSave();
+    return true;
+  }
+
+  function stepBack() {
+    if (S.playing) pause();
+    if (!S.bars.length || S.cursor <= 0) return false;
+    var block = replayMoveBlock();
+    if (block) {
+      showNavNotice(block);
+      setStatus(block);
+      return false;
+    }
+    var prev = engine.stepCursorBack(S.bars, S.cursor, engine.timeframeMs($("tf").value || "1m"));
+    if (prev >= S.cursor) return false;
+    return moveCursor(prev, "step");
+  }
+
+  function closeJumpPop() {
+    var pop = $("jump-pop");
+    var btn = $("clock");
+    if (pop) pop.hidden = true;
+    if (btn) btn.setAttribute("aria-expanded", "false");
+    var note = $("jump-note");
+    if (note) {
+      note.hidden = true;
+      note.textContent = "";
+    }
+  }
+
+  function openJumpPop() {
+    if (!S.bars.length) {
+      setStatus("Load a file before jumping to a time.");
+      return;
+    }
+    var pop = $("jump-pop");
+    var input = $("jump-when");
+    var btn = $("clock");
+    if (!pop || !input) return;
+    var first = S.bars[0].t;
+    var last = S.bars[S.bars.length - 1].t;
+    input.min = etLocalValue(first);
+    input.max = etLocalValue(last);
+    var cur = S.bars[Math.min(S.cursor, S.bars.length - 1)].t;
+    input.value = etLocalValue(cur);
+    var range = $("jump-range");
+    if (range) range.textContent = "Available " + time.formatEt(first) + " ET – " + time.formatEt(last) + " ET";
+    var note = $("jump-note");
+    if (note) {
+      note.hidden = true;
+      note.textContent = "";
+    }
+    pop.hidden = false;
+    if (btn) btn.setAttribute("aria-expanded", "true");
+    if (input.focus) input.focus();
+  }
+
+  function jumpFromPicker() {
+    if (!S.bars.length) return;
+    var input = $("jump-when");
+    var note = $("jump-note");
+    var utc = parseEtLocal(input ? input.value : "");
+    if (utc == null) {
+      if (note) {
+        note.hidden = false;
+        note.textContent = "Enter a date and time.";
+      }
+      return;
+    }
+    var first = S.bars[0].t;
+    var last = S.bars[S.bars.length - 1].t;
+    if (utc < first || utc > last) {
+      if (note) {
+        note.hidden = false;
+        note.textContent = "That time is outside this file (" + time.formatEt(first) + " ET – " + time.formatEt(last) + " ET).";
+      }
+      return;
+    }
+    var idx = engine.indexAtOrAfter(S.bars, utc);
+    if (idx < 0) idx = S.bars.length - 1;
+    var block = replayMoveBlock();
+    if (block && idx !== S.cursor) {
+      showNavNotice(block);
+      setStatus(block);
+      return;
+    }
+    closeJumpPop();
+    moveCursor(idx, "date");
+  }
+
+  function syncBarPick() {
+    var on = !!S.barPick;
+    var btn = $("select-bar");
+    if (btn) btn.setAttribute("aria-pressed", on ? "true" : "false");
+    var hint = $("bar-hint");
+    if (hint) hint.hidden = !on;
+    var plot = $("plot");
+    if (plot) plot.classList.toggle("is-bar-pick", on);
+  }
+
+  function cancelBarPick() {
+    if (!S.barPick) return;
+    S.barPick = false;
+    syncBarPick();
+  }
+
+  function toggleBarPick() {
+    if (!S.bars.length) return;
+    S.barPick = !S.barPick;
+    if (S.barPick) closeJumpPop();
+    syncBarPick();
+  }
+
+  function onBarPick(row) {
+    if (!S.barPick || !row || row.to == null) return;
+    if (S.playing) pause();
+    var index = row.to;
+    var block = replayMoveBlock();
+    if (block && index !== S.cursor) {
+      showNavNotice(block);
+      setStatus(block);
+      return;
+    }
+    cancelBarPick();
+    moveCursor(index, "bar");
   }
 
   function place(side) {
@@ -1646,6 +1862,28 @@
     });
     if ($("pause")) $("pause").addEventListener("click", pause);
     $("step").addEventListener("click", function () { pause(); stepChart(); });
+    if ($("step-back")) $("step-back").addEventListener("click", stepBack);
+    if ($("clock")) $("clock").addEventListener("click", function () {
+      var pop = $("jump-pop");
+      if (pop && !pop.hidden) closeJumpPop();
+      else openJumpPop();
+    });
+    if ($("jump-cancel")) $("jump-cancel").addEventListener("click", closeJumpPop);
+    if ($("jump-go")) $("jump-go").addEventListener("click", jumpFromPicker);
+    if ($("jump-when")) $("jump-when").addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        jumpFromPicker();
+      }
+    });
+    if ($("select-bar")) $("select-bar").addEventListener("click", toggleBarPick);
+    document.addEventListener("click", function (event) {
+      var pop = $("jump-pop");
+      if (!pop || pop.hidden) return;
+      var wrap = $("clock-wrap");
+      if (wrap && wrap.contains(event.target)) return;
+      closeJumpPop();
+    });
     $("speed").addEventListener("input", syncSpeedLabel);
     $("speed").addEventListener("change", function () {
       syncSpeedLabel();
@@ -1992,6 +2230,12 @@
     }
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
+        var jumpPop = $("jump-pop");
+        var jumpOpen = !!(jumpPop && !jumpPop.hidden);
+        var picking = !!S.barPick;
+        if (jumpOpen) closeJumpPop();
+        if (picking) cancelBarPick();
+        if (jumpOpen || picking) return;
         closeSessionMenu();
         closeAccountPanel();
         var rename = $("rename-dialog");
@@ -2022,6 +2266,9 @@
         event.preventDefault();
         pause();
         stepChart();
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        stepBack();
       }
     });
     var mq = window.matchMedia("(max-width: 1023px)");
@@ -4521,6 +4768,8 @@
       onBracketEnd: function () { scheduleSave(); },
       onStudiesChange: function () { scheduleSave(); },
       onDrawingsChange: function () { scheduleSave(); },
+      barPickActive: function () { return !!S.barPick; },
+      onBarPick: onBarPick,
       repaint: function () { paint(false); },
       spec: function () {
         var inst = instrumentById(S.settings.instrument);

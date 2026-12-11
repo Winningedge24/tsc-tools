@@ -1449,6 +1449,18 @@
       return event.pointerId === hold.id;
     }
 
+    function barAtChartX(x) {
+      if (!S.chart || !S.painted || !S.painted.length || x == null || !isFinite(x)) return null;
+      var logical = null;
+      try { logical = S.chart.timeScale().coordinateToLogical(x); } catch (err) { return null; }
+      if (logical == null || !isFinite(logical)) return null;
+      var idx = Math.round(logical);
+      if (idx < 0 || idx >= S.painted.length) return null;
+      var row = S.painted[idx];
+      if (!row || row.to == null) return null;
+      return row;
+    }
+
     function bindPointers(el) {
       el.addEventListener("touchstart", function (event) {
         if (!event.changedTouches || !event.changedTouches.length) return;
@@ -1489,6 +1501,16 @@
           if (drawings) drawings.cancelGesture();
           return;
         }
+        if (deps.barPickActive && deps.barPickActive()) {
+          finishHold("cancel");
+          if (drawings) drawings.cancelGesture();
+          var pickRect = el.getBoundingClientRect();
+          var picked = barAtChartX(event.clientX - pickRect.left);
+          event.preventDefault();
+          event.stopPropagation();
+          if (picked && deps.onBarPick) deps.onBarPick(picked);
+          return;
+        }
         var hit = hitLine(event);
         if (hit) {
           finishHold("cancel");
@@ -1513,6 +1535,10 @@
         }
       }, { capture: true, passive: false });
       el.addEventListener("pointermove", function (event) {
+        if (deps.barPickActive && deps.barPickActive()) {
+          el.style.cursor = "crosshair";
+          return;
+        }
         if (holdMatches(event)) {
           holdMoved(event.clientX, event.clientY);
           if (hold && hold.handed && drawings) drawings.pointerMove(event);

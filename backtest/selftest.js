@@ -244,6 +244,10 @@ check("manual close, breakeven, and aggregation", function () {
   assert.strictEqual(candles[0].v, 5);
   assert.strictEqual(engine.stepCursor(bars, 0, 300000), 4);
   assert.strictEqual(engine.stepCursor(bars, 4, 300000), 5);
+  assert.strictEqual(engine.stepCursorBack(bars, 0, 300000), 0);
+  assert.strictEqual(engine.stepCursorBack(bars, 4, 300000), 0);
+  assert.strictEqual(engine.stepCursorBack(bars, 5, 300000), 4);
+  assert.strictEqual(engine.stepCursorBack(bars, 2, 60000), 1);
 });
 
 check("stats, drawdown, and account limits", function () {
