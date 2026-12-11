@@ -550,6 +550,107 @@ textarea:focus-visible {
 .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .hero-actions .btn { min-width: 148px; }
 
+.journal-dialog.journal-home {
+  width: min(840px, calc(100vw - 48px));
+  height: fit-content;
+  max-height: min(92vh, 760px);
+  margin: auto;
+  inset: 0;
+}
+
+.journal-day-date { max-width: 240px; }
+
+.journal-day-date input[type="date"] {
+  appearance: auto;
+  -webkit-appearance: auto;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+#journal-day-text { min-height: 140px; }
+
+.journal-day-status {
+  min-height: 1.25em;
+  margin: 0;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.journal-day-status.is-saved { color: var(--ok); }
+
+.journal-day-heading {
+  margin: 8px 0 0;
+  font-size: 1rem;
+  color: var(--accent-ink);
+}
+
+.journal-trade-list { display: flex; flex-direction: column; gap: 8px; }
+
+.journal-trade {
+  background: var(--accent-soft);
+  border: 1px solid #d3e7e3;
+  border-left: 4px solid var(--accent);
+  border-radius: 12px;
+  padding: 12px 12px 12px 14px;
+}
+
+.journal-trade-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.journal-trade-main { flex: 1 1 auto; min-width: 0; }
+
+.journal-trade-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+
+.journal-trade-meta {
+  margin: 4px 0 0;
+  color: var(--accent-ink);
+  font-size: 0.92rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.journaled-mark {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ok);
+  background: var(--ok-bg);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.journal-trade-add {
+  margin-left: auto;
+  flex: none;
+}
+
+.journal-trade-editor { margin-top: 10px; }
+
+.journal-note-status {
+  margin: 6px 0 0;
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.journal-trade-list .empty-state { margin: 0; }
+
+#journal-day[hidden],
+#reflect-choices[hidden],
+#reflect-picker[hidden] { display: none !important; }
+
+@media (max-width: 768px) {
+  .journal-dialog.journal-home { width: 100%; }
+}
+
 .picker-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
 .picker-row {
   display: flex;
