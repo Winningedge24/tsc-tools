@@ -38,8 +38,39 @@
     magnet: '<path d="M7 12V8a5 5 0 0 1 10 0v4"/><path d="M7 12v2.5M17 12v2.5M7 16.5h3.2M13.8 16.5H17"/>',
     trash: '<path d="M5 8h14M9 8V6h6v2M8 8l1 11h6l1-11"/>',
     eraser: '<path d="M4 14.5 13.2 5.3a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8L10 19.5H5.2L4 14.5z"/><path d="M8 20h12"/>',
-    clear: '<path d="M4 13 12 5l7 7-7 7H4v-6z"/>'
+    clear: '<path d="M4 13 12 5l7 7-7 7H4v-6z"/>',
+    crosshair: '<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="2.2"/>',
+    extended: '<path d="M3 19 21 5"/><path d="M3 19 6.2 16.6M21 5 17.8 7.4"/>',
+    cross: '<path d="M12 4v16M4 12h16"/>',
+    channel: '<path d="M4 16 16 6M8 19 20 9"/><path d="M6 14.5 10 16.5"/>',
+    fibext: '<path d="M4 18 10 8l8 6"/><path d="M4 6h16M4 12h16M4 18h16"/>',
+    prange: '<path d="M7 6h10M7 18h10M12 6v12"/><path d="M10 8.5 12 6.5 14 8.5M10 15.5 12 17.5 14 15.5"/>',
+    drange: '<path d="M7 4v16M17 4v16M7 12h10"/>',
+    dprange: '<rect x="5" y="6" width="14" height="12" rx="1"/><path d="M5 18 19 6"/>',
+    brush: '<path d="M4 16c2-1 3-4 5-4s2 3 4 3 3-2 5-3"/><path d="M14 5l3 3"/>',
+    highlighter: '<path d="M4 15c2.2-.4 3.4-2.2 5.2-2.2 1.6 0 2.2 1.6 4 1.6 1.8 0 2.6-1.4 4.8-1.6"/>',
+    arrow: '<path d="M5 17 17 7"/><path d="M11 7h6v6"/>',
+    ellipse: '<ellipse cx="12" cy="12" rx="7" ry="5"/>',
+    path: '<path d="M4 16 9 8l5 6 6-8"/>',
+    callout: '<path d="M6 15 10 8h8v7H10z"/><path d="M8 15 6 19"/>',
+    price: '<path d="M5 12h6"/><rect x="11" y="8" width="8" height="8" rx="1.5"/>',
+    measure: '<path d="M5 19 19 5"/><path d="M5 19v-4M5 19h4M19 5v4M19 5h-4"/>',
+    zoom: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="M14.5 14.5 20 20M8.5 10.5h4M10.5 8.5v4"/>',
+    lock: '<rect x="6" y="10" width="12" height="9" rx="1.5"/><path d="M8.5 10V8a3.5 3.5 0 0 1 7 0v2"/>',
+    eye: '<path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.2"/>',
+    eyeoff: '<path d="M4 5 20 19"/><path d="M9.2 6.8A9 9 0 0 1 12 6.5C18 6.5 21.5 12 21.5 12a16 16 0 0 1-3.1 3.6"/><path d="M6.1 8.2C3.8 10 2.5 12 2.5 12S6 17.5 12 17.5c1.2 0 2.3-.2 3.2-.6"/>',
+    stay: '<path d="M8 7h8v3H8z"/><path d="M9 10v7M15 10v7M8 17h8"/>',
+    chevron: '<path d="M9 7l5 5-5 5"/>'
   };
+
+  var DRAW_GROUPS = [
+    { id: "cursor", tools: [["crosshair", "crosshair", "Crosshair"], ["select", "cursor", "Pointer"]] },
+    { id: "trend", tools: [["trend", "trend", "Trend Line"], ["ray", "ray", "Ray"], ["extended", "extended", "Extended Line"], ["hline", "hline", "Horizontal Line"], ["hray", "hray", "Horizontal Ray"], ["vline", "vline", "Vertical Line"], ["cross", "cross", "Cross Line"], ["channel", "channel", "Parallel Channel"]] },
+    { id: "fib", tools: [["fib", "fib", "Fib Retracement"], ["fibext", "fibext", "Trend-Based Fib Extension"]] },
+    { id: "proj", tools: [["long", "long", "Long Position"], ["short", "short", "Short Position"], ["prange", "prange", "Price Range"], ["drange", "drange", "Date Range"], ["dprange", "dprange", "Date & Price Range"]] },
+    { id: "shape", tools: [["brush", "brush", "Brush"], ["highlighter", "highlighter", "Highlighter"], ["arrow", "arrow", "Arrow"], ["rect", "rect", "Rectangle"], ["ellipse", "ellipse", "Circle / Ellipse"], ["path", "path", "Path"]] },
+    { id: "text", tools: [["text", "text", "Text"], ["callout", "callout", "Callout"], ["price", "price", "Price Label"]] }
+  ];
 
   function create(deps) {
     var $ = deps.$;
@@ -48,6 +79,9 @@
     var slots = {};
     var panes = {};
     var drawings = null;
+    var railTool = {};
+    DRAW_GROUPS.forEach(function (group) { railTool[group.id] = group.id === "cursor" ? "select" : group.tools[0][0]; });
+    var flyoutGroup = "";
     var bound = false;
     var rangeLock = false;
     var crossLock = false;
@@ -1193,17 +1227,106 @@
       document.body.classList.toggle("bt-draw-open", open && phone());
     }
 
-    function selectTool(tool) {
-      if (!drawings) return;
-      drawings.setTool(tool);
+    function groupFor(tool) {
+      for (var i = 0; i < DRAW_GROUPS.length; i++) {
+        var tools = DRAW_GROUPS[i].tools;
+        for (var j = 0; j < tools.length; j++) if (tools[j][0] === tool) return DRAW_GROUPS[i];
+      }
+      return null;
+    }
+
+    function toolMeta(tool) {
+      var group = groupFor(tool);
+      if (!group) {
+        if (tool === "measure") return ["measure", "measure", "Measure"];
+        if (tool === "zoom") return ["zoom", "zoom", "Zoom"];
+        return [tool, tool, tool];
+      }
+      for (var i = 0; i < group.tools.length; i++) if (group.tools[i][0] === tool) return group.tools[i];
+      return group.tools[0];
+    }
+
+    function syncToolButtons(tool) {
+      tool = tool || (drawings && drawings.getTool()) || "select";
+      var group = groupFor(tool);
+      if (group) railTool[group.id] = tool;
+      document.querySelectorAll(".bt-rail-main").forEach(function (btn) {
+        var id = btn.getAttribute("data-group");
+        var current = railTool[id] || btn.getAttribute("data-tool");
+        var meta = toolMeta(current);
+        btn.setAttribute("data-tool", current);
+        btn.innerHTML = icon(meta[1]);
+        btn.title = meta[2];
+        btn.setAttribute("aria-label", meta[2]);
+      });
       document.querySelectorAll("[data-tool]").forEach(function (btn) {
         var on = btn.getAttribute("data-tool") === tool;
         btn.classList.toggle("is-on", on);
         btn.setAttribute("aria-pressed", on ? "true" : "false");
       });
+    }
+
+    function closeFlyout() {
+      var menu = $("draw-flyout");
+      flyoutGroup = "";
+      if (!menu) return;
+      menu.hidden = true;
+      document.querySelectorAll("[data-flyout]").forEach(function (btn) {
+        btn.setAttribute("aria-expanded", "false");
+      });
+    }
+
+    function openFlyout(groupId, anchor) {
+      var group = null;
+      for (var i = 0; i < DRAW_GROUPS.length; i++) if (DRAW_GROUPS[i].id === groupId) group = DRAW_GROUPS[i];
+      if (!group || !anchor) return;
+      var menu = $("draw-flyout");
+      if (!menu) {
+        menu = document.createElement("div");
+        menu.id = "draw-flyout";
+        menu.className = "bt-flyout";
+        menu.hidden = true;
+        menu.setAttribute("role", "menu");
+        document.body.appendChild(menu);
+        menu.addEventListener("click", function (event) {
+          var btn = event.target && event.target.closest ? event.target.closest("[data-tool]") : null;
+          if (!btn) return;
+          event.preventDefault();
+          selectTool(btn.getAttribute("data-tool"));
+          closeFlyout();
+        });
+      }
+      if (flyoutGroup === groupId && !menu.hidden) {
+        closeFlyout();
+        return;
+      }
+      var active = drawings ? drawings.getTool() : "select";
+      menu.innerHTML = group.tools.map(function (tool) {
+        var on = tool[0] === active;
+        return '<button type="button" role="menuitem" data-tool="' + tool[0] + '" class="' + (on ? "is-on" : "") + '" aria-pressed="' + (on ? "true" : "false") + '">' + icon(tool[1]) + "<span>" + tool[2] + "</span></button>";
+      }).join("");
+      menu.hidden = false;
+      menu.setAttribute("aria-label", group.tools[0][2]);
+      var rect = anchor.getBoundingClientRect();
+      menu.style.left = Math.round(rect.right + 6) + "px";
+      menu.style.top = Math.round(rect.top) + "px";
+      var height = menu.offsetHeight || 0;
+      var top = rect.top;
+      if (top + height > window.innerHeight - 8) top = Math.max(8, window.innerHeight - height - 8);
+      menu.style.top = Math.round(top) + "px";
+      flyoutGroup = groupId;
+      document.querySelectorAll("[data-flyout]").forEach(function (btn) {
+        btn.setAttribute("aria-expanded", btn.getAttribute("data-flyout") === groupId ? "true" : "false");
+      });
+    }
+
+    function selectTool(tool) {
+      if (!drawings) return;
+      drawings.setTool(tool);
+      syncToolButtons(tool);
       applyGesture();
       syncDrawActions();
-      if (phone() && tool !== "select") setDrawSheet(false);
+      if (phone() && tool !== "select" && tool !== "crosshair") setDrawSheet(false);
     }
 
     function syncDrawActions() {
@@ -1216,7 +1339,8 @@
 
     function applyGesture() {
       if (!S.chart || !drawings) return;
-      var select = drawings.getTool() === "select";
+      var toolNow = drawings.getTool();
+      var select = toolNow === "select" || toolNow === "crosshair";
       S.chart.applyOptions({
         handleScroll: {
           mouseWheel: true,
@@ -1230,35 +1354,31 @@
       if (plot) plot.classList.toggle("is-drawing", !select);
     }
 
+    function railMain(group) {
+      var current = railTool[group.id] || group.tools[0][0];
+      var meta = toolMeta(current);
+      var on = current === "select";
+      return '<div class="bt-rail-item">' +
+        '<button type="button" class="bt-tool bt-rail-main' + (on ? " is-on" : "") + '" data-group="' + group.id + '" data-tool="' + current + '" aria-pressed="' + (on ? "true" : "false") + '" title="' + meta[2] + '" aria-label="' + meta[2] + '">' + icon(meta[1]) + "</button>" +
+        '<button type="button" class="bt-rail-arrow" data-flyout="' + group.id + '" aria-expanded="false" aria-haspopup="menu" title="' + group.tools.map(function (tool) { return tool[2]; }).join(", ") + '" aria-label="Open ' + meta[2] + ' menu">' + icon("chevron") + "</button>" +
+        "</div>";
+    }
+
     function buildToolbar() {
       var host = $("toolbar");
       if (!host || host.childNodes.length) return;
-      var tools = [
-        ["select", "cursor", "Select and move"],
-        ["trend", "trend", "Trend line"],
-        ["ray", "ray", "Ray"],
-        ["hline", "hline", "Horizontal line"],
-        ["hray", "hray", "Horizontal ray"],
-        ["vline", "vline", "Vertical line"],
-        ["rect", "rect", "Rectangle"],
-        ["fib", "fib", "Fib retracement"],
-        ["long", "long", "Long position"],
-        ["short", "short", "Short position"],
-        ["text", "text", "Text"]
-      ];
-      var html = '<div class="bt-tool-scroll">';
-      tools.forEach(function (tool) {
-        var on = tool[0] === "select";
-        html += '<button type="button" class="bt-tool' + (on ? " is-on" : "") + '" data-tool="' + tool[0] + '" aria-pressed="' + (on ? "true" : "false") + '" title="' + tool[2] + '" aria-label="' + tool[2] + '">' + icon(tool[1]) + "</button>";
-      });
-      html += '<span class="bt-tool-gap"></span>';
-      html += '<button type="button" class="bt-tool" data-action="magnet" aria-pressed="false" title="Magnet: snap to open, high, low, close" aria-label="Magnet snap to OHLC">' + icon("magnet") + "</button>";
+      var html = '<div class="bt-rail">';
+      DRAW_GROUPS.forEach(function (group) { html += railMain(group); });
+      html += '<button type="button" class="bt-tool" data-tool="measure" aria-pressed="false" title="Measure" aria-label="Measure">' + icon("measure") + "</button>";
+      html += '<button type="button" class="bt-tool" data-tool="zoom" aria-pressed="false" title="Zoom" aria-label="Zoom">' + icon("zoom") + "</button>";
+      html += '<span class="bt-rail-sep"></span>';
+      html += '<button type="button" class="bt-tool" data-action="magnet" aria-pressed="false" title="Magnet mode" aria-label="Magnet mode">' + icon("magnet") + "</button>";
+      html += '<button type="button" class="bt-tool" data-action="stay" aria-pressed="false" title="Stay in drawing mode" aria-label="Stay in drawing mode">' + icon("stay") + "</button>";
+      html += '<button type="button" class="bt-tool" data-action="lock" aria-pressed="false" title="Lock all drawings" aria-label="Lock all drawings">' + icon("lock") + "</button>";
+      html += '<button type="button" class="bt-tool" data-action="hide" aria-pressed="false" title="Hide drawings" aria-label="Hide or show drawings">' + icon("eye") + "</button>";
+      html += '<span class="bt-rail-sep"></span>';
+      html += '<button type="button" class="bt-tool bt-clear" data-action="clear" title="Remove all drawings" aria-label="Remove all drawings">' + icon("trash") + "</button>";
       html += '<label class="bt-swatch" title="Drawing color"><input id="draw-color" type="color" value="' + theme().accent + '" aria-label="Drawing color"></label>';
-      html += "</div>";
-      html += '<div class="bt-tool-actions">';
-      html += '<button type="button" class="bt-tool bt-action" data-tool="eraser" aria-pressed="false" title="Eraser" aria-label="Eraser">' + icon("eraser") + '<span class="bt-action-label">Eraser</span></button>';
-      html += '<button type="button" class="bt-tool bt-action" data-action="delete" disabled title="Delete selected drawing" aria-label="Delete selected drawing">' + icon("trash") + '<span class="bt-action-label">Delete</span></button>';
-      html += '<button type="button" class="bt-tool bt-action bt-clear" data-action="clear" title="Clear all drawings" aria-label="Clear all drawings">' + icon("clear") + '<span class="bt-action-label">Clear all drawings</span></button>';
       html += "</div>";
       host.innerHTML = html;
     }
@@ -1279,7 +1399,10 @@
         getUp: function () { return theme().up; },
         getDown: function () { return theme().down; },
         font: look.font,
-        onTool: function () { applyGesture(); },
+        onTool: function (tool) {
+          syncToolButtons(tool);
+          applyGesture();
+        },
         onChange: function () { if (deps.onDrawingsChange) deps.onDrawingsChange(); },
         onSelect: function () { syncDrawActions(); },
         onTapSelect: function () {
@@ -1869,21 +1992,50 @@
           }
           var btn = event.target.closest ? event.target.closest("button") : null;
           if (!btn || !tools.contains(btn)) return;
+          if (btn.getAttribute("data-flyout")) {
+            openFlyout(btn.getAttribute("data-flyout"), btn.parentNode || btn);
+            return;
+          }
+          if (btn.classList.contains("bt-rail-main")) {
+            selectTool(btn.getAttribute("data-tool"));
+            openFlyout(btn.getAttribute("data-group"), btn.parentNode || btn);
+            return;
+          }
           if (btn.getAttribute("data-tool")) {
             selectTool(btn.getAttribute("data-tool"));
+            closeFlyout();
             return;
           }
           var action = btn.getAttribute("data-action");
-          if (action === "magnet" && drawings) {
+          if (!drawings) return;
+          if (action === "magnet") {
             var on = !drawings.getMagnet();
             drawings.setMagnet(on);
             btn.classList.toggle("is-on", on);
             btn.setAttribute("aria-pressed", on ? "true" : "false");
-          } else if (action === "delete" && drawings) {
+          } else if (action === "stay" && drawings.setStay) {
+            var stay = !drawings.getStay();
+            drawings.setStay(stay);
+            btn.classList.toggle("is-on", stay);
+            btn.setAttribute("aria-pressed", stay ? "true" : "false");
+          } else if (action === "lock" && drawings.setLocked) {
+            var locked = !drawings.getLocked();
+            drawings.setLocked(locked);
+            btn.classList.toggle("is-on", locked);
+            btn.setAttribute("aria-pressed", locked ? "true" : "false");
+          } else if (action === "hide" && drawings.setHidden) {
+            var hidden = !drawings.getHidden();
+            drawings.setHidden(hidden);
+            btn.classList.toggle("is-on", hidden);
+            btn.setAttribute("aria-pressed", hidden ? "true" : "false");
+            btn.title = hidden ? "Show drawings" : "Hide drawings";
+            btn.setAttribute("aria-label", hidden ? "Show drawings" : "Hide drawings");
+            btn.innerHTML = icon(hidden ? "eyeoff" : "eye");
+          } else if (action === "delete") {
             drawings.deleteSelected();
             closeDrawMenu();
-          } else if (action === "clear" && drawings && drawings.clearAll) {
-            if (window.confirm("Clear all drawings?")) {
+          } else if (action === "clear" && drawings.clearAll) {
+            if (window.confirm("Remove all drawings?")) {
               drawings.clearAll();
               closeDrawMenu();
             }
@@ -1926,6 +2078,9 @@
         var drawMenu = $("draw-menu");
         var inDrawMenu = !!(drawMenu && !drawMenu.hidden && drawMenu.contains(target));
         if (drawMenu && !drawMenu.hidden && !inDrawMenu) closeDrawMenu();
+        var fly = $("draw-flyout");
+        var inFly = !!(fly && !fly.hidden && (fly.contains(target) || (target.closest && target.closest("[data-flyout], .bt-rail-main"))));
+        if (fly && !fly.hidden && !inFly) closeFlyout();
         if (inDrawMenu) return;
         if (settingsCloseTarget(target)) {
           event.preventDefault();
@@ -1970,6 +2125,7 @@
       closeDrawSheet: function () { setDrawSheet(false); },
       closeOverlays: function () {
         closeDrawMenu();
+        closeFlyout();
         setMenu(false);
         closeSettings();
         selectedId = "";

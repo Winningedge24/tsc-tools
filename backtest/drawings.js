@@ -12,6 +12,7 @@
 
   var STORAGE = "tsc-bt-drawings-v1";
   var FIBS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+  var FIB_EXT = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618, 2.618];
 
   function create(opts) {
     var canvas = opts.canvas;
@@ -21,6 +22,10 @@
       datasetId: "",
       tool: "select",
       magnet: false,
+      stay: false,
+      locked: false,
+      hidden: false,
+      nav: "select",
       color: "#0f5c56",
       selected: "",
       draft: null,
@@ -397,9 +402,366 @@
       return { x: x1 + dx * tMax, y: y1 + dy * tMax };
     }
 
+    function fontPx(size) {
+      return size + "px " + (opts.font || "Segoe UI, sans-serif");
+    }
+
+    function putLabel(text, x, y, color, align) {
+      if (haloPass || !text) return;
+      ctx.font = fontPx(11);
+      ctx.fillStyle = color || ink();
+      ctx.textAlign = align || "left";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(text, x, y);
+    }
+
+    function clipInfinite(x1, y1, x2, y2, box) {
+      var dx = x2 - x1;
+      var dy = y2 - y1;
+      if (!dx && !dy) return null;
+      var hits = [];
+      function add(t) {
+        if (t == null || !isFinite(t)) return;
+        var x = x1 + dx * t;
+        var y = y1 + dy * t;
+        if (x >= -1 && x <= box.w + 1 && y >= -1 && y <= box.h + 1) hits.push({ x: x, y: y, t: t });
+      }
+      if (dx) {
+        add((0 - x1) / dx);
+        add((box.w - x1) / dx);
+      }
+      if (dy) {
+        add((0 - y1) / dy);
+        add((box.h - y1) / dy);
+      }
+      if (hits.length < 2) return null;
+      hits.sort(function (a, b) { return a.t - b.t; });
+      return { x1: hits[0].x, y1: hits[0].y, x2: hits[hits.length - 1].x, y2: hits[hits.length - 1].y };
+    }
+
+    function arrowHead(x1, y1, x2, y2, color) {
+      if (haloPass) return;
+      var ang = Math.atan2(y2 - y1, x2 - x1);
+      var len = 11;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - len * Math.cos(ang - 0.45), y2 - len * Math.sin(ang - 0.45));
+      ctx.lineTo(x2 - len * Math.cos(ang + 0.45), y2 - len * Math.sin(ang + 0.45));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function strokePoly(points, color, width, dash, alpha) {
+      if (!points || points.length < 2) return false;
+      var started = false;
+      ctx.beginPath();
+      for (var i = 0; i < points.length; i++) {
+        var x = xForUtc(points[i].t);
+        var y = yForPrice(points[i].p);
+        if (x == null || y == null) continue;
+        if (!started) {
+          ctx.moveTo(x, y);
+          started = true;
+        } else ctx.lineTo(x, y);
+      }
+      if (!started) return false;
+      stroke(alpha != null ? hexAlpha(color, alpha) : color, width || 1.75, dash || []);
+      ctx.stroke();
+      return true;
+    }
+
+    function barSpan(t1, t2) {
+      var list = rows();
+      if (!list.length || t1 == null || t2 == null) return 1;
+      var a = opts.chartTime(Math.min(t1, t2));
+      var b = opts.chartTime(Math.max(t1, t2));
+      var n = 0;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].time >= a && list[i].time <= b) n++;
+      }
+      return Math.max(1, n);
+    }
+
+    function durText(t1, t2) {
+      var ms = Math.abs((t2 || 0) - (t1 || 0));
+      var mins = Math.round(ms / 60000);
+      if (mins < 90) return Math.max(1, mins) + "m";
+      var hours = Math.floor(mins / 60);
+      var rem = mins % 60;
+      return hours + "h" + (rem ? " " + rem + "m" : "");
+    }
+
+    function deltaText(p1, p2) {
+      var d = (p2 || 0) - (p1 || 0);
+      var info = spec();
+      var pct = p1 ? (d / p1) * 100 : 0;
+      var ticks = info.tick > 0 ? Math.round(Math.abs(d) / info.tick) : 0;
+      var money = d * info.pointValue * info.contracts;
+      var sign = d > 0 ? "+" : d < 0 ? "−" : "";
+      return sign + fmtPx(Math.abs(d)) + "  " + (pct > 0 ? "+" : pct < 0 ? "−" : "") + Math.abs(pct).toFixed(2) + "%  " + ticks + " ticks  " + fmtMoney(money);
+    }
+
+    function channelOffset(item) {
+      var a = item.points[0];
+      var b = item.points[1] || a;
+      var c = item.points[2] || b;
+      var span = b.t - a.t;
+      var frac = span ? (c.t - a.t) / span : 0;
+      return c.p - (a.p + (b.p - a.p) * frac);
+    }
+
+    function drawSpecial(item, preview, color, box) {
+      var type = item.type;
+      if (type === "extended") {
+        var a = item.points[0];
+        var b = item.points[1] || a;
+        var x1 = xForUtc(a.t);
+        var y1 = yForPrice(a.p);
+        var x2 = xForUtc(b.t);
+        var y2 = yForPrice(b.p);
+        if (x1 == null || y1 == null || x2 == null || y2 == null) return true;
+        var seg = clipInfinite(x1, y1, x2, y2, box);
+        if (!seg) return true;
+        stroke(color, preview ? 1.5 : 1.75, preview ? [4, 3] : []);
+        ctx.beginPath();
+        ctx.moveTo(seg.x1, seg.y1);
+        ctx.lineTo(seg.x2, seg.y2);
+        ctx.stroke();
+        return true;
+      }
+      if (type === "cross") {
+        var cx = xForUtc(item.points[0].t);
+        var cy = yForPrice(item.points[0].p);
+        if (cx == null || cy == null) return true;
+        stroke(color, 1.5, preview ? [4, 3] : []);
+        ctx.beginPath();
+        ctx.moveTo(0, cy);
+        ctx.lineTo(box.w, cy);
+        ctx.moveTo(cx, 0);
+        ctx.lineTo(cx, box.h);
+        ctx.stroke();
+        putLabel(fmtPx(item.points[0].p), box.w - 4, cy - 2, color, "right");
+        return true;
+      }
+      if (type === "channel") {
+        var p0 = item.points[0];
+        var p1 = item.points[1] || p0;
+        var off = channelOffset(item);
+        var top = [{ t: p0.t, p: p0.p + off }, { t: p1.t, p: p1.p + off }];
+        var xa = xForUtc(p0.t);
+        var ya = yForPrice(p0.p);
+        var xb = xForUtc(p1.t);
+        var yb = yForPrice(p1.p);
+        var xc = xForUtc(top[0].t);
+        var yc = yForPrice(top[0].p);
+        var xd = xForUtc(top[1].t);
+        var yd = yForPrice(top[1].p);
+        if (xa == null || ya == null || xb == null || yb == null || xc == null || yc == null || xd == null || yd == null) return true;
+        if (!haloPass) {
+          ctx.fillStyle = hexAlpha(color, 0.12);
+          ctx.beginPath();
+          ctx.moveTo(xa, ya);
+          ctx.lineTo(xb, yb);
+          ctx.lineTo(xd, yd);
+          ctx.lineTo(xc, yc);
+          ctx.closePath();
+          ctx.fill();
+        }
+        stroke(color, 1.5, preview ? [4, 3] : []);
+        ctx.beginPath();
+        ctx.moveTo(xa, ya);
+        ctx.lineTo(xb, yb);
+        ctx.moveTo(xc, yc);
+        ctx.lineTo(xd, yd);
+        ctx.stroke();
+        return true;
+      }
+      if (type === "fibext") {
+        var fa = item.points[0];
+        var fb = item.points[1] || fa;
+        var fc = item.points[2] || fb;
+        var fx1 = xForUtc(fa.t);
+        var fy1 = yForPrice(fa.p);
+        var fx2 = xForUtc(fb.t);
+        var fy2 = yForPrice(fb.p);
+        var fx3 = xForUtc(fc.t);
+        var fy3 = yForPrice(fc.p);
+        if (fx1 == null || fy1 == null || fx2 == null || fy2 == null || fx3 == null || fy3 == null) return true;
+        stroke(hexAlpha(color, 0.75), 1, [3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(fx1, fy1);
+        ctx.lineTo(fx2, fy2);
+        ctx.lineTo(fx3, fy3);
+        ctx.stroke();
+        var xStart = Math.min(fx1, fx2, fx3);
+        var delta = fb.p - fa.p;
+        FIB_EXT.forEach(function (level) {
+          var price = fc.p + delta * level;
+          var y = yForPrice(price);
+          if (y == null) return;
+          stroke(color, level === 0 || level === 1 ? 1.5 : 1, []);
+          ctx.beginPath();
+          ctx.moveTo(xStart, y);
+          ctx.lineTo(box.w, y);
+          ctx.stroke();
+          putLabel(level + "  " + fmtPx(price), xStart + 4, y - 1, color, "left");
+        });
+        return true;
+      }
+      if (type === "arrow") {
+        var aa = item.points[0];
+        var ab = item.points[1] || aa;
+        var ax1 = xForUtc(aa.t);
+        var ay1 = yForPrice(aa.p);
+        var ax2 = xForUtc(ab.t);
+        var ay2 = yForPrice(ab.p);
+        if (ax1 == null || ay1 == null || ax2 == null || ay2 == null) return true;
+        stroke(color, 1.75, preview ? [4, 3] : []);
+        ctx.beginPath();
+        ctx.moveTo(ax1, ay1);
+        ctx.lineTo(ax2, ay2);
+        ctx.stroke();
+        arrowHead(ax1, ay1, ax2, ay2, color);
+        return true;
+      }
+      if (type === "ellipse") {
+        var ea = item.points[0];
+        var eb = item.points[1] || ea;
+        var ex1 = xForUtc(ea.t);
+        var ey1 = yForPrice(ea.p);
+        var ex2 = xForUtc(eb.t);
+        var ey2 = yForPrice(eb.p);
+        if (ex1 == null || ey1 == null || ex2 == null || ey2 == null) return true;
+        var erx = Math.max(2, Math.abs(ex2 - ex1) / 2);
+        var ery = Math.max(2, Math.abs(ey2 - ey1) / 2);
+        var ecx = (ex1 + ex2) / 2;
+        var ecy = (ey1 + ey2) / 2;
+        if (!haloPass) {
+          ctx.fillStyle = hexAlpha(color, 0.12);
+          ctx.beginPath();
+          ctx.ellipse(ecx, ecy, erx, ery, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        stroke(color, 1.5, preview ? [4, 3] : []);
+        ctx.beginPath();
+        ctx.ellipse(ecx, ecy, erx, ery, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        return true;
+      }
+      if (type === "brush" || type === "highlighter" || type === "path") {
+        var wide = type === "highlighter" ? 12 : type === "brush" ? 2.25 : 1.75;
+        var alpha = type === "highlighter" ? 0.38 : null;
+        strokePoly(item.points, color, wide, preview ? [4, 3] : [], alpha);
+        return true;
+      }
+      if (type === "prange" || type === "drange" || type === "dprange" || type === "measure") {
+        var ra = item.points[0];
+        var rb = item.points[1] || ra;
+        var rx1 = xForUtc(ra.t);
+        var ry1 = yForPrice(ra.p);
+        var rx2 = xForUtc(rb.t);
+        var ry2 = yForPrice(rb.p);
+        if (rx1 == null || ry1 == null || rx2 == null || ry2 == null) return true;
+        var left = Math.min(rx1, rx2);
+        var right = Math.max(rx1, rx2);
+        var topY = Math.min(ry1, ry2);
+        var botY = Math.max(ry1, ry2);
+        var midX = (left + right) / 2;
+        var midY = (topY + botY) / 2;
+        if (type !== "drange" && !haloPass) {
+          ctx.fillStyle = hexAlpha(color, 0.1);
+          ctx.fillRect(left, topY, Math.max(2, right - left), Math.max(2, botY - topY));
+        }
+        stroke(color, 1.5, preview ? [4, 3] : []);
+        ctx.beginPath();
+        if (type === "prange") {
+          ctx.moveTo(left, ry1);
+          ctx.lineTo(right, ry1);
+          ctx.moveTo(left, ry2);
+          ctx.lineTo(right, ry2);
+          ctx.moveTo(midX, topY);
+          ctx.lineTo(midX, botY);
+        } else if (type === "drange") {
+          ctx.moveTo(rx1, 0);
+          ctx.lineTo(rx1, box.h);
+          ctx.moveTo(rx2, 0);
+          ctx.lineTo(rx2, box.h);
+        } else {
+          ctx.strokeRect(left, topY, Math.max(2, right - left), Math.max(2, botY - topY));
+          ctx.beginPath();
+          ctx.moveTo(rx1, ry1);
+          ctx.lineTo(rx2, ry2);
+        }
+        ctx.stroke();
+        var bits = [];
+        if (type !== "drange") bits.push(deltaText(ra.p, rb.p));
+        if (type !== "prange") bits.push(barSpan(ra.t, rb.t) + " bars · " + durText(ra.t, rb.t));
+        putLabel(bits.join("   "), midX, (type === "drange" ? 18 : topY - 2), color, "center");
+        return true;
+      }
+      if (type === "callout") {
+        var ca = item.points[0];
+        var cb = item.points[1] || ca;
+        var cax = xForUtc(ca.t);
+        var cay = yForPrice(ca.p);
+        var cbx = xForUtc(cb.t);
+        var cby = yForPrice(cb.p);
+        if (cax == null || cay == null || cbx == null || cby == null) return true;
+        var label = item.text || "Callout";
+        ctx.font = fontPx(13);
+        var tw = Math.max(36, ctx.measureText(label).width);
+        var bx = cax;
+        var by = cay - 22;
+        stroke(color, 1.25, []);
+        ctx.beginPath();
+        ctx.moveTo(cbx, cby);
+        ctx.lineTo(bx + 8, by + 22);
+        ctx.stroke();
+        if (!haloPass) {
+          ctx.fillStyle = "rgba(255,255,255,0.94)";
+          ctx.fillRect(bx, by, tw + 12, 22);
+        }
+        stroke(color, 1.5, []);
+        ctx.strokeRect(bx, by, tw + 12, 22);
+        if (!haloPass) {
+          ctx.fillStyle = color;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(label, bx + 6, by + 11);
+        }
+        return true;
+      }
+      if (type === "price") {
+        var px0 = xForUtc(item.points[0].t);
+        var py0 = yForPrice(item.points[0].p);
+        if (px0 == null || py0 == null) return true;
+        var tag = fmtPx(item.points[0].p);
+        ctx.font = fontPx(11);
+        var pw = ctx.measureText(tag).width;
+        stroke(color, 1.25, []);
+        ctx.beginPath();
+        ctx.moveTo(px0, py0);
+        ctx.lineTo(px0 + 10, py0);
+        ctx.stroke();
+        if (!haloPass) {
+          ctx.fillStyle = color;
+          ctx.fillRect(px0 + 10, py0 - 9, pw + 10, 18);
+          ctx.fillStyle = "#fff";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(tag, px0 + 15, py0);
+        }
+        return true;
+      }
+      return false;
+    }
+
     function drawItem(item, preview) {
+      if (state.hidden && !preview) return;
       var color = item.color || state.color;
       var box = plotBox();
+      if (drawSpecial(item, preview, color, box)) return;
       if (item.type === "trend" || item.type === "ray") {
         var a = item.points[0];
         var b = item.points[1] || item.points[0];
@@ -659,7 +1021,116 @@
       return dx * dx + dy * dy <= r * r;
     }
 
+    function hitPolyline(points, x, y) {
+      var r = hitRadius();
+      if (!points || points.length < 2) return false;
+      for (var i = 1; i < points.length; i++) {
+        var x1 = xForUtc(points[i - 1].t);
+        var y1 = yForPrice(points[i - 1].p);
+        var x2 = xForUtc(points[i].t);
+        var y2 = yForPrice(points[i].p);
+        if (x1 == null || y1 == null || x2 == null || y2 == null) continue;
+        if (distSeg(x, y, x1, y1, x2, y2) <= r + 2) return true;
+      }
+      return false;
+    }
+
+    function hitSpecial(item, x, y) {
+      var type = item.type;
+      var known = {
+        extended: 1, cross: 1, channel: 1, fibext: 1, arrow: 1, ellipse: 1,
+        brush: 1, highlighter: 1, path: 1, prange: 1, drange: 1, dprange: 1,
+        measure: 1, callout: 1, price: 1
+      };
+      if (!known[type]) return null;
+      var box = plotBox();
+      var r = hitRadius();
+      if (type === "brush" || type === "highlighter" || type === "path" || type === "arrow") {
+        return hitPolyline(item.points, x, y);
+      }
+      if (type === "extended") {
+        var a = item.points[0];
+        var b = item.points[1] || a;
+        var x1 = xForUtc(a.t);
+        var y1 = yForPrice(a.p);
+        var x2 = xForUtc(b.t);
+        var y2 = yForPrice(b.p);
+        if (x1 == null || y1 == null || x2 == null || y2 == null) return false;
+        var seg = clipInfinite(x1, y1, x2, y2, box);
+        return !!(seg && distSeg(x, y, seg.x1, seg.y1, seg.x2, seg.y2) <= r);
+      }
+      if (type === "cross") {
+        var cx = xForUtc(item.points[0].t);
+        var cy = yForPrice(item.points[0].p);
+        if (cx == null || cy == null) return false;
+        return (Math.abs(y - cy) <= r && x >= 0 && x <= box.w) || (Math.abs(x - cx) <= r && y >= 0 && y <= box.h);
+      }
+      if (type === "channel") {
+        var base = [item.points[0], item.points[1] || item.points[0]];
+        var off = channelOffset(item);
+        var parallel = [
+          { t: base[0].t, p: base[0].p + off },
+          { t: base[1].t, p: base[1].p + off }
+        ];
+        return hitPolyline(base, x, y) || hitPolyline(parallel, x, y);
+      }
+      if (type === "fibext") {
+        if (hitPolyline(item.points, x, y)) return true;
+        var fa = item.points[0];
+        var fb = item.points[1] || fa;
+        var fc = item.points[2] || fb;
+        var xStart = Math.min(xForUtc(fa.t) || 0, xForUtc(fb.t) || 0, xForUtc(fc.t) || 0);
+        var delta = fb.p - fa.p;
+        for (var i = 0; i < FIB_EXT.length; i++) {
+          var yy = yForPrice(fc.p + delta * FIB_EXT[i]);
+          if (yy != null && Math.abs(y - yy) <= r && x >= xStart - r && x <= box.w) return true;
+        }
+        return false;
+      }
+      if (type === "ellipse") {
+        var ea = item.points[0];
+        var eb = item.points[1] || ea;
+        var ex1 = xForUtc(ea.t);
+        var ey1 = yForPrice(ea.p);
+        var ex2 = xForUtc(eb.t);
+        var ey2 = yForPrice(eb.p);
+        if (ex1 == null || ey1 == null || ex2 == null || ey2 == null) return false;
+        var erx = Math.max(4, Math.abs(ex2 - ex1) / 2);
+        var ery = Math.max(4, Math.abs(ey2 - ey1) / 2);
+        var nx = (x - (ex1 + ex2) / 2) / erx;
+        var ny = (y - (ey1 + ey2) / 2) / ery;
+        return nx * nx + ny * ny <= 1.2;
+      }
+      if (type === "prange" || type === "dprange" || type === "measure" || type === "callout" || type === "price") {
+        var pa = item.points[0];
+        var pb = item.points[1] || pa;
+        var px1 = xForUtc(pa.t);
+        var py1 = yForPrice(pa.p);
+        var px2 = xForUtc(pb.t);
+        var py2 = yForPrice(pb.p);
+        if (px1 == null || py1 == null || px2 == null || py2 == null) return false;
+        if (type === "price") return Math.abs(x - px1) <= 48 && Math.abs(y - py1) <= r + 8;
+        var left = Math.min(px1, px2) - r;
+        var right = Math.max(px1, px2) + r;
+        var top = Math.min(py1, py2) - r;
+        var bot = Math.max(py1, py2) + r;
+        return x >= left && x <= right && y >= top && y <= bot;
+      }
+      if (type === "drange") {
+        var d1 = xForUtc(item.points[0].t);
+        var d2 = xForUtc((item.points[1] || item.points[0]).t);
+        if (d1 == null || d2 == null) return false;
+        var lo = Math.min(d1, d2) - r;
+        var hi = Math.max(d1, d2) + r;
+        return x >= lo && x <= hi && y >= 0 && y <= box.h;
+      }
+      return false;
+    }
+
     function hitBody(item, x, y) {
+      if (state.hidden) return false;
+      var special = hitSpecial(item, x, y);
+      if (special != null) return special;
       var box = plotBox();
       var r = hitRadius();
       if (item.type === "hline") {
@@ -749,6 +1220,25 @@
 
     function updateDraft(draft, origin, cur) {
       if (!draft || !origin || !cur) return;
+      if (draft.freehand) {
+        var last = draft.points[draft.points.length - 1];
+        var x1 = xForUtc(last.t);
+        var y1 = yForPrice(last.p);
+        var x2 = xForUtc(cur.t);
+        var y2 = yForPrice(cur.p);
+        if (x1 == null || y1 == null || x2 == null || y2 == null) {
+          draft.points.push({ t: cur.t, p: cur.p });
+          return;
+        }
+        var dx = x1 - x2;
+        var dy = y1 - y2;
+        if (dx * dx + dy * dy >= 16) draft.points.push({ t: cur.t, p: cur.p });
+        return;
+      }
+      if (draft.extend && draft.points && draft.points.length) {
+        draft.points[draft.points.length - 1] = { t: cur.t, p: cur.p };
+        return;
+      }
       if (draft.type === "hline") {
         draft.points[0] = { t: cur.t, p: cur.p };
         return;
@@ -780,9 +1270,72 @@
       draft.points[1] = { t: cur.t, p: cur.p };
     }
 
+    function needsMore(item) {
+      if (!item) return false;
+      if (item.type === "path") return !item.done;
+      if (item.type === "channel" || item.type === "fibext") return !item.points || item.points.length < 3;
+      return false;
+    }
+
+    function finishDraft() {
+      var draft = state.draft;
+      if (!draft) return false;
+      if (draft.type === "zoom") {
+        if (meaningful(draft)) applyZoom(draft);
+        state.draft = null;
+        state.gesture = null;
+        render();
+        if (!state.stay) setTool(state.nav || "select");
+        return false;
+      }
+      if (draft.type === "path") draft.done = true;
+      if (!meaningful(draft)) {
+        state.draft = null;
+        state.gesture = null;
+        render();
+        return false;
+      }
+      state.items.push(draft);
+      setSelected(draft.id);
+      state.draft = null;
+      state.gesture = null;
+      persist();
+      render();
+      if (draft.type === "callout") openEditor(draft.points[0], draft);
+      if (!state.stay && state.tool !== "select" && state.tool !== "crosshair") setTool(state.nav || "select");
+      return true;
+    }
+
+    function applyZoom(item) {
+      var c = chart();
+      var s = series();
+      if (!c || !s || !item.points || item.points.length < 2) return;
+      var x1 = xForUtc(item.points[0].t);
+      var x2 = xForUtc(item.points[1].t);
+      if (x1 == null || x2 == null) return;
+      var l1 = c.timeScale().coordinateToLogical(x1);
+      var l2 = c.timeScale().coordinateToLogical(x2);
+      if (l1 == null || l2 == null || !isFinite(l1) || !isFinite(l2)) return;
+      var lo = Math.min(l1, l2);
+      var hi = Math.max(l1, l2);
+      if (hi - lo < 2) hi = lo + 2;
+      try { c.timeScale().setVisibleLogicalRange({ from: lo, to: hi }); } catch (err) { /* ignore */ }
+      var p1 = item.points[0].p;
+      var p2 = item.points[1].p;
+      try {
+        var scale = s.priceScale();
+        if (scale && scale.setVisibleRange && Math.abs(p1 - p2) > 0) {
+          scale.applyOptions({ autoScale: false });
+          scale.setVisibleRange({ from: Math.min(p1, p2), to: Math.max(p1, p2) });
+        }
+      } catch (err2) { /* price scale stays automatic */ }
+    }
+
     function meaningful(item) {
       if (!item) return false;
-      if (item.type === "hline" || item.type === "hray" || item.type === "vline" || item.type === "text") return true;
+      if (item.type === "hline" || item.type === "hray" || item.type === "vline" || item.type === "text" || item.type === "cross" || item.type === "price") return true;
+      if (item.type === "brush" || item.type === "highlighter" || item.type === "path") return !!(item.points && item.points.length >= 2);
+      if (item.type === "channel" || item.type === "fibext") return !!(item.points && item.points.length >= 3);
       if (item.type === "long" || item.type === "short") return item.entry != null && item.stop != null && item.target != null;
       if (!item.points || item.points.length < 2) return false;
       var a = item.points[0];
@@ -855,8 +1408,24 @@
 
     function pointerDown(event) {
       if (event.button != null && event.button !== 0) return false;
+      if (state.tool === "crosshair") return false;
       var loc = local(event);
+      if (state.draft && state.draft.waiting) {
+        var next = readPoint(event);
+        if (!next) return true;
+        if (state.draft.type === "path" && Date.now() - (state.draft.clickAt || 0) < 320) {
+          finishDraft();
+          return true;
+        }
+        state.draft.points.push({ t: next.t, p: next.p });
+        state.draft.extend = true;
+        state.draft.waiting = false;
+        state.gesture = { kind: "draft", origin: next };
+        render();
+        return true;
+      }
       if (state.tool === "eraser") {
+        if (state.locked) return false;
         if (!inPlot(loc.x, loc.y)) return false;
         var erased = hitTest(loc.x, loc.y);
         if (!erased) return false;
@@ -865,6 +1434,7 @@
       }
       if (state.tool === "select") {
         if (!inPlot(loc.x, loc.y)) return false;
+        if (state.hidden) return false;
         var hit = hitTest(loc.x, loc.y);
         if (!hit) {
           setSelected("");
@@ -877,6 +1447,10 @@
           return true;
         }
         setSelected(hit.id);
+        if (state.locked) {
+          render();
+          return true;
+        }
         var origin = readPoint(event) || { t: 0, p: 0 };
         state.gesture = {
           kind: "pending",
@@ -897,7 +1471,14 @@
         return true;
       }
       setSelected("");
-      if (state.tool === "hline" || state.tool === "hray" || state.tool === "vline") {
+      if (state.tool === "brush" || state.tool === "highlighter") {
+        state.draft = makePointItem(state.tool, [pt]);
+        state.draft.freehand = true;
+        state.gesture = { kind: "draft", origin: pt };
+        render();
+        return true;
+      }
+      if (state.tool === "hline" || state.tool === "hray" || state.tool === "vline" || state.tool === "cross" || state.tool === "price") {
         state.draft = makePointItem(state.tool, [pt]);
         state.gesture = { kind: "draft", origin: pt };
         render();
@@ -948,14 +1529,15 @@
     }
 
     function applyHandle(item, snap, gesture, cur) {
-      var handle = gesture.handle;
-      if (handle === "p0" && item.points && item.points[0]) {
-        item.points[0] = { t: cur.t, p: cur.p };
-        return;
-      }
-      if (handle === "p1" && item.points && item.points[1]) {
-        item.points[1] = { t: cur.t, p: cur.p };
-        return;
+      var handle = gesture.handle || "";
+      if (handle.charAt(0) === "p" && item.points) {
+        var idx = Number(handle.slice(1));
+        if (item.points[idx]) {
+          if (item.type === "hline") item.points[idx] = { t: item.points[idx].t, p: cur.p };
+          else if (item.type === "vline") item.points[idx] = { t: cur.t, p: item.points[idx].p };
+          else item.points[idx] = { t: cur.t, p: cur.p };
+          return;
+        }
       }
       if (item.type !== "long" && item.type !== "short") return;
       if (handle === "stop") item.stop = cur.p;
@@ -1005,18 +1587,40 @@
       var g = state.gesture;
       var tapped = !!(g && g.kind === "pending");
       var changed = false;
+      if (state.draft && state.draft.type === "zoom") {
+        finishDraft();
+        return false;
+      }
+      if (state.draft && state.draft.type === "path" && state.draft.points && state.draft.points.length === 2) {
+        var pa = state.draft.points[0];
+        var pb = state.draft.points[1];
+        if (pa.t === pb.t && pa.p === pb.p) state.draft.points.pop();
+      }
+      if (state.draft && needsMore(state.draft)) {
+        state.draft.waiting = true;
+        state.draft.extend = false;
+        state.draft.clickAt = Date.now();
+        state.gesture = null;
+        render();
+        return false;
+      }
       if (state.draft) {
         if (meaningful(state.draft)) {
-          state.items.push(state.draft);
-          setSelected(state.draft.id);
+          var made = state.draft;
+          state.items.push(made);
+          setSelected(made.id);
           changed = true;
-        }
-        state.draft = null;
+          state.draft = null;
+          if (made.type === "callout") openEditor(made.points[0], made);
+        } else state.draft = null;
       }
       if (g && g.kind !== "draft" && g.kind !== "pending") changed = true;
       state.gesture = null;
       if (changed) persist();
       render();
+      if (changed && !state.stay && state.tool !== "select" && state.tool !== "crosshair" && state.tool !== "eraser") {
+        setTool(state.nav || "select");
+      }
       if (tapped && state.tool === "select" && state.selected && opts.onTapSelect) opts.onTapSelect(state.selected);
       return changed;
     }
@@ -1031,6 +1635,7 @@
 
     function setTool(tool) {
       state.tool = tool || "select";
+      if (state.tool === "select" || state.tool === "crosshair") state.nav = state.tool;
       if (state.draft) {
         state.draft = null;
         state.gesture = null;
@@ -1066,8 +1671,19 @@
       cursorFor: cursorFor,
       hasSelection: function () { return !!state.selected && !!find(state.selected); },
       deleteSelected: function () {
+        if (state.locked) return false;
         return removeById(state.selected);
       },
+      setStay: function (on) { state.stay = !!on; },
+      getStay: function () { return state.stay; },
+      setLocked: function (on) { state.locked = !!on; },
+      getLocked: function () { return state.locked; },
+      setHidden: function (on) {
+        state.hidden = !!on;
+        if (state.hidden) setSelected("");
+        render();
+      },
+      getHidden: function () { return state.hidden; },
       clearAll: function () {
         if (!state.items.length && !state.draft) return false;
         state.items = [];

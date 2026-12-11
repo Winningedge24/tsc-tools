@@ -367,9 +367,11 @@
       }
     }
     if (!canUpdate) {
-      S.candle.setData(rows.map(function (row) {
-        return { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close };
-      }));
+      try {
+        S.candle.setData(rows.map(function (row) {
+          return { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close };
+        }));
+      } catch (err3) { /* keep playback running if a shrink rejects one frame */ }
     }
     S.painted = rows;
     if (chartUi) chartUi.paintStudies(all, candles, rows, canUpdate);
@@ -525,19 +527,20 @@
     var open = $("open-line");
     var badge = $("pos-badge");
     if (!pos) {
-      open.textContent = locked
+      var warn = locked
         ? "This account is blown. Order entry is locked."
         : (blockedByEnd()
         ? "Session complete. The replay reached the end date."
-        : (atEnd ? "End of the data. Pick an earlier start to replay again." : "No Active Position"));
-      open.className = "bt-open";
+        : (atEnd ? "End of the data. Pick an earlier start to replay again." : ""));
+      open.textContent = warn || "No Active Position";
+      open.className = warn ? "bt-open is-warn" : "bt-open is-flat";
       badge.hidden = true;
     } else {
       var mark = S.bars[S.cursor] ? engine.unrealized(S.engine, S.bars[S.cursor]) : 0;
       var signed = (mark > 0 ? "+" : "") + engine.money(mark);
       var text = (pos.side === "long" ? "Long " : "Short ") + pos.contracts + " @ " + px(pos.entry) + " · " + signed;
-      open.textContent = text + " · stop " + px(pos.stop) + " · target " + px(pos.target);
-      open.className = "bt-open " + (mark > 0 ? "good" : mark < 0 ? "bad" : "");
+      open.textContent = text;
+      open.className = "bt-open is-pill " + (mark > 0 ? "good" : mark < 0 ? "bad" : "");
       badge.hidden = false;
       badge.textContent = text;
       badge.className = "bt-pos " + (mark > 0 ? "good" : mark < 0 ? "bad" : "");
@@ -861,6 +864,7 @@
     renderClock();
     renderQuotes();
     renderSessionTitle();
+    syncPlayButton();
     if (S.playFrames % 8 === 0) renderTicket();
   }
 
@@ -917,7 +921,12 @@
       if (!S.playing && !S.reversing) return;
       if (!nextAt) nextAt = now;
       if (now >= nextAt) {
-        var ok = S.reversing ? rewindOne(true) : stepChart();
+        var ok = false;
+        try {
+          ok = S.reversing ? rewindOne(true) : stepChart();
+        } catch (err) {
+          ok = !!(S.playing || S.reversing);
+        }
         if (!ok) {
           if (!S.rewindOpen) pause();
           return;
@@ -3200,6 +3209,21 @@
     bindDialogScrollLock();
     $("fab").addEventListener("click", function () { setTicket(true); });
     $("ticket-close").addEventListener("click", function () { setTicket(false); });
+    function showTicketTab(name) {
+      var order = name !== "bracket";
+      var orderPane = $("ticket-pane-order");
+      var bracketPane = $("ticket-pane-bracket");
+      var orderTab = $("ticket-tab-order");
+      var bracketTab = $("ticket-tab-bracket");
+      var foot = document.querySelector("#ticket .bt-ticket-foot");
+      if (orderPane) orderPane.hidden = !order;
+      if (bracketPane) bracketPane.hidden = order;
+      if (orderTab) orderTab.setAttribute("aria-selected", order ? "true" : "false");
+      if (bracketTab) bracketTab.setAttribute("aria-selected", order ? "false" : "true");
+      if (foot) foot.hidden = !order;
+    }
+    if ($("ticket-tab-order")) $("ticket-tab-order").addEventListener("click", function () { showTicketTab("order"); });
+    if ($("ticket-tab-bracket")) $("ticket-tab-bracket").addEventListener("click", function () { showTicketTab("bracket"); });
     $("ticket-backdrop").addEventListener("click", function () { setTicket(false); });
     if (chartUi) chartUi.bindChrome();
     if (store.onChange) {
