@@ -116,7 +116,7 @@
     }
 
     function phone() {
-      return window.matchMedia("(max-width: 768px)").matches;
+      return window.matchMedia("(max-width: 1023px)").matches;
     }
 
     function baseParams(type) {

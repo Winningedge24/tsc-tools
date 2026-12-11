@@ -160,10 +160,6 @@
     return !!(S.engine && (S.engine.trades.length || S.engine.position));
   }
 
-  function phone() {
-    return window.matchMedia("(max-width: 768px)").matches;
-  }
-
   function bindDialogScrollLock() {
     var dialogs = document.querySelectorAll("dialog");
     if (!dialogs.length || !window.MutationObserver) return;
@@ -175,17 +171,17 @@
     });
   }
 
-  function setTicket(open) {
+  function setTicket() {
     var ticket = $("ticket");
     var backdrop = $("ticket-backdrop");
-    var on = !!(open && phone());
-    ticket.classList.toggle("is-open", on);
-    if (phone() && !on) ticket.setAttribute("inert", "");
-    else ticket.removeAttribute("inert");
-    backdrop.hidden = !on;
-    document.body.classList.toggle("bt-ticket-open", on);
-    $("fab").setAttribute("aria-expanded", on ? "true" : "false");
-    if (on && chartUi) chartUi.closeDrawSheet();
+    if (ticket) {
+      ticket.classList.remove("is-open");
+      ticket.removeAttribute("inert");
+    }
+    if (backdrop) backdrop.hidden = true;
+    document.body.classList.remove("bt-ticket-open");
+    var fab = $("fab");
+    if (fab) fab.setAttribute("aria-expanded", "false");
   }
 
   function showPanel(name) {
@@ -2028,7 +2024,7 @@
         stepChart();
       }
     });
-    var mq = window.matchMedia("(max-width: 768px)");
+    var mq = window.matchMedia("(max-width: 1023px)");
     function onPhone() { setTicket(false); }
     if (mq.addEventListener) mq.addEventListener("change", onPhone);
     else if (mq.addListener) mq.addListener(onPhone);
