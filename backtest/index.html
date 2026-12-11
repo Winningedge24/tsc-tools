@@ -8,7 +8,7 @@
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=12">
-  <link rel="stylesheet" href="backtest.css?v=21">
+  <link rel="stylesheet" href="backtest.css?v=23">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -470,24 +470,18 @@
           <button type="button" class="bt-grip" data-grip="order" aria-label="Move order panel" title="Drag to move this panel">
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2h2v2H3zm4 0h2v2H7zM3 5h2v2H3zm4 0h2v2H7zM3 8h2v2H3zm4 0h2v2H7z" fill="currentColor"/></svg>
           </button>
-          <h2>Order</h2>
+          <div class="bt-ticket-tabs" role="tablist" aria-label="Order">
+            <button type="button" id="ticket-tab-order" role="tab" aria-selected="true" aria-controls="ticket-pane-order">Order</button>
+            <button type="button" id="ticket-tab-bracket" role="tab" aria-selected="false" aria-controls="ticket-pane-bracket">Bracket</button>
+          </div>
           <button type="button" class="btn bt-sheet-only" id="ticket-close">Close</button>
         </div>
         <div class="bt-sheet-body bt-ticket-body">
+        <div id="ticket-pane-order" class="bt-ticket-pane" role="tabpanel" aria-labelledby="ticket-tab-order">
         <div class="field">
           <label for="instrument">Contract</label>
           <select id="instrument"></select>
           <p class="bt-contract-info" id="contract-info">—</p>
-        </div>
-        <div class="bt-pair bt-ticket-specs">
-          <div class="field">
-            <label for="point-value">$ / point</label>
-            <input id="point-value" type="number" inputmode="decimal" min="0" step="any" value="2">
-          </div>
-          <div class="field">
-            <label for="commission">Comm / side</label>
-            <input id="commission" type="number" inputmode="decimal" min="0" step="any" value="0">
-          </div>
         </div>
         <div class="field">
           <label for="order-type">Order Type</label>
@@ -514,12 +508,14 @@
           <button type="button" data-qty="15">15</button>
           <button type="button" data-qty="inc" aria-label="Increase contracts">+</button>
         </div>
-        <div class="bt-quotes" aria-label="Last price">
+        <div class="bt-quotes" aria-label="Bid, last, and ask">
           <span>Bid <b id="quote-bid">—</b></span>
           <span class="is-last">Last <b id="quote-last">—</b></span>
           <span>Ask <b id="quote-ask">—</b></span>
         </div>
-        <p class="bt-open" id="open-line">No Active Position</p>
+        <p class="bt-open is-flat" id="open-line">No Active Position</p>
+        </div>
+        <div id="ticket-pane-bracket" class="bt-ticket-pane" role="tabpanel" aria-labelledby="ticket-tab-bracket" hidden>
         <div class="bt-bracket">
           <div class="bt-bracket-head">
             <span>Position Bracket</span>
@@ -541,10 +537,21 @@
           </div>
           <p class="bt-hint" id="risk-hint"></p>
         </div>
+        <div class="bt-pair bt-ticket-specs">
+          <div class="field">
+            <label for="point-value">$ / point</label>
+            <input id="point-value" type="number" inputmode="decimal" min="0" step="any" value="2">
+          </div>
+          <div class="field">
+            <label for="commission">Comm / side</label>
+            <input id="commission" type="number" inputmode="decimal" min="0" step="any" value="0">
+          </div>
+        </div>
         <details class="bt-fill-note" open>
           <summary>How fills work</summary>
           <p class="note">Buy and Sell fill at the next bar's open. Drag the stop and target lines on the chart. If a bar touches both, the stop fills. If a bar opens through the stop, the fill is the open. Close flattens at the current bar's close. Commission is charged per side.</p>
         </details>
+        </div>
         </div>
         <div class="bt-sheet-foot bt-ticket-foot">
         <div class="bt-sides bt-entry">
@@ -883,11 +890,11 @@
   <script src="engine.js?v=13"></script>
   <script src="store.js?v=12"></script>
   <script src="journal-adapter.js?v=1"></script>
-  <script src="drawings.js?v=11"></script>
-  <script src="chart-ui.js?v=14"></script>
+  <script src="drawings.js?v=12"></script>
+  <script src="chart-ui.js?v=15"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=12"></script>
-  <script src="backtest.js?v=20"></script>
+  <script src="backtest.js?v=21"></script>
 </body>
 </html>
