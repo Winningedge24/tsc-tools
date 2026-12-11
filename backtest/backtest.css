@@ -1877,6 +1877,11 @@ body.bt-mode-create .bt-sheet-foot { background: var(--bg); }
     left: 8px;
     z-index: 70;
   }
+  body.bt-mode-replay.sidebar-collapsed .site-menu {
+    transform: translateX(-100%);
+    transition: none;
+    visibility: hidden;
+  }
   body.bt-mode-replay .bt-wrap {
     max-width: none;
     width: 100%;
