@@ -8,7 +8,7 @@
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=12">
-  <link rel="stylesheet" href="backtest.css?v=14">
+  <link rel="stylesheet" href="backtest.css?v=16">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -139,24 +139,27 @@
         <label class="field" for="create-desc">Description
           <textarea id="create-desc" name="description" maxlength="500" rows="3"></textarea>
         </label>
-        <label class="field" for="create-symbol">Symbol*
-          <input id="create-symbol" name="symbol" list="symbol-options" maxlength="32" autocomplete="off" required>
-          <datalist id="symbol-options"></datalist>
-        </label>
+        <fieldset class="bt-import" id="create-data">
+          <legend>Historical data (CSV / TXT)</legend>
+          <div class="bt-import-actions">
+            <button type="button" class="btn primary" id="create-upload">Import CSV / TXT</button>
+            <input id="create-file" type="file" accept=".csv,.txt,text/csv,text/plain" hidden>
+            <button type="button" class="btn" id="create-sample">Use sample data: BTC</button>
+          </div>
+          <p class="bt-import-summary" id="create-data-summary" hidden></p>
+          <div id="create-symbol-pick" hidden>
+            <label class="field" for="create-contract">Contract in this file
+              <select id="create-contract"></select>
+            </label>
+          </div>
+          <div id="create-map" hidden></div>
+          <p class="note">The file stays in this browser. Symbol and the replay dates come from the bars.</p>
+        </fieldset>
         <label class="field" for="create-layout">Chart layout
           <select id="create-layout" name="layout">
             <option value="">Start from scratch</option>
           </select>
         </label>
-        <div class="bt-pair">
-          <label class="field" for="create-start">Start date*
-            <input id="create-start" name="start" type="datetime-local" required>
-          </label>
-          <label class="field" for="create-end">End date*
-            <input id="create-end" name="end" type="datetime-local" required>
-          </label>
-        </div>
-        <p class="note">Dates are US Eastern, the same clock as the replay.</p>
         <fieldset class="bt-eval" id="create-eval">
           <legend>Eval / account</legend>
           <label class="field" for="create-firm">Prop firm
@@ -759,6 +762,6 @@
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=12"></script>
-  <script src="backtest.js?v=14"></script>
+  <script src="backtest.js?v=15"></script>
 </body>
 </html>

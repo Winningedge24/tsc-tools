@@ -1511,6 +1511,40 @@ body:not(.bt-mode-replay) .bt-fab { display: none !important; }
 }
 .bt-form-error { min-height: 1.2em; margin: 0; color: var(--danger); font-weight: 700; font-size: 0.88rem; }
 .bt-form-error:empty { display: none; }
+.bt-import {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #c9e4df;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bt-import legend {
+  padding: 0 6px;
+  font-weight: 700;
+  color: var(--accent-ink);
+}
+.bt-import-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.bt-import-summary {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #c9e4df;
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.bt-import-summary.is-bad {
+  color: var(--danger);
+  border-color: #f0c2c2;
+  background: var(--danger-bg);
+}
+.bt-import .note { margin: 0; }
+.bt-import .bt-map-grid { margin-top: 4px; }
 .bt-replay-bar {
   display: flex;
   align-items: center;
@@ -1843,6 +1877,11 @@ body.bt-mode-create .bt-sheet-foot { background: var(--bg); }
     left: 8px;
     z-index: 70;
   }
+  body.bt-mode-replay.sidebar-collapsed .site-menu {
+    transform: translateX(-100%);
+    transition: none;
+    visibility: hidden;
+  }
   body.bt-mode-replay .bt-wrap {
     max-width: none;
     width: 100%;
@@ -1885,17 +1924,22 @@ body.bt-mode-create .bt-sheet-foot { background: var(--bg); }
     text-overflow: ellipsis;
   }
   body.bt-mode-replay .status:empty { display: none; }
+  body.bt-mode-replay.sidebar-collapsed .bt-term-top,
+  body.bt-mode-replay.sidebar-collapsed .status {
+    padding-left: 52px;
+  }
   body.bt-mode-replay .bt-term-top {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
     flex: none;
     min-height: 36px;
   }
   body.bt-mode-replay .bt-term-top .bt-replay-bar {
     margin: 0;
-    flex: 0 1 18rem;
+    flex: 0 1 auto;
+    max-width: 16rem;
     min-width: 0;
   }
   body.bt-mode-replay .bt-term-top .bt-replay-bar .btn {
@@ -1910,8 +1954,9 @@ body.bt-mode-create .bt-sheet-foot { background: var(--bg); }
     position: relative;
     z-index: 20;
     margin: 0;
-    flex: 0 1 16rem;
-    min-width: 9rem;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 16rem;
   }
   body.bt-mode-replay .bt-acct-btn {
     width: auto;
