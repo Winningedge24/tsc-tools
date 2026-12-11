@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Manual replay backtester for futures practice. Upload your own CSV or try a Bitcoin demo. The file stays in your browser. Educational only, not financial advice.">
+  <meta name="description" content="Manual replay backtester for futures practice. Upload your own CSV or try a Bitcoin demo. Signed out, the file stays in this browser. Signed in, a private copy syncs to your account. Educational only, not financial advice.">
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=12">
-  <link rel="stylesheet" href="backtest.css?v=18">
+  <link rel="stylesheet" href="backtest.css?v=19">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -146,14 +146,19 @@
             <input id="create-file" type="file" accept=".csv,.txt,text/csv,text/plain" hidden>
             <button type="button" class="btn" id="create-sample">Use sample data: BTC</button>
           </div>
+          <div class="bt-library" id="create-library" hidden>
+            <p class="bt-library-label">Your datasets</p>
+            <ul class="bt-library-list" id="create-library-list"></ul>
+          </div>
           <p class="bt-import-summary" id="create-data-summary" hidden></p>
+          <p class="bt-import-summary is-bad" id="create-quota" hidden role="alert"></p>
           <div id="create-symbol-pick" hidden>
             <label class="field" for="create-contract">Contract in this file
               <select id="create-contract"></select>
             </label>
           </div>
           <div id="create-map" hidden></div>
-          <p class="note">The file stays in this browser. Symbol and the replay dates come from the bars.</p>
+          <p class="note">Signed out, the file stays in this browser. Signed in, a private copy syncs to your account (10 MB total) and this browser keeps a cache. Symbol and the replay dates come from the bars.</p>
         </fieldset>
         <label class="field" for="create-layout">Chart layout
           <select id="create-layout" name="layout">
@@ -267,6 +272,7 @@
         <p class="bt-replay-name" id="replay-name">Replay</p>
         <p class="bt-replay-bal">Balance <strong id="replay-balance">—</strong></p>
       </div>
+      <button type="button" class="btn bt-restart" id="replay-restart">Start over</button>
     </div>
     <div class="bt-acct" id="acct-switch">
       <button type="button" class="bt-acct-btn" id="acct-toggle" aria-expanded="false" aria-controls="acct-panel">
@@ -296,7 +302,7 @@
     <div class="page-intro">
       <p class="level">Practice</p>
       <h1>Replay backtest</h1>
-      <p class="lede">Step through a chart one bar at a time and practice the entry. Upload your own file, or start on the Bitcoin demo. Nothing you upload leaves this browser.</p>
+      <p class="lede">Step through a chart one bar at a time and practice the entry. Upload your own file, or start on the Bitcoin demo. Signed out, the file stays in this browser. Signed in, a private copy syncs to your account.</p>
     </div>
 
     <p class="status" id="status" role="status"></p>
@@ -358,6 +364,10 @@
           <div class="bt-chart-col">
             <div class="bt-plot" id="plot">
               <div id="chart" class="bt-chart" role="img" aria-label="Replay candlestick chart. Future bars stay hidden."></div>
+              <div class="bt-loading" id="dataset-loading" hidden role="status">
+                <span class="bt-loading-spin" aria-hidden="true"></span>
+                <p id="dataset-loading-text">Loading saved data…</p>
+              </div>
               <p class="bt-bar-hint" id="bar-hint" hidden>Click any bar on the chart to set replay point · Esc to cancel</p>
               <canvas id="draw-layer" class="bt-draw" aria-hidden="true"></canvas>
               <div class="bt-legend" id="legend">
@@ -630,7 +640,7 @@
       <p class="note" id="data-detail">Bars are saved in this browser so you do not upload the file again next visit. Replays remember the cursor, the trades, and the settings.</p>
 
       <h2 id="data-help">How to get a year of MNQ data</h2>
-      <p class="bt-disclaimer">This site is not affiliated with NinjaTrader, Databento, TradingView, or CME Group. You download your own data under your provider's terms. The file stays in this browser — it is never uploaded or shared by us. For educational purposes only, not financial advice. Past or simulated results do not guarantee future results.</p>
+      <p class="bt-disclaimer">This site is not affiliated with NinjaTrader, Databento, TradingView, or CME Group. You download your own data under your provider's terms. Signed out, the file stays in this browser. Signed in, a private copy is stored on your account and is not shared. For educational purposes only, not financial advice. Past or simulated results do not guarantee future results.</p>
 
       <h3>Databento</h3>
       <ol class="bt-steps">
@@ -663,7 +673,7 @@
     </section>
     </div>
 
-    <footer class="page-foot">Not affiliated with NinjaTrader, Databento, TradingView, or CME Group. Your data file stays in this browser and is never uploaded or shared by us. Educational only, not financial advice. Simulated results do not guarantee future results.</footer>
+    <footer class="page-foot">Not affiliated with NinjaTrader, Databento, TradingView, or CME Group. Signed out, your data file stays in this browser. Signed in, a private copy syncs to your account and is not shared. Educational only, not financial advice. Simulated results do not guarantee future results.</footer>
   </div>
 
   <button type="button" class="bt-backdrop" id="ticket-backdrop" hidden>Close order ticket</button>
@@ -768,6 +778,20 @@
       </div>
     </form>
   </dialog>
+  <dialog class="bt-dialog" id="restart-dialog">
+    <form id="restart-form" class="bt-sheet">
+      <div class="bt-sheet-head">
+        <h2>Start over</h2>
+        <p class="note">This resets the replay cursor to the beginning and clears this session's trades, open positions, working orders, and balance back to the starting balance. The same data file stays loaded.</p>
+      </div>
+      <div class="bt-sheet-foot">
+        <div class="bt-actions">
+          <button type="button" class="btn" id="restart-cancel">Cancel</button>
+          <button type="submit" class="btn primary">Start over</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
 
   <script src="vendor/lightweight-charts.standalone.production.js"></script>
   <script src="../journal/guide.js?v=9"></script>
@@ -775,13 +799,13 @@
   <script src="time.js?v=2"></script>
   <script src="parsers.js?v=1"></script>
   <script src="engine.js?v=12"></script>
-  <script src="store.js?v=11"></script>
+  <script src="store.js?v=12"></script>
   <script src="journal-adapter.js?v=1"></script>
   <script src="drawings.js?v=11"></script>
   <script src="chart-ui.js?v=13"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=12"></script>
-  <script src="backtest.js?v=17"></script>
+  <script src="backtest.js?v=18"></script>
 </body>
 </html>

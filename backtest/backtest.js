@@ -761,7 +761,10 @@
     var detail = S.bars.length
       ? S.bars.length.toLocaleString() + " bars, " + time.formatEt(S.bars[0].t) + " ET through " + time.formatEt(S.bars[S.bars.length - 1].t) + " ET."
       : "No bars loaded.";
-    $("data-detail").textContent = detail + " Saved in this browser. A replay remembers the cursor, the trades, the settings, and the drawings.";
+    var where = store.isSignedIn && store.isSignedIn()
+      ? " Saved in this browser and privately on your account."
+      : " Saved in this browser.";
+    $("data-detail").textContent = detail + where + " A replay remembers the cursor, the trades, the settings, and the drawings.";
     if (S.meta && $("dataset").value !== S.meta.id) $("dataset").value = S.meta.id;
     scheduleSave();
   }
@@ -1316,6 +1319,7 @@
   }
 
   function renderSessionTitle() {
+    syncRestartButton();
     var el = $("tv-session");
     if (el) el.textContent = S.sessionName || "Replay";
     var name = $("replay-name");
@@ -1522,13 +1526,15 @@
   function resume(session) {
     if (!session) return Promise.resolve();
     S.waitingSession = null;
-    return store.getDataset(session.datasetId).then(function (dataset) {
+    var label = (session.summary && session.summary.datasetName) || session.symbol || "saved data";
+    return openDataset(session.datasetId, label).then(function (dataset) {
       if (!dataset) {
         holdForDataset(session);
         return;
       }
       resumeWithDataset(session, dataset);
     }).catch(function () {
+      hideDatasetLoading();
       holdForDataset(session);
     });
   }
@@ -1703,11 +1709,26 @@
       demo: false,
       savedAt: new Date().toISOString()
     };
-    store.putDataset(dataset).then(refreshDatasets).catch(function () {});
-    if (takeWaiting(dataset)) return;
-    adopt(dataset, true);
     var extra = (result.warnings || []).filter(Boolean).join(" ");
-    setStatus(result.bars.length.toLocaleString() + " bars from " + sourceLabel(result.format) + (symbol ? " · " + symbol : "") + (extra ? ". " + extra : "."));
+    var base = result.bars.length.toLocaleString() + " bars from " + sourceLabel(result.format) + (symbol ? " · " + symbol : "") + (extra ? ". " + extra : ".");
+    setStatus("Saving " + (dataset.name || "file") + "…");
+    publishParsed(dataset, S.pendingBytes, options && options.mapping).then(function (saved) {
+      var next = (saved && saved.dataset) || dataset;
+      refreshDatasets();
+      renderDatasetLibrary();
+      if (saved && saved.quota) setCreateQuota(quotaText(saved));
+      if (takeWaiting(next)) {
+        setStatus(notePublish(saved, "Loaded " + (next.name || "the file") + "."));
+        return;
+      }
+      adopt(next, true);
+      setStatus(notePublish(saved, base));
+    }).catch(function () {
+      store.putDataset(dataset).then(refreshDatasets).catch(function () {});
+      if (takeWaiting(dataset)) return;
+      adopt(dataset, true);
+      setStatus(base);
+    });
   }
 
   function parseBars(text, options, done) {
@@ -1755,15 +1776,13 @@
       return;
     }
     setStatus("Reading " + file.name + "…");
-    var reader = new FileReader();
-    reader.onload = function () {
-      S.pendingText = String(reader.result || "");
+    readFileBytes(file).then(function (bytes) {
+      S.pendingBytes = bytes;
+      S.pendingText = bytesToText(bytes);
       S.pendingName = file.name;
       $("file").value = "";
       parseText(S.pendingText, {});
-    };
-    reader.onerror = function () { setStatus("That file could not be read."); };
-    reader.readAsText(file);
+    }).catch(function () { setStatus("That file could not be read."); });
   }
 
   function exportCsv() {
@@ -1845,12 +1864,18 @@
         this.value = S.meta && S.bars.length ? S.meta.id : "";
         return;
       }
-      store.getDataset(id).then(function (dataset) {
-        if (!dataset) return;
+      openDataset(id).then(function (dataset) {
+        if (!dataset) {
+          setStatus("That saved file is not on this device yet.");
+          return;
+        }
         if (takeWaiting(dataset)) return;
         adopt(dataset, true);
         setStatus("Loaded " + (dataset.demo ? "Demo data: BTC" : dataset.name) + ".");
-      }).catch(function () { setStatus("That saved file could not be opened."); });
+      }).catch(function () {
+        hideDatasetLoading();
+        setStatus("That saved file could not be opened.");
+      });
     });
     $("use-symbol").addEventListener("click", function () {
       if (!S.pendingText) return;
@@ -2193,13 +2218,16 @@
       }
       if (!window.confirm("Delete the saved copy of this file from this browser?")) return;
       var id = S.meta.id;
-      store.deleteDataset(id).then(function () {
+      var drop = store.removeStoredDataset ? store.removeStoredDataset(id) : store.deleteDataset(id);
+      drop.then(function () {
         var book = store.readSessions();
         book.sessions = book.sessions.filter(function (session) { return session.datasetId !== id; });
         book.activeId = "";
         store.writeSessions(book);
         return refreshDatasets();
-      }).then(function () { return loadDemo(false); }).catch(function () { loadDemo(false); });
+      }).then(function () { return loadDemo(false); }).catch(function () {
+        setStatus("That file could not be deleted.");
+      });
     });
     $("session").addEventListener("change", function () {
       var id = this.value;
@@ -2226,8 +2254,20 @@
       store.onChange(function () {
         renderSessions();
         if (S.view !== "replay") renderHome();
+        if (S.view === "create") renderDatasetLibrary();
       });
     }
+    if ($("replay-restart")) $("replay-restart").addEventListener("click", askRestart);
+    if ($("restart-cancel")) $("restart-cancel").addEventListener("click", function () {
+      var dialog = $("restart-dialog");
+      if (dialog && dialog.close) dialog.close();
+    });
+    if ($("restart-form")) $("restart-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var dialog = $("restart-dialog");
+      if (dialog && dialog.close) dialog.close();
+      restartReplay();
+    });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
         var jumpPop = $("jump-pop");
@@ -2240,6 +2280,8 @@
         closeAccountPanel();
         var rename = $("rename-dialog");
         if (rename && rename.open && rename.close) rename.close();
+        var restart = $("restart-dialog");
+        if (restart && restart.open && restart.close) restart.close();
         var evalDialog = $("eval-dialog");
         if (evalDialog && evalDialog.open && evalDialog.close) evalDialog.close();
         setTicket(false);
@@ -3445,6 +3487,187 @@
     return "";
   }
 
+  function formatBytes(n) {
+    var v = Number(n) || 0;
+    if (v < 1024) return v + " B";
+    if (v < 1048576) return (v / 1024).toFixed(v < 10240 ? 1 : 0) + " KB";
+    return (v / 1048576).toFixed(v < 10485760 ? 1 : 0) + " MB";
+  }
+
+  function quotaText(result) {
+    var used = result && result.used ? result.used : 0;
+    var next = result && result.next ? result.next : 0;
+    return "Saved datasets are over the 10 MB limit (" + formatBytes(used) + " used, this file is " + formatBytes(next) + " compressed). Delete an older dataset to free space.";
+  }
+
+  function setCreateQuota(text) {
+    var el = $("create-quota");
+    if (!el) return;
+    el.hidden = !text;
+    el.textContent = text || "";
+  }
+
+  function bytesToText(bytes) {
+    if (!bytes || !bytes.length) return "";
+    if (typeof TextDecoder === "function") return new TextDecoder("utf-8").decode(bytes);
+    var out = "";
+    var size = 0x8000;
+    for (var i = 0; i < bytes.length; i += size) {
+      out += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(bytes.length, i + size)));
+    }
+    return out;
+  }
+
+  function readFileBytes(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(new Uint8Array(reader.result)); };
+      reader.onerror = function () { reject(reader.error || new Error("read")); };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  function showDatasetLoading(text) {
+    var el = $("dataset-loading");
+    if (el) el.hidden = false;
+    var label = $("dataset-loading-text");
+    if (label) label.textContent = text || "Loading saved data…";
+    setStatus(text || "Loading saved data…");
+  }
+
+  function hideDatasetLoading() {
+    var el = $("dataset-loading");
+    if (el) el.hidden = true;
+  }
+
+  function openDataset(id, label) {
+    var load = store.ensureDataset ? store.ensureDataset.bind(store) : store.getDataset;
+    return store.getDataset(id).catch(function () { return null; }).then(function (local) {
+      if (local && local.bars && local.bars.length) return local;
+      var meta = store.findDatasetMeta ? store.findDatasetMeta(id) : null;
+      if (!meta || !meta.storagePath) return local || null;
+      showDatasetLoading("Loading " + (label || meta.filename || meta.symbol || "saved data") + "…");
+      return load(id).then(function (dataset) {
+        hideDatasetLoading();
+        return dataset;
+      }, function (err) {
+        hideDatasetLoading();
+        throw err;
+      });
+    });
+  }
+
+  function datasetRangeLabel(meta) {
+    if (!meta || meta.start == null || meta.end == null || !time || !time.formatEt) return "";
+    if (!isFinite(Number(meta.start)) || !isFinite(Number(meta.end))) return "";
+    return time.formatEt(meta.start) + " – " + time.formatEt(meta.end);
+  }
+
+  function renderDatasetLibrary() {
+    var host = $("create-library");
+    var list = $("create-library-list");
+    if (!host || !list || !store.libraryDatasets) return Promise.resolve();
+    return store.libraryDatasets().then(function (rows) {
+      var items = rows || [];
+      if (!items.length) {
+        host.hidden = true;
+        list.innerHTML = "";
+        return;
+      }
+      host.hidden = false;
+      list.innerHTML = items.map(function (row) {
+        var size = row.compressedBytes ? formatBytes(row.compressedBytes) : "";
+        var range = datasetRangeLabel(row);
+        var bits = [];
+        if (range) bits.push(range);
+        if (size) bits.push(size);
+        else if (row.barCount) bits.push(Number(row.barCount).toLocaleString() + " bars");
+        var meta = bits.join(" · ");
+        return "<li class=\"bt-library-item\">" +
+          "<button type=\"button\" class=\"bt-library-pick\" data-pick-dataset=\"" + esc(row.id) + "\">" +
+          "<span class=\"bt-library-symbol\">" + esc(row.symbol || "CSV") + "</span>" +
+          "<span class=\"bt-library-name\">" + esc(row.filename || "Upload") + "</span>" +
+          (meta ? "<span class=\"bt-library-meta\">" + esc(meta) + "</span>" : "") +
+          "</button>" +
+          "<button type=\"button\" class=\"bt-textbtn bt-library-delete\" data-delete-dataset=\"" + esc(row.id) + "\" aria-label=\"Delete " + esc(row.filename || row.symbol || "dataset") + "\">Delete</button>" +
+          "</li>";
+      }).join("");
+    }).catch(function () { host.hidden = true; });
+  }
+
+  function notePublish(result, base) {
+    if (!result) return base;
+    if (result.quota) return quotaText(result);
+    if (result.reused) return (base ? base + " " : "") + "Using the saved copy of this file.";
+    if (result.uploaded) return (base ? base + " " : "") + "Saved privately to your account.";
+    return base;
+  }
+
+  function publishParsed(dataset, fileBytes, mapping) {
+    if (!store.publishDataset) {
+      return store.putDataset(dataset).then(function () {
+        return { ok: true, local: true, dataset: dataset };
+      });
+    }
+    return store.publishDataset(dataset, fileBytes, { mapping: mapping || null });
+  }
+
+  function syncRestartButton() {
+    var btn = $("replay-restart");
+    if (!btn) return;
+    btn.disabled = !S.bars.length || !S.sessionId;
+  }
+
+  function initialCursor() {
+    if (!S.bars.length) return 0;
+    if (S.sessionStart != null && isFinite(Number(S.sessionStart))) {
+      var idx = engine.indexAtOrAfter(S.bars, Number(S.sessionStart));
+      if (idx < 0) idx = 0;
+      var limit = endLimitIndex();
+      if (idx > limit) idx = limit;
+      return idx;
+    }
+    return openingCursor(S.bars);
+  }
+
+  function restartReplay() {
+    if (!S.meta || !S.bars.length || !S.sessionId) return;
+    pause();
+    var pointValue = S.settings.pointValue;
+    var commission = S.settings.commission;
+    resetEngine();
+    S.engine.pointValue = pointValue;
+    S.engine.commission = commission;
+    S.engine.trades = [];
+    S.engine.position = null;
+    S.engine.pending = null;
+    S.status = "active";
+    S.progress = 0;
+    S.cursor = initialCursor();
+    S.rangeStart = S.bars[S.cursor] ? S.bars[S.cursor].t : S.rangeStart;
+    if (S.bars[S.cursor]) writeStart(S.bars[S.cursor].t);
+    S.painted = [];
+    paint(true);
+    renderLive();
+    saveSession();
+    setStatus("Started over on the same data. Balance is back to " + engine.money(S.startBalance) + ".");
+  }
+
+  function askRestart() {
+    if (!S.bars.length || !S.sessionId) {
+      setStatus("Load a data file before starting over.");
+      return;
+    }
+    var dialog = $("restart-dialog");
+    if (dialog && dialog.showModal) {
+      dialog.showModal();
+      return;
+    }
+    if (window.confirm("Start over? This resets the replay cursor to the beginning and clears this session's trades, open positions, working orders, and balance back to the starting balance. The same data file stays loaded.")) {
+      restartReplay();
+    }
+  }
+
   function setCreateSummary(text, bad) {
     var el = $("create-data-summary");
     if (!el) return;
@@ -3479,6 +3702,7 @@
     var file = $("create-file");
     if (file) file.value = "";
     setCreateSummary("", false);
+    setCreateQuota("");
   }
 
   function applyCreateDataset(dataset, label, keepPick) {
@@ -3586,7 +3810,8 @@
     }
     if (!symbol) symbol = symbolFromFilename(fileName) || "CSV";
     symbol = symbol.slice(0, 32);
-    applyCreateDataset({
+    var token = S.createParseGen;
+    var dataset = {
       id: datasetId(fileName || "upload", result, symbol),
       name: fileName || "Upload",
       symbol: symbol,
@@ -3595,7 +3820,23 @@
       bars: result.bars,
       demo: false,
       savedAt: new Date().toISOString()
-    }, sourceLabel(result.format), !!opt.keepPick);
+    };
+    setCreateSummary("Saving " + (fileName || "the file") + "…", false);
+    publishParsed(dataset, S.createBytes, opt.mapping).then(function (saved) {
+      if (token !== S.createParseGen || S.view !== "create") return;
+      var next = (saved && saved.dataset) || dataset;
+      applyCreateDataset(next, sourceLabel(result.format), !!opt.keepPick);
+      if (saved && saved.quota) setCreateQuota(quotaText(saved));
+      else setCreateQuota("");
+      if (saved && saved.reused && S.createData && S.createData.ready) {
+        var current = $("create-data-summary");
+        if (current && current.textContent) setCreateSummary(current.textContent + " · using the saved copy", false);
+      }
+      renderDatasetLibrary();
+    }).catch(function () {
+      if (token !== S.createParseGen || S.view !== "create") return;
+      applyCreateDataset(dataset, sourceLabel(result.format), !!opt.keepPick);
+    });
   }
 
   function parseCreateText(text, options) {
@@ -4151,7 +4392,8 @@
       return Promise.resolve();
     }
     S.awaitingData = false;
-    return store.getDataset(session.datasetId).then(function (dataset) {
+    var label = (session.summary && session.summary.datasetName) || session.symbol || "saved data";
+    return openDataset(session.datasetId, label).then(function (dataset) {
       if (!dataset) {
         holdForDataset(session);
         return;
@@ -4159,6 +4401,7 @@
       resumeWithDataset(session, dataset);
       if (atStart) placeCursorAt(Number(session.start));
     }).catch(function () {
+      hideDatasetLoading();
       holdForDataset(session);
     });
   }
@@ -4370,6 +4613,7 @@
     if (editing) fillEditForm(editing);
     else layoutEval("create");
     markBalanceButtons();
+    renderDatasetLibrary();
     var name = $("create-name");
     if (name && name.focus) name.focus();
   }
@@ -4518,20 +4762,64 @@
         var file = this.files && this.files[0];
         if (!file) return;
         S.createFileName = file.name;
-        var reader = new FileReader();
-        reader.onload = function () {
+        readFileBytes(file).then(function (bytes) {
           $("create-file").value = "";
-          parseCreateText(String(reader.result || ""), {});
-        };
-        reader.onerror = function () {
+          S.createBytes = bytes;
+          parseCreateText(bytesToText(bytes), {});
+        }).catch(function () {
           S.createData = { ready: false, error: "That file could not be read." };
           S.createBusy = false;
           setCreateSummary("That file could not be read.", true);
-        };
-        reader.readAsText(file);
+        });
       });
     }
     if ($("create-sample")) $("create-sample").addEventListener("click", useCreateSample);
+    if ($("create-library-list")) {
+      $("create-library-list").addEventListener("click", function (event) {
+        var del = event.target.closest ? event.target.closest("[data-delete-dataset]") : null;
+        if (del) {
+          var id = del.getAttribute("data-delete-dataset");
+          if (del.getAttribute("data-armed") !== "1") {
+            del.setAttribute("data-armed", "1");
+            del.textContent = "Delete?";
+            return;
+          }
+          var remove = store.removeStoredDataset ? store.removeStoredDataset(id) : store.deleteDataset(id);
+          remove.then(function () {
+            if (S.createData && S.createData.dataset && S.createData.dataset.id === id) clearCreateImport();
+            setCreateQuota("");
+            setCreateSummary("Deleted that dataset.", false);
+            return renderDatasetLibrary();
+          }).catch(function () {
+            setCreateQuota("Could not delete that dataset. Try again.");
+          });
+          return;
+        }
+        var pick = event.target.closest ? event.target.closest("[data-pick-dataset]") : null;
+        if (!pick) return;
+        var pickId = pick.getAttribute("data-pick-dataset");
+        S.createBusy = true;
+        S.createParseGen = (S.createParseGen || 0) + 1;
+        var gen = S.createParseGen;
+        setCreateSummary("Loading saved data…", false);
+        setCreateQuota("");
+        var load = store.ensureDataset ? store.ensureDataset(pickId) : store.getDataset(pickId);
+        load.then(function (dataset) {
+          if (gen !== S.createParseGen || S.view !== "create") return;
+          if (!dataset || !dataset.bars || dataset.bars.length < 2) {
+            S.createBusy = false;
+            S.createData = { ready: false, error: "That dataset isn't on this device yet." };
+            setCreateSummary("That dataset isn't on this device yet.", true);
+            return;
+          }
+          applyCreateDataset(dataset, "Saved dataset");
+        }).catch(function () {
+          if (gen !== S.createParseGen) return;
+          S.createBusy = false;
+          setCreateSummary("That dataset could not be loaded.", true);
+        });
+      });
+    }
     if ($("create-contract")) $("create-contract").addEventListener("change", function () {
       if (!S.createText) return;
       parseCreateText(S.createText, { symbol: this.value, keepPick: true });
