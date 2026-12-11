@@ -1,7 +1,8 @@
 /* Replay simulation. Pure functions: no DOM, no storage, no network.
-   Market orders fill at the next bar's open. Stops and targets are
-   checked on each underlying bar. If one bar touches both, the stop
-   fills. A stop that gaps through fills at the open. */
+   A market click fills at the current bar's close. A working order
+   queued for later fills at the next bar's open when the replay moves.
+   Stops and targets are checked on bars after the fill. If one bar
+   touches both, the stop fills. A stop that gaps through fills at the open. */
 (function (root, factory) {
   "use strict";
   var timeApi = root && root.TscBacktestTime;
@@ -28,7 +29,7 @@
     { id: "custom", label: "Custom", pointValue: 1, tick: 0 }
   ];
 
-  var FILL_NOTE = "Buy and Sell fill at the next bar's open. Play and Step move one chart candle. If a bar touches both the stop and the target, the stop fills. If a bar opens through the stop, the fill is the open. A manual close fills at the current bar's close.";
+  var FILL_NOTE = "Buy and Sell market orders fill at the current bar's close and do not move the replay. A working limit or stop fills at the next bar's open when Play or Step moves. If a bar touches both the stop and the target, the stop fills. If a bar opens through the stop, the fill is the open. A manual close fills at the current bar's close.";
 
   function roundMoney(value) {
     return Math.round(value * 100) / 100;
@@ -164,13 +165,23 @@
   function fillPending(state, bar, index) {
     var order = state.pending;
     if (!order) return null;
-    var entry = bar.o;
-    var prices = bracketPrices(order.side, entry, order, state.pointValue);
+    return openAt(state, bar, index, order, bar.o);
+  }
+
+  /* Open at a chosen price on this bar. The click path uses the close
+     so the position exists before the replay moves. A queued order still
+     uses the next bar's open via fillPending. Stops are not checked on
+     the fill bar: the fill is the last price of that bar. */
+  function openAt(state, bar, index, order, entry) {
+    if (!state || !bar || !order || state.position) return null;
+    var price = num(entry);
+    if (price == null) return null;
+    var prices = bracketPrices(order.side, price, order, state.pointValue);
     state.position = {
       id: order.id,
       side: order.side,
       contracts: order.contracts,
-      entry: entry,
+      entry: price,
       stop: prices.stop,
       target: prices.target,
       entryTime: bar.t,
@@ -181,6 +192,25 @@
     if (order.attempt != null) state.position.attempt = order.attempt;
     state.pending = null;
     return { type: "fill", position: state.position };
+  }
+
+  function openMarket(state, bar, index, order) {
+    if (!state || !bar || state.position) return null;
+    var src = order || {};
+    var contracts = num(src.contracts);
+    var built = {
+      id: src.id || ("ord-" + state.trades.length),
+      side: src.side === "short" ? "short" : "long",
+      contracts: contracts != null && contracts > 0 ? contracts : 1,
+      riskMode: src.riskMode === "dollars" ? "dollars" : "points",
+      stopDist: src.stopDist == null || src.stopDist === "" ? null : num(src.stopDist),
+      targetDist: src.targetDist == null || src.targetDist === "" ? null : num(src.targetDist)
+    };
+    if (src.attempt != null && src.attempt !== "") {
+      var attempt = num(src.attempt);
+      if (attempt != null) built.attempt = attempt;
+    }
+    return openAt(state, bar, index, built, bar.c);
   }
 
   function advance(state, bars, from, to) {
@@ -1167,6 +1197,7 @@
     timeframeMs: timeframeMs,
     createState: createState,
     queueMarket: queueMarket,
+    openMarket: openMarket,
     bracketPrices: bracketPrices,
     advance: advance,
     closeManual: closeManual,

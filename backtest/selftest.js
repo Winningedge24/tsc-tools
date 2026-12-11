@@ -160,6 +160,24 @@ function bar(t, o, h, l, c) {
   return { t: t, o: o, h: h, l: l, c: c, v: 1 };
 }
 
+check("market click fills at the current close", function () {
+  var t0 = Date.UTC(2024, 0, 2, 14, 30);
+  var bars = [bar(t0, 100, 110, 90, 105), bar(t0 + 60000, 102, 104, 101, 103)];
+  var state = engine.createState({ pointValue: 2, commission: 0 });
+  var fill = engine.openMarket(state, bars[0], 0, { side: "long", contracts: 1, riskMode: "points", stopDist: 10, targetDist: 20 });
+  assert.strictEqual(fill.type, "fill");
+  assert.strictEqual(state.position.entry, 105);
+  assert.strictEqual(state.position.entryIndex, 0);
+  assert.strictEqual(state.position.stop, 95);
+  assert.strictEqual(state.position.target, 125);
+  assert.strictEqual(state.pending, null);
+  assert.strictEqual(state.trades.length, 0);
+  var flat = engine.applyMarket(state, bars[0], 0, { side: "short", contracts: 1 });
+  assert.strictEqual(flat.type, "close");
+  assert.strictEqual(state.position, null);
+  assert.strictEqual(state.trades[0].exit, 105);
+});
+
 check("market fill is the next bar open", function () {
   var t0 = Date.UTC(2024, 0, 2, 14, 30);
   var bars = [bar(t0, 100, 101, 99, 100.5), bar(t0 + 60000, 102, 104, 101, 103)];

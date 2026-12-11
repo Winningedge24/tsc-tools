@@ -969,6 +969,7 @@
     S.reversing = false;
     stopPlaybackLoop();
     syncPlayButton();
+    if (!S.rewindOpen) S.rewindAck = null;
     if (was) {
       renderLive();
       scheduleSave();
@@ -1424,8 +1425,8 @@
     return true;
   }
 
-  function openRewindModal(index, source, hit, resume) {
-    S.rewind = { index: index, source: source, resume: !!resume };
+  function openRewindModal(index, source, hit, resume, keys) {
+    S.rewind = { index: index, source: source, resume: !!resume, keys: keys || [] };
     S.rewindOpen = true;
     var box = $("rewind-repeat");
     if (box) box.checked = false;
@@ -1450,6 +1451,7 @@
     var repeat = $("rewind-repeat") && $("rewind-repeat").checked;
     if (repeat) setRewindPref(mode);
     if (mode === "delete") applyRewindDelete(pending.index);
+    if (pending.resume) rememberRewindKeys(pending.keys);
     closeRewindModal();
     S.rewind = null;
     var resume = pending.resume;
@@ -1460,7 +1462,43 @@
   function cancelRewind() {
     S.rewind = null;
     S.rewindResume = false;
+    S.rewindAck = null;
     closeRewindModal();
+  }
+
+  function affectedKeys(targetIndex) {
+    var keys = [];
+    ((S.engine && S.engine.trades) || []).forEach(function (trade) {
+      if (afterTarget(trade.entryIndex, trade.entryTime, targetIndex) || afterTarget(trade.exitIndex, trade.exitTime, targetIndex)) {
+        keys.push("t:" + (trade.id != null && trade.id !== "" ? trade.id : String(trade.entryIndex) + ":" + String(trade.exitIndex)));
+      }
+    });
+    booksNow().forEach(function (item) {
+      var book = item.book;
+      if (book.position && afterTarget(book.position.entryIndex, book.position.entryTime, targetIndex)) {
+        var posId = book.position.id != null && book.position.id !== "" ? book.position.id : item.attempt;
+        keys.push("p:" + posId);
+      }
+      if (orderIsAfter(book.pending, targetIndex)) {
+        var orderId = book.pending.id != null && book.pending.id !== "" ? book.pending.id : item.attempt;
+        keys.push("o:" + orderId);
+      }
+    });
+    return keys;
+  }
+
+  function freshRewindKeys(keys) {
+    var ack = S.rewindAck || {};
+    var fresh = [];
+    (keys || []).forEach(function (key) {
+      if (!ack[key]) fresh.push(key);
+    });
+    return fresh;
+  }
+
+  function rememberRewindKeys(keys) {
+    if (!S.rewindAck) S.rewindAck = {};
+    (keys || []).forEach(function (key) { S.rewindAck[key] = true; });
   }
 
   function beginRewind(index, source, fromReverse) {
@@ -1475,8 +1513,11 @@
       applyRewindDelete(index);
       return commitCursor(index, source, fromReverse);
     }
+    var keys = affectedKeys(index);
+    if (fromReverse && !freshRewindKeys(keys).length) return commitCursor(index, source, fromReverse);
+    S.rewindOpen = true;
     pause();
-    openRewindModal(index, source, hit, fromReverse);
+    openRewindModal(index, source, hit, fromReverse, keys);
     return false;
   }
 
@@ -1673,7 +1714,8 @@
   }
 
   function place(side) {
-    if (!S.engine || !S.bars.length || !S.bars[S.cursor]) return;
+    var bar = S.bars[S.cursor];
+    if (!S.engine || !bar) return;
     readSettings();
     var qty = Math.max(1, S.settings.contracts);
     if (S.engine.position) {
@@ -1696,7 +1738,6 @@
       setStatus("Working order reduced to " + S.engine.pending.contracts + ".");
       return;
     }
-    if (S.cursor >= S.bars.length - 1) return;
     if (selectedBlown()) {
       setStatus("This account is blown. Order entry is locked. Add another account to keep trading.");
       renderTicket();
@@ -1708,7 +1749,8 @@
       renderTicket();
       return;
     }
-    engine.queueMarket(S.engine, {
+    var kind = ($("order-type") && $("order-type").value) || "market";
+    var order = {
       id: uid("tr"),
       side: side,
       contracts: S.settings.contracts,
@@ -1716,10 +1758,31 @@
       stopDist: S.settings.stopDist,
       targetDist: S.settings.targetDist,
       attempt: S.selectedAccount || undefined
-    });
-    stampPending();
+    };
+    if (kind !== "market") {
+      var price = blankNum($("order-price") && $("order-price").value);
+      if (price == null) price = bar.c;
+      engine.queueMarket(S.engine, order);
+      if (S.engine.pending) {
+        S.engine.pending.orderType = kind;
+        S.engine.pending.price = price;
+      }
+      stampPending();
+      syncSelectedBook();
+      renderLive();
+      scheduleSave();
+      setStatus((kind === "stop" ? "Stop" : "Limit") + " " + (side === "long" ? "buy" : "sell") + " working at " + px(price) + ".");
+      return;
+    }
+    var cursor = S.cursor;
+    var opened = engine.openMarket(S.engine, bar, cursor, order);
     syncSelectedBook();
-    revealTo(S.cursor + 1);
+    syncLines();
+    renderLive();
+    scheduleSave();
+    if (opened && opened.position && S.cursor === cursor) {
+      setStatus((opened.position.side === "long" ? "Bought " : "Sold ") + opened.position.contracts + " @ " + px(opened.position.entry) + ".");
+    }
   }
 
   function seek(utc) {

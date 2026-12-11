@@ -549,7 +549,7 @@
         </div>
         <details class="bt-fill-note" open>
           <summary>How fills work</summary>
-          <p class="note">Buy and Sell fill at the next bar's open. Drag the stop and target lines on the chart. If a bar touches both, the stop fills. If a bar opens through the stop, the fill is the open. Close flattens at the current bar's close. Commission is charged per side.</p>
+          <p class="note">Buy and Sell market orders fill at the current bar's close and do not move the replay. A working limit or stop fills at the next bar's open when Play or Step moves. Drag the stop and target lines on the chart. If a bar touches both, the stop fills. If a bar opens through the stop, the fill is the open. Close flattens at the current bar's close. Commission is charged per side.</p>
         </details>
         </div>
         </div>
@@ -723,7 +723,7 @@
       <p>A file with columns such as date, open, high, low, and close is detected automatically. If the headers are unusual, this page asks you to map the columns. Times without a timezone are read as US Eastern. NinjaTrader exports are read as US Eastern. Databento and TradingView times are absolute.</p>
 
       <h3>How fills work</h3>
-      <p>Buy and Sell are market orders at the next bar's open. Play and Step move one candle of the timeframe you picked. Stops and targets are checked on each underlying bar. If one bar touches both the stop and the target, the stop fills — that is the conservative assumption. If a bar opens through the stop, the fill is the open, because the stop price did not trade. A manual close fills at the current bar's close. While a position is open, Buy and Sell change it at that same close: the opposite side with the same size flattens, a smaller size reduces, a larger size flips only the extra contracts, and the same side adds contracts at a weighted average entry. Commission is subtracted once per side.</p>
+      <p>Buy and Sell market orders fill at the current bar's close and do not move the replay. A working limit or stop fills at the next bar's open when Play or Step moves. Play and Step move one candle of the timeframe you picked. Stops and targets are checked on bars after the fill. If one bar touches both the stop and the target, the stop fills — that is the conservative assumption. If a bar opens through the stop, the fill is the open, because the stop price did not trade. A manual close fills at the current bar's close. While a position is open, Buy and Sell change it at that same close: the opposite side with the same size flattens, a smaller size reduces, a larger size flips only the extra contracts, and the same side adds contracts at a weighted average entry. Commission is subtracted once per side.</p>
     </section>
 
     <section class="bt-panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
@@ -887,7 +887,7 @@
   <script src="../journal/journal.js?v=9"></script>
   <script src="time.js?v=2"></script>
   <script src="parsers.js?v=1"></script>
-  <script src="engine.js?v=13"></script>
+  <script src="engine.js?v=14"></script>
   <script src="store.js?v=12"></script>
   <script src="journal-adapter.js?v=1"></script>
   <script src="drawings.js?v=12"></script>
@@ -895,6 +895,6 @@
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=12"></script>
-  <script src="backtest.js?v=21"></script>
+  <script src="backtest.js?v=22"></script>
 </body>
 </html>
