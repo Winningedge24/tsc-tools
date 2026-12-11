@@ -394,7 +394,7 @@
     paintJournalTrades(date);
   }
 
-  function openHome(view) {
+  function openHome(view, date) {
     if (daySaveTimer) window.clearTimeout(daySaveTimer);
     daySaveTimer = 0;
     if (dayDirty) flushDaySave();
@@ -406,7 +406,7 @@
     if (choices) choices.hidden = true;
     if (picker) picker.hidden = !showPicker;
     if (showPicker) paintPicker();
-    else loadDayJournal(selectableDay(readJournal()));
+    else loadDayJournal(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date : selectableDay(readJournal()));
     openDialog("reflect-home");
   }
 
@@ -748,7 +748,7 @@
   doc.getElementById("log-cancel").addEventListener("click", function () { closeDialog("log-dialog"); });
   doc.getElementById("log-dialog").addEventListener("close", leaveLogHash);
   doc.addEventListener("tsc-journal-day", function (event) {
-    openDayJournal(event.detail && event.detail.date);
+    openHome("day", event.detail && event.detail.date);
   });
   doc.getElementById("log-csv").addEventListener("click", function () {
     var button = doc.getElementById("import-csv");
