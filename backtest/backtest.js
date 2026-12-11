@@ -19,6 +19,7 @@
     sessionId: "",
     sessionName: "Replay",
     tf: "1m",
+    stepTf: "1m",
     speed: 2,
     vwapOn: true,
     vwapMode: "globex",
@@ -241,6 +242,7 @@
     syncSpeedLabel();
     if (document.activeElement !== $("tf")) $("tf").value = S.tf || "1m";
     if (chartUi) chartUi.refreshTf();
+    refreshStepTf();
     var dollars = s.riskMode === "dollars";
     $("mode-points").setAttribute("aria-pressed", dollars ? "false" : "true");
     $("mode-dollars").setAttribute("aria-pressed", dollars ? "true" : "false");
@@ -453,10 +455,37 @@
     syncStepPill();
   }
 
+  function refreshStepTf() {
+    var sel = $("step-tf");
+    if (!sel || !engine.TIMEFRAMES) return;
+    var base = S.meta && S.meta.barMs > 0 ? S.meta.barMs : 0;
+    var allowed = engine.TIMEFRAMES.filter(function (tf) {
+      return engine.stepFitsBase(tf.id, base);
+    });
+    if (!allowed.length) allowed = engine.TIMEFRAMES.slice();
+    var current = S.stepTf || "1m";
+    var ok = false;
+    for (var i = 0; i < allowed.length; i++) if (allowed[i].id === current) ok = true;
+    if (!ok) {
+      current = allowed[0].id;
+      S.stepTf = current;
+    }
+    var signature = allowed.map(function (tf) { return tf.id; }).join(",");
+    if (sel.getAttribute("data-steps") !== signature) {
+      sel.innerHTML = allowed.map(function (tf) {
+        return "<option value=\"" + tf.id + "\">" + tf.label + "</option>";
+      }).join("");
+      sel.setAttribute("data-steps", signature);
+    }
+    if (document.activeElement !== sel && sel.value !== current) sel.value = current;
+  }
+
+  function replayStepMs() {
+    return engine.timeframeMs(S.stepTf || ($("step-tf") && $("step-tf").value) || "1m");
+  }
+
   function syncStepPill() {
-    var pill = $("step-pill");
-    if (!pill) return;
-    pill.textContent = ($("tf") && $("tf").value) || S.tf || "1m";
+    refreshStepTf();
   }
 
   function syncSpeedLabel() {
@@ -816,6 +845,7 @@
       if (S.booting) S.provisionalId = S.sessionId;
       S.sessionName = dataset.demo ? "BTC demo" : (dataset.symbol || dataset.name || "Replay");
       S.tf = "1m";
+      S.stepTf = "1m";
       clearEvalState();
       S.prop = engine.defaultProp();
       resetEngine();
@@ -895,7 +925,7 @@
       if (blockedByEnd()) markSessionComplete();
       return false;
     }
-    var next = engine.stepCursor(S.bars, S.cursor, engine.timeframeMs($("tf").value || "1m"));
+    var next = engine.stepCursor(S.bars, S.cursor, replayStepMs());
     var limit = endLimitIndex();
     if (next > limit) next = limit;
     if (next === S.cursor) {
@@ -1538,7 +1568,7 @@
 
   function rewindOne(fromReverse) {
     if (!S.bars.length || S.cursor <= 0) return false;
-    var prev = engine.stepCursorBack(S.bars, S.cursor, engine.timeframeMs($("tf").value || "1m"));
+    var prev = engine.stepCursorBack(S.bars, S.cursor, replayStepMs());
     if (prev >= S.cursor) return false;
     return beginRewind(prev, "step", fromReverse);
   }
@@ -1994,6 +2024,7 @@
       cursor: S.cursor,
       rangeStart: S.rangeStart,
       tf: $("tf").value || S.tf || "1m",
+      stepTf: S.stepTf || ($("step-tf") && $("step-tf").value) || "1m",
       speed: Number($("speed").value) || 2,
       vwapOn: chartUi ? chartUi.vwapOn() : S.vwapOn !== false,
       vwapMode: S.vwapMode,
@@ -2187,6 +2218,7 @@
     S.rangeStart = session.rangeStart || null;
     S.prop = session.prop ? engine.copyPlan(session.prop) : engine.defaultProp();
     S.tf = session.tf || (session.summary && session.summary.tf) || "1m";
+    S.stepTf = session.stepTf || S.tf || "1m";
     S.speed = session.speed || 2;
     S.vwapOn = session.vwapOn !== false;
     S.vwapMode = session.vwapMode || (dataset && dataset.demo ? "utc" : "globex");
@@ -2567,6 +2599,7 @@
       return "<option value=\"" + tf.id + "\">" + tf.label + "</option>";
     }).join("");
     $("tf").value = "1m";
+    refreshStepTf();
     $("instrument").innerHTML = engine.INSTRUMENTS.map(function (item) {
       var suffix = item.id === "custom" ? "" : " · $" + item.pointValue + "/pt";
       return "<option value=\"" + item.id + "\">" + item.label + suffix + "</option>";
@@ -2925,11 +2958,16 @@
     $("tf").addEventListener("change", function () {
       S.tf = this.value;
       if (chartUi) chartUi.refreshTf();
+      S.candleCache = null;
       S.painted = [];
-      paint(true);
+      paint(false);
       if (S.meta && S.meta.barMs && S.meta.barMs > engine.timeframeMs(S.tf) * 1.5) {
         setStatus("These bars are wider than " + S.tf + ", so a smaller timeframe cannot add detail.");
       }
+      scheduleSave();
+    });
+    if ($("step-tf")) $("step-tf").addEventListener("change", function () {
+      S.stepTf = this.value;
       scheduleSave();
     });
     $("go").addEventListener("click", function () { seek(readStart()); });

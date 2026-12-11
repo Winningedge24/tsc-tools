@@ -56,6 +56,60 @@ check("databento ISO and symbol filter", function () {
   assert.strictEqual(mnq.bars[1].c, 21008);
 });
 
+check("databento front-month stitch drops spreads", function () {
+  var csv = [
+    "ts_event,open,high,low,close,volume,symbol",
+    "2024-01-02T14:30:00.000000000Z,21000,21010,20990,21005,100,MNQH5",
+    "2024-01-02T14:31:00.000000000Z,21005,21012,21001,21008,100,MNQH5",
+    "2024-01-02T14:30:00.000000000Z,20000,20010,19990,20005,50,MNQM5",
+    "2024-01-02T14:31:00.000000000Z,20005,20012,20001,20008,50,MNQM5",
+    "2024-01-02T14:32:00.000000000Z,100,101,99,100,9999,MNQH5-MNQM5",
+    "2024-01-03T14:30:00.000000000Z,21100,21110,21090,21105,10,MNQH5",
+    "2024-01-03T14:30:00.000000000Z,20100,20120,20090,20110,500,MNQM5"
+  ].join("\n");
+  var stitched = parse.parse(csv, {});
+  assert.strictEqual(stitched.ok, true);
+  assert.strictEqual(stitched.needsSymbol, false);
+  assert.strictEqual(stitched.stitched, true);
+  assert.strictEqual(stitched.symbols.length, 1);
+  assert.strictEqual(stitched.symbols[0].symbol, "MNQ");
+  assert.strictEqual(stitched.bars.length, 3);
+  assert.strictEqual(stitched.bars[0].o, 21000);
+  assert.strictEqual(stitched.bars[1].c, 21008);
+  assert.strictEqual(stitched.bars[2].o, 20100);
+  assert.strictEqual(stitched.bars[2].v, 500);
+  var picked = parse.parse(csv, { symbol: "MNQM5" });
+  assert.strictEqual(picked.ok, true);
+  assert.strictEqual(picked.stitched, undefined);
+  assert.strictEqual(picked.bars.length, 3);
+  assert.strictEqual(picked.bars[0].o, 20000);
+  assert.strictEqual(picked.bars[2].o, 20100);
+  var mixed = [
+    "ts_event,open,high,low,close,volume,symbol",
+    "2024-01-02T14:30:00.000000000Z,21000,21010,20990,21005,100,MNQH5",
+    "2024-01-02T14:30:00.000000000Z,5000,5002,4998,5001,80,MESH5",
+    "2024-01-02T14:31:00.000000000Z,1,2,1,1,9000,MNQH5-MNQM5"
+  ].join("\n");
+  var pending = parse.parse(mixed, {});
+  assert.strictEqual(pending.needsSymbol, true);
+  assert.strictEqual(pending.bars.length, 0);
+  assert.strictEqual(pending.symbols.length, 2);
+  assert.strictEqual(pending.symbols[0].symbol, "MNQH5");
+  assert.strictEqual(pending.symbols[1].symbol, "MESH5");
+  var one = [
+    "ts_event,open,high,low,close,volume,symbol",
+    "2024-01-02T14:30:00.000000000Z,21000,21010,20990,21005,100,MNQH5",
+    "2024-01-02T14:31:00.000000000Z,21005,21012,21001,21008,80,MNQH5",
+    "2024-01-02T14:32:00.000000000Z,1,2,1,1,50,MNQH5-MNQM5"
+  ].join("\n");
+  var single = parse.parse(one, {});
+  assert.strictEqual(single.ok, true);
+  assert.strictEqual(single.needsSymbol, false);
+  assert.strictEqual(single.symbols[0].symbol, "MNQH5");
+  assert.strictEqual(single.bars.length, 2);
+  assert.strictEqual(single.bars[1].c, 21008);
+});
+
 check("databento nanoseconds and 1e9 prices", function () {
   var csv = [
     "ts_event,rtype,publisher_id,instrument_id,open,high,low,close,volume,symbol",
@@ -266,6 +320,31 @@ check("manual close, breakeven, and aggregation", function () {
   assert.strictEqual(engine.stepCursorBack(bars, 4, 300000), 0);
   assert.strictEqual(engine.stepCursorBack(bars, 5, 300000), 4);
   assert.strictEqual(engine.stepCursorBack(bars, 2, 60000), 1);
+});
+
+check("replay step can walk inside a higher chart bucket", function () {
+  var base = Math.floor(Date.UTC(2024, 0, 2, 14, 30) / 900000) * 900000;
+  var bars = [];
+  for (var i = 0; i < 4; i++) {
+    bars.push(bar(base + i * 60000, 100 + i, 110 + i, 90 - i, 105 + i));
+    bars[i].v = 10 + i;
+  }
+  var partial = engine.aggregate(bars, 0, 2, 900000);
+  assert.strictEqual(partial.length, 1);
+  assert.strictEqual(partial[0].o, bars[0].o);
+  assert.strictEqual(partial[0].h, bars[2].h);
+  assert.strictEqual(partial[0].l, bars[2].l);
+  assert.strictEqual(partial[0].c, bars[2].c);
+  assert.strictEqual(partial[0].v, 33);
+  assert.strictEqual(engine.stepCursor(bars, 0, 60000), 1);
+  assert.strictEqual(engine.stepCursor(bars, 1, 60000), 2);
+  assert.strictEqual(engine.stepCursorBack(bars, 2, 60000), 1);
+  assert.strictEqual(engine.stepCursor(bars, 0, 900000), 3);
+  assert.strictEqual(engine.stepFitsBase("1m", 60000), true);
+  assert.strictEqual(engine.stepFitsBase("1m", 300000), false);
+  assert.strictEqual(engine.stepFitsBase("2m", 300000), false);
+  assert.strictEqual(engine.stepFitsBase("5m", 300000), true);
+  assert.strictEqual(engine.stepFitsBase("15m", null), true);
 });
 
 check("buy then sell of the same size flattens", function () {

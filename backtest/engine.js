@@ -47,6 +47,12 @@
     return 60000;
   }
 
+  function stepFitsBase(id, barMs) {
+    var base = Number(barMs);
+    if (!(base > 0)) return true;
+    return timeframeMs(id) + 1 >= base * 0.75;
+  }
+
   function createState(opts) {
     var o = opts || {};
     var point = num(o.pointValue);
@@ -1195,6 +1201,7 @@
     FILL_NOTE: FILL_NOTE,
     roundMoney: roundMoney,
     timeframeMs: timeframeMs,
+    stepFitsBase: stepFitsBase,
     createState: createState,
     queueMarket: queueMarket,
     openMarket: openMarket,

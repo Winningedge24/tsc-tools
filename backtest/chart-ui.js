@@ -25,21 +25,23 @@
 
   var ICONS = {
     cursor: '<path d="M5 3.5 11.2 20l1.7-6.1L19 12.2 5 3.5z"/>',
-    trend: '<path d="M4 18 18 6"/><path d="M14 6h4v4"/>',
+    trend: '<path d="M7.4 16.2 16.6 7.6"/><circle cx="5.6" cy="18" r="2.1"/><circle cx="18.4" cy="6" r="2.1"/>',
     ray: '<path d="M4 17 16 7"/><path d="M12.2 7H16v3.8"/>',
     hline: '<path d="M3 12h18"/><circle cx="12" cy="12" r="2"/>',
     hray: '<path d="M8 12h13"/><circle cx="7" cy="12" r="2"/>',
     vline: '<path d="M12 3v18"/><circle cx="12" cy="12" r="2"/>',
     rect: '<rect x="5" y="6" width="14" height="12" rx="1.5"/>',
-    fib: '<path d="M4 7h16M4 12h16M4 17h16"/><path d="M6 17 16 7"/>',
+    fib: '<path d="M4 4.5h16M9.2 9.2H20M4 13.8h16M9.2 18.5H20"/><circle cx="6.2" cy="9.2" r="1.85"/><circle cx="6.2" cy="18.5" r="1.85"/>',
+    geo: '<path d="M6.2 16.2 10.2 6.4 15.2 12.2 19.4 6.6"/><circle cx="6.2" cy="16.2" r="1.7"/><circle cx="10.2" cy="6.4" r="1.7"/><circle cx="15.2" cy="12.2" r="1.7"/><circle cx="19.4" cy="6.6" r="1.7"/>',
+    position: '<path d="M8.4 6.5H20M8.4 17.5H20"/><circle cx="6" cy="6.5" r="1.85"/><circle cx="6" cy="17.5" r="1.85"/><path d="M11.2 8.6v6.6h4.4"/>',
     long: '<path d="M6 16h12"/><path d="M8 16V8h8v8"/><path d="M12 13.5V9.5M10.4 11 12 9.4 13.6 11"/>',
     short: '<path d="M6 8h12"/><path d="M8 8v8h8V8"/><path d="M12 10.5v4M10.4 13 12 14.6 13.6 13"/>',
-    text: '<path d="M6 6h12M12 6v12M9 18h6"/>',
-    magnet: '<path d="M7 12V8a5 5 0 0 1 10 0v4"/><path d="M7 12v2.5M17 12v2.5M7 16.5h3.2M13.8 16.5H17"/>',
-    trash: '<path d="M5 8h14M9 8V6h6v2M8 8l1 11h6l1-11"/>',
+    text: '<path d="M5 5.2h14M5 5.2v2.3M19 5.2v2.3M12 5.2v12.2M9.2 17.6h5.6"/>',
+    magnet: '<path d="M7 13.2V8.6a5 5 0 0 1 10 0v4.6"/><path d="M7 13v4.4h3.15V13M13.85 13v4.4H17V13"/>',
+    trash: '<path d="M4.8 7.2h14.4M9.2 7.2V5.2h5.6v2M7.4 7.4l.9 12h7.4l.9-12M10.2 10.4v6M13.8 10.4v6"/>',
     eraser: '<path d="M4 14.5 13.2 5.3a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8L10 19.5H5.2L4 14.5z"/><path d="M8 20h12"/>',
     clear: '<path d="M4 13 12 5l7 7-7 7H4v-6z"/>',
-    crosshair: '<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="2.2"/>',
+    crosshair: '<path d="M12 2.4v5.2M12 16.4v5.2M2.4 12h5.2M16.4 12h5.2"/>',
     extended: '<path d="M3 19 21 5"/><path d="M3 19 6.2 16.6M21 5 17.8 7.4"/>',
     cross: '<path d="M12 4v16M4 12h16"/>',
     channel: '<path d="M4 16 16 6M8 19 20 9"/><path d="M6 14.5 10 16.5"/>',
@@ -47,29 +49,32 @@
     prange: '<path d="M7 6h10M7 18h10M12 6v12"/><path d="M10 8.5 12 6.5 14 8.5M10 15.5 12 17.5 14 15.5"/>',
     drange: '<path d="M7 4v16M17 4v16M7 12h10"/>',
     dprange: '<rect x="5" y="6" width="14" height="12" rx="1"/><path d="M5 18 19 6"/>',
-    brush: '<path d="M4 16c2-1 3-4 5-4s2 3 4 3 3-2 5-3"/><path d="M14 5l3 3"/>',
+    brush: '<path d="M14.6 3.8c1.7 1.15 2.35 3.15 1.15 4.7L8.7 16.6c-.7.95-2 .95-2.75 0-.85-.95-.6-2.2.25-2.95l7.05-6.7c.85-1 .95-2.15 1.35-3.15z"/><path d="M12.15 7.15 16.7 11.5"/>',
     highlighter: '<path d="M4 15c2.2-.4 3.4-2.2 5.2-2.2 1.6 0 2.2 1.6 4 1.6 1.8 0 2.6-1.4 4.8-1.6"/>',
     arrow: '<path d="M5 17 17 7"/><path d="M11 7h6v6"/>',
     ellipse: '<ellipse cx="12" cy="12" rx="7" ry="5"/>',
     path: '<path d="M4 16 9 8l5 6 6-8"/>',
     callout: '<path d="M6 15 10 8h8v7H10z"/><path d="M8 15 6 19"/>',
     price: '<path d="M5 12h6"/><rect x="11" y="8" width="8" height="8" rx="1.5"/>',
-    measure: '<path d="M5 19 19 5"/><path d="M5 19v-4M5 19h4M19 5v4M19 5h-4"/>',
-    zoom: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="M14.5 14.5 20 20M8.5 10.5h4M10.5 8.5v4"/>',
-    lock: '<rect x="6" y="10" width="12" height="9" rx="1.5"/><path d="M8.5 10V8a3.5 3.5 0 0 1 7 0v2"/>',
+    measure: '<g transform="rotate(-45 12 12)"><rect x="3.2" y="9" width="17.6" height="6" rx="0.9"/><path d="M7 9v2.15M10.3 9v3.15M13.6 9v2.15M16.9 9v3.15"/></g>',
+    zoom: '<circle cx="10.2" cy="10.2" r="5.6"/><path d="M14.4 14.4 20.2 20.2M10.2 7.7v5M7.7 10.2h5"/>',
+    lock: '<rect x="6" y="11" width="12" height="8.4" rx="1.4"/><path d="M8.6 11V8.1a3.4 3.4 0 0 1 6.8 0V11"/>',
+    unlock: '<rect x="6" y="11" width="12" height="8.4" rx="1.4"/><path d="M8.6 11V8.1a3.4 3.4 0 0 1 6.6-1"/>',
     eye: '<path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.2"/>',
+    eyebrush: '<path d="M2.2 12.2S5.8 7.6 11.2 7.6 20.2 12.2 20.2 12.2 16.6 16.8 11.2 16.8 2.2 12.2 2.2 12.2z"/><circle cx="11.2" cy="12.2" r="2"/><path d="M16.2 16.4c.7-.8 1.9-.7 2.5.1l.5.7-2.3 2.2-.6-.6c-.7-.8-.8-1.7-.1-2.4z"/>',
     eyeoff: '<path d="M4 5 20 19"/><path d="M9.2 6.8A9 9 0 0 1 12 6.5C18 6.5 21.5 12 21.5 12a16 16 0 0 1-3.1 3.6"/><path d="M6.1 8.2C3.8 10 2.5 12 2.5 12S6 17.5 12 17.5c1.2 0 2.3-.2 3.2-.6"/>',
-    stay: '<path d="M8 7h8v3H8z"/><path d="M9 10v7M15 10v7M8 17h8"/>',
+    stay: '<path d="M4.2 16.8 5.6 12.2 13.2 4.6l2.7 2.7-7.6 7.6-4.1 1.9z"/><path d="M11.6 6.2 15.2 9.8"/><rect x="14.5" y="14.4" width="6" height="4.8" rx="0.8"/><path d="M15.9 14.4v-1.15a1.6 1.6 0 0 1 3.2 0V14.4"/>',
     chevron: '<path d="M9 7l5 5-5 5"/>'
   };
 
   var DRAW_GROUPS = [
-    { id: "cursor", tools: [["crosshair", "crosshair", "Crosshair"], ["select", "cursor", "Pointer"]] },
-    { id: "trend", tools: [["trend", "trend", "Trend Line"], ["ray", "ray", "Ray"], ["extended", "extended", "Extended Line"], ["hline", "hline", "Horizontal Line"], ["hray", "hray", "Horizontal Ray"], ["vline", "vline", "Vertical Line"], ["cross", "cross", "Cross Line"], ["channel", "channel", "Parallel Channel"]] },
-    { id: "fib", tools: [["fib", "fib", "Fib Retracement"], ["fibext", "fibext", "Trend-Based Fib Extension"]] },
-    { id: "proj", tools: [["long", "long", "Long Position"], ["short", "short", "Short Position"], ["prange", "prange", "Price Range"], ["drange", "drange", "Date Range"], ["dprange", "dprange", "Date & Price Range"]] },
-    { id: "shape", tools: [["brush", "brush", "Brush"], ["highlighter", "highlighter", "Highlighter"], ["arrow", "arrow", "Arrow"], ["rect", "rect", "Rectangle"], ["ellipse", "ellipse", "Circle / Ellipse"], ["path", "path", "Path"]] },
-    { id: "text", tools: [["text", "text", "Text"], ["callout", "callout", "Callout"], ["price", "price", "Price Label"]] }
+    { id: "cursor", icon: "crosshair", label: "Crosshair", tools: [["crosshair", "crosshair", "Crosshair"], ["select", "cursor", "Pointer"]] },
+    { id: "trend", icon: "trend", label: "Trend Line", tools: [["trend", "trend", "Trend Line"], ["ray", "ray", "Ray"], ["extended", "extended", "Extended Line"], ["hline", "hline", "Horizontal Line"], ["hray", "hray", "Horizontal Ray"], ["vline", "vline", "Vertical Line"], ["cross", "cross", "Cross Line"], ["channel", "channel", "Parallel Channel"]] },
+    { id: "fib", icon: "fib", label: "Fib Retracement", tools: [["fib", "fib", "Fib Retracement"], ["fibext", "fibext", "Trend-Based Fib Extension"]] },
+    { id: "geo", icon: "geo", label: "Patterns", tools: [["rect", "rect", "Rectangle"], ["ellipse", "ellipse", "Circle / Ellipse"], ["path", "path", "Path"], ["arrow", "arrow", "Arrow"]] },
+    { id: "proj", icon: "position", label: "Long / Short Position", tools: [["long", "long", "Long Position"], ["short", "short", "Short Position"], ["prange", "prange", "Price Range"], ["drange", "drange", "Date Range"], ["dprange", "dprange", "Date & Price Range"]] },
+    { id: "brush", icon: "brush", label: "Brush", tools: [["brush", "brush", "Brush"], ["highlighter", "highlighter", "Highlighter"]] },
+    { id: "text", icon: "text", label: "Text", tools: [["text", "text", "Text"], ["callout", "callout", "Callout"], ["price", "price", "Price Label"]] }
   ];
 
   function create(deps) {
@@ -80,7 +85,9 @@
     var panes = {};
     var drawings = null;
     var railTool = {};
-    DRAW_GROUPS.forEach(function (group) { railTool[group.id] = group.id === "cursor" ? "select" : group.tools[0][0]; });
+    DRAW_GROUPS.forEach(function (group) { railTool[group.id] = group.tools[0][0]; });
+    var panDrag = null;
+    var eatMenu = false;
     var flyoutGroup = "";
     var bound = false;
     var rangeLock = false;
@@ -141,7 +148,7 @@
     }
 
     function icon(name) {
-      return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || "") + "</svg>";
+      return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || "") + "</svg>";
     }
 
     function findStudy(id) {
@@ -1254,10 +1261,11 @@
         var id = btn.getAttribute("data-group");
         var current = railTool[id] || btn.getAttribute("data-tool");
         var meta = toolMeta(current);
+        var group = groupFor(current);
+        var title = group && group.label ? group.label : meta[2];
         btn.setAttribute("data-tool", current);
-        btn.innerHTML = icon(meta[1]);
-        btn.title = meta[2];
-        btn.setAttribute("aria-label", meta[2]);
+        btn.title = title;
+        btn.setAttribute("aria-label", title);
       });
       document.querySelectorAll("[data-tool]").forEach(function (btn) {
         var on = btn.getAttribute("data-tool") === tool;
@@ -1344,8 +1352,8 @@
       S.chart.applyOptions({
         handleScroll: {
           mouseWheel: true,
-          pressedMouseMove: select,
-          horzTouchDrag: select,
+          pressedMouseMove: true,
+          horzTouchDrag: true,
           vertTouchDrag: false
         },
         handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
@@ -1357,9 +1365,12 @@
     function railMain(group) {
       var current = railTool[group.id] || group.tools[0][0];
       var meta = toolMeta(current);
-      var on = current === "select";
+      var active = drawings ? drawings.getTool() : "crosshair";
+      var on = current === active;
+      var glyph = group.icon || meta[1];
+      var title = group.label || meta[2];
       return '<div class="bt-rail-item">' +
-        '<button type="button" class="bt-tool bt-rail-main' + (on ? " is-on" : "") + '" data-group="' + group.id + '" data-tool="' + current + '" aria-pressed="' + (on ? "true" : "false") + '" title="' + meta[2] + '" aria-label="' + meta[2] + '">' + icon(meta[1]) + "</button>" +
+        '<button type="button" class="bt-tool bt-rail-main' + (on ? " is-on" : "") + '" data-group="' + group.id + '" data-tool="' + current + '" aria-pressed="' + (on ? "true" : "false") + '" title="' + title + '" aria-label="' + title + '">' + icon(glyph) + "</button>" +
         '<button type="button" class="bt-rail-arrow" data-flyout="' + group.id + '" aria-expanded="false" aria-haspopup="menu" title="' + group.tools.map(function (tool) { return tool[2]; }).join(", ") + '" aria-label="Open ' + meta[2] + ' menu">' + icon("chevron") + "</button>" +
         "</div>";
     }
@@ -1369,15 +1380,15 @@
       if (!host || host.childNodes.length) return;
       var html = '<div class="bt-rail">';
       DRAW_GROUPS.forEach(function (group) { html += railMain(group); });
-      html += '<button type="button" class="bt-tool" data-tool="measure" aria-pressed="false" title="Measure" aria-label="Measure">' + icon("measure") + "</button>";
-      html += '<button type="button" class="bt-tool" data-tool="zoom" aria-pressed="false" title="Zoom" aria-label="Zoom">' + icon("zoom") + "</button>";
+      html += '<button type="button" class="bt-tool" data-tool="measure" aria-pressed="false" title="Ruler" aria-label="Ruler">' + icon("measure") + "</button>";
+      html += '<button type="button" class="bt-tool" data-tool="zoom" aria-pressed="false" title="Zoom in" aria-label="Zoom in">' + icon("zoom") + "</button>";
       html += '<span class="bt-rail-sep"></span>';
-      html += '<button type="button" class="bt-tool" data-action="magnet" aria-pressed="false" title="Magnet mode" aria-label="Magnet mode">' + icon("magnet") + "</button>";
+      html += '<button type="button" class="bt-tool" data-action="magnet" aria-pressed="false" title="Magnet" aria-label="Magnet">' + icon("magnet") + "</button>";
       html += '<button type="button" class="bt-tool" data-action="stay" aria-pressed="false" title="Stay in drawing mode" aria-label="Stay in drawing mode">' + icon("stay") + "</button>";
-      html += '<button type="button" class="bt-tool" data-action="lock" aria-pressed="false" title="Lock all drawings" aria-label="Lock all drawings">' + icon("lock") + "</button>";
-      html += '<button type="button" class="bt-tool" data-action="hide" aria-pressed="false" title="Hide drawings" aria-label="Hide or show drawings">' + icon("eye") + "</button>";
+      html += '<button type="button" class="bt-tool" data-action="lock" aria-pressed="false" title="Lock all drawings" aria-label="Lock all drawings">' + icon("unlock") + "</button>";
+      html += '<button type="button" class="bt-tool" data-action="hide" aria-pressed="false" title="Hide all drawings" aria-label="Hide all drawings">' + icon("eyebrush") + "</button>";
       html += '<span class="bt-rail-sep"></span>';
-      html += '<button type="button" class="bt-tool bt-clear" data-action="clear" title="Remove all drawings" aria-label="Remove all drawings">' + icon("trash") + "</button>";
+      html += '<button type="button" class="bt-tool bt-clear" data-action="clear" title="Remove drawings" aria-label="Remove drawings">' + icon("trash") + "</button>";
       html += '<label class="bt-swatch" title="Drawing color"><input id="draw-color" type="color" value="' + theme().accent + '" aria-label="Drawing color"></label>';
       html += "</div>";
       host.innerHTML = html;
@@ -1629,14 +1640,133 @@
       }
       el.addEventListener("touchend", endOwnedTouch, { capture: true, passive: false });
       el.addEventListener("touchcancel", endOwnedTouch, { capture: true, passive: false });
+      function mousePan(event) {
+        return !event.pointerType || event.pointerType === "mouse";
+      }
+
+      function onScaleChrome(event) {
+        if (!S.chart) return false;
+        var rect = el.getBoundingClientRect();
+        var x = event.clientX - rect.left;
+        var y = event.clientY - rect.top;
+        var scaleW = 0;
+        var timeH = 0;
+        try { scaleW = S.chart.priceScale("right").width() || 0; } catch (err) { scaleW = 0; }
+        try { timeH = S.chart.timeScale().height() || 0; } catch (err2) { timeH = 0; }
+        if (scaleW > 0 && x >= rect.width - scaleW) return true;
+        if (timeH > 0 && y >= rect.height - timeH) return true;
+        return false;
+      }
+
+      function beginPan(event) {
+        if (!S.chart) return;
+        var range = null;
+        var price = null;
+        try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
+        try { price = S.chart.priceScale("right").getVisibleRange(); } catch (err2) { price = null; }
+        var perPx = 0;
+        var height = el.clientHeight || 1;
+        if (S.candle) {
+          var top = S.candle.coordinateToPrice(0);
+          var bot = S.candle.coordinateToPrice(height);
+          if (top != null && bot != null && top !== bot) {
+            perPx = (top - bot) / height;
+            if (!price || !(price.from < price.to)) price = { from: Math.min(top, bot), to: Math.max(top, bot) };
+          }
+        }
+        var tsW = el.clientWidth || 1;
+        try {
+          var width = S.chart.timeScale().width();
+          if (width > 0) tsW = width;
+        } catch (err3) { /* use the plot width */ }
+        panDrag = {
+          id: event.pointerId,
+          button: event.button,
+          x: event.clientX,
+          y: event.clientY,
+          range: range ? { from: range.from, to: range.to } : null,
+          price: price && price.from < price.to ? { from: price.from, to: price.to } : null,
+          perPx: perPx,
+          tsW: tsW,
+          moved: false
+        };
+        try { el.setPointerCapture(event.pointerId); } catch (err4) { /* ignore */ }
+      }
+
+      function movePan(event) {
+        if (!panDrag || panDrag.id !== event.pointerId || !S.chart) return false;
+        var dx = event.clientX - panDrag.x;
+        var dy = event.clientY - panDrag.y;
+        if (!panDrag.moved) {
+          if (dx * dx + dy * dy < 9) return true;
+          panDrag.moved = true;
+          el.style.cursor = "grabbing";
+        }
+        if (panDrag.range) {
+          var span = panDrag.range.to - panDrag.range.from;
+          var shift = dx * (span / (panDrag.tsW || 1));
+          try {
+            S.chart.timeScale().setVisibleLogicalRange({
+              from: panDrag.range.from - shift,
+              to: panDrag.range.to - shift
+            });
+          } catch (err) { /* chart gone */ }
+        }
+        if (panDrag.price && panDrag.perPx && Math.abs(dy) >= 2) {
+          var dPrice = dy * panDrag.perPx;
+          try {
+            S.chart.priceScale("right").applyOptions({ autoScale: false });
+            S.chart.priceScale("right").setVisibleRange({
+              from: panDrag.price.from + dPrice,
+              to: panDrag.price.to + dPrice
+            });
+          } catch (err2) { /* ignore */ }
+          if (drawings) drawings.render();
+        }
+        return true;
+      }
+
+      function endPan(event) {
+        if (!panDrag) return false;
+        if (event && panDrag.id !== event.pointerId) return false;
+        var moved = panDrag.moved;
+        var button = panDrag.button;
+        panDrag = null;
+        if (moved && button === 2) eatMenu = true;
+        if (el.style.cursor === "grabbing") el.style.cursor = "";
+        return moved;
+      }
+
+      function wantsChartPan(event) {
+        if (!mousePan(event) || onScaleChrome(event) || hitLine(event)) return false;
+        var toolNow = drawings ? drawings.getTool() : "crosshair";
+        if (toolNow === "crosshair") return true;
+        if (toolNow === "select") return !(drawings && drawings.hitAt(event));
+        return false;
+      }
+
       document.addEventListener("pointerdown", function (event) {
         if (!event.target || !el.contains(event.target)) return;
-        if (event.button != null && event.button !== 0) return;
         if (event.pointerType !== "touch" && event.ctrlKey) return;
+        if (mousePan(event) && event.button === 2) {
+          event.preventDefault();
+          event.stopPropagation();
+          finishHold("cancel");
+          if (drawings) drawings.cancelGesture();
+          var onDrawing = !!(drawings && drawings.hitAt(event));
+          if (!onDrawing && !hitLine(event)) {
+            closeDrawMenu();
+            if (drawings && drawings.getTool() !== "crosshair") drawings.setTool("crosshair");
+            if (!onScaleChrome(event)) beginPan(event);
+          }
+          return;
+        }
+        if (event.button != null && event.button !== 0) return;
         pointers[event.pointerId] = true;
         if (Object.keys(pointers).length > 1) {
           finishHold("cancel");
           if (drawings) drawings.cancelGesture();
+          endPan();
           return;
         }
         if (deps.barPickActive && deps.barPickActive()) {
@@ -1664,6 +1794,13 @@
           try { el.setPointerCapture(event.pointerId); } catch (err2) { /* ignore */ }
           return;
         }
+        if (wantsChartPan(event)) {
+          if (drawings && drawings.getTool() === "select") drawings.pointerDown(event);
+          beginPan(event);
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         if (drawings && drawings.pointerDown(event)) {
           if (drawings.getTool() !== "text") {
             try { el.setPointerCapture(event.pointerId); } catch (err3) { /* ignore */ }
@@ -1673,6 +1810,12 @@
         }
       }, { capture: true, passive: false });
       el.addEventListener("pointermove", function (event) {
+        if (panDrag && panDrag.id === event.pointerId) {
+          movePan(event);
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         if (deps.barPickActive && deps.barPickActive()) {
           el.style.cursor = "crosshair";
           return;
@@ -1707,6 +1850,14 @@
       }, true);
       function endPointer(event) {
         if (event && event.pointerId != null) delete pointers[event.pointerId];
+        if (panDrag && event && panDrag.id === event.pointerId) {
+          var moved = endPan(event);
+          if (moved) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+          return;
+        }
         if (S.drag) {
           S.drag = "";
           if (deps.onBracketEnd) deps.onBracketEnd();
@@ -1728,6 +1879,11 @@
       el.addEventListener("contextmenu", function (event) {
         event.preventDefault();
         event.stopPropagation();
+        if (eatMenu) {
+          eatMenu = false;
+          closeDrawMenu();
+          return;
+        }
         if (hold && !hold.settled) {
           hold.fired = true;
           clearHoldTimer();
@@ -1736,8 +1892,8 @@
           closeDrawMenu();
           return;
         }
-        var hit = drawings.hitAt(event);
-        if (!hit || !drawings.select(hit.id)) {
+        var menuHit = drawings.hitAt(event);
+        if (!menuHit || !drawings.select(menuHit.id)) {
           closeDrawMenu();
           return;
         }
@@ -2023,14 +2179,17 @@
             drawings.setLocked(locked);
             btn.classList.toggle("is-on", locked);
             btn.setAttribute("aria-pressed", locked ? "true" : "false");
+            btn.innerHTML = icon(locked ? "lock" : "unlock");
+            btn.title = locked ? "Unlock all drawings" : "Lock all drawings";
+            btn.setAttribute("aria-label", btn.title);
           } else if (action === "hide" && drawings.setHidden) {
             var hidden = !drawings.getHidden();
             drawings.setHidden(hidden);
             btn.classList.toggle("is-on", hidden);
             btn.setAttribute("aria-pressed", hidden ? "true" : "false");
-            btn.title = hidden ? "Show drawings" : "Hide drawings";
-            btn.setAttribute("aria-label", hidden ? "Show drawings" : "Hide drawings");
-            btn.innerHTML = icon(hidden ? "eyeoff" : "eye");
+            btn.title = hidden ? "Show all drawings" : "Hide all drawings";
+            btn.setAttribute("aria-label", btn.title);
+            btn.innerHTML = icon(hidden ? "eyeoff" : "eyebrush");
           } else if (action === "delete") {
             drawings.deleteSelected();
             closeDrawMenu();
