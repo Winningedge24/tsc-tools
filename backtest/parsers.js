@@ -178,7 +178,7 @@
     return (copy[mid - 1] + copy[mid]) / 2;
   }
 
-  function finishBars(result, rows, symbolFilter) {
+  function tallySymbols(result, rows) {
     var counts = {};
     var order = [];
     rows.forEach(function (row) {
@@ -192,31 +192,81 @@
     result.symbols = order.map(function (sym) {
       return { symbol: sym, count: counts[sym] };
     }).sort(function (a, b) { return b.count - a.count; });
-    var named = result.symbols.filter(function (item) { return item.symbol; });
-    if (named.length > 1 && !symbolFilter) {
-      result.needsSymbol = true;
-      result.ok = true;
-      result.errors = [];
-      result.bars = [];
-      result.warnings.push("This file has " + named.length + " symbols. Pick one to replay.");
-      return result;
+  }
+
+  function isSpreadSymbol(symbol) {
+    return String(symbol || "").indexOf("-") !== -1;
+  }
+
+  function cmeRoot(symbol) {
+    var match = /^([A-Z][A-Z0-9]*?)([FGHJKMNQUVXZ])(\d{1,4})$/.exec(String(symbol || "").trim().toUpperCase());
+    if (!match || !match[1]) return "";
+    return match[1];
+  }
+
+  function utcDayKey(ms) {
+    var d = new Date(ms);
+    var month = d.getUTCMonth() + 1;
+    var day = d.getUTCDate();
+    return d.getUTCFullYear() + "-" + (month < 10 ? "0" : "") + month + "-" + (day < 10 ? "0" : "") + day;
+  }
+
+  function stitchFrontMonth(rows) {
+    var named = [];
+    var seen = {};
+    var names = [];
+    for (var i = 0; i < rows.length; i++) {
+      if (!rows[i].symbol) continue;
+      named.push(rows[i]);
+      var sym = String(rows[i].symbol);
+      if (!seen[sym]) {
+        seen[sym] = true;
+        names.push(sym);
+      }
     }
-    var wanted = symbolFilter ? String(symbolFilter).toUpperCase() : "";
-    var bars = [];
-    if (wanted) {
-      var found = false;
-      rows.forEach(function (row) {
-        if (String(row.symbol || "").toUpperCase() === wanted) {
-          found = true;
-          bars.push(row);
+    if (names.length < 2) return null;
+    var root = cmeRoot(names[0]);
+    if (!root) return null;
+    for (var r = 1; r < names.length; r++) {
+      if (cmeRoot(names[r]) !== root) return null;
+    }
+    var byDay = {};
+    for (var b = 0; b < named.length; b++) {
+      var row = named[b];
+      var day = utcDayKey(row.t);
+      var key = String(row.symbol);
+      if (!byDay[day]) byDay[day] = {};
+      if (!byDay[day][key]) byDay[day][key] = { volume: 0, count: 0 };
+      byDay[day][key].volume += row.v > 0 ? row.v : 0;
+      byDay[day][key].count += 1;
+    }
+    var winner = {};
+    Object.keys(byDay).forEach(function (day) {
+      var best = "";
+      var bestVol = -1;
+      var bestCount = -1;
+      Object.keys(byDay[day]).forEach(function (sym) {
+        var rec = byDay[day][sym];
+        var better = rec.volume > bestVol ||
+          (rec.volume === bestVol && rec.count > bestCount) ||
+          (rec.volume === bestVol && rec.count === bestCount && (best === "" || sym < best));
+        if (better) {
+          best = sym;
+          bestVol = rec.volume;
+          bestCount = rec.count;
         }
       });
-      if (!found) {
-        result.ok = false;
-        result.errors.push("That symbol is not in the file.");
-        return result;
-      }
-    } else bars = rows;
+      winner[day] = best;
+    });
+    var kept = [];
+    for (var k = 0; k < named.length; k++) {
+      var item = named[k];
+      if (winner[utcDayKey(item.t)] === String(item.symbol)) kept.push(item);
+    }
+    return { rows: kept, root: root };
+  }
+
+  function commitBars(result, bars, symbolLabel) {
     bars.sort(function (a, b) { return a.t - b.t; });
     var deduped = [];
     for (var i = 0; i < bars.length; i++) {
@@ -225,6 +275,7 @@
       if (last && last.t === bar.t) deduped[deduped.length - 1] = bar;
       else deduped.push(bar);
     }
+    if (symbolLabel) result.symbols = [{ symbol: symbolLabel, count: deduped.length }];
     deduped.forEach(function (bar) { delete bar.symbol; });
     result.bars = deduped;
     result.rowCount = deduped.length;
@@ -242,6 +293,53 @@
     }
     result.ok = true;
     return result;
+  }
+
+  function finishBars(result, rows, symbolFilter) {
+    var wanted = symbolFilter ? String(symbolFilter).toUpperCase() : "";
+    if (wanted) {
+      tallySymbols(result, rows);
+      var matched = [];
+      var found = false;
+      rows.forEach(function (row) {
+        if (String(row.symbol || "").toUpperCase() === wanted) {
+          found = true;
+          matched.push(row);
+        }
+      });
+      if (!found) {
+        result.ok = false;
+        result.errors.push("That symbol is not in the file.");
+        return result;
+      }
+      return commitBars(result, matched);
+    }
+    var outright = [];
+    var spreadCount = 0;
+    rows.forEach(function (row) {
+      if (isSpreadSymbol(row.symbol)) spreadCount++;
+      else outright.push(row);
+    });
+    if (spreadCount) {
+      result.warnings.push("Dropped " + spreadCount + " calendar-spread row" + (spreadCount === 1 ? "" : "s") + ".");
+    }
+    var stitched = stitchFrontMonth(outright);
+    if (stitched) {
+      result.warnings.push("Stitched the front month into " + stitched.root + " by daily volume.");
+      result.stitched = true;
+      return commitBars(result, stitched.rows, stitched.root);
+    }
+    tallySymbols(result, outright);
+    var named = result.symbols.filter(function (item) { return item.symbol; });
+    if (named.length > 1) {
+      result.needsSymbol = true;
+      result.ok = true;
+      result.errors = [];
+      result.bars = [];
+      result.warnings.push("This file has " + named.length + " symbols. Pick one to replay.");
+      return result;
+    }
+    return commitBars(result, outright);
   }
 
   function scalePrices(rows, result) {

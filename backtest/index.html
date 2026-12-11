@@ -8,7 +8,7 @@
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=12">
-  <link rel="stylesheet" href="backtest.css?v=23">
+  <link rel="stylesheet" href="backtest.css?v=25">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -452,7 +452,7 @@
             </div>
           </div>
         </div>
-        <span class="bt-step-pill" id="step-pill">1m</span>
+        <select id="step-tf" class="bt-step-pill" aria-label="Replay step timeframe" title="Replay step timeframe"></select>
         <button type="button" class="bt-transport-btn bt-select-bar" id="select-bar" aria-pressed="false" title="Select bar" aria-label="Select bar" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M10.25 2.75v18.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
@@ -701,7 +701,7 @@
       <ol class="bt-steps">
         <li>Create a free Databento account. New accounts start with a credit.</li>
         <li>Download a CSV with dataset <strong>GLBX.MDP3</strong>, symbol <strong>MNQ</strong>, schema <strong>ohlcv-1m</strong>, and the date range you want.</li>
-        <li>Upload that CSV here. If the file contains several contracts, pick one. A continuous or front-month symbol shows up in the same list.</li>
+        <li>Upload that CSV here. Outright months of the same root are stitched into one front-month series by daily volume, and calendar spreads are skipped. If the file mixes different products, pick one.</li>
       </ol>
 
       <h3>NinjaTrader</h3>
@@ -886,15 +886,15 @@
   <script src="../journal/guide.js?v=9"></script>
   <script src="../journal/journal.js?v=9"></script>
   <script src="time.js?v=2"></script>
-  <script src="parsers.js?v=1"></script>
-  <script src="engine.js?v=14"></script>
+  <script src="parsers.js?v=2"></script>
+  <script src="engine.js?v=15"></script>
   <script src="store.js?v=12"></script>
   <script src="journal-adapter.js?v=1"></script>
-  <script src="drawings.js?v=12"></script>
-  <script src="chart-ui.js?v=15"></script>
+  <script src="drawings.js?v=13"></script>
+  <script src="chart-ui.js?v=17"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=12"></script>
-  <script src="backtest.js?v=22"></script>
+  <script src="backtest.js?v=23"></script>
 </body>
 </html>

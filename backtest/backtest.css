@@ -319,6 +319,19 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.tool select.bt-step-pill {
+  width: auto;
+  min-width: 4.8rem;
+  min-height: 32px;
+  padding: 0 28px 0 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg);
+  border-color: var(--line);
+  cursor: pointer;
+}
 .bt-clock-wrap { position: relative; display: inline-flex; }
 button.bt-clock {
   gap: 6px;
@@ -752,6 +765,11 @@ body.bt-layout-drag, body.bt-layout-drag * { cursor: grabbing !important; user-s
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.bt-toolbar .bt-tool svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.4;
 }
 .bt-tool.is-on, .bt-tool[aria-pressed="true"] {
   background: var(--accent-soft);
@@ -2695,21 +2713,30 @@ body.bt-mode-create .bt-sheet-foot { background: var(--bg); }
   body.bt-mode-replay .bt-ticket-head { justify-content: flex-start; }
   body.bt-mode-replay .bt-chart-col { min-height: 0; }
   body.bt-mode-replay .bt-toolbar {
-    width: 44px;
-    padding: 2px 2px;
-    gap: 0;
-    overflow: visible;
+    width: 52px;
+    padding: 4px 0;
+    gap: 1px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
   }
   body.bt-mode-replay .bt-tool,
   body.bt-mode-replay .bt-swatch {
-    width: 28px;
-    height: 24px;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    flex: none;
   }
-  body.bt-mode-replay .bt-tool svg { width: 15px; height: 15px; }
-  body.bt-mode-replay .bt-rail-sep { margin: 2px 0; }
+  body.bt-mode-replay .bt-toolbar .bt-tool svg {
+    width: 24px;
+    height: 24px;
+    stroke-width: 1.4;
+  }
+  body.bt-mode-replay .bt-rail-sep { margin: 3px 0; }
   body.bt-mode-replay .bt-swatch input[type="color"] {
-    width: 16px;
-    height: 16px;
+    width: 22px;
+    height: 22px;
   }
   body.bt-mode-replay .bt-ticket {
     overflow: hidden;
