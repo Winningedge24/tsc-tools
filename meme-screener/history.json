@@ -2954,6 +2954,111 @@
           "stage": "peak_frenzy"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-11T07:00:39-08:00",
+      "mentions": {
+        "PL": {
+          "mentions": 22,
+          "stage": "early_buzz"
+        },
+        "DOW": {
+          "mentions": 18,
+          "stage": "early_buzz"
+        },
+        "CAT": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "GE": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        },
+        "COST": {
+          "mentions": 20,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 955,
+          "stage": "peak_frenzy"
+        },
+        "GME": {
+          "mentions": 98,
+          "stage": "heating_up"
+        },
+        "DC": {
+          "mentions": 16,
+          "stage": "early_buzz"
+        },
+        "GOOG": {
+          "mentions": 86,
+          "stage": "heating_up"
+        },
+        "TLT": {
+          "mentions": 23,
+          "stage": "early_buzz"
+        },
+        "TSLA": {
+          "mentions": 59,
+          "stage": "heating_up"
+        },
+        "ASTS": {
+          "mentions": 17,
+          "stage": "early_buzz"
+        },
+        "MU": {
+          "mentions": 133,
+          "stage": "cooling_off"
+        },
+        "AMD": {
+          "mentions": 60,
+          "stage": "heating_up"
+        },
+        "GOOGL": {
+          "mentions": 64,
+          "stage": "peak_frenzy"
+        },
+        "NBIS": {
+          "mentions": 20,
+          "stage": "early_buzz"
+        },
+        "AAPL": {
+          "mentions": 27,
+          "stage": "heating_up"
+        },
+        "AVGO": {
+          "mentions": 55,
+          "stage": "cooling_off"
+        },
+        "MSFT": {
+          "mentions": 44,
+          "stage": "peak_frenzy"
+        },
+        "BYND": {
+          "mentions": 22,
+          "stage": "heating_up"
+        },
+        "MSTR": {
+          "mentions": 26,
+          "stage": "peak_frenzy"
+        },
+        "ET": {
+          "mentions": 37,
+          "stage": "cooling_off"
+        },
+        "AMC": {
+          "mentions": 15,
+          "stage": "heating_up"
+        },
+        "SNDK": {
+          "mentions": 29,
+          "stage": "peak_frenzy"
+        },
+        "ORCL": {
+          "mentions": 17,
+          "stage": "peak_frenzy"
+        }
+      }
     }
   ]
 }
