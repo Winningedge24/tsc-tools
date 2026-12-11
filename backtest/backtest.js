@@ -863,10 +863,213 @@
     if (!replayMoveBlock()) showNavNotice("");
   }
 
-  function etLocalValue(utc) {
+  var jumpPick = null;
+  var JUMP_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+
+  function hour12(hour24) {
+    var h = hour24 % 12;
+    return h === 0 ? 12 : h;
+  }
+
+  function toHour24(h12, pm) {
+    h12 = Number(h12);
+    if (!(h12 >= 1 && h12 <= 12)) h12 = 12;
+    if (h12 === 12) return pm ? 12 : 0;
+    return pm ? h12 + 12 : h12;
+  }
+
+  function jumpUtc() {
+    if (!jumpPick) return null;
+    return time.etWallToUtcMs(jumpPick.year, jumpPick.month, jumpPick.day, jumpPick.hour, jumpPick.minute, 0);
+  }
+
+  function clampJump() {
+    if (!jumpPick) return;
+    var utc = jumpUtc();
+    if (utc < jumpPick.minUtc) utc = jumpPick.minUtc;
+    if (utc > jumpPick.maxUtc) utc = jumpPick.maxUtc;
     var p = time.utcToEtParts(utc);
-    function pad(n) { return (n < 10 ? "0" : "") + n; }
-    return p.year + "-" + pad(p.month) + "-" + pad(p.day) + "T" + pad(p.hour) + ":" + pad(p.minute);
+    jumpPick.year = p.year;
+    jumpPick.month = p.month;
+    jumpPick.day = p.day;
+    jumpPick.hour = p.hour;
+    jumpPick.minute = p.minute;
+  }
+
+  function monthLastDay(year, month) {
+    return new Date(Date.UTC(year, month, 0)).getUTCDate();
+  }
+
+  function monthOverlaps(year, month) {
+    if (!jumpPick) return false;
+    var start = time.etWallToUtcMs(year, month, 1, 0, 0, 0);
+    var end = time.etWallToUtcMs(year, month, monthLastDay(year, month), 23, 59, 0);
+    return end >= jumpPick.minUtc && start <= jumpPick.maxUtc;
+  }
+
+  function dayEnabled(year, month, day) {
+    if (!jumpPick) return false;
+    var start = time.etWallToUtcMs(year, month, day, 0, 0, 0);
+    var end = time.etWallToUtcMs(year, month, day, 23, 59, 0);
+    return end >= jumpPick.minUtc && start <= jumpPick.maxUtc;
+  }
+
+  function shiftViewMonth(delta) {
+    if (!jumpPick) return;
+    var month = jumpPick.viewMonth + delta;
+    var year = jumpPick.viewYear;
+    if (month < 1) { month = 12; year -= 1; }
+    if (month > 12) { month = 1; year += 1; }
+    if (!monthOverlaps(year, month)) return;
+    jumpPick.viewYear = year;
+    jumpPick.viewMonth = month;
+    renderJumpCalendar();
+    placeJumpPop();
+  }
+
+  function jumpReadout() {
+    if (!jumpPick) return "—";
+    var pm = jumpPick.hour >= 12;
+    return JUMP_MONTHS[jumpPick.month - 1] + " " + jumpPick.day + ", " + jumpPick.year + " · " + hour12(jumpPick.hour) + ":" + pad2(jumpPick.minute) + " " + (pm ? "PM" : "AM") + " ET";
+  }
+
+  function fillJumpYearMonth() {
+    if (!jumpPick) return;
+    var minY = time.utcToEtParts(jumpPick.minUtc).year;
+    var maxY = time.utcToEtParts(jumpPick.maxUtc).year;
+    var yearSel = $("jump-year-sel");
+    var monthSel = $("jump-month-sel");
+    if (yearSel) {
+      var years = "";
+      for (var y = minY; y <= maxY; y++) years += "<option value=\"" + y + "\">" + y + "</option>";
+      yearSel.innerHTML = years;
+      yearSel.value = String(jumpPick.viewYear);
+    }
+    if (monthSel) {
+      var months = "";
+      for (var m = 1; m <= 12; m++) {
+        if (!monthOverlaps(jumpPick.viewYear, m)) continue;
+        months += "<option value=\"" + m + "\">" + JUMP_MONTHS[m - 1] + "</option>";
+      }
+      monthSel.innerHTML = months;
+      monthSel.value = String(jumpPick.viewMonth);
+    }
+  }
+
+  function renderJumpCalendar() {
+    if (!jumpPick) return;
+    clampJump();
+    var read = $("jump-readout");
+    if (read) read.textContent = jumpReadout();
+    var title = $("jump-month-btn");
+    if (title) title.textContent = JUMP_MONTHS[jumpPick.viewMonth - 1] + " " + jumpPick.viewYear;
+    var prev = $("jump-prev");
+    var next = $("jump-next");
+    var prevMonth = jumpPick.viewMonth - 1;
+    var prevYear = jumpPick.viewYear;
+    if (prevMonth < 1) { prevMonth = 12; prevYear -= 1; }
+    var nextMonth = jumpPick.viewMonth + 1;
+    var nextYear = jumpPick.viewYear;
+    if (nextMonth > 12) { nextMonth = 1; nextYear += 1; }
+    if (prev) prev.disabled = !monthOverlaps(prevYear, prevMonth);
+    if (next) next.disabled = !monthOverlaps(nextYear, nextMonth);
+    var grid = $("jump-grid");
+    if (!grid) return;
+    var lead = new Date(Date.UTC(jumpPick.viewYear, jumpPick.viewMonth - 1, 1)).getUTCDay();
+    var days = monthLastDay(jumpPick.viewYear, jumpPick.viewMonth);
+    var html = "";
+    var i;
+    for (i = 0; i < lead; i++) html += "<span></span>";
+    for (var d = 1; d <= days; d++) {
+      var on = dayEnabled(jumpPick.viewYear, jumpPick.viewMonth, d);
+      var sel = jumpPick.viewYear === jumpPick.year && jumpPick.viewMonth === jumpPick.month && d === jumpPick.day;
+      html += "<button type=\"button\" class=\"bt-cal-day" + (sel ? " is-selected" : "") + "\" role=\"gridcell\" data-day=\"" + d + "\"" +
+        (on ? "" : " disabled") + " aria-pressed=\"" + (sel ? "true" : "false") + "\" aria-label=\"" +
+        JUMP_MONTHS[jumpPick.viewMonth - 1] + " " + d + ", " + jumpPick.viewYear + "\">" + d + "</button>";
+    }
+    grid.innerHTML = html;
+    var hour = $("jump-hour");
+    var minute = $("jump-minute");
+    if (hour && document.activeElement !== hour) hour.value = String(hour12(jumpPick.hour));
+    if (minute && document.activeElement !== minute) minute.value = pad2(jumpPick.minute);
+    var pm = jumpPick.hour >= 12;
+    var amBtn = $("jump-am");
+    var pmBtn = $("jump-pm");
+    if (amBtn) amBtn.setAttribute("aria-pressed", pm ? "false" : "true");
+    if (pmBtn) pmBtn.setAttribute("aria-pressed", pm ? "true" : "false");
+    fillJumpYearMonth();
+  }
+
+  function placeJumpPop() {
+    var pop = $("jump-pop");
+    var btn = $("clock");
+    if (!pop || pop.hidden || !btn) return;
+    pop.classList.add("is-placed");
+    pop.style.right = "auto";
+    pop.style.bottom = "auto";
+    pop.style.top = "0px";
+    pop.style.left = "0px";
+    var width = pop.offsetWidth;
+    var height = pop.offsetHeight;
+    var rect = btn.getBoundingClientRect();
+    var left = rect.left + (rect.width / 2) - (width / 2);
+    var top = rect.top - height - 8;
+    if (top < 8) top = 8;
+    if (left < 8) left = 8;
+    var maxLeft = window.innerWidth - width - 8;
+    if (left > maxLeft) left = Math.max(8, maxLeft);
+    var maxTop = window.innerHeight - height - 8;
+    if (top > maxTop) top = Math.max(8, maxTop);
+    pop.style.top = Math.round(top) + "px";
+    pop.style.left = Math.round(left) + "px";
+  }
+
+  function readJumpHour() {
+    var input = $("jump-hour");
+    var raw = input ? parseInt(input.value, 10) : hour12(jumpPick.hour);
+    if (!(raw >= 1 && raw <= 12)) raw = hour12(jumpPick.hour);
+    jumpPick.hour = toHour24(raw, jumpPick.hour >= 12);
+    clampJump();
+    renderJumpCalendar();
+  }
+
+  function readJumpMinute() {
+    var input = $("jump-minute");
+    var raw = input ? parseInt(input.value, 10) : jumpPick.minute;
+    if (!(raw >= 0 && raw <= 59)) raw = jumpPick.minute;
+    jumpPick.minute = raw;
+    clampJump();
+    renderJumpCalendar();
+  }
+
+  function bumpJumpHour(delta) {
+    if (!jumpPick) return;
+    var h12 = hour12(jumpPick.hour) + delta;
+    var pm = jumpPick.hour >= 12;
+    if (h12 > 12) h12 = 1;
+    if (h12 < 1) h12 = 12;
+    jumpPick.hour = toHour24(h12, pm);
+    clampJump();
+    renderJumpCalendar();
+  }
+
+  function bumpJumpMinute(delta) {
+    if (!jumpPick) return;
+    var minute = jumpPick.minute + delta;
+    if (minute > 59) minute = 0;
+    if (minute < 0) minute = 59;
+    jumpPick.minute = minute;
+    clampJump();
+    renderJumpCalendar();
+  }
+
+  function setJumpMeridiem(pm) {
+    if (!jumpPick) return;
+    jumpPick.hour = toHour24(hour12(jumpPick.hour), pm);
+    clampJump();
+    renderJumpCalendar();
   }
 
   function moveCursor(index, source) {
@@ -917,7 +1120,14 @@
   function closeJumpPop() {
     var pop = $("jump-pop");
     var btn = $("clock");
-    if (pop) pop.hidden = true;
+    if (pop) {
+      pop.hidden = true;
+      pop.classList.remove("is-placed");
+      pop.style.top = "";
+      pop.style.left = "";
+      pop.style.right = "";
+      pop.style.bottom = "";
+    }
     if (btn) btn.setAttribute("aria-expanded", "false");
     var note = $("jump-note");
     if (note) {
@@ -932,15 +1142,23 @@
       return;
     }
     var pop = $("jump-pop");
-    var input = $("jump-when");
     var btn = $("clock");
-    if (!pop || !input) return;
+    if (!pop) return;
     var first = S.bars[0].t;
     var last = S.bars[S.bars.length - 1].t;
-    input.min = etLocalValue(first);
-    input.max = etLocalValue(last);
     var cur = S.bars[Math.min(S.cursor, S.bars.length - 1)].t;
-    input.value = etLocalValue(cur);
+    var p = time.utcToEtParts(cur);
+    jumpPick = {
+      year: p.year,
+      month: p.month,
+      day: p.day,
+      hour: p.hour,
+      minute: p.minute,
+      viewYear: p.year,
+      viewMonth: p.month,
+      minUtc: first,
+      maxUtc: last
+    };
     var range = $("jump-range");
     if (range) range.textContent = "Available " + time.formatEt(first) + " ET – " + time.formatEt(last) + " ET";
     var note = $("jump-note");
@@ -948,17 +1166,22 @@
       note.hidden = true;
       note.textContent = "";
     }
+    var ym = $("jump-ym");
+    if (ym) ym.hidden = true;
+    var monthBtn = $("jump-month-btn");
+    if (monthBtn) monthBtn.setAttribute("aria-expanded", "false");
+    renderJumpCalendar();
     pop.hidden = false;
     if (btn) btn.setAttribute("aria-expanded", "true");
-    if (input.focus) input.focus();
+    placeJumpPop();
   }
 
   function jumpFromPicker() {
-    if (!S.bars.length) return;
-    var input = $("jump-when");
+    if (!S.bars.length || !jumpPick) return;
+    clampJump();
     var note = $("jump-note");
-    var utc = parseEtLocal(input ? input.value : "");
-    if (utc == null) {
+    var utc = jumpUtc();
+    if (utc == null || !isFinite(utc)) {
       if (note) {
         note.hidden = false;
         note.textContent = "Enter a date and time.";
@@ -967,13 +1190,8 @@
     }
     var first = S.bars[0].t;
     var last = S.bars[S.bars.length - 1].t;
-    if (utc < first || utc > last) {
-      if (note) {
-        note.hidden = false;
-        note.textContent = "That time is outside this file (" + time.formatEt(first) + " ET – " + time.formatEt(last) + " ET).";
-      }
-      return;
-    }
+    if (utc < first) utc = first;
+    if (utc > last) utc = last;
     var idx = engine.indexAtOrAfter(S.bars, utc);
     if (idx < 0) idx = S.bars.length - 1;
     var block = replayMoveBlock();
@@ -1837,6 +2055,223 @@
     }).join("");
   }
 
+  var workspaceLayout = null;
+
+  function defaultWorkspace() {
+    return {
+      slots: { main: "chart", side: "order", bottom: "dock" },
+      side: "right",
+      sideWidth: 300,
+      dockHeight: 208
+    };
+  }
+
+  function workspaceDesktop() {
+    return !!(window.matchMedia && window.matchMedia("(min-width: 1024px)").matches);
+  }
+
+  function loadWorkspace() {
+    var layout = defaultWorkspace();
+    try {
+      var raw = localStorage.getItem("tsc-bt-workspace");
+      if (!raw) return layout;
+      var data = JSON.parse(raw);
+      var slots = data && data.slots;
+      if (!slots) return layout;
+      var names = [slots.main, slots.side, slots.bottom];
+      if (names.indexOf("chart") < 0 || names.indexOf("order") < 0 || names.indexOf("dock") < 0) return layout;
+      if (names[0] === names[1] || names[0] === names[2] || names[1] === names[2]) return layout;
+      layout.slots = { main: slots.main, side: slots.side, bottom: slots.bottom };
+      layout.side = data.side === "left" ? "left" : "right";
+      var sideWidth = Number(data.sideWidth);
+      var dockHeight = Number(data.dockHeight);
+      if (sideWidth >= 240 && sideWidth <= 900) layout.sideWidth = Math.round(sideWidth);
+      if (dockHeight >= 140 && dockHeight <= 700) layout.dockHeight = Math.round(dockHeight);
+    } catch (err) { /* keep the default layout */ }
+    return layout;
+  }
+
+  function saveWorkspace() {
+    try { localStorage.setItem("tsc-bt-workspace", JSON.stringify(workspaceLayout)); } catch (err) { /* private mode */ }
+  }
+
+  function panelByName(name) {
+    return document.querySelector("[data-panel=\"" + name + "\"]");
+  }
+
+  function slotOfPanel(name) {
+    if (!workspaceLayout) return "main";
+    if (workspaceLayout.slots.main === name) return "main";
+    if (workspaceLayout.slots.side === name) return "side";
+    return "bottom";
+  }
+
+  function clampWorkspace() {
+    var grid = $("bt-workspace-grid");
+    if (!grid || !workspaceDesktop() || !workspaceLayout) return;
+    var rect = grid.getBoundingClientRect();
+    if (rect.width < 400 || rect.height < 280) return;
+    var maxSide = Math.max(240, Math.floor(rect.width - 380));
+    var maxDock = Math.max(140, Math.floor(rect.height - 220));
+    if (workspaceLayout.sideWidth < 240) workspaceLayout.sideWidth = 240;
+    if (workspaceLayout.sideWidth > maxSide) workspaceLayout.sideWidth = maxSide;
+    if (workspaceLayout.dockHeight < 140) workspaceLayout.dockHeight = 140;
+    if (workspaceLayout.dockHeight > maxDock) workspaceLayout.dockHeight = maxDock;
+  }
+
+  function clearDropMarks() {
+    document.querySelectorAll("[data-panel]").forEach(function (el) {
+      el.classList.remove("is-drop", "is-drop-left", "is-drop-right");
+    });
+  }
+
+  function applyWorkspace() {
+    var grid = $("bt-workspace-grid");
+    if (!grid) return;
+    if (!workspaceLayout) workspaceLayout = loadWorkspace();
+    ["chart", "order", "dock"].forEach(function (name) {
+      var el = panelByName(name);
+      if (!el) return;
+      el.style.gridArea = workspaceDesktop() ? slotOfPanel(name) : "";
+    });
+    if (!workspaceDesktop()) {
+      grid.style.removeProperty("--bt-side");
+      grid.style.removeProperty("--bt-dock");
+      grid.removeAttribute("data-side");
+      return;
+    }
+    clampWorkspace();
+    grid.dataset.side = workspaceLayout.side;
+    grid.style.setProperty("--bt-side", workspaceLayout.sideWidth + "px");
+    grid.style.setProperty("--bt-dock", workspaceLayout.dockHeight + "px");
+  }
+
+  function swapSlots(a, b) {
+    var slotA = slotOfPanel(a);
+    var slotB = slotOfPanel(b);
+    var nameA = workspaceLayout.slots[slotA];
+    workspaceLayout.slots[slotA] = workspaceLayout.slots[slotB];
+    workspaceLayout.slots[slotB] = nameA;
+  }
+
+  function bindWorkspace() {
+    workspaceLayout = loadWorkspace();
+    applyWorkspace();
+    var drag = null;
+
+    function splitterDrag(event, axis) {
+      if (!workspaceDesktop()) return;
+      var grid = $("bt-workspace-grid");
+      if (!grid) return;
+      event.preventDefault();
+      var splitter = event.currentTarget;
+      splitter.classList.add("is-active");
+      if (splitter.setPointerCapture) splitter.setPointerCapture(event.pointerId);
+      function move(ev) {
+        var rect = grid.getBoundingClientRect();
+        if (axis === "x") {
+          var width = workspaceLayout.side === "left" ? (ev.clientX - rect.left) : (rect.right - ev.clientX);
+          workspaceLayout.sideWidth = Math.round(width);
+        } else {
+          workspaceLayout.dockHeight = Math.round(rect.bottom - ev.clientY);
+        }
+        applyWorkspace();
+      }
+      function up() {
+        splitter.classList.remove("is-active");
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        saveWorkspace();
+      }
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      move(event);
+    }
+
+    var splitX = $("bt-split-x");
+    var splitY = $("bt-split-y");
+    if (splitX) splitX.addEventListener("pointerdown", function (event) { splitterDrag(event, "x"); });
+    if (splitY) splitY.addEventListener("pointerdown", function (event) { splitterDrag(event, "y"); });
+    if (splitX) splitX.addEventListener("keydown", function (event) {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      var grow = event.key === "ArrowLeft" ? 16 : -16;
+      if (workspaceLayout.side === "left") grow = -grow;
+      workspaceLayout.sideWidth += grow;
+      applyWorkspace();
+      saveWorkspace();
+    });
+    if (splitY) splitY.addEventListener("keydown", function (event) {
+      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+      event.preventDefault();
+      workspaceLayout.dockHeight += event.key === "ArrowUp" ? 16 : -16;
+      applyWorkspace();
+      saveWorkspace();
+    });
+
+    document.querySelectorAll(".bt-grip").forEach(function (grip) {
+      grip.addEventListener("pointerdown", function (event) {
+        if (!workspaceDesktop()) return;
+        event.preventDefault();
+        drag = { name: grip.getAttribute("data-grip"), x: event.clientX, y: event.clientY, moved: false, pointerId: event.pointerId };
+        if (grip.setPointerCapture) grip.setPointerCapture(event.pointerId);
+      });
+      grip.addEventListener("pointermove", function (event) {
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        if (!drag.moved && Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y) < 4) return;
+        drag.moved = true;
+        document.body.classList.add("bt-layout-drag");
+        clearDropMarks();
+        var hit = document.elementFromPoint(event.clientX, event.clientY);
+        var panel = hit && hit.closest ? hit.closest("[data-panel]") : null;
+        if (!panel || panel.getAttribute("data-panel") === drag.name) return;
+        var targetName = panel.getAttribute("data-panel");
+        if (slotOfPanel(drag.name) === "side" && slotOfPanel(targetName) === "main") {
+          var rect = panel.getBoundingClientRect();
+          var ratio = (event.clientX - rect.left) / Math.max(1, rect.width);
+          if (ratio < 0.28) { panel.classList.add("is-drop-left"); return; }
+          if (ratio > 0.72) { panel.classList.add("is-drop-right"); return; }
+        }
+        panel.classList.add("is-drop");
+      });
+      grip.addEventListener("pointerup", function (event) {
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        var moved = drag.moved;
+        var name = drag.name;
+        drag = null;
+        document.body.classList.remove("bt-layout-drag");
+        if (!moved) { clearDropMarks(); return; }
+        var edgeLeft = !!document.querySelector(".is-drop-left");
+        var edgeRight = !!document.querySelector(".is-drop-right");
+        var hit = document.elementFromPoint(event.clientX, event.clientY);
+        var panel = hit && hit.closest ? hit.closest("[data-panel]") : null;
+        clearDropMarks();
+        if ((edgeLeft || edgeRight) && slotOfPanel(name) === "side") {
+          workspaceLayout.side = edgeLeft ? "left" : "right";
+          applyWorkspace();
+          saveWorkspace();
+          return;
+        }
+        if (!panel) return;
+        var targetName = panel.getAttribute("data-panel");
+        if (!targetName || targetName === name) return;
+        swapSlots(name, targetName);
+        applyWorkspace();
+        saveWorkspace();
+      });
+    });
+
+    if ($("layout-reset")) $("layout-reset").addEventListener("click", function () {
+      workspaceLayout = defaultWorkspace();
+      try { localStorage.removeItem("tsc-bt-workspace"); } catch (err) { /* ignore */ }
+      applyWorkspace();
+    });
+    window.addEventListener("resize", function () {
+      placeJumpPop();
+      applyWorkspace();
+    });
+  }
+
   function bind() {
     fillSelects();
     bindHome();
@@ -1893,14 +2328,67 @@
       if (pop && !pop.hidden) closeJumpPop();
       else openJumpPop();
     });
+    if ($("jump-pop")) $("jump-pop").addEventListener("click", function (event) {
+      event.stopPropagation();
+    });
     if ($("jump-cancel")) $("jump-cancel").addEventListener("click", closeJumpPop);
     if ($("jump-go")) $("jump-go").addEventListener("click", jumpFromPicker);
-    if ($("jump-when")) $("jump-when").addEventListener("keydown", function (event) {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        jumpFromPicker();
-      }
+    if ($("jump-prev")) $("jump-prev").addEventListener("click", function () { shiftViewMonth(-1); });
+    if ($("jump-next")) $("jump-next").addEventListener("click", function () { shiftViewMonth(1); });
+    if ($("jump-month-btn")) $("jump-month-btn").addEventListener("click", function () {
+      var ym = $("jump-ym");
+      if (!ym) return;
+      ym.hidden = !ym.hidden;
+      this.setAttribute("aria-expanded", ym.hidden ? "false" : "true");
+      if (!ym.hidden) fillJumpYearMonth();
+      placeJumpPop();
     });
+    if ($("jump-grid")) $("jump-grid").addEventListener("click", function (event) {
+      var btn = event.target && event.target.closest ? event.target.closest("[data-day]") : null;
+      if (!btn || btn.disabled || !jumpPick) return;
+      jumpPick.year = jumpPick.viewYear;
+      jumpPick.month = jumpPick.viewMonth;
+      jumpPick.day = Number(btn.getAttribute("data-day"));
+      clampJump();
+      renderJumpCalendar();
+    });
+    if ($("jump-hour-up")) $("jump-hour-up").addEventListener("click", function () { bumpJumpHour(1); });
+    if ($("jump-hour-down")) $("jump-hour-down").addEventListener("click", function () { bumpJumpHour(-1); });
+    if ($("jump-min-up")) $("jump-min-up").addEventListener("click", function () { bumpJumpMinute(1); });
+    if ($("jump-min-down")) $("jump-min-down").addEventListener("click", function () { bumpJumpMinute(-1); });
+    if ($("jump-am")) $("jump-am").addEventListener("click", function () { setJumpMeridiem(false); });
+    if ($("jump-pm")) $("jump-pm").addEventListener("click", function () { setJumpMeridiem(true); });
+    if ($("jump-hour")) $("jump-hour").addEventListener("change", readJumpHour);
+    if ($("jump-minute")) $("jump-minute").addEventListener("change", readJumpMinute);
+    ["jump-hour", "jump-minute"].forEach(function (id) {
+      if (!$(id)) return;
+      $(id).addEventListener("keydown", function (event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          if (id === "jump-hour") readJumpHour();
+          else readJumpMinute();
+          jumpFromPicker();
+        }
+      });
+    });
+    if ($("jump-month-sel")) $("jump-month-sel").addEventListener("change", function () {
+      if (!jumpPick) return;
+      jumpPick.viewMonth = Number(this.value);
+      renderJumpCalendar();
+      placeJumpPop();
+    });
+    if ($("jump-year-sel")) $("jump-year-sel").addEventListener("change", function () {
+      if (!jumpPick) return;
+      jumpPick.viewYear = Number(this.value);
+      if (!monthOverlaps(jumpPick.viewYear, jumpPick.viewMonth)) {
+        for (var m = 1; m <= 12; m++) {
+          if (monthOverlaps(jumpPick.viewYear, m)) { jumpPick.viewMonth = m; break; }
+        }
+      }
+      renderJumpCalendar();
+      placeJumpPop();
+    });
+    bindWorkspace();
     if ($("select-bar")) $("select-bar").addEventListener("click", toggleBarPick);
     document.addEventListener("click", function (event) {
       var pop = $("jump-pop");
@@ -4162,8 +4650,10 @@
       ensureChart();
       renderSessionTitle();
       renderAccountSwitcher();
+      applyWorkspace();
       if (window.requestAnimationFrame) {
         requestAnimationFrame(function () {
+          applyWorkspace();
           if (S.bars.length) paint(true);
           if (chartUi) chartUi.afterPaint();
         });

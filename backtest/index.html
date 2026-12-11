@@ -8,7 +8,7 @@
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=12">
-  <link rel="stylesheet" href="backtest.css?v=19">
+  <link rel="stylesheet" href="backtest.css?v=20">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -273,6 +273,7 @@
         <p class="bt-replay-bal">Balance <strong id="replay-balance">—</strong></p>
       </div>
       <button type="button" class="btn bt-restart" id="replay-restart">Start over</button>
+      <button type="button" class="btn" id="layout-reset">Reset layout</button>
     </div>
     <div class="bt-acct" id="acct-switch">
       <button type="button" class="bt-acct-btn" id="acct-toggle" aria-expanded="false" aria-controls="acct-panel">
@@ -319,9 +320,12 @@
     <div class="bt-picker" id="map-row" hidden></div>
 
     <div class="bt-term-mid">
-    <div class="bt-stage">
-      <div class="bt-chart-card">
+    <div class="bt-stage" id="bt-workspace-grid">
+      <div class="bt-chart-card" data-panel="chart">
         <div class="bt-tvbar">
+          <button type="button" class="bt-grip" data-grip="chart" aria-label="Move chart panel" title="Drag to move this panel">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2h2v2H3zm4 0h2v2H7zM3 5h2v2H3zm4 0h2v2H7zM3 8h2v2H3zm4 0h2v2H7z" fill="currentColor"/></svg>
+          </button>
           <div class="bt-symbol-wrap">
             <div class="bt-symbol" id="tv-symbol">—</div>
             <span class="bt-session-label" id="tv-session">Replay</span>
@@ -381,10 +385,82 @@
           </div>
         </div>
         <p class="bt-attr">Charting by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts</a> (Apache-2.0). Times shown in US Eastern. Volume is the histogram at the bottom.</p>
+  <div class="bt-transport" role="group" aria-label="Replay playback">
+        <label class="bt-speed">
+          <span id="speed-readout">2x</span>
+          <input id="speed" type="range" min="1" max="10" step="1" value="2" aria-label="Playback speed from 1x to 10x">
+        </label>
+        <div class="bt-transport-play">
+          <button type="button" class="bt-transport-btn" id="step-back" disabled title="Step back" aria-label="Step back">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6v12L9 12zM8 6H6v12h2z" fill="currentColor"/></svg>
+          </button>
+          <button type="button" class="bt-transport-btn bt-transport-toggle" id="play" aria-pressed="false" aria-label="Play" title="Play">
+            <svg class="bt-icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+            <svg class="bt-icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z" fill="currentColor"/></svg>
+          </button>
+          <button type="button" class="bt-transport-btn" id="step" aria-label="Step forward" title="Step forward">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12l8-6zM16 6h2v12h-2z" fill="currentColor"/></svg>
+          </button>
+        </div>
+        <div class="bt-clock-wrap" id="clock-wrap">
+          <button type="button" class="bt-clock" id="clock" aria-haspopup="dialog" aria-expanded="false" aria-controls="jump-pop" title="Jump to a time in this file">
+            <span id="clock-text">—</span>
+            <svg class="bt-clock-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.2 4.3 6 8l3.8-3.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="bt-jump-pop" id="jump-pop" hidden role="dialog" aria-label="Jump to date">
+            <p class="bt-jump-kicker">Jump to date</p>
+            <p class="bt-jump-range" id="jump-range">Load a file to see the available range.</p>
+            <div class="bt-cal" id="jump-cal">
+              <p class="bt-cal-label">Date and time (US Eastern)</p>
+              <div class="bt-cal-readout" id="jump-readout" aria-live="polite">—</div>
+              <div class="bt-cal-head">
+                <button type="button" class="bt-cal-nav" id="jump-prev" aria-label="Previous month">‹</button>
+                <button type="button" class="bt-cal-title" id="jump-month-btn" aria-expanded="false" aria-controls="jump-ym">Month</button>
+                <button type="button" class="bt-cal-nav" id="jump-next" aria-label="Next month">›</button>
+              </div>
+              <div class="bt-cal-ym" id="jump-ym" hidden>
+                <label>Month<select id="jump-month-sel" aria-label="Month"></select></label>
+                <label>Year<select id="jump-year-sel" aria-label="Year"></select></label>
+              </div>
+              <div class="bt-cal-week" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+              <div class="bt-cal-grid" id="jump-grid" role="grid" aria-label="Calendar"></div>
+              <div class="bt-cal-time" role="group" aria-label="Time, US Eastern">
+                <div class="bt-cal-stepper">
+                  <button type="button" class="bt-cal-step" id="jump-hour-down" aria-label="Decrease hour">−</button>
+                  <input id="jump-hour" inputmode="numeric" maxlength="2" aria-label="Hour">
+                  <button type="button" class="bt-cal-step" id="jump-hour-up" aria-label="Increase hour">+</button>
+                </div>
+                <span class="bt-cal-colon" aria-hidden="true">:</span>
+                <div class="bt-cal-stepper">
+                  <button type="button" class="bt-cal-step" id="jump-min-down" aria-label="Decrease minute">−</button>
+                  <input id="jump-minute" inputmode="numeric" maxlength="2" aria-label="Minute">
+                  <button type="button" class="bt-cal-step" id="jump-min-up" aria-label="Increase minute">+</button>
+                </div>
+                <div class="bt-cal-ampm" role="group" aria-label="AM or PM">
+                  <button type="button" id="jump-am" aria-pressed="true">AM</button>
+                  <button type="button" id="jump-pm" aria-pressed="false">PM</button>
+                </div>
+              </div>
+            </div>
+            <p class="bt-jump-note" id="jump-note" hidden></p>
+            <div class="bt-jump-actions">
+              <button type="button" class="btn" id="jump-cancel">Cancel</button>
+              <button type="button" class="btn primary" id="jump-go">Confirm</button>
+            </div>
+          </div>
+        </div>
+        <span class="bt-step-pill" id="step-pill">1m</span>
+        <button type="button" class="bt-select-bar" id="select-bar" aria-pressed="false" title="Select a bar on the chart" disabled>Select bar</button>
+        <p class="bt-nav-notice" id="nav-notice" hidden role="status"></p>
       </div>
+      </div>
+      <div class="bt-split bt-split-x" id="bt-split-x" role="separator" aria-orientation="vertical" aria-label="Resize chart and order panels" tabindex="0"></div>
 
-      <aside class="bt-ticket bt-sheet" id="ticket" aria-label="Order ticket">
+      <aside class="bt-ticket bt-sheet" id="ticket" data-panel="order" aria-label="Order ticket">
         <div class="bt-ticket-head bt-sheet-head">
+          <button type="button" class="bt-grip" data-grip="order" aria-label="Move order panel" title="Drag to move this panel">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2h2v2H3zm4 0h2v2H7zM3 5h2v2H3zm4 0h2v2H7zM3 8h2v2H3zm4 0h2v2H7z" fill="currentColor"/></svg>
+          </button>
           <h2>Order</h2>
           <button type="button" class="btn bt-sheet-only" id="ticket-close">Close</button>
         </div>
@@ -474,50 +550,9 @@
         </div>
         </div>
       </aside>
-    </div>
-    </div>
+      <div class="bt-split bt-split-y" id="bt-split-y" role="separator" aria-orientation="horizontal" aria-label="Resize the trades dock" tabindex="0"></div>
 
-    <div class="bt-transport" role="group" aria-label="Replay playback">
-      <label class="bt-speed">
-        <span id="speed-readout">2x</span>
-        <input id="speed" type="range" min="1" max="10" step="1" value="2" aria-label="Playback speed from 1x to 10x">
-      </label>
-      <div class="bt-transport-play">
-        <button type="button" class="bt-transport-btn" id="step-back" disabled title="Step back" aria-label="Step back">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6v12L9 12zM8 6H6v12h2z" fill="currentColor"/></svg>
-        </button>
-        <button type="button" class="bt-transport-btn bt-transport-toggle" id="play" aria-pressed="false" aria-label="Play" title="Play">
-          <svg class="bt-icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
-          <svg class="bt-icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z" fill="currentColor"/></svg>
-        </button>
-        <button type="button" class="bt-transport-btn" id="step" aria-label="Step forward" title="Step forward">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12l8-6zM16 6h2v12h-2z" fill="currentColor"/></svg>
-        </button>
-      </div>
-      <div class="bt-clock-wrap" id="clock-wrap">
-        <button type="button" class="bt-clock" id="clock" aria-haspopup="dialog" aria-expanded="false" aria-controls="jump-pop" title="Jump to a time in this file">
-          <span id="clock-text">—</span>
-          <svg class="bt-clock-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.2 4.3 6 8l3.8-3.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <div class="bt-jump-pop" id="jump-pop" hidden role="dialog" aria-label="Jump to date">
-          <p class="bt-jump-kicker">Jump to date</p>
-          <p class="bt-jump-range" id="jump-range">Load a file to see the available range.</p>
-          <label class="bt-jump-field" for="jump-when">Date and time (US Eastern)
-            <input id="jump-when" type="datetime-local" step="60">
-          </label>
-          <p class="bt-jump-note" id="jump-note" hidden></p>
-          <div class="bt-jump-actions">
-            <button type="button" class="btn" id="jump-cancel">Cancel</button>
-            <button type="button" class="btn primary" id="jump-go">Go</button>
-          </div>
-        </div>
-      </div>
-      <span class="bt-step-pill" id="step-pill">1m</span>
-      <button type="button" class="bt-select-bar" id="select-bar" aria-pressed="false" title="Select a bar on the chart" disabled>Select bar</button>
-      <p class="bt-nav-notice" id="nav-notice" hidden role="status"></p>
-    </div>
-
-    <section class="bt-dock" id="bt-dock" aria-label="Replay details">
+    <section class="bt-dock" id="bt-dock" data-panel="dock" aria-label="Replay details">
     <section class="bt-prop" id="prop-panel" aria-label="Prop firm evaluation">
       <div class="bt-prop-head">
         <label class="bt-check" for="prop-on"><input type="checkbox" id="prop-on"> Prop mode</label>
@@ -590,6 +625,9 @@
     </section>
 
     <div class="bt-dock-bar">
+    <button type="button" class="bt-grip" data-grip="dock" aria-label="Move trades panel" title="Drag to move this panel">
+      <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2h2v2H3zm4 0h2v2H7zM3 5h2v2H3zm4 0h2v2H7zM3 8h2v2H3zm4 0h2v2H7z" fill="currentColor"/></svg>
+    </button>
     <div class="bt-tabs" role="tablist" aria-label="Replay details">
       <button type="button" role="tab" id="tab-trades" data-tab="trades" aria-selected="true" aria-controls="panel-trades">Trades</button>
       <button type="button" role="tab" id="tab-positions" data-tab="positions" aria-selected="false" aria-controls="panel-positions">Positions</button>
@@ -671,6 +709,8 @@
       <p>Buy and Sell are market orders at the next bar's open. Play and Step move one candle of the timeframe you picked. Stops and targets are checked on each underlying bar. If one bar touches both the stop and the target, the stop fills — that is the conservative assumption. If a bar opens through the stop, the fill is the open, because the stop price did not trade. A manual close fills at the current bar's close. Commission is subtracted once per side.</p>
     </section>
     </section>
+    </div>
+    </div>
     </div>
 
     <footer class="page-foot">Not affiliated with NinjaTrader, Databento, TradingView, or CME Group. Signed out, your data file stays in this browser. Signed in, a private copy syncs to your account and is not shared. Educational only, not financial advice. Simulated results do not guarantee future results.</footer>
@@ -806,6 +846,6 @@
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=12"></script>
-  <script src="backtest.js?v=18"></script>
+  <script src="backtest.js?v=19"></script>
 </body>
 </html>
