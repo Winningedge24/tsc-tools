@@ -1,5 +1,5 @@
 /* Shared tokens, sticky bar, type, and footer live in ../assets/site.css.
-   The bar stays position: sticky. .nav-toggle and the translateX(100%) drawer
+   The bar stays position: sticky. .nav-toggle and the translateX(-100%) drawer
    are restated below so this sheet still describes the catalog menu. */
 .topbar { position: sticky; top: 0; }
 
@@ -481,10 +481,11 @@ main:focus-visible { outline: none; }
   .site-menu {
     position: fixed;
     top: calc(var(--bar) + env(safe-area-inset-top));
-    right: 0;
+    left: 0;
+    right: auto;
     bottom: 0;
-    z-index: 50;
-    width: min(20rem, 100%);
+    z-index: 5;
+    width: min(18.75rem, 86vw);
     margin: 0;
     padding: 12px 12px calc(24px + env(safe-area-inset-bottom));
     display: flex;
@@ -492,9 +493,9 @@ main:focus-visible { outline: none; }
     align-items: stretch;
     gap: 4px;
     background: #fff;
-    border-left: 1px solid var(--line);
-    box-shadow: -12px 0 40px rgba(22, 28, 36, 0.12);
-    transform: translateX(100%);
+    border-right: 1px solid var(--line);
+    box-shadow: 12px 0 40px rgba(22, 28, 36, 0.12);
+    transform: translateX(-100%);
     transition: transform 0.2s ease;
     overflow: auto;
   }
@@ -502,14 +503,14 @@ main:focus-visible { outline: none; }
   .menu-link,
   .menu-btn {
     width: 100%;
-    justify-content: space-between;
+    justify-content: flex-start;
     border-radius: 10px;
   }
   .menu-link[aria-current="page"],
   .menu-btn[aria-current="page"],
   .menu-btn.is-section {
-    box-shadow: none;
     background: var(--accent-soft);
+    color: var(--accent-ink);
   }
   .submenu,
   .menu-more .submenu {
@@ -524,7 +525,7 @@ main:focus-visible { outline: none; }
     box-shadow: none;
     background: transparent;
   }
-  .submenu-scroll { max-height: none; overflow: visible; }
+  .submenu-scroll { max-height: min(40vh, 280px); overflow: auto; }
 }
 
 @media (max-width: 720px) {
