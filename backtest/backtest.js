@@ -161,10 +161,6 @@
     return !!(S.engine && (S.engine.trades.length || S.engine.position));
   }
 
-  function phone() {
-    return window.matchMedia("(max-width: 768px)").matches;
-  }
-
   function bindDialogScrollLock() {
     var dialogs = document.querySelectorAll("dialog");
     if (!dialogs.length || !window.MutationObserver) return;
@@ -176,17 +172,17 @@
     });
   }
 
-  function setTicket(open) {
+  function setTicket() {
     var ticket = $("ticket");
     var backdrop = $("ticket-backdrop");
-    var on = !!(open && phone());
-    ticket.classList.toggle("is-open", on);
-    if (phone() && !on) ticket.setAttribute("inert", "");
-    else ticket.removeAttribute("inert");
-    backdrop.hidden = !on;
-    document.body.classList.toggle("bt-ticket-open", on);
-    $("fab").setAttribute("aria-expanded", on ? "true" : "false");
-    if (on && chartUi) chartUi.closeDrawSheet();
+    if (ticket) {
+      ticket.classList.remove("is-open");
+      ticket.removeAttribute("inert");
+    }
+    if (backdrop) backdrop.hidden = true;
+    document.body.classList.remove("bt-ticket-open");
+    var fab = $("fab");
+    if (fab) fab.setAttribute("aria-expanded", "false");
   }
 
   function showPanel(name) {
@@ -1714,30 +1710,42 @@
     setStatus(result.bars.length.toLocaleString() + " bars from " + sourceLabel(result.format) + (symbol ? " · " + symbol : "") + (extra ? ". " + extra : "."));
   }
 
-  function parseText(text, options) {
-    setStatus("Parsing…");
+  function parseBars(text, options, done) {
     var worker = null;
     try { worker = new Worker("worker.js"); } catch (err) { worker = null; }
     if (!worker) {
-      try { applyParse(window.TscBacktestParse.parse(text, options || {}), options || {}); }
-      catch (err2) { setStatus("Could not parse that file."); }
+      try { done(null, window.TscBacktestParse.parse(text, options || {})); }
+      catch (err2) { done(err2 || new Error("Could not parse that file.")); }
       return;
     }
+    var settled = false;
+    function finish(err, result) {
+      if (settled) return;
+      settled = true;
+      try { worker.terminate(); } catch (ignore) { /* already gone */ }
+      done(err, result);
+    }
     worker.onmessage = function (event) {
-      worker.terminate();
       var data = event.data || {};
-      if (!data.ok) {
-        setStatus(data.error || "Could not parse that file.");
-        return;
-      }
-      applyParse(data.result, options || {});
+      if (!data.ok) finish(new Error(data.error || "Could not parse that file."));
+      else finish(null, data.result);
     };
     worker.onerror = function () {
-      worker.terminate();
-      try { applyParse(window.TscBacktestParse.parse(text, options || {}), options || {}); }
-      catch (err3) { setStatus("Could not parse that file."); }
+      try { finish(null, window.TscBacktestParse.parse(text, options || {})); }
+      catch (err3) { finish(err3 || new Error("Could not parse that file.")); }
     };
     worker.postMessage({ id: uid("parse"), text: text, options: options || {} });
+  }
+
+  function parseText(text, options) {
+    setStatus("Parsing…");
+    parseBars(text, options, function (err, result) {
+      if (err || !result) {
+        setStatus("Could not parse that file.");
+        return;
+      }
+      applyParse(result, options || {});
+    });
   }
 
   function onFile(file) {
@@ -2263,7 +2271,7 @@
         stepBack();
       }
     });
-    var mq = window.matchMedia("(max-width: 768px)");
+    var mq = window.matchMedia("(max-width: 1023px)");
     function onPhone() { setTicket(false); }
     if (mq.addEventListener) mq.addEventListener("change", onPhone);
     else if (mq.addListener) mq.addListener(onPhone);
@@ -3426,19 +3434,239 @@
     }
   }
 
-  function etLocalInput(ms) {
-    if (ms == null || !isFinite(Number(ms))) return "";
-    var p = time.utcToEtParts(Number(ms));
-    function two(n) { return (n < 10 ? "0" : "") + n; }
-    return p.year + "-" + two(p.month) + "-" + two(p.day) + "T" + two(p.hour) + ":" + two(p.minute);
+  function symbolFromFilename(name) {
+    var base = String(name || "").replace(/^.*[\\/]/, "").replace(/\.[^.]+$/, "");
+    var parts = base.split(/[^A-Za-z0-9]+/);
+    var skip = { csv: 1, txt: 1, data: 1, ohlc: 1, ohlcv: 1, export: 1, minute: 1, min: 1, bars: 1 };
+    for (var i = 0; i < parts.length; i++) {
+      var tok = parts[i];
+      if (tok.length >= 2 && tok.length <= 16 && /[A-Za-z]/.test(tok) && !skip[tok.toLowerCase()]) return tok.toUpperCase();
+    }
+    return "";
+  }
+
+  function setCreateSummary(text, bad) {
+    var el = $("create-data-summary");
+    if (!el) return;
+    el.hidden = !text;
+    el.textContent = text || "";
+    el.classList.toggle("is-bad", !!bad);
+  }
+
+  function renderCreateSummary(data) {
+    if (!data) {
+      setCreateSummary("", false);
+      return;
+    }
+    var bits = [];
+    if (data.barCount) bits.push(Number(data.barCount).toLocaleString() + " bars");
+    if (data.start != null && data.end != null && time && time.formatEt) {
+      bits.push(time.formatEt(data.start) + " ET through " + time.formatEt(data.end) + " ET");
+    }
+    if (data.label) bits.push(data.label);
+    setCreateSummary((data.symbol || "CSV") + (bits.length ? " · " + bits.join(" · ") : ""), false);
+  }
+
+  function clearCreateImport() {
+    S.createData = null;
+    S.createText = "";
+    S.createFileName = "";
+    S.createBusy = false;
+    var pick = $("create-symbol-pick");
+    if (pick) pick.hidden = true;
+    var map = $("create-map");
+    if (map) { map.hidden = true; map.innerHTML = ""; }
+    var file = $("create-file");
+    if (file) file.value = "";
+    setCreateSummary("", false);
+  }
+
+  function applyCreateDataset(dataset, label, keepPick) {
+    var bars = dataset && dataset.bars ? dataset.bars : [];
+    var pick = $("create-symbol-pick");
+    if (!keepPick && pick) pick.hidden = true;
+    var map = $("create-map");
+    if (map) { map.hidden = true; map.innerHTML = ""; }
+    if (bars.length < 2) {
+      S.createData = { ready: false, error: "Need at least two bars." };
+      S.createBusy = false;
+      setCreateSummary("Need at least two bars.", true);
+      return;
+    }
+    var symbol = String(dataset.symbol || symbolFromFilename(dataset.name) || "CSV").slice(0, 32);
+    dataset.symbol = symbol;
+    S.createData = {
+      ready: true,
+      symbol: symbol,
+      start: bars[0].t,
+      end: bars[bars.length - 1].t,
+      dataset: dataset,
+      barCount: bars.length,
+      label: label || ""
+    };
+    S.createBusy = false;
+    renderCreateSummary(S.createData);
+  }
+
+  function showCreateSymbols(result) {
+    var wrap = $("create-symbol-pick");
+    var sel = $("create-contract");
+    if (!wrap || !sel) return;
+    sel.innerHTML = (result.symbols || []).filter(function (item) { return item.symbol; }).map(function (item) {
+      return "<option value=\"" + esc(item.symbol) + "\">" + esc(item.symbol) + " (" + item.count.toLocaleString() + " bars)</option>";
+    }).join("");
+    wrap.hidden = false;
+  }
+
+  function showCreateMapping(result) {
+    var row = $("create-map");
+    if (!row) return;
+    var fields = ["time", "open", "high", "low", "close", "volume", "symbol"];
+    var html = "<p class=\"note\">Map the columns in this file.</p><div class=\"bt-map-grid\">";
+    fields.forEach(function (field) {
+      html += "<label>" + field + "<select data-create-map=\"" + field + "\"><option value=\"\">Skip</option>";
+      (result.headers || []).forEach(function (header, index) {
+        html += "<option value=\"" + index + "\">" + esc(header || ("Column " + (index + 1))) + "</option>";
+      });
+      html += "</select></label>";
+    });
+    html += "</div><button type=\"button\" class=\"btn primary\" id=\"create-apply-map\">Use these columns</button>";
+    row.innerHTML = html;
+    row.hidden = false;
+    var apply = $("create-apply-map");
+    if (apply) apply.addEventListener("click", function () {
+      var mapping = {};
+      row.querySelectorAll("[data-create-map]").forEach(function (sel) {
+        if (sel.value !== "") mapping[sel.getAttribute("data-create-map")] = Number(sel.value);
+      });
+      parseCreateText(S.createText, { mapping: mapping, delimiter: result.delimiter });
+    });
+  }
+
+  function ingestCreateResult(result, fileName, options) {
+    var opt = options || {};
+    if (!result) {
+      S.createData = { ready: false, error: "Could not read that file." };
+      S.createBusy = false;
+      setCreateSummary("Could not read that file.", true);
+      return;
+    }
+    if (result.needsMapping) {
+      var pick = $("create-symbol-pick");
+      if (pick) pick.hidden = true;
+      showCreateMapping(result);
+      S.createData = { ready: false, error: "Map the columns in this file." };
+      S.createBusy = false;
+      setCreateSummary(result.errors && result.errors[0] ? result.errors[0] : "Map the columns in this file.", true);
+      return;
+    }
+    if (result.needsSymbol) {
+      var named = (result.symbols || []).filter(function (item) { return item.symbol; });
+      showCreateSymbols(result);
+      if (named.length) {
+        parseCreateText(S.createText, { symbol: named[0].symbol, keepPick: true });
+        return;
+      }
+      S.createData = { ready: false, error: "Pick a contract from this file." };
+      S.createBusy = false;
+      setCreateSummary("This file has more than one contract. Pick one.", true);
+      return;
+    }
+    if (!result.ok || !result.bars || result.bars.length < 2) {
+      var msg = result.errors && result.errors[0] ? result.errors[0] : "Need at least two bars.";
+      S.createData = { ready: false, error: msg };
+      S.createBusy = false;
+      setCreateSummary(msg, true);
+      return;
+    }
+    var symbol = opt.symbol ? String(opt.symbol) : "";
+    if (!symbol) {
+      var one = (result.symbols || []).filter(function (item) { return item.symbol; });
+      if (one.length === 1) symbol = one[0].symbol;
+    }
+    if (!symbol) symbol = symbolFromFilename(fileName) || "CSV";
+    symbol = symbol.slice(0, 32);
+    applyCreateDataset({
+      id: datasetId(fileName || "upload", result, symbol),
+      name: fileName || "Upload",
+      symbol: symbol,
+      source: result.format,
+      barMs: result.barMs,
+      bars: result.bars,
+      demo: false,
+      savedAt: new Date().toISOString()
+    }, sourceLabel(result.format), !!opt.keepPick);
+  }
+
+  function parseCreateText(text, options) {
+    S.createText = text || "";
+    S.createBusy = true;
+    S.createParseGen = (S.createParseGen || 0) + 1;
+    var gen = S.createParseGen;
+    setCreateSummary("Reading the file…", false);
+    parseBars(text, options || {}, function (err, result) {
+      if (gen !== S.createParseGen || S.view !== "create") return;
+      if (err || !result) {
+        S.createData = { ready: false, error: "Could not parse that file." };
+        S.createBusy = false;
+        setCreateSummary("Could not parse that file.", true);
+        return;
+      }
+      ingestCreateResult(result, S.createFileName, options || {});
+    });
+  }
+
+  function useCreateSample() {
+    S.createBusy = true;
+    S.createText = "";
+    S.createFileName = "Demo data: BTC";
+    S.createParseGen = (S.createParseGen || 0) + 1;
+    var gen = S.createParseGen;
+    var pick = $("create-symbol-pick");
+    if (pick) pick.hidden = true;
+    var map = $("create-map");
+    if (map) { map.hidden = true; map.innerHTML = ""; }
+    setCreateSummary("Loading sample data: BTC…", false);
+    var cached = store.getDataset("demo-btcusdt").catch(function () { return null; });
+    cached.then(function (row) {
+      if (row && row.bars && row.bars.length > 1) return demoDataset(row.bars);
+      return fetchDemoBars().then(function (bars) { return demoDataset(bars); });
+    }).then(function (dataset) {
+      if (gen !== S.createParseGen || S.view !== "create") return;
+      applyCreateDataset(dataset, "Sample data");
+    }).catch(function () {
+      if (gen !== S.createParseGen || S.view !== "create") return;
+      S.createData = { ready: false, error: "Sample data did not load. Import a CSV or TXT file." };
+      S.createBusy = false;
+      setCreateSummary("Sample data did not load. Import a CSV or TXT file.", true);
+    });
+  }
+
+  function seedEditData(session) {
+    var symbol = sessionSymbolOf(session);
+    var start = session.start == null || session.start === "" ? null : Number(session.start);
+    var end = session.end == null || session.end === "" ? null : Number(session.end);
+    var ready = !!(symbol && start != null && end != null && isFinite(start) && isFinite(end) && end > start);
+    S.createData = {
+      ready: ready,
+      existing: true,
+      symbol: symbol,
+      start: start,
+      end: end,
+      dataset: null,
+      barCount: 0,
+      label: "Saved session",
+      error: ready ? "" : "Import a CSV or TXT file, or use the sample data."
+    };
+    S.createBusy = false;
+    if (ready) renderCreateSummary(S.createData);
+    else setCreateSummary("Import a CSV or TXT file, or use the sample data.", false);
   }
 
   function fillEditForm(session) {
     $("create-name").value = session.name || "";
     $("create-desc").value = session.description || "";
-    $("create-symbol").value = sessionSymbolOf(session);
-    $("create-start").value = etLocalInput(session.start);
-    $("create-end").value = etLocalInput(session.end);
+    seedEditData(session);
     var acct = latestOf(session.accounts || []);
     restoreEvalForm("create", acct && acct.firm && acct.firm !== "none" ? acct : null);
     if (session.startBalance != null && $("create-balance")) $("create-balance").value = String(session.startBalance);
@@ -3526,6 +3754,14 @@
     session.end = fields.end;
     session.startBalance = fields.balance;
     if (session.settings) session.settings.account = fields.balance;
+    if (fields.dataset) {
+      session.datasetId = fields.dataset.id;
+      if (session.summary) {
+        session.summary.symbol = fields.symbol;
+        session.summary.datasetName = fields.dataset.name || fields.symbol;
+        session.summary.rangeStart = fields.start;
+      }
+    }
     session.accounts = accounts;
     var nextLatest = latestOf(accounts.filter(function (acct) { return acct.firm && acct.firm !== "none"; }));
     if (nextLatest && !accounts.some(function (acct) { return acct.n === session.selectedAccount; })) session.selectedAccount = nextLatest.n;
@@ -3533,11 +3769,15 @@
     session.prop = nextLatest ? propFromAccount(nextLatest) : engine.defaultProp();
     if (session.summary) session.summary.symbol = fields.symbol;
     session.updatedAt = new Date().toISOString();
-    rememberSession(session);
-    if (session.id === S.sessionId) applyLiveEdit(session);
-    S.formMode = "create";
-    S.editingId = "";
-    showView("home");
+    var finish = function () {
+      rememberSession(session);
+      if (session.id === S.sessionId) applyLiveEdit(session);
+      S.formMode = "create";
+      S.editingId = "";
+      showView("home");
+    };
+    if (fields.dataset) store.putDataset(fields.dataset).then(finish).catch(finish);
+    else finish();
   }
 
   function beginEdit(session) {
@@ -4024,7 +4264,7 @@
       drawings: [],
       summary: {
         symbol: fields.symbol,
-        datasetName: fields.symbol,
+        datasetName: fields.dataset ? (fields.dataset.name || fields.symbol) : fields.symbol,
         rangeStart: fields.start,
         rangeEnd: null,
         tf: tf,
@@ -4037,30 +4277,22 @@
     };
   }
 
-  function parseEtLocal(value) {
-    var match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value || "");
-    if (!match) return null;
-    return time.etWallToUtcMs(Number(match[1]), Number(match[2]), Number(match[3]), Number(match[4]), Number(match[5]), 0);
-  }
-
   function readCreateForm() {
     var name = $("create-name").value.trim();
-    var symbol = $("create-symbol").value.trim();
-    var startRaw = $("create-start").value;
-    var endRaw = $("create-end").value;
-    var start = parseEtLocal(startRaw);
-    var end = parseEtLocal(endRaw);
+    var imported = S.createData;
+    var symbol = imported && imported.symbol ? String(imported.symbol).slice(0, 32) : "";
+    var start = imported && imported.start != null && isFinite(Number(imported.start)) ? Number(imported.start) : null;
+    var end = imported && imported.end != null && isFinite(Number(imported.end)) ? Number(imported.end) : null;
     var balanceRaw = $("create-balance").value.trim();
     var balance = Number(balanceRaw);
     var errors = [];
     if (!name) errors.push("Session name is required.");
     else if (name.length > 80) errors.push("Session name must be 80 characters or fewer.");
-    if (!symbol) errors.push("Symbol is required.");
-    if (!startRaw) errors.push("Start date is required.");
-    else if (start == null) errors.push("Start date is not valid.");
-    if (!endRaw) errors.push("End date is required.");
-    else if (end == null) errors.push("End date is not valid.");
-    if (start != null && end != null && !(end > start)) errors.push("End date must be after the start date.");
+    if (S.createBusy) errors.push("Still reading that file.");
+    else if (!imported || !imported.ready) errors.push(imported && imported.error ? imported.error : "Import a CSV or TXT file, or use the sample data.");
+    else if (!symbol) errors.push("Import a CSV or TXT file, or use the sample data.");
+    else if (start == null || end == null) errors.push("That file has no date range.");
+    else if (!(end > start)) errors.push("End date must be after the start date.");
     if (!balanceRaw || !isFinite(balance) || balance <= 0) errors.push("Start balance is required.");
     var evalFields = readCreateEval();
     evalFields.errors.forEach(function (message) { errors.push(message); });
@@ -4072,11 +4304,12 @@
       errors: errors,
       name: name.slice(0, 80),
       description: $("create-desc").value.slice(0, 500),
-      symbol: symbol.slice(0, 32),
+      symbol: symbol,
       start: start,
       end: end,
       balance: balance,
       layoutId: $("create-layout").value || "",
+      dataset: imported && imported.dataset ? imported.dataset : null,
       eval: evalFields,
       evalAccount: evalAccount
     };
@@ -4129,6 +4362,7 @@
     if (submit) submit.textContent = editing ? "Save" : "Create session";
     var form = $("create-form");
     if (form && !editing) form.reset();
+    clearCreateImport();
     var err = $("create-error");
     if (err) err.textContent = "";
     fillSymbolOptions();
@@ -4157,12 +4391,22 @@
     var session = buildSession(fields, source);
     var launch = function (rows) {
       S.datasets = rows || S.datasets || [];
-      var match = matchDataset(S.datasets, session.symbol);
-      if (match) session.datasetId = match.id;
+      if (!session.datasetId) {
+        var match = matchDataset(S.datasets, session.symbol);
+        if (match) session.datasetId = match.id;
+      }
       rememberSession(session);
       launchSession(session, true);
     };
-    store.listDatasets().then(launch).catch(function () { launch(S.datasets); });
+    var start = function () {
+      store.listDatasets().then(launch).catch(function () { launch(S.datasets); });
+    };
+    if (fields.dataset) {
+      session.datasetId = fields.dataset.id;
+      store.putDataset(fields.dataset).then(start).catch(start);
+      return;
+    }
+    start();
   }
 
   function renameSession(id, name) {
@@ -4268,6 +4512,30 @@
       showView("home");
     });
     $("create-form").addEventListener("submit", submitCreate);
+    if ($("create-upload") && $("create-file")) {
+      $("create-upload").addEventListener("click", function () { $("create-file").click(); });
+      $("create-file").addEventListener("change", function () {
+        var file = this.files && this.files[0];
+        if (!file) return;
+        S.createFileName = file.name;
+        var reader = new FileReader();
+        reader.onload = function () {
+          $("create-file").value = "";
+          parseCreateText(String(reader.result || ""), {});
+        };
+        reader.onerror = function () {
+          S.createData = { ready: false, error: "That file could not be read." };
+          S.createBusy = false;
+          setCreateSummary("That file could not be read.", true);
+        };
+        reader.readAsText(file);
+      });
+    }
+    if ($("create-sample")) $("create-sample").addEventListener("click", useCreateSample);
+    if ($("create-contract")) $("create-contract").addEventListener("change", function () {
+      if (!S.createText) return;
+      parseCreateText(S.createText, { symbol: this.value, keepPick: true });
+    });
     $("create-balance").addEventListener("input", markBalanceButtons);
     if ($("create-firm")) $("create-firm").addEventListener("change", function () { onEvalFirmChange("create"); });
     if ($("create-plan")) $("create-plan").addEventListener("change", function () { onEvalPlanChange("create"); });

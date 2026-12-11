@@ -15,6 +15,9 @@
   var reflectIndex = 0;
   var reflect = blankReflect();
   var day = blankDay();
+  var activeDay = "";
+  var dayDirty = false;
+  var daySaveTimer = 0;
 
   function blankReflect() {
     return {
@@ -200,11 +203,254 @@
     closeDialog("log-dialog");
   }
 
-  function openHome(view) {
-    doc.getElementById("reflect-choices").hidden = view === "picker";
-    doc.getElementById("reflect-picker").hidden = view !== "picker";
-    if (view === "picker") paintPicker();
+  function noteForDate(journal, date) {
+    var notes = (journal && journal.notes) || [];
+    for (var i = 0; i < notes.length; i++) {
+      if (notes[i] && notes[i].date === date) return notes[i];
+    }
+    return null;
+  }
+
+  function dayJournalText(note) {
+    if (!note) return "";
+    if (String(note.review || "").trim()) return note.review;
+    if (String(note.recap || "").trim()) return note.recap;
+    return String(note.plan || "");
+  }
+
+  function selectableDay(journal) {
+    var now = new Date();
+    var today = localDay(now);
+    var cursor = new Date(now.getTime());
+    var dow = cursor.getDay();
+    if (dow === 0) cursor.setDate(cursor.getDate() - 2);
+    else if (dow === 6) cursor.setDate(cursor.getDate() - 1);
+    var preferred = localDay(cursor);
+    var trades = (journal && journal.trades) || [];
+    function hasDay(date) {
+      var i;
+      for (i = 0; i < trades.length; i++) {
+        if (String(trades[i].tradedAt || "").slice(0, 10) === date) return true;
+      }
+      var notes = (journal && journal.notes) || [];
+      for (i = 0; i < notes.length; i++) {
+        if (notes[i] && notes[i].date === date && dayJournalText(notes[i]).trim()) return true;
+      }
+      return false;
+    }
+    if (hasDay(preferred) || !trades.length) return preferred;
+    var latest = "";
+    trades.forEach(function (trade) {
+      var tradeDay = String(trade && trade.tradedAt || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(tradeDay) || tradeDay > today) return;
+      if (!latest || tradeDay > latest) latest = tradeDay;
+    });
+    return latest || preferred;
+  }
+
+  function setDayStatus(message, saved) {
+    var status = doc.getElementById("journal-day-status");
+    if (!status) return;
+    status.textContent = message || "";
+    status.classList.toggle("is-saved", !!saved);
+  }
+
+  function persistDayNote(date, text) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return { ok: false, errors: ["Pick a date."] };
+    var journal = readJournal();
+    var existing = noteForDate(journal, date);
+    var now = new Date().toISOString();
+    var trimmed = String(text || "");
+    var plan = existing && existing.plan ? existing.plan : "";
+    if (!trimmed.trim() && !String(plan).trim()) return { ok: true, skipped: true };
+    var raw = {
+      id: existing && existing.id ? existing.id : api.createId(),
+      createdAt: existing && existing.createdAt ? existing.createdAt : now,
+      updatedAt: now,
+      date: date,
+      plan: plan,
+      review: trimmed,
+      sample: !!(existing && existing.sample),
+      planBias: existing ? existing.planBias || "" : "",
+      planLevels: existing ? existing.planLevels || "" : "",
+      planMaxTrades: existing ? existing.planMaxTrades : null,
+      planMaxLoss: existing ? existing.planMaxLoss : null,
+      planFocus: existing && existing.planFocus ? existing.planFocus.slice() : [],
+      checkinFollowed: existing ? existing.checkinFollowed || "" : "",
+      checkinStopped: existing ? existing.checkinStopped || "" : "",
+      checkinLesson: existing ? existing.checkinLesson || "" : "",
+      recap: trimmed.trim() ? trimmed : (existing ? existing.recap || "" : ""),
+      recapEdited: trimmed.trim() ? true : !!(existing && existing.recapEdited)
+    };
+    var note = api.normalizeNote(raw);
+    if (!note.ok) return note;
+    var saved = saveNote(note.note, "Saved");
+    if (!saved.ok) return { ok: false, errors: [saved.error || "Couldn't save this note."] };
+    return { ok: true };
+  }
+
+  function flushDaySave() {
+    daySaveTimer = 0;
+    if (!dayDirty) return;
+    var input = doc.getElementById("journal-day-date");
+    var box = doc.getElementById("journal-day-text");
+    if (!input || !box) return;
+    var result = persistDayNote(input.value, box.value);
+    if (!result.ok) {
+      setDayStatus((result.errors && result.errors[0]) || "Couldn't save this note.", false);
+      return;
+    }
+    dayDirty = false;
+    setDayStatus(result.skipped ? "" : "Saved", !result.skipped);
+  }
+
+  function tradeClock(tradedAt) {
+    var match = /T(\d{2}):(\d{2})/.exec(String(tradedAt || ""));
+    if (!match) return "";
+    var hour = Number(match[1]);
+    var suffix = hour >= 12 ? "PM" : "AM";
+    var h12 = hour % 12;
+    if (h12 === 0) h12 = 12;
+    return h12 + ":" + match[2] + " " + suffix;
+  }
+
+  function moneyText(value) {
+    var amount = Number(value);
+    if (!Number.isFinite(amount)) return "";
+    var abs = Math.abs(amount).toFixed(2);
+    if (amount > 0) return "+$" + abs;
+    if (amount < 0) return "−$" + abs;
+    return "$" + abs;
+  }
+
+  function moneyTone(value) {
+    var amount = Number(value);
+    if (amount > 0) return "pnl-pos";
+    if (amount < 0) return "pnl-neg";
+    return "";
+  }
+
+  function snippet(text) {
+    var value = String(text || "").replace(/\s+/g, " ").trim();
+    if (value.length > 90) return value.slice(0, 87) + "…";
+    return value;
+  }
+
+  function paintJournalTrades(date) {
+    var list = doc.getElementById("journal-day-trades");
+    if (!list) return;
+    var trades = readJournal().trades.filter(function (trade) {
+      return String(trade.tradedAt || "").slice(0, 10) === date;
+    }).sort(function (a, b) {
+      return String(a.tradedAt).localeCompare(String(b.tradedAt));
+    });
+    if (!trades.length) {
+      list.innerHTML = '<p class="empty-state">No trades this day.</p>';
+      return;
+    }
+    list.innerHTML = trades.map(function (trade) {
+      var journaled = !!(String(trade.notes || "").trim() || (cap.isJournaled && cap.isJournaled(trade)));
+      var detail = snippet(trade.summary || trade.notes || "");
+      var meta = [tradeClock(trade.tradedAt), trade.setup || ""].filter(Boolean).join(" · ");
+      if (detail) meta = meta ? meta + " · " + detail : detail;
+      var id = api.escapeHtml(trade.id);
+      return '<article class="journal-trade">' +
+        '<div class="journal-trade-row">' +
+          '<div class="journal-trade-main">' +
+            '<div class="journal-trade-top">' +
+              "<strong>" + api.escapeHtml(trade.symbol || "Trade") + "</strong>" +
+              '<span class="' + (trade.side === "short" ? "side-short" : "side-long") + '">' + (trade.side === "short" ? "Short" : "Long") + "</span>" +
+              '<span class="' + moneyTone(trade.pnl) + '">' + api.escapeHtml(moneyText(trade.pnl)) + "</span>" +
+              (journaled ? '<span class="journaled-mark">Journaled</span>' : "") +
+            "</div>" +
+            (meta ? '<p class="journal-trade-meta">' + api.escapeHtml(meta) + "</p>" : "") +
+          "</div>" +
+          '<button type="button" class="btn primary journal-trade-add" data-journal-add="' + id + '">Add</button>' +
+        "</div>" +
+        '<div class="journal-trade-editor" hidden>' +
+          '<label for="journal-note-' + id + '">Trade note</label>' +
+          '<textarea id="journal-note-' + id + '" rows="3" maxlength="8000" placeholder="What you saw, what you did, and what you would change.">' + api.escapeHtml(trade.notes || trade.summary || "") + "</textarea>" +
+          '<p class="journal-note-status" data-journal-note-status="' + id + '" role="status"></p>' +
+          '<div class="journal-actions">' +
+            '<button type="button" class="btn primary" data-journal-save="' + id + '">Save note</button>' +
+            '<button type="button" class="btn" data-journal-cancel="' + id + '">Cancel</button>' +
+          "</div>" +
+        "</div>" +
+      "</article>";
+    }).join("");
+  }
+
+  function loadDayJournal(date) {
+    var input = doc.getElementById("journal-day-date");
+    var box = doc.getElementById("journal-day-text");
+    if (!input || !box) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) date = selectableDay(readJournal());
+    activeDay = date;
+    input.value = date;
+    var text = dayJournalText(noteForDate(readJournal(), date));
+    box.value = text;
+    dayDirty = false;
+    setDayStatus(text.trim() ? "Saved" : "", !!text.trim());
+    paintJournalTrades(date);
+  }
+
+  function openHome(view, date) {
+    if (daySaveTimer) window.clearTimeout(daySaveTimer);
+    daySaveTimer = 0;
+    if (dayDirty) flushDaySave();
+    var dayPanel = doc.getElementById("journal-day");
+    var choices = doc.getElementById("reflect-choices");
+    var picker = doc.getElementById("reflect-picker");
+    var showPicker = view === "picker";
+    if (dayPanel) dayPanel.hidden = showPicker;
+    if (choices) choices.hidden = true;
+    if (picker) picker.hidden = !showPicker;
+    if (showPicker) paintPicker();
+    else loadDayJournal(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date : selectableDay(readJournal()));
     openDialog("reflect-home");
+  }
+
+  function tradeRow(id) {
+    var list = doc.getElementById("journal-day-trades");
+    if (!list) return null;
+    var buttons = list.querySelectorAll("[data-journal-add]");
+    for (var i = 0; i < buttons.length; i++) {
+      if (buttons[i].getAttribute("data-journal-add") === id) return buttons[i].closest(".journal-trade");
+    }
+    return null;
+  }
+
+  function saveTradeJournal(id) {
+    var trade = findTrade(id);
+    var row = tradeRow(id);
+    var area = row && row.querySelector("textarea");
+    var status = row && row.querySelector("[data-journal-note-status]");
+    if (!trade || !area) return;
+    var text = area.value;
+    var next = JSON.parse(JSON.stringify(trade));
+    var previousNotes = String(trade.notes || "");
+    var previousSummary = String(trade.summary || "");
+    next.notes = text;
+    next.updatedAt = new Date().toISOString();
+    if (!previousSummary.trim() && String(text).trim()) {
+      next.summary = text;
+      next.summaryEdited = true;
+    } else if (previousSummary === previousNotes) {
+      next.summary = text;
+      next.summaryEdited = !!String(text).trim();
+    }
+    var norm = api.normalizeTrade(next);
+    if (!norm.ok) {
+      if (status) status.textContent = (norm.errors && norm.errors[0]) || "Couldn't save this note.";
+      return;
+    }
+    var saved = saveTrade(norm.trade, "Saved");
+    if (!saved.ok) {
+      if (status) status.textContent = saved.error || "Couldn't save this note.";
+      return;
+    }
+    var input = doc.getElementById("journal-day-date");
+    paintJournalTrades(input && input.value ? input.value : activeDay);
   }
 
   function paintPicker() {
@@ -502,7 +748,7 @@
   doc.getElementById("log-cancel").addEventListener("click", function () { closeDialog("log-dialog"); });
   doc.getElementById("log-dialog").addEventListener("close", leaveLogHash);
   doc.addEventListener("tsc-journal-day", function (event) {
-    openDayJournal(event.detail && event.detail.date);
+    openHome("day", event.detail && event.detail.date);
   });
   doc.getElementById("log-csv").addEventListener("click", function () {
     var button = doc.getElementById("import-csv");
@@ -529,6 +775,60 @@
   doc.getElementById("reflect-pick").addEventListener("click", function () { openHome("picker"); });
   doc.getElementById("reflect-day").addEventListener("click", openDayJournal);
   doc.getElementById("reflect-picker-back").addEventListener("click", function () { openHome("choices"); });
+  var dayDate = doc.getElementById("journal-day-date");
+  var dayText = doc.getElementById("journal-day-text");
+  var dayTrades = doc.getElementById("journal-day-trades");
+  if (dayText) {
+    dayText.addEventListener("input", function () {
+      dayDirty = true;
+      setDayStatus("", false);
+      if (daySaveTimer) window.clearTimeout(daySaveTimer);
+      daySaveTimer = window.setTimeout(flushDaySave, 400);
+    });
+  }
+  if (dayDate) {
+    dayDate.addEventListener("change", function () {
+      if (daySaveTimer) window.clearTimeout(daySaveTimer);
+      daySaveTimer = 0;
+      var box = doc.getElementById("journal-day-text");
+      if (dayDirty && activeDay && activeDay !== dayDate.value) {
+        var result = persistDayNote(activeDay, box ? box.value : "");
+        dayDirty = !result.ok;
+      }
+      loadDayJournal(dayDate.value);
+    });
+  }
+  if (dayTrades) {
+    dayTrades.addEventListener("click", function (event) {
+      var add = event.target.closest("[data-journal-add]");
+      if (add) {
+        var row = add.closest(".journal-trade");
+        var editor = row && row.querySelector(".journal-trade-editor");
+        if (!editor) return;
+        editor.hidden = false;
+        var area = editor.querySelector("textarea");
+        if (area) area.focus();
+        return;
+      }
+      var cancel = event.target.closest("[data-journal-cancel]");
+      if (cancel) {
+        var cancelRow = cancel.closest(".journal-trade");
+        var cancelEditor = cancelRow && cancelRow.querySelector(".journal-trade-editor");
+        if (cancelEditor) cancelEditor.hidden = true;
+        return;
+      }
+      var save = event.target.closest("[data-journal-save]");
+      if (save) saveTradeJournal(save.getAttribute("data-journal-save"));
+    });
+  }
+  var homeDialog = doc.getElementById("reflect-home");
+  if (homeDialog) {
+    homeDialog.addEventListener("close", function () {
+      if (daySaveTimer) window.clearTimeout(daySaveTimer);
+      daySaveTimer = 0;
+      flushDaySave();
+    });
+  }
   doc.getElementById("reflect-list").addEventListener("click", function (event) {
     var button = event.target.closest("[data-journal-id]");
     if (!button) return;

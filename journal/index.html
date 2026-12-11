@@ -616,13 +616,26 @@
     </form>
   </dialog>
 
-  <dialog id="reflect-home" class="journal-dialog tool" aria-labelledby="reflect-home-title">
+  <dialog id="reflect-home" class="journal-dialog journal-home tool" aria-labelledby="reflect-home-title">
     <div class="dialog-body">
       <div class="section-head">
         <h2 id="reflect-home-title">Journal</h2>
         <button type="button" class="btn" id="reflect-close">Close</button>
       </div>
-      <div id="reflect-choices">
+      <div id="journal-day">
+        <div class="field journal-day-date">
+          <label for="journal-day-date">Date</label>
+          <input id="journal-day-date" type="date" required>
+        </div>
+        <div class="field">
+          <label for="journal-day-text">Journal the day</label>
+          <textarea id="journal-day-text" rows="5" maxlength="8000" placeholder="What you followed, what you would change, and the lesson from the session."></textarea>
+        </div>
+        <p id="journal-day-status" class="journal-day-status" role="status"></p>
+        <h3 id="journal-day-trades-label" class="journal-day-heading">Trades this day</h3>
+        <div id="journal-day-trades" class="journal-trade-list" aria-labelledby="journal-day-trades-label"></div>
+      </div>
+      <div id="reflect-choices" hidden>
         <p>Journal one trade, or journal the day.</p>
         <div class="journal-actions">
           <button type="button" class="btn primary" id="reflect-pick">Journal a trade</button>
@@ -669,7 +682,7 @@
       <div id="day-note" class="day-note"></div>
       <div class="journal-actions">
         <button type="button" class="btn primary" id="day-log">Log a trade</button>
-        <button type="button" class="btn" id="day-journal">Journal this day</button>
+        <button type="button" class="btn" id="day-journal">Journal</button>
       </div>
     </div>
   </dialog>
