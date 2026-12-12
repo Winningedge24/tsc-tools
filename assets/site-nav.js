@@ -613,22 +613,57 @@
 
     var base = assetBase();
     var rootBase = base.replace(/assets\/$/, "");
-    loadScript(base + "supabase-config.js?v=2").then(function () {
-      return loadScript(rootBase + "journal/sync.js?v=7");
-    }).then(function () {
-      var syncApi = scope.TscJournalSync;
-      if (!syncApi || typeof syncApi.resolveConfig !== "function") throw new Error("sync");
-      var config = syncApi.resolveConfig(scope.TSC_SUPABASE || {});
-      if (!config.enabled) return;
-      if (scope.supabase && typeof scope.supabase.createClient === "function") return open(syncApi, config);
-      return loadScript(syncApi.SUPABASE_UMD_URL, { integrity: syncApi.SUPABASE_UMD_SRI }).then(function () {
-        if (!scope.supabase || typeof scope.supabase.createClient !== "function") throw new Error("library");
-        return open(syncApi, config);
+    function loadCloud() {
+      return loadScript(base + "supabase-config.js?v=2").then(function () {
+        return loadScript(rootBase + "journal/sync.js?v=7");
+      }).then(function () {
+        var syncApi = scope.TscJournalSync;
+        if (!syncApi || typeof syncApi.resolveConfig !== "function") throw new Error("sync");
+        var config = syncApi.resolveConfig(scope.TSC_SUPABASE || {});
+        if (!config.enabled) return null;
+        var ready = scope.supabase && typeof scope.supabase.createClient === "function"
+          ? Promise.resolve(scope.supabase)
+          : loadScript(syncApi.SUPABASE_UMD_URL, { integrity: syncApi.SUPABASE_UMD_SRI }).then(function () {
+            if (!scope.supabase || typeof scope.supabase.createClient !== "function") throw new Error("library");
+            return scope.supabase;
+          });
+        return ready.then(function (lib) {
+          var client = lib.createClient(config.url, config.anonKey, syncApi.clientOptions());
+          var sessionPromise = client.auth.getSession();
+          return { client: client, syncApi: syncApi, config: config, sessionPromise: sessionPromise };
+        });
       });
-    }).catch(fail);
+    }
+    if (!scope.TSC_CLOUD_CLIENT_PROMISE) {
+      var startLoad = null;
+      var cloudPromise = new Promise(function (resolve, reject) {
+        startLoad = function () { loadCloud().then(resolve, reject); };
+      });
+      cloudPromise.start = function () {
+        if (startLoad) {
+          var go = startLoad;
+          startLoad = null;
+          go();
+        }
+        return cloudPromise;
+      };
+      scope.TSC_CLOUD_CLIENT_PROMISE = cloudPromise;
+    }
+    function startCloud() {
+      var pending = scope.TSC_CLOUD_CLIENT_PROMISE;
+      if (pending && pending.start) pending = pending.start();
+      if (!pending || !pending.then) return;
+      pending.then(function (ready) {
+        if (!ready || !ready.client) return;
+        return open(ready.syncApi, ready.config, ready.client, ready.sessionPromise);
+      }).catch(fail);
+    }
+    var afterPaint = scope.requestIdleCallback || function (fn) { setTimeout(fn, 1); };
+    if (scope.requestAnimationFrame) scope.requestAnimationFrame(function () { afterPaint(startCloud, { timeout: 1200 }); });
+    else afterPaint(startCloud);
 
-    function open(syncApi, config) {
-      var client = scope.supabase.createClient(config.url, config.anonKey, syncApi.clientOptions());
+    function open(syncApi, config, existing, sessionPromise) {
+      var client = existing || scope.supabase.createClient(config.url, config.anonKey, syncApi.clientOptions());
       var host = page.createElement("div");
       host.className = "site-auth";
       host.innerHTML =
@@ -738,7 +773,7 @@
         paint(scope.TSC_SITE_AUTH_SESSION);
         return;
       }
-      client.auth.getSession().then(function (result) {
+      Promise.resolve(sessionPromise || client.auth.getSession()).then(function (result) {
         paint(result && result.data && result.data.session);
         client.auth.onAuthStateChange(function (event, session) {
           if (event === "TOKEN_REFRESHED") return;

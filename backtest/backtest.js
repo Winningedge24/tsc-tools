@@ -552,8 +552,18 @@
     var rows = chartRows(candles);
     var prevLen = S.painted.length;
     var prevTime = prevLen ? S.painted[0].time : null;
-    var canUpdate = !reset && !keepRange && prevLen && rows.length && rows[0].time === prevTime &&
+    var prevLast = prevLen ? S.painted[prevLen - 1].time : null;
+    var sameWindow = prevLen && rows.length && rows[0].time === prevTime &&
       (rows.length === prevLen || rows.length === prevLen + 1);
+    var appended = !!(prevLast != null && rows.length && rows[rows.length - 1].time > prevLast);
+    if (appended && rows.length > 1) {
+      var kept = false;
+      for (var ri = rows.length - 1; ri >= 0 && ri >= rows.length - 3; ri--) {
+        if (rows[ri].time === prevLast) kept = true;
+      }
+      appended = kept;
+    }
+    var canUpdate = !reset && !keepRange && (sameWindow || appended);
     if (chartUi && chartUi.paintPrice) chartUi.paintPrice(rows, canUpdate);
     else if (S.candle) {
       if (canUpdate) {
@@ -572,7 +582,7 @@
     }
     S.painted = rows;
     if (chartUi) chartUi.paintStudies(all, candles, rows, canUpdate);
-    if (chartUi && chartUi.paintPine) chartUi.paintPine(all, candles, rows);
+    if (chartUi && chartUi.paintPine) chartUi.paintPine(all, candles, rows, canUpdate);
     syncLines();
     if (chartUi && chartUi.paintSecondary && workspaceLayout && workspaceLayout.charts && workspaceLayout.charts.open) {
       chartUi.paintSecondary(S.bars, S.cursor);
@@ -1429,7 +1439,7 @@
     if (!S.rewindOpen) S.rewindAck = null;
     if (was) {
       renderLive();
-      scheduleSave();
+      flushSave();
       noteUndo();
     }
   }
@@ -2227,7 +2237,7 @@
     syncSelectedBook();
     syncLines();
     renderLive();
-    scheduleSave();
+    flushSave();
     if (!result) return;
     if (result.type === "scale" && S.engine.position) {
       setStatus("Added " + qty + ". " + (side === "long" ? "Long " : "Short ") + S.engine.position.contracts + " @ " + px(S.engine.position.entry) + ".");
@@ -2299,7 +2309,7 @@
       S.engine.pending = null;
       syncSelectedBook();
       renderLive();
-      scheduleSave();
+      flushSave();
       setStatus("Canceled the working order. Flat, nothing filled.");
       noteUndo();
       return;
@@ -2308,7 +2318,7 @@
       S.engine.pending.contracts = S.engine.pending.contracts - qty;
       syncSelectedBook();
       renderLive();
-      scheduleSave();
+      flushSave();
       setStatus("Working order reduced to " + S.engine.pending.contracts + ".");
       noteUndo();
       return;
@@ -2345,7 +2355,7 @@
       stampPending();
       syncSelectedBook();
       renderLive();
-      scheduleSave();
+      flushSave();
       setStatus((kind === "stop" ? "Stop" : "Limit") + " " + (side === "long" ? "buy" : "sell") + " working at " + px(price) + ".");
       noteUndo();
       return;
@@ -2355,7 +2365,7 @@
     syncSelectedBook();
     syncLines();
     renderLive();
-    scheduleSave();
+    flushSave();
     if (opened && opened.position && S.cursor === cursor) {
       setStatus((opened.position.side === "long" ? "Bought " : "Sold ") + opened.position.contracts + " @ " + px(opened.position.entry) + ".");
     }
@@ -2368,7 +2378,7 @@
     var closed = engine.closeManual(S.engine, bar, S.cursor);
     syncLines();
     renderLive();
-    scheduleSave();
+    flushSave();
     if (closed) {
       setStatus((prefix || "Closed") + " at " + px(closed.trade.exit) + " · " + engine.money(closed.trade.pnl));
       noteUndo();
@@ -2621,6 +2631,9 @@
       selectedAccount: S.selectedAccount || 0,
       drawings: chartUi ? chartUi.exportDrawings() : [],
       summary: sessionSummary(trades),
+      tradeCount: trades.length,
+      accountCount: accounts.filter(function (acct) { return acct && acct.firm && acct.firm !== "none"; }).length,
+      totalSpent: engine.spendBreakdown(accounts).total,
       updatedAt: new Date().toISOString()
     };
   }
@@ -2759,6 +2772,7 @@
   function saveSession() {
     var session = captureSession();
     if (!session) return;
+    if (store.isSessionTombstoned && store.isSessionTombstoned(session.id)) return;
     try {
       var book = store.readSessions();
       var idx = -1;
@@ -2773,11 +2787,19 @@
     } catch (err) { /* private mode can refuse storage */ }
   }
 
+  function flushSave() {
+    if (S.saveTimer) {
+      clearTimeout(S.saveTimer);
+      S.saveTimer = null;
+    }
+    saveSession();
+  }
+
   function scheduleSave() {
     if (S.booting) return;
     clearTimeout(S.saveTimer);
-    var delay = (S.playing || S.reversing) ? 2000 : 350;
-    S.saveTimer = setTimeout(saveSession, delay);
+    var delay = (S.playing || S.reversing) ? 1000 : 350;
+    S.saveTimer = setTimeout(flushSave, delay);
   }
 
   function applySessionFields(session, dataset) {
@@ -5255,18 +5277,8 @@
           setStatus("Duplicated " + (session.name || "session") + ".");
         } else if (act === "delete") {
           if (!window.confirm("Delete this saved session?")) return;
-          var saved = store.readSessions();
-          saved.sessions = saved.sessions.filter(function (item) { return item.id !== id; });
-          if (saved.activeId === id) saved.activeId = "";
-          store.writeSessions(saved);
-          if (id === S.sessionId) {
-            S.sessionId = uid("sess");
-            S.notes = "";
-            S.createdAt = new Date().toISOString();
-            resetEngine();
-            renderLive();
-            saveSession();
-          } else renderSessions();
+          deleteStored([id]);
+          if (!S.sessionId) renderLive();
         }
       });
       sessionRoot.addEventListener("input", function (event) {
@@ -5361,20 +5373,15 @@
     $("delete-session").addEventListener("click", function () {
       if (!S.sessionId) return;
       if (!window.confirm("Delete this saved replay?")) return;
-      var book = store.readSessions();
-      book.sessions = book.sessions.filter(function (session) { return session.id !== S.sessionId; });
-      book.activeId = "";
-      store.writeSessions(book);
-      S.sessionId = uid("sess");
+      var id = S.sessionId;
+      deleteStored([id]);
       S.notes = "";
-      S.createdAt = new Date().toISOString();
       S.rangeStart = S.bars[S.cursor] ? S.bars[S.cursor].t : null;
       clearEvalState();
       S.prop = engine.defaultProp();
       resetEngine();
       writeProp();
       renderLive();
-      saveSession();
     });
     $("delete-data").addEventListener("click", function () {
       if (!S.meta) return;
@@ -8056,18 +8063,22 @@
     if (!session) return;
     closeSessionMenu();
     var now = new Date().toISOString();
-    session.last_opened_at = now;
-    patchSession(id, function (item) { item.last_opened_at = now; });
-    launchSession(session, false);
+    var go = function (full) {
+      if (!full || (store.isSessionTombstoned && store.isSessionTombstoned(full.id))) return;
+      full.last_opened_at = now;
+      if (!full.partial) patchSession(full.id, function (item) { item.last_opened_at = now; });
+      launchSession(full, false);
+    };
+    if (session.partial && store.loadSession) {
+      store.loadSession(id).then(go).catch(function () { go(session); });
+      return;
+    }
+    go(session);
   }
 
   function leaveReplay() {
     pause();
-    if (S.saveTimer) {
-      clearTimeout(S.saveTimer);
-      S.saveTimer = null;
-    }
-    saveSession();
+    flushSave();
     showView("home");
   }
 
@@ -8353,23 +8364,31 @@
 
   function deleteStored(ids) {
     var drop = {};
-    ids.forEach(function (id) { drop[id] = true; });
-    var book = store.readSessions();
-    book.sessions = book.sessions.filter(function (session) { return !drop[session.id]; });
-    if (drop[book.activeId]) {
-      book.activeId = book.sessions.length ? String(book.sessions[book.sessions.length - 1].id) : "";
+    ids.forEach(function (id) { drop[String(id)] = true; });
+    if (S.saveTimer) {
+      clearTimeout(S.saveTimer);
+      S.saveTimer = null;
     }
-    store.writeSessions(book);
-    ids.forEach(function (id) { S.picked.delete(id); });
-    if (drop[S.sessionId]) {
+    if (drop[String(S.sessionId)]) {
       S.sessionId = "";
       S.meta = null;
       S.bars = [];
+      S.painted = [];
       S.waitingSession = null;
       S.awaitingData = false;
       resetEngine();
     }
+    ids.forEach(function (id) { S.picked.delete(id); });
     closeSessionMenu();
+    if (store.removeSessions) store.removeSessions(ids);
+    else {
+      var book = store.readSessions();
+      book.sessions = book.sessions.filter(function (session) { return !drop[String(session.id)]; });
+      if (drop[String(book.activeId)]) {
+        book.activeId = book.sessions.length ? String(book.sessions[book.sessions.length - 1].id) : "";
+      }
+      store.writeSessions(book);
+    }
     renderHome();
     renderSessions();
   }
@@ -9339,7 +9358,23 @@
         return;
       }
       var pick = event.target.closest ? event.target.closest(".bt-pick") : null;
-      if (pick) return;
+      if (pick) {
+        event.preventDefault();
+        event.stopPropagation();
+        var input = pick.querySelector("input[data-pick]");
+        if (!input) return;
+        var pickedId = input.getAttribute("data-pick");
+        if (!pickedId) return;
+        var nextOn = !S.picked.has(pickedId);
+        if (nextOn) S.picked.add(pickedId);
+        else S.picked.delete(pickedId);
+        input.checked = nextOn;
+        pick.classList.toggle("is-on", nextOn);
+        var pickedRow = pick.closest(".bt-row");
+        if (pickedRow) pickedRow.classList.toggle("is-picked", nextOn);
+        updateBulk();
+        return;
+      }
       var open = event.target.closest ? event.target.closest("[data-open]") : null;
       if (!open) return;
       openStoredSession(open.getAttribute("data-open"));
@@ -9771,7 +9806,20 @@
   var UNDO_CAP = 100;
 
   function undoClone(value) {
-    return JSON.parse(JSON.stringify(value == null ? null : value));
+    if (value == null || typeof value !== "object") return value;
+    if (Array.isArray(value)) {
+      var arr = new Array(value.length);
+      for (var i = 0; i < value.length; i++) arr[i] = undoClone(value[i]);
+      return arr;
+    }
+    var out = {};
+    var keys = Object.keys(value);
+    for (var k = 0; k < keys.length; k++) {
+      var key = keys[k];
+      if (key === "bars" && Array.isArray(value.bars)) out.bars = value.bars;
+      else out[key] = undoClone(value[key]);
+    }
+    return out;
   }
 
   function captureUndo() {
@@ -10020,15 +10068,9 @@
     if (!window.LightweightCharts) setStatus("The chart library did not load. Reload the page.");
     showView("home");
     S.booting = false;
-    var ready = store.whenReady ? store.whenReady() : Promise.resolve({ signedIn: false, hydrated: false });
-    ready.then(function () {
-      return refreshDatasets();
-    }).then(function () {
-      renderHome();
-      renderSessions();
-    }).catch(function () {
-      renderHome();
-    });
+    refreshDatasets().catch(function () {});
+    window.addEventListener("beforeunload", flushSave);
+    window.addEventListener("pagehide", flushSave);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

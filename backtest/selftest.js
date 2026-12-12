@@ -1315,6 +1315,63 @@ check("pine accepts typed vars, underscore tuples, and alertcondition", function
   assert.strictEqual(run.shapes[1].location, "location.abovebar");
 });
 
+check("session list stays metadata and deletes stay tombstoned", function () {
+  var store = require("./store.js");
+  var select = store.sessionIndexSelect();
+  assert.ok(select.indexOf("data,") === -1);
+  assert.ok(select.indexOf("data->>id") !== -1);
+  assert.ok(select.indexOf("symbol") !== -1);
+  var bars = [];
+  for (var i = 0; i < 1000; i++) bars.push({ t: i, o: 1, h: 2, l: 0.5, c: 1.5, v: 3 });
+  var book = {
+    version: 1,
+    activeId: "keep",
+    sessions: [
+      { id: "keep", name: "Keep", symbol: "MNQ", status: "active", updatedAt: "2024-02-01T00:00:00.000Z", summary: { trades: 2 }, accounts: [], bars: bars },
+      { id: "drop", name: "Drop", symbol: "ES", status: "active", updatedAt: "2024-01-01T00:00:00.000Z", tradeCount: 4, accountCount: 1, totalSpent: 150, bars: bars }
+    ],
+    datasets: []
+  };
+  var listed = store.sessionMeta(book.sessions[1]);
+  assert.strictEqual(listed.tradeCount, 4);
+  assert.strictEqual(listed.accountCount, 1);
+  assert.strictEqual(listed.totalSpent, 150);
+  assert.strictEqual(listed.symbol, "ES");
+  var removed = store.applySessionDeletes(book, ["drop"], {});
+  assert.strictEqual(removed.book.sessions.length, 1);
+  assert.strictEqual(removed.book.sessions[0].id, "keep");
+  assert.ok(removed.tombstones.drop);
+  var resurrected = store.mergeSessionBooks(removed.book, [
+    { id: "cloud-drop", name: "Drop", created_at: "2024-01-01T00:00:00.000Z", updated_at: "2024-06-01T00:00:00.000Z", data: { id: "drop", name: "Drop", updatedAt: "2024-06-01T00:00:00.000Z", bars: bars } },
+    { id: "cloud-keep", name: "Keep", created_at: "2024-01-01T00:00:00.000Z", updated_at: "2024-01-15T00:00:00.000Z", data: { id: "keep", name: "Keep", updatedAt: "2024-01-15T00:00:00.000Z" } }
+  ], removed.tombstones);
+  assert.strictEqual(resurrected.book.sessions.length, 1);
+  assert.strictEqual(resurrected.book.sessions[0].id, "keep");
+  assert.strictEqual(resurrected.book.sessions[0].bars, bars);
+  var started = Date.now();
+  for (var n = 0; n < 50; n++) store.sessionMeta(book.sessions[0]);
+  var metaMs = Date.now() - started;
+  assert.ok(metaMs < 200, "metadata listing stayed cheap (" + metaMs + "ms)");
+});
+
+check("pine playback can skip a lookback prefix", function () {
+  var pine = require("./pine.js");
+  var bars = [];
+  for (var i = 0; i < 400; i++) {
+    bars.push({ t: Date.UTC(2024, 0, 2, 14, 30) + i * 60000, o: 100 + i, h: 101 + i, l: 99 + i, c: 100.5 + i, v: 10 });
+  }
+  var source = "indicator(\"ema\", overlay=true)\nplot(ta.ema(close, 9))";
+  var full = pine.run(source, bars);
+  var fast = pine.run(source, bars, { lookback: 40 });
+  assert.strictEqual(full.ok, true, full.error);
+  assert.strictEqual(fast.ok, true, fast.error);
+  assert.strictEqual(fast.plots.length, 1);
+  var fullLast = full.plots[0].values[full.plots[0].values.length - 1];
+  var fastLast = fast.plots[0].values[fast.plots[0].values.length - 1];
+  assert.ok(fullLast != null && isFinite(fullLast));
+  assert.ok(fastLast != null && isFinite(fastLast));
+});
+
 if (failures) {
   console.error(failures + " failed");
   process.exit(1);

@@ -491,27 +491,46 @@
   window.addEventListener("offline", function () { showFailure({ message: "offline" }, false); });
 
   var sawSession = false;
-  ensureClient().then(function (ready) {
-    ready.auth.onAuthStateChange(function (event, session) {
-      sawSession = true;
-      if (event === "TOKEN_REFRESHED") return;
-      if (!session || event === "SIGNED_OUT") {
-        showSignedOut();
-        return;
-      }
-      enqueue(function () { return reconcile(session); });
+  function cloudReady() {
+    var pending = window.TSC_CLOUD_CLIENT_PROMISE;
+    if (pending && pending.start) pending = pending.start();
+    if (pending && pending.then) {
+      return pending.then(function (ready) {
+        if (ready && ready.client) {
+          client = ready.client;
+          return ready;
+        }
+        return ensureClient().then(function (own) { return { client: own, sessionPromise: null }; });
+      });
+    }
+    return ensureClient().then(function (own) { return { client: own, sessionPromise: null }; });
+  }
+  function beginSync() {
+    cloudReady().then(function (ready) {
+      var authClient = ready.client;
+      authClient.auth.onAuthStateChange(function (event, session) {
+        sawSession = true;
+        if (event === "TOKEN_REFRESHED") return;
+        if (!session || event === "SIGNED_OUT") {
+          showSignedOut();
+          return;
+        }
+        enqueue(function () { return reconcile(session); });
+      });
+      return Promise.resolve(ready.sessionPromise || authClient.auth.getSession()).then(function (result) {
+        if (sawSession) return;
+        var session = result && result.data ? result.data.session : null;
+        if (!session) {
+          showSignedOut();
+          return;
+        }
+        enqueue(function () { return reconcile(session); });
+      });
+    }).catch(function (error) {
+      showSignedOut();
+      showFailure(error, typeof navigator === "undefined" ? true : navigator.onLine !== false);
     });
-    return ready.auth.getSession().then(function (result) {
-      if (sawSession) return;
-      var session = result && result.data ? result.data.session : null;
-      if (!session) {
-        showSignedOut();
-        return;
-      }
-      enqueue(function () { return reconcile(session); });
-    });
-  }).catch(function (error) {
-    showSignedOut();
-    showFailure(error, typeof navigator === "undefined" ? true : navigator.onLine !== false);
-  });
+  }
+  var afterPaint = window.requestAnimationFrame || function (fn) { setTimeout(fn, 16); };
+  afterPaint(function () { setTimeout(beginSync, 0); });
 })();

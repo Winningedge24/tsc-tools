@@ -254,17 +254,24 @@
   });
 
   function loadState() {
-    var raw = null;
-    try { raw = window.localStorage.getItem(api.STORAGE_KEY); }
-    catch (err) { raw = null; }
-    if (!raw) {
-      state = api.emptyJournal();
-      holdWrites = false;
-      return;
+    var data = api.readCached ? api.readCached() : null;
+    if (!api.readCached) {
+      var raw = null;
+      try { raw = window.localStorage.getItem(api.STORAGE_KEY); }
+      catch (err) { raw = null; }
+      if (!raw) {
+        state = api.emptyJournal();
+        holdWrites = false;
+        return;
+      }
+      try { data = JSON.parse(raw); }
+      catch (err2) {
+        state = api.emptyJournal();
+        holdWrites = true;
+        return;
+      }
     }
-    var data;
-    try { data = JSON.parse(raw); }
-    catch (err) {
+    if (data == null) {
       state = api.emptyJournal();
       holdWrites = true;
       return;
