@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <script>try{if(localStorage.getItem("tsc-bt-theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
+  <script>try{var d=localStorage.getItem("tsc-bt-theme")==="dark",r=document.documentElement;r.setAttribute("data-theme",d?"dark":"light");r.style.colorScheme=d?"dark":"light";r.style.backgroundColor=d?"#101418":"#f4f6f8";if(window.matchMedia&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!("CSSViewTransitionRule"in window))r.classList.add("site-enter");addEventListener("pageshow",function(e){if(e.persisted)r.classList.remove("site-enter");});}catch(e){}</script>
   <meta name="description" content="The Meme Pit by Traders Support Collective. Crypto meme-coin heat versus the tape: what's early, what's confirming, and what's already extended.">
   <title>The Meme Pit · Traders Support Collective</title>
   <link rel="stylesheet" href="../assets/site.css?v=13">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=1">
 </head>
 <body data-page="pit">
   <a class="skip" href="#content">Skip to content</a>
@@ -108,7 +109,7 @@
 
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
-  <script src="../assets/site-nav.js?v=14"></script>
+  <script src="../assets/site-nav.js?v=15"></script>
   <script>
     (function () {
       const $pit = document.getElementById("pit");
