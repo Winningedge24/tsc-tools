@@ -323,6 +323,14 @@
     if (mobile() && menuOpen()) {
       event.preventDefault();
       closeMobile(true);
+      return;
+    }
+    if (!mobile() && document.body.classList.contains("bt-mode-replay") && !document.body.classList.contains("sidebar-collapsed")) {
+      event.preventDefault();
+      replayChoice = true;
+      applySidebar();
+      applyMobileHidden();
+      syncToggle();
     }
   });
 
