@@ -450,6 +450,61 @@
   applyPhoneTabs();
 
   if (window.TscJournalBadge) window.TscJournalBadge.paint(document);
+
+  var THEME_KEY = "tsc-bt-theme";
+
+  function readTheme() {
+    try { return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light"; }
+    catch (err) { return "light"; }
+  }
+
+  function paintTheme(mode) {
+    var dark = mode === "dark";
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", dark ? "#101418" : "#ffffff");
+    document.querySelectorAll("[data-theme-choice]").forEach(function (btn) {
+      var on = btn.getAttribute("data-theme-choice") === (dark ? "dark" : "light");
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var lightBtn = document.getElementById("theme-light");
+    var darkBtn = document.getElementById("theme-dark");
+    if (lightBtn) lightBtn.setAttribute("aria-pressed", dark ? "false" : "true");
+    if (darkBtn) darkBtn.setAttribute("aria-pressed", dark ? "true" : "false");
+  }
+
+  function applyTheme(mode) {
+    var next = mode === "dark" ? "dark" : "light";
+    try { localStorage.setItem(THEME_KEY, next); } catch (err) { /* private mode */ }
+    paintTheme(next);
+  }
+
+  function mountThemeToggle() {
+    if (document.body.getAttribute("data-page") === "backtest") return;
+    if (document.querySelector(".site-theme")) return;
+    var bar = document.querySelector(".topbar-inner");
+    if (!bar) return;
+    var group = document.createElement("div");
+    group.className = "site-theme";
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", "Color theme");
+    group.innerHTML = '<button type="button" data-theme-choice="light">Light</button><button type="button" data-theme-choice="dark">Dark</button>';
+    var auth = bar.querySelector(".site-auth");
+    if (auth) bar.insertBefore(group, auth);
+    else bar.appendChild(group);
+    group.addEventListener("click", function (event) {
+      var btn = event.target && event.target.closest ? event.target.closest("[data-theme-choice]") : null;
+      if (!btn) return;
+      applyTheme(btn.getAttribute("data-theme-choice"));
+    });
+  }
+
+  mountThemeToggle();
+  paintTheme(readTheme());
+  window.addEventListener("storage", function (event) {
+    if (!event || event.key !== THEME_KEY) return;
+    paintTheme(event.newValue === "dark" ? "dark" : "light");
+  });
 })();
 
 /* Header Discord control. Loaded on every page that includes this file.

@@ -12,6 +12,8 @@
   var PROXY_URL = "https://uerrtweedpjnputjvjub.supabase.co/functions/v1/databento-proxy";
   var KEY_STORAGE = "tsc-bt-databento-key";
   var CREDIT_STORAGE = "tsc-bt-databento-credits";
+  var CREDIT_AT_STORAGE = "tsc-bt-databento-credits-at";
+  var CREDIT_ROW_ID = "databento-credits";
   var CREDIT_START = 125;
   var LOW_CREDIT = 15;
   var DATASET = "GLBX.MDP3";
@@ -276,11 +278,65 @@
     }
   }
 
-  function writeCredits(storage, value) {
+  function readCreditStamp(storage) {
+    try {
+      if (!storage) return "";
+      return String(storage.getItem(CREDIT_AT_STORAGE) || "");
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function writeCredits(storage, value, stamp) {
     var n = Math.round(Number(value) * 100) / 100;
     if (!isFinite(n) || n < 0) n = 0;
-    if (storage) storage.setItem(CREDIT_STORAGE, String(n));
+    if (storage) {
+      storage.setItem(CREDIT_STORAGE, String(n));
+      var at = stamp == null || stamp === "" ? new Date().toISOString() : String(stamp);
+      storage.setItem(CREDIT_AT_STORAGE, at);
+    }
     return n;
+  }
+
+  function creditRecord(storage) {
+    return { balance: readCredits(storage), updatedAt: readCreditStamp(storage) };
+  }
+
+  /* Newer updatedAt wins. A signed-in copy with no local stamp replaces
+     the device. A device-only balance is uploaded when the account has none. */
+  function mergeCredits(local, remote) {
+    var left = local || { balance: CREDIT_START, updatedAt: "" };
+    var leftBal = Number(left.balance);
+    if (!isFinite(leftBal) || leftBal < 0) leftBal = CREDIT_START;
+    leftBal = Math.round(leftBal * 100) / 100;
+    var leftAt = String(left.updatedAt || "");
+    var right = remote && remote.balance != null && remote.balance !== "" && isFinite(Number(remote.balance)) ? remote : null;
+    if (!right) {
+      var stamp = leftAt || new Date().toISOString();
+      return { balance: leftBal, updatedAt: stamp, apply: !leftAt, push: true };
+    }
+    var rightBal = Math.round(Math.max(0, Number(right.balance)) * 100) / 100;
+    var rightAt = String(right.updatedAt || "");
+    if (!leftAt && rightAt) return { balance: rightBal, updatedAt: rightAt, apply: true, push: false };
+    if (leftAt && rightAt && leftAt > rightAt) return { balance: leftBal, updatedAt: leftAt, apply: false, push: true };
+    if (leftAt && rightAt && rightAt > leftAt) return { balance: rightBal, updatedAt: rightAt, apply: true, push: false };
+    if (leftAt && rightAt) return { balance: leftBal, updatedAt: leftAt, apply: false, push: false };
+    if (leftAt) return { balance: leftBal, updatedAt: leftAt, apply: false, push: true };
+    var nextAt = new Date().toISOString();
+    return { balance: leftBal, updatedAt: nextAt, apply: true, push: true };
+  }
+
+  function creditRow(userId, record) {
+    var balance = Math.round(Number(record && record.balance) * 100) / 100;
+    if (!isFinite(balance) || balance < 0) balance = 0;
+    var at = record && record.updatedAt ? String(record.updatedAt) : new Date().toISOString();
+    return {
+      user_id: String(userId || ""),
+      id: CREDIT_ROW_ID,
+      payload: { balance: balance, updatedAt: at },
+      updated_at: at,
+      deleted: false
+    };
   }
 
   function warningState(remaining, cost) {
@@ -295,6 +351,8 @@
     PROXY_URL: PROXY_URL,
     KEY_STORAGE: KEY_STORAGE,
     CREDIT_STORAGE: CREDIT_STORAGE,
+    CREDIT_AT_STORAGE: CREDIT_AT_STORAGE,
+    CREDIT_ROW_ID: CREDIT_ROW_ID,
     CREDIT_START: CREDIT_START,
     LOW_CREDIT: LOW_CREDIT,
     DATASET: DATASET,
@@ -316,7 +374,11 @@
     presetRange: presetRange,
     formatUsd: formatUsd,
     readCredits: readCredits,
+    readCreditStamp: readCreditStamp,
     writeCredits: writeCredits,
+    creditRecord: creditRecord,
+    mergeCredits: mergeCredits,
+    creditRow: creditRow,
     warningState: warningState
   };
 });

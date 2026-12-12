@@ -4115,6 +4115,10 @@
     try { localStorage.setItem(THEME_KEY, dark ? "dark" : "light"); } catch (err) { /* private mode */ }
     if ($("theme-light")) $("theme-light").setAttribute("aria-pressed", dark ? "false" : "true");
     if ($("theme-dark")) $("theme-dark").setAttribute("aria-pressed", dark ? "true" : "false");
+    document.querySelectorAll("[data-theme-choice]").forEach(function (btn) {
+      var on = btn.getAttribute("data-theme-choice") === (dark ? "dark" : "light");
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", dark ? "#101418" : "#ffffff");
     if (chartUi && chartUi.applyTheme) chartUi.applyTheme();
@@ -6056,6 +6060,87 @@
     return acct;
   }
 
+  function freshDefaultAccount(startedAt) {
+    return makeAccount({
+      firm: "other",
+      firmName: "Eval",
+      nickname: "Eval 1",
+      accountSize: 50000,
+      cost: 0,
+      maxDD: 0,
+      ddType: "eod",
+      target: 0,
+      dailyLimit: 0,
+      billing: "one_time",
+      activationFee: 0,
+      resetFee: null,
+      planId: "",
+      sizeIndex: null,
+      sourceUrl: ""
+    }, 1, startedAt);
+  }
+
+  function installFreshEval() {
+    var started = S.bars && S.bars[0] ? S.bars[0].t : null;
+    var fresh = freshDefaultAccount(started);
+    S.accounts = [fresh];
+    S.books = {};
+    ensureBook(fresh.n);
+    S.selectedAccount = fresh.n;
+    S.startBalance = 50000;
+    if (S.settings) S.settings.account = 50000;
+    if (S.engine) {
+      S.engine.trades = [];
+      S.engine.position = null;
+      S.engine.pending = null;
+    }
+    S.prop = propFromAccount(fresh);
+    if (S.settings) writeSettings();
+    else writeProp();
+  }
+
+  function focusAccount(n) {
+    var acct = accountByN(n);
+    if (!acct) return;
+    if (Number(n) !== Number(S.selectedAccount)) {
+      syncSelectedBook();
+      S.selectedAccount = Number(n);
+      var book = ensureBook(n);
+      if (S.engine) {
+        S.engine.position = book.position || null;
+        S.engine.pending = book.pending || null;
+      }
+      S.prop = propFromAccount(acct);
+      writeProp();
+    }
+  }
+
+  function deleteAccount(n) {
+    var acct = accountByN(n);
+    if (!acct) return;
+    var wasSelected = Number(S.selectedAccount) === Number(n);
+    if (wasSelected) syncSelectedBook();
+    S.accounts = (S.accounts || []).filter(function (item) { return Number(item.n) !== Number(n); });
+    if (S.books && S.books[n]) delete S.books[n];
+    if (S.engine && Array.isArray(S.engine.trades)) {
+      S.engine.trades = S.engine.trades.filter(function (trade) {
+        return Number(trade.attempt) !== Number(n);
+      });
+    }
+    if (!S.accounts.length) installFreshEval();
+    else if (wasSelected) {
+      if (S.engine) {
+        S.engine.position = null;
+        S.engine.pending = null;
+      }
+      var next = S.accounts.slice().sort(function (a, b) { return a.n - b.n; })[0];
+      S.selectedAccount = 0;
+      focusAccount(next.n);
+    }
+    renderLive();
+    saveSession();
+  }
+
   function syncAccountFromProp() {
     var acct = accountByN(S.selectedAccount);
     if (!acct || !S.prop || !acct.firm || acct.firm === "none") return;
@@ -6746,7 +6831,9 @@
           "<button type=\"button\" class=\"btn primary bt-fund-btn\" data-activate-funded=\"" + acct.n + "\">Activate Funded</button></div>";
       }
       return "<article class=\"bt-acct-card" + (on ? " is-on" : "") + "\" data-acct-pick=\"" + acct.n + "\" tabindex=\"0\" role=\"button\"" + (on ? " aria-current=\"true\"" : "") + ">" +
-        "<div class=\"bt-acct-card-top\"><strong>" + esc(accountTitle(acct)) + "</strong><span class=\"bt-pill " + pill + "\">" + esc(pillText) + "</span></div>" +
+        "<div class=\"bt-acct-card-top\"><strong>" + esc(accountTitle(acct)) + "</strong>" +
+        "<button type=\"button\" class=\"bt-acct-delete\" data-acct-delete=\"" + acct.n + "\" aria-label=\"Delete " + esc(acct.nickname || ("Eval " + acct.n)) + "\" title=\"Delete account\">🗑</button>" +
+        "<span class=\"bt-pill " + pill + "\">" + esc(pillText) + "</span></div>" +
         "<div class=\"bt-acct-nick\"><span data-nick-label=\"" + acct.n + "\">" + esc(acct.nickname || ("Eval " + acct.n)) + "</span>" +
         "<button type=\"button\" class=\"bt-nick-btn\" data-nick=\"" + acct.n + "\" aria-label=\"Rename " + esc(acct.nickname || "account") + "\">" + PENCIL + "</button></div>" +
         "<p class=\"bt-acct-meta\">ACCT " + esc(acct.id) + "</p>" +
@@ -7143,24 +7230,32 @@
   function restartReplay() {
     if (!S.meta || !S.bars.length || !S.sessionId) return;
     pause();
-    var pointValue = S.settings.pointValue;
-    var commission = S.settings.commission;
+    var pointValue = S.settings ? S.settings.pointValue : 1;
+    var commission = S.settings ? S.settings.commission : 0;
+    S.accounts = [];
     resetEngine();
-    S.engine.pointValue = pointValue;
-    S.engine.commission = commission;
-    S.engine.trades = [];
-    S.engine.position = null;
-    S.engine.pending = null;
+    if (S.engine) {
+      S.engine.pointValue = pointValue;
+      S.engine.commission = commission;
+    }
+    installFreshEval();
+    if (S.engine) {
+      S.engine.pointValue = pointValue;
+      S.engine.commission = commission;
+      S.engine.trades = [];
+      S.engine.position = null;
+      S.engine.pending = null;
+    }
     S.status = "active";
     S.progress = 0;
-    S.cursor = initialCursor();
-    S.rangeStart = S.bars[S.cursor] ? S.bars[S.cursor].t : S.rangeStart;
-    if (S.bars[S.cursor]) writeStart(S.bars[S.cursor].t);
+    S.cursor = 0;
+    S.rangeStart = S.bars[0].t;
+    writeStart(S.bars[0].t);
     S.painted = [];
     paint(true);
     renderLive();
     saveSession();
-    setStatus("Started over on the same data. Balance is back to " + engine.money(S.startBalance) + ".");
+    setStatus("Started over. Eval 1 is $50,000, flat, with no trades. Replay is on the first bar.");
   }
 
   function askRestart() {
@@ -7173,7 +7268,7 @@
       dialog.showModal();
       return;
     }
-    if (window.confirm("Start over? This resets the replay cursor to the beginning and clears this session's trades, open positions, working orders, and balance back to the starting balance. The same data file stays loaded.")) {
+    if (window.confirm("Start over? This clears every eval and funded account, then starts a fresh Eval 1 at $50,000 with a flat position, no trades, and the replay on the first bar. The same data file stays loaded.")) {
       restartReplay();
     }
   }
@@ -8376,6 +8471,60 @@
     el.hidden = false;
   }
 
+  var creditSync = { userId: "", client: null, timer: 0, pulling: false };
+
+  function pushCreditRecord(record) {
+    if (!creditSync.client || !creditSync.userId || !record || creditSync.pulling) return;
+    var api = dbApi();
+    if (!api || !api.creditRow) return;
+    var row = api.creditRow(creditSync.userId, record);
+    Promise.resolve(creditSync.client.from("user_settings").upsert([row], { onConflict: "user_id,id" })).catch(function () { /* stay on the local balance */ });
+  }
+
+  function queueCreditPush() {
+    clearTimeout(creditSync.timer);
+    creditSync.timer = setTimeout(function () {
+      var api = dbApi();
+      if (!api || !api.creditRecord) return;
+      pushCreditRecord(api.creditRecord(localStorage));
+    }, 400);
+  }
+
+  function pullCredits() {
+    var api = dbApi();
+    if (!creditSync.client || !creditSync.userId || !api || !api.mergeCredits) return;
+    creditSync.pulling = true;
+    Promise.resolve(creditSync.client.from("user_settings").select("payload,updated_at").eq("user_id", creditSync.userId).eq("id", "databento-credits").limit(1)).then(function (result) {
+      creditSync.pulling = false;
+      if (!result || result.error) return;
+      var row = result.data && result.data[0];
+      var remote = null;
+      if (row && row.payload && row.payload.balance != null && row.payload.balance !== "") {
+        remote = {
+          balance: Number(row.payload.balance),
+          updatedAt: row.payload.updatedAt || row.updated_at || ""
+        };
+      }
+      var merged = api.mergeCredits(api.creditRecord(localStorage), remote);
+      if (merged.apply) {
+        api.writeCredits(localStorage, merged.balance, merged.updatedAt);
+        var input = $("db-credits");
+        if (input && document.activeElement !== input) input.value = Number(merged.balance).toFixed(2);
+        renderDbWarning();
+      }
+      if (merged.push) pushCreditRecord({ balance: merged.balance, updatedAt: merged.updatedAt });
+    }).catch(function () { creditSync.pulling = false; });
+  }
+
+  function onCreditAuth(event) {
+    var detail = event && event.detail ? event.detail : {};
+    var user = detail.user || null;
+    creditSync.client = detail.client || creditSync.client;
+    creditSync.userId = user && user.id ? String(user.id) : "";
+    if (!creditSync.userId) return;
+    pullCredits();
+  }
+
   function spendCredits(cost) {
     var api = dbApi();
     if (!api || !isFinite(Number(cost))) return;
@@ -8383,6 +8532,7 @@
     var input = $("db-credits");
     if (input && document.activeElement !== input) input.value = next.toFixed(2);
     renderDbWarning();
+    pushCreditRecord(api.creditRecord(localStorage));
   }
 
   function setDataSource(name) {
@@ -8907,6 +9057,7 @@
         var next = dbApi().writeCredits(localStorage, n);
         if (document.activeElement !== $("db-credits")) $("db-credits").value = next.toFixed(2);
         renderDbWarning();
+        queueCreditPush();
       };
       $("db-credits").addEventListener("input", saveCredits);
       $("db-credits").addEventListener("change", function () {
@@ -8914,6 +9065,7 @@
         if (!isFinite(n) || n < 0) this.value = dbApi().readCredits(localStorage).toFixed(2);
         else this.value = dbApi().writeCredits(localStorage, n).toFixed(2);
         renderDbWarning();
+        queueCreditPush();
       });
     }
     if ($("db-fetch")) $("db-fetch").addEventListener("click", startDatabento);
@@ -9014,6 +9166,13 @@
     }
     if ($("acct-list")) {
       $("acct-list").addEventListener("click", function (event) {
+        var remove = event.target.closest ? event.target.closest("[data-acct-delete]") : null;
+        if (remove) {
+          event.preventDefault();
+          event.stopPropagation();
+          deleteAccount(Number(remove.getAttribute("data-acct-delete")));
+          return;
+        }
         var nick = event.target.closest ? event.target.closest("[data-nick]") : null;
         if (nick) {
           event.stopPropagation();
@@ -9628,6 +9787,7 @@
     S.listMode = readListMode();
     bind();
     bindSide();
+    document.addEventListener("tsc-auth", onCreditAuth);
     if (!window.LightweightCharts) setStatus("The chart library did not load. Reload the page.");
     showView("home");
     S.booting = false;

@@ -464,3 +464,13 @@ body.profile-sheet-open { overflow: hidden; }
   .vision-layer.is-cut,
   .profile-dialog { transition: none; animation: none; }
 }
+
+html[data-theme="dark"] .profile-dialog,
+html[data-theme="dark"] .profile-field input,
+html[data-theme="dark"] .profile-field textarea,
+html[data-theme="dark"] .profile-cancel,
+html[data-theme="dark"] .vision-card {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}

@@ -1071,6 +1071,28 @@ check("databento roots, coverage, presets, and credits", function () {
   assert.strictEqual(db.writeCredits(mem, 10), 10);
   assert.strictEqual(db.readCredits(mem), 10);
   assert.strictEqual(db.writeCredits(mem, db.readCredits(mem) - 2.41), 7.59);
+  assert.ok(db.creditRecord(mem).updatedAt);
+  var remoteNewer = db.mergeCredits(
+    { balance: 10, updatedAt: "2026-01-01T00:00:00.000Z" },
+    { balance: 80, updatedAt: "2026-06-01T00:00:00.000Z" }
+  );
+  assert.strictEqual(remoteNewer.balance, 80);
+  assert.strictEqual(remoteNewer.apply, true);
+  assert.strictEqual(remoteNewer.push, false);
+  var localNewer = db.mergeCredits(
+    { balance: 40, updatedAt: "2026-07-01T00:00:00.000Z" },
+    { balance: 80, updatedAt: "2026-06-01T00:00:00.000Z" }
+  );
+  assert.strictEqual(localNewer.balance, 40);
+  assert.strictEqual(localNewer.push, true);
+  assert.strictEqual(localNewer.apply, false);
+  var deviceOnly = db.mergeCredits({ balance: 10, updatedAt: "2026-01-01T00:00:00.000Z" }, null);
+  assert.strictEqual(deviceOnly.balance, 10);
+  assert.strictEqual(deviceOnly.push, true);
+  var row = db.creditRow("user-1", deviceOnly);
+  assert.strictEqual(row.id, "databento-credits");
+  assert.strictEqual(row.user_id, "user-1");
+  assert.strictEqual(row.payload.balance, 10);
   var low = db.warningState(10, 2.41);
   assert.strictEqual(low.show, true);
   assert.strictEqual(low.low, true);

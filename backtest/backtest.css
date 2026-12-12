@@ -168,6 +168,22 @@
   background: var(--surface);
   color: var(--ink);
 }
+.bt-history {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.bt-hist-btn {
+  min-width: 32px;
+  padding: 2px 8px;
+  font-size: 1.05rem;
+  line-height: 1;
+}
+.bt-hist-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
 .bt-tf.is-on, .bt-tvbtn[aria-expanded="true"] {
   background: var(--surface);
   color: var(--accent-ink);
@@ -1645,13 +1661,28 @@ body:not(.bt-mode-replay) .bt-fab { display: none !important; }
   left: 0;
   right: 0;
   top: calc(100% + 4px);
+  display: flex;
+  flex-direction: column;
   max-height: min(70vh, 32rem);
-  overflow: auto;
+  overflow: hidden;
   padding: 12px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: var(--shadow);
+}
+.bt-acct-pin {
+  flex: none;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.bt-acct-pin .bt-acct-spent { margin: 0 0 8px; }
+.bt-acct-pin .btn { width: 100%; margin-top: 0; }
+.bt-acct-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
 }
 .bt-acct-heading {
   display: block;
@@ -1687,6 +1718,19 @@ body:not(.bt-mode-replay) .bt-fab { display: none !important; }
   font-size: 0.98rem;
   line-height: 1.35;
 }
+.bt-acct-delete {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+.bt-acct-delete:hover { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }
 .bt-acct-card-top > .bt-pill {
   position: static;
   flex: none;
@@ -3005,6 +3049,7 @@ body.bt-mode-create .bt-sheet-foot { background: var(--bg); }
     overflow: visible;
   }
   body.bt-mode-replay .bt-tvbar .btn { min-height: 28px; padding: 2px 8px; }
+  body.bt-mode-replay .bt-ind-wrap { margin-left: auto; }
   body.bt-mode-replay .bt-replay { flex: none; flex-wrap: nowrap; }
   body.bt-mode-replay .bt-clock { font-size: 0.78rem; white-space: nowrap; }
   body.bt-mode-replay #chart-settings-btn { display: inline-flex; align-items: center; }
@@ -4916,7 +4961,7 @@ body.bt-mode-replay .bt-panel[hidden],
   width: min(24rem, 70vw);
   max-height: min(70vh, 32rem);
   padding-top: 14px;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .bt-chart-tabs {

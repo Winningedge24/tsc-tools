@@ -273,3 +273,13 @@
 @media (prefers-reduced-motion: reduce) {
   .news-tabs { scroll-behavior: auto; }
 }
+
+html[data-theme="dark"] .news-tabs button,
+html[data-theme="dark"] .news-retry,
+html[data-theme="dark"] .news-more {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+html[data-theme="dark"] .news-tabs button[aria-selected="true"],
+html[data-theme="dark"] .news-pill { color: #fff; }
