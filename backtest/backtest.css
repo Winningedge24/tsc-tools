@@ -198,10 +198,16 @@
   flex: none;
 }
 .bt-hist-btn {
-  min-width: 32px;
-  padding: 2px 8px;
-  font-size: 1.05rem;
-  line-height: 1;
+  justify-content: center;
+  min-width: 28px;
+  padding: 2px 6px;
+  line-height: 0;
+}
+.bt-hist-icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+  flex: none;
 }
 .bt-hist-btn:disabled {
   opacity: 0.38;
