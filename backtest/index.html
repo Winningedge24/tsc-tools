@@ -8,7 +8,7 @@
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=12">
-  <link rel="stylesheet" href="backtest.css?v=28">
+  <link rel="stylesheet" href="backtest.css?v=29">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -453,6 +453,7 @@
               <div class="bt-legend" id="legend">
                 <div class="bt-ohlc" id="ohlc"></div>
                 <div id="legend-studies"></div>
+                <div id="pine-legend"></div>
                 <div id="study-settings" class="bt-settings" hidden></div>
               </div>
               <p class="bt-pos" id="pos-badge" hidden></p>
@@ -541,7 +542,8 @@
       </div>
       <div class="bt-split bt-split-x" id="bt-split-x" role="separator" aria-orientation="vertical" aria-label="Resize chart and order panels" tabindex="0"></div>
 
-      <aside class="bt-ticket bt-sheet" id="ticket" data-panel="order" aria-label="Order">
+      <div class="bt-side" id="bt-side" data-panel="order">
+      <aside class="bt-ticket bt-sheet" id="ticket" aria-label="Order">
         <div class="bt-ticket-head bt-sheet-head">
           <button type="button" class="bt-grip" data-grip="order" aria-label="Move order panel" title="Drag to move this panel">
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2h2v2H3zm4 0h2v2H7zM3 5h2v2H3zm4 0h2v2H7zM3 8h2v2H3zm4 0h2v2H7z" fill="currentColor"/></svg>
@@ -651,6 +653,47 @@
           </div>
         </div>
       </aside>
+      <section id="side-sessions" class="bt-side-pane" hidden aria-label="Sessions">
+        <p class="bt-side-kicker">Sessions</p>
+        <ul class="bt-side-list" id="side-session-list"></ul>
+        <p class="bt-side-kicker">Saved data</p>
+        <ul class="bt-side-list" id="side-dataset-list"></ul>
+      </section>
+      <section id="side-scripts" class="bt-side-pane" hidden aria-label="Indicator scripts">
+        <div class="bt-script-top">
+          <p class="bt-side-kicker">Scripts</p>
+          <button type="button" class="btn" id="script-preset">TSC Momentum Setup (Pine)</button>
+        </div>
+        <ul class="bt-script-list" id="script-list"></ul>
+        <label class="field" for="script-name">Name
+          <input id="script-name" maxlength="80" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="field" for="script-source">Pine script
+          <textarea id="script-source" spellcheck="false" rows="14" placeholder="//@version=5"></textarea>
+        </label>
+        <div id="script-inputs" class="bt-script-inputs"></div>
+        <p id="script-warn" class="bt-script-warn" hidden role="status"></p>
+        <p class="bt-script-note">Runs on the revealed bars of the active timeframe.</p>
+        <div class="bt-script-actions">
+          <button type="button" class="btn primary" id="script-save">Save</button>
+          <button type="button" class="btn" id="script-new">New</button>
+        </div>
+      </section>
+      </div>
+      <nav class="bt-siderail" id="bt-siderail" aria-label="Side panels">
+        <button type="button" id="rail-order" data-rail="order" aria-pressed="true" aria-controls="ticket" title="Order">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+          <span>Order</span>
+        </button>
+        <button type="button" id="rail-sessions" data-rail="sessions" aria-pressed="false" aria-controls="side-sessions" title="Sessions">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12M6 12h12M6 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>
+          <span>Sessions</span>
+        </button>
+        <button type="button" id="rail-scripts" data-rail="scripts" aria-pressed="false" aria-controls="side-scripts" title="Scripts">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8 4.5 12 8 16M16 8l3.5 4L16 16M13 6l-2 12"/></svg>
+          <span>Scripts</span>
+        </button>
+      </nav>
       <div class="bt-split bt-split-y" id="bt-split-y" role="separator" aria-orientation="horizontal" aria-label="Resize the trades dock" tabindex="0"></div>
 
     <section class="bt-dock" id="bt-dock" data-panel="dock" aria-label="Replay details">
@@ -982,11 +1025,12 @@
   <script src="store.js?v=12"></script>
   <script src="journal-adapter.js?v=1"></script>
   <script src="drawings.js?v=13"></script>
-  <script src="chart-ui.js?v=18"></script>
+  <script src="pine.js?v=1"></script>
+  <script src="chart-ui.js?v=19"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=12"></script>
   <script src="databento.js?v=2"></script>
-  <script src="backtest.js?v=26"></script>
+  <script src="backtest.js?v=27"></script>
 </body>
 </html>

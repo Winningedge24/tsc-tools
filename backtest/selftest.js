@@ -6,6 +6,7 @@ var time = require("./time.js");
 var parse = require("./parsers.js");
 var engine = require("./engine.js");
 var journal = require("./journal-adapter.js");
+var pine = require("./pine.js");
 
 var failures = 0;
 
@@ -1080,6 +1081,88 @@ check("databento gap plan merges only missing dates", function () {
   assert.deepStrictEqual(merged.map(function (bar) { return bar.t; }), [100, 200, 300]);
   assert.strictEqual(merged[0].o, 2);
   assert.strictEqual(merged.length, 3);
+});
+
+check("pine preset plots EMA 9 and shades a rising environment", function () {
+  var preset = pine.preset();
+  var info = pine.inspect(preset.source);
+  assert.strictEqual(info.ok, true);
+  assert.strictEqual(info.overlay, true);
+  assert.strictEqual(info.title, "TSC Momentum Setup (Pine)");
+  assert.ok(info.inputs.some(function (input) { return input.id === "emaLen" && input.def === 9; }));
+  var bars = [];
+  var price = 100;
+  for (var i = 0; i < 180; i++) {
+    var move = 0.15 + i * 0.04;
+    var open = price;
+    var close = price + move;
+    bars.push({
+      t: Date.UTC(2024, 0, 2, 14, 30) + i * 60000,
+      o: open,
+      h: Math.max(open, close) + 0.05,
+      l: Math.min(open, close) - 0.02,
+      c: close,
+      v: 1000
+    });
+    price = close;
+  }
+  var run = pine.run(preset.source, bars, { inputs: { emaLen: 9, shadeBars: 5 } });
+  assert.strictEqual(run.ok, true);
+  assert.strictEqual(run.plots.length, 1);
+  assert.strictEqual(run.plots[0].title, "EMA 9");
+  assert.ok(run.plots[0].values[7] == null);
+  assert.ok(run.plots[0].values[8] != null);
+  assert.ok(run.backgrounds.filter(Boolean).length >= 5);
+  var closes = bars.map(function (bar) { return bar.c; });
+  var ema = engine.ema(closes, 9);
+  var diff = Math.abs(ema[40] - run.plots[0].values[40]);
+  assert.ok(diff < 1e-6);
+  var shorter = pine.run("plot(ta.ema(close, 9))", bars.slice(0, 40));
+  var longer = pine.run("plot(ta.ema(close, 9))", bars.slice(0, 41));
+  assert.strictEqual(shorter.plots[0].values[30], longer.plots[0].values[30]);
+});
+
+check("pine reports TradingView-only calls without throwing", function () {
+  var source = [
+    "//@version=5",
+    "indicator(\"Bad\", overlay=true)",
+    "x = request.security(syminfo.tickerid, \"D\", close)",
+    "strategy.entry(\"L\", strategy.long)",
+    "line.new(bar_index, high, bar_index, low)",
+    "plot(close)"
+  ].join("\n");
+  var info = pine.inspect(source);
+  assert.strictEqual(info.ok, true);
+  assert.ok(info.warnings.join(" ").indexOf("request.security") !== -1);
+  assert.ok(info.warnings.join(" ").indexOf("TradingView-only") !== -1);
+  var run = pine.run(source, [{ t: 1, o: 1, h: 2, l: 0.5, c: 1.5, v: 10 }]);
+  assert.strictEqual(run.ok, true);
+  assert.strictEqual(run.plots[0].values[0], 1.5);
+});
+
+check("pine var, functions, macd tuples, and if", function () {
+  var counter = pine.run("var n = 0\nn := n + 1\nplot(n)", [
+    { t: 1, o: 1, h: 1, l: 1, c: 1, v: 1 },
+    { t: 2, o: 1, h: 1, l: 1, c: 1, v: 1 },
+    { t: 3, o: 1, h: 1, l: 1, c: 1, v: 1 }
+  ]);
+  assert.deepStrictEqual(counter.plots[0].values, [1, 2, 3]);
+  var fn = pine.run("double(x) =>\n    x * 2\nplot(double(close))", [
+    { t: 1, o: 1, h: 2, l: 1, c: 3, v: 1 }
+  ]);
+  assert.strictEqual(fn.plots[0].values[0], 6);
+  var branched = pine.run("x = if close > open\n    1\nelse\n    -1\nplot(x)", [
+    { t: 1, o: 2, h: 3, l: 1, c: 1, v: 1 },
+    { t: 2, o: 1, h: 3, l: 1, c: 2, v: 1 }
+  ]);
+  assert.deepStrictEqual(branched.plots[0].values, [-1, 1]);
+  var bars = [];
+  for (var i = 0; i < 40; i++) {
+    bars.push({ t: Date.UTC(2024, 0, 2, 14, 30) + i * 60000, o: 100 + i, h: 102 + i, l: 99 + i, c: 101 + i, v: 50 });
+  }
+  var macd = pine.run("[a, b, c] = ta.macd(close, 12, 26, 9)\nplot(a)", bars);
+  assert.strictEqual(macd.ok, true);
+  assert.ok(macd.plots[0].values[35] == null || typeof macd.plots[0].values[35] === "number");
 });
 
 if (failures) {

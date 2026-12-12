@@ -138,6 +138,11 @@
     try { legendCollapsed = window.localStorage.getItem("tsc-bt-legend-collapsed") === "1"; } catch (err) { legendCollapsed = false; }
     var displayId = "candles";
     var profileOn = false;
+    var pineScripts = [];
+    var pineSlots = [];
+    var pineLines = [];
+    var pineFrame = null;
+    var pinePaneOn = false;
     var forceFull = false;
     var sourceRows = [];
     var displayRows = [];
@@ -451,6 +456,15 @@
           if (w > 0) pane.chart.resize(w, h);
         }
       });
+      if (panes.pine) {
+        panes.pine.el.hidden = !pinePaneOn;
+        if (pinePaneOn) {
+          any = true;
+          var pineW = panes.pine.el.clientWidth || ($("plot") && $("plot").clientWidth) || 0;
+          var pineH = panes.pine.el.clientHeight || 132;
+          if (pineW > 0) panes.pine.chart.resize(pineW, pineH);
+        }
+      }
       stack.hidden = !any;
     }
 
@@ -2496,9 +2510,54 @@
       });
     }
 
+    function paintPineShade(ctx, width, height) {
+      if (!pineFrame || !pineFrame.rows) return;
+      var rows = pineFrame.rows;
+      var backgrounds = pineFrame.backgrounds || [];
+      var barColors = pineFrame.barColors || [];
+      var timeH = 28;
+      try { timeH = S.chart.timeScale().height() || 28; } catch (err) { timeH = 28; }
+      var plotH = Math.max(0, height - timeH);
+      var step = 6;
+      if (rows.length > 1) {
+        var x0 = barX(rows[0].time);
+        var x1 = barX(rows[Math.min(rows.length - 1, 8)].time);
+        if (x0 != null && x1 != null && rows.length > 1) step = Math.abs(x1 - x0) / Math.min(8, rows.length - 1);
+      }
+      var colW = Math.max(1, step);
+      for (var i = 0; i < rows.length; i++) {
+        if (!backgrounds[i]) continue;
+        var x = barX(rows[i].time);
+        if (x == null) continue;
+        ctx.fillStyle = backgrounds[i];
+        ctx.fillRect(x - colW / 2, 0, colW, plotH);
+      }
+      (pineFrame.absolutes || []).forEach(function (mark) {
+        var x = barX(mark.time);
+        var y = priceY(mark.price);
+        if (x == null || y == null) return;
+        ctx.fillStyle = mark.color || "#0f5c56";
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      for (var b = 0; b < rows.length; b++) {
+        if (!barColors[b]) continue;
+        var bx = barX(rows[b].time);
+        var high = priceY(rows[b].high);
+        var low = priceY(rows[b].low);
+        if (bx == null || high == null || low == null) continue;
+        var top = Math.min(high, low);
+        var bh = Math.max(2, Math.abs(low - high));
+        ctx.fillStyle = barColors[b];
+        ctx.fillRect(bx - Math.max(1, colW * 0.28), top, Math.max(2, colW * 0.56), bh);
+      }
+    }
+
     function paintOverlay() {
       var box = overlayContext();
       if (!box || !S.chart) return;
+      paintPineShade(box.ctx, box.w, box.h);
       paintHlc(box.ctx);
       paintColumns(box.ctx, box.h);
       paintProfile(box.ctx, box.w);
@@ -2884,11 +2943,216 @@
       renderLegendStructure();
     }
 
+    function clearPineLines() {
+      pineLines.forEach(function (item) {
+        try { item.series.removePriceLine(item.line); } catch (err) { /* series already replaced */ }
+      });
+      pineLines = [];
+    }
+
+    function dropPineSlot(slot) {
+      try { slot.chart.removeSeries(slot.series); } catch (err) { /* already gone */ }
+    }
+
+    function pineLineWidth(width) {
+      var n = Math.round(Number(width) || 2);
+      if (!(n >= 1)) n = 1;
+      if (n > 4) n = 4;
+      return n;
+    }
+
+    function setPineScripts(list) {
+      pineScripts = Array.isArray(list) ? list : [];
+    }
+
+    function paintPine(all, view, rows) {
+      if (!S.chart || !S.candle) return;
+      rows = rows || [];
+      var outputs = [];
+      var pine = window.TscPine;
+      if (pine && pine.run && pineScripts.length) {
+        var bars = (all || []).map(function (candle) {
+          return {
+            t: candle.t,
+            o: candle.o,
+            h: candle.h,
+            l: candle.l,
+            c: candle.c,
+            v: candle.v == null ? 0 : candle.v
+          };
+        });
+        pineScripts.forEach(function (script) {
+          if (!script || script.enabled === false || !script.source) return;
+          try {
+            var result = pine.run(script.source, bars, { inputs: script.inputs || {} });
+            if (result) {
+              result.scriptId = script.id || "";
+              outputs.push(result);
+            }
+          } catch (err) { /* a script must not stop the replay */ }
+        });
+      }
+      var offset = Math.max(0, (all ? all.length : 0) - rows.length);
+      function sliceValues(values) {
+        var src = values || [];
+        if (!offset) return src;
+        return src.slice(offset, offset + rows.length);
+      }
+      pinePaneOn = false;
+      var keep = {};
+      function slotByKey(key) {
+        for (var i = 0; i < pineSlots.length; i++) if (pineSlots[i].key === key) return pineSlots[i];
+        return null;
+      }
+      outputs.forEach(function (result) {
+        (result.plots || []).forEach(function (plot, index) {
+          var pane = plot.overlay === false;
+          var key = (result.scriptId || "script") + ":" + index;
+          if (pane) pinePaneOn = true;
+          var slot = slotByKey(key);
+          if (slot && slot.pane !== pane) {
+            dropPineSlot(slot);
+            pineSlots = pineSlots.filter(function (item) { return item !== slot; });
+            slot = null;
+          }
+          if (!slot) {
+            var target = pane ? ensurePane("pine").chart : S.chart;
+            var series = createLine(target, plot.color || "#0f5c56", pineLineWidth(plot.width));
+            try { series.applyOptions({ title: plot.title || "" }); } catch (err) { /* title is optional */ }
+            slot = { key: key, series: series, pane: pane, chart: target };
+            pineSlots.push(slot);
+          } else {
+            try {
+              slot.series.applyOptions({
+                color: plot.color || "#0f5c56",
+                lineWidth: pineLineWidth(plot.width),
+                title: plot.title || ""
+              });
+            } catch (err2) { /* series was replaced with the chart type */ }
+          }
+          keep[key] = true;
+          try { writeSeries(slot.series, overlayPoints(rows, sliceValues(plot.values)), false); } catch (err3) { /* series was rebuilt */ }
+        });
+      });
+      pineSlots = pineSlots.filter(function (slot) {
+        if (keep[slot.key]) return true;
+        dropPineSlot(slot);
+        return false;
+      });
+      if (!pinePaneOn) dropPane("pine");
+      clearPineLines();
+      outputs.forEach(function (result) {
+        (result.hlines || []).forEach(function (line) {
+          if (line.price == null || !isFinite(line.price)) return;
+          var pane = line.overlay === false;
+          var host = S.candle;
+          if (pane) {
+            pinePaneOn = true;
+            var paneSlot = null;
+            for (var i = 0; i < pineSlots.length; i++) if (pineSlots[i].pane) paneSlot = pineSlots[i];
+            if (!paneSlot) {
+              var series = createLine(ensurePane("pine").chart, "rgba(15,92,86,0)", 1);
+              paneSlot = { key: (result.scriptId || "script") + ":hline", series: series, pane: true, chart: ensurePane("pine").chart };
+              pineSlots.push(paneSlot);
+              keep[paneSlot.key] = true;
+            }
+            host = paneSlot.series;
+          }
+          try {
+            var priceLine = host.createPriceLine({
+              price: line.price,
+              color: line.color || "#5c6773",
+              lineWidth: 1,
+              lineStyle: LightweightCharts.LineStyle.Dashed,
+              axisLabelVisible: true,
+              title: line.title || ""
+            });
+            pineLines.push({ series: host, line: priceLine });
+          } catch (err) { /* chart not ready */ }
+        });
+      });
+      var markers = [];
+      var absolutes = [];
+      outputs.forEach(function (result) {
+        (result.shapes || []).forEach(function (shape) {
+          var flags = sliceValues(shape.values);
+          var prices = sliceValues(shape.prices);
+          var style = String(shape.style || "");
+          var location = String(shape.location || "");
+          var marker = "circle";
+          if (/arrowup|triangleup|labelup/i.test(style)) marker = "arrowUp";
+          else if (/arrowdown|triangledown|labeldown/i.test(style)) marker = "arrowDown";
+          else if (/square|diamond/i.test(style)) marker = "square";
+          var position = /belowbar/i.test(location) ? "belowBar" : "aboveBar";
+          for (var i = 0; i < rows.length; i++) {
+            if (!flags[i]) continue;
+            if (/absolute/i.test(location) && prices[i] != null) {
+              absolutes.push({ time: rows[i].time, price: prices[i], color: shape.color });
+              continue;
+            }
+            markers.push({
+              time: rows[i].time,
+              position: position,
+              color: shape.color || "#0f5c56",
+              shape: marker
+            });
+          }
+        });
+      });
+      markers.sort(function (a, b) { return a.time - b.time; });
+      try { S.candle.setMarkers(markers); } catch (err) { /* this series has no markers */ }
+      var backgrounds = new Array(rows.length);
+      var barColors = new Array(rows.length);
+      outputs.forEach(function (result) {
+        var bg = sliceValues(result.backgrounds);
+        var colors = sliceValues(result.barColors);
+        for (var i = 0; i < rows.length; i++) {
+          if (bg[i]) backgrounds[i] = bg[i];
+          if (colors[i]) barColors[i] = colors[i];
+        }
+      });
+      pineFrame = { rows: rows, backgrounds: backgrounds, barColors: barColors, absolutes: absolutes };
+      var legend = $("pine-legend");
+      if (legend) {
+        var html = "";
+        outputs.forEach(function (result) {
+          if (result.overlay === false) return;
+          (result.plots || []).forEach(function (plot) {
+            var last = null;
+            var values = plot.values || [];
+            for (var i = values.length - 1; i >= 0; i--) {
+              if (values[i] != null && isFinite(values[i])) { last = values[i]; break; }
+            }
+            html += '<div class="bt-leg"><span class="bt-leg-name">' + deps.esc(plot.title || result.title || "Script") +
+              '</span><span class="bt-leg-val" style="color:' + deps.esc(plot.color || "") + '">' +
+              (last == null ? "—" : deps.px(last)) + "</span></div>";
+          });
+        });
+        legend.innerHTML = html;
+      }
+      refreshPanes();
+    }
+
+    function fit() {
+      if (!S.chart) return;
+      var el = $("chart");
+      if (!el) return;
+      var w = el.clientWidth;
+      var h = el.clientHeight;
+      if (w > 0 && h > 0) S.chart.resize(w, h);
+      refreshPanes();
+      if (drawings) drawings.render();
+      paintOverlay();
+    }
+
     return {
       ensureChart: ensureChart,
       paintPrice: paintPrice,
       paintOverlay: paintOverlay,
       paintStudies: paintStudies,
+      paintPine: paintPine,
+      setPineScripts: setPineScripts,
+      fit: fit,
       afterPaint: afterPaint,
       syncLines: syncLines,
       sync: sync,

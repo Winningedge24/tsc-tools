@@ -7,6 +7,16 @@
   var store = window.TscBacktestStore;
   var journal = window.TscBacktestJournal;
   var CAP = 1600;
+  var PINE_KEY = "tsc-bt-pine-v1";
+  var railState = { open: true, tab: "order" };
+  var scriptEditing = "";
+  try {
+    var savedRail = JSON.parse(localStorage.getItem("tsc-bt-rail") || "");
+    if (savedRail && (savedRail.tab === "order" || savedRail.tab === "sessions" || savedRail.tab === "scripts")) {
+      railState.open = savedRail.open !== false;
+      railState.tab = savedRail.tab;
+    }
+  } catch (err) { /* keep the order panel open */ }
   var VIEW_MODE_KEY = "tsc-bt-sessions-view";
   var chartUi = null;
 
@@ -511,6 +521,7 @@
     }
     S.painted = rows;
     if (chartUi) chartUi.paintStudies(all, candles, rows, canUpdate);
+    if (chartUi && chartUi.paintPine) chartUi.paintPine(all, candles, rows);
     syncLines();
     if (keepRange && range) {
       glideGen += 1;
@@ -2318,6 +2329,7 @@
       sel.innerHTML = html;
       if (S.sessionId) sel.value = S.sessionId;
     }
+    renderSideLibrary();
     var exportBtn = $("home-export");
     if (exportBtn) exportBtn.disabled = !list.length;
   }
@@ -2519,6 +2531,7 @@
       });
       $("dataset").innerHTML = html;
       if (S.meta) $("dataset").value = S.meta.id;
+      renderSideLibrary();
     }).catch(function () { return null; });
   }
 
@@ -2888,7 +2901,10 @@
     });
     if (!workspaceDesktop()) {
       grid.style.removeProperty("--bt-side");
+      grid.style.removeProperty("--bt-side-col");
+      grid.style.removeProperty("--bt-split-col");
       grid.style.removeProperty("--bt-dock");
+      grid.classList.remove("is-rail-collapsed");
       grid.removeAttribute("data-side");
       return;
     }
@@ -2896,6 +2912,10 @@
     grid.dataset.side = workspaceLayout.side;
     grid.style.setProperty("--bt-side", workspaceLayout.sideWidth + "px");
     grid.style.setProperty("--bt-dock", workspaceLayout.dockHeight + "px");
+    var sideOpen = !railState || railState.open !== false;
+    grid.classList.toggle("is-rail-collapsed", !sideOpen);
+    grid.style.setProperty("--bt-side-col", (sideOpen ? workspaceLayout.sideWidth : 0) + "px");
+    grid.style.setProperty("--bt-split-col", sideOpen ? "8px" : "0px");
   }
 
   function swapSlots(a, b) {
@@ -2918,11 +2938,13 @@
       event.preventDefault();
       var splitter = event.currentTarget;
       splitter.classList.add("is-active");
+      grid.classList.add("is-split-drag");
       if (splitter.setPointerCapture) splitter.setPointerCapture(event.pointerId);
       function move(ev) {
         var rect = grid.getBoundingClientRect();
         if (axis === "x") {
-          var width = workspaceLayout.side === "left" ? (ev.clientX - rect.left) : (rect.right - ev.clientX);
+          var railW = 44;
+          var width = workspaceLayout.side === "left" ? (ev.clientX - rect.left) : (rect.right - railW - ev.clientX);
           workspaceLayout.sideWidth = Math.round(width);
         } else {
           workspaceLayout.dockHeight = Math.round(rect.bottom - ev.clientY);
@@ -2931,9 +2953,11 @@
       }
       function up() {
         splitter.classList.remove("is-active");
+        grid.classList.remove("is-split-drag");
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
         saveWorkspace();
+        if (chartUi && chartUi.fit) chartUi.fit();
       }
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
@@ -7211,6 +7235,344 @@
     if (typed != null) renameSession(session.id, typed);
   }
 
+  function readPineScripts() {
+    try {
+      var raw = localStorage.getItem(PINE_KEY);
+      var data = raw ? JSON.parse(raw) : [];
+      return Array.isArray(data) ? data : [];
+    } catch (err) { return []; }
+  }
+
+  function writePineScripts(list) {
+    try { localStorage.setItem(PINE_KEY, JSON.stringify(list)); } catch (err) { /* private mode */ }
+    if (chartUi && chartUi.setPineScripts) chartUi.setPineScripts(list);
+  }
+
+  function syncPineChart() {
+    if (chartUi && chartUi.setPineScripts) chartUi.setPineScripts(readPineScripts());
+    if (S.candle) paint(false, { keepRange: true });
+  }
+
+  function fitChartSoon() {
+    function refit() { if (chartUi && chartUi.fit) chartUi.fit(); }
+    if (window.requestAnimationFrame) {
+      requestAnimationFrame(function () {
+        refit();
+        requestAnimationFrame(refit);
+      });
+    } else refit();
+  }
+
+  function renderSideLibrary() {
+    var sessions = $("side-session-list");
+    var datasets = $("side-dataset-list");
+    if (sessions) {
+      var list = store.readSessions().sessions.slice().sort(function (a, b) {
+        return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
+      });
+      if (!list.length) sessions.innerHTML = "<li class=\"bt-side-meta\">No saved sessions yet.</li>";
+      else sessions.innerHTML = list.map(function (session) {
+        var on = session.id === S.sessionId ? " is-on" : "";
+        var symbol = session.symbol || (session.summary && session.summary.symbol) || "";
+        var status = session.status || "";
+        return "<li class=\"bt-side-item" + on + "\"><button type=\"button\" class=\"bt-side-open\" data-side-session=\"" + esc(session.id) + "\"><span>" + esc(session.name || "Replay") + "</span><small class=\"bt-side-meta\">" + esc([symbol, status].filter(Boolean).join(" · ")) + "</small></button></li>";
+      }).join("");
+    }
+    if (!datasets) return;
+    var rows = S.datasets || [];
+    if (!rows.length) {
+      datasets.innerHTML = "<li class=\"bt-side-meta\">No saved files yet.</li>";
+      return;
+    }
+    datasets.innerHTML = rows.map(function (row) {
+      var on = S.meta && row.id === S.meta.id ? " is-on" : "";
+      var label = row.demo ? "Demo data: BTC" : (row.name || "Upload");
+      var symbol = row.symbol ? " · " + row.symbol : "";
+      return "<li class=\"bt-side-item" + on + "\"><button type=\"button\" class=\"bt-side-open\" data-side-dataset=\"" + esc(row.id) + "\"><span>" + esc(label + symbol) + "</span></button></li>";
+    }).join("");
+  }
+
+  function applyRail() {
+    var grid = $("bt-workspace-grid");
+    var desktop = workspaceDesktop();
+    if (grid && desktop && workspaceLayout) {
+      var open = railState.open !== false;
+      grid.classList.toggle("is-rail-collapsed", !open);
+      grid.style.setProperty("--bt-side-col", (open ? workspaceLayout.sideWidth : 0) + "px");
+      grid.style.setProperty("--bt-split-col", open ? "8px" : "0px");
+    }
+    ["order", "sessions", "scripts"].forEach(function (name) {
+      var el = name === "order" ? $("ticket") : $(name === "sessions" ? "side-sessions" : "side-scripts");
+      if (!el) return;
+      var show = !desktop ? name === "order" : !!(railState.open && railState.tab === name);
+      el.hidden = !show;
+    });
+    document.querySelectorAll("[data-rail]").forEach(function (btn) {
+      var on = desktop && railState.open && btn.getAttribute("data-rail") === railState.tab;
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var nav = $("bt-siderail");
+    if (nav) nav.setAttribute("aria-expanded", railState.open ? "true" : "false");
+    if (desktop && railState.open && railState.tab === "sessions") renderSideLibrary();
+    if (desktop && railState.open && railState.tab === "scripts") renderScriptList();
+  }
+
+  function rememberRail() {
+    try { localStorage.setItem("tsc-bt-rail", JSON.stringify(railState)); } catch (err) { /* private mode */ }
+  }
+
+  function openRail(tab) {
+    railState.open = true;
+    railState.tab = tab || "order";
+    rememberRail();
+    applyRail();
+    fitChartSoon();
+  }
+
+  function setRail(tab) {
+    if (!workspaceDesktop()) return;
+    if (railState.open && railState.tab === tab) railState.open = false;
+    else {
+      railState.open = true;
+      railState.tab = tab;
+    }
+    rememberRail();
+    applyRail();
+    fitChartSoon();
+  }
+
+  function scriptById(id) {
+    var found = null;
+    readPineScripts().forEach(function (script) { if (script.id === id) found = script; });
+    return found;
+  }
+
+  function renderScriptList() {
+    var host = $("script-list");
+    if (!host) return;
+    var list = readPineScripts();
+    if (!list.length) {
+      host.innerHTML = "<li class=\"bt-side-meta\">No scripts yet. Start with the momentum preset.</li>";
+      return;
+    }
+    host.innerHTML = list.map(function (script) {
+      var on = script.id === scriptEditing ? " is-on" : "";
+      var name = script.name || "Script";
+      return "<li class=\"bt-script-row" + on + "\">" +
+        "<button type=\"button\" class=\"bt-iconbtn\" data-script-toggle=\"" + esc(script.id) + "\" aria-pressed=\"" + (script.enabled ? "true" : "false") + "\" aria-label=\"" + (script.enabled ? "Turn off " : "Turn on ") + esc(name) + "\">" + (script.enabled ? "●" : "○") + "</button>" +
+        "<button type=\"button\" class=\"bt-script-name\" data-script-edit=\"" + esc(script.id) + "\"><span>" + esc(name) + "</span></button>" +
+        "<button type=\"button\" class=\"bt-iconbtn\" data-script-delete=\"" + esc(script.id) + "\" aria-label=\"Delete " + esc(name) + "\">×</button>" +
+        "</li>";
+    }).join("");
+  }
+
+  function showScriptWarn(info) {
+    var el = $("script-warn");
+    if (!el) return;
+    var parts = [];
+    if (info && info.error) parts.push(info.error);
+    if (info && info.warnings) info.warnings.forEach(function (warning) { parts.push(warning); });
+    if (!parts.length) {
+      el.hidden = true;
+      el.textContent = "";
+      return;
+    }
+    el.hidden = false;
+    el.textContent = parts.join(" ");
+  }
+
+  function renderScriptInputs(script, info) {
+    var host = $("script-inputs");
+    if (!host) return;
+    var inputs = (info && info.inputs) || [];
+    if (!inputs.length) {
+      host.innerHTML = "";
+      return;
+    }
+    var values = script && script.inputs ? script.inputs : {};
+    host.innerHTML = inputs.map(function (input) {
+      var value = Object.prototype.hasOwnProperty.call(values, input.id) ? values[input.id] : input.def;
+      var field = "pine-in-" + input.id;
+      var label = esc(input.title || input.id);
+      var key = esc(input.id);
+      if (input.kind === "bool") {
+        return "<label class=\"bt-script-check\" for=\"" + field + "\"><input id=\"" + field + "\" data-pine-input=\"" + key + "\" data-pine-kind=\"bool\" type=\"checkbox\"" + (value ? " checked" : "") + ">" + label + "</label>";
+      }
+      if (input.kind === "color") {
+        var hex = value && value.hex ? value.hex : (typeof value === "string" && value.charAt(0) === "#" ? value : "#0f5c56");
+        return "<label for=\"" + field + "\">" + label + "<input id=\"" + field + "\" data-pine-input=\"" + key + "\" data-pine-kind=\"color\" type=\"color\" value=\"" + esc(hex) + "\"></label>";
+      }
+      if (input.kind === "source") {
+        var current = value || "close";
+        var options = ["open", "high", "low", "close", "hl2", "hlc3", "ohlc4"];
+        return "<label for=\"" + field + "\">" + label + "<select id=\"" + field + "\" data-pine-input=\"" + key + "\" data-pine-kind=\"source\">" +
+          options.map(function (opt) { return "<option" + (opt === current ? " selected" : "") + ">" + opt + "</option>"; }).join("") +
+          "</select></label>";
+      }
+      if (input.kind === "string" && input.options && input.options.length) {
+        return "<label for=\"" + field + "\">" + label + "<select id=\"" + field + "\" data-pine-input=\"" + key + "\" data-pine-kind=\"string\">" +
+          input.options.map(function (opt) { return "<option" + (String(opt) === String(value) ? " selected" : "") + ">" + esc(opt) + "</option>"; }).join("") +
+          "</select></label>";
+      }
+      var type = input.kind === "int" || input.kind === "float" ? "number" : "text";
+      var extra = "";
+      if (input.min != null) extra += " min=\"" + esc(input.min) + "\"";
+      if (input.max != null) extra += " max=\"" + esc(input.max) + "\"";
+      if (input.step != null) extra += " step=\"" + esc(input.step) + "\"";
+      else if (input.kind === "int") extra += " step=\"1\"";
+      else if (input.kind === "float") extra += " step=\"any\"";
+      return "<label for=\"" + field + "\">" + label + "<input id=\"" + field + "\" data-pine-input=\"" + key + "\" data-pine-kind=\"" + esc(input.kind || "string") + "\" type=\"" + type + "\" value=\"" + esc(value == null ? "" : value) + "\"" + extra + "></label>";
+    }).join("");
+  }
+
+  function inspectEditor() {
+    if (!window.TscPine || !$("script-source")) return null;
+    var info = window.TscPine.inspect($("script-source").value || "");
+    showScriptWarn(info);
+    renderScriptInputs(scriptById(scriptEditing), info);
+    return info;
+  }
+
+  function updateScriptInput(id, kind, raw) {
+    if (!scriptEditing) return;
+    var list = readPineScripts();
+    var script = null;
+    list.forEach(function (item) { if (item.id === scriptEditing) script = item; });
+    if (!script) return;
+    if (!script.inputs) script.inputs = {};
+    if (kind === "bool") script.inputs[id] = !!raw;
+    else if (kind === "int") script.inputs[id] = Math.round(Number(raw) || 0);
+    else if (kind === "float") script.inputs[id] = Number(raw);
+    else script.inputs[id] = raw;
+    writePineScripts(list);
+    if (script.enabled) syncPineChart();
+  }
+
+  function loadScriptEditor(script) {
+    scriptEditing = script ? script.id : "";
+    if ($("script-name")) $("script-name").value = script ? (script.name || "") : "";
+    if ($("script-source")) $("script-source").value = script ? (script.source || "") : "";
+    if (script) inspectEditor();
+    else {
+      showScriptWarn(null);
+      renderScriptInputs(null, null);
+    }
+    renderScriptList();
+  }
+
+  function saveScriptFromEditor() {
+    var name = ($("script-name") && $("script-name").value || "").trim() || "Script";
+    var source = $("script-source") ? $("script-source").value : "";
+    var list = readPineScripts();
+    var script = null;
+    list.forEach(function (item) { if (item.id === scriptEditing) script = item; });
+    if (!script) {
+      script = { id: uid("pine"), name: name, source: source, enabled: true, inputs: {}, updatedAt: new Date().toISOString() };
+      list.unshift(script);
+      scriptEditing = script.id;
+    } else {
+      script.name = name;
+      script.source = source;
+      script.updatedAt = new Date().toISOString();
+    }
+    writePineScripts(list);
+    loadScriptEditor(script);
+    if (script.enabled) syncPineChart();
+  }
+
+  function usePinePreset() {
+    if (!window.TscPine) return;
+    var preset = window.TscPine.preset();
+    var list = readPineScripts();
+    var existing = null;
+    list.forEach(function (script) { if (script.name === preset.name) existing = script; });
+    if (!existing) {
+      existing = { id: uid("pine"), name: preset.name, source: preset.source, enabled: true, inputs: {}, updatedAt: new Date().toISOString() };
+      list.unshift(existing);
+    } else {
+      existing.source = preset.source;
+      existing.enabled = true;
+      existing.updatedAt = new Date().toISOString();
+    }
+    writePineScripts(list);
+    loadScriptEditor(existing);
+    openRail("scripts");
+    syncPineChart();
+  }
+
+  function bindSide() {
+    applyRail();
+    var rail = $("bt-siderail");
+    if (rail) rail.addEventListener("click", function (event) {
+      var btn = event.target.closest ? event.target.closest("[data-rail]") : null;
+      if (!btn) return;
+      setRail(btn.getAttribute("data-rail"));
+    });
+    var sessionList = $("side-session-list");
+    if (sessionList) sessionList.addEventListener("click", function (event) {
+      var btn = event.target.closest ? event.target.closest("[data-side-session]") : null;
+      if (!btn) return;
+      var id = btn.getAttribute("data-side-session");
+      if (!id || id === S.sessionId) return;
+      if (S.sessionId) saveSession();
+      openStoredSession(id);
+    });
+    var datasetList = $("side-dataset-list");
+    if (datasetList) datasetList.addEventListener("click", function (event) {
+      var btn = event.target.closest ? event.target.closest("[data-side-dataset]") : null;
+      if (!btn) return;
+      var sel = $("dataset");
+      if (!sel) return;
+      sel.value = btn.getAttribute("data-side-dataset");
+      sel.dispatchEvent(new Event("change"));
+    });
+    var scriptList = $("script-list");
+    if (scriptList) scriptList.addEventListener("click", function (event) {
+      var toggle = event.target.closest ? event.target.closest("[data-script-toggle]") : null;
+      var edit = event.target.closest ? event.target.closest("[data-script-edit]") : null;
+      var del = event.target.closest ? event.target.closest("[data-script-delete]") : null;
+      var list = readPineScripts();
+      if (toggle) {
+        var id = toggle.getAttribute("data-script-toggle");
+        list.forEach(function (script) { if (script.id === id) script.enabled = !script.enabled; });
+        writePineScripts(list);
+        renderScriptList();
+        syncPineChart();
+        return;
+      }
+      if (del) {
+        var removeId = del.getAttribute("data-script-delete");
+        list = list.filter(function (script) { return script.id !== removeId; });
+        writePineScripts(list);
+        if (scriptEditing === removeId) loadScriptEditor(null);
+        else renderScriptList();
+        syncPineChart();
+        return;
+      }
+      if (edit) loadScriptEditor(scriptById(edit.getAttribute("data-script-edit")));
+    });
+    if ($("script-save")) $("script-save").addEventListener("click", saveScriptFromEditor);
+    if ($("script-new")) $("script-new").addEventListener("click", function () { loadScriptEditor(null); });
+    if ($("script-preset")) $("script-preset").addEventListener("click", usePinePreset);
+    if ($("script-source")) $("script-source").addEventListener("input", function () {
+      clearTimeout(S.scriptTimer);
+      S.scriptTimer = setTimeout(inspectEditor, 160);
+    });
+    var inputs = $("script-inputs");
+    if (inputs) inputs.addEventListener("input", function (event) {
+      var input = event.target.closest ? event.target.closest("[data-pine-input]") : null;
+      if (!input) return;
+      var kind = input.getAttribute("data-pine-kind");
+      updateScriptInput(input.getAttribute("data-pine-input"), kind, kind === "bool" ? input.checked : input.value);
+    });
+    var grid = $("bt-workspace-grid");
+    if (grid) grid.addEventListener("transitionend", function (event) {
+      if (event.propertyName !== "--bt-side-col" && event.propertyName !== "--bt-split-col") return;
+      if (chartUi && chartUi.fit) chartUi.fit();
+    });
+    if (chartUi && chartUi.setPineScripts) chartUi.setPineScripts(readPineScripts());
+  }
+
   function boot() {
     if (!engine || !time || !store) {
       setStatus("The replay scripts did not load.");
@@ -7253,6 +7615,7 @@
     S.studies = chartUi.defaultStudies();
     S.listMode = readListMode();
     bind();
+    bindSide();
     if (!window.LightweightCharts) setStatus("The chart library did not load. Reload the page.");
     showView("home");
     S.booting = false;
