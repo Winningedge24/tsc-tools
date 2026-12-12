@@ -11,7 +11,7 @@
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=12">
-  <link rel="stylesheet" href="backtest.css?v=34">
+  <link rel="stylesheet" href="backtest.css?v=35">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -925,6 +925,12 @@
         <label class="bt-choice"><input type="radio" name="rewind-pref" value="keep"> Always keep past trades</label>
         <label class="bt-choice"><input type="radio" name="rewind-pref" value="delete"> Always delete past trades</label>
       </div>
+      <h2>Bracket × cancels</h2>
+      <p class="note">The × on a live Target or Stop line. The open position stays on.</p>
+      <div class="bt-rewind-options" role="radiogroup" aria-label="Bracket × cancels">
+        <label class="bt-choice"><input type="radio" name="bracket-cancel" value="oco" checked> Both Target &amp; Stop (OCO)</label>
+        <label class="bt-choice"><input type="radio" name="bracket-cancel" value="leg"> Clicked leg only</label>
+      </div>
     </section>
     </section>
     </div>
@@ -1148,11 +1154,11 @@
   <script src="journal-adapter.js?v=1"></script>
   <script src="drawings.js?v=14"></script>
   <script src="pine.js?v=2"></script>
-  <script src="chart-ui.js?v=22"></script>
+  <script src="chart-ui.js?v=23"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=12"></script>
   <script src="databento.js?v=2"></script>
-  <script src="backtest.js?v=30"></script>
+  <script src="backtest.js?v=31"></script>
 </body>
 </html>

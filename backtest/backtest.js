@@ -918,9 +918,11 @@
 
   function renderTrades() {
     var trades = visibleTrades();
-    $("trades-empty").hidden = trades.length > 0;
-    $("export").disabled = !trades.length;
-    $("to-journal").disabled = !((S.engine && S.engine.trades) || []).length;
+    var empty = inTool("trades", "trades-empty");
+    var table = inTool("trades", "trades-table");
+    if (empty) empty.hidden = trades.length > 0;
+    if ($("export")) $("export").disabled = !trades.length;
+    if ($("to-journal")) $("to-journal").disabled = !((S.engine && S.engine.trades) || []).length;
     var symbol = (S.meta && S.meta.symbol) || S.settings.instrument || "—";
     var html = "<table class=\"bt-trades\"><thead><tr><th>ID</th><th>Contract</th><th>Size</th><th>Entry Time</th><th>Exit Time</th><th>Duration</th><th>Entry Price</th><th>Exit Price</th><th>P&L</th><th>Direction</th></tr></thead><tbody>";
     for (var i = trades.length - 1; i >= 0; i--) {
@@ -933,11 +935,11 @@
         "</td><td class=\"" + cls + "\">" + esc(engine.money(t.pnl)) + "</td><td class=\"" + (t.side === "short" ? "bad" : "good") + "\">" + dir + "</td></tr>";
     }
     html += "</tbody></table>";
-    $("trades-table").innerHTML = html;
+    if (table) table.innerHTML = html;
   }
 
   function renderPositions() {
-    var host = $("positions-table");
+    var host = inTool("positions", "positions-table");
     if (!host) return;
     var pos = S.engine && S.engine.position;
     var symbol = (S.meta && S.meta.symbol) || S.settings.instrument || "—";
@@ -1026,7 +1028,9 @@
     renderProp();
     renderSessionTitle();
     renderAccountSwitcher();
-    if (!$("panel-results").hidden) renderStats();
+    var resultsPanel = $("panel-results");
+    if (resultsPanel && !resultsPanel.hidden) renderStats();
+    syncLines();
   }
 
   function writeStart(utc) {
@@ -1152,6 +1156,7 @@
     renderSessionTitle();
     syncPlayButton();
     if (S.playFrames % 8 === 0) renderTicket();
+    renderPositions();
   }
 
   function revealTo(index) {
@@ -1523,6 +1528,25 @@
     var next = value === "keep" || value === "delete" ? value : "ask";
     try { localStorage.setItem(REWIND_KEY, next); } catch (err) { /* private mode */ }
     syncRewindSettings();
+  }
+
+  var BRACKET_X_KEY = "tsc-bt-bracket-x";
+
+  function bracketCancelMode() {
+    try { return localStorage.getItem(BRACKET_X_KEY) === "leg" ? "leg" : "oco"; } catch (err) { return "oco"; }
+  }
+
+  function setBracketCancelMode(value) {
+    var next = value === "leg" ? "leg" : "oco";
+    try { localStorage.setItem(BRACKET_X_KEY, next); } catch (err) { /* private mode */ }
+    syncBracketCancelSettings();
+  }
+
+  function syncBracketCancelSettings() {
+    var mode = bracketCancelMode();
+    document.querySelectorAll('input[name="bracket-cancel"]').forEach(function (input) {
+      input.checked = input.value === mode;
+    });
   }
 
   function syncRewindSettings() {
@@ -2926,6 +2950,7 @@
   };
   var toolLayout = null;
   var toolHomes = {};
+  var toolNodes = {};
   var toolDrag = null;
   var suppressToolClick = false;
 
@@ -3093,9 +3118,19 @@
   }
 
   function toolNode(id) {
-    if (id === "order") return $("ticket");
-    if (id === "bracket") return $("ticket-pane-bracket");
-    return $("panel-" + id);
+    if (toolNodes[id]) return toolNodes[id];
+    var el = id === "order" ? $("ticket") : id === "bracket" ? $("ticket-pane-bracket") : $("panel-" + id);
+    if (el) toolNodes[id] = el;
+    return toolNodes[id] || null;
+  }
+
+  function inTool(toolId, childId) {
+    var panel = toolNode(toolId);
+    if (panel && panel.querySelector) {
+      var found = panel.querySelector("[id='" + childId + "']");
+      if (found) return found;
+    }
+    return $(childId);
   }
 
   function rememberToolHomes() {
@@ -3163,6 +3198,8 @@
       var bottomHost = $("tool-host-bottom");
       if (sideHost) sideHost.hidden = true;
       if (bottomHost) bottomHost.hidden = true;
+      renderTrades();
+      renderPositions();
       return;
     }
     toolLayout = workspaceLayout.tools || defaultToolLayout();
@@ -3207,9 +3244,13 @@
       if (tab) tab.setAttribute("aria-selected", active[id] ? "true" : "false");
     });
     applyRail();
+    renderTrades();
+    renderPositions();
     if (active.results) renderStats();
-    if (active.positions) renderPositions();
-    if (active.settings) syncRewindSettings();
+    if (active.settings) {
+      syncRewindSettings();
+      syncBracketCancelSettings();
+    }
   }
 
   function emptyToolBox(hostName) {
@@ -4860,6 +4901,12 @@
         if (this.checked) setRewindPref(this.value);
       });
     });
+    document.querySelectorAll('input[name="bracket-cancel"]').forEach(function (input) {
+      input.addEventListener("change", function () {
+        if (this.checked) setBracketCancelMode(this.value);
+      });
+    });
+    syncBracketCancelSettings();
     if ($("rewind-keep")) $("rewind-keep").addEventListener("click", function () { finishRewind("keep"); });
     if ($("rewind-delete")) $("rewind-delete").addEventListener("click", function () { finishRewind("delete"); });
     if ($("rewind-cancel")) $("rewind-cancel").addEventListener("click", cancelRewind);
@@ -8891,6 +8938,11 @@
         renderTicket();
       },
       onBracketEnd: function () { scheduleSave(); },
+      onBracketCancel: function () {
+        renderTicket();
+        renderPositions();
+        scheduleSave();
+      },
       onStudiesChange: function () { scheduleSave(); },
       onDrawingsChange: function () { scheduleSave(); },
       onChartType: function () { paint(false, { keepRange: true }); },
