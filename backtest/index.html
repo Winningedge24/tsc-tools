@@ -378,7 +378,8 @@
       <span class="bt-metric" id="metric-rpl"><b>RP&amp;L</b> <span id="metric-rpl-val">—</span></span>
       <span class="bt-metric" id="metric-upl"><b>UP&amp;L</b> <span id="metric-upl-val">—</span></span>
       <span class="bt-metric" id="metric-target" hidden><b>TGT</b> <span id="metric-target-val">—</span></span>
-      <button type="button" class="btn primary bt-fund-btn" id="activate-funded" hidden>Activate Funded (Practice)</button>
+      <span class="bt-metric bt-cons-pill" id="metric-consistency" hidden><b>CON</b> <span id="metric-consistency-val">—</span></span>
+      <button type="button" class="btn primary bt-fund-btn" id="activate-funded" hidden>Activate Funded</button>
       <p class="bt-adjust" id="eval-adjust" hidden></p>
     </div>
     </div>
@@ -633,17 +634,6 @@
                 <p class="bt-gear-note">The Bracket panel moves the stop to the entry price.</p>
               </div>
             </div>
-            <div class="bt-field-row bt-bracket-row">
-              <label class="bt-olabel" for="order-bracket">Position Bracket
-                <select id="order-bracket" aria-label="Position Bracket">
-                  <option value="on" selected>Enabled</option>
-                  <option value="off">Disabled</option>
-                </select>
-              </label>
-              <button type="button" class="bt-iconbtn" id="bracket-gear" aria-label="Bracket settings" title="Bracket settings">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18"/></svg>
-              </button>
-            </div>
             <label class="bt-olabel" for="order-type">Order Type
               <select id="order-type">
                 <option value="market" selected>Market</option>
@@ -659,23 +649,33 @@
               <input id="contracts" type="number" inputmode="numeric" min="1" step="1" value="1">
             </label>
             <div class="bt-quotes" aria-label="Bid, last, and ask">
-              <span class="bt-quote-box">Bid: <b id="quote-bid">—</b></span>
+              <span class="bt-quote-box is-bid">Bid: <b id="quote-bid">—</b></span>
               <span class="bt-quote-mid">
-                <small class="bt-quote-last-label">LAST</small>
                 <b id="quote-last">—</b>
                 <small id="quote-spread">—</small>
               </span>
-              <span class="bt-quote-box">Ask: <b id="quote-ask">—</b></span>
+              <span class="bt-quote-box is-ask">Ask: <b id="quote-ask">—</b></span>
             </div>
             <p class="bt-open is-flat" id="open-line">No Active Position</p>
             <div class="bt-qty" role="group" aria-label="Contract quantity">
-              <button type="button" data-qty="dec" aria-label="Decrease contracts">−</button>
+              <button type="button" data-qty="dec" aria-label="Decrease contracts">(−)</button>
               <button type="button" data-qty="1">(1)</button>
               <button type="button" data-qty="2">(2)</button>
               <button type="button" data-qty="5">(5)</button>
               <button type="button" data-qty="10">(10)</button>
               <button type="button" data-qty="15">(15)</button>
-              <button type="button" data-qty="inc" aria-label="Increase contracts">+</button>
+              <button type="button" data-qty="inc" aria-label="Increase contracts">(+)</button>
+            </div>
+            <div class="bt-field-row bt-bracket-row">
+              <label class="bt-olabel" for="order-bracket">Position Bracket
+                <select id="order-bracket" aria-label="Position Bracket">
+                  <option value="on" selected>Enabled</option>
+                  <option value="off">Disabled</option>
+                </select>
+              </label>
+              <button type="button" class="bt-iconbtn" id="bracket-gear" aria-label="Bracket settings" title="Bracket settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18"/></svg>
+              </button>
             </div>
           </div>
           <div id="ticket-pane-bracket" class="bt-ticket-pane bt-bracket-pane" hidden>
@@ -829,7 +829,7 @@
         <div class="bt-prop-stat"><span>To drawdown</span><strong id="prop-distance">—</strong></div>
         <div class="bt-prop-stat"><span>Daily loss used</span><strong id="prop-daily">—</strong></div>
         <div class="bt-prop-stat"><span>To target</span><strong id="prop-progress">—</strong></div>
-        <div class="bt-prop-stat"><span>Consistency</span><strong id="prop-consistency-out">—</strong></div>
+        <div class="bt-prop-stat"><span>Consistency</span><strong id="prop-consistency-out">—</strong><em class="bt-cons-pill" id="prop-consistency-pill" hidden></em></div>
         <div class="bt-prop-stat"><span>Status</span><strong id="prop-status">Off</strong></div>
       </div>
       <p class="bt-prop-detail" id="prop-detail"></p>
@@ -862,7 +862,8 @@
     </button>
     <div class="bt-tabs" role="tablist" aria-label="Replay details">
       <button type="button" role="tab" id="tab-trades" data-tab="trades" aria-selected="true" aria-controls="panel-trades">Trades</button>
-      <button type="button" role="tab" id="tab-positions" data-tab="positions" aria-selected="false" aria-controls="panel-positions">Positions</button>
+      <button type="button" role="tab" id="tab-openpos" data-tab="openpos" aria-selected="false" aria-controls="panel-openpos">Open Positions <span class="bt-count" id="openpos-count">(0)</span></button>
+      <button type="button" role="tab" id="tab-closed" data-tab="closed" aria-selected="false" aria-controls="panel-closed">Closed Positions</button>
       <button type="button" role="tab" id="tab-results" data-tab="results" aria-selected="false" aria-controls="panel-results">Results / Prop Rules</button>
       <button type="button" role="tab" id="tab-data" data-tab="data" aria-selected="false" aria-controls="panel-data">Data &amp; help</button>
       <button type="button" role="tab" id="tab-settings" data-tab="settings" aria-selected="false" aria-controls="panel-settings">Settings</button>
@@ -871,36 +872,35 @@
     </div>
 
     <section class="bt-panel" id="panel-trades" role="tabpanel" aria-labelledby="tab-trades">
-      <div class="bt-book-tabs" role="tablist" aria-label="Orders and positions">
-        <button type="button" role="tab" id="book-tab-orders" data-book="orders" aria-selected="false">Orders</button>
-        <button type="button" role="tab" id="book-tab-open" data-book="open" aria-selected="false">Open Positions <span class="bt-count" id="book-open-count">0</span></button>
-        <button type="button" role="tab" id="book-tab-closed" data-book="closed" aria-selected="true">Closed Positions</button>
-      </div>
-      <div id="book-orders" hidden>
-        <div class="table-wrap" id="orders-table"></div>
-      </div>
-      <div id="book-open" hidden>
-        <div class="table-wrap" id="open-positions-table"></div>
-      </div>
-      <div id="book-closed">
       <div class="bt-actions">
         <button type="button" class="btn" id="export">Export trades CSV</button>
         <button type="button" class="btn" id="to-journal">Add to journal</button>
       </div>
-      <p class="note" id="trades-empty">No closed trades yet. Take one on the replay, then it shows up here.</p>
+      <p class="note" id="trades-empty">No trades yet. Take one on the replay, then it shows up here.</p>
       <div class="table-wrap" id="trades-table"></div>
-      </div>
+      <div id="orders-table" hidden></div>
     </section>
 
-    <section class="bt-panel" id="panel-positions" role="tabpanel" aria-labelledby="tab-positions" hidden>
-      <div class="table-wrap" id="positions-table"></div>
+    <section class="bt-panel" id="panel-openpos" role="tabpanel" aria-labelledby="tab-openpos" hidden>
+      <div class="table-wrap" id="open-positions-table"></div>
+    </section>
+
+    <section class="bt-panel" id="panel-closed" role="tabpanel" aria-labelledby="tab-closed" hidden>
+      <p class="note" id="closed-empty">No closed positions yet.</p>
+      <div class="table-wrap" id="closed-positions-table"></div>
     </section>
 
     <section class="bt-panel" id="panel-results" role="tabpanel" aria-labelledby="tab-results" hidden>
       <div class="bt-results-eval" id="results-eval" hidden>
         <p id="results-target-note"></p>
+        <p id="results-consistency" class="bt-cons-pill" hidden></p>
         <p id="results-funded-note"></p>
-        <button type="button" class="btn primary bt-fund-btn" id="activate-funded-results" hidden>Activate Funded (Practice)</button>
+        <div class="bt-fund-row">
+          <label class="bt-charge-amt bt-fund-fee" id="results-fee-label" hidden>Activation fee $
+            <input id="results-activation" type="number" min="0" step="0.01" inputmode="decimal" value="149" aria-label="Activation fee">
+          </label>
+          <button type="button" class="btn primary bt-fund-btn" id="activate-funded-results" hidden>Activate Funded</button>
+        </div>
       </div>
       <p class="bt-prop-spend" id="results-spend"><span>Spent on evals: $0.00</span><span>Spent on activations: $0.00</span><span>Total spent on prop firms: $0.00</span></p>
       <div class="metrics" id="metrics"></div>

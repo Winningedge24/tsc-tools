@@ -1049,6 +1049,18 @@
     }
     var tradeDays = dayOrder.length;
     if (openKey && dayOrder.indexOf(openKey) === -1) tradeDays += 1;
+    var dayProfits = dayOrder.map(function (key) { return dayPnls[key]; });
+    if (openPnl) {
+      var todayIdx = todayKey ? dayOrder.indexOf(todayKey) : -1;
+      if (todayIdx >= 0) dayProfits[todayIdx] = roundMoney(dayProfits[todayIdx] + openPnl);
+      else dayProfits.push(roundMoney(openPnl));
+    }
+    var grace = crossingGrace(dayProfits, net, baseTarget, prop.consistency);
+    if (grace) {
+      effectiveTarget = baseTarget;
+      targetAdjusted = false;
+      consistencyOk = true;
+    }
     var profitOk = prop.profitTarget > 0 && net >= effectiveTarget - 0.001;
     var daysOk = tradeDays >= (prop.minDays || 0);
     var passed = prop.enabled && !failed && profitOk && daysOk && consistencyOk;
@@ -1059,6 +1071,7 @@
     var detail = "";
     if (!prop.enabled) detail = "Prop mode is off.";
     else if (failed) detail = rules.join(". ") + ".";
+    else if (passed && grace) detail = "Profit target and minimum days are met. Earlier days stayed within the consistency allowance, and a later day crossed the target.";
     else if (passed) detail = "Profit target, consistency, and minimum days are met.";
     else {
       var bits = [];
@@ -1068,6 +1081,31 @@
       detail = bits.length ? bits.join(" · ") : "Still working the objectives.";
     }
     if (targetNote) detail = detail ? (targetNote + " " + detail) : targetNote;
+    var consistencyState = "none";
+    var consistencyText = "";
+    if (prop.consistency != null && prop.consistency > 0) {
+      var pctLabel = Math.round(prop.consistency * 100) + "%";
+      var shareLabel = consistencyPct == null ? "—" : (consistencyPct * 100).toFixed(0) + "%";
+      if (grace && tradeDays >= (prop.minDays || 0) && !failed) {
+        consistencyState = "ok";
+        consistencyText = "Within " + pctLabel + " · later day crossed the target";
+      } else if (grace) {
+        consistencyState = "ok";
+        consistencyText = "Within " + pctLabel + " · earlier days inside the allowance";
+      } else if (prop.consistencyOf === "profit") {
+        consistencyState = consistencyOk ? "ok" : "over";
+        consistencyText = "Best day " + shareLabel + " / " + pctLabel + (consistencyOk ? "" : " · over");
+      } else if (best <= baseTarget * prop.consistency + 1e-6) {
+        consistencyState = "ok";
+        consistencyText = "Best day within " + pctLabel + " of target";
+      } else if (profitOk) {
+        consistencyState = "ok";
+        consistencyText = "Best day " + shareLabel + " · target adjusted";
+      } else {
+        consistencyState = "over";
+        consistencyText = "Best day " + shareLabel + " / " + pctLabel + " · over";
+      }
+    }
     return {
       enabled: prop.enabled,
       status: status,
@@ -1089,12 +1127,43 @@
       consistency: consistencyPct,
       consistencyLimit: prop.consistency,
       consistencyOk: consistencyOk,
+      consistencyState: consistencyState,
+      consistencyText: consistencyText,
+      gracePass: !!grace,
       tradeDays: tradeDays,
       minDays: prop.minDays || 0,
       bestDay: roundMoney(best),
       failed: failed,
       passed: passed
     };
+  }
+
+  /* A later day may cross the profit target by a small amount after earlier
+     days already sat inside the consistency allowance (vs the base target,
+     or vs total profit). That crossing day does not raise the target or
+     block a pass. A single day that jumps the whole target still has to
+     satisfy the normal rule. */
+  function crossingGrace(profits, net, baseTarget, cap) {
+    if (!(cap > 0) || !(baseTarget > 0) || !(net + 0.001 >= baseTarget)) return false;
+    if (!profits || profits.length < 2) return false;
+    var allowance = baseTarget * cap;
+    var profitAllowance = net * cap;
+    var cum = 0;
+    var cross = -1;
+    for (var i = 0; i < profits.length; i++) {
+      var next = cum + (Number(profits[i]) || 0);
+      if (cross < 0 && next + 1e-6 >= baseTarget) cross = i;
+      cum = next;
+    }
+    if (cross <= 0) return false;
+    for (var j = 0; j < cross; j++) {
+      var day = Number(profits[j]) || 0;
+      var withinTarget = day <= allowance + 1e-6;
+      var withinProfit = day <= profitAllowance + 1e-6;
+      if (!withinTarget && !withinProfit) return false;
+    }
+    var overshoot = net - baseTarget;
+    return overshoot <= Math.max(150, baseTarget * 0.05) + 1e-6;
   }
 
   /* A single day above baseTarget * cap lifts the required profit to

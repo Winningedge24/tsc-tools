@@ -1698,7 +1698,7 @@
           applyGesture();
         },
         onChange: function () { if (deps.onDrawingsChange) deps.onDrawingsChange(); },
-        onSelect: function () { syncDrawActions(); },
+        onSelect: function () { syncDrawActions(); syncDrawEdit(); },
         onTapSelect: function () {
           syncDrawActions();
           if (!phone()) return;
@@ -1724,18 +1724,40 @@
 
     function hitLine(event) {
       var pos = S.engine && S.engine.position;
-      if (!pos || !S.candle) return "";
+      if (!pos || !S.candle || !$("chart")) return "";
       var rect = $("chart").getBoundingClientRect();
       var y = event.clientY - rect.top;
-      var limit = phone() ? 16 : 10;
-      function near(price) {
-        if (price == null) return false;
-        var cy = S.candle.priceToCoordinate(price);
-        return cy != null && Math.abs(cy - y) <= limit;
+      var x = event.clientX - rect.left;
+      var scaleW = 0;
+      try { scaleW = S.chart.priceScale("right").width() || 0; } catch (err) { scaleW = 0; }
+      if (rect.width > 0 && scaleW > rect.width * 0.4) scaleW = Math.min(72, rect.width);
+      if (scaleW > 0 && x >= rect.width - scaleW) return "";
+      var limit = phone() ? 22 : 16;
+      var best = "";
+      var bestDist = limit + 1;
+      function consider(key, price) {
+        if (price == null || !isFinite(Number(price))) return;
+        var cy = null;
+        try { cy = S.candle.priceToCoordinate(Number(price)); } catch (err2) { cy = null; }
+        if (cy == null || !isFinite(cy)) return;
+        var dist = Math.abs(cy - y);
+        if (dist <= limit && dist < bestDist) {
+          best = key;
+          bestDist = dist;
+        }
       }
-      if (near(pos.stop)) return "stop";
-      if (near(pos.target)) return "target";
-      return "";
+      consider("stop", pos.stop);
+      consider("target", pos.target);
+      return best;
+    }
+
+    function pillDragTarget(event) {
+      var node = event.target && event.target.closest ? event.target.closest(".bt-line-pill") : null;
+      if (!node) return "";
+      if (event.target.closest && event.target.closest("[data-pill-act]")) return "button";
+      var key = node.getAttribute("data-pill");
+      if (key === "stop" || key === "target") return key;
+      return "ignore";
     }
 
     function syncSwatch() {
@@ -1743,6 +1765,167 @@
       if (!swatch || !drawings) return;
       var color = drawings.selectedColor();
       if (/^#[0-9a-fA-F]{6}$/.test(color)) swatch.value = color;
+    }
+
+    var drawEditDrag = null;
+    var drawEditPlaced = false;
+    var drawEditId = "";
+
+    function hideDrawEdit() {
+      var bar = $("draw-edit");
+      if (bar) bar.hidden = true;
+      drawEditPlaced = false;
+      drawEditId = "";
+    }
+
+    function placeDrawEdit(bar, snap) {
+      var pad = 8;
+      var rect = bar.getBoundingClientRect();
+      var left = (snap && snap.x != null ? snap.x : 80) + 12;
+      var top = (snap && snap.y != null ? snap.y : 80) - rect.height - 14;
+      if (top < pad) top = (snap && snap.y != null ? snap.y : 40) + 16;
+      if (left + rect.width > window.innerWidth - pad) left = window.innerWidth - rect.width - pad;
+      if (top + rect.height > window.innerHeight - pad) top = window.innerHeight - rect.height - pad;
+      if (left < pad) left = pad;
+      if (top < pad) top = pad;
+      bar.style.left = Math.round(left) + "px";
+      bar.style.top = Math.round(top) + "px";
+    }
+
+    function ensureDrawEdit() {
+      var bar = $("draw-edit");
+      if (bar) return bar;
+      bar = document.createElement("div");
+      bar.id = "draw-edit";
+      bar.className = "bt-draw-edit";
+      bar.hidden = true;
+      bar.setAttribute("role", "toolbar");
+      bar.setAttribute("aria-label", "Drawing style");
+      bar.innerHTML =
+        '<button type="button" class="bt-draw-edit-grip" data-edit-drag aria-label="Move toolbar" title="Drag toolbar">⋮⋮</button>' +
+        '<label class="bt-draw-edit-color" title="Line color">' +
+          '<span class="bt-draw-pencil" aria-hidden="true">✎</span>' +
+          '<input type="color" id="draw-edit-color" aria-label="Line color" value="#2962ff">' +
+          '<i id="draw-edit-bar"></i>' +
+        "</label>" +
+        '<label class="bt-draw-edit-label" title="Text color and label">' +
+          '<span aria-hidden="true">T</span>' +
+          '<input type="color" id="draw-edit-text" aria-label="Text color" value="#2962ff">' +
+          '<input type="text" id="draw-edit-text-value" maxlength="80" placeholder="Label" aria-label="Label">' +
+        "</label>" +
+        '<select id="draw-edit-width" aria-label="Line width">' +
+          '<option value="1">1px</option><option value="2">2px</option><option value="3">3px</option><option value="4">4px</option>' +
+        "</select>" +
+        '<select id="draw-edit-style" aria-label="Line style">' +
+          '<option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option>' +
+        "</select>" +
+        '<button type="button" id="draw-edit-lock" aria-pressed="false" title="Lock" aria-label="Lock">🔓</button>' +
+        '<button type="button" id="draw-edit-delete" title="Delete" aria-label="Delete">🗑</button>';
+      document.body.appendChild(bar);
+      bar.addEventListener("pointerdown", function (event) { event.stopPropagation(); });
+      bar.addEventListener("input", function (event) {
+        if (!drawings || !drawings.patchSelected) return;
+        var id = event.target && event.target.id;
+        if (id === "draw-edit-color") {
+          drawings.patchSelected({ color: event.target.value });
+          var ink = $("draw-edit-bar");
+          if (ink) ink.style.background = event.target.value;
+        } else if (id === "draw-edit-text") drawings.patchSelected({ textColor: event.target.value });
+        else if (id === "draw-edit-text-value") drawings.patchSelected({ text: event.target.value });
+        else if (id === "draw-edit-width") drawings.patchSelected({ width: Number(event.target.value) });
+        else if (id === "draw-edit-style") drawings.patchSelected({ style: event.target.value });
+      });
+      bar.addEventListener("change", function (event) {
+        var id = event.target && event.target.id;
+        if (id !== "draw-edit-width" && id !== "draw-edit-style") return;
+        if (!drawings || !drawings.patchSelected) return;
+        if (id === "draw-edit-width") drawings.patchSelected({ width: Number(event.target.value) });
+        else drawings.patchSelected({ style: event.target.value });
+      });
+      bar.addEventListener("click", function (event) {
+        var btn = event.target && event.target.closest ? event.target.closest("button") : null;
+        if (!btn || !drawings) return;
+        if (btn.id === "draw-edit-delete") {
+          event.preventDefault();
+          if (drawings.removeSelected) drawings.removeSelected();
+          else drawings.deleteSelected();
+          hideDrawEdit();
+          syncSwatch();
+        } else if (btn.id === "draw-edit-lock") {
+          event.preventDefault();
+          var snap = drawings.selectedSnapshot ? drawings.selectedSnapshot() : null;
+          if (!snap || !drawings.patchSelected) return;
+          drawings.patchSelected({ locked: !snap.locked });
+        }
+      });
+      var grip = bar.querySelector("[data-edit-drag]");
+      if (grip) {
+        grip.addEventListener("pointerdown", function (event) {
+          if (event.button != null && event.button !== 0) return;
+          var rect = bar.getBoundingClientRect();
+          drawEditDrag = { id: event.pointerId, dx: event.clientX - rect.left, dy: event.clientY - rect.top };
+          drawEditPlaced = true;
+          try { grip.setPointerCapture(event.pointerId); } catch (err) { /* ignore */ }
+          event.preventDefault();
+          event.stopPropagation();
+        });
+        grip.addEventListener("pointermove", function (event) {
+          if (!drawEditDrag || drawEditDrag.id !== event.pointerId) return;
+          bar.style.left = Math.round(event.clientX - drawEditDrag.dx) + "px";
+          bar.style.top = Math.round(event.clientY - drawEditDrag.dy) + "px";
+          event.preventDefault();
+        });
+        function endGrip(event) {
+          if (!drawEditDrag || !event || drawEditDrag.id !== event.pointerId) return;
+          drawEditDrag = null;
+        }
+        grip.addEventListener("pointerup", endGrip);
+        grip.addEventListener("pointercancel", endGrip);
+      }
+      return bar;
+    }
+
+    function syncDrawEdit() {
+      var bar = ensureDrawEdit();
+      if (!bar || !drawings || !drawings.selectedSnapshot) {
+        hideDrawEdit();
+        return;
+      }
+      var snap = drawings.selectedSnapshot();
+      if (!snap) {
+        hideDrawEdit();
+        return;
+      }
+      bar.hidden = false;
+      var color = /^#[0-9a-fA-F]{6}$/.test(snap.color) ? snap.color : "#2962ff";
+      var textColor = /^#[0-9a-fA-F]{6}$/.test(snap.textColor) ? snap.textColor : color;
+      var colorInput = $("draw-edit-color");
+      var textInput = $("draw-edit-text");
+      var label = $("draw-edit-text-value");
+      var width = $("draw-edit-width");
+      var style = $("draw-edit-style");
+      var lock = $("draw-edit-lock");
+      var ink = $("draw-edit-bar");
+      if (colorInput && document.activeElement !== colorInput) colorInput.value = color;
+      if (ink) ink.style.background = colorInput ? colorInput.value : color;
+      if (textInput && document.activeElement !== textInput) textInput.value = textColor;
+      if (label && document.activeElement !== label && label.value !== (snap.text || "")) label.value = snap.text || "";
+      if (width) width.value = String(snap.width >= 1 && snap.width <= 4 ? snap.width : 2);
+      if (style) style.value = snap.style === "dashed" || snap.style === "dotted" ? snap.style : "solid";
+      if (lock) {
+        lock.textContent = snap.locked ? "🔒" : "🔓";
+        lock.setAttribute("aria-pressed", snap.locked ? "true" : "false");
+        lock.setAttribute("aria-label", snap.locked ? "Unlock" : "Lock");
+        lock.title = snap.locked ? "Unlock" : "Lock";
+      }
+      if (snap.id !== drawEditId) {
+        drawEditId = snap.id;
+        drawEditPlaced = false;
+      }
+      if (!drawEditPlaced) {
+        placeDrawEdit(bar, snap);
+        drawEditPlaced = true;
+      }
     }
 
     function closeDrawMenu() {
@@ -2691,7 +2874,46 @@
         return false;
       }
 
+      function applyBracketDrag(event) {
+        if (!S.drag || !S.engine) return;
+        var price = priceAt(event);
+        if (price == null || !isFinite(price)) return;
+        price = snap(price);
+        if (S.drag === "stop") engine.setStop(S.engine, price);
+        else engine.setTarget(S.engine, price);
+        syncLines();
+        if (deps.onBracketDrag) deps.onBracketDrag();
+      }
+
+      function finishBracketDrag(event) {
+        if (!S.drag) return false;
+        S.drag = "";
+        if (event) event.__btBracket = true;
+        el.style.cursor = "";
+        if (deps.onBracketEnd) deps.onBracketEnd();
+        return true;
+      }
+
+      function beginBracketDrag(event, leg) {
+        finishHold("cancel");
+        endPan();
+        scaleDrag = null;
+        S.drag = leg;
+        try { el.setPointerCapture(event.pointerId); } catch (err) { /* ignore */ }
+        el.style.cursor = "ns-resize";
+        event.preventDefault();
+        event.stopPropagation();
+      }
+
       document.addEventListener("pointerdown", function (event) {
+        var pill = pillDragTarget(event);
+        if (pill === "button") return;
+        if (pill === "stop" || pill === "target") {
+          if (event.button != null && event.button !== 0) return;
+          beginBracketDrag(event, pill);
+          return;
+        }
+        if (pill === "ignore") return;
         if (!chartSurfaceEvent(event)) return;
         if (event.pointerType !== "touch" && event.ctrlKey) return;
         if (event.button === 0 && priceAxisHit(event)) {
@@ -2725,12 +2947,11 @@
         }
         var hit = hitLine(event);
         if (hit) {
-          finishHold("cancel");
-          S.drag = hit;
-          try { el.setPointerCapture(event.pointerId); } catch (err) { /* ignore */ }
-          event.preventDefault();
-          event.stopPropagation();
+          beginBracketDrag(event, hit);
           return;
+        }
+        if (drawings && (drawings.getTool() === "select" || drawings.getTool() === "crosshair") && !drawings.hitAt(event)) {
+          drawings.select("");
         }
         if (event.pointerType === "touch" && tryArmHold(event.clientX, event.clientY, event.pointerId)) {
           event.preventDefault();
@@ -2778,14 +2999,7 @@
           return;
         }
         if (S.drag) {
-          var price = priceAt(event);
-          if (price != null) {
-            price = snap(price);
-            if (S.drag === "stop") engine.setStop(S.engine, price);
-            else engine.setTarget(S.engine, price);
-            syncLines();
-            if (deps.onBracketDrag) deps.onBracketDrag();
-          }
+          applyBracketDrag(event);
           event.preventDefault();
           event.stopPropagation();
           return;
@@ -2801,7 +3015,17 @@
         var seen = priceAt(event);
         if (seen != null && isFinite(seen)) hoverPrice = seen;
       }, true);
+      document.addEventListener("pointerup", function (event) {
+        if (event && event.__btBracket) return;
+        if (!S.drag) return;
+        finishBracketDrag(event);
+      }, true);
+      document.addEventListener("pointercancel", function (event) {
+        if (!S.drag) return;
+        finishBracketDrag(event);
+      }, true);
       document.addEventListener("pointermove", function (event) {
+        if (S.drag && (!event.target || !el.contains(event.target))) applyBracketDrag(event);
         if (scaleDrag && scaleDrag.id === event.pointerId) {
           movePriceScale(event);
           return;
@@ -2810,6 +3034,7 @@
         movePan(event);
       }, true);
       function endPointer(event) {
+        if (event && event.__btBracket) return;
         if (event && event.pointerId != null) delete pointers[event.pointerId];
         if (scaleDrag && event && scaleDrag.id === event.pointerId) {
           scaleDrag = null;
@@ -2825,8 +3050,7 @@
           return;
         }
         if (S.drag) {
-          S.drag = "";
-          if (deps.onBracketEnd) deps.onBracketEnd();
+          finishBracketDrag(event);
           return;
         }
         if (event && holdMatches(event)) {
@@ -3750,6 +3974,8 @@
           closeChartMenu();
           var tree = $("object-tree");
           if (tree) tree.hidden = true;
+          if (drawings && drawings.select) drawings.select("");
+          hideDrawEdit();
         }
         var tag = event.target && event.target.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (event.target && event.target.isContentEditable)) return;

@@ -243,11 +243,12 @@
 
   function showPanel(name) {
     if (name === "sessions") name = "trades";
-    if (workspaceDesktop() && toolLayout && ["order", "bracket", "trades", "positions", "results", "data", "settings"].indexOf(name) !== -1) {
+    if (name === "positions") name = "openpos";
+    if (workspaceDesktop() && toolLayout && ["order", "bracket", "trades", "openpos", "closed", "results", "data", "settings"].indexOf(name) !== -1) {
       focusTool(name);
       return;
     }
-    ["trades", "positions", "results", "data", "settings"].forEach(function (id) {
+    ["trades", "openpos", "closed", "results", "data", "settings"].forEach(function (id) {
       var on = id === name;
       var panel = $("panel-" + id);
       var tab = $("tab-" + id);
@@ -255,7 +256,8 @@
       if (tab) tab.setAttribute("aria-selected", on ? "true" : "false");
     });
     if (name === "results") renderStats();
-    if (name === "positions") renderPositions();
+    if (name === "openpos") renderPositions();
+    if (name === "closed") renderClosed();
     if (name === "settings") syncRewindSettings();
     document.body.classList.toggle("bt-reading", name !== "trades");
   }
@@ -964,11 +966,34 @@
         esc(t.contracts) + "</td><td>" + esc(formatEtSec(t.entryTime)) + "</td><td>" + esc(formatEtSec(t.exitTime)) + "</td><td>" +
         esc(formatDuration(t.entryTime, t.exitTime)) + "</td><td>" + esc(px(t.entry)) + "</td><td>" + esc(px(t.exit)) +
         "</td><td class=\"" + cls + "\">" + esc(engine.money(t.pnl)) + "</td><td class=\"" + (t.side === "short" ? "bad" : "good") + "\">" + dir +
+        "</td><td></td></tr>";
+    }
+    html += "</tbody></table>";
+    if (table) table.innerHTML = html;
+    renderClosed();
+    syncOpenCount(S.engine && S.engine.position ? 1 : 0);
+  }
+
+  function renderClosed() {
+    var trades = visibleTrades();
+    var empty = $("closed-empty");
+    var table = $("closed-positions-table");
+    if (empty) empty.hidden = trades.length > 0;
+    var symbol = (S.meta && S.meta.symbol) || S.settings.instrument || "—";
+    var html = "<table class=\"bt-trades\"><thead><tr><th>ID</th><th>Contract</th><th>Size</th><th>Entry Time</th><th>Exit Time</th><th>Duration</th><th>Entry Price</th><th>Exit Price</th><th>P&L</th><th>Direction</th><th></th></tr></thead><tbody>";
+    if (!trades.length) html += "<tr><td colspan=\"11\">No closed positions</td></tr>";
+    for (var i = trades.length - 1; i >= 0; i--) {
+      var t = trades[i];
+      var cls = t.pnl > 0 ? "good" : t.pnl < 0 ? "bad" : "";
+      var dir = t.side === "short" ? "Short" : "Long";
+      html += "<tr><td class=\"bt-id\" title=\"" + esc(t.id || "") + "\">" + esc(t.id || "—") + "</td><td>" + esc(symbol) + "</td><td>" +
+        esc(t.contracts) + "</td><td>" + esc(formatEtSec(t.entryTime)) + "</td><td>" + esc(formatEtSec(t.exitTime)) + "</td><td>" +
+        esc(formatDuration(t.entryTime, t.exitTime)) + "</td><td>" + esc(px(t.entry)) + "</td><td>" + esc(px(t.exit)) +
+        "</td><td class=\"" + cls + "\">" + esc(engine.money(t.pnl)) + "</td><td class=\"" + (t.side === "short" ? "bad" : "good") + "\">" + dir +
         "</td><td><button type=\"button\" class=\"bt-trash\" data-delete-trade=\"" + esc(t.id || "") + "\" aria-label=\"Delete closed trade\" title=\"Delete closed trade\">🗑</button></td></tr>";
     }
     html += "</tbody></table>";
     if (table) table.innerHTML = html;
-    syncBookChrome();
   }
 
   function deleteClosedTrade(id) {
@@ -1024,17 +1049,18 @@
     host.innerHTML = html;
   }
 
-  function syncBookChrome() {
-    var n = S.engine && S.engine.position ? 1 : 0;
-    var badge = $("book-open-count");
-    if (badge) badge.textContent = String(n);
-    ["orders", "open", "closed"].forEach(function (id) {
-      var on = bookView === id;
-      var btn = $("book-tab-" + id);
-      var pane = $("book-" + id);
-      if (btn) btn.setAttribute("aria-selected", on ? "true" : "false");
-      if (pane) pane.hidden = !on;
+  function syncOpenCount(n) {
+    var count = Math.max(0, Number(n) || 0);
+    var badge = $("openpos-count");
+    if (badge) badge.textContent = "(" + count + ")";
+    var label = "Open Positions (" + count + ")";
+    document.querySelectorAll("[data-tool-tab='openpos'] > span:first-child").forEach(function (span) {
+      if (!span.classList.contains("bt-dock-x")) span.textContent = label;
     });
+  }
+
+  function syncBookChrome() {
+    syncOpenCount(S.engine && S.engine.position ? 1 : 0);
   }
 
   function showBook(id) {
@@ -1049,9 +1075,9 @@
   function renderPositions() {
     var pos = S.engine && S.engine.position;
     var symbol = (S.meta && S.meta.symbol) || S.settings.instrument || "—";
-    var html = "<table class=\"bt-trades\"><thead><tr><th>Contract</th><th>Size</th><th>Entry Time</th><th>Entry Price</th><th>Stop</th><th>Target</th><th>UP&L</th><th>Direction</th></tr></thead><tbody>";
+    var html = "<table class=\"bt-trades\"><thead><tr><th>Contract</th><th>Size</th><th>Entry Time</th><th>Entry Price</th><th>Stop</th><th>Target</th><th>UP&L</th><th>Direction</th><th></th></tr></thead><tbody>";
     if (!pos) {
-      html += "<tr><td colspan=\"8\">No Positions</td></tr>";
+      html += "<tr><td colspan=\"9\">No Positions</td></tr>";
     } else {
       var bar = S.bars[S.cursor];
       var upl = bar ? engine.unrealized(S.engine, bar) : 0;
@@ -1059,17 +1085,13 @@
       var dir = pos.side === "short" ? "Short" : "Long";
       html += "<tr><td>" + esc(symbol) + "</td><td>" + esc(pos.contracts) + "</td><td>" + esc(formatEtSec(pos.entryTime)) +
         "</td><td>" + esc(px(pos.entry)) + "</td><td>" + esc(px(pos.stop)) + "</td><td>" + esc(px(pos.target)) +
-        "</td><td class=\"" + cls + "\" data-upl=\"1\">" + esc(engine.money(upl)) + "</td><td class=\"" + (pos.side === "short" ? "bad" : "good") + "\">" + dir + "</td></tr>";
+        "</td><td class=\"" + cls + "\" data-upl=\"1\">" + esc(engine.money(upl)) + "</td><td class=\"" + (pos.side === "short" ? "bad" : "good") + "\">" + dir +
+        "</td><td class=\"bt-pos-acts\"><button type=\"button\" class=\"btn\" data-pos-act=\"reverse\">Reverse</button> <button type=\"button\" class=\"btn\" data-pos-act=\"close\">Close</button></td></tr>";
     }
     html += "</tbody></table>";
-    var hosts = [];
-    var docked = inTool("positions", "positions-table");
     var openHost = $("open-positions-table");
-    if (docked) hosts.push(docked);
-    if (openHost && hosts.indexOf(openHost) === -1) hosts.push(openHost);
-    hosts.forEach(function (host) { host.innerHTML = html; });
-    var badge = $("book-open-count");
-    if (badge) badge.textContent = String(pos ? 1 : 0);
+    if (openHost) openHost.innerHTML = html;
+    syncOpenCount(pos ? 1 : 0);
   }
 
   function equitySvg(points) {
@@ -2494,6 +2516,13 @@
     var pct = view.progress == null ? "—" : Math.max(0, view.progress * 100).toFixed(0) + "%";
     $("prop-progress").textContent = pct;
     $("prop-consistency-out").textContent = view.consistency == null ? "—" : (view.consistency * 100).toFixed(0) + "%" + (view.consistencyLimit ? " / " + Math.round(view.consistencyLimit * 100) + "%" : "");
+    var consPill = $("prop-consistency-pill");
+    if (consPill) {
+      var showCons = !!(view.consistencyText && S.prop && S.prop.enabled);
+      consPill.hidden = !showCons;
+      consPill.textContent = view.consistencyText || "";
+      consPill.className = "bt-cons-pill is-" + (view.consistencyState || "none");
+    }
     $("prop-status").textContent = status;
     $("prop-detail").textContent = view.detail || "";
     renderEvalChrome();
@@ -3143,12 +3172,13 @@
 
   var workspaceLayout = null;
 
-  var TOOL_IDS = ["order", "bracket", "trades", "positions", "results", "data", "settings"];
+  var TOOL_IDS = ["order", "bracket", "trades", "openpos", "closed", "results", "data", "settings"];
   var TOOL_LABELS = {
     order: "Order",
     bracket: "Bracket",
     trades: "Trades",
-    positions: "Positions",
+    openpos: "Open Positions",
+    closed: "Closed Positions",
     results: "Results / Prop Rules",
     data: "Data & help",
     settings: "Settings"
@@ -3162,7 +3192,7 @@
   function defaultToolLayout() {
     return {
       side: [{ id: "side-1", tabs: ["order"], active: "order" }],
-      bottom: [{ id: "bottom-1", tabs: ["trades", "positions", "results", "data", "settings"], active: "trades" }]
+      bottom: [{ id: "bottom-1", tabs: ["trades", "openpos", "closed", "results", "data", "settings"], active: "trades" }]
     };
   }
 
@@ -3216,7 +3246,8 @@
       (list || []).forEach(function (box) {
         if (!box || !Array.isArray(box.tabs)) return;
         var tabs = [];
-        box.tabs.forEach(function (id) {
+        box.tabs.forEach(function (rawId) {
+          var id = rawId === "positions" ? "openpos" : rawId;
           if (TOOL_IDS.indexOf(id) === -1 || seen[id]) return;
           seen[id] = true;
           tabs.push(id);
@@ -3229,7 +3260,22 @@
     var side = boxes(raw.side);
     var bottom = boxes(raw.bottom);
     if (!side.length && !bottom.length) return defaultToolLayout();
-    return { side: side, bottom: bottom };
+    var layout = { side: side, bottom: bottom };
+    if (!seen.closed) {
+      var hostBox = null;
+      ["bottom", "side"].forEach(function (host) {
+        (layout[host] || []).forEach(function (box) {
+          if (!hostBox && (box.tabs.indexOf("openpos") !== -1 || box.tabs.indexOf("trades") !== -1)) hostBox = box;
+        });
+      });
+      if (!hostBox && layout.bottom && layout.bottom[0]) hostBox = layout.bottom[0];
+      if (hostBox) {
+        var at = hostBox.tabs.indexOf("openpos");
+        if (at < 0) at = hostBox.tabs.indexOf("trades");
+        hostBox.tabs.splice(at + 1, 0, "closed");
+      }
+    }
+    return layout;
   }
 
   function sanitizeCharts(raw) {
@@ -3443,7 +3489,7 @@
       var el = toolNode(id);
       if (el) el.hidden = !active[id];
     });
-    var old = { trades: "trades", positions: "positions", results: "results", data: "data", settings: "settings" };
+    var old = { trades: "trades", openpos: "openpos", closed: "closed", results: "results", data: "data", settings: "settings" };
     Object.keys(old).forEach(function (id) {
       var tab = $("tab-" + id);
       if (tab) tab.setAttribute("aria-selected", active[id] ? "true" : "false");
@@ -5023,6 +5069,14 @@
       btn.addEventListener("click", function () { showBook(btn.getAttribute("data-book")); });
     });
     document.addEventListener("click", function (event) {
+      var posAct = event.target && event.target.closest ? event.target.closest("[data-pos-act]") : null;
+      if (posAct) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (posAct.getAttribute("data-pos-act") === "reverse") reverseOpenPosition();
+        else closeOpenPosition("Closed");
+        return;
+      }
       var trash = event.target && event.target.closest ? event.target.closest("[data-delete-trade]") : null;
       if (!trash) return;
       event.preventDefault();
@@ -6172,6 +6226,10 @@
       } else if (view.passed) {
         acct.status = "Passed";
         acct.endedAt = barT;
+        if (!(Number(acct.activationFee) > 0)) {
+          var due = catalogActivationFee(acct);
+          if (due > 0) acct.activationFee = due;
+        }
         changed = true;
       }
     });
@@ -6238,6 +6296,22 @@
       var btn = $(id);
       if (btn) btn.hidden = !offer;
     });
+    var feeLabel = $("results-fee-label");
+    var feeInput = $("results-activation");
+    if (feeLabel) feeLabel.hidden = !offer;
+    if (feeInput && offer && document.activeElement !== feeInput) {
+      var shownFee = Math.max(0, Number(acct && acct.activationFee) || 0);
+      if (!(shownFee > 0)) shownFee = catalogActivationFee(acct);
+      if (!(shownFee > 0) && acct && acct.firm === "topstep") shownFee = 149;
+      feeInput.value = String(shownFee);
+    }
+    var cons = $("results-consistency");
+    if (cons) {
+      var consText = view && view.consistencyText ? view.consistencyText : "";
+      cons.hidden = !consText;
+      cons.textContent = consText;
+      cons.className = "bt-cons-pill is-" + ((view && view.consistencyState) || "none");
+    }
     var box = $("results-eval");
     if (!box) return;
     var funded = !!(acct && acct.stage === "funded");
@@ -6287,6 +6361,9 @@
     });
     var evalAmt = $("eval-activation");
     if (evalAmt && document.activeElement === evalAmt) nodes.push(evalAmt);
+    var resultsAmt = $("results-activation");
+    var resultsLabel = $("results-fee-label");
+    if (resultsAmt && resultsLabel && !resultsLabel.hidden && acct && String(acct.n) === String(S.selectedAccount)) nodes.push(resultsAmt);
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
       if (!el || el.value == null) continue;
@@ -6552,7 +6629,7 @@
       html += chargeRowHtml(acct, "month", acct.monthPrice != null ? acct.monthPrice : acct.cost, "Add month", "Month price");
     }
     if (flags.reset) html += chargeRowHtml(acct, "reset", acct.resetFee, "Reset", "Reset fee");
-    if (flags.activation) html += chargeRowHtml(acct, "activation", acct.activationFee, "Activate", "Activation fee");
+    if (flags.activation && !canFund(acct)) html += chargeRowHtml(acct, "activation", acct.activationFee, "Activate", "Activation fee");
     return html;
   }
 
@@ -6659,12 +6736,22 @@
       var pill = acct.status === "Passed" || funded ? "ok" : acct.status === "Blown" ? "bad" : "warn";
       var pillText = funded ? "Funded (Practice)" : acct.status;
       var bal = engine.roundMoney((Number(acct.accountSize) || 0) + realizedPnl(acct.n) + openPnlFor(acct.n));
+      var fund = "";
+      if (canFund(acct)) {
+        var fee = Math.max(0, Number(acct.activationFee) || 0);
+        if (!(fee > 0)) fee = catalogActivationFee(acct);
+        if (!(fee > 0) && acct.firm === "topstep") fee = 149;
+        fund = "<div class=\"bt-fund-row\">" +
+          "<label class=\"bt-charge-amt\">$ <input type=\"number\" min=\"0\" step=\"0.01\" inputmode=\"decimal\" data-amt-for=\"activation\" data-acct=\"" + acct.n + "\" value=\"" + esc(String(fee)) + "\" aria-label=\"Activation fee\"></label>" +
+          "<button type=\"button\" class=\"btn primary bt-fund-btn\" data-activate-funded=\"" + acct.n + "\">Activate Funded</button></div>";
+      }
       return "<article class=\"bt-acct-card" + (on ? " is-on" : "") + "\" data-acct-pick=\"" + acct.n + "\" tabindex=\"0\" role=\"button\"" + (on ? " aria-current=\"true\"" : "") + ">" +
         "<div class=\"bt-acct-card-top\"><strong>" + esc(accountTitle(acct)) + "</strong><span class=\"bt-pill " + pill + "\">" + esc(pillText) + "</span></div>" +
         "<div class=\"bt-acct-nick\"><span data-nick-label=\"" + acct.n + "\">" + esc(acct.nickname || ("Eval " + acct.n)) + "</span>" +
         "<button type=\"button\" class=\"bt-nick-btn\" data-nick=\"" + acct.n + "\" aria-label=\"Rename " + esc(acct.nickname || "account") + "\">" + PENCIL + "</button></div>" +
         "<p class=\"bt-acct-meta\">ACCT " + esc(acct.id) + "</p>" +
         "<p class=\"bt-acct-meta\">BAL " + esc(engine.money(bal)) + "</p>" +
+        fund +
         chargeControlHtml(acct) + "</article>";
     }).join("");
   }
@@ -6758,6 +6845,15 @@
     }
     paintMetric("metric-rpl-val", rpl, true);
     paintMetric("metric-upl-val", upl, true);
+    var cons = $("metric-consistency");
+    var consVal = $("metric-consistency-val");
+    if (cons && consVal) {
+      var text = view && view.consistencyText ? view.consistencyText : "";
+      cons.hidden = !text;
+      consVal.textContent = text ? text.split(" · ")[0] : "—";
+      cons.classList.toggle("is-good", !!(view && view.consistencyState === "ok"));
+      cons.classList.toggle("is-bad", !!(view && view.consistencyState === "over"));
+    }
   }
 
   function editNickname(n, button) {
@@ -8924,6 +9020,15 @@
           editNickname(Number(nick.getAttribute("data-nick")), nick);
           return;
         }
+        var fundBtn = event.target.closest ? event.target.closest("[data-activate-funded]") : null;
+        if (fundBtn) {
+          event.stopPropagation();
+          event.preventDefault();
+          var fundN = Number(fundBtn.getAttribute("data-activate-funded"));
+          if (fundN && fundN !== S.selectedAccount) selectAccount(fundN);
+          activateFundedPractice();
+          return;
+        }
         var chargeBtn = event.target.closest ? event.target.closest("[data-charge]") : null;
         if (chargeBtn) {
           event.stopPropagation();
@@ -9476,8 +9581,13 @@
       onBracketDrag: function () {
         writeDist();
         renderTicket();
+        renderPositions();
       },
-      onBracketEnd: function () { scheduleSave(); },
+      onBracketEnd: function () {
+        renderTicket();
+        renderPositions();
+        scheduleSave();
+      },
       onBracketCancel: function () {
         renderTicket();
         renderPositions();

@@ -697,6 +697,48 @@ check("prop drawdown types, daily loss, and contract cap", function () {
     { pnl: 1800, exitTime: day2 }
   ], { cursorTime: day3, consistency: 0.55, consistencyOf: "target", minDays: 2, dailyLossLimit: 0, maxLoss: 5000 });
   assert.strictEqual(cleared.status, "Passed");
+  var crossed = evalProp([
+    { pnl: 1200, exitTime: day1 },
+    { pnl: 1870, exitTime: day2 }
+  ], {
+    cursorTime: day3,
+    consistency: 0.55,
+    consistencyOf: "target",
+    minDays: 2,
+    dailyLossLimit: 0,
+    maxLoss: 2000,
+    profitTarget: 3000,
+    accountSize: 50000,
+    drawdownType: "eod",
+    trailLock: "start"
+  });
+  assert.strictEqual(crossed.balance, 53070);
+  assert.strictEqual(crossed.net, 3070);
+  assert.strictEqual(crossed.passed, true);
+  assert.strictEqual(crossed.status, "Passed");
+  assert.strictEqual(crossed.gracePass, true);
+  assert.ok(crossed.consistencyText.indexOf("Within") === 0);
+  var profitCross = evalProp([
+    { pnl: 1500, exitTime: day1 },
+    { pnl: 1570, exitTime: day2 }
+  ], { cursorTime: day3, consistency: 0.5, consistencyOf: "profit", minDays: 2, dailyLossLimit: 0, maxLoss: 5000, profitTarget: 3000, accountSize: 50000 });
+  assert.strictEqual(profitCross.balance, 53070);
+  assert.strictEqual(profitCross.passed, true);
+  var stillBlocked = evalProp([
+    { pnl: 2200, exitTime: day1 },
+    { pnl: 870, exitTime: day2 }
+  ], { cursorTime: day3, consistency: 0.55, consistencyOf: "target", minDays: 2, dailyLossLimit: 0, maxLoss: 5000, profitTarget: 3000, accountSize: 50000 });
+  assert.strictEqual(stillBlocked.net, 3070);
+  assert.strictEqual(stillBlocked.passed, false);
+  var oneShot = evalProp([
+    { pnl: 3070, exitTime: day1 }
+  ], { cursorTime: day2, consistency: 0.5, consistencyOf: "profit", minDays: 0, dailyLossLimit: 0, maxLoss: 5000, profitTarget: 3000 });
+  assert.strictEqual(oneShot.passed, false);
+  var bigDay = evalProp([
+    { pnl: 1500, exitTime: day1 },
+    { pnl: 5000, exitTime: day2 }
+  ], { cursorTime: day3, consistency: 0.5, consistencyOf: "profit", minDays: 0, dailyLossLimit: 0, maxLoss: 20000, profitTarget: 3000 });
+  assert.strictEqual(bigDay.passed, false);
   var top = engine.propPlan("topstep-50k");
   assert.strictEqual(top.profitTarget, 3000);
   assert.strictEqual(top.maxLoss, 2000);
