@@ -400,7 +400,15 @@
 
     <div class="bt-term-mid">
     <div class="bt-stage" id="bt-workspace-grid">
-      <div class="bt-chart-card" data-panel="chart">
+      <div class="bt-chart-card" data-panel="chart" data-group="chart">
+        <div class="bt-chart-tabs" id="chart-tabs">
+          <button type="button" class="bt-ctab is-on" data-chart-tab="a">Chart</button>
+          <button type="button" class="bt-ctab" id="chart-tab-b" data-chart-tab="b" hidden>Chart 2 <span class="bt-tab-x" data-chart-close="b">×</span></button>
+          <button type="button" class="bt-chart-add" id="chart-add">+ Chart</button>
+          <button type="button" class="bt-chart-layout" id="chart-layout" hidden>Combine</button>
+        </div>
+        <div class="bt-chart-stage" id="chart-stage">
+        <div class="bt-chart-pane" data-chart-pane="a">
         <div class="bt-tvbar">
           <button type="button" class="bt-grip" data-grip="chart" aria-label="Move chart panel" title="Drag to move this panel">
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2h2v2H3zm4 0h2v2H7zM3 5h2v2H3zm4 0h2v2H7zM3 8h2v2H3zm4 0h2v2H7z" fill="currentColor"/></svg>
@@ -470,6 +478,28 @@
             </div>
             <div id="pane-stack" class="bt-pane-stack" hidden></div>
           </div>
+        </div>
+        </div>
+        <div class="bt-chart-pane" id="chart-pane-b" data-chart-pane="b" hidden>
+          <div class="bt-tvbar bt-tvbar-b">
+            <span class="bt-symbol" id="tv-symbol-b">Chart 2</span>
+            <div class="bt-tfs" id="tf-buttons-b" role="group" aria-label="Chart 2 timeframe"></div>
+            <label class="bt-mini" for="chart-type-b">Type
+              <select id="chart-type-b" aria-label="Chart 2 type"></select>
+            </label>
+            <div class="bt-ind-wrap">
+              <button type="button" class="bt-tvbtn" id="ind-btn-b" aria-expanded="false" aria-controls="ind-menu-b">Indicators</button>
+              <div class="bt-menu" id="ind-menu-b" hidden>
+                <button type="button" data-extra-ind="volume" aria-pressed="true">Volume</button>
+                <button type="button" data-extra-ind="vwap" aria-pressed="false">VWAP</button>
+                <button type="button" data-extra-ind="ema" aria-pressed="false">EMA 20</button>
+              </div>
+            </div>
+          </div>
+          <div class="bt-plot" id="plot-b">
+            <div id="chart-b" class="bt-chart" role="img" aria-label="Second replay chart. Same clock, its own timeframe."></div>
+          </div>
+        </div>
         </div>
         <p class="bt-attr">Charting by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts</a> (Apache-2.0). Times shown in US Eastern. Volume is the histogram at the bottom.</p>
   <div class="bt-transport" role="group" aria-label="Replay playback">
@@ -552,7 +582,7 @@
       </div>
       <div class="bt-split bt-split-x" id="bt-split-x" role="separator" aria-orientation="vertical" aria-label="Resize chart and order panels" tabindex="0"></div>
 
-      <div class="bt-side" id="bt-side" data-panel="order">
+      <div class="bt-side" id="bt-side" data-panel="order" data-group="tool">
       <aside class="bt-ticket bt-sheet" id="ticket" aria-label="Order">
         <div class="bt-ticket-head bt-sheet-head">
           <button type="button" class="bt-grip" data-grip="order" aria-label="Move order panel" title="Drag to move this panel">
@@ -581,8 +611,7 @@
                   <input id="commission" type="number" inputmode="decimal" min="0" step="any" value="0">
                 </label>
                 <p class="bt-gear-label">Breakeven rule</p>
-                <p class="bt-gear-note">Moves the stop to the entry price.</p>
-                <button type="button" class="btn bt-be" id="breakeven" disabled>Breakeven</button>
+                <p class="bt-gear-note">The Bracket panel moves the stop to the entry price.</p>
               </div>
             </div>
             <label class="bt-olabel" for="order-type">Order Type
@@ -618,18 +647,15 @@
               <button type="button" data-qty="15">(15)</button>
               <button type="button" data-qty="inc" aria-label="Increase contracts">+</button>
             </div>
-            <div class="bt-field-row">
-              <label class="bt-olabel" for="bracket-enabled">Position Bracket
-                <select id="bracket-enabled">
-                  <option value="on" selected>Enabled</option>
-                  <option value="off">Disabled</option>
-                </select>
-              </label>
-              <button type="button" class="bt-iconbtn" id="bracket-gear" aria-expanded="false" aria-controls="bracket-config" aria-label="Bracket settings" title="Stop and target">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18"/></svg>
-              </button>
-            </div>
-            <div id="bracket-config" class="bt-bracket-config" hidden>
+          </div>
+          <div id="ticket-pane-bracket" class="bt-ticket-pane bt-bracket-pane" hidden>
+            <label class="bt-olabel" for="bracket-enabled">Position Bracket
+              <select id="bracket-enabled">
+                <option value="on" selected>Enabled</option>
+                <option value="off">Disabled</option>
+              </select>
+            </label>
+            <div id="bracket-config" class="bt-bracket-config">
               <div class="bt-br">
                 <div class="bt-br-top">
                   <span id="stop-label">Stop loss</span>
@@ -653,9 +679,15 @@
                 </div>
                 <input id="target-dist" type="number" inputmode="decimal" step="any" value="20" aria-label="Take profit">
               </div>
-              <p class="bt-hint" id="risk-hint"></p>
             </div>
-            <div id="ticket-pane-bracket" hidden></div>
+            <button type="button" class="btn bt-be" id="breakeven" disabled>Breakeven at entry</button>
+            <div class="bt-rr" id="rr-bar">
+              <div class="bt-rr-track" aria-hidden="true"><span id="rr-loss"></span><span id="rr-win"></span></div>
+              <p class="bt-rr-text" id="rr-text"></p>
+              <p class="bt-px" id="stop-price">Stop —</p>
+              <p class="bt-px" id="target-price">Target —</p>
+            </div>
+            <p class="bt-hint" id="risk-hint"></p>
           </div>
         </div>
         <div class="bt-sheet-foot bt-ticket-foot">
@@ -721,7 +753,7 @@
       </nav>
       <div class="bt-split bt-split-y" id="bt-split-y" role="separator" aria-orientation="horizontal" aria-label="Resize the trades dock" tabindex="0"></div>
 
-    <section class="bt-dock" id="bt-dock" data-panel="dock" aria-label="Replay details">
+    <section class="bt-dock" id="bt-dock" data-panel="dock" data-group="tool" aria-label="Replay details">
     <section class="bt-prop" id="prop-panel" aria-label="Prop firm evaluation">
       <div class="bt-prop-head">
         <label class="bt-check" for="prop-on"><input type="checkbox" id="prop-on"> Prop mode</label>
@@ -1116,11 +1148,11 @@
   <script src="journal-adapter.js?v=1"></script>
   <script src="drawings.js?v=14"></script>
   <script src="pine.js?v=2"></script>
-  <script src="chart-ui.js?v=21"></script>
+  <script src="chart-ui.js?v=22"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=12"></script>
   <script src="databento.js?v=2"></script>
-  <script src="backtest.js?v=29"></script>
+  <script src="backtest.js?v=30"></script>
 </body>
 </html>

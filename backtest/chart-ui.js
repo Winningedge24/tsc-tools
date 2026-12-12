@@ -121,6 +121,7 @@
     var railTool = {};
     DRAW_GROUPS.forEach(function (group) { railTool[group.id] = group.tools[0][0]; });
     var panDrag = null;
+    var scaleDrag = null;
     var priceLock = null;
     var cursorLock = null;
     var clipPrice = null;
@@ -776,32 +777,72 @@
       refreshPanes();
     }
 
+    function pnlTitle(kind, price, entry, qty) {
+      var name = kind === "stop" ? "Stop" : "Target";
+      var pv = (S.engine && S.engine.pointValue) || (S.settings && S.settings.pointValue) || 0;
+      var dollars = Math.abs(Number(price) - Number(entry)) * Math.max(1, Number(qty) || 1) * pv;
+      if (!isFinite(dollars) || price == null || entry == null) return name;
+      var body = engine.money(Math.abs(dollars));
+      if (body.charAt(0) === "-") body = body.slice(1);
+      return name + " " + (kind === "stop" ? "-" : "+") + body;
+    }
+
+    function bracketPreview() {
+      if (S.engine && S.engine.position) return null;
+      var pick = $("bracket-enabled");
+      if (pick && pick.value === "off") return null;
+      var bar = S.bars && S.bars.length ? S.bars[Math.min(S.cursor || 0, S.bars.length - 1)] : null;
+      if (!bar || !S.settings) return null;
+      var entry = bar.c;
+      var side = S.settings.orderSide === "short" ? "short" : "long";
+      var stopPts = S.settings.stopDist;
+      var targetPts = S.settings.targetDist;
+      return {
+        entry: entry,
+        qty: S.settings.contracts || 1,
+        stop: stopPts == null ? null : (side === "long" ? entry - stopPts : entry + stopPts),
+        target: targetPts == null ? null : (side === "long" ? entry + targetPts : entry - targetPts),
+        preview: true
+      };
+    }
+
     function syncLines() {
       if (!S.candle) return;
       var look = theme();
       var pos = S.engine && S.engine.position;
+      var preview = pos ? null : bracketPreview();
+      var book = pos || preview;
       function put(key, price, color, title, dashed) {
-        if (price == null || !pos) {
+        if (price == null || !book) {
           if (S.lines[key]) {
             S.candle.removePriceLine(S.lines[key]);
             S.lines[key] = null;
           }
           return;
         }
-        if (!S.lines[key]) {
-          S.lines[key] = S.candle.createPriceLine({
-            price: price,
-            color: color,
-            lineWidth: 2,
-            lineStyle: dashed ? LightweightCharts.LineStyle.Dashed : LightweightCharts.LineStyle.Solid,
-            axisLabelVisible: true,
-            title: title
-          });
-        } else S.lines[key].applyOptions({ price: price, color: color });
+        var spec = {
+          price: price,
+          color: color,
+          lineWidth: 2,
+          lineStyle: dashed ? LightweightCharts.LineStyle.Dashed : LightweightCharts.LineStyle.Solid,
+          axisLabelVisible: true,
+          title: title
+        };
+        if (!S.lines[key]) S.lines[key] = S.candle.createPriceLine(spec);
+        else S.lines[key].applyOptions(spec);
       }
-      put("entry", pos && pos.entry, look.ink, "Entry", false);
-      put("stop", pos && pos.stop, look.down, "Stop", true);
-      put("target", pos && pos.target, look.up, "Target", true);
+      var entry = book && book.entry;
+      var qty = book && (book.contracts || book.qty || 1);
+      put("entry", book && book.entry, look.ink, preview ? "Preview" : "Entry", !!preview);
+      put("stop", book && book.stop, look.down, book && book.stop != null ? pnlTitle("stop", book.stop, entry, qty) : "Stop", true);
+      put("target", book && book.target, look.up, book && book.target != null ? pnlTitle("target", book.target, entry, qty) : "Target", true);
+      var node = $("chart");
+      if (node) {
+        var labels = [];
+        if (book && book.stop != null) labels.push(pnlTitle("stop", book.stop, entry, qty));
+        if (book && book.target != null) labels.push(pnlTitle("target", book.target, entry, qty));
+        node.dataset.lineLabels = labels.join("|");
+      }
     }
 
     function paneKind(study) {
@@ -1749,6 +1790,8 @@
       pushPriceLock();
       try { S.chart.priceScale("right").applyOptions({ autoScale: true }); } catch (err) { /* ignore */ }
       try { S.chart.timeScale().fitContent(); } catch (err2) { /* ignore */ }
+      var node = $("chart");
+      if (node) node.dataset.priceSpan = "auto";
       if (drawings) drawings.render();
       paintOverlay();
     }
@@ -2053,6 +2096,9 @@
       });
       applyBarColors();
       syncLines();
+      if (extra.chart) {
+        try { extra.chart.applyOptions(chartOptions(look, true, { top: 0.08, bottom: 0.18 })); } catch (err3) { /* ignore */ }
+      }
     }
 
     function bindPointers(el) {
@@ -2089,18 +2135,86 @@
         return !event.pointerType || event.pointerType === "mouse";
       }
 
+      function scaleMetrics() {
+        var scaleW = 0;
+        var timeH = 0;
+        try { scaleW = S.chart.priceScale("right").width() || 0; } catch (err) { scaleW = 0; }
+        try { timeH = S.chart.timeScale().height() || 0; } catch (err2) { timeH = 0; }
+        return { scaleW: scaleW, timeH: timeH };
+      }
+
       function onScaleChrome(event) {
         if (!S.chart) return false;
         var rect = el.getBoundingClientRect();
         var x = event.clientX - rect.left;
         var y = event.clientY - rect.top;
-        var scaleW = 0;
-        var timeH = 0;
-        try { scaleW = S.chart.priceScale("right").width() || 0; } catch (err) { scaleW = 0; }
-        try { timeH = S.chart.timeScale().height() || 0; } catch (err2) { timeH = 0; }
-        if (scaleW > 0 && x >= rect.width - scaleW) return true;
-        if (timeH > 0 && y >= rect.height - timeH) return true;
+        var box = scaleMetrics();
+        if (box.scaleW > 0 && x >= rect.width - box.scaleW) return true;
+        if (box.timeH > 0 && y >= rect.height - box.timeH) return true;
         return false;
+      }
+
+      function priceAxisHit(event) {
+        if (!S.chart || !event) return false;
+        var rect = el.getBoundingClientRect();
+        var x = event.clientX - rect.left;
+        var y = event.clientY - rect.top;
+        var box = scaleMetrics();
+        if (!(box.scaleW > 0) || x < rect.width - box.scaleW) return false;
+        if (box.timeH > 0 && y >= rect.height - box.timeH) return false;
+        return true;
+      }
+
+      function currentPriceSpan() {
+        if (priceLock && priceLock.to > priceLock.from) return { from: priceLock.from, to: priceLock.to };
+        if (!S.candle) return null;
+        var box = scaleMetrics();
+        var height = Math.max(1, (el.clientHeight || 1) - (box.timeH || 0));
+        var top = null;
+        var bot = null;
+        try {
+          top = S.candle.coordinateToPrice(0);
+          bot = S.candle.coordinateToPrice(height);
+        } catch (err) { return null; }
+        if (top == null || bot == null || top === bot) return null;
+        return { from: Math.min(top, bot), to: Math.max(top, bot) };
+      }
+
+      function scaleAround(span, factor) {
+        var mid = (span.from + span.to) / 2;
+        var half = Math.max(Math.abs(span.to - span.from) / 2 * factor, Math.abs(mid) * 0.00002 + 0.01);
+        return { from: mid - half, to: mid + half };
+      }
+
+      function applyPriceSpan(from, to) {
+        if (!(to > from) || !S.chart) return;
+        priceLock = { from: from, to: to };
+        pushPriceLock();
+        var node = $("chart");
+        if (node) node.dataset.priceSpan = from.toFixed(4) + ":" + to.toFixed(4);
+        try {
+          var range = S.chart.timeScale().getVisibleLogicalRange();
+          if (range) S.chart.timeScale().setVisibleLogicalRange(range);
+        } catch (err) { /* chart not ready */ }
+        if (drawings) drawings.render();
+        paintOverlay();
+      }
+
+      function beginPriceScale(event) {
+        var span = currentPriceSpan();
+        if (!span) return;
+        scaleDrag = { id: event.pointerId, y: event.clientY, span: span };
+        try { el.setPointerCapture(event.pointerId); } catch (err) { /* ignore */ }
+        el.style.cursor = "ns-resize";
+      }
+
+      function movePriceScale(event) {
+        if (!scaleDrag || scaleDrag.id !== event.pointerId) return false;
+        var factor = Math.exp((event.clientY - scaleDrag.y) / 180);
+        factor = Math.max(0.2, Math.min(8, factor));
+        var next = scaleAround(scaleDrag.span, factor);
+        applyPriceSpan(next.from, next.to);
+        return true;
       }
 
       function beginPan(event) {
@@ -2210,6 +2324,13 @@
       document.addEventListener("pointerdown", function (event) {
         if (!event.target || !el.contains(event.target)) return;
         if (event.pointerType !== "touch" && event.ctrlKey) return;
+        if (event.button === 0 && priceAxisHit(event)) {
+          finishHold("cancel");
+          beginPriceScale(event);
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         if (event.button === 2) {
           event.stopPropagation();
           return;
@@ -2263,6 +2384,12 @@
         }
       }, { capture: true, passive: false });
       el.addEventListener("pointermove", function (event) {
+        if (scaleDrag && scaleDrag.id === event.pointerId) {
+          movePriceScale(event);
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         if (panDrag && panDrag.id === event.pointerId) {
           movePan(event);
           event.preventDefault();
@@ -2299,17 +2426,26 @@
           el.style.cursor = drawings.cursorFor(event) || "crosshair";
           return;
         }
-        var cursor = hitLine(event) ? "ns-resize" : (drawings ? drawings.cursorFor(event) : "");
+        var cursor = priceAxisHit(event) ? "ns-resize" : (hitLine(event) ? "ns-resize" : (drawings ? drawings.cursorFor(event) : ""));
         el.style.cursor = cursor;
         var seen = priceAt(event);
         if (seen != null && isFinite(seen)) hoverPrice = seen;
       }, true);
       document.addEventListener("pointermove", function (event) {
+        if (scaleDrag && scaleDrag.id === event.pointerId) {
+          movePriceScale(event);
+          return;
+        }
         if (!panDrag || panDrag.id !== event.pointerId) return;
         movePan(event);
       }, true);
       function endPointer(event) {
         if (event && event.pointerId != null) delete pointers[event.pointerId];
+        if (scaleDrag && event && scaleDrag.id === event.pointerId) {
+          scaleDrag = null;
+          if (el.style.cursor === "ns-resize") el.style.cursor = "";
+          return;
+        }
         if (panDrag && event && panDrag.id === event.pointerId) {
           var moved = endPan(event);
           if (moved) {
@@ -2363,10 +2499,21 @@
         event.stopPropagation();
         resetChartView();
       });
-      el.addEventListener("wheel", function () {
+      el.addEventListener("wheel", function (event) {
         closeDrawMenu();
         closeChartMenu();
-      }, { capture: true, passive: true });
+        if (!priceAxisHit(event)) return;
+        var span = currentPriceSpan();
+        if (!span) return;
+        event.preventDefault();
+        event.stopPropagation();
+        var steps = (event.deltaY || 0) / 100;
+        if (!steps) return;
+        var factor = Math.pow(1.15, steps);
+        factor = Math.max(0.25, Math.min(6, factor));
+        var next = scaleAround(span, factor);
+        applyPriceSpan(next.from, next.to);
+      }, { capture: true, passive: false });
     }
 
     function timeIndex(list, stamp) {
@@ -3630,6 +3777,190 @@
       refreshPanes();
     }
 
+    var extra = {
+      open: false,
+      mode: "split",
+      tf: "1m",
+      type: "candles",
+      studies: ["volume"],
+      chart: null,
+      series: null,
+      volume: null,
+      overlays: {},
+      kind: "",
+      fitted: false
+    };
+
+    function extraKind(id) {
+      if (id === "bars" || id === "high-low") return "bar";
+      if (id === "area" || id === "hlc-area" || id === "baseline") return "area";
+      if (id === "line" || id === "line-markers" || id === "step" || id === "columns") return "line";
+      return "candle";
+    }
+
+    function mountExtraSeries() {
+      if (!extra.chart) return;
+      var look = theme();
+      var kind = extraKind(extra.type);
+      if (extra.series) {
+        try { extra.chart.removeSeries(extra.series); } catch (err) { /* gone */ }
+        extra.series = null;
+      }
+      Object.keys(extra.overlays).forEach(function (key) {
+        try { extra.chart.removeSeries(extra.overlays[key]); } catch (err2) { /* gone */ }
+      });
+      extra.overlays = {};
+      if (extra.volume) {
+        try { extra.chart.removeSeries(extra.volume); } catch (err3) { /* gone */ }
+        extra.volume = null;
+      }
+      if (kind === "bar") extra.series = extra.chart.addBarSeries({ upColor: look.up, downColor: look.down, thinBars: false });
+      else if (kind === "line") extra.series = extra.chart.addLineSeries({ color: look.accent, lineWidth: 2 });
+      else if (kind === "area") extra.series = extra.chart.addAreaSeries({ lineColor: look.accent, topColor: withAlpha(look.accent, 0.28), bottomColor: withAlpha(look.accent, 0.02), lineWidth: 2 });
+      else extra.series = extra.chart.addCandlestickSeries({ upColor: look.up, downColor: look.down, borderUpColor: look.up, borderDownColor: look.down, wickUpColor: look.up, wickDownColor: look.down });
+      extra.kind = kind;
+      if (extra.studies.indexOf("volume") !== -1) {
+        extra.volume = extra.chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "", priceLineVisible: false, lastValueVisible: false });
+        extra.volume.priceScale().applyOptions({ scaleMargins: { top: 0.78, bottom: 0 } });
+      }
+      extra.fitted = false;
+    }
+
+    function ensureExtra() {
+      if (!extra.open || extra.chart || !window.LightweightCharts) return;
+      var el = $("chart-b");
+      if (!el) return;
+      var look = theme();
+      var width = el.clientWidth || 320;
+      var height = el.clientHeight || 240;
+      var options = chartOptions(look, true, { top: 0.08, bottom: 0.18 });
+      options.width = width;
+      options.height = height;
+      extra.chart = LightweightCharts.createChart(el, options);
+      mountExtraSeries();
+      if (window.ResizeObserver) {
+        new ResizeObserver(function () {
+          var w = el.clientWidth;
+          var h = el.clientHeight;
+          if (w > 0 && h > 0 && extra.chart) extra.chart.resize(w, h);
+        }).observe(el);
+      }
+    }
+
+    function closeExtra() {
+      if (extra.chart) {
+        try { extra.chart.remove(); } catch (err) { /* gone */ }
+      }
+      extra.chart = null;
+      extra.series = null;
+      extra.volume = null;
+      extra.overlays = {};
+      extra.kind = "";
+      extra.fitted = false;
+    }
+
+    function configureSecondary(opts) {
+      opts = opts || {};
+      var wasOpen = extra.open;
+      var prevTf = extra.tf;
+      var prevType = extra.type;
+      extra.open = !!opts.open;
+      extra.mode = opts.mode === "tabs" ? "tabs" : "split";
+      if (opts.tf) extra.tf = opts.tf;
+      if (opts.type) extra.type = opts.type;
+      if (Array.isArray(opts.studies)) extra.studies = opts.studies.slice();
+      if (!extra.open) {
+        closeExtra();
+        return;
+      }
+      ensureExtra();
+      var wantVol = extra.studies.indexOf("volume") !== -1;
+      if (extra.chart && (extraKind(extra.type) !== extra.kind || wantVol !== !!extra.volume || (wasOpen && prevType !== extra.type))) mountExtraSeries();
+      if (prevTf !== extra.tf) extra.fitted = false;
+      var node = $("chart-b");
+      if (node && node.clientWidth > 0 && extra.chart) extra.chart.resize(node.clientWidth, node.clientHeight || 200);
+    }
+
+    function paintSecondary(bars, cursor) {
+      if (!extra.open) return;
+      ensureExtra();
+      if (!extra.chart || !extra.series) return;
+      var list = bars || [];
+      var end = list.length ? Math.max(0, Math.min(cursor == null ? list.length - 1 : cursor, list.length - 1)) : -1;
+      var tfMs = engine.timeframeMs(extra.tf || "1m");
+      var candles = end >= 0 ? engine.aggregate(list, 0, end, tfMs) : [];
+      if (candles.length > 1600) candles = candles.slice(candles.length - 1600);
+      var rows = [];
+      var last = -1;
+      candles.forEach(function (c) {
+        var t = deps.time && deps.time.chartTime ? deps.time.chartTime(c.t) : Math.floor(c.t / 1000);
+        if (t <= last) t = last + 60;
+        last = t;
+        rows.push({ time: t, open: c.o, high: c.h, low: c.l, close: c.c, volume: c.v });
+      });
+      var kind = extra.kind;
+      var data = rows.map(function (row) {
+        if (kind === "line" || kind === "area") return { time: row.time, value: row.close };
+        return { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close };
+      });
+      try { extra.series.setData(data); } catch (err) { /* keep the last frame */ }
+      if (extra.volume) {
+        var look = theme();
+        try {
+          extra.volume.setData(rows.map(function (row) {
+            return { time: row.time, value: row.volume || 0, color: row.close >= row.open ? withAlpha(look.up, 0.45) : withAlpha(look.down, 0.45) };
+          }));
+        } catch (err2) { /* ignore */ }
+      }
+      paintExtraOverlays(rows);
+      if (!extra.fitted && rows.length) {
+        extra.fitted = true;
+        try {
+          extra.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, rows.length - 80), to: rows.length + 3 });
+        } catch (err3) { /* ignore */ }
+      }
+      var label = $("tv-symbol-b");
+      var main = $("tv-symbol");
+      if (label && main) label.textContent = (main.textContent || "Chart") + " · " + (extra.tf || "1m");
+    }
+
+    function paintExtraOverlays(rows) {
+      if (!extra.chart) return;
+      function lineFor(key, color) {
+        if (!extra.overlays[key]) extra.overlays[key] = extra.chart.addLineSeries({ color: color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+        return extra.overlays[key];
+      }
+      ["vwap", "ema"].forEach(function (key) {
+        if (extra.studies.indexOf(key) === -1 && extra.overlays[key]) {
+          try { extra.chart.removeSeries(extra.overlays[key]); } catch (err) { /* gone */ }
+          delete extra.overlays[key];
+        }
+      });
+      if (extra.studies.indexOf("ema") !== -1 && rows.length) {
+        var closes = rows.map(function (row) { return row.close; });
+        var values = engine.ema(closes, 20);
+        var points = [];
+        rows.forEach(function (row, i) {
+          if (values[i] == null || !isFinite(values[i])) return;
+          points.push({ time: row.time, value: values[i] });
+        });
+        try { lineFor("ema", "#9a6b12").setData(points); } catch (err2) { /* ignore */ }
+      }
+      if (extra.studies.indexOf("vwap") !== -1 && rows.length) {
+        var pv = 0;
+        var vol = 0;
+        var points = [];
+        rows.forEach(function (row) {
+          var typical = (row.high + row.low + row.close) / 3;
+          var v = row.volume > 0 ? row.volume : 1;
+          pv += typical * v;
+          vol += v;
+          if (vol > 0) points.push({ time: row.time, value: pv / vol });
+        });
+        try { lineFor("vwap", theme().accent).setData(points); } catch (err3) { /* ignore */ }
+      }
+    }
+
     function fit() {
       if (!S.chart) return;
       var el = $("chart");
@@ -3638,6 +3969,10 @@
       var h = el.clientHeight;
       if (w > 0 && h > 0) S.chart.resize(w, h);
       refreshPanes();
+      if (extra.chart) {
+        var host = $("chart-b");
+        if (host && host.clientWidth > 0) extra.chart.resize(host.clientWidth, host.clientHeight || h);
+      }
       if (drawings) drawings.render();
       paintOverlay();
     }
@@ -3671,6 +4006,11 @@
       closeDrawSheet: function () { setDrawSheet(false); },
       applyTheme: applyTheme,
       resetChartView: resetChartView,
+      configureSecondary: configureSecondary,
+      paintSecondary: paintSecondary,
+      secondaryState: function () {
+        return { open: extra.open, mode: extra.mode, tf: extra.tf, type: extra.type, studies: extra.studies.slice() };
+      },
       closeOverlays: function () {
         closeDrawMenu();
         closeChartMenu();
