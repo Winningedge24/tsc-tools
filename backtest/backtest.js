@@ -725,7 +725,9 @@
   function syncSpeedLabel() {
     var speed = $("speed");
     var read = $("speed-readout");
-    if (read && speed) read.textContent = (speed.value || "1") + "x";
+    var label = (speed && speed.value ? speed.value : "1") + "x";
+    if (read && speed) read.textContent = label;
+    if ($("bt-m-speed")) $("bt-m-speed").textContent = label;
   }
 
   function syncPlayButton() {
@@ -817,6 +819,10 @@
     var orderWord = (($("order-type") && $("order-type").value) || "market").toUpperCase();
     if ($("btn-buy")) $("btn-buy").textContent = "BUY +" + Math.max(qty, 0) + " @ " + orderWord;
     if ($("btn-sell")) $("btn-sell").textContent = "SELL -" + Math.max(qty, 0) + " @ " + orderWord;
+    if (document.body.classList.contains("bt-mobile-replay")) {
+      if ($("btn-buy")) $("btn-buy").textContent = "BUY +" + Math.max(qty, 0);
+      if ($("btn-sell")) $("btn-sell").textContent = "SELL -" + Math.max(qty, 0);
+    }
     if ($("breakeven")) $("breakeven").disabled = !pos;
     if ($("readd-bracket")) $("readd-bracket").disabled = !pos;
     if ($("flatten")) $("flatten").disabled = !pos;
@@ -837,6 +843,9 @@
         var mark = S.bars[S.cursor] ? engine.unrealized(S.engine, S.bars[S.cursor]) : 0;
         var signed = (mark > 0 ? "+" : "") + engine.money(mark);
         var text = (pos.side === "long" ? "LONG +" : "SHORT -") + pos.contracts + " @ " + px(pos.entry) + " · " + signed;
+        if (document.body.classList.contains("bt-mobile-replay")) {
+          text = (pos.side === "long" ? "LONG +" : "SHORT -") + pos.contracts + " (" + signed + ")";
+        }
         open.textContent = text;
         open.className = "bt-open is-pill " + (mark > 0 ? "good" : mark < 0 ? "bad" : "");
         if (badge) {
@@ -918,6 +927,7 @@
     if (cancelOrders) cancelOrders.disabled = !(S.engine && S.engine.pending);
     renderQuotes();
     renderContractInfo();
+    syncMobileChrome();
   }
 
   function renderQuotes() {
@@ -931,6 +941,9 @@
     if ($("quote-ask")) $("quote-ask").textContent = ask == null ? "—" : px(ask);
     if ($("quote-last")) $("quote-last").textContent = last == null ? "—" : px(last);
     if ($("quote-spread")) $("quote-spread").textContent = last == null ? "—" : trimNum(tick);
+    if ($("bt-m-px") && document.body.classList.contains("bt-mobile-replay")) {
+      $("bt-m-px").textContent = last == null ? "—" : px(last);
+    }
   }
 
   function renderContractInfo() {
@@ -1311,6 +1324,9 @@
     if (open && pos) {
       var signed = (upl > 0 ? "+" : "") + engine.money(upl);
       var text = (pos.side === "long" ? "LONG +" : "SHORT -") + pos.contracts + " @ " + px(pos.entry) + " · " + signed;
+      if (document.body.classList.contains("bt-mobile-replay")) {
+        text = (pos.side === "long" ? "LONG +" : "SHORT -") + pos.contracts + " (" + signed + ")";
+      }
       if (open.textContent !== text) open.textContent = text;
       open.className = "bt-open is-pill " + (upl > 0 ? "good" : upl < 0 ? "bad" : "");
       var badge = $("pos-badge");
@@ -3941,6 +3957,7 @@
       placeJumpPop();
       placeAccountPanel();
       applyWorkspace();
+      syncMobileReplay();
       if (chartUi && chartUi.fit) chartUi.fit();
     });
     document.addEventListener("pointerdown", function (event) {
@@ -7873,6 +7890,179 @@
     });
   }
 
+  var mobileHomes = null;
+
+  function syncMobileChrome() {
+    if (!document.body.classList.contains("bt-mobile-replay")) return;
+    var sym = $("bt-m-sym");
+    if (sym) {
+      var name = ($("tv-symbol") && $("tv-symbol").textContent.trim()) || contractSymbol();
+      sym.textContent = name || "—";
+    }
+    var posBtn = $("bt-m-pos");
+    if (posBtn) {
+      var on = !$("order-bracket") || $("order-bracket").value !== "off";
+      posBtn.textContent = on ? "POS: Enabled" : "POS: Off";
+      posBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    var otype = $("bt-m-otype");
+    if (otype && $("order-type") && document.activeElement !== otype && otype.value !== $("order-type").value) {
+      otype.value = $("order-type").value;
+    }
+  }
+
+  function mobileReplayWanted() {
+    if (S.view !== "replay") return false;
+    try { return window.matchMedia("(max-width: 768px)").matches; }
+    catch (err) { return false; }
+  }
+
+  function takeMobile(el, slot) {
+    if (!el || !slot || !el.parentNode) return;
+    var term = $("bt-mobile-terminal");
+    if (!term || !term.contains(el)) {
+      mobileHomes.push({ el: el, parent: el.parentNode, next: el.nextSibling });
+    }
+    slot.appendChild(el);
+  }
+
+  function showMobileSheetTab(id) {
+    document.querySelectorAll("[data-m-tab]").forEach(function (btn) {
+      btn.setAttribute("aria-selected", btn.getAttribute("data-m-tab") === id ? "true" : "false");
+    });
+    document.querySelectorAll("[data-m-pane]").forEach(function (pane) {
+      pane.hidden = pane.getAttribute("data-m-pane") !== id;
+    });
+    if (id === "open") renderPositions();
+    if (id === "closed") renderTrades();
+    if (id === "orders") renderOrders();
+  }
+
+  function mountMobileReplay() {
+    if (mobileHomes) return;
+    var term = $("bt-mobile-terminal");
+    if (!term) return;
+    mobileHomes = [];
+    document.body.classList.add("bt-mobile-replay");
+    term.hidden = false;
+    takeMobile($("replay-back"), $("bt-m-top"));
+    takeMobile($("acct-switch"), $("bt-m-top"));
+    takeMobile($("metric-rpl"), $("bt-m-top"));
+    takeMobile($("metric-upl"), $("bt-m-top"));
+    var tools = $("bt-m-tools");
+    takeMobile($("play"), tools);
+    takeMobile($("step"), tools);
+    takeMobile($("bt-m-speed"), tools);
+    takeMobile(document.querySelector(".bt-symbol-wrap"), tools);
+    takeMobile($("tf"), tools);
+    takeMobile(document.querySelector(".bt-type-wrap"), tools);
+    takeMobile(document.querySelector("[data-chart-pane='a'] .bt-ind-wrap"), tools);
+    takeMobile($("draw-toggle"), tools);
+    takeMobile(document.querySelector("[data-chart-pane='a'] .bt-history"), tools);
+    takeMobile($("clock-wrap"), tools);
+    takeMobile($("toolbar"), $("bt-m-chart"));
+    takeMobile($("plot"), $("bt-m-chart"));
+    takeMobile($("open-line"), $("bt-m-open-slot"));
+    takeMobile(document.querySelector("#ticket .bt-qty"), $("bt-m-qty"));
+    takeMobile($("btn-buy"), $("bt-m-buy-slot"));
+    takeMobile($("btn-sell"), $("bt-m-sell-slot"));
+    takeMobile($("panel-openpos"), $("bt-m-pane-open"));
+    takeMobile($("panel-closed"), $("bt-m-pane-closed"));
+    takeMobile($("orders-table"), $("bt-m-pane-orders"));
+    takeMobile($("ticket-pane-bracket"), $("bt-m-pane-bracket"));
+    takeMobile($("step-back"), $("bt-m-rewind"));
+    takeMobile($("reverse-play"), $("bt-m-rewind"));
+    takeMobile(document.querySelector(".bt-speed"), $("bt-m-speed-slot"));
+    renderTicket();
+    syncSpeedLabel();
+    if (window.requestAnimationFrame) {
+      requestAnimationFrame(function () {
+        if (chartUi && chartUi.fit) chartUi.fit();
+        syncMobileChrome();
+      });
+    }
+  }
+
+  function unmountMobileReplay() {
+    if (!mobileHomes) return;
+    var homes = mobileHomes;
+    mobileHomes = null;
+    document.body.classList.remove("bt-mobile-replay");
+    for (var i = homes.length - 1; i >= 0; i--) {
+      var home = homes[i];
+      if (!home.el || !home.parent) continue;
+      if (home.next && home.next.parentNode === home.parent) home.parent.insertBefore(home.el, home.next);
+      else home.parent.appendChild(home.el);
+    }
+    var term = $("bt-mobile-terminal");
+    if (term) term.hidden = true;
+    var sheet = $("bt-m-sheet");
+    var handle = $("bt-m-handle");
+    if (sheet) sheet.hidden = true;
+    if (handle) {
+      handle.setAttribute("aria-expanded", "false");
+      handle.textContent = "^";
+    }
+    renderTicket();
+    if (chartUi && chartUi.fit) chartUi.fit();
+  }
+
+  function syncMobileReplay() {
+    if (mobileReplayWanted()) mountMobileReplay();
+    else unmountMobileReplay();
+  }
+
+  function bindMobileTerminal() {
+    var handle = $("bt-m-handle");
+    if (!handle || handle.getAttribute("data-bound") === "1") return;
+    handle.setAttribute("data-bound", "1");
+    handle.addEventListener("click", function () {
+      var sheet = $("bt-m-sheet");
+      if (!sheet) return;
+      var open = sheet.hidden;
+      sheet.hidden = !open;
+      handle.setAttribute("aria-expanded", open ? "true" : "false");
+      handle.textContent = open ? "v" : "^";
+      if (open) showMobileSheetTab("open");
+    });
+    document.querySelectorAll("[data-m-tab]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        showMobileSheetTab(btn.getAttribute("data-m-tab"));
+      });
+    });
+    if ($("bt-m-pos")) $("bt-m-pos").addEventListener("click", function () {
+      var sel = $("order-bracket");
+      if (!sel) return;
+      sel.value = sel.value === "off" ? "on" : "off";
+      sel.dispatchEvent(new Event("change"));
+    });
+    if ($("bt-m-otype")) $("bt-m-otype").addEventListener("change", function () {
+      var sel = $("order-type");
+      if (!sel) return;
+      sel.value = this.value;
+      sel.dispatchEvent(new Event("change"));
+    });
+    if ($("bt-m-speed")) $("bt-m-speed").addEventListener("click", function () {
+      var speed = $("speed");
+      if (!speed) return;
+      var n = Number(speed.value) || 1;
+      n = n >= 10 ? 1 : n + 1;
+      speed.value = String(n);
+      speed.dispatchEvent(new Event("input"));
+      speed.dispatchEvent(new Event("change"));
+    });
+    if ($("bt-m-jump")) $("bt-m-jump").addEventListener("click", function () {
+      if ($("clock")) $("clock").click();
+    });
+    var symEl = $("tv-symbol");
+    if (symEl && window.MutationObserver) {
+      new MutationObserver(function () { syncMobileChrome(); }).observe(symEl, { childList: true, characterData: true, subtree: true });
+    }
+    var mq = window.matchMedia("(max-width: 768px)");
+    if (mq.addEventListener) mq.addEventListener("change", syncMobileReplay);
+    else if (mq.addListener) mq.addListener(syncMobileReplay);
+  }
+
   function showView(name) {
     S.view = name === "create" || name === "replay" ? name : "home";
     var home = $("sessions-home");
@@ -7900,10 +8090,13 @@
           applyWorkspace();
           if (S.bars.length) paint(true);
           if (chartUi) chartUi.afterPaint();
+          if (chartUi && chartUi.fit) chartUi.fit();
+          syncMobileChrome();
         });
       }
     }
     if (window.scrollTo) window.scrollTo(0, 0);
+    syncMobileReplay();
   }
 
   function renderHome() {
@@ -10487,6 +10680,7 @@
     S.listMode = readListMode();
     bind();
     bindSide();
+    bindMobileTerminal();
     document.addEventListener("tsc-auth", onCreditAuth);
     if (!window.LightweightCharts) setStatus("The chart library did not load. Reload the page.");
     showView("home");

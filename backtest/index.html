@@ -9,8 +9,8 @@
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=13">
-  <link rel="stylesheet" href="../assets/site-nav.css?v=3">
-  <link rel="stylesheet" href="backtest.css?v=44">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=4">
+  <link rel="stylesheet" href="backtest.css?v=45">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -1022,6 +1022,57 @@
     </section>
     </div>
     </div>
+    <div id="bt-mobile-terminal" class="bt-m-term" hidden>
+      <header class="bt-m-top" id="bt-m-top"></header>
+      <div class="bt-m-tools" id="bt-m-tools" role="toolbar" aria-label="Chart and replay">
+        <button type="button" class="bt-m-speed" id="bt-m-speed" aria-label="Playback speed">2x</button>
+      </div>
+      <div class="bt-m-chart" id="bt-m-chart">
+        <p class="bt-m-attr">Charts by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">Lightweight Charts</a></p>
+      </div>
+      <footer class="bt-m-dock" id="bt-m-dock">
+        <div class="bt-m-sheet" id="bt-m-sheet" hidden>
+          <div class="bt-m-sheet-tabs" role="tablist" aria-label="Replay sheet">
+            <button type="button" data-m-tab="open" aria-selected="true">Open Positions</button>
+            <button type="button" data-m-tab="closed" aria-selected="false">Closed Positions</button>
+            <button type="button" data-m-tab="orders" aria-selected="false">Orders</button>
+            <button type="button" data-m-tab="bracket" aria-selected="false">Bracket Settings</button>
+            <button type="button" data-m-tab="replay" aria-selected="false">Replay Controls</button>
+          </div>
+          <div class="bt-m-sheet-panes">
+            <div data-m-pane="open" id="bt-m-pane-open"></div>
+            <div data-m-pane="closed" id="bt-m-pane-closed" hidden></div>
+            <div data-m-pane="orders" id="bt-m-pane-orders" hidden></div>
+            <div data-m-pane="bracket" id="bt-m-pane-bracket" hidden></div>
+            <div data-m-pane="replay" id="bt-m-pane-replay" hidden>
+              <p class="bt-m-kicker">Rewind</p>
+              <div class="bt-m-rewind" id="bt-m-rewind"></div>
+              <p class="bt-m-kicker">Date jump</p>
+              <button type="button" class="btn" id="bt-m-jump">Date jump</button>
+              <p class="bt-m-kicker">Speed</p>
+              <div id="bt-m-speed-slot"></div>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="bt-m-handle" id="bt-m-handle" aria-expanded="false" aria-controls="bt-m-sheet" aria-label="Expand positions and replay controls">^</button>
+        <div class="bt-m-status" id="bt-m-status">
+          <span class="bt-m-sym" id="bt-m-sym">—</span>
+          <span class="bt-m-open-slot" id="bt-m-open-slot"></span>
+          <button type="button" class="bt-m-pos" id="bt-m-pos" aria-pressed="true">POS: Enabled</button>
+          <select id="bt-m-otype" class="bt-m-otype" aria-label="Order type">
+            <option value="market">MKT</option>
+            <option value="limit">LMT</option>
+            <option value="stop">STP</option>
+          </select>
+        </div>
+        <div class="bt-m-qty" id="bt-m-qty"></div>
+        <div class="bt-m-act" id="bt-m-act">
+          <span id="bt-m-buy-slot"></span>
+          <b class="bt-m-px" id="bt-m-px">—</b>
+          <span id="bt-m-sell-slot"></span>
+        </div>
+      </footer>
+    </div>
     </div>
 
     <footer class="page-foot">Not affiliated with NinjaTrader, Databento, TradingView, or CME Group. Signed out, your data file stays in this browser. Signed in, a private copy syncs to your account and is not shared. Educational only, not financial advice. Simulated results do not guarantee future results.</footer>
@@ -1254,8 +1305,8 @@
   <script src="chart-ui.js?v=28"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
-  <script src="../assets/site-nav.js?v=16"></script>
+  <script src="../assets/site-nav.js?v=17"></script>
   <script src="databento.js?v=3"></script>
-  <script src="backtest.js?v=39"></script>
+  <script src="backtest.js?v=40"></script>
 </body>
 </html>

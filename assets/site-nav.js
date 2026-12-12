@@ -38,6 +38,8 @@
     root.classList.add("site-enter");
   }
 
+  bindPhoneKeyboard();
+
   var toggle = document.getElementById("nav-toggle");
   var menu = document.getElementById("site-menu");
   var backdrop = document.getElementById("nav-backdrop");
@@ -582,6 +584,59 @@
 
     page.addEventListener("pointerover", fromEvent, true);
     page.addEventListener("focusin", fromEvent, true);
+  }
+
+  function bindPhoneKeyboard() {
+    if (window.__tscKeyboardBound || !document.body) return;
+    window.__tscKeyboardBound = true;
+    var mq = window.matchMedia("(max-width: 768px)");
+    var SHRINK = 120;
+    var layoutHeight = window.innerHeight || 0;
+
+    function phone() {
+      try { return mq.matches; }
+      catch (err) { return false; }
+    }
+
+    function textField(el) {
+      if (!el || !el.tagName) return false;
+      var tag = el.tagName;
+      if (tag === "TEXTAREA" || tag === "SELECT") return true;
+      if (tag !== "INPUT") return false;
+      var type = String(el.type || "text").toLowerCase();
+      return type !== "checkbox" && type !== "radio" && type !== "range";
+    }
+
+    function viewportShrunk() {
+      var vv = window.visualViewport;
+      if (!vv || !vv.height) return false;
+      var full = Math.max(window.innerHeight || 0, layoutHeight || 0);
+      return full - vv.height > SHRINK;
+    }
+
+    function syncKeyboard() {
+      if (!phone()) {
+        document.body.classList.remove("is-keyboard-open");
+        return;
+      }
+      var open = textField(document.activeElement) || viewportShrunk();
+      document.body.classList.toggle("is-keyboard-open", open);
+    }
+
+    document.addEventListener("focusin", function () { syncKeyboard(); });
+    document.addEventListener("focusout", function () {
+      setTimeout(syncKeyboard, 0);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncKeyboard);
+      window.visualViewport.addEventListener("scroll", syncKeyboard);
+    }
+    window.addEventListener("resize", function () {
+      if (!viewportShrunk()) layoutHeight = window.innerHeight || layoutHeight;
+      syncKeyboard();
+    });
+    if (mq.addEventListener) mq.addEventListener("change", syncKeyboard);
+    else if (mq.addListener) mq.addListener(syncKeyboard);
   }
 
   mountThemeToggle();
