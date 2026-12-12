@@ -411,8 +411,8 @@
             labelBackgroundColor: look.ink
           }
         },
-        handleScroll: { mouseWheel: true, pressedMouseMove: false, horzTouchDrag: true, vertTouchDrag: false },
-        handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
+        handleScroll: chartGestureOptions().handleScroll,
+        handleScale: chartGestureOptions().handleScale
       };
     }
 
@@ -1787,11 +1787,16 @@
       return {
         handleScroll: {
           mouseWheel: true,
-          pressedMouseMove: false,
+          pressedMouseMove: true,
           horzTouchDrag: true,
-          vertTouchDrag: false
+          vertTouchDrag: true
         },
-        handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
+        handleScale: {
+          mouseWheel: true,
+          pinch: true,
+          axisPressedMouseMove: { time: true, price: true },
+          axisDoubleClickReset: { time: true, price: true }
+        }
       };
     }
 
@@ -2269,7 +2274,7 @@
       menu.style.top = Math.round(top) + "px";
     }
 
-    function pushPriceLock() {
+    function pushPriceLock(manual) {
       if (!S.chart) return;
       var lock = priceLock;
       function provider(original) {
@@ -2290,7 +2295,19 @@
         if (!slot || slot.pane) return;
         try { slot.series.applyOptions({ autoscaleInfoProvider: provider }); } catch (err3) { /* ignore */ }
       });
-      try { S.chart.priceScale("right").applyOptions({ autoScale: true }); } catch (err4) { /* ignore */ }
+      try { S.chart.priceScale("right").applyOptions({ autoScale: manual ? false : true }); } catch (err4) { /* ignore */ }
+    }
+
+    function releasePriceScale() {
+      if (!S.chart) return;
+      var auto = true;
+      try { auto = S.chart.priceScale("right").options().autoScale !== false; } catch (err) { auto = true; }
+      if (!auto && !priceLock) return;
+      try { S.chart.priceScale("right").applyOptions({ autoScale: false }); } catch (err2) { /* ignore */ }
+      if (!priceLock) return;
+      priceLock = null;
+      dragProviders = false;
+      pushPriceLock(true);
     }
 
     function resetChartView() {
@@ -2869,25 +2886,65 @@
     }
 
     function bindPointers(el) {
+      function touchClaimsChart(point) {
+        if (draggingBracketLeg) return true;
+        if (hitLine(point)) return true;
+        var toolNow = drawings ? drawings.getTool() : "crosshair";
+        return toolNow !== "select" && toolNow !== "crosshair";
+      }
+
+      var priceTap = null;
       el.addEventListener("touchstart", function (event) {
         if (!event.changedTouches || !event.changedTouches.length) return;
         if (event.touches && event.touches.length > 1) {
           finishHold("cancel");
+          priceTap = null;
           return;
         }
         var t = event.changedTouches[0];
+        if (touchClaimsChart(t)) {
+          priceTap = null;
+          if (event.cancelable) event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         if (!tryArmHold(t.clientX, t.clientY, null)) return;
+        priceTap = null;
         if (event.cancelable) event.preventDefault();
         event.stopPropagation();
       }, { capture: true, passive: false });
       el.addEventListener("touchmove", function (event) {
-        if (!hold || hold.settled) return;
-        var t = event.changedTouches && event.changedTouches[0];
-        if (!t) return;
-        holdMoved(t.clientX, t.clientY);
-        if (event.cancelable) event.preventDefault();
-        event.stopPropagation();
+        if (hold && !hold.settled) {
+          var held = event.changedTouches && event.changedTouches[0];
+          if (!held) return;
+          holdMoved(held.clientX, held.clientY);
+          if (event.cancelable) event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        if (priceTap) priceTap.moved = true;
+        if (draggingBracketLeg) return;
+        var toolNow = drawings ? drawings.getTool() : "crosshair";
+        if (toolNow !== "select" && toolNow !== "crosshair") return;
+        releasePriceScale();
       }, { capture: true, passive: false });
+      el.addEventListener("touchend", function (event) {
+        if (hold && !hold.settled) return;
+        if (!event.changedTouches || !event.changedTouches.length) return;
+        if (event.touches && event.touches.length) return;
+        var t = event.changedTouches[0];
+        if (!priceAxisHit(t) || (priceTap && priceTap.moved)) {
+          priceTap = null;
+          return;
+        }
+        var now = Date.now();
+        if (priceTap && now - priceTap.t < 320 && Math.abs(t.clientX - priceTap.x) < 28 && Math.abs(t.clientY - priceTap.y) < 28) {
+          priceTap = null;
+          resetChartView();
+          return;
+        }
+        priceTap = { t: now, x: t.clientX, y: t.clientY, moved: false };
+      }, { capture: true, passive: true });
       function endOwnedTouch(event) {
         if (!hold || hold.settled) return;
         var t = event.changedTouches && event.changedTouches[0];
@@ -3158,6 +3215,10 @@
         if (event.pointerType !== "touch" && event.ctrlKey) return;
         if (event.button === 0 && priceAxisHit(event)) {
           finishHold("cancel");
+          if (event.pointerType === "touch") {
+            releasePriceScale();
+            return;
+          }
           beginPriceScale(event);
           event.preventDefault();
           event.stopPropagation();

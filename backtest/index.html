@@ -9,8 +9,8 @@
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=13">
-  <link rel="stylesheet" href="../assets/site-nav.css?v=4">
-  <link rel="stylesheet" href="backtest.css?v=45">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=5">
+  <link rel="stylesheet" href="backtest.css?v=46">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -1032,18 +1032,22 @@
       </div>
       <footer class="bt-m-dock" id="bt-m-dock">
         <div class="bt-m-sheet" id="bt-m-sheet" hidden>
-          <div class="bt-m-sheet-tabs" role="tablist" aria-label="Replay sheet">
+          <div class="bt-m-sheet-tabs" role="tablist" aria-label="Replay panels">
+            <button type="button" data-m-tab="order" aria-selected="false">Order</button>
+            <button type="button" data-m-tab="bracket" aria-selected="false">Bracket</button>
             <button type="button" data-m-tab="open" aria-selected="true">Open Positions</button>
             <button type="button" data-m-tab="closed" aria-selected="false">Closed Positions</button>
-            <button type="button" data-m-tab="orders" aria-selected="false">Orders</button>
-            <button type="button" data-m-tab="bracket" aria-selected="false">Bracket Settings</button>
-            <button type="button" data-m-tab="replay" aria-selected="false">Replay Controls</button>
+            <button type="button" data-m-tab="trades" aria-selected="false">Trades</button>
+            <button type="button" data-m-tab="results" aria-selected="false">Results</button>
+            <button type="button" data-m-tab="replay" aria-selected="false">Replay</button>
           </div>
           <div class="bt-m-sheet-panes">
+            <div data-m-pane="order" id="bt-m-pane-order" hidden></div>
+            <div data-m-pane="bracket" id="bt-m-pane-bracket" hidden></div>
             <div data-m-pane="open" id="bt-m-pane-open"></div>
             <div data-m-pane="closed" id="bt-m-pane-closed" hidden></div>
-            <div data-m-pane="orders" id="bt-m-pane-orders" hidden></div>
-            <div data-m-pane="bracket" id="bt-m-pane-bracket" hidden></div>
+            <div data-m-pane="trades" id="bt-m-pane-trades" hidden></div>
+            <div data-m-pane="results" id="bt-m-pane-results" hidden></div>
             <div data-m-pane="replay" id="bt-m-pane-replay" hidden>
               <p class="bt-m-kicker">Rewind</p>
               <div class="bt-m-rewind" id="bt-m-rewind"></div>
@@ -1051,6 +1055,14 @@
               <button type="button" class="btn" id="bt-m-jump">Date jump</button>
               <p class="bt-m-kicker">Speed</p>
               <div id="bt-m-speed-slot"></div>
+              <p class="bt-m-kicker">Timezone</p>
+              <div class="bt-m-tz" role="group" aria-label="Timezone">
+                <button type="button" data-m-tz="ET" aria-pressed="true">ET</button>
+                <button type="button" data-m-tz="CT" aria-pressed="false">CT</button>
+                <button type="button" data-m-tz="PT" aria-pressed="false">PT</button>
+              </div>
+              <p class="bt-m-kicker">Session</p>
+              <div id="bt-m-restart"></div>
             </div>
           </div>
         </div>
@@ -1304,11 +1316,11 @@
   <script src="pine.js?v=3"></script>
   <script src="chart-window.js?v=1"></script>
   <script src="data-jobs.js?v=1"></script>
-  <script src="chart-ui.js?v=29"></script>
+  <script src="chart-ui.js?v=30"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=17"></script>
   <script src="databento.js?v=3"></script>
-  <script src="backtest.js?v=41"></script>
+  <script src="backtest.js?v=42"></script>
 </body>
 </html>

@@ -8024,6 +8024,14 @@
     if (otype && $("order-type") && document.activeElement !== otype && otype.value !== $("order-type").value) {
       otype.value = $("order-type").value;
     }
+    syncMobileTz();
+  }
+
+  function syncMobileTz() {
+    var zone = ($("tz-select") && $("tz-select").value) || "ET";
+    document.querySelectorAll("[data-m-tz]").forEach(function (btn) {
+      btn.setAttribute("aria-pressed", btn.getAttribute("data-m-tz") === zone ? "true" : "false");
+    });
   }
 
   function mobileReplayWanted() {
@@ -8048,9 +8056,14 @@
     document.querySelectorAll("[data-m-pane]").forEach(function (pane) {
       pane.hidden = pane.getAttribute("data-m-pane") !== id;
     });
+    if (id === "order" || id === "bracket") renderTicket();
     if (id === "open") renderPositions();
-    if (id === "closed") renderTrades();
-    if (id === "orders") renderOrders();
+    if (id === "closed" || id === "trades") renderTrades();
+    if (id === "results") {
+      renderStats();
+      renderProp();
+    }
+    if (id === "replay") syncMobileTz();
   }
 
   function mountMobileReplay() {
@@ -8081,13 +8094,17 @@
     takeMobile(document.querySelector("#ticket .bt-qty"), $("bt-m-qty"));
     takeMobile($("btn-buy"), $("bt-m-buy-slot"));
     takeMobile($("btn-sell"), $("bt-m-sell-slot"));
+    takeMobile($("ticket-pane-order"), $("bt-m-pane-order"));
+    takeMobile($("ticket-pane-bracket"), $("bt-m-pane-bracket"));
     takeMobile($("panel-openpos"), $("bt-m-pane-open"));
     takeMobile($("panel-closed"), $("bt-m-pane-closed"));
-    takeMobile($("orders-table"), $("bt-m-pane-orders"));
-    takeMobile($("ticket-pane-bracket"), $("bt-m-pane-bracket"));
+    takeMobile($("panel-trades"), $("bt-m-pane-trades"));
+    takeMobile($("panel-results"), $("bt-m-pane-results"));
+    takeMobile($("prop-panel"), $("bt-m-pane-results"));
     takeMobile($("step-back"), $("bt-m-rewind"));
     takeMobile($("reverse-play"), $("bt-m-rewind"));
     takeMobile(document.querySelector(".bt-speed"), $("bt-m-speed-slot"));
+    takeMobile($("replay-restart"), $("bt-m-restart"));
     renderTicket();
     syncSpeedLabel();
     if (window.requestAnimationFrame) {
@@ -8168,6 +8185,16 @@
     });
     if ($("bt-m-jump")) $("bt-m-jump").addEventListener("click", function () {
       if ($("clock")) $("clock").click();
+    });
+    document.querySelectorAll("[data-m-tz]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var zone = btn.getAttribute("data-m-tz");
+        var sel = $("tz-select");
+        if (!sel || !zone) return;
+        sel.value = zone;
+        sel.dispatchEvent(new Event("change"));
+        syncMobileTz();
+      });
     });
     var symEl = $("tv-symbol");
     if (symEl && window.MutationObserver) {
@@ -8660,7 +8687,11 @@
     var title = $("create-view") && $("create-view").querySelector("h1");
     var submit = $("create-submit");
     if (title) title.textContent = editing ? "Edit session" : "New manual backtest";
-    if (submit) submit.textContent = editing ? "Save" : "Create session";
+    if (submit) {
+      submit.disabled = false;
+      submit.textContent = editing ? "Save" : "Create session";
+    }
+    S.createFetching = false;
     var form = $("create-form");
     if (form && !editing) form.reset();
     clearCreateImport();
@@ -8679,16 +8710,23 @@
 
   function submitCreate(event) {
     event.preventDefault();
-    var fields = readCreateForm();
+    if (S.dbBusy) return;
     var err = $("create-error");
-    if (fields.errors.length) {
-      var sel = databentoSelection();
-      var needsDownload = sel && !rangeIsLoaded(sel) && fields.errors.length === 1 && fields.errors[0].indexOf("Fetch a Databento range") === 0;
-      if (needsDownload) {
-        if (err) err.textContent = "";
-        explainUnfetched(sel);
+    if (S.formMode !== "edit" && shouldAutoFetchDatabento()) {
+      var gate = databentoFormErrors();
+      if (gate.errors.length) {
+        if (err) err.textContent = gate.errors[0];
+        showCreateFoot(gate.errors[0]);
         return;
       }
+      if (err) err.textContent = "";
+      showCreateFoot("");
+      beginCreateFetch();
+      startDatabento();
+      return;
+    }
+    var fields = readCreateForm();
+    if (fields.errors.length) {
       if (err) err.textContent = fields.errors[0];
       showCreateFoot(fields.errors[0]);
       return;
@@ -8829,6 +8867,51 @@
     if (!api) return "";
     try { return localStorage.getItem(api.KEY_STORAGE) || ""; }
     catch (err) { return ""; }
+  }
+
+  function activeDbKey() {
+    var api = dbApi();
+    if (!api) return "";
+    var typed = $("db-key") ? $("db-key").value.trim() : "";
+    if (typed.indexOf("db-") === 0) {
+      try { localStorage.setItem(api.KEY_STORAGE, typed); } catch (err) { /* private mode */ }
+      return typed;
+    }
+    var saved = readDbKey();
+    return saved.indexOf("db-") === 0 ? saved : "";
+  }
+
+  function sourceTab() {
+    var selected = document.querySelector(".bt-source-tabs [aria-selected='true']");
+    return selected ? selected.getAttribute("data-source-tab") : "";
+  }
+
+  function databentoFetchReady() {
+    if (sourceTab() !== "databento" || !activeDbKey()) return false;
+    var sel = databentoSelection();
+    return !!(sel && !rangeIsLoaded(sel));
+  }
+
+  function shouldAutoFetchDatabento() {
+    if (S.formMode === "edit" || !databentoFetchReady()) return false;
+    return databentoFormErrors().errors.length === 0;
+  }
+
+  function beginCreateFetch() {
+    S.createFetching = true;
+    var btn = $("create-submit");
+    if (!btn) return;
+    btn.disabled = true;
+    btn.textContent = "Fetching & creating...";
+  }
+
+  function finishCreateFetching() {
+    if (!S.createFetching) return;
+    S.createFetching = false;
+    var btn = $("create-submit");
+    if (!btn) return;
+    btn.disabled = false;
+    btn.textContent = S.formMode === "edit" ? "Save" : "Create session";
   }
 
   function setKeyStatus(text, bad) {
@@ -9197,6 +9280,7 @@
   }
 
   function armDatabentoSession(dataset, form, label) {
+    setFetchStage("open", dataset && dataset.bars ? dataset.bars.length : 0);
     S.createBusy = false;
     S.createData = {
       ready: true,
@@ -9213,6 +9297,7 @@
     if (createErr && createErr.textContent) {
       S.dbBusy = false;
       setFetchBusy(false);
+      finishCreateFetching();
       setDbError(createErr.textContent);
       return false;
     }
@@ -9359,10 +9444,10 @@
 
   var FETCH_STAGES = [
     { id: "check", label: "Checking saved data" },
-    { id: "request", label: "Requesting Databento bars" },
-    { id: "merge", label: "Merging & parsing candles" },
-    { id: "save", label: "Saving to browser" },
-    { id: "ready", label: "Ready!" }
+    { id: "request", label: "Fetching bars from Databento" },
+    { id: "merge", label: "Merging saved data" },
+    { id: "save", label: "Saving" },
+    { id: "open", label: "Opening session..." }
   ];
   var FETCH_NEED_TEXT = "This date range isn't saved on this device yet. Click Fetch above to download it first.";
   var FETCH_SAVED_TEXT = "This range is already saved on this device. Click Fetch above to open it.";
@@ -9449,7 +9534,7 @@
       return;
     }
     if (title) {
-      title.textContent = fetchUi.mode === "error" ? "Fetch failed" : (fetchUi.mode === "ready" ? "Ready!" : "Fetching data");
+      title.textContent = fetchUi.mode === "error" ? "Fetch failed" : (fetchUi.stage === "open" ? "Opening session..." : "Fetching data");
     }
     if (stages) {
       var order = FETCH_STAGES.map(function (stage) { return stage.id; });
@@ -9462,7 +9547,9 @@
         else if (index === current) state = "now";
         var mark = state === "now" && fetchUi.mode !== "error" ? '<span class="bt-fetch-spin" aria-hidden="true"></span>' : '<span class="bt-fetch-mark" aria-hidden="true"></span>';
         var suffix = state === "skip" ? " · skipped" : "";
-        return '<li class="is-' + state + '">' + mark + "<span>" + stage.label + suffix + "</span></li>";
+        var label = stage.label;
+        if (stage.id === "request") label = "Fetching " + (fetchUi.symbol || "bars") + " bars from Databento";
+        return '<li class="is-' + state + '">' + mark + "<span>" + label + suffix + "</span></li>";
       }).join("");
     }
     if (meta) {
@@ -9509,12 +9596,10 @@
   }
 
   function setFetchStage(id, bars) {
+    if (id === "ready") id = "open";
     fetchUi.stage = id;
     if (bars) fetchUi.bars = bars;
-    if (id === "ready") {
-      fetchUi.mode = "ready";
-      stopFetchClock();
-    }
+    if (fetchUi.mode !== "error") fetchUi.mode = "run";
     paintFetchLive();
   }
 
@@ -9616,13 +9701,17 @@
   }
 
   function startDatabento() {
-    if (S.dbBusy || !dbApi()) return;
+    if (S.dbBusy || !dbApi()) {
+      if (!S.dbBusy) finishCreateFetching();
+      return;
+    }
     var form = databentoFormErrors();
     if (form.errors.length) {
       setDbError(form.errors[0]);
       var createErr = $("create-error");
       if (createErr) createErr.textContent = form.errors[0];
       showCreateFoot(form.errors[0]);
+      finishCreateFetching();
       return;
     }
     setDbError("");
@@ -9631,7 +9720,7 @@
     showCreateFoot("");
     var fetchBtn = $("db-fetch");
     if (fetchBtn) fetchBtn.classList.remove("is-attention");
-    var key = readDbKey();
+    var key = activeDbKey();
     S.dbBusy = true;
     S.dbGen = (S.dbGen || 0) + 1;
     S.fetchNeedGen = (S.fetchNeedGen || 0) + 1;
@@ -9667,6 +9756,7 @@
     }).catch(function (err) {
       S.dbBusy = false;
       setFetchBusy(false);
+      finishCreateFetching();
       var message = err && err.message ? err.message : "Databento could not start that session.";
       setDbError(message);
       failFetchLive(message);
