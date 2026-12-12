@@ -252,11 +252,11 @@
   function showPanel(name) {
     if (name === "sessions") name = "trades";
     if (name === "positions") name = "openpos";
-    if (workspaceDesktop() && toolLayout && ["order", "bracket", "trades", "openpos", "closed", "results", "data", "settings"].indexOf(name) !== -1) {
+    if (workspaceDesktop() && toolLayout && ["order", "bracket", "trades", "openpos", "closed", "results", "prop", "data", "settings"].indexOf(name) !== -1) {
       focusTool(name);
       return;
     }
-    ["trades", "openpos", "closed", "results", "data", "settings"].forEach(function (id) {
+    ["trades", "openpos", "closed", "results", "prop", "data", "settings"].forEach(function (id) {
       var on = id === name;
       var panel = $("panel-" + id);
       var tab = $("tab-" + id);
@@ -269,6 +269,7 @@
       if (tab) tab.setAttribute("aria-selected", on ? "true" : "false");
     });
     if (name === "results") renderStats();
+    if (name === "prop") renderProp();
     if (name === "openpos") renderPositions();
     if (name === "closed") renderClosed();
     if (name === "settings") syncRewindSettings();
@@ -2768,6 +2769,8 @@
   }
 
   function firmLabel(id) {
+    var cat = catalogFirm(id);
+    if (cat && cat.name) return cat.name;
     var firms = engine.PROP_FIRMS || [];
     for (var i = 0; i < firms.length; i++) if (firms[i].id === id) return firms[i].label;
     return "Custom";
@@ -2775,12 +2778,32 @@
 
   function planLabel(id) {
     var plan = engine.propPlan(id);
-    return plan ? plan.label : "Custom numbers";
+    if (plan) return plan.label;
+    var firm = catalogFirm($("prop-firm") && $("prop-firm").value);
+    if (firm && firm.plans) {
+      for (var i = 0; i < firm.plans.length; i++) if (firm.plans[i].id === id) return firm.plans[i].name;
+    }
+    return "Custom numbers";
   }
 
   function fillFirmSelect() {
     var sel = $("prop-firm");
-    if (!sel || sel.options.length) return;
+    if (!sel) return;
+    var current = sel.value;
+    if (PROP_CATALOG && PROP_CATALOG.firms && PROP_CATALOG.firms.length) {
+      var html = "";
+      PROP_CATALOG.firms.forEach(function (firm) {
+        html += "<option value=\"" + esc(firm.id) + "\">" + esc(firm.name || firm.id) + "</option>";
+      });
+      html += "<option value=\"custom\">Custom</option>";
+      sel.innerHTML = html;
+      var alias = FIRM_ALIAS[current] || current;
+      if (alias && optionExists(sel, alias)) sel.value = alias;
+      else if (current && optionExists(sel, current)) sel.value = current;
+      else sel.value = "custom";
+      return;
+    }
+    if (sel.options.length) return;
     sel.innerHTML = engine.PROP_FIRMS.map(function (firm) {
       return "<option value=\"" + esc(firm.id) + "\">" + esc(firm.label) + "</option>";
     }).join("");
@@ -2788,7 +2811,25 @@
 
   function fillPlanSelect(firm, selected) {
     var sel = $("prop-plan");
+    var planLabel = $("prop-plan-label");
+    var sizeLabel = $("prop-size-label");
     if (!sel) return;
+    var cat = catalogFirm(firm);
+    if (cat) {
+      var plans = orderedPlans(cat);
+      sel.innerHTML = plans.map(function (plan) {
+        return "<option value=\"" + esc(plan.id) + "\">" + esc(planLabelText(plan)) + "</option>";
+      }).join("") + "<option value=\"custom\">Custom numbers</option>";
+      if (selected && optionExists(sel, selected)) sel.value = selected;
+      else if (!selected && plans[0]) sel.value = plans[0].id;
+      else sel.value = "custom";
+      if (planLabel) planLabel.hidden = !(engine.planChooserVisible && engine.planChooserVisible(plans.length));
+      if (sizeLabel) sizeLabel.hidden = sel.value === "custom";
+      fillSizeOptions("prop");
+      return;
+    }
+    if (planLabel) planLabel.hidden = false;
+    if (sizeLabel) sizeLabel.hidden = true;
     var list = firm === "custom" ? [] : engine.PROP_PLANS.filter(function (plan) { return plan.firm === firm; });
     var html = list.map(function (plan) {
       return "<option value=\"" + esc(plan.id) + "\">" + esc(plan.label) + "</option>";
@@ -2797,6 +2838,68 @@
     sel.innerHTML = html;
     var known = selected === "custom" || list.some(function (plan) { return plan.id === selected; });
     sel.value = known ? selected : (list[0] ? list[0].id : "custom");
+  }
+
+  function unlockPropFields() {
+    ["prop-dll", "prop-target", "prop-loss"].forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      if (el.classList.contains("is-unoffered") || el.value === "Not offered") el.value = "0";
+      el.disabled = false;
+      el.readOnly = false;
+      el.classList.remove("is-unoffered");
+      if (el.type === "text") el.type = "number";
+    });
+    var dd = $("prop-dd-type");
+    if (dd) {
+      dd.disabled = false;
+      dd.classList.remove("is-unoffered");
+    }
+  }
+
+  function lockPropFromSize(size) {
+    if (!size || !engine.catalogFieldLocks) {
+      unlockPropFields();
+      return;
+    }
+    var locks = engine.catalogFieldLocks(size);
+    paintMoneyLock("prop-dll", locks.dailyLoss);
+    paintMoneyLock("prop-target", locks.profitTarget);
+    paintMoneyLock("prop-loss", locks.maxDrawdown);
+    paintDrawdownLock("prop", locks.drawdown);
+  }
+
+  function applyCatalogToProp() {
+    var picked = selectedSize("prop");
+    if (!picked) return;
+    var size = picked.size;
+    var locks = engine.catalogFieldLocks(size);
+    var enabled = $("prop-on") && $("prop-on").checked;
+    var base = S.prop ? engine.copyPlan(S.prop) : engine.defaultProp();
+    base.enabled = !!enabled;
+    base.firm = ($("prop-firm") && $("prop-firm").value) || "custom";
+    var firm = catalogFirm(base.firm);
+    base.firmLabel = firm && firm.name ? firm.name : base.firm;
+    base.plan = picked.plan.id;
+    base.label = sizeOptionText(size);
+    base.accountSize = Number(size.accountSize) || 0;
+    base.profitTarget = locks.profitTarget.offered ? locks.profitTarget.value : 0;
+    base.maxLoss = locks.maxDrawdown.offered ? locks.maxDrawdown.value : 0;
+    base.drawdownType = locks.drawdown.value || "eod";
+    base.dailyLossLimit = locks.dailyLoss.offered ? locks.dailyLoss.value : 0;
+    var parsed = engine.parseEvalConsistency(size.consistency);
+    base.consistency = parsed.consistency;
+    base.consistencyOf = parsed.consistencyOf;
+    base.minDays = size.minDays == null || size.minDays === "" ? 0 : Math.max(0, Number(size.minDays) || 0);
+    if (size.maxContracts) {
+      base.maxMini = Number(size.maxContracts.minis) || 0;
+      base.maxMicro = Number(size.maxContracts.micros) || 0;
+    }
+    S.prop = base;
+    writeProp();
+    lockPropFromSize(size);
+    syncAccountFromProp();
+    renderProp();
   }
 
   function readProp() {
@@ -2845,9 +2948,19 @@
     setField("prop-consistency", p.consistency == null ? "" : Math.round(p.consistency * 100));
     if (document.activeElement !== $("prop-consistency-of")) $("prop-consistency-of").value = p.consistencyOf || "profit";
     setField("prop-days", p.minDays || 0);
+    if ($("prop-plan") && $("prop-plan").value !== "custom" && catalogFirm($("prop-firm") && $("prop-firm").value) && selectedSize("prop")) {
+      lockPropFromSize(selectedSize("prop").size);
+    } else if (!$("prop-plan") || $("prop-plan").value === "custom" || !catalogFirm($("prop-firm") && $("prop-firm").value)) {
+      unlockPropFields();
+    }
   }
 
   function applyPropPlan(id) {
+    if (id !== "custom" && catalogFirm($("prop-firm") && $("prop-firm").value) && !engine.propPlan(id)) {
+      applyCatalogToProp();
+      return;
+    }
+    unlockPropFields();
     var plan = engine.propPlan(id);
     if (!plan) return;
     var enabled = $("prop-on") && $("prop-on").checked;
@@ -3582,14 +3695,15 @@
 
   var workspaceLayout = null;
 
-  var TOOL_IDS = ["order", "bracket", "trades", "openpos", "closed", "results", "data", "settings"];
+  var TOOL_IDS = ["order", "bracket", "trades", "openpos", "closed", "results", "prop", "data", "settings"];
   var TOOL_LABELS = {
     order: "Order",
     bracket: "Bracket",
     trades: "Trades",
     openpos: "Open Positions",
     closed: "Closed Positions",
-    results: "Results / Prop Rules",
+    results: "Results",
+    prop: "Prop Rules",
     data: "Data & help",
     settings: "Settings"
   };
@@ -3602,7 +3716,7 @@
   function defaultToolLayout() {
     return {
       side: [{ id: "side-1", tabs: ["order"], active: "order" }],
-      bottom: [{ id: "bottom-1", tabs: ["trades", "openpos", "closed", "results", "data", "settings"], active: "trades" }]
+      bottom: [{ id: "bottom-1", tabs: ["trades", "openpos", "closed", "results", "prop", "data", "settings"], active: "trades" }]
     };
   }
 
@@ -3683,6 +3797,18 @@
         var at = hostBox.tabs.indexOf("openpos");
         if (at < 0) at = hostBox.tabs.indexOf("trades");
         hostBox.tabs.splice(at + 1, 0, "closed");
+      }
+    }
+    if (!seen.prop) {
+      var propHost = null;
+      ["bottom", "side"].forEach(function (host) {
+        (layout[host] || []).forEach(function (box) {
+          if (!propHost && box.tabs.indexOf("results") !== -1) propHost = box;
+        });
+      });
+      if (propHost) {
+        var propAt = propHost.tabs.indexOf("results");
+        propHost.tabs.splice(propAt + 1, 0, "prop");
       }
     }
     return layout;
@@ -3899,7 +4025,7 @@
       var el = toolNode(id);
       if (el) el.hidden = !active[id];
     });
-    var old = { trades: "trades", openpos: "openpos", closed: "closed", results: "results", data: "data", settings: "settings" };
+    var old = { trades: "trades", openpos: "openpos", closed: "closed", results: "results", prop: "prop", data: "data", settings: "settings" };
     Object.keys(old).forEach(function (id) {
       var tab = $("tab-" + id);
       if (tab) tab.setAttribute("aria-selected", active[id] ? "true" : "false");
@@ -3908,6 +4034,7 @@
     renderTrades();
     renderPositions();
     if (active.results) renderStats();
+    if (active.prop) renderProp();
     if (active.settings) {
       syncRewindSettings();
       syncBracketCancelSettings();
@@ -4933,6 +5060,12 @@
       if (!histCal.pop || histCal.pop.hidden) return;
       if (histCal.pop.contains(event.target)) return;
       if (event.target.closest && event.target.closest("[data-hist-for]")) return;
+      if (histCal.id && event.target.closest && event.target.closest("#" + histCal.id)) return;
+      var dateWrap = event.target.closest && event.target.closest(".bt-date");
+      if (dateWrap) {
+        var field = dateWrap.querySelector("input");
+        if (field && field.id === histCal.id) return;
+      }
       closeHistCal();
     });
     histCal.pop = pop;
@@ -5081,12 +5214,27 @@
     closeHistCal();
   }
 
+  function openHistFromInput(id) {
+    var input = $(id);
+    if (!input) return;
+    var open = !!(histCal.pop && !histCal.pop.hidden);
+    var action = engine.datePickerOnInput ? engine.datePickerOnInput(open, histCal.id, id) : (open && histCal.id === id ? "stay" : "open");
+    if (action === "stay") return;
+    var btn = document.querySelector("[data-hist-for='" + id + "']");
+    openHistCal(id, btn || input);
+  }
+
   function bindHistoricalDates() {
     ["db-start", "db-end", "switch-start", "switch-end"].forEach(function (id) {
       var input = $(id);
       if (!input || input.getAttribute("data-hist") === "1") return;
       input.setAttribute("data-hist", "1");
       input.setAttribute("max", todayIso());
+      input.addEventListener("focus", function () { openHistFromInput(id); });
+      input.addEventListener("click", function (event) {
+        event.stopPropagation();
+        openHistFromInput(id);
+      });
       input.addEventListener("change", function () {
         var next = clampHistDate(input.value);
         if (input.value && next && next !== input.value) input.value = next;
@@ -5112,6 +5260,163 @@
       window.addEventListener("resize", reposition);
       window.addEventListener("scroll", reposition, true);
     }
+  }
+
+  var LAYOUT_KEY = "tsc-bt-layouts";
+
+  function readChartLayouts() {
+    try {
+      var data = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "");
+      if (!data || !Array.isArray(data.items)) return { defaultId: "", items: [] };
+      return {
+        defaultId: String(data.defaultId || ""),
+        items: data.items.filter(function (item) { return item && item.id && item.name; })
+      };
+    } catch (err) { return { defaultId: "", items: [] }; }
+  }
+
+  function writeChartLayouts(book) {
+    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify({ defaultId: book.defaultId || "", items: book.items || [] })); }
+    catch (err2) { /* private mode */ }
+  }
+
+  function defaultChartLayout() {
+    var book = readChartLayouts();
+    if (!book.defaultId) return null;
+    for (var i = 0; i < book.items.length; i++) if (book.items[i].id === book.defaultId) return book.items[i];
+    return null;
+  }
+
+  function captureChartLayout(name, id) {
+    return {
+      id: id || uid("layout"),
+      name: String(name || "Layout").slice(0, 40),
+      updatedAt: new Date().toISOString(),
+      indicators: chartUi && chartUi.captureIndicators ? chartUi.captureIndicators() : [],
+      pine: readPineScripts(),
+      chartType: chartUi && chartUi.getChartType ? chartUi.getChartType() : "candles",
+      tf: ($("tf") && $("tf").value) || S.tf || "1m",
+      vwapMode: S.vwapMode || "globex",
+      charts: workspaceLayout && workspaceLayout.charts ? {
+        open: !!workspaceLayout.charts.open,
+        mode: workspaceLayout.charts.mode === "tabs" ? "tabs" : "split",
+        active: workspaceLayout.charts.active === "b" ? "b" : "a",
+        tf: workspaceLayout.charts.tf || "15m",
+        type: workspaceLayout.charts.type || "candles",
+        studies: (workspaceLayout.charts.studies || []).slice()
+      } : null,
+      tools: workspaceLayout && workspaceLayout.tools ? JSON.parse(JSON.stringify(workspaceLayout.tools)) : null
+    };
+  }
+
+  function applySavedLayout(item) {
+    if (!item) return;
+    if (chartUi && chartUi.restoreIndicators) chartUi.restoreIndicators(item.indicators || []);
+    if (chartUi && chartUi.captureIndicators) S.studies = chartUi.captureIndicators();
+    if (item.tf && $("tf")) {
+      $("tf").value = item.tf;
+      S.tf = item.tf;
+      $("tf").dispatchEvent(new Event("change"));
+    }
+    if (item.chartType && chartUi && chartUi.setChartType) chartUi.setChartType(item.chartType);
+    if (item.vwapMode) S.vwapMode = item.vwapMode;
+    if (Array.isArray(item.pine)) writePineScripts(item.pine);
+    if (item.charts && workspaceLayout) {
+      workspaceLayout.charts = sanitizeCharts(item.charts);
+      applyChartLayout();
+    }
+    if (item.tools && workspaceLayout) {
+      workspaceLayout.tools = sanitizeTools(item.tools);
+      toolLayout = workspaceLayout.tools;
+      saveWorkspace();
+      renderToolDock();
+    }
+    if (S.view === "replay" && S.bars && S.bars.length) paint(false);
+  }
+
+  function renderLayoutMenu() {
+    var menu = $("layout-menu");
+    if (!menu) return;
+    var book = readChartLayouts();
+    var html = "<button type=\"button\" data-layout-act=\"save\">Save current layout…</button>";
+    book.items.forEach(function (item) {
+      var star = item.id === book.defaultId ? " · default" : "";
+      html += "<div class=\"bt-layout-row\"><button type=\"button\" data-layout-load=\"" + esc(item.id) + "\">" + esc(item.name + star) + "</button>" +
+        "<button type=\"button\" data-layout-default=\"" + esc(item.id) + "\">Default</button>" +
+        "<button type=\"button\" data-layout-delete=\"" + esc(item.id) + "\">Delete</button></div>";
+    });
+    if (!book.items.length) html += "<p class=\"bt-menu-note\">No saved layouts. New sessions stay price bars and volume until you set a default or load one.</p>";
+    menu.innerHTML = html;
+  }
+
+  function toggleLayoutMenu(force) {
+    var menu = $("layout-menu");
+    var btn = $("layout-btn");
+    if (!menu || !btn) return;
+    var next = typeof force === "boolean" ? force : !!menu.hidden;
+    if (next) renderLayoutMenu();
+    menu.hidden = !next;
+    btn.setAttribute("aria-expanded", next ? "true" : "false");
+    if (!next) return;
+    if (menu.parentNode !== document.body) document.body.appendChild(menu);
+    var rect = btn.getBoundingClientRect();
+    var width = 280;
+    var left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    menu.style.position = "fixed";
+    menu.style.zIndex = "140";
+    menu.style.width = width + "px";
+    menu.style.left = left + "px";
+    menu.style.top = Math.round(rect.bottom + 6) + "px";
+  }
+
+  function saveNamedLayout() {
+    var book = readChartLayouts();
+    var name = window.prompt("Layout name. Enter an existing name to update it.", "My layout");
+    if (name == null) return;
+    name = String(name).trim().slice(0, 40);
+    if (!name) return;
+    var found = null;
+    book.items.forEach(function (item) {
+      if (item.name.toLowerCase() === name.toLowerCase()) found = item;
+    });
+    var next = captureChartLayout(name, found ? found.id : "");
+    if (found) book.items = book.items.map(function (item) { return item.id === found.id ? next : item; });
+    else book.items.push(next);
+    writeChartLayouts(book);
+    renderLayoutMenu();
+  }
+
+  function replayDrawerOpen() {
+    var narrow = false;
+    try { narrow = window.matchMedia("(max-width: 880px)").matches; } catch (err) { narrow = false; }
+    if (narrow) return document.body.classList.contains("nav-open");
+    return document.body.classList.contains("bt-mode-replay") && !document.body.classList.contains("sidebar-collapsed");
+  }
+
+  function syncReplayDrawer() {
+    var backdrop = $("nav-backdrop");
+    if (!backdrop || !document.body.classList.contains("bt-mode-replay")) return;
+    backdrop.hidden = !replayDrawerOpen();
+  }
+
+  function closeReplayDrawer() {
+    var toggle = $("nav-toggle");
+    if (!replayDrawerOpen() || !toggle) return;
+    toggle.click();
+    setTimeout(syncReplayDrawer, 0);
+  }
+
+  function renderDrawerSessions() {
+    var host = $("bt-drawer-sessions");
+    if (!host) return;
+    var list = sortedSessions();
+    if (!list.length) {
+      host.innerHTML = "<p class=\"bt-menu-note\">No sessions yet.</p>";
+      return;
+    }
+    host.innerHTML = list.slice(0, 12).map(function (session) {
+      return "<button type=\"button\" data-drawer-session=\"" + esc(session.id) + "\">" + esc(session.name || "Replay") + "</button>";
+    }).join("");
   }
 
   function bind() {
@@ -5751,6 +6056,7 @@
     $("prop-firm").addEventListener("change", function () {
       fillPlanSelect(this.value, "");
       if (this.value === "custom") {
+        unlockPropFields();
         readProp();
         renderProp();
         scheduleSave();
@@ -5761,6 +6067,8 @@
     });
     $("prop-plan").addEventListener("change", function () {
       if (this.value === "custom") {
+        unlockPropFields();
+        if ($("prop-size-label")) $("prop-size-label").hidden = true;
         readProp();
         renderProp();
       } else applyPropPlan(this.value);
@@ -5768,7 +6076,10 @@
     });
     ["prop-account", "prop-target", "prop-loss", "prop-buffer", "prop-dll", "prop-mini", "prop-micro", "prop-consistency", "prop-days"].forEach(function (id) {
       $(id).addEventListener("input", function () {
-        if ($("prop-plan").value !== "custom") $("prop-plan").value = "custom";
+        if ($("prop-plan").value !== "custom") {
+          $("prop-plan").value = "custom";
+          unlockPropFields();
+        }
         readProp();
         renderProp();
         renderTicket();
@@ -5777,7 +6088,11 @@
     });
     ["prop-dd-type", "prop-lock", "prop-dll-mode", "prop-consistency-of"].forEach(function (id) {
       $(id).addEventListener("change", function () {
-        if ($("prop-plan").value !== "custom") $("prop-plan").value = "custom";
+        if (this.disabled) return;
+        if ($("prop-plan").value !== "custom") {
+          $("prop-plan").value = "custom";
+          unlockPropFields();
+        }
         readProp();
         renderProp();
         scheduleSave();
@@ -5907,6 +6222,16 @@
     });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
+        if (replayDrawerOpen()) {
+          event.preventDefault();
+          closeReplayDrawer();
+          return;
+        }
+        var layoutMenu = $("layout-menu");
+        if (layoutMenu && !layoutMenu.hidden) {
+          toggleLayoutMenu(false);
+          return;
+        }
         if (S.rewindOpen) {
           cancelRewind();
           return;
@@ -6108,6 +6433,22 @@
     sel.innerHTML = (plan.sizes || []).map(function (size, i) {
       return "<option value=\"" + i + "\">" + esc(sizeOptionText(size)) + "</option>";
     }).join("");
+    if (prefix === "prop" && S.prop && S.prop.accountSize) {
+      for (var si = 0; si < plan.sizes.length; si++) {
+        if (Number(plan.sizes[si].accountSize) === Number(S.prop.accountSize)) {
+          sel.value = String(si);
+          break;
+        }
+      }
+    }
+    var pills = $(prefix + "-size-pills");
+    if (pills) {
+      var current = sel.value;
+      pills.innerHTML = (plan.sizes || []).map(function (size, i) {
+        var on = String(current) === String(i) ? " is-on" : "";
+        return "<button type=\"button\" class=\"" + on.trim() + "\" data-size-index=\"" + i + "\">" + esc(sizeOptionText(size)) + "</button>";
+      }).join("");
+    }
   }
 
   function firmHasPlan(firmId, planId) {
@@ -6137,6 +6478,86 @@
     if (!isFinite(n)) { el.value = ""; return; }
     if (n === 0 && !zeroOk) { el.value = ""; return; }
     el.value = String(n);
+  }
+
+  function rawMoney(id) {
+    var el = $(id);
+    if (!el || el.classList.contains("is-unoffered")) return "";
+    return String(el.value || "").trim();
+  }
+
+  function unlockEvalFields(prefix) {
+    ["cost", "activation", "dd", "target", "dll"].forEach(function (key) {
+      var el = $(prefix + "-" + key);
+      if (!el) return;
+      if (el.classList.contains("is-unoffered")) el.value = "";
+      el.disabled = false;
+      el.readOnly = false;
+      el.classList.remove("is-unoffered");
+      if (el.getAttribute("data-was-number") === "1") el.type = "number";
+    });
+    var dd = $(prefix + "-dd-type");
+    if (dd) {
+      dd.disabled = false;
+      dd.classList.remove("is-unoffered");
+    }
+  }
+
+  function paintMoneyLock(id, state) {
+    var el = $(id);
+    if (!el || !state) return;
+    if (el.type === "number") el.setAttribute("data-was-number", "1");
+    if (!state.offered) {
+      el.type = "text";
+      el.value = "Not offered";
+      el.disabled = true;
+      el.readOnly = true;
+      el.classList.add("is-unoffered");
+      return;
+    }
+    el.type = "number";
+    el.disabled = false;
+    el.readOnly = false;
+    el.classList.remove("is-unoffered");
+    if (state.value !== "" && state.value != null) el.value = String(state.value);
+  }
+
+  function paintDrawdownLock(prefix, state) {
+    var sel = $(prefix + "-dd-type");
+    if (!sel || !state) return;
+    if (!state.offered) {
+      if (!optionExists(sel, "")) {
+        var opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "Not offered";
+        sel.insertBefore(opt, sel.firstChild);
+      }
+      sel.value = "";
+      sel.disabled = true;
+      sel.classList.add("is-unoffered");
+      return;
+    }
+    sel.disabled = true;
+    sel.classList.add("is-unoffered");
+    if (optionExists(sel, state.value)) sel.value = state.value;
+  }
+
+  function applyCatalogLocks(prefix, size) {
+    if (!size || !engine.catalogFieldLocks) {
+      unlockEvalFields(prefix);
+      return;
+    }
+    var locks = engine.catalogFieldLocks(size);
+    paintMoneyLock(prefix + "-cost", locks.evalFee);
+    paintMoneyLock(prefix + "-activation", locks.activation);
+    paintMoneyLock(prefix + "-dd", locks.maxDrawdown);
+    paintMoneyLock(prefix + "-target", locks.profitTarget);
+    paintMoneyLock(prefix + "-dll", locks.dailyLoss);
+    paintDrawdownLock(prefix, locks.drawdown);
+    if (prefix === "create" && locks.startBalance > 0 && $("create-balance")) {
+      $("create-balance").value = String(locks.startBalance);
+      markBalanceButtons();
+    }
   }
 
   function setBillingMark(prefix, billing) {
@@ -6197,7 +6618,11 @@
     var pickWrap = $(prefix + "-size-pick-wrap");
     var pick = $(prefix + "-size-pick");
     var custom = $(prefix + "-size-custom");
-    if (planWrap) planWrap.hidden = !known;
+    var firmObj = catalogFirm(firm);
+    var planCount = firmObj ? orderedPlans(firmObj).length : 0;
+    if (planWrap) planWrap.hidden = !(known && engine.planChooserVisible && engine.planChooserVisible(planCount));
+    if (known && selectedSize(prefix)) applyCatalogLocks(prefix, selectedSize(prefix).size);
+    else if (!known || firm === "other" || firm === "none") unlockEvalFields(prefix);
     if (pickWrap) pickWrap.hidden = !usePick;
     if (pick) pick.hidden = !usePick;
     if (custom) custom.hidden = !!usePick;
@@ -6217,6 +6642,7 @@
     if ($(prefix + "-target")) $(prefix + "-target").value = size.profitTarget == null ? "" : String(size.profitTarget);
     setOptionalMoney(prefix + "-dll", size.dailyLossLimit, false);
     feedPropRules(size);
+    applyCatalogLocks(prefix, size);
     updatePresetNote(prefix);
     if (prefix === "create") syncBalanceFromSize(false);
   }
@@ -6293,6 +6719,8 @@
       PROP_CATALOG = data;
       fillEvalFirmSelect("create-firm");
       fillEvalFirmSelect("eval-firm");
+      fillFirmSelect();
+      if (S.view === "replay") writeProp();
       if (S.view === "create" && S.formMode === "edit" && S.editingId) {
         var session = sessionById(S.editingId);
         if (session) fillEditForm(session);
@@ -7464,12 +7892,11 @@
     var plan = picked ? picked.plan : selectedPlan(prefix);
     var sizeRaw = $(prefix + "-size") ? $(prefix + "-size").value.trim() : "";
     if ((!sizeRaw || Number(sizeRaw) <= 0) && picked) sizeRaw = String(picked.size.accountSize || "");
-    var costRaw = $(prefix + "-cost").value.trim();
-    var actEl = $(prefix + "-activation");
-    var actRaw = actEl ? actEl.value.trim() : "";
-    var ddRaw = $(prefix + "-dd").value.trim();
-    var targetRaw = $(prefix + "-target").value.trim();
-    var dllRaw = $(prefix + "-dll").value.trim();
+    var costRaw = rawMoney(prefix + "-cost");
+    var actRaw = rawMoney(prefix + "-activation");
+    var ddRaw = rawMoney(prefix + "-dd");
+    var targetRaw = rawMoney(prefix + "-target");
+    var dllRaw = rawMoney(prefix + "-dll");
     var size = Number(sizeRaw);
     var cost = Number(costRaw);
     var activation = actRaw === "" ? 0 : Number(actRaw);
@@ -8430,8 +8857,10 @@
     }
     if (id === "results") {
       if ($("panel-results")) $("panel-results").hidden = false;
-      if ($("prop-panel")) $("prop-panel").hidden = false;
       renderStats();
+    }
+    if (id === "prop") {
+      if ($("panel-prop")) $("panel-prop").hidden = false;
       renderProp();
     }
     if (id === "replay") {
@@ -8459,6 +8888,7 @@
     takeMobile($("metric-target"), more);
     takeMobile($("activate-funded"), more);
     takeMobile(document.querySelector(".bt-symbol-wrap"), tools);
+    takeMobile(document.querySelector(".bt-layout-wrap"), tools);
     takeMobile($("tf"), tools);
     takeMobile(document.querySelector(".bt-type-wrap"), tools);
     takeMobile(document.querySelector("[data-chart-pane='a'] .bt-ind-wrap"), tools);
@@ -8493,11 +8923,11 @@
     takeMobile($("panel-closed"), $("bt-m-pane-closed"));
     takeMobile($("panel-trades"), $("bt-m-pane-trades"));
     takeMobile($("panel-results"), $("bt-m-pane-results"));
-    takeMobile($("prop-panel"), $("bt-m-pane-results"));
+    takeMobile($("panel-prop"), $("bt-m-pane-prop"));
     takeMobile($("select-bar"), $("bt-m-replay-extra"));
     takeMobile($("step-tf"), $("bt-m-replay-extra"));
     takeMobile($("side-scripts"), $("ind-pine"));
-    ["side-sessions", "side-scripts", "panel-settings", "panel-data", "ticket-pane-order", "prop-panel"].forEach(function (id) {
+    ["side-sessions", "side-scripts", "panel-settings", "panel-data", "ticket-pane-order", "panel-prop", "panel-results"].forEach(function (id) {
       if ($(id)) $(id).hidden = false;
     });
     if ($("chart-settings-menu")) $("chart-settings-menu").classList.add("is-open");
@@ -8539,7 +8969,7 @@
     if ($("side-sessions")) $("side-sessions").hidden = true;
     if ($("side-scripts")) $("side-scripts").hidden = true;
     if ($("ticket-pane-bracket")) $("ticket-pane-bracket").hidden = true;
-    ["panel-settings", "panel-data", "panel-openpos", "panel-closed", "panel-results"].forEach(function (id) {
+    ["panel-settings", "panel-data", "panel-openpos", "panel-closed", "panel-results", "panel-prop"].forEach(function (id) {
       if ($(id)) $(id).hidden = true;
     });
     if ($("panel-trades")) $("panel-trades").hidden = false;
@@ -8653,6 +9083,7 @@
     if (S.view === "home") renderHome();
     if (S.view === "create") prepareCreateForm();
     if (S.view === "replay") {
+      hideCreatingOverlay(false);
       ensureChart();
       renderSessionTitle();
       renderAccountSwitcher();
@@ -8992,9 +9423,16 @@
     var studies = chartUi ? chartUi.defaultStudies() : [];
     var tf = "1m";
     var speed = 2;
-    var vwapOn = true;
+    var vwapOn = false;
     var vwapMode = String(fields.symbol).toUpperCase().indexOf("BTC") === 0 ? "utc" : "globex";
     var layout = { mode: "scratch" };
+    var savedLayout = !layoutSource ? defaultChartLayout() : null;
+    if (savedLayout) {
+      if (savedLayout.indicators && savedLayout.indicators.length) studies = savedLayout.indicators;
+      if (savedLayout.tf) tf = savedLayout.tf;
+      vwapOn = studies.some(function (study) { return study && study.type === "vwap" && study.visible !== false; });
+      if (savedLayout.vwapMode) vwapMode = savedLayout.vwapMode;
+    }
     if (layoutSource) {
       tf = layoutSource.tf || (layoutSource.summary && layoutSource.summary.tf) || tf;
       speed = layoutSource.speed || speed;
@@ -9035,6 +9473,7 @@
       vwapOn: vwapOn,
       vwapMode: vwapMode,
       indicators: studies,
+      _applyLayout: savedLayout || null,
       trades: [],
       position: null,
       settings: settings,
@@ -9149,6 +9588,7 @@
       submit.textContent = editing ? "Save" : "Create session";
     }
     S.createFetching = false;
+    hideCreatingOverlay(true);
     var form = $("create-form");
     if (form && !editing) form.reset();
     clearCreateImport();
@@ -9185,6 +9625,7 @@
       if (gate.errors.length) {
         if (err) err.textContent = gate.errors[0];
         showCreateFoot(gate.errors[0]);
+        hideCreatingOverlay(true);
         return;
       }
       if (err) err.textContent = "";
@@ -9197,6 +9638,7 @@
     if (fields.errors.length) {
       if (err) err.textContent = fields.errors[0];
       showCreateFoot(fields.errors[0]);
+      hideCreatingOverlay(true);
       return;
     }
     showCreateFoot("");
@@ -9205,8 +9647,13 @@
       saveEdit(fields);
       return;
     }
+    showCreatingOverlay("Opening session…");
     var source = fields.layoutId ? sessionById(fields.layoutId) : null;
     var session = buildSession(fields, source);
+    if (session._applyLayout) {
+      applySavedLayout(session._applyLayout);
+      delete session._applyLayout;
+    }
     var launch = function (rows) {
       S.datasets = rows || S.datasets || [];
       if (!session.datasetId) {
@@ -9375,6 +9822,7 @@
 
   function beginCreateFetch() {
     S.createFetching = true;
+    showCreatingOverlay("Loading saved data…");
     var btn = $("create-submit");
     if (!btn) return;
     btn.disabled = true;
@@ -9772,10 +10220,11 @@
     finishCreateFetching();
     submitCreate({ preventDefault: function () {}, fromFetch: true });
     var createErr = $("create-error");
-    if (createErr && createErr.textContent) {
+      if (createErr && createErr.textContent) {
       S.dbBusy = false;
       setFetchBusy(false);
       finishCreateFetching();
+      hideCreatingOverlay(true);
       setDbError(createErr.textContent);
       return false;
     }
@@ -9989,68 +10438,57 @@
     return min + ":" + (sec < 10 ? "0" : "") + sec;
   }
 
+  var CREATE_LINES = {
+    check: "Loading saved data…",
+    request: "Fetching bars from Databento…",
+    merge: "Merging saved data…",
+    save: "Merging saved data…",
+    open: "Opening session…"
+  };
+
+  function showCreatingOverlay(line) {
+    var overlay = $("create-overlay");
+    if (!overlay) return;
+    overlay.classList.remove("is-out");
+    overlay.hidden = false;
+    var title = $("create-overlay-title");
+    if (title) title.textContent = "Creating session";
+    var note = $("create-overlay-line");
+    if (note && line) note.textContent = line;
+    document.body.classList.add("bt-creating");
+  }
+
+  function hideCreatingOverlay(immediate) {
+    var overlay = $("create-overlay");
+    if (!overlay || overlay.hidden) {
+      document.body.classList.remove("bt-creating");
+      return;
+    }
+    if (immediate) {
+      overlay.classList.remove("is-out");
+      overlay.hidden = true;
+      document.body.classList.remove("bt-creating");
+      return;
+    }
+    overlay.classList.add("is-out");
+    setTimeout(function () {
+      if (!overlay.classList.contains("is-out")) return;
+      overlay.hidden = true;
+      overlay.classList.remove("is-out");
+      document.body.classList.remove("bt-creating");
+    }, 200);
+  }
+
   function hideFetchLive() {
     stopFetchClock();
     fetchUi.mode = "";
-    var panel = $("fetch-live");
-    if (!panel) return;
-    panel.hidden = true;
-    panel.classList.remove("is-need", "is-error", "is-ready");
   }
 
   function paintFetchLive() {
-    var panel = $("fetch-live");
-    if (!panel) return;
-    panel.hidden = false;
-    panel.classList.toggle("is-need", fetchUi.mode === "need");
-    panel.classList.toggle("is-error", fetchUi.mode === "error");
-    panel.classList.toggle("is-ready", fetchUi.mode === "ready");
-    var kicker = $("fetch-live-kicker");
-    var title = $("fetch-live-title");
-    var range = $("fetch-live-range");
-    var split = $("fetch-live-split");
-    var stages = $("fetch-live-stages");
-    var meta = $("fetch-live-meta");
-    if (kicker) kicker.textContent = fetchUi.symbol || "Databento";
-    if (range) {
-      range.textContent = fetchUi.start && fetchUi.end ? fetchUi.start + " → " + fetchUi.end : "";
-    }
-    if (split) {
-      var bits = [];
-      if (fetchUi.saved) bits.push("Saved " + fetchUi.saved);
-      if (fetchUi.missing) bits.push((fetchUi.mode === "need" ? "Missing " : "Fetching ") + fetchUi.missing);
-      split.textContent = bits.join(" · ");
-    }
-    if (fetchUi.mode === "need") {
-      if (title) title.textContent = "Not saved yet";
-      if (stages) stages.innerHTML = "";
-      if (meta) meta.textContent = FETCH_NEED_TEXT;
-      return;
-    }
-    if (title) {
-      title.textContent = fetchUi.mode === "error" ? "Fetch failed" : (fetchUi.stage === "open" ? "Opening session..." : "Fetching data");
-    }
-    if (stages) {
-      var order = FETCH_STAGES.map(function (stage) { return stage.id; });
-      var current = order.indexOf(fetchUi.stage);
-      stages.innerHTML = FETCH_STAGES.map(function (stage, index) {
-        var state = "wait";
-        if (fetchUi.skip && fetchUi.skip[stage.id]) state = "skip";
-        else if (fetchUi.mode === "error" && index === current) state = "error";
-        else if (index < current || fetchUi.mode === "ready") state = "done";
-        else if (index === current) state = "now";
-        var mark = state === "now" && fetchUi.mode !== "error" ? '<span class="bt-fetch-spin" aria-hidden="true"></span>' : '<span class="bt-fetch-mark" aria-hidden="true"></span>';
-        var suffix = state === "skip" ? " · skipped" : "";
-        var label = stage.label;
-        if (stage.id === "request") label = "Fetching " + (fetchUi.symbol || "bars") + " bars from Databento";
-        return '<li class="is-' + state + '">' + mark + "<span>" + label + suffix + "</span></li>";
-      }).join("");
-    }
-    if (meta) {
-      if (fetchUi.mode === "error") meta.textContent = fetchUi.error || "Something went wrong.";
-      else if (fetchUi.mode === "ready") meta.textContent = elapsedLabel() + (fetchUi.bars ? " · " + Number(fetchUi.bars).toLocaleString() + " bars" : "");
-      else meta.textContent = elapsedLabel();
-    }
+    if (fetchUi.mode === "need" || fetchUi.mode === "error" || !fetchUi.mode) return;
+    var line = CREATE_LINES[fetchUi.stage] || "Loading saved data…";
+    if (fetchUi.stage === "open" || fetchUi.mode === "ready") line = "Opening session…";
+    showCreatingOverlay(line);
   }
 
   function openFetchRun(form) {
@@ -10101,7 +10539,9 @@
     fetchUi.mode = "error";
     fetchUi.error = message || "Databento could not start that session.";
     stopFetchClock();
-    paintFetchLive();
+    hideCreatingOverlay(true);
+    var err = $("create-error");
+    if (err) err.textContent = fetchUi.error;
   }
 
   function pointAtFetch() {
@@ -10135,10 +10575,7 @@
     showCreateFoot(text);
     var err = $("create-error");
     if (err) err.textContent = text;
-    var meta = $("fetch-live-meta");
-    if (meta) meta.textContent = text;
-    var title = $("fetch-live-title");
-    if (title) title.textContent = saved ? "Already saved" : "Not saved yet";
+    hideCreatingOverlay(true);
     pointAtFetch();
   }
 
@@ -10179,8 +10616,7 @@
     fetchUi.skip = {};
     fetchUi.bars = 0;
     paintFetchLive();
-    var title = $("fetch-live-title");
-    if (title) title.textContent = "Checking saved data";
+    showCreatingOverlay("Loading saved data…");
     showCreateFoot("Checking whether this date range is saved on this device…");
     var gen = (S.fetchNeedGen || 0) + 1;
     S.fetchNeedGen = gen;
@@ -10196,7 +10632,10 @@
 
   function startDatabento() {
     if (S.dbBusy || !dbApi()) {
-      if (!S.dbBusy) finishCreateFetching();
+      if (!S.dbBusy) {
+        finishCreateFetching();
+        hideCreatingOverlay(true);
+      }
       return;
     }
     var form = databentoFormErrors();
@@ -10206,6 +10645,7 @@
       if (createErr) createErr.textContent = form.errors[0];
       showCreateFoot(form.errors[0]);
       finishCreateFetching();
+      hideCreatingOverlay(true);
       return;
     }
     setDbError("");
@@ -10540,6 +10980,102 @@
       parseCreateText(S.createText, { symbol: this.value, keepPick: true });
     });
     $("create-balance").addEventListener("input", markBalanceButtons);
+    if ($("db-key-toggle")) $("db-key-toggle").addEventListener("click", function () {
+      var input = $("db-key");
+      if (!input) return;
+      var shown = input.classList.toggle("is-shown");
+      this.setAttribute("aria-pressed", shown ? "true" : "false");
+      this.textContent = shown ? "Hide" : "Show";
+    });
+    ["create", "eval", "prop"].forEach(function (prefix) {
+      var pills = $(prefix + "-size-pills");
+      if (!pills || pills.getAttribute("data-bound") === "1") return;
+      pills.setAttribute("data-bound", "1");
+      pills.addEventListener("click", function (event) {
+        var pill = event.target.closest ? event.target.closest("[data-size-index]") : null;
+        if (!pill) return;
+        var sel = $(prefix + "-size-pick");
+        if (sel) sel.value = pill.getAttribute("data-size-index");
+        if (prefix === "prop") applyCatalogToProp();
+        else applySelectedSize(prefix);
+      });
+    });
+    if ($("layout-btn")) $("layout-btn").addEventListener("click", function (event) {
+      event.stopPropagation();
+      toggleLayoutMenu();
+    });
+    if ($("layout-more")) $("layout-more").addEventListener("click", function (event) {
+      event.stopPropagation();
+      toggleLayoutMenu(true);
+    });
+    if ($("layout-menu")) $("layout-menu").addEventListener("click", function (event) {
+      event.stopPropagation();
+      var act = event.target.closest ? event.target.closest("[data-layout-act], [data-layout-load], [data-layout-default], [data-layout-delete]") : null;
+      if (!act) return;
+      if (act.getAttribute("data-layout-act") === "save") {
+        saveNamedLayout();
+        return;
+      }
+      var book = readChartLayouts();
+      var id = act.getAttribute("data-layout-load") || act.getAttribute("data-layout-default") || act.getAttribute("data-layout-delete");
+      var item = null;
+      book.items.forEach(function (row) { if (row.id === id) item = row; });
+      if (act.hasAttribute("data-layout-load") && item) {
+        applySavedLayout(item);
+        toggleLayoutMenu(false);
+      } else if (act.hasAttribute("data-layout-default")) {
+        book.defaultId = book.defaultId === id ? "" : id;
+        writeChartLayouts(book);
+        renderLayoutMenu();
+      } else if (act.hasAttribute("data-layout-delete")) {
+        book.items = book.items.filter(function (row) { return row.id !== id; });
+        if (book.defaultId === id) book.defaultId = "";
+        writeChartLayouts(book);
+        renderLayoutMenu();
+      }
+    });
+    document.addEventListener("click", function (event) {
+      var menu = $("layout-menu");
+      if (!menu || menu.hidden) return;
+      if (event.target.closest && event.target.closest("#layout-menu, #layout-btn, #layout-more")) return;
+      toggleLayoutMenu(false);
+    });
+    if ($("nav-toggle")) $("nav-toggle").addEventListener("click", function () { setTimeout(syncReplayDrawer, 0); });
+    if ($("nav-drawer-close")) $("nav-drawer-close").addEventListener("click", closeReplayDrawer);
+    if ($("nav-backdrop")) $("nav-backdrop").addEventListener("click", function () {
+      if (document.body.classList.contains("bt-mode-replay")) closeReplayDrawer();
+    });
+    var drawerApps = $("bt-drawer-apps");
+    if (drawerApps) drawerApps.addEventListener("click", function (event) {
+      var sessionBtn = event.target.closest ? event.target.closest("[data-drawer-session]") : null;
+      if (sessionBtn) {
+        closeReplayDrawer();
+        openStoredSession(sessionBtn.getAttribute("data-drawer-session"));
+        return;
+      }
+      var btn = event.target.closest ? event.target.closest("[data-app-nav]") : null;
+      if (!btn) return;
+      var act = btn.getAttribute("data-app-nav");
+      if (act === "sessions") {
+        var host = $("bt-drawer-sessions");
+        if (!host) return;
+        var open = !!host.hidden;
+        host.hidden = !open;
+        btn.setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) renderDrawerSessions();
+        return;
+      }
+      closeReplayDrawer();
+      if (act === "home") {
+        if (S.view === "replay") leaveReplay();
+        else showView("home");
+      } else if (act === "create") {
+        if (S.view === "replay") flushSave();
+        S.formMode = "create";
+        S.editingId = "";
+        showView("create");
+      }
+    });
     if ($("create-firm")) $("create-firm").addEventListener("change", function () { onEvalFirmChange("create"); });
     if ($("create-plan")) $("create-plan").addEventListener("change", function () { onEvalPlanChange("create"); });
     if ($("create-size-pick")) $("create-size-pick").addEventListener("change", function () { applySelectedSize("create"); });

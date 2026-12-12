@@ -304,10 +304,7 @@
     function defaultStudies() {
       var volume = defaultStudy("volume");
       volume.id = "ind-volume";
-      var vwap = defaultStudy("vwap");
-      vwap.id = "ind-vwap";
-      vwap.color = theme().accent;
-      return [volume, vwap];
+      return [volume];
     }
 
     function safeColor(value, fallback) {
@@ -343,8 +340,11 @@
         if (list.length) return list;
       }
       var fresh = defaultStudies();
-      if (session && session.vwapOn === false) {
-        fresh = fresh.filter(function (study) { return study.type !== "vwap"; });
+      if (session && session.vwapOn !== false && !(session.indicators && session.indicators.length)) {
+        var vwap = defaultStudy("vwap");
+        vwap.id = "ind-vwap";
+        vwap.color = theme().accent;
+        fresh.push(vwap);
       }
       return fresh;
     }
@@ -1636,6 +1636,27 @@
       host.innerHTML = html;
     }
 
+    function placeBarMenu(menu, anchor) {
+      if (!menu || !anchor || !anchor.getBoundingClientRect) return;
+      if (menu.parentNode !== document.body) document.body.appendChild(menu);
+      var rect = anchor.getBoundingClientRect();
+      var width = Math.min(320, Math.max(220, (window.innerWidth || 320) - 16));
+      menu.style.position = "fixed";
+      menu.style.zIndex = "140";
+      menu.style.width = width + "px";
+      menu.style.maxHeight = "min(70vh, 440px)";
+      menu.style.overflow = "auto";
+      var left = rect.left;
+      if (left + width > window.innerWidth - 8) left = window.innerWidth - width - 8;
+      if (left < 8) left = 8;
+      var top = rect.bottom + 6;
+      if (top + 240 > window.innerHeight) top = Math.max(8, rect.top - 240);
+      menu.style.left = Math.round(left) + "px";
+      menu.style.top = Math.round(top) + "px";
+      menu.style.right = "auto";
+      menu.style.bottom = "auto";
+    }
+
     function setMenu(open) {
       var menu = $("ind-menu");
       var btn = $("ind-btn");
@@ -1645,8 +1666,10 @@
         closeDrawMenu();
         closeSettings();
         setDrawSheet(false);
+        setTypeMenu(false);
         selectedId = "";
         paintSelection();
+        placeBarMenu(menu, btn);
       }
       menu.hidden = !open;
       btn.setAttribute("aria-expanded", open ? "true" : "false");
@@ -4297,6 +4320,7 @@
       var menu = $("chart-type-menu");
       var btn = $("chart-type-btn");
       if (!menu || !btn) return;
+      if (open && (!menu.childNodes || !menu.childNodes.length)) renderTypeMenu();
       menu.hidden = !open;
       btn.setAttribute("aria-expanded", open ? "true" : "false");
       if (open) {
@@ -4304,7 +4328,12 @@
         if (moreSheet) moreSheet.hidden = true;
         var moreBtn = $("bt-m-more");
         if (moreBtn) moreBtn.setAttribute("aria-expanded", "false");
+        var indMenu = $("ind-menu");
+        if (indMenu && indMenu !== menu) indMenu.hidden = true;
+        var indBtn = $("ind-btn");
+        if (indBtn) indBtn.setAttribute("aria-expanded", "false");
         updateTypeButton();
+        placeBarMenu(menu, btn);
       }
     }
 

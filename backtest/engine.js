@@ -1203,10 +1203,57 @@
   }
 
   function mapEvalDrawdown(type) {
-    if (type === "trailing_intraday") return "intraday";
-    if (type === "trailing_eod") return "eod";
+    if (type === "trailing_intraday" || type === "intraday") return "intraday";
+    if (type === "trailing_eod" || type === "eod") return "eod";
     if (type === "static") return "static";
     return "";
+  }
+
+  var DRAWDOWN_LABELS = {
+    eod: "Trailing end-of-day",
+    intraday: "Trailing intraday",
+    static: "Static"
+  };
+
+  /* A catalog rule is offered only when the firm publishes a positive amount.
+     "none", null, and 0 mean the firm does not offer that rule. */
+  function catalogMoneyState(value) {
+    if (value == null || value === "" || value === "none") return { offered: false, locked: true, label: "Not offered", value: 0 };
+    var n = Number(value);
+    if (!isFinite(n) || n <= 0) return { offered: false, locked: true, label: "Not offered", value: 0 };
+    return { offered: true, locked: false, label: "", value: n };
+  }
+
+  function catalogFieldLocks(size) {
+    var src = size || {};
+    var dd = mapEvalDrawdown(src.drawdownType);
+    var drawdown = dd
+      ? { offered: true, locked: true, value: dd, label: DRAWDOWN_LABELS[dd] || dd }
+      : { offered: false, locked: true, value: "", label: "Not offered" };
+    var price = src.price;
+    var evalFee = price == null || price === ""
+      ? { offered: true, locked: false, label: "", value: "" }
+      : catalogMoneyState(price);
+    return {
+      evalFee: evalFee,
+      activation: catalogMoneyState(src.activationFee),
+      maxDrawdown: catalogMoneyState(src.maxDrawdown),
+      profitTarget: catalogMoneyState(src.profitTarget),
+      dailyLoss: catalogMoneyState(src.dailyLossLimit),
+      drawdown: drawdown,
+      startBalance: Number(src.accountSize) || 0
+    };
+  }
+
+  function planChooserVisible(planCount) {
+    return Number(planCount) > 1;
+  }
+
+  /* Clicking the date text opens the calendar. A second click in the same
+     open field stays open instead of toggling it shut. */
+  function datePickerOnInput(open, openFor, inputId) {
+    if (open && openFor === inputId) return "stay";
+    return "open";
   }
 
   function parseEvalConsistency(text) {
@@ -1369,6 +1416,9 @@
     evaluateProp: evaluateProp,
     summarizeEvals: summarizeEvals,
     mapEvalDrawdown: mapEvalDrawdown,
+    catalogFieldLocks: catalogFieldLocks,
+    planChooserVisible: planChooserVisible,
+    datePickerOnInput: datePickerOnInput,
     parseEvalConsistency: parseEvalConsistency,
     accountSpend: accountSpend,
     spendBreakdown: spendBreakdown,
