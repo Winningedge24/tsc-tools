@@ -67,7 +67,13 @@
     selectedAccount: 0,
     books: {},
     formMode: "create",
-    editingId: ""
+    editingId: "",
+    dbGen: 0,
+    dbBusy: false,
+    dbCost: null,
+    dbCover: null,
+    dbQuoteKey: "",
+    dbCostTimer: null
   };
 
   function $(id) { return document.getElementById(id); }
@@ -4589,6 +4595,14 @@
     el.textContent = text || "";
   }
 
+  function textToBytes(text) {
+    var value = String(text || "");
+    if (typeof TextEncoder === "function") return new TextEncoder().encode(value);
+    var out = new Uint8Array(value.length);
+    for (var i = 0; i < value.length; i++) out[i] = value.charCodeAt(i) & 255;
+    return out;
+  }
+
   function bytesToText(bytes) {
     if (!bytes || !bytes.length) return "";
     if (typeof TextDecoder === "function") return new TextDecoder("utf-8").decode(bytes);
@@ -4651,12 +4665,15 @@
     if (!host || !list || !store.libraryDatasets) return Promise.resolve();
     return store.libraryDatasets().then(function (rows) {
       var items = rows || [];
+      var empty = $("create-library-empty");
       if (!items.length) {
         host.hidden = true;
         list.innerHTML = "";
+        if (empty) empty.hidden = false;
         return;
       }
       host.hidden = false;
+      if (empty) empty.hidden = true;
       list.innerHTML = items.map(function (row) {
         var size = row.compressedBytes ? formatBytes(row.compressedBytes) : "";
         var range = datasetRangeLabel(row);
@@ -5615,9 +5632,14 @@
     var errors = [];
     if (!name) errors.push("Session name is required.");
     else if (name.length > 80) errors.push("Session name must be 80 characters or fewer.");
+    var selectedSource = document.querySelector(".bt-source-tabs [aria-selected='true']");
+    var onDatabento = selectedSource && selectedSource.getAttribute("data-source-tab") === "databento";
+    var needData = onDatabento
+      ? "Fetch a Databento range, import a CSV, or choose saved data."
+      : "Import a CSV or TXT file, or use the sample data.";
     if (S.createBusy) errors.push("Still reading that file.");
-    else if (!imported || !imported.ready) errors.push(imported && imported.error ? imported.error : "Import a CSV or TXT file, or use the sample data.");
-    else if (!symbol) errors.push("Import a CSV or TXT file, or use the sample data.");
+    else if (!imported || !imported.ready) errors.push(imported && imported.error ? imported.error : needData);
+    else if (!symbol) errors.push(needData);
     else if (start == null || end == null) errors.push("That file has no date range.");
     else if (!(end > start)) errors.push("End date must be after the start date.");
     if (!balanceRaw || !isFinite(balance) || balance <= 0) errors.push("Start balance is required.");
@@ -5698,6 +5720,7 @@
     else layoutEval("create");
     markBalanceButtons();
     renderDatasetLibrary();
+    restoreDatabentoForm();
     var name = $("create-name");
     if (name && name.focus) name.focus();
   }
@@ -5828,6 +5851,568 @@
     menu.style.top = top + "px";
   }
 
+  function dbApi() {
+    return window.TscDatabento || null;
+  }
+
+  function readDbKey() {
+    var api = dbApi();
+    if (!api) return "";
+    try { return localStorage.getItem(api.KEY_STORAGE) || ""; }
+    catch (err) { return ""; }
+  }
+
+  function setKeyStatus(text, bad) {
+    var el = $("db-key-status");
+    if (!el) return;
+    el.textContent = text || "";
+    el.classList.toggle("is-bad", !!bad);
+  }
+
+  function setDbError(text) {
+    var el = $("db-error");
+    if (el) el.textContent = text || "";
+  }
+
+  function setReuse(on) {
+    var el = $("db-reuse");
+    var api = dbApi();
+    if (!el || !api) return;
+    el.hidden = !on;
+    el.textContent = on ? api.REUSE_NOTICE : "";
+  }
+
+  function setCost(text, hide) {
+    var el = $("db-cost");
+    if (!el) return;
+    el.hidden = !!hide || !text;
+    el.textContent = text || "";
+    el.classList.toggle("is-price", !!text && text.indexOf("Estimated cost:") === 0);
+  }
+
+  function setFetchBusy(busy, label) {
+    var btn = $("db-fetch");
+    if (!btn) return;
+    btn.disabled = !!busy;
+    btn.textContent = label || "Fetch & Start Session";
+  }
+
+  function hideSuggest() {
+    var list = $("db-suggest");
+    var input = $("db-symbol");
+    if (list) list.hidden = true;
+    if (input) input.setAttribute("aria-expanded", "false");
+  }
+
+  function renderDbMap(root) {
+    var el = $("db-map");
+    if (!el) return;
+    if (!root) {
+      el.textContent = "Type a CME root such as MNQ, ES, or CL. It maps to the GLBX.MDP3 continuous front month.";
+      return;
+    }
+    el.textContent = "GLBX.MDP3 · " + root + ".v.0 · continuous · ohlcv-1m";
+  }
+
+  function renderSuggest(query) {
+    var list = $("db-suggest");
+    var input = $("db-symbol");
+    var api = dbApi();
+    if (!list || !input || !api) return;
+    var items = api.suggestions(query);
+    if (!items.length) {
+      list.hidden = true;
+      list.innerHTML = "";
+      input.setAttribute("aria-expanded", "false");
+      return;
+    }
+    list.innerHTML = items.map(function (item) {
+      return "<li role=\"presentation\"><button type=\"button\" role=\"option\" data-root=\"" + esc(item.root) + "\">" +
+        "<span class=\"bt-db-root\">" + esc(item.root) + "</span>" +
+        "<span class=\"bt-db-name\">" + esc(item.name) + "</span>" +
+        "<span class=\"bt-db-cont\">" + esc(item.root) + ".v.0</span>" +
+        "</button></li>";
+    }).join("");
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+  }
+
+  function renderDbWarning() {
+    var el = $("db-warn");
+    var api = dbApi();
+    if (!el || !api) return;
+    var remaining = api.readCredits(localStorage);
+    var cost = S.dbCover ? 0 : S.dbCost;
+    var state = api.warningState(remaining, cost);
+    el.classList.toggle("is-over", !!state.exceeds);
+    if (!state.show) {
+      el.hidden = true;
+      el.textContent = "";
+      return;
+    }
+    var bits = ["Low Databento credit."];
+    if (state.low) bits.push("Estimated remaining is " + api.formatUsd(remaining) + ", under $15.00.");
+    if (state.exceeds) bits.push("This request is " + api.formatUsd(cost) + ", which is more than the " + api.formatUsd(remaining) + " you have left.");
+    bits.push("Databento starts billing once the $125 free credits run out.");
+    el.textContent = bits.join(" ");
+    el.hidden = false;
+  }
+
+  function spendCredits(cost) {
+    var api = dbApi();
+    if (!api || !isFinite(Number(cost))) return;
+    var next = api.writeCredits(localStorage, api.readCredits(localStorage) - Number(cost));
+    var input = $("db-credits");
+    if (input && document.activeElement !== input) input.value = next.toFixed(2);
+    renderDbWarning();
+  }
+
+  function setDataSource(name) {
+    ["databento", "csv", "saved"].forEach(function (id) {
+      var tab = $("src-tab-" + id);
+      var pane = $("src-pane-" + id);
+      var on = id === name;
+      if (tab) {
+        tab.setAttribute("aria-selected", on ? "true" : "false");
+        tab.tabIndex = on ? 0 : -1;
+      }
+      if (pane) pane.hidden = !on;
+    });
+    if (name === "saved") renderDatasetLibrary();
+  }
+
+  function dbPost(action, key, extra) {
+    var api = dbApi();
+    var payload = { action: action };
+    if (extra) Object.keys(extra).forEach(function (name) { payload[name] = extra[name]; });
+    return fetch(api.PROXY_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-databento-key": key
+      },
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      return res.text().then(function (text) {
+        if (action === "range") {
+          if (!res.ok) {
+            var message = "Databento could not download that range.";
+            try {
+              var parsed = JSON.parse(text);
+              if (parsed && parsed.error) message = String(parsed.error);
+            } catch (ignore) { /* HTML or empty */ }
+            throw new Error(message);
+          }
+          return text;
+        }
+        var data = {};
+        if (text) {
+          try { data = JSON.parse(text); }
+          catch (err) { data = {}; }
+        }
+        if (!res.ok || data.valid === false) throw new Error((data && data.error) || "Databento rejected that request.");
+        return data;
+      });
+    });
+  }
+
+  function coverFromLibrary(root, startDate, endDate) {
+    var api = dbApi();
+    var load = store.libraryDatasets ? store.libraryDatasets() : Promise.resolve([]);
+    return load.then(function (rows) {
+      var jobs = (rows || []).map(function (row) {
+        if (!row || row.demo) return Promise.resolve(null);
+        var sym = api.rootOf(row.symbol) || api.rootOf(row.filename) || api.rootOf(row.name);
+        if (sym !== root) return Promise.resolve(null);
+        if (row.start != null && row.end != null && isFinite(Number(row.start)) && isFinite(Number(row.end))) {
+          return Promise.resolve(row);
+        }
+        var get = store.getDataset ? store.getDataset(row.id) : Promise.resolve(null);
+        return get.then(function (dataset) {
+          if (!dataset || !dataset.bars || dataset.bars.length < 2) return null;
+          return {
+            id: row.id,
+            symbol: row.symbol || dataset.symbol || "",
+            filename: row.filename || dataset.name || "",
+            name: dataset.name || row.filename || "",
+            start: dataset.bars[0].t,
+            end: dataset.bars[dataset.bars.length - 1].t,
+            savedAt: row.savedAt || dataset.savedAt || "",
+            demo: false
+          };
+        }).catch(function () { return null; });
+      });
+      return Promise.all(jobs).then(function (items) {
+        return api.findCovering(items.filter(Boolean), root, startDate, endDate);
+      });
+    }).catch(function () { return null; });
+  }
+
+  function scheduleDbQuote() {
+    clearTimeout(S.dbCostTimer);
+    S.dbCostTimer = setTimeout(refreshDbQuote, 400);
+  }
+
+  function refreshDbQuote() {
+    var api = dbApi();
+    if (!api || !$("db-symbol") || S.dbBusy) return;
+    var gen = (S.dbGen || 0) + 1;
+    S.dbGen = gen;
+    var root = api.rootOf($("db-symbol").value);
+    var start = $("db-start") ? $("db-start").value : "";
+    var end = $("db-end") ? $("db-end").value : "";
+    S.dbCover = null;
+    S.dbCost = null;
+    S.dbQuoteKey = "";
+    renderDbMap(root);
+    setReuse(false);
+    setCost("", true);
+    renderDbWarning();
+    if (!root || !api.validDate(start) || !api.validDate(end)) return;
+    if (end < start) {
+      setDbError("End date must be on or after the start date.");
+      return;
+    }
+    setDbError("");
+    setCost("Checking your saved library…", false);
+    coverFromLibrary(root, start, end).then(function (cover) {
+      if (gen !== S.dbGen || S.dbBusy) return;
+      if (cover) {
+        S.dbCover = cover;
+        S.dbCost = 0;
+        S.dbQuoteKey = root + "|" + start + "|" + end;
+        setCost("", true);
+        setReuse(true);
+        renderDbWarning();
+        return;
+      }
+      var key = readDbKey();
+      if (!key) {
+        setCost("Save your Databento API key to preview the cost.", false);
+        renderDbWarning();
+        return;
+      }
+      setCost("Checking cost…", false);
+      return dbPost("cost", key, api.rangeQuery(root, start, end)).then(function (data) {
+        if (gen !== S.dbGen || S.dbBusy) return;
+        var cost = Number(data && data.costUsd);
+        if (!isFinite(cost) || cost < 0) throw new Error("Databento did not return a cost.");
+        S.dbCost = Math.round(cost * 100) / 100;
+        S.dbQuoteKey = root + "|" + start + "|" + end;
+        setCost("Estimated cost: " + api.formatUsd(S.dbCost), false);
+        renderDbWarning();
+      });
+    }).catch(function (err) {
+      if (gen !== S.dbGen || S.dbBusy) return;
+      S.dbCost = null;
+      setCost("", true);
+      setDbError(err && err.message ? err.message : "Could not check the Databento cost.");
+      renderDbWarning();
+    });
+  }
+
+  function chooseRoot(root) {
+    var input = $("db-symbol");
+    if (input) input.value = root;
+    hideSuggest();
+    renderDbMap(root);
+    scheduleDbQuote();
+  }
+
+  function databentoFormErrors() {
+    var api = dbApi();
+    var errors = [];
+    var name = $("create-name").value.trim();
+    var balanceRaw = $("create-balance").value.trim();
+    var balance = Number(balanceRaw);
+    var root = api ? api.rootOf($("db-symbol").value) : "";
+    var start = $("db-start").value;
+    var end = $("db-end").value;
+    if (!name) errors.push("Session name is required.");
+    else if (name.length > 80) errors.push("Session name must be 80 characters or fewer.");
+    if (!balanceRaw || !isFinite(balance) || balance <= 0) errors.push("Start balance is required.");
+    if (!root) errors.push("Enter a CME root symbol such as MNQ.");
+    if (!api || !api.validDate(start) || !api.validDate(end)) errors.push("Choose a start and end date.");
+    else if (end < start) errors.push("End date must be on or after the start date.");
+    var evalFields = readCreateEval();
+    (evalFields.errors || []).forEach(function (message) { errors.push(message); });
+    return { errors: errors, name: name, root: root, start: start, end: end, balance: balance };
+  }
+
+  function armDatabentoSession(dataset, form, label) {
+    S.createBusy = false;
+    S.createData = {
+      ready: true,
+      symbol: form.root,
+      start: Date.parse(form.start + "T00:00:00Z"),
+      end: Date.parse(form.end + "T23:59:00Z"),
+      dataset: dataset,
+      barCount: dataset.bars ? dataset.bars.length : 0,
+      label: label || "Databento"
+    };
+    renderCreateSummary(S.createData);
+    submitCreate({ preventDefault: function () {} });
+    var createErr = $("create-error");
+    if (createErr && createErr.textContent) {
+      S.dbBusy = false;
+      setFetchBusy(false);
+      setDbError(createErr.textContent);
+      return false;
+    }
+    return true;
+  }
+
+  function importDatabentoCsv(csv, form, cost) {
+    var text = String(csv || "");
+    if (text.indexOf("ts_event") === -1) return Promise.reject(new Error("Databento returned no bars for that range."));
+    var fileName = form.root + ".v.0 " + form.start + " to " + form.end + ".csv";
+    var bytes = textToBytes(text);
+    S.createBytes = bytes;
+    S.createFileName = fileName;
+    return new Promise(function (resolve, reject) {
+      parseBars(text, { symbol: form.root + ".v.0" }, function (err, result) {
+        if (err || !result) {
+          reject(new Error("Could not parse the Databento file."));
+          return;
+        }
+        if (!result.ok || !result.bars || result.bars.length < 2) {
+          reject(new Error(result.errors && result.errors[0] ? result.errors[0] : "Need at least two bars."));
+          return;
+        }
+        var dataset = {
+          id: datasetId(fileName, result, form.root),
+          name: fileName,
+          symbol: form.root,
+          source: result.format || "databento",
+          barMs: result.barMs,
+          bars: result.bars,
+          demo: false,
+          savedAt: new Date().toISOString()
+        };
+        publishParsed(dataset, bytes, null).then(function (saved) {
+          var next = (saved && saved.dataset) || dataset;
+          if (saved && saved.quota) setCreateQuota(quotaText(saved));
+          spendCredits(cost);
+          renderDatasetLibrary();
+          if (!armDatabentoSession(next, form, "Databento")) {
+            reject(new Error(($("db-error") && $("db-error").textContent) || "Could not start the session."));
+            return;
+          }
+          resolve(next);
+        }).catch(function () {
+          reject(new Error("Could not save that dataset in this browser."));
+        });
+      });
+    });
+  }
+
+  function quotedCost(root, start, end, key) {
+    var api = dbApi();
+    var same = S.dbQuoteKey === root + "|" + start + "|" + end && S.dbCost != null && isFinite(Number(S.dbCost));
+    if (same) return Promise.resolve(S.dbCost);
+    return dbPost("cost", key, api.rangeQuery(root, start, end)).then(function (data) {
+      var cost = Number(data && data.costUsd);
+      if (!isFinite(cost) || cost < 0) throw new Error("Databento did not return a cost.");
+      return Math.round(cost * 100) / 100;
+    });
+  }
+
+  function openSavedCover(cover, form) {
+    var load = store.ensureDataset ? store.ensureDataset(cover.id) : store.getDataset(cover.id);
+    return load.then(function (dataset) {
+      if (!dataset || !dataset.bars || dataset.bars.length < 2) {
+        throw new Error("That saved dataset could not be opened.");
+      }
+      S.dbCover = cover;
+      S.dbCost = 0;
+      setReuse(true);
+      setCost("", true);
+      renderDbWarning();
+      setFetchBusy(true, "Starting…");
+      if (!armDatabentoSession(dataset, form, "Saved dataset")) {
+        throw new Error(($("db-error") && $("db-error").textContent) || "Could not start the session.");
+      }
+    });
+  }
+
+  function startDatabento() {
+    if (S.dbBusy || !dbApi()) return;
+    var form = databentoFormErrors();
+    if (form.errors.length) {
+      setDbError(form.errors[0]);
+      var createErr = $("create-error");
+      if (createErr) createErr.textContent = form.errors[0];
+      return;
+    }
+    setDbError("");
+    var topErr = $("create-error");
+    if (topErr) topErr.textContent = "";
+    var key = readDbKey();
+    S.dbBusy = true;
+    S.dbGen = (S.dbGen || 0) + 1;
+    setFetchBusy(true, "Fetching…");
+    coverFromLibrary(form.root, form.start, form.end).then(function (cover) {
+      if (cover) return openSavedCover(cover, form);
+      if (!key) throw new Error("Verify and save your Databento API key first.");
+      return quotedCost(form.root, form.start, form.end, key).then(function (cost) {
+        S.dbCost = cost;
+        S.dbQuoteKey = form.root + "|" + form.start + "|" + form.end;
+        setCost("Estimated cost: " + dbApi().formatUsd(cost), false);
+        renderDbWarning();
+        return dbPost("range", key, dbApi().rangeQuery(form.root, form.start, form.end)).then(function (csv) {
+          return importDatabentoCsv(csv, form, cost);
+        });
+      });
+    }).catch(function (err) {
+      S.dbBusy = false;
+      setFetchBusy(false);
+      setDbError(err && err.message ? err.message : "Databento could not start that session.");
+    });
+  }
+
+  function verifyDbKey() {
+    var input = $("db-key");
+    var key = input ? input.value.trim() : "";
+    if (key.indexOf("db-") !== 0) {
+      setKeyStatus("Databento API keys start with db-.", true);
+      return;
+    }
+    var btn = $("db-verify");
+    if (btn) btn.disabled = true;
+    setKeyStatus("Checking key…", false);
+    dbPost("validate", key).then(function (data) {
+      if (!data || data.valid !== true) throw new Error("That key was not accepted.");
+      localStorage.setItem(dbApi().KEY_STORAGE, key);
+      if (btn) btn.disabled = false;
+      setKeyStatus("Saved on this device.", false);
+      scheduleDbQuote();
+    }).catch(function (err) {
+      if (btn) btn.disabled = false;
+      setKeyStatus(err && err.message ? err.message : "Could not verify that key.", true);
+    });
+  }
+
+  function clearDbKey() {
+    var api = dbApi();
+    try { if (api) localStorage.removeItem(api.KEY_STORAGE); } catch (err) { /* private mode */ }
+    if ($("db-key")) $("db-key").value = "";
+    setKeyStatus("Disconnected. The key was removed from this browser.", false);
+    S.dbCost = null;
+    S.dbQuoteKey = "";
+    scheduleDbQuote();
+  }
+
+  function applyDbPreset(id) {
+    var api = dbApi();
+    if (!api) return;
+    var range = api.presetRange(id, new Date());
+    if (!range) return;
+    if ($("db-start")) $("db-start").value = range.start;
+    if ($("db-end")) $("db-end").value = range.end;
+    document.querySelectorAll("[data-db-preset]").forEach(function (btn) {
+      btn.classList.toggle("is-on", btn.getAttribute("data-db-preset") === id);
+    });
+    scheduleDbQuote();
+  }
+
+  function restoreDatabentoForm() {
+    if (!$("src-pane-databento") || !dbApi()) return;
+    clearTimeout(S.dbCostTimer);
+    S.dbBusy = false;
+    S.dbGen = (S.dbGen || 0) + 1;
+    S.dbCover = null;
+    S.dbCost = null;
+    S.dbQuoteKey = "";
+    setDataSource("databento");
+    setFetchBusy(false);
+    var key = readDbKey();
+    if ($("db-key")) $("db-key").value = key;
+    setKeyStatus(key ? "Saved on this device." : "Paste your personal db- key, then verify it. It stays in this browser.", false);
+    var credits = dbApi().readCredits(localStorage);
+    if ($("db-credits")) $("db-credits").value = credits.toFixed(2);
+    setReuse(false);
+    setCost("", true);
+    setDbError("");
+    hideSuggest();
+    document.querySelectorAll("[data-db-preset]").forEach(function (btn) { btn.classList.remove("is-on"); });
+    renderDbMap(dbApi().rootOf($("db-symbol") ? $("db-symbol").value : ""));
+    renderDbWarning();
+  }
+
+  function bindDatabento() {
+    if (!$("src-tab-databento") || !dbApi()) return;
+    document.querySelectorAll("[data-source-tab]").forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        setDataSource(tab.getAttribute("data-source-tab"));
+      });
+    });
+    if ($("db-verify")) $("db-verify").addEventListener("click", verifyDbKey);
+    if ($("db-clear")) $("db-clear").addEventListener("click", clearDbKey);
+    if ($("db-key")) {
+      $("db-key").addEventListener("keydown", function (event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          verifyDbKey();
+        }
+      });
+    }
+    if ($("db-symbol")) {
+      $("db-symbol").addEventListener("input", function () {
+        renderSuggest(this.value);
+        renderDbMap(dbApi().rootOf(this.value));
+        scheduleDbQuote();
+      });
+      $("db-symbol").addEventListener("focus", function () { renderSuggest(this.value); });
+      $("db-symbol").addEventListener("blur", function () { setTimeout(hideSuggest, 180); });
+      $("db-symbol").addEventListener("keydown", function (event) {
+        if (event.key === "Escape") hideSuggest();
+        if (event.key === "Enter") {
+          event.preventDefault();
+          var list = $("db-suggest");
+          var first = list && !list.hidden ? list.querySelector("[data-root]") : null;
+          if (first) chooseRoot(first.getAttribute("data-root"));
+          else scheduleDbQuote();
+        }
+      });
+    }
+    if ($("db-suggest")) {
+      $("db-suggest").addEventListener("mousedown", function (event) {
+        var btn = event.target.closest ? event.target.closest("[data-root]") : null;
+        if (!btn) return;
+        event.preventDefault();
+        chooseRoot(btn.getAttribute("data-root"));
+      });
+    }
+    ["db-start", "db-end"].forEach(function (id) {
+      if (!$(id)) return;
+      $(id).addEventListener("input", function () {
+        document.querySelectorAll("[data-db-preset]").forEach(function (btn) { btn.classList.remove("is-on"); });
+        scheduleDbQuote();
+      });
+      $(id).addEventListener("change", scheduleDbQuote);
+    });
+    document.querySelectorAll("[data-db-preset]").forEach(function (btn) {
+      btn.addEventListener("click", function () { applyDbPreset(btn.getAttribute("data-db-preset")); });
+    });
+    if ($("db-credits")) {
+      var saveCredits = function () {
+        var n = Number($("db-credits").value);
+        if (!isFinite(n) || n < 0) return;
+        var next = dbApi().writeCredits(localStorage, n);
+        if (document.activeElement !== $("db-credits")) $("db-credits").value = next.toFixed(2);
+        renderDbWarning();
+      };
+      $("db-credits").addEventListener("input", saveCredits);
+      $("db-credits").addEventListener("change", function () {
+        var n = Number(this.value);
+        if (!isFinite(n) || n < 0) this.value = dbApi().readCredits(localStorage).toFixed(2);
+        else this.value = dbApi().writeCredits(localStorage, n).toFixed(2);
+        renderDbWarning();
+      });
+    }
+    if ($("db-fetch")) $("db-fetch").addEventListener("click", startDatabento);
+  }
+
   function bindHome() {
     $("create-open").addEventListener("click", function () {
       S.formMode = "create";
@@ -5840,6 +6425,7 @@
       showView("home");
     });
     $("create-form").addEventListener("submit", submitCreate);
+    bindDatabento();
     if ($("create-upload") && $("create-file")) {
       $("create-upload").addEventListener("click", function () { $("create-file").click(); });
       $("create-file").addEventListener("change", function () {

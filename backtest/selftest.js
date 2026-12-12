@@ -921,6 +921,76 @@ check("dataset hash, gzip, quota, and catalog", function () {
   assert.strictEqual(book.sessions[0].datasetId, "ds-a");
 });
 
+check("databento roots, coverage, presets, and credits", function () {
+  var db = require("./databento.js");
+  assert.strictEqual(db.rootOf("mnq"), "MNQ");
+  assert.strictEqual(db.rootOf("MNQ.v.0"), "MNQ");
+  assert.strictEqual(db.rootOf("MNQH5"), "MNQ");
+  assert.strictEqual(db.rootOf("MNQH24"), "MNQ");
+  assert.strictEqual(db.rootOf("MESM4"), "MES");
+  assert.strictEqual(db.rootOf("6EH5"), "6E");
+  assert.strictEqual(db.rootOf("M2KH5"), "M2K");
+  assert.strictEqual(db.rootOf(" ES "), "ES");
+  assert.strictEqual(db.rootOf(""), "");
+  var typed = db.suggestions("nq").map(function (item) { return item.root; });
+  assert.strictEqual(typed[0], "NQ");
+  assert.ok(typed.indexOf("MNQ") !== -1);
+  var custom = db.suggestions("SIL");
+  assert.strictEqual(custom[custom.length - 1].root, "SIL");
+  assert.strictEqual(custom[custom.length - 1].custom, true);
+  var year = db.presetRange("2025", Date.UTC(2026, 11, 12));
+  assert.deepStrictEqual(year, { start: "2025-01-01", end: "2025-12-31" });
+  var half = db.presetRange("6m", Date.UTC(2026, 11, 12));
+  assert.deepStrictEqual(half, { start: "2026-06-12", end: "2026-12-12" });
+  var month = db.presetRange("30d", Date.UTC(2026, 11, 12));
+  assert.deepStrictEqual(month, { start: "2026-11-12", end: "2026-12-12" });
+  var quote = db.rangeQuery("MNQ", "2025-01-01", "2025-12-31");
+  assert.deepStrictEqual(quote, {
+    dataset: "GLBX.MDP3",
+    symbols: "MNQ.v.0",
+    schema: "ohlcv-1m",
+    stype_in: "continuous",
+    start: "2025-01-01T00:00:00Z",
+    end: "2025-12-31T23:59:00Z"
+  });
+  var savedStart = Date.parse("2025-01-01T00:00:00Z");
+  var savedEnd = Date.parse("2025-12-31T23:59:00Z");
+  assert.strictEqual(db.covers(savedStart, savedEnd, "2025-02-01", "2025-12-31"), true);
+  assert.strictEqual(db.covers(savedStart, savedEnd, "2024-12-01", "2025-12-31"), false);
+  assert.strictEqual(db.covers(savedStart, savedEnd, "2025-01-01", "2026-01-02"), false);
+  var rows = [
+    { id: "old", symbol: "MNQH5", start: savedStart, end: savedEnd, savedAt: "2025-01-02T00:00:00.000Z" },
+    { id: "new", symbol: "MNQ.v.0", start: savedStart, end: savedEnd, savedAt: "2025-06-01T00:00:00.000Z" },
+    { id: "es", symbol: "ES.v.0", start: savedStart, end: savedEnd, savedAt: "2025-07-01T00:00:00.000Z" },
+    { id: "short", symbol: "MNQ", start: Date.parse("2025-03-01T00:00:00Z"), end: savedEnd, savedAt: "2025-08-01T00:00:00.000Z" }
+  ];
+  assert.strictEqual(db.findCovering(rows, "MNQ", "2025-02-01", "2025-12-31").id, "new");
+  assert.strictEqual(db.findCovering(rows, "MNQ", "2025-01-01", "2025-12-31").id, "new");
+  assert.strictEqual(db.findCovering(rows, "CL", "2025-02-01", "2025-12-31"), null);
+  assert.strictEqual(db.formatUsd(2.41), "$2.41");
+  assert.strictEqual(db.formatUsd(0), "$0.00");
+  var mem = {
+    bag: {},
+    getItem: function (key) { return Object.prototype.hasOwnProperty.call(this.bag, key) ? this.bag[key] : null; },
+    setItem: function (key, value) { this.bag[key] = String(value); }
+  };
+  assert.strictEqual(db.readCredits(mem), 125);
+  assert.strictEqual(db.writeCredits(mem, 10), 10);
+  assert.strictEqual(db.readCredits(mem), 10);
+  assert.strictEqual(db.writeCredits(mem, db.readCredits(mem) - 2.41), 7.59);
+  var low = db.warningState(10, 2.41);
+  assert.strictEqual(low.show, true);
+  assert.strictEqual(low.low, true);
+  assert.strictEqual(low.exceeds, false);
+  var over = db.warningState(20, 25);
+  assert.strictEqual(over.show, true);
+  assert.strictEqual(over.exceeds, true);
+  var fine = db.warningState(15, 2.41);
+  assert.strictEqual(fine.show, false);
+  assert.strictEqual(db.REUSE_NOTICE, "Already saved in your library — $0 (reuses your existing dataset)");
+  assert.strictEqual(db.ROOTS.length, 15);
+});
+
 if (failures) {
   console.error(failures + " failed");
   process.exit(1);

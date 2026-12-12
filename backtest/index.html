@@ -8,7 +8,7 @@
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=12">
-  <link rel="stylesheet" href="backtest.css?v=25">
+  <link rel="stylesheet" href="backtest.css?v=26">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -140,25 +140,90 @@
           <textarea id="create-desc" name="description" maxlength="500" rows="3"></textarea>
         </label>
         <fieldset class="bt-import" id="create-data">
-          <legend>Historical data (CSV / TXT)</legend>
-          <div class="bt-import-actions">
-            <button type="button" class="btn primary" id="create-upload">Import CSV / TXT</button>
-            <input id="create-file" type="file" accept=".csv,.txt,text/csv,text/plain" hidden>
-            <button type="button" class="btn" id="create-sample">Use sample data: BTC</button>
+          <legend>Historical data</legend>
+          <div class="bt-source-tabs" role="tablist" aria-label="Data source">
+            <button type="button" class="bt-source-tab" id="src-tab-databento" role="tab" data-source-tab="databento" aria-selected="true" aria-controls="src-pane-databento">Databento</button>
+            <button type="button" class="bt-source-tab" id="src-tab-csv" role="tab" data-source-tab="csv" aria-selected="false" aria-controls="src-pane-csv">Upload CSV</button>
+            <button type="button" class="bt-source-tab" id="src-tab-saved" role="tab" data-source-tab="saved" aria-selected="false" aria-controls="src-pane-saved">Saved data</button>
           </div>
-          <div class="bt-library" id="create-library" hidden>
-            <p class="bt-library-label">Your datasets</p>
-            <ul class="bt-library-list" id="create-library-list"></ul>
+
+          <div class="bt-db-pane" id="src-pane-databento" role="tabpanel" aria-labelledby="src-tab-databento">
+            <div class="bt-db-key">
+              <label class="field" for="db-key">Databento API key
+                <input id="db-key" type="password" name="databento-key" autocomplete="off" spellcheck="false" placeholder="db-…" aria-describedby="db-key-status">
+              </label>
+              <button type="button" class="btn primary" id="db-verify">Verify &amp; Save</button>
+              <button type="button" class="btn" id="db-clear">Disconnect</button>
+            </div>
+            <p class="bt-db-status" id="db-key-status">Paste your personal db- key, then verify it. It stays in this browser.</p>
+            <p class="note"><a href="https://databento.com/portal/keys" target="_blank" rel="noopener">Databento API keys</a></p>
+
+            <div class="bt-db-symbol">
+              <label class="field" for="db-symbol">Symbol
+                <input id="db-symbol" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="db-suggest" placeholder="Search MNQ, NQ, ES, CL…" autocomplete="off" spellcheck="false">
+              </label>
+              <ul class="bt-db-suggest" id="db-suggest" role="listbox" hidden></ul>
+            </div>
+            <p class="bt-db-map" id="db-map">Type a CME root such as MNQ, ES, or CL. It maps to the GLBX.MDP3 continuous front month.</p>
+
+            <div class="bt-db-dates">
+              <label class="field" for="db-start">Start date
+                <input id="db-start" type="date" aria-label="Start date">
+              </label>
+              <label class="field" for="db-end">End date
+                <input id="db-end" type="date" aria-label="End date">
+              </label>
+            </div>
+            <div class="bt-quick" id="db-presets" role="group" aria-label="Date range presets">
+              <button type="button" data-db-preset="2025">2025 Full Year</button>
+              <button type="button" data-db-preset="6m">Last 6 Months</button>
+              <button type="button" data-db-preset="3m">Last 3 Months</button>
+              <button type="button" data-db-preset="30d">Last 30 Days</button>
+            </div>
+
+            <p class="bt-db-reuse" id="db-reuse" hidden role="status"></p>
+            <p class="bt-db-cost" id="db-cost" hidden></p>
+            <p class="bt-db-warn" id="db-warn" hidden role="status"></p>
+            <button type="button" class="btn primary" id="db-fetch">Fetch &amp; Start Session</button>
+
+            <div class="bt-db-credit-row">
+              <label class="field" for="db-credits">Estimated remaining credits
+                <span class="bt-money">
+                  <span aria-hidden="true">$</span>
+                  <input id="db-credits" type="number" inputmode="decimal" min="0" step="0.01" value="125.00" aria-describedby="db-credit-note">
+                </span>
+              </label>
+              <a class="bt-db-billing" href="https://databento.com/portal/billing" target="_blank" rel="noopener">Databento Billing</a>
+            </div>
+            <p class="note" id="db-credit-note">Starts at $125.00 in free credits. Each completed fetch subtracts its cost. Edit this to match Databento Billing.</p>
+            <p class="bt-form-error" id="db-error" role="alert"></p>
           </div>
+
+          <div id="src-pane-csv" role="tabpanel" aria-labelledby="src-tab-csv" hidden>
+            <div class="bt-import-actions">
+              <button type="button" class="btn primary" id="create-upload">Import CSV / TXT</button>
+              <input id="create-file" type="file" accept=".csv,.txt,text/csv,text/plain" hidden>
+              <button type="button" class="btn" id="create-sample">Use sample data: BTC</button>
+            </div>
+            <div id="create-symbol-pick" hidden>
+              <label class="field" for="create-contract">Contract in this file
+                <select id="create-contract"></select>
+              </label>
+            </div>
+            <div id="create-map" hidden></div>
+          </div>
+
+          <div id="src-pane-saved" role="tabpanel" aria-labelledby="src-tab-saved" hidden>
+            <div class="bt-library" id="create-library" hidden>
+              <p class="bt-library-label">Your datasets</p>
+              <ul class="bt-library-list" id="create-library-list"></ul>
+            </div>
+            <p class="note" id="create-library-empty" hidden>No saved datasets yet. A Databento download or CSV import is kept in this browser.</p>
+          </div>
+
           <p class="bt-import-summary" id="create-data-summary" hidden></p>
           <p class="bt-import-summary is-bad" id="create-quota" hidden role="alert"></p>
-          <div id="create-symbol-pick" hidden>
-            <label class="field" for="create-contract">Contract in this file
-              <select id="create-contract"></select>
-            </label>
-          </div>
-          <div id="create-map" hidden></div>
-          <p class="note">Signed out, the file stays in this browser. Signed in, a private copy syncs to your account (10 MB total) and this browser keeps a cache. Symbol and the replay dates come from the bars.</p>
+          <p class="note">Signed out, the file stays in this browser. Signed in, a private copy syncs to your account (10 MB total) and this browser keeps a cache. A Databento API key stays on this device and is not shared. Symbol and the replay dates come from the bars.</p>
         </fieldset>
         <label class="field" for="create-layout">Chart layout
           <select id="create-layout" name="layout">
@@ -698,6 +763,7 @@
       <p class="bt-disclaimer">This site is not affiliated with NinjaTrader, Databento, TradingView, or CME Group. You download your own data under your provider's terms. Signed out, the file stays in this browser. Signed in, a private copy is stored on your account and is not shared. For educational purposes only, not financial advice. Past or simulated results do not guarantee future results.</p>
 
       <h3>Databento</h3>
+      <p>In New manual backtest, open the Databento tab and save your own API key. The key stays in this browser. You see the exact cost before a download, a range you already saved is reused for $0, and a warning shows when estimated credit is under $15.</p>
       <ol class="bt-steps">
         <li>Create a free Databento account. New accounts start with a credit.</li>
         <li>Download a CSV with dataset <strong>GLBX.MDP3</strong>, symbol <strong>MNQ</strong>, schema <strong>ohlcv-1m</strong>, and the date range you want.</li>
@@ -895,6 +961,7 @@
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=12"></script>
-  <script src="backtest.js?v=23"></script>
+  <script src="databento.js?v=1"></script>
+  <script src="backtest.js?v=24"></script>
 </body>
 </html>
