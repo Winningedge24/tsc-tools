@@ -11,7 +11,7 @@
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=12">
-  <link rel="stylesheet" href="backtest.css?v=35">
+  <link rel="stylesheet" href="backtest.css?v=37">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -177,10 +177,20 @@
 
             <div class="bt-db-dates">
               <label class="field" for="db-start">Start date
-                <input id="db-start" type="date" aria-label="Start date">
+                <span class="bt-date">
+                  <input id="db-start" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="YYYY-MM-DD" maxlength="10" aria-label="Start date">
+                  <button type="button" class="bt-date-open" data-hist-for="db-start" aria-label="Open start date calendar" title="Calendar">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 3.5v4M16 3.5v4M4 10h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                  </button>
+                </span>
               </label>
               <label class="field" for="db-end">End date
-                <input id="db-end" type="date" aria-label="End date">
+                <span class="bt-date">
+                  <input id="db-end" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="YYYY-MM-DD" maxlength="10" aria-label="End date">
+                  <button type="button" class="bt-date-open" data-hist-for="db-end" aria-label="Open end date calendar" title="Calendar">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 3.5v4M16 3.5v4M4 10h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                  </button>
+                </span>
               </label>
             </div>
             <div class="bt-quick" id="db-presets" role="group" aria-label="Date range presets">
@@ -623,6 +633,17 @@
                 <p class="bt-gear-note">The Bracket panel moves the stop to the entry price.</p>
               </div>
             </div>
+            <div class="bt-field-row bt-bracket-row">
+              <label class="bt-olabel" for="order-bracket">Position Bracket
+                <select id="order-bracket" aria-label="Position Bracket">
+                  <option value="on" selected>Enabled</option>
+                  <option value="off">Disabled</option>
+                </select>
+              </label>
+              <button type="button" class="bt-iconbtn" id="bracket-gear" aria-label="Bracket settings" title="Bracket settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18"/></svg>
+              </button>
+            </div>
             <label class="bt-olabel" for="order-type">Order Type
               <select id="order-type">
                 <option value="market" selected>Market</option>
@@ -850,12 +871,25 @@
     </div>
 
     <section class="bt-panel" id="panel-trades" role="tabpanel" aria-labelledby="tab-trades">
+      <div class="bt-book-tabs" role="tablist" aria-label="Orders and positions">
+        <button type="button" role="tab" id="book-tab-orders" data-book="orders" aria-selected="false">Orders</button>
+        <button type="button" role="tab" id="book-tab-open" data-book="open" aria-selected="false">Open Positions <span class="bt-count" id="book-open-count">0</span></button>
+        <button type="button" role="tab" id="book-tab-closed" data-book="closed" aria-selected="true">Closed Positions</button>
+      </div>
+      <div id="book-orders" hidden>
+        <div class="table-wrap" id="orders-table"></div>
+      </div>
+      <div id="book-open" hidden>
+        <div class="table-wrap" id="open-positions-table"></div>
+      </div>
+      <div id="book-closed">
       <div class="bt-actions">
         <button type="button" class="btn" id="export">Export trades CSV</button>
         <button type="button" class="btn" id="to-journal">Add to journal</button>
       </div>
       <p class="note" id="trades-empty">No closed trades yet. Take one on the replay, then it shows up here.</p>
       <div class="table-wrap" id="trades-table"></div>
+      </div>
     </section>
 
     <section class="bt-panel" id="panel-positions" role="tabpanel" aria-labelledby="tab-positions" hidden>
@@ -1140,10 +1174,20 @@
         </div>
         <div class="bt-db-dates">
           <label class="field" for="switch-start">Start date
-            <input id="switch-start" type="date" aria-label="Start date">
+            <span class="bt-date">
+              <input id="switch-start" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="YYYY-MM-DD" maxlength="10" aria-label="Start date">
+              <button type="button" class="bt-date-open" data-hist-for="switch-start" aria-label="Open start date calendar" title="Calendar">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 3.5v4M16 3.5v4M4 10h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              </button>
+            </span>
           </label>
           <label class="field" for="switch-end">End date
-            <input id="switch-end" type="date" aria-label="End date">
+            <span class="bt-date">
+              <input id="switch-end" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="YYYY-MM-DD" maxlength="10" aria-label="End date">
+              <button type="button" class="bt-date-open" data-hist-for="switch-end" aria-label="Open end date calendar" title="Calendar">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 3.5v4M16 3.5v4M4 10h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              </button>
+            </span>
           </label>
         </div>
         <p class="bt-switch-range" id="switch-range">Load a replay to switch symbols.</p>
@@ -1172,11 +1216,11 @@
   <script src="journal-adapter.js?v=1"></script>
   <script src="drawings.js?v=14"></script>
   <script src="pine.js?v=2"></script>
-  <script src="chart-ui.js?v=23"></script>
+  <script src="chart-ui.js?v=25"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=12"></script>
   <script src="databento.js?v=2"></script>
-  <script src="backtest.js?v=31"></script>
+  <script src="backtest.js?v=33"></script>
 </body>
 </html>
