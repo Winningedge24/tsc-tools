@@ -394,7 +394,10 @@
           secondsVisible: false,
           visible: timeVisible !== false,
           rightOffset: 4,
-          shiftVisibleRangeOnNewBar: false
+          shiftVisibleRangeOnNewBar: false,
+          minBarSpacing: 0.02,
+          fixLeftEdge: false,
+          fixRightEdge: false
         },
         crosshair: {
           mode: LightweightCharts.CrosshairMode.Normal,
@@ -1409,6 +1412,12 @@
       if (!host) return;
       var open = document.querySelectorAll(".bt-pane.is-settings");
       for (var i = 0; i < open.length; i++) open[i].classList.remove("is-settings");
+      var menu = $("ind-menu");
+      var slot = $("ind-settings");
+      if (menu && slot && !menu.hidden && document.body.classList.contains("bt-mobile-replay")) {
+        if (host.parentNode !== slot) slot.appendChild(host);
+        return;
+      }
       var parent = $("legend");
       var kind = paneKind(study);
       if (kind && panes[kind]) {
@@ -1528,7 +1537,7 @@
       return !!(target.closest("#legend") || target.closest(".bt-pane-legend") || target.closest("#study-settings"));
     }
 
-    function openSettings(id) {
+    function openSettings(id, keepMenu) {
       selectedId = id;
       if (settingsId === id) {
         closeSettings();
@@ -1537,7 +1546,7 @@
       }
       settingsId = id;
       closeDrawMenu();
-      setMenu(false);
+      if (!keepMenu) setMenu(false);
       setDrawSheet(false);
       renderSettings();
       paintSelection();
@@ -1606,6 +1615,25 @@
         html += '<button type="button" class="bt-cat" data-add="' + item.type + '"><span>' + deps.esc(item.name) + (on ? " ✓" : "") + "</span><small>" + deps.esc(item.blurb) + "</small></button>";
       });
       host.innerHTML = html || '<p class="bt-cat-empty">No matching indicator.</p>';
+      renderActiveStudies();
+    }
+
+    function renderActiveStudies() {
+      var host = $("ind-active");
+      if (!host) return;
+      if (!S.studies.length) {
+        host.innerHTML = "";
+        return;
+      }
+      var html = '<p class="bt-menu-kicker">On chart</p>';
+      S.studies.forEach(function (study) {
+        var id = deps.esc(study.id);
+        var name = deps.esc(labelOf(study));
+        html += '<div class="bt-ind-on"><span>' + name + '</span>' +
+          '<button type="button" data-ind-act="gear" data-id="' + id + '">Edit</button>' +
+          '<button type="button" data-ind-act="x" data-id="' + id + '">Remove</button></div>';
+      });
+      host.innerHTML = html;
     }
 
     function setMenu(open) {
@@ -1624,6 +1652,12 @@
       btn.setAttribute("aria-expanded", open ? "true" : "false");
       var search = $("ind-search");
       if (open) {
+        var moreSheet = $("bt-m-more-sheet");
+        if (moreSheet) moreSheet.hidden = true;
+        var moreBtn = $("bt-m-more");
+        if (moreBtn) moreBtn.setAttribute("aria-expanded", "false");
+        renderActiveStudies();
+        if (deps.onIndicatorsOpen) deps.onIndicatorsOpen();
         if (search) {
           search.value = "";
           renderCatalog("");
@@ -1754,7 +1788,11 @@
       menu.hidden = false;
       menu.setAttribute("aria-label", group.tools[0][2]);
       var rect = anchor.getBoundingClientRect();
-      menu.style.left = Math.round(rect.right + 6) + "px";
+      var width = menu.offsetWidth || 220;
+      var left = rect.right + 6;
+      if (left + width > window.innerWidth - 8) left = Math.max(8, rect.left - width - 6);
+      if (left + width > window.innerWidth - 8) left = Math.max(8, window.innerWidth - width - 8);
+      menu.style.left = Math.round(left) + "px";
       menu.style.top = Math.round(rect.top) + "px";
       var height = menu.offsetHeight || 0;
       var top = rect.top;
@@ -1847,6 +1885,7 @@
       html += '<button type="button" class="bt-tool" data-action="lock" aria-pressed="false" title="Lock all drawings" aria-label="Lock all drawings">' + icon("unlock") + "</button>";
       html += '<button type="button" class="bt-tool" data-action="hide" aria-pressed="false" title="Hide all drawings" aria-label="Hide all drawings">' + icon("eyebrush") + "</button>";
       html += '<span class="bt-rail-sep"></span>';
+      html += '<button type="button" class="bt-tool bt-tool-eraser" data-tool="eraser" aria-pressed="false" title="Eraser" aria-label="Eraser">' + icon("eraser") + "</button>";
       html += '<button type="button" class="bt-tool bt-clear" data-action="clear" title="Remove drawings" aria-label="Remove drawings">' + icon("trash") + "</button>";
       html += '<label class="bt-swatch" title="Drawing color"><input id="draw-color" type="color" value="' + theme().accent + '" aria-label="Drawing color"></label>';
       html += "</div>";
@@ -2862,6 +2901,10 @@
         if (range) node.dataset.logicalRange = Number(range.from).toFixed(3) + ":" + Number(range.to).toFixed(3);
       } catch (err) { /* chart not ready */ }
       try {
+        var spacing = S.chart.timeScale().options().barSpacing;
+        if (spacing != null && isFinite(spacing)) node.dataset.barSpacing = Number(spacing).toFixed(3);
+      } catch (err3) { /* scale not ready */ }
+      try {
         var box = innerPriceWindow(node, S.chart, S.candle);
         if (box) node.dataset.priceWindow = Number(box.from).toFixed(4) + ":" + Number(box.to).toFixed(4);
       } catch (err2) { /* scale not ready */ }
@@ -2886,6 +2929,83 @@
     }
 
     function bindPointers(el) {
+      var pinch = null;
+      var timeZoom = null;
+      var priceTap = null;
+
+      function pinchDistance(touches) {
+        var dx = touches[0].clientX - touches[1].clientX;
+        var dy = touches[0].clientY - touches[1].clientY;
+        return Math.max(1, Math.sqrt(dx * dx + dy * dy));
+      }
+
+      function loadedHalf() {
+        var bars = S.painted && S.painted.length ? S.painted.length : 200;
+        return (bars + 24) / 2;
+      }
+
+      function applyTimeSpan(from, to) {
+        if (!S.chart || !(to > from)) return;
+        try { S.chart.timeScale().setVisibleLogicalRange({ from: from, to: to }); } catch (err) { /* chart gone */ }
+        scheduleChartChrome();
+      }
+
+      function beginPinch(event) {
+        if (!S.chart || !event.touches || event.touches.length < 2) return;
+        finishHold("cancel");
+        endPan();
+        scaleDrag = null;
+        timeZoom = null;
+        priceTap = null;
+        if (drawings && drawings.cancelGesture) drawings.cancelGesture();
+        var range = null;
+        try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
+        if (!range) return;
+        pinch = { dist: pinchDistance(event.touches), from: range.from, to: range.to };
+        if (event.cancelable) event.preventDefault();
+        event.stopPropagation();
+      }
+
+      function movePinch(event) {
+        if (!pinch || !S.chart || !event.touches || event.touches.length < 2) return;
+        var scale = pinch.dist / pinchDistance(event.touches);
+        if (scale < 0.15) scale = 0.15;
+        if (scale > 8) scale = 8;
+        var mid = (pinch.from + pinch.to) / 2;
+        var half = (pinch.to - pinch.from) / 2 * scale;
+        if (half < 2) half = 2;
+        var cap = loadedHalf();
+        if (half > cap) half = cap;
+        applyTimeSpan(mid - half, mid + half);
+        if (event.cancelable) event.preventDefault();
+        event.stopPropagation();
+      }
+
+      function beginTimeZoom(event) {
+        if (!S.chart) return;
+        finishHold("cancel");
+        endPan();
+        var range = null;
+        try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
+        if (!range) return;
+        timeZoom = { id: event.pointerId, x: event.clientX, from: range.from, to: range.to };
+        try { el.setPointerCapture(event.pointerId); } catch (err2) { /* ignore */ }
+      }
+
+      function moveTimeZoom(event) {
+        if (!timeZoom || timeZoom.id !== event.pointerId || !S.chart) return false;
+        var factor = Math.exp((event.clientX - timeZoom.x) / 220);
+        if (factor < 0.15) factor = 0.15;
+        if (factor > 8) factor = 8;
+        var mid = (timeZoom.from + timeZoom.to) / 2;
+        var half = (timeZoom.to - timeZoom.from) / 2 / factor;
+        if (half < 2) half = 2;
+        var cap = loadedHalf();
+        if (half > cap) half = cap;
+        applyTimeSpan(mid - half, mid + half);
+        return true;
+      }
+
       function touchClaimsChart(point) {
         if (draggingBracketLeg) return true;
         if (hitLine(point)) return true;
@@ -2893,11 +3013,10 @@
         return toolNow !== "select" && toolNow !== "crosshair";
       }
 
-      var priceTap = null;
       el.addEventListener("touchstart", function (event) {
         if (!event.changedTouches || !event.changedTouches.length) return;
         if (event.touches && event.touches.length > 1) {
-          finishHold("cancel");
+          beginPinch(event);
           priceTap = null;
           return;
         }
@@ -2914,6 +3033,12 @@
         event.stopPropagation();
       }, { capture: true, passive: false });
       el.addEventListener("touchmove", function (event) {
+        if (event.touches && event.touches.length > 1) {
+          if (!pinch) beginPinch(event);
+          else movePinch(event);
+          return;
+        }
+        if (pinch) return;
         if (hold && !hold.settled) {
           var held = event.changedTouches && event.changedTouches[0];
           if (!held) return;
@@ -2946,6 +3071,7 @@
         priceTap = { t: now, x: t.clientX, y: t.clientY, moved: false };
       }, { capture: true, passive: true });
       function endOwnedTouch(event) {
+        if (pinch && (!event.touches || event.touches.length < 2)) pinch = null;
         if (!hold || hold.settled) return;
         var t = event.changedTouches && event.changedTouches[0];
         if (!t) return;
@@ -2988,6 +3114,17 @@
         if (box.scaleW > 0 && x >= rect.width - box.scaleW && x <= rect.width) return true;
         if (box.timeH > 0 && y >= rect.height - box.timeH && y <= rect.height) return true;
         return false;
+      }
+
+      function timeScaleHit(event) {
+        if (!S.chart || !event) return false;
+        var rect = el.getBoundingClientRect();
+        var x = event.clientX - rect.left;
+        var y = event.clientY - rect.top;
+        var box = scaleMetrics();
+        if (!(box.timeH > 0) || y < rect.height - box.timeH || y > rect.height) return false;
+        if (box.scaleW > 0 && x >= rect.width - box.scaleW) return false;
+        return true;
       }
 
       function priceAxisHit(event) {
@@ -3234,6 +3371,15 @@
           finishHold("cancel");
           if (drawings) drawings.cancelGesture();
           endPan();
+          scaleDrag = null;
+          timeZoom = null;
+          return;
+        }
+        if (event.pointerType === "touch" && timeScaleHit(event)) {
+          finishHold("cancel");
+          beginTimeZoom(event);
+          event.preventDefault();
+          event.stopPropagation();
           return;
         }
         if (deps.barPickActive && deps.barPickActive()) {
@@ -3278,6 +3424,13 @@
       el.addEventListener("pointermove", function (event) {
         if (draggingBracketLeg || S.drag) {
           applyBracketDrag(event);
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        if (pinch) return;
+        if (timeZoom && timeZoom.id === event.pointerId) {
+          moveTimeZoom(event);
           event.preventDefault();
           event.stopPropagation();
           return;
@@ -3332,6 +3485,10 @@
           event.stopPropagation();
           return;
         }
+        if (timeZoom && timeZoom.id === event.pointerId) {
+          moveTimeZoom(event);
+          return;
+        }
         if (scaleDrag && scaleDrag.id === event.pointerId) {
           movePriceScale(event);
           return;
@@ -3342,6 +3499,10 @@
       function endPointer(event) {
         if (event && event.pointerId != null) delete pointers[event.pointerId];
         if (event && event.__btBracket) return;
+        if (timeZoom && event && timeZoom.id === event.pointerId) {
+          timeZoom = null;
+          return;
+        }
         if (scaleDrag && event && scaleDrag.id === event.pointerId) {
           scaleDrag = null;
           if (el.style.cursor === "ns-resize") el.style.cursor = "";
@@ -4138,7 +4299,13 @@
       if (!menu || !btn) return;
       menu.hidden = !open;
       btn.setAttribute("aria-expanded", open ? "true" : "false");
-      if (open) updateTypeButton();
+      if (open) {
+        var moreSheet = $("bt-m-more-sheet");
+        if (moreSheet) moreSheet.hidden = true;
+        var moreBtn = $("bt-m-more");
+        if (moreBtn) moreBtn.setAttribute("aria-expanded", "false");
+        updateTypeButton();
+      }
     }
 
     function setDisplay(id) {
@@ -4442,10 +4609,21 @@
       var search = $("ind-search");
       if (search) search.addEventListener("input", function () { renderCatalog(search.value); });
       var list = $("ind-list");
-      if (list) {
-        list.addEventListener("click", function (event) {
+      var indMenu = $("ind-menu");
+      if (indMenu) {
+        indMenu.addEventListener("click", function (event) {
+          var active = event.target.closest ? event.target.closest("[data-ind-act]") : null;
+          if (active && indMenu.contains(active)) {
+            event.preventDefault();
+            event.stopPropagation();
+            var studyId = active.getAttribute("data-id");
+            if (active.getAttribute("data-ind-act") === "x") removeStudy(studyId);
+            else openSettings(studyId, true);
+            renderActiveStudies();
+            return;
+          }
           var btn = event.target.closest ? event.target.closest("[data-add]") : null;
-          if (!btn) return;
+          if (!btn || !list || !list.contains(btn)) return;
           addStudy(btn.getAttribute("data-add"));
           setMenu(false);
         });

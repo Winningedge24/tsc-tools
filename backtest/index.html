@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <script>try{var d=localStorage.getItem("tsc-bt-theme")==="dark",r=document.documentElement;r.setAttribute("data-theme",d?"dark":"light");r.style.colorScheme=d?"dark":"light";r.style.backgroundColor=d?"#101418":"#f4f6f8";if(window.matchMedia&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!("CSSViewTransitionRule"in window))r.classList.add("site-enter");addEventListener("pageshow",function(e){if(e.persisted)r.classList.remove("site-enter");});}catch(e){}</script>
+  <script>try{var d=localStorage.getItem("tsc-bt-theme")==="dark",r=document.documentElement;r.setAttribute("data-theme",d?"dark":"light");r.style.colorScheme=d?"dark":"light";r.style.backgroundColor=d?"#101418":"#f4f6f8";if(window.matchMedia&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!("CSSViewTransitionRule"in window))r.classList.add("site-enter");try{if(sessionStorage.getItem("tsc-nav-transition")==="1")r.classList.add("tsc-nav-on");}catch(err){}addEventListener("pageshow",function(e){if(e.persisted){r.classList.remove("site-enter");r.classList.remove("tsc-nav-on");r.classList.remove("tsc-nav-out");try{sessionStorage.removeItem("tsc-nav-transition");}catch(err2){}}});}catch(e){}</script>
   <meta name="description" content="Manual replay backtester for futures practice. Upload your own CSV or try a Bitcoin demo. Signed out, the file stays in this browser. Signed in, a private copy syncs to your account. Educational only, not financial advice.">
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
@@ -462,8 +462,11 @@
             </button>
             <div class="bt-menu" id="ind-menu" hidden>
               <input id="ind-search" type="search" placeholder="Search indicators" aria-label="Search indicators" autocomplete="off">
+              <div id="ind-active"></div>
               <div id="ind-list"></div>
-              <p class="bt-menu-note">Indicators use only bars the replay has revealed.</p>
+              <div id="ind-settings"></div>
+              <div id="ind-pine"></div>
+              <p class="bt-menu-note">Indicators use only bars the replay has revealed. Pine scripts run on the revealed bars.</p>
             </div>
           </div>
           <span class="bt-bar-sep" aria-hidden="true"></span>
@@ -1023,46 +1026,48 @@
     </div>
     </div>
     <div id="bt-mobile-terminal" class="bt-m-term" hidden>
-      <header class="bt-m-top" id="bt-m-top"></header>
-      <div class="bt-m-tools" id="bt-m-tools" role="toolbar" aria-label="Chart and replay">
-        <button type="button" class="bt-m-speed" id="bt-m-speed" aria-label="Playback speed">2x</button>
+      <div class="bt-m-tools" id="bt-m-tools" role="toolbar" aria-label="Chart tools">
+        <button type="button" class="bt-m-more" id="bt-m-more" aria-expanded="false" aria-controls="bt-m-more-sheet" aria-label="More replay settings">More</button>
+        <button type="button" class="bt-m-speed" id="bt-m-speed" hidden aria-label="Playback speed">2x</button>
+      </div>
+      <div class="bt-m-more-sheet" id="bt-m-more-sheet" hidden>
+        <div class="bt-m-more-bar">
+          <strong>Replay settings</strong>
+          <button type="button" class="btn" id="bt-m-more-close">Close</button>
+        </div>
+        <div id="bt-m-more-body"></div>
       </div>
       <div class="bt-m-chart" id="bt-m-chart">
         <p class="bt-m-attr">Charts by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">Lightweight Charts</a></p>
       </div>
+      <div class="bt-m-play" id="bt-m-play" role="group" aria-label="Replay playback"></div>
       <footer class="bt-m-dock" id="bt-m-dock">
         <div class="bt-m-sheet" id="bt-m-sheet" hidden>
           <div class="bt-m-sheet-tabs" role="tablist" aria-label="Replay panels">
-            <button type="button" data-m-tab="order" aria-selected="false">Order</button>
+            <button type="button" data-m-tab="order" aria-selected="true">Order</button>
             <button type="button" data-m-tab="bracket" aria-selected="false">Bracket</button>
-            <button type="button" data-m-tab="open" aria-selected="true">Open Positions</button>
+            <button type="button" data-m-tab="open" aria-selected="false">Open Positions</button>
             <button type="button" data-m-tab="closed" aria-selected="false">Closed Positions</button>
             <button type="button" data-m-tab="trades" aria-selected="false">Trades</button>
             <button type="button" data-m-tab="results" aria-selected="false">Results</button>
             <button type="button" data-m-tab="replay" aria-selected="false">Replay</button>
           </div>
           <div class="bt-m-sheet-panes">
-            <div data-m-pane="order" id="bt-m-pane-order" hidden></div>
+            <div data-m-pane="order" id="bt-m-pane-order"></div>
             <div data-m-pane="bracket" id="bt-m-pane-bracket" hidden></div>
-            <div data-m-pane="open" id="bt-m-pane-open"></div>
+            <div data-m-pane="open" id="bt-m-pane-open" hidden></div>
             <div data-m-pane="closed" id="bt-m-pane-closed" hidden></div>
             <div data-m-pane="trades" id="bt-m-pane-trades" hidden></div>
             <div data-m-pane="results" id="bt-m-pane-results" hidden></div>
             <div data-m-pane="replay" id="bt-m-pane-replay" hidden>
-              <p class="bt-m-kicker">Rewind</p>
-              <div class="bt-m-rewind" id="bt-m-rewind"></div>
-              <p class="bt-m-kicker">Date jump</p>
-              <button type="button" class="btn" id="bt-m-jump">Date jump</button>
-              <p class="bt-m-kicker">Speed</p>
-              <div id="bt-m-speed-slot"></div>
+              <p class="bt-m-kicker">Step and select</p>
+              <div class="bt-m-replay-extra" id="bt-m-replay-extra"></div>
               <p class="bt-m-kicker">Timezone</p>
               <div class="bt-m-tz" role="group" aria-label="Timezone">
                 <button type="button" data-m-tz="ET" aria-pressed="true">ET</button>
                 <button type="button" data-m-tz="CT" aria-pressed="false">CT</button>
                 <button type="button" data-m-tz="PT" aria-pressed="false">PT</button>
               </div>
-              <p class="bt-m-kicker">Session</p>
-              <div id="bt-m-restart"></div>
             </div>
           </div>
         </div>
@@ -1316,11 +1321,11 @@
   <script src="pine.js?v=3"></script>
   <script src="chart-window.js?v=1"></script>
   <script src="data-jobs.js?v=1"></script>
-  <script src="chart-ui.js?v=30"></script>
+  <script src="chart-ui.js?v=31"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
-  <script src="../assets/site-nav.js?v=17"></script>
+  <script src="../assets/site-nav.js?v=18"></script>
   <script src="databento.js?v=3"></script>
-  <script src="backtest.js?v=42"></script>
+  <script src="backtest.js?v=43"></script>
 </body>
 </html>

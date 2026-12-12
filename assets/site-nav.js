@@ -31,8 +31,13 @@
   }
 
   window.addEventListener("pageshow", function (event) {
-    if (event.persisted) clearEntryFade();
+    if (!event.persisted) return;
+    clearEntryFade();
+    root.classList.remove("tsc-nav-on", "tsc-nav-out");
+    try { sessionStorage.removeItem("tsc-nav-transition"); } catch (err) { /* private mode */ }
   });
+
+  bindSectionLoader();
 
   if (!root.classList.contains("site-enter") && !motionReduced() && !supportsCrossDocumentVT() && document.readyState === "loading") {
     root.classList.add("site-enter");
@@ -584,6 +589,63 @@
 
     page.addEventListener("pointerover", fromEvent, true);
     page.addEventListener("focusin", fromEvent, true);
+  }
+
+  function bindSectionLoader() {
+    if (window.__tscNavLoader) return;
+    window.__tscNavLoader = true;
+    var token = 0;
+
+    function dismissNavLoader() {
+      if (!root.classList.contains("tsc-nav-on")) {
+        try { sessionStorage.removeItem("tsc-nav-transition"); } catch (err) { /* private mode */ }
+        return;
+      }
+      root.classList.add("tsc-nav-out");
+      setTimeout(function () {
+        root.classList.remove("tsc-nav-on", "tsc-nav-out");
+        try { sessionStorage.removeItem("tsc-nav-transition"); } catch (err) { /* private mode */ }
+      }, 200);
+    }
+
+    function scheduleDismiss() {
+      if (!root.classList.contains("tsc-nav-on")) return;
+      var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+      raf(function () { raf(dismissNavLoader); });
+    }
+
+    function sectionUrl(anchor) {
+      if (!anchor || anchor.hasAttribute("download")) return "";
+      var target = anchor.getAttribute("target");
+      if (target && target !== "_self") return "";
+      var url;
+      try { url = new URL(anchor.href, window.location.href); }
+      catch (err) { return ""; }
+      if (url.origin !== window.location.origin) return "";
+      if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return "";
+      return url.href;
+    }
+
+    document.addEventListener("click", function (event) {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      var target = event.target;
+      if (!target || !target.closest) return;
+      var anchor = target.closest("a[href]");
+      if (!sectionUrl(anchor)) return;
+      token += 1;
+      var mine = token;
+      root.classList.add("tsc-nav-on");
+      root.classList.remove("tsc-nav-out");
+      try { sessionStorage.setItem("tsc-nav-transition", "1"); } catch (err) { /* private mode */ }
+      setTimeout(function () {
+        if (mine !== token) return;
+        if (root.classList.contains("tsc-nav-on") && !root.classList.contains("tsc-nav-out")) dismissNavLoader();
+      }, 4000);
+    }, true);
+
+    scheduleDismiss();
   }
 
   function bindPhoneKeyboard() {

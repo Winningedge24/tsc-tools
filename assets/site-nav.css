@@ -275,3 +275,52 @@ html[data-theme="dark"] .site-menu .submenu a:focus-visible {
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+/* Section navigation overlay. The head script adds tsc-nav-on before paint
+   so a dark theme never flashes white. */
+html.tsc-nav-on::before,
+html.tsc-nav-on::after {
+  position: fixed;
+  pointer-events: none;
+}
+html.tsc-nav-on::before {
+  content: "";
+  inset: 0;
+  z-index: 200000;
+  background-color: #f4f6f8;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20132%20108%22%3E%3Crect%20x%3D%2242%22%20y%3D%224%22%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2212%22%20fill%3D%22%230f5c56%22%2F%3E%3Cpath%20d%3D%22M54%2040V24L66%2018L78%2024V40L66%2046Z%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M66%2018V46%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.8%22%2F%3E%3Cpath%20d%3D%22M58%2032H62M70%2030H74%22%20stroke%3D%22%23d7f3ef%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Ctext%20x%3D%2266%22%20y%3D%2280%22%20text-anchor%3D%22middle%22%20font-family%3D%22ui-sans-serif%2Csystem-ui%2Csans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20fill%3D%22%2317302c%22%3ETSC%20Tools%3C%2Ftext%3E%3C%2Fsvg%3E");
+  background-repeat: no-repeat;
+  background-position: center calc(50% - 8px);
+  background-size: 132px 108px;
+}
+html[data-theme="dark"].tsc-nav-on::before {
+  background-color: #101418;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20132%20108%22%3E%3Crect%20x%3D%2242%22%20y%3D%224%22%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2212%22%20fill%3D%22%230f5c56%22%2F%3E%3Cpath%20d%3D%22M54%2040V24L66%2018L78%2024V40L66%2046Z%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M66%2018V46%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.8%22%2F%3E%3Cpath%20d%3D%22M58%2032H62M70%2030H74%22%20stroke%3D%22%23d7f3ef%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Ctext%20x%3D%2266%22%20y%3D%2280%22%20text-anchor%3D%22middle%22%20font-family%3D%22ui-sans-serif%2Csystem-ui%2Csans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20fill%3D%22%23d7f3ef%22%3ETSC%20Tools%3C%2Ftext%3E%3C%2Fsvg%3E");
+}
+html.tsc-nav-on::after {
+  content: "";
+  z-index: 200001;
+  left: 50%;
+  top: calc(50% + 58px);
+  width: 96px;
+  height: 3px;
+  margin-left: -48px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, #0f5c56, transparent);
+  background-size: 200% 100%;
+  animation: tsc-nav-bar 900ms ease-in-out infinite;
+}
+@keyframes tsc-nav-bar {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+html.tsc-nav-on.tsc-nav-out::before,
+html.tsc-nav-on.tsc-nav-out::after {
+  opacity: 0;
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  html.tsc-nav-on::after { animation: none; }
+  html.tsc-nav-on.tsc-nav-out::before,
+  html.tsc-nav-on.tsc-nav-out::after { transition: none; }
+}

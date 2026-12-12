@@ -253,6 +253,11 @@
       var on = id === name;
       var panel = $("panel-" + id);
       var tab = $("tab-" + id);
+      var term = $("bt-mobile-terminal");
+      if (panel && term && term.contains(panel) && document.body.classList.contains("bt-mobile-replay")) {
+        if (tab) tab.setAttribute("aria-selected", on ? "true" : "false");
+        return;
+      }
       if (panel) panel.hidden = !on;
       if (tab) tab.setAttribute("aria-selected", on ? "true" : "false");
     });
@@ -8056,14 +8061,38 @@
     document.querySelectorAll("[data-m-pane]").forEach(function (pane) {
       pane.hidden = pane.getAttribute("data-m-pane") !== id;
     });
-    if (id === "order" || id === "bracket") renderTicket();
-    if (id === "open") renderPositions();
-    if (id === "closed" || id === "trades") renderTrades();
+    if (id === "order") {
+      if ($("ticket-pane-order")) $("ticket-pane-order").hidden = false;
+      renderOrders();
+      renderTicket();
+    }
+    if (id === "bracket") {
+      if ($("ticket-pane-bracket")) $("ticket-pane-bracket").hidden = false;
+      renderTicket();
+    }
+    if (id === "open") {
+      if ($("panel-openpos")) $("panel-openpos").hidden = false;
+      renderPositions();
+    }
+    if (id === "closed") {
+      if ($("panel-closed")) $("panel-closed").hidden = false;
+      renderClosed();
+    }
+    if (id === "trades") {
+      if ($("panel-trades")) $("panel-trades").hidden = false;
+      renderTrades();
+      renderOrders();
+    }
     if (id === "results") {
+      if ($("panel-results")) $("panel-results").hidden = false;
+      if ($("prop-panel")) $("prop-panel").hidden = false;
       renderStats();
       renderProp();
     }
-    if (id === "replay") syncMobileTz();
+    if (id === "replay") {
+      if ($("panel-settings")) $("panel-settings").hidden = false;
+      syncMobileTz();
+    }
   }
 
   function mountMobileReplay() {
@@ -8073,38 +8102,61 @@
     mobileHomes = [];
     document.body.classList.add("bt-mobile-replay");
     term.hidden = false;
-    takeMobile($("replay-back"), $("bt-m-top"));
-    takeMobile($("acct-switch"), $("bt-m-top"));
-    takeMobile($("metric-rpl"), $("bt-m-top"));
-    takeMobile($("metric-upl"), $("bt-m-top"));
     var tools = $("bt-m-tools");
-    takeMobile($("play"), tools);
-    takeMobile($("step"), tools);
-    takeMobile($("bt-m-speed"), tools);
+    var more = $("bt-m-more-body");
+    var play = $("bt-m-play");
+    takeMobile($("replay-back"), more);
+    takeMobile($("acct-switch"), more);
+    takeMobile($("metric-bal"), more);
+    takeMobile($("metric-mll"), more);
+    takeMobile($("metric-rpl"), more);
+    takeMobile($("metric-upl"), more);
+    takeMobile($("metric-target"), more);
+    takeMobile($("activate-funded"), more);
     takeMobile(document.querySelector(".bt-symbol-wrap"), tools);
     takeMobile($("tf"), tools);
     takeMobile(document.querySelector(".bt-type-wrap"), tools);
     takeMobile(document.querySelector("[data-chart-pane='a'] .bt-ind-wrap"), tools);
     takeMobile($("draw-toggle"), tools);
     takeMobile(document.querySelector("[data-chart-pane='a'] .bt-history"), tools);
-    takeMobile($("clock-wrap"), tools);
+    takeMobile($("bt-m-more"), tools);
+    takeMobile($("chart-tabs"), more);
+    takeMobile($("chart-settings-menu"), more);
+    takeMobile($("replay-restart"), more);
+    takeMobile($("layout-reset"), more);
+    takeMobile($("side-sessions"), more);
+    takeMobile($("panel-settings"), more);
+    takeMobile($("panel-data"), more);
+    takeMobile($("step-back"), play);
+    takeMobile($("reverse-play"), play);
+    takeMobile($("play"), play);
+    takeMobile($("step"), play);
+    takeMobile(document.querySelector(".bt-speed"), play);
+    takeMobile($("clock-wrap"), play);
     takeMobile($("toolbar"), $("bt-m-chart"));
     takeMobile($("plot"), $("bt-m-chart"));
+    takeMobile($("pane-stack"), $("bt-m-chart"));
+    takeMobile($("chart-pane-b"), $("bt-m-chart"));
     takeMobile($("open-line"), $("bt-m-open-slot"));
     takeMobile(document.querySelector("#ticket .bt-qty"), $("bt-m-qty"));
     takeMobile($("btn-buy"), $("bt-m-buy-slot"));
     takeMobile($("btn-sell"), $("bt-m-sell-slot"));
     takeMobile($("ticket-pane-order"), $("bt-m-pane-order"));
+    takeMobile($("orders-table"), $("bt-m-pane-order"));
     takeMobile($("ticket-pane-bracket"), $("bt-m-pane-bracket"));
     takeMobile($("panel-openpos"), $("bt-m-pane-open"));
     takeMobile($("panel-closed"), $("bt-m-pane-closed"));
     takeMobile($("panel-trades"), $("bt-m-pane-trades"));
     takeMobile($("panel-results"), $("bt-m-pane-results"));
     takeMobile($("prop-panel"), $("bt-m-pane-results"));
-    takeMobile($("step-back"), $("bt-m-rewind"));
-    takeMobile($("reverse-play"), $("bt-m-rewind"));
-    takeMobile(document.querySelector(".bt-speed"), $("bt-m-speed-slot"));
-    takeMobile($("replay-restart"), $("bt-m-restart"));
+    takeMobile($("select-bar"), $("bt-m-replay-extra"));
+    takeMobile($("step-tf"), $("bt-m-replay-extra"));
+    takeMobile($("side-scripts"), $("ind-pine"));
+    ["side-sessions", "side-scripts", "panel-settings", "panel-data", "ticket-pane-order", "prop-panel"].forEach(function (id) {
+      if ($(id)) $(id).hidden = false;
+    });
+    if ($("chart-settings-menu")) $("chart-settings-menu").classList.add("is-open");
+    renderSideLibrary();
     renderTicket();
     syncSpeedLabel();
     if (window.requestAnimationFrame) {
@@ -8135,6 +8187,19 @@
       handle.setAttribute("aria-expanded", "false");
       handle.textContent = "^";
     }
+    var moreSheet = $("bt-m-more-sheet");
+    if (moreSheet) moreSheet.hidden = true;
+    if ($("bt-m-more")) $("bt-m-more").setAttribute("aria-expanded", "false");
+    if ($("chart-settings-menu")) $("chart-settings-menu").classList.remove("is-open");
+    if ($("side-sessions")) $("side-sessions").hidden = true;
+    if ($("side-scripts")) $("side-scripts").hidden = true;
+    if ($("ticket-pane-bracket")) $("ticket-pane-bracket").hidden = true;
+    ["panel-settings", "panel-data", "panel-openpos", "panel-closed", "panel-results"].forEach(function (id) {
+      if ($(id)) $(id).hidden = true;
+    });
+    if ($("panel-trades")) $("panel-trades").hidden = false;
+    if ($("ticket-pane-order")) $("ticket-pane-order").hidden = false;
+    showPanel("trades");
     renderTicket();
     if (chartUi && chartUi.fit) chartUi.fit();
   }
@@ -8155,7 +8220,7 @@
       sheet.hidden = !open;
       handle.setAttribute("aria-expanded", open ? "true" : "false");
       handle.textContent = open ? "v" : "^";
-      if (open) showMobileSheetTab("open");
+      if (open) showMobileSheetTab("order");
     });
     document.querySelectorAll("[data-m-tab]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -8186,6 +8251,26 @@
     if ($("bt-m-jump")) $("bt-m-jump").addEventListener("click", function () {
       if ($("clock")) $("clock").click();
     });
+    var moreBtn = $("bt-m-more");
+    var moreSheet = $("bt-m-more-sheet");
+    function setMore(open) {
+      if (!moreSheet || !moreBtn) return;
+      moreSheet.hidden = !open;
+      moreBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) {
+        if ($("side-sessions")) $("side-sessions").hidden = false;
+        if ($("panel-settings")) $("panel-settings").hidden = false;
+        if ($("panel-data")) $("panel-data").hidden = false;
+        renderSideLibrary();
+      }
+    }
+    if (moreBtn && moreSheet) {
+      moreBtn.addEventListener("click", function (event) {
+        event.stopPropagation();
+        setMore(moreSheet.hidden);
+      });
+    }
+    if ($("bt-m-more-close")) $("bt-m-more-close").addEventListener("click", function () { setMore(false); });
     document.querySelectorAll("[data-m-tz]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var zone = btn.getAttribute("data-m-tz");
@@ -10342,6 +10427,11 @@
     ["sessions", "scripts"].forEach(function (name) {
       var el = $(name === "sessions" ? "side-sessions" : "side-scripts");
       if (!el) return;
+      var term = $("bt-mobile-terminal");
+      if (term && term.contains(el) && document.body.classList.contains("bt-mobile-replay")) {
+        el.hidden = false;
+        return;
+      }
       var show = desktop && railState.open && railState.tab === name;
       el.hidden = !show;
     });
@@ -10852,6 +10942,10 @@
       onReverse: reverseOpenPosition,
       onClose: function () { closeOpenPosition("Closed"); },
       onStudiesChange: function () { scheduleSave(); noteUndo(); },
+      onIndicatorsOpen: function () {
+        if ($("side-scripts")) $("side-scripts").hidden = false;
+        renderScriptList();
+      },
       onDrawingsChange: function () { scheduleSave(); noteUndo(); },
       onChartType: function () { paint(false, { keepRange: true }); noteUndo(); },
       onVisibleRange: function (range) {
