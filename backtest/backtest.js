@@ -18,7 +18,16 @@
     }
   } catch (err) { /* keep the order panel open */ }
   var VIEW_MODE_KEY = "tsc-bt-sessions-view";
+  var THEME_KEY = "tsc-bt-theme";
+  var OTAB_KEY = "tsc-bt-order-tabs";
+  var OTABS = [
+    { id: "market", label: "Market" },
+    { id: "limit", label: "Limit" },
+    { id: "stop", label: "Stop" },
+    { id: "bracket", label: "Bracket" }
+  ];
   var chartUi = null;
+  var orderTab = "market";
 
   var S = {
     bars: [],
@@ -312,6 +321,16 @@
     if ($("commission")) S.settings.commission = Math.max(0, num($("commission").value, 0));
     S.settings.riskMode = "points";
     syncDistancesFromInputs();
+    if ($("contracts")) {
+      var rawQty = $("contracts").value;
+      if (!(document.activeElement === $("contracts") && rawQty === "")) {
+        var typedQty = Math.round(Number(rawQty));
+        if (typedQty >= 1) {
+          S.settings.riskSizing = "contracts";
+          S.settings.riskValue = typedQty;
+        }
+      }
+    }
     if ($("risk-amount") && document.activeElement === $("risk-amount")) {
       var live = blankNum($("risk-amount").value);
       if (live != null) S.settings.riskValue = live;
@@ -352,6 +371,7 @@
       var riskShown = s.riskSizing === "contracts" ? (s.contracts || s.riskValue || 1) : s.riskValue;
       setField("risk-amount", riskShown == null ? "" : riskShown);
     }
+    if ($("contracts") && document.activeElement !== $("contracts")) setField("contracts", s.contracts || 1);
     setField("session-name", S.sessionName);
     renderSessionTitle();
     writeProp();
@@ -385,11 +405,21 @@
     var side = S.settings.orderSide === "short" ? "short" : "long";
     if ($("side-sell")) $("side-sell").setAttribute("aria-pressed", side === "short" ? "true" : "false");
     if ($("side-buy")) $("side-buy").setAttribute("aria-pressed", side === "long" ? "true" : "false");
-    var kind = ($("order-type") && $("order-type").value) || "market";
+    var kind = orderTab || (($("order-type") && $("order-type").value) || "market");
     document.querySelectorAll("[data-otype]").forEach(function (btn) {
       btn.setAttribute("aria-selected", btn.getAttribute("data-otype") === kind ? "true" : "false");
     });
-    if ($("order-price-row")) $("order-price-row").hidden = kind === "market";
+    var orderKind = ($("order-type") && $("order-type").value) || "market";
+    if ($("order-price-row")) $("order-price-row").hidden = orderTab === "bracket" || orderKind === "market";
+    document.querySelectorAll("[data-qty]").forEach(function (btn) {
+      var key = btn.getAttribute("data-qty");
+      btn.classList.toggle("is-on", key === String(S.settings.contracts || 1));
+    });
+    var dollars = (S.settings.stopUnit === "usd" && S.settings.targetUnit === "usd");
+    if ($("mode-points")) $("mode-points").setAttribute("aria-pressed", dollars ? "false" : "true");
+    if ($("mode-dollars")) $("mode-dollars").setAttribute("aria-pressed", dollars ? "true" : "false");
+    if ($("stop-label")) $("stop-label").textContent = dollars ? "Stop (dollars)" : "Stop (points)";
+    if ($("target-label")) $("target-label").textContent = dollars ? "Target (dollars)" : "Target (points)";
   }
 
   function resetEngine() {
@@ -3048,8 +3078,498 @@
     });
   }
 
+  function readOrderTabs() {
+    var hidden = [];
+    var active = "market";
+    try {
+      var raw = JSON.parse(localStorage.getItem(OTAB_KEY) || "");
+      if (raw && Array.isArray(raw.hidden)) {
+        hidden = raw.hidden.filter(function (id) {
+          return OTABS.some(function (tab) { return tab.id === id; });
+        });
+      }
+      if (raw && OTABS.some(function (tab) { return tab.id === raw.active; })) active = raw.active;
+    } catch (err) { /* defaults */ }
+    if (hidden.indexOf(active) !== -1) {
+      active = "";
+      for (var i = 0; i < OTABS.length; i++) {
+        if (hidden.indexOf(OTABS[i].id) === -1) { active = OTABS[i].id; break; }
+      }
+    }
+    return { hidden: hidden, active: active || "market" };
+  }
+
+  function writeOrderTabs(state) {
+    try { localStorage.setItem(OTAB_KEY, JSON.stringify({ hidden: state.hidden, active: state.active })); } catch (err) { /* private mode */ }
+  }
+
+  function closeOrderAddMenu() {
+    var menu = $("otype-add-menu");
+    var btn = $("otype-add");
+    if (menu) menu.hidden = true;
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+
+  function renderOrderTabs() {
+    var host = $("otype-tabs");
+    if (!host) return;
+    var state = readOrderTabs();
+    host.innerHTML = OTABS.filter(function (tab) {
+      return state.hidden.indexOf(tab.id) === -1;
+    }).map(function (tab) {
+      var on = tab.id === orderTab;
+      return '<span class="bt-otab">' +
+        '<button type="button" role="tab" data-otype="' + tab.id + '" aria-selected="' + (on ? "true" : "false") + '">' + tab.label + "</button>" +
+        '<button type="button" class="bt-otab-x" data-hide-tab="' + tab.id + '" aria-label="Hide ' + tab.label + ' tab">×</button>' +
+        "</span>";
+    }).join("");
+    var menu = $("otype-add-menu");
+    if (!menu) return;
+    var hiddenTabs = OTABS.filter(function (tab) { return state.hidden.indexOf(tab.id) !== -1; });
+    menu.innerHTML = hiddenTabs.length
+      ? hiddenTabs.map(function (tab) {
+        return '<button type="button" role="menuitem" data-add-tab="' + tab.id + '">Add ' + tab.label + "</button>";
+      }).join("")
+      : '<p class="bt-menu-note">All tabs are visible.</p>';
+  }
+
+  function selectOrderTab(id) {
+    if (!OTABS.some(function (tab) { return tab.id === id; })) return;
+    var state = readOrderTabs();
+    if (state.hidden.indexOf(id) !== -1) return;
+    state.active = id;
+    writeOrderTabs(state);
+    orderTab = id;
+    var bracket = id === "bracket";
+    var orderPane = $("ticket-pane-order");
+    var bracketPane = $("ticket-pane-bracket");
+    var foot = document.querySelector("#ticket .bt-ticket-foot");
+    if (orderPane) orderPane.hidden = bracket;
+    if (bracketPane) bracketPane.hidden = !bracket;
+    if (foot) foot.hidden = bracket;
+    if (!bracket && $("order-type") && $("order-type").value !== id) {
+      $("order-type").value = id;
+      $("order-type").dispatchEvent(new Event("change"));
+    }
+    closeOrderAddMenu();
+    renderOrderTabs();
+    renderTicket();
+  }
+
+  function hideOrderTab(id) {
+    var state = readOrderTabs();
+    if (state.hidden.indexOf(id) === -1) state.hidden.push(id);
+    if (state.hidden.length >= OTABS.length) {
+      writeOrderTabs(state);
+      orderTab = "";
+      var orderPane = $("ticket-pane-order");
+      var bracketPane = $("ticket-pane-bracket");
+      if (orderPane) orderPane.hidden = true;
+      if (bracketPane) bracketPane.hidden = true;
+      renderOrderTabs();
+      return;
+    }
+    if (state.active === id || orderTab === id) {
+      state.active = OTABS[0].id;
+      for (var i = 0; i < OTABS.length; i++) {
+        if (state.hidden.indexOf(OTABS[i].id) === -1) { state.active = OTABS[i].id; break; }
+      }
+    }
+    writeOrderTabs(state);
+    selectOrderTab(state.active);
+  }
+
+  function showOrderTab(id) {
+    var state = readOrderTabs();
+    state.hidden = state.hidden.filter(function (item) { return item !== id; });
+    state.active = id;
+    writeOrderTabs(state);
+    closeOrderAddMenu();
+    selectOrderTab(id);
+  }
+
+  function toggleOrderAddMenu() {
+    var menu = $("otype-add-menu");
+    var btn = $("otype-add");
+    if (!menu || !btn) return;
+    var open = !!menu.hidden;
+    if (open) renderOrderTabs();
+    menu.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  function setBracketMode(dollars) {
+    readSettings();
+    var unit = dollars ? "usd" : "pts";
+    S.settings.stopUnit = unit;
+    S.settings.targetUnit = unit;
+    setField("stop-dist", inputFromPoints(S.settings.stopDist, unit));
+    setField("target-dist", inputFromPoints(S.settings.targetDist, unit));
+    readSettings();
+    if (S.engine && S.engine.position) applyBracket();
+    renderTicket();
+    scheduleSave();
+  }
+
+  function readSavedTheme() {
+    try { return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light"; } catch (err) { return "light"; }
+  }
+
+  function applySavedTheme(mode) {
+    var dark = mode === "dark";
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    try { localStorage.setItem(THEME_KEY, dark ? "dark" : "light"); } catch (err) { /* private mode */ }
+    if ($("theme-light")) $("theme-light").setAttribute("aria-pressed", dark ? "false" : "true");
+    if ($("theme-dark")) $("theme-dark").setAttribute("aria-pressed", dark ? "true" : "false");
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", dark ? "#101418" : "#ffffff");
+    if (chartUi && chartUi.applyTheme) chartUi.applyTheme();
+  }
+
+  function sessionRangeDates() {
+    var api = dbApi();
+    if (!api || !S.bars.length) return null;
+    var start = api.utcDay(S.bars[0].t);
+    var end = api.utcDay(S.bars[S.bars.length - 1].t);
+    if (!api.validDate(start) || !api.validDate(end) || end < start) return null;
+    return { start: start, end: end };
+  }
+
+  function setSwitchCost(text, hide) {
+    var el = $("switch-cost");
+    if (!el) return;
+    el.hidden = !!hide || !text;
+    el.textContent = text || "";
+    el.classList.toggle("is-price", !!text && text.indexOf("$") !== -1);
+  }
+
+  function setSwitchError(text) {
+    var el = $("switch-error");
+    if (el) el.textContent = text || "";
+  }
+
+  function paintSwitchFetch() {
+    var btn = $("switch-fetch");
+    var api = dbApi();
+    if (!btn) return;
+    if (S.switchBusy) {
+      btn.disabled = true;
+      btn.textContent = "Fetching…";
+      return;
+    }
+    if (S.switchCost == null || !isFinite(Number(S.switchCost))) {
+      btn.disabled = true;
+      btn.textContent = "Fetch & Switch";
+      return;
+    }
+    btn.disabled = false;
+    btn.textContent = Number(S.switchCost) > 0 && api
+      ? "Fetch & Switch · " + api.formatUsd(S.switchCost)
+      : "Switch · $0";
+  }
+
+  function switchChartDataset(dataset) {
+    if (!dataset || !dataset.bars || dataset.bars.length < 2) throw new Error("That dataset has no bars.");
+    var stamp = S.bars[S.cursor] ? S.bars[S.cursor].t : null;
+    var tf = S.tf || ($("tf") && $("tf").value) || "1m";
+    var step = S.stepTf || tf;
+    var balance = S.startBalance;
+    var sessionId = S.sessionId;
+    var sessionName = S.sessionName;
+    var notes = S.notes;
+    var prop = S.prop;
+    var accounts = S.accounts;
+    var books = S.books;
+    var engineState = S.engine;
+    adopt(dataset, false);
+    S.tf = tf;
+    S.stepTf = step;
+    S.startBalance = balance;
+    S.sessionId = sessionId;
+    S.sessionName = sessionName;
+    S.notes = notes;
+    S.prop = prop;
+    S.accounts = accounts;
+    S.books = books;
+    S.engine = engineState;
+    S.symbol = dataset.symbol || S.symbol;
+    if ($("tf")) $("tf").value = tf;
+    if ($("step-tf")) $("step-tf").value = step;
+    if (chartUi) chartUi.refreshTf();
+    var preset = presetForSymbol(dataset.symbol);
+    if (preset) {
+      S.settings.instrument = preset;
+      var inst = instrumentById(preset);
+      if (inst && inst.pointValue) {
+        S.settings.pointValue = inst.pointValue;
+        if (S.engine) S.engine.pointValue = inst.pointValue;
+      }
+    }
+    writeSettings();
+    if (stamp != null && S.bars.length && engine.indexAtOrAfter) {
+      var idx = engine.indexAtOrAfter(S.bars, Number(stamp));
+      if (idx < 0) idx = S.bars.length - 1;
+      var limit = endLimitIndex();
+      if (idx > limit) idx = limit;
+      S.cursor = Math.max(0, idx);
+    }
+    S.painted = [];
+    paint(true);
+    renderLive();
+    scheduleSave();
+    if (chartUi) chartUi.refreshMeta();
+    setStatus("Switched to " + (dataset.symbol || "the new symbol") + ". Account and balance stayed the same.");
+  }
+
+  function renderSwitchSaved() {
+    var list = $("switch-saved");
+    var empty = $("switch-saved-empty");
+    if (!list || !store.libraryDatasets) return Promise.resolve();
+    return store.libraryDatasets().then(function (rows) {
+      var items = rows || [];
+      if (!items.length) {
+        list.innerHTML = "";
+        if (empty) empty.hidden = false;
+        return;
+      }
+      if (empty) empty.hidden = true;
+      list.innerHTML = items.map(function (row) {
+        var range = datasetRangeLabel(row);
+        var meta = (range ? range + " · " : "") + "$0 instant";
+        return '<li class="bt-library-item"><button type="button" class="bt-library-pick" data-switch-dataset="' + esc(row.id) + '">' +
+          '<span class="bt-library-symbol">' + esc(row.symbol || "CSV") + "</span>" +
+          '<span class="bt-library-name">' + esc(row.filename || row.name || "Saved data") + "</span>" +
+          '<span class="bt-library-meta">' + esc(meta) + "</span></button></li>";
+      }).join("");
+    }).catch(function () { if (empty) empty.hidden = false; });
+  }
+
+  function renderSwitchSuggest(query) {
+    var list = $("switch-suggest");
+    var input = $("switch-symbol");
+    var api = dbApi();
+    if (!list || !input || !api) return;
+    var items = api.suggestions(query);
+    if (!items.length) {
+      list.hidden = true;
+      list.innerHTML = "";
+      input.setAttribute("aria-expanded", "false");
+      return;
+    }
+    list.innerHTML = items.map(function (item) {
+      return '<li role="presentation"><button type="button" role="option" data-switch-root="' + esc(item.root) + '">' +
+        '<span class="bt-db-root">' + esc(item.root) + "</span>" +
+        '<span class="bt-db-name">' + esc(item.name) + "</span>" +
+        '<span class="bt-db-cont">' + esc(item.root) + ".v.0</span></button></li>";
+    }).join("");
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+  }
+
+  function refreshSwitchQuote() {
+    var api = dbApi();
+    var input = $("switch-symbol");
+    if (!api || !input) return;
+    var gen = (S.switchGen || 0) + 1;
+    S.switchGen = gen;
+    var root = api.rootOf(input.value);
+    var range = sessionRangeDates();
+    S.switchPlan = null;
+    S.switchCost = null;
+    var map = $("switch-map");
+    if (map) map.textContent = root ? ("GLBX.MDP3 · " + root + ".v.0 · continuous · ohlcv-1m") : "Type a CME root such as MNQ, ES, or CL.";
+    setSwitchError("");
+    paintSwitchFetch();
+    if (!root || !range) {
+      setSwitchCost(range ? "Enter a CME root such as MNQ." : "Load a replay before switching symbols.", false);
+      return;
+    }
+    setSwitchCost("Checking your saved library…", false);
+    planFromLibrary(root, range.start, range.end).then(function (plan) {
+      if (gen !== S.switchGen) return;
+      S.switchPlan = plan;
+      if (!plan.gaps.length) {
+        S.switchCost = 0;
+        setSwitchCost("Saved data covers this range · $0", false);
+        paintSwitchFetch();
+        return;
+      }
+      var key = readDbKey();
+      if (!key) {
+        setSwitchCost("Save your Databento API key on the new-session form to preview the cost.", false);
+        paintSwitchFetch();
+        return;
+      }
+      setSwitchCost("Checking cost…", false);
+      return quoteGapCost(root, range.start, range.end, plan, key).then(function (cost) {
+        if (gen !== S.switchGen) return;
+        S.switchCost = cost;
+        var text = plan.covers.length ? api.gapCostNotice(plan.gaps, cost) : ("Estimated cost: " + api.formatUsd(cost));
+        setSwitchCost(text, false);
+        paintSwitchFetch();
+      });
+    }).catch(function (err) {
+      if (gen !== S.switchGen) return;
+      S.switchCost = null;
+      setSwitchCost("", true);
+      setSwitchError(err && err.message ? err.message : "Could not check the Databento cost.");
+      paintSwitchFetch();
+    });
+  }
+
+  function buildSwitchedDataset(sets, parsed, root, range, cost) {
+    var api = dbApi();
+    var groups = [];
+    var barMs = null;
+    (sets || []).forEach(function (dataset) {
+      groups.push(dataset.bars);
+      if (!barMs && dataset.barMs) barMs = dataset.barMs;
+    });
+    (parsed || []).forEach(function (result) {
+      groups.push(result.bars);
+      if (!barMs && result.barMs) barMs = result.barMs;
+    });
+    var bars = api.mergeBars(groups);
+    if (!bars || bars.length < 2) return Promise.reject(new Error("Need at least two bars."));
+    if (sets && sets.length === 1 && !(parsed && parsed.length)) {
+      if (cost > 0) spendCredits(cost);
+      return Promise.resolve(sets[0]);
+    }
+    var fileName = root + ".v.0 " + range.start + " to " + range.end + ".csv";
+    var dataset = {
+      id: datasetId(fileName, { bars: bars }, root),
+      name: fileName,
+      symbol: root,
+      source: "databento",
+      barMs: barMs,
+      bars: bars,
+      demo: false,
+      savedAt: new Date().toISOString()
+    };
+    var bytes = textToBytes(JSON.stringify(bars.map(function (bar) {
+      return [bar.t, bar.o, bar.h, bar.l, bar.c, bar.v];
+    })));
+    return publishParsed(dataset, bytes, null).then(function (saved) {
+      if (cost > 0) spendCredits(cost);
+      return (saved && saved.dataset) || dataset;
+    });
+  }
+
+  function runSymbolSwitch() {
+    if (S.switchBusy) return;
+    var api = dbApi();
+    var range = sessionRangeDates();
+    var root = api ? api.rootOf($("switch-symbol").value) : "";
+    if (!root || !range) {
+      setSwitchError("Load a replay and enter a CME symbol first.");
+      return;
+    }
+    if (S.switchCost == null || !S.switchPlan) {
+      setSwitchError("Wait for the cost preview before fetching.");
+      return;
+    }
+    var plan = S.switchPlan;
+    var cost = Number(S.switchCost) || 0;
+    var key = readDbKey();
+    if (plan.gaps.length && !key) {
+      setSwitchError("Verify and save your Databento API key on the new-session form first.");
+      return;
+    }
+    S.switchBusy = true;
+    paintSwitchFetch();
+    setSwitchError("");
+    var work = !plan.gaps.length
+      ? loadSavedSets(plan.covers).then(function (sets) { return buildSwitchedDataset(sets, [], root, range, 0); })
+      : fetchGapCsvs(root, plan.gaps, key).then(function (csvs) {
+        return Promise.all(csvs.map(function (csv) { return parseCsvBars(csv, root); })).then(function (parsed) {
+          return loadSavedSets(plan.covers).then(function (sets) {
+            return buildSwitchedDataset(sets, parsed, root, range, cost);
+          });
+        });
+      });
+    work.then(function (dataset) {
+      switchChartDataset(dataset);
+      S.switchBusy = false;
+      closeSymbolSwitch();
+    }).catch(function (err) {
+      S.switchBusy = false;
+      paintSwitchFetch();
+      setSwitchError(err && err.message ? err.message : "Could not switch symbols.");
+    });
+  }
+
+  function openSymbolSwitch() {
+    var dialog = $("symbol-dialog");
+    if (!dialog) return;
+    var range = sessionRangeDates();
+    var label = $("switch-range");
+    if (label) {
+      label.textContent = range
+        ? ("Date range " + range.start + " to " + range.end + " · timeframe " + (S.tf || "1m") + ". Same eval, account, and balance.")
+        : "Load a replay before switching symbols.";
+    }
+    var input = $("switch-symbol");
+    var api = dbApi();
+    var current = api && S.meta ? (api.rootOf(S.meta.symbol) || "") : "";
+    if (input && document.activeElement !== input && current) input.value = current;
+    setSwitchError("");
+    S.switchCost = null;
+    S.switchPlan = null;
+    S.switchBusy = false;
+    paintSwitchFetch();
+    renderSwitchSaved();
+    if (dialog.showModal && !dialog.open) dialog.showModal();
+    refreshSwitchQuote();
+  }
+
+  function closeSymbolSwitch() {
+    var dialog = $("symbol-dialog");
+    var list = $("switch-suggest");
+    if (list) list.hidden = true;
+    if (dialog && dialog.open && dialog.close) dialog.close();
+  }
+
   function bind() {
     fillSelects();
+    applySavedTheme(readSavedTheme());
+    if ($("theme-light")) $("theme-light").addEventListener("click", function () { applySavedTheme("light"); });
+    if ($("theme-dark")) $("theme-dark").addEventListener("click", function () { applySavedTheme("dark"); });
+    if ($("tv-symbol")) $("tv-symbol").addEventListener("click", openSymbolSwitch);
+    if ($("switch-cancel")) $("switch-cancel").addEventListener("click", closeSymbolSwitch);
+    if ($("switch-fetch")) $("switch-fetch").addEventListener("click", runSymbolSwitch);
+    if ($("switch-symbol")) {
+      $("switch-symbol").addEventListener("input", function () {
+        renderSwitchSuggest(this.value);
+        clearTimeout(S.switchTimer);
+        S.switchTimer = setTimeout(refreshSwitchQuote, 400);
+      });
+    }
+    if ($("switch-suggest")) $("switch-suggest").addEventListener("click", function (event) {
+      var picked = event.target.closest ? event.target.closest("[data-switch-root]") : null;
+      if (!picked) return;
+      if ($("switch-symbol")) $("switch-symbol").value = picked.getAttribute("data-switch-root");
+      $("switch-suggest").hidden = true;
+      if ($("switch-symbol")) $("switch-symbol").setAttribute("aria-expanded", "false");
+      refreshSwitchQuote();
+    });
+    if ($("switch-saved")) $("switch-saved").addEventListener("click", function (event) {
+      var picked = event.target.closest ? event.target.closest("[data-switch-dataset]") : null;
+      if (!picked) return;
+      openDataset(picked.getAttribute("data-switch-dataset"), "saved data").then(function (dataset) {
+        if (!dataset || !dataset.bars || dataset.bars.length < 2) throw new Error("That saved dataset could not be opened.");
+        switchChartDataset(dataset);
+        closeSymbolSwitch();
+      }).catch(function (err) {
+        setSwitchError(err && err.message ? err.message : "Could not open that dataset.");
+      });
+    });
+    document.addEventListener("click", function (event) {
+      var menu = $("otype-add-menu");
+      var add = $("otype-add");
+      if (!menu || menu.hidden) return;
+      if (menu.contains(event.target) || (add && add.contains(event.target))) return;
+      closeOrderAddMenu();
+    });
     bindHome();
     $("upload-btn").addEventListener("click", function () { $("file").click(); });
     $("file").addEventListener("change", function () {
@@ -3221,13 +3741,48 @@
       S.settings.orderSide = "short";
       renderTicket();
     });
-    document.querySelectorAll("[data-otype]").forEach(function (btn) {
+    var otypeTabs = $("otype-tabs");
+    if (otypeTabs) otypeTabs.addEventListener("click", function (event) {
+      var hide = event.target.closest ? event.target.closest("[data-hide-tab]") : null;
+      if (hide) {
+        event.preventDefault();
+        event.stopPropagation();
+        hideOrderTab(hide.getAttribute("data-hide-tab"));
+        return;
+      }
+      var tab = event.target.closest ? event.target.closest("[data-otype]") : null;
+      if (!tab) return;
+      selectOrderTab(tab.getAttribute("data-otype"));
+    });
+    if ($("otype-add")) $("otype-add").addEventListener("click", function (event) {
+      event.stopPropagation();
+      toggleOrderAddMenu();
+    });
+    if ($("otype-add-menu")) $("otype-add-menu").addEventListener("click", function (event) {
+      var btn = event.target.closest ? event.target.closest("[data-add-tab]") : null;
+      if (!btn) return;
+      event.preventDefault();
+      showOrderTab(btn.getAttribute("data-add-tab"));
+    });
+    document.querySelectorAll("[data-qty]").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        var kind = btn.getAttribute("data-otype") || "market";
-        if ($("order-type")) $("order-type").value = kind;
-        if ($("order-type")) $("order-type").dispatchEvent(new Event("change"));
+        var input = $("contracts");
+        var cur = Math.max(1, Math.round(Number(input && input.value) || S.settings.contracts || 1));
+        var key = btn.getAttribute("data-qty");
+        var next = cur;
+        if (key === "dec") next = Math.max(1, cur - 1);
+        else if (key === "inc") next = cur + 1;
+        else next = Math.max(1, Number(key) || 1);
+        if (input) input.value = String(next);
+        readSettings();
+        renderTicket();
+        scheduleSave();
       });
     });
+    if ($("mode-points")) $("mode-points").addEventListener("click", function () { setBracketMode(false); });
+    if ($("mode-dollars")) $("mode-dollars").addEventListener("click", function () { setBracketMode(true); });
+    renderOrderTabs();
+    selectOrderTab(readOrderTabs().active || "market");
     document.querySelectorAll("[data-risk]").forEach(function (btn) {
       btn.addEventListener("click", function () { setRiskSizing(btn.getAttribute("data-risk")); });
     });
@@ -3333,7 +3888,7 @@
       readSettings();
       renderTicket();
     });
-    ["risk-amount", "commission", "stop-dist", "target-dist", "session-name"].forEach(function (id) {
+    ["contracts", "risk-amount", "commission", "stop-dist", "target-dist", "session-name"].forEach(function (id) {
       if (!$(id)) return;
       $(id).addEventListener("input", function () {
         readSettings();
@@ -3593,21 +4148,8 @@
     bindDialogScrollLock();
     $("fab").addEventListener("click", function () { setTicket(true); });
     $("ticket-close").addEventListener("click", function () { setTicket(false); });
-    function showTicketTab(name) {
-      var order = name !== "bracket";
-      var orderPane = $("ticket-pane-order");
-      var bracketPane = $("ticket-pane-bracket");
-      var orderTab = $("ticket-tab-order");
-      var bracketTab = $("ticket-tab-bracket");
-      var foot = document.querySelector("#ticket .bt-ticket-foot");
-      if (orderPane) orderPane.hidden = !order;
-      if (bracketPane) bracketPane.hidden = order;
-      if (orderTab) orderTab.setAttribute("aria-selected", order ? "true" : "false");
-      if (bracketTab) bracketTab.setAttribute("aria-selected", order ? "false" : "true");
-      if (foot) foot.hidden = !order;
-    }
-    if ($("ticket-tab-order")) $("ticket-tab-order").addEventListener("click", function () { showTicketTab("order"); });
-    if ($("ticket-tab-bracket")) $("ticket-tab-bracket").addEventListener("click", function () { showTicketTab("bracket"); });
+    if ($("ticket-tab-order")) $("ticket-tab-order").addEventListener("click", function () { selectOrderTab("market"); });
+    if ($("ticket-tab-bracket")) $("ticket-tab-bracket").addEventListener("click", function () { selectOrderTab("bracket"); });
     $("ticket-backdrop").addEventListener("click", function () { setTicket(false); });
     if (chartUi) chartUi.bindChrome();
     if (store.onChange) {

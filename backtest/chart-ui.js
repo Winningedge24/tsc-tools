@@ -148,10 +148,14 @@
     var displayRows = [];
     var brickMemo = { id: "", size: 0 };
     var rangeMemo = { id: "", size: 0 };
+    var BAR_COLOR_KEY = "tsc-bt-bar-colors";
+    var barColors = null;
     try {
       var savedType = window.localStorage.getItem("tsc-bt-chart-type");
       if (savedType && CHART_TYPES.some(function (item) { return item.id === savedType; })) displayId = savedType;
       profileOn = window.localStorage.getItem("tsc-bt-svp") === "1";
+      var savedColors = JSON.parse(window.localStorage.getItem(BAR_COLOR_KEY) || "null");
+      if (savedColors && savedColors.upBody && savedColors.downBody) barColors = savedColors;
     } catch (err2) { /* keep defaults */ }
 
     function toHex(value, fallback) {
@@ -190,6 +194,25 @@
         accent: pick("--accent", "#0f5c56"),
         font: font || '"Segoe UI", system-ui, sans-serif'
       };
+    }
+
+    function barTone(up) {
+      var look = theme();
+      if (!barColors) {
+        var tone = up ? look.up : look.down;
+        return { body: tone, border: tone, wick: tone };
+      }
+      return up
+        ? { body: barColors.upBody, border: barColors.upBorder || barColors.upBody, wick: barColors.upWick || barColors.upBody }
+        : { body: barColors.downBody, border: barColors.downBorder || barColors.downBody, wick: barColors.downWick || barColors.downBody };
+    }
+
+    function saveBarColors(next) {
+      barColors = next;
+      try {
+        if (next) window.localStorage.setItem(BAR_COLOR_KEY, JSON.stringify(next));
+        else window.localStorage.removeItem(BAR_COLOR_KEY);
+      } catch (err) { /* private mode */ }
     }
 
     function withAlpha(hex, alpha) {
@@ -1670,6 +1693,187 @@
       return row;
     }
 
+    function closeChartMenu() {
+      var menu = $("chart-context");
+      if (menu) menu.hidden = true;
+    }
+
+    function placeFixed(menu, x, y) {
+      var pad = 8;
+      var left = x;
+      var top = y;
+      menu.hidden = false;
+      menu.style.left = Math.round(left) + "px";
+      menu.style.top = Math.round(top) + "px";
+      var rect = menu.getBoundingClientRect();
+      if (left + rect.width > window.innerWidth - pad) left = window.innerWidth - rect.width - pad;
+      if (top + rect.height > window.innerHeight - pad) top = window.innerHeight - rect.height - pad;
+      if (left < pad) left = pad;
+      if (top < pad) top = pad;
+      menu.style.left = Math.round(left) + "px";
+      menu.style.top = Math.round(top) + "px";
+    }
+
+    function resetChartView() {
+      if (!S.chart) return;
+      try { S.chart.priceScale("right").applyOptions({ autoScale: true }); } catch (err) { /* ignore */ }
+      try { S.chart.timeScale().fitContent(); } catch (err2) { /* ignore */ }
+      if (drawings) drawings.render();
+      paintOverlay();
+    }
+
+    function copyText(text) {
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(function () { copyTextFallback(text); });
+        return;
+      }
+      copyTextFallback(text);
+    }
+
+    function copyTextFallback(text) {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("aria-hidden", "true");
+      document.body.appendChild(area);
+      area.select();
+      try { document.execCommand("copy"); } catch (err) { /* ignore */ }
+      document.body.removeChild(area);
+    }
+
+    function cursorUtc() {
+      var bar = S.bars && S.bars.length ? S.bars[Math.min(S.cursor || 0, S.bars.length - 1)] : null;
+      return bar ? bar.t : Date.now();
+    }
+
+    function currentBarColors() {
+      var up = barTone(true);
+      var down = barTone(false);
+      return {
+        upBody: up.body,
+        upBorder: up.border,
+        upWick: up.wick,
+        downBody: down.body,
+        downBorder: down.border,
+        downWick: down.wick
+      };
+    }
+
+    function fillBarColorForm() {
+      var colors = currentBarColors();
+      function set(id, value) {
+        var el = $(id);
+        if (el && /^#[0-9a-fA-F]{6}$/.test(value || "")) el.value = value;
+      }
+      set("color-up-body", colors.upBody);
+      set("color-up-border", colors.upBorder);
+      set("color-up-wick", colors.upWick);
+      set("color-down-body", colors.downBody);
+      set("color-down-border", colors.downBorder);
+      set("color-down-wick", colors.downWick);
+    }
+
+    function readColorForm() {
+      var base = currentBarColors();
+      function val(id, fallback) {
+        var el = $(id);
+        var value = el && el.value ? el.value : fallback;
+        return /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
+      }
+      return {
+        upBody: val("color-up-body", base.upBody),
+        upBorder: val("color-up-border", base.upBorder),
+        upWick: val("color-up-wick", base.upWick),
+        downBody: val("color-down-body", base.downBody),
+        downBorder: val("color-down-border", base.downBorder),
+        downWick: val("color-down-wick", base.downWick)
+      };
+    }
+
+    function applyBarColors() {
+      if (!S.candle) return;
+      try { S.candle.applyOptions(mainSeriesOptions().options); } catch (err) { /* ignore */ }
+      forceFull = true;
+      if (deps.repaint) deps.repaint();
+      paintOverlay();
+      if (drawings) drawings.render();
+    }
+
+    function openBarColors() {
+      var dialog = $("bar-color-dialog");
+      if (!dialog) return;
+      fillBarColorForm();
+      if (dialog.showModal && !dialog.open) dialog.showModal();
+    }
+
+    function ensureChartMenu() {
+      var menu = $("chart-context");
+      if (menu) return menu;
+      menu = document.createElement("div");
+      menu.id = "chart-context";
+      menu.className = "bt-draw-menu bt-ctx";
+      menu.hidden = true;
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("aria-label", "Chart");
+      document.body.appendChild(menu);
+      menu.addEventListener("contextmenu", function (event) { event.preventDefault(); });
+      menu.addEventListener("click", function (event) {
+        var btn = event.target && event.target.closest ? event.target.closest("[data-ctx]") : null;
+        if (!btn || btn.disabled) return;
+        event.preventDefault();
+        var act = btn.getAttribute("data-ctx");
+        var price = Number(menu.getAttribute("data-price"));
+        if (act === "reset") resetChartView();
+        else if (act === "copy") copyText(isFinite(price) ? (deps.px ? deps.px(price) : String(price)) : "");
+        else if (act === "hline" && drawings && isFinite(price)) drawings.addHorizontal(price, cursorUtc());
+        else if (act === "hide" && drawings && drawings.setHidden) drawings.setHidden(!drawings.getHidden());
+        else if (act === "remove" && drawings && drawings.clearAll) {
+          if (window.confirm("Remove all drawings?")) drawings.clearAll();
+        } else if (act === "delete" && drawings) drawings.deleteSelected();
+        else if (act === "profile") toggleProfile();
+        else if (act === "colors") openBarColors();
+        closeChartMenu();
+        syncSwatch();
+      });
+      return menu;
+    }
+
+    function openChartMenu(x, y, info) {
+      closeDrawMenu();
+      closeFlyout();
+      setMenu(false);
+      setTypeMenu(false);
+      var menu = ensureChartMenu();
+      var price = info && info.price;
+      var priced = price != null && isFinite(price);
+      var hidden = drawings && drawings.getHidden && drawings.getHidden();
+      var html = "";
+      if (info && info.hit) html += '<button type="button" role="menuitem" data-ctx="delete">Delete drawing</button>';
+      html += '<button type="button" role="menuitem" data-ctx="reset">Reset chart view</button>';
+      html += '<button type="button" role="menuitem" data-ctx="copy"' + (priced ? "" : " disabled") + ">Copy price at cursor</button>";
+      html += '<button type="button" role="menuitem" data-ctx="hline"' + (priced ? "" : " disabled") + ">Add horizontal line at cursor price</button>";
+      html += '<button type="button" role="menuitem" data-ctx="hide">' + (hidden ? "Show drawings" : "Hide drawings") + "</button>";
+      html += '<button type="button" role="menuitem" data-ctx="remove">Remove drawings</button>';
+      html += '<button type="button" role="menuitem" data-ctx="profile">Toggle Session Volume Profile</button>';
+      html += '<button type="button" role="menuitem" data-ctx="colors">Chart &amp; Bar Colors…</button>';
+      menu.innerHTML = html;
+      if (priced) menu.setAttribute("data-price", String(price));
+      else menu.removeAttribute("data-price");
+      placeFixed(menu, x, y);
+    }
+
+    function applyTheme() {
+      var look = theme();
+      if (S.chart) {
+        try { S.chart.applyOptions(chartOptions(look, true, { top: 0.08, bottom: 0.22 })); } catch (err) { /* ignore */ }
+      }
+      Object.keys(panes).forEach(function (kind) {
+        try { panes[kind].chart.applyOptions(chartOptions(look, false, { top: 0.22, bottom: 0.08 })); } catch (err2) { /* ignore */ }
+      });
+      applyBarColors();
+      syncLines();
+    }
+
     function bindPointers(el) {
       el.addEventListener("touchstart", function (event) {
         if (!event.changedTouches || !event.changedTouches.length) return;
@@ -1772,7 +1976,15 @@
             });
           } catch (err) { /* chart gone */ }
         }
-        if (panDrag.price && panDrag.perPx && Math.abs(dy) >= 2) {
+        if ((!panDrag.perPx || !panDrag.price) && S.candle) {
+          var topPx = S.candle.coordinateToPrice(0);
+          var botPx = S.candle.coordinateToPrice(el.clientHeight || 1);
+          if (topPx != null && botPx != null && topPx !== botPx) {
+            panDrag.perPx = (topPx - botPx) / (el.clientHeight || 1);
+            if (!panDrag.price) panDrag.price = { from: Math.min(topPx, botPx), to: Math.max(topPx, botPx) };
+          }
+        }
+        if (panDrag.price && panDrag.perPx && dy !== 0) {
           var dPrice = dy * panDrag.perPx;
           try {
             S.chart.priceScale("right").applyOptions({ autoScale: false });
@@ -1808,17 +2020,8 @@
       document.addEventListener("pointerdown", function (event) {
         if (!event.target || !el.contains(event.target)) return;
         if (event.pointerType !== "touch" && event.ctrlKey) return;
-        if (mousePan(event) && event.button === 2) {
-          event.preventDefault();
+        if (event.button === 2) {
           event.stopPropagation();
-          finishHold("cancel");
-          if (drawings) drawings.cancelGesture();
-          var onDrawing = !!(drawings && drawings.hitAt(event));
-          if (!onDrawing && !hitLine(event)) {
-            closeDrawMenu();
-            if (drawings && drawings.getTool() !== "crosshair") drawings.setTool("crosshair");
-            if (!onScaleChrome(event)) beginPan(event);
-          }
           return;
         }
         if (event.button != null && event.button !== 0) return;
@@ -1903,6 +2106,7 @@
         if (drawings && drawings.pointerMove(event)) {
           event.preventDefault();
           if (drawings.getTool() === "select") event.stopPropagation();
+          el.style.cursor = drawings.cursorFor(event) || "crosshair";
           return;
         }
         var cursor = hitLine(event) ? "ns-resize" : (drawings ? drawings.cursorFor(event) : "");
@@ -1941,27 +2145,31 @@
         event.stopPropagation();
         if (eatMenu) {
           eatMenu = false;
-          closeDrawMenu();
+          closeChartMenu();
           return;
         }
         if (hold && !hold.settled) {
           hold.fired = true;
           clearHoldTimer();
         }
-        if (!drawings) {
-          closeDrawMenu();
-          return;
-        }
-        var menuHit = drawings.hitAt(event);
-        if (!menuHit || !drawings.select(menuHit.id)) {
-          closeDrawMenu();
-          return;
-        }
-        syncSwatch();
-        openDrawMenu(event.clientX, event.clientY);
+        var menuHit = drawings ? drawings.hitAt(event) : null;
+        if (menuHit && drawings.select(menuHit.id)) syncSwatch();
+        else closeDrawMenu();
+        openChartMenu(event.clientX, event.clientY, { price: priceAt(event), hit: menuHit });
       }, true);
+      el.addEventListener("dblclick", function (event) {
+        if (!S.chart || !onScaleChrome(event)) return;
+        var rect = el.getBoundingClientRect();
+        var scaleW = 0;
+        try { scaleW = S.chart.priceScale("right").width() || 0; } catch (err) { scaleW = 0; }
+        if (!(scaleW > 0) || event.clientX - rect.left < rect.width - scaleW) return;
+        event.preventDefault();
+        event.stopPropagation();
+        resetChartView();
+      });
       el.addEventListener("wheel", function () {
         closeDrawMenu();
+        closeChartMenu();
       }, { capture: true, passive: true });
     }
 
@@ -2162,6 +2370,7 @@
     function toSeriesPoint(row, rel) {
       var look = theme();
       var up = row.close >= row.open;
+      var tone = barTone(up);
       var kind = seriesKind();
       if (kind === "line") {
         var value = displayId === "hlc-area" ? row.close : row.close;
@@ -2174,19 +2383,22 @@
           open: up ? row.low : row.high,
           high: row.high,
           low: row.low,
-          close: up ? row.high : row.low
+          close: up ? row.high : row.low,
+          color: tone.body
         };
       }
       if (kind === "bar") {
-        return { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close };
+        return { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close, color: tone.body };
       }
-      var body = up ? look.up : look.down;
-      var edge = body;
+      var body = tone.body;
+      var edge = tone.border;
+      var wick = tone.wick;
       if (displayId === "hollow" && up) body = look.bg;
       if (displayId === "volume-candles") {
         var alpha = Math.max(0.28, Math.min(1, 0.22 + (rel || 1) * 0.38));
-        body = withAlpha(up ? look.up : look.down, alpha);
-        edge = up ? look.up : look.down;
+        body = withAlpha(tone.body, alpha);
+        edge = tone.border;
+        wick = tone.wick;
       }
       return {
         time: row.time,
@@ -2196,7 +2408,7 @@
         close: row.close,
         color: body,
         borderColor: edge,
-        wickColor: edge
+        wickColor: wick
       };
     }
 
@@ -2238,16 +2450,18 @@
         priceFormat: { type: "price", precision: 2, minMove: 0.01 },
         autoscaleInfoProvider: autoscale
       };
+      var upTone = barTone(true);
+      var downTone = barTone(false);
       if (kind === "candle") {
         return {
           kind: kind,
           options: Object.assign(common, {
-            upColor: look.up,
-            downColor: look.down,
-            borderUpColor: look.up,
-            borderDownColor: look.down,
-            wickUpColor: look.up,
-            wickDownColor: look.down
+            upColor: upTone.body,
+            downColor: downTone.body,
+            borderUpColor: upTone.border,
+            borderDownColor: downTone.border,
+            wickUpColor: upTone.wick,
+            wickDownColor: downTone.wick
           })
         };
       }
@@ -2255,9 +2469,9 @@
         return {
           kind: kind,
           options: Object.assign(common, {
-            upColor: look.up,
-            downColor: look.down,
-            thinBars: displayId === "high-low",
+            upColor: upTone.body,
+            downColor: downTone.body,
+            thinBars: true,
             openVisible: displayId !== "high-low"
           })
         };
@@ -2730,6 +2944,29 @@
       renderTypeMenu();
       refreshTf();
       refreshMeta();
+      var colorForm = $("bar-color-form");
+      if (colorForm) {
+        colorForm.addEventListener("input", function (event) {
+          if (!event.target || event.target.type !== "color") return;
+          saveBarColors(readColorForm());
+          applyBarColors();
+        });
+      }
+      if ($("bar-color-reset")) $("bar-color-reset").addEventListener("click", function () {
+        saveBarColors(null);
+        fillBarColorForm();
+        applyBarColors();
+      });
+      if ($("bar-color-close")) $("bar-color-close").addEventListener("click", function () {
+        var dialog = $("bar-color-dialog");
+        if (dialog && dialog.close) dialog.close();
+      });
+      document.addEventListener("click", function (event) {
+        var menu = $("chart-context");
+        if (!menu || menu.hidden) return;
+        if (menu.contains(event.target)) return;
+        closeChartMenu();
+      });
       var typeBtn = $("chart-type-btn");
       if (typeBtn) {
         typeBtn.addEventListener("click", function (event) {
@@ -3172,8 +3409,11 @@
         if (drawings) drawings.setDataset(id || "");
       },
       closeDrawSheet: function () { setDrawSheet(false); },
+      applyTheme: applyTheme,
+      resetChartView: resetChartView,
       closeOverlays: function () {
         closeDrawMenu();
+        closeChartMenu();
         closeFlyout();
         setMenu(false);
         setTypeMenu(false);

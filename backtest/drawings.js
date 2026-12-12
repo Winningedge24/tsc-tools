@@ -29,6 +29,9 @@
       color: "#0f5c56",
       selected: "",
       draft: null,
+      ghost: null,
+      sticky: false,
+      anchor: null,
       gesture: null
     };
     var editor = null;
@@ -988,6 +991,7 @@
         }
         drawItem(item, false);
       });
+      if (state.ghost) drawItem(state.ghost, true);
       if (state.draft) drawItem(state.draft, true);
       if (selected) {
         haloPass = true;
@@ -1406,6 +1410,88 @@
       setTimeout(function () { try { input.focus(); } catch (err) { /* ignore */ } }, 0);
     }
 
+    function singleClickTool(tool) {
+      return tool === "hline" || tool === "hray" || tool === "vline" || tool === "cross" || tool === "price";
+    }
+
+    function twoClickTool(tool) {
+      return ["trend", "ray", "extended", "fib", "fibext", "rect", "ellipse", "path", "arrow", "long", "short", "prange", "drange", "dprange", "measure", "callout", "channel", "zoom"].indexOf(tool) !== -1;
+    }
+
+    function clearPlacement() {
+      state.draft = null;
+      state.ghost = null;
+      state.sticky = false;
+      state.anchor = null;
+      state.gesture = null;
+    }
+
+    function beginClick(pt) {
+      state.ghost = null;
+      state.anchor = { t: pt.t, p: pt.p };
+      state.sticky = true;
+      state.gesture = null;
+      setSelected("");
+      if (state.tool === "long" || state.tool === "short") {
+        state.draft = {
+          id: uid(),
+          type: state.tool,
+          color: state.tool === "short" ? downColor() : upColor(),
+          entry: pt.p,
+          stop: pt.p,
+          target: pt.p,
+          t1: pt.t,
+          t2: pt.t
+        };
+        updateDraft(state.draft, pt, pt);
+      } else if (state.tool === "path") {
+        state.draft = makePointItem("path", [pt]);
+        state.draft.clickAt = Date.now();
+      } else {
+        state.draft = makePointItem(state.tool, [pt, { t: pt.t, p: pt.p }]);
+      }
+      render();
+    }
+
+    function advanceClick(pt) {
+      var draft = state.draft;
+      if (!draft) return false;
+      if (draft.type === "path") {
+        if (Date.now() - (draft.clickAt || 0) < 320 && draft.points && draft.points.length >= 2) {
+          var tail = draft.points[draft.points.length - 1];
+          var prev = draft.points[draft.points.length - 2];
+          if (tail && prev && tail.t === prev.t && tail.p === prev.p) draft.points.pop();
+          state.sticky = false;
+          state.anchor = null;
+          finishDraft();
+          return true;
+        }
+        var end = draft.points[draft.points.length - 1];
+        if (end) {
+          end.t = pt.t;
+          end.p = pt.p;
+        }
+        draft.points.push({ t: pt.t, p: pt.p });
+        draft.extend = true;
+        draft.clickAt = Date.now();
+        state.anchor = { t: pt.t, p: pt.p };
+        render();
+        return true;
+      }
+      updateDraft(draft, state.anchor, pt);
+      if ((draft.type === "channel" || draft.type === "fibext") && draft.points && draft.points.length < 3) {
+        draft.points.push({ t: pt.t, p: pt.p });
+        draft.extend = true;
+        state.anchor = { t: pt.t, p: pt.p };
+        render();
+        return true;
+      }
+      state.sticky = false;
+      state.anchor = null;
+      finishDraft();
+      return true;
+    }
+
     function pointerDown(event) {
       if (event.button != null && event.button !== 0) return false;
       if (state.tool === "crosshair") return false;
@@ -1478,26 +1564,21 @@
         render();
         return true;
       }
-      if (state.tool === "hline" || state.tool === "hray" || state.tool === "vline" || state.tool === "cross" || state.tool === "price") {
-        state.draft = makePointItem(state.tool, [pt]);
-        state.gesture = { kind: "draft", origin: pt };
+      if (singleClickTool(state.tool)) {
+        var made = makePointItem(state.tool, [pt]);
+        state.items.push(made);
+        setSelected(made.id);
+        state.ghost = null;
+        state.draft = null;
+        state.gesture = null;
+        persist();
         render();
+        if (!state.stay) setTool(state.nav || "select");
         return true;
       }
-      if (state.tool === "long" || state.tool === "short") {
-        state.draft = {
-          id: uid(),
-          type: state.tool,
-          color: state.tool === "short" ? downColor() : upColor(),
-          entry: pt.p,
-          stop: pt.p,
-          target: pt.p,
-          t1: pt.t,
-          t2: pt.t
-        };
-        updateDraft(state.draft, pt, pt);
-        state.gesture = { kind: "draft", origin: pt };
-        render();
+      if (twoClickTool(state.tool)) {
+        if (state.sticky && state.draft) return advanceClick(pt);
+        beginClick(pt);
         return true;
       }
       state.draft = makePointItem(state.tool, [pt, { t: pt.t, p: pt.p }]);
@@ -1559,6 +1640,30 @@
     }
 
     function pointerMove(event) {
+      if (!state.gesture && state.sticky && state.draft) {
+        var live = readPoint(event);
+        if (!live) return true;
+        updateDraft(state.draft, state.anchor, live);
+        render();
+        return true;
+      }
+      if (!state.gesture && !state.draft && singleClickTool(state.tool)) {
+        var hover = readPoint(event);
+        if (!hover) {
+          if (state.ghost) {
+            state.ghost = null;
+            render();
+          }
+          return false;
+        }
+        if (!state.ghost || state.ghost.type !== state.tool) state.ghost = makePointItem(state.tool, [hover]);
+        else {
+          state.ghost.color = state.color;
+          state.ghost.points[0] = { t: hover.t, p: hover.p };
+        }
+        render();
+        return true;
+      }
       if (!state.gesture && !state.draft) return false;
       var g = state.gesture;
       if (g && g.kind === "pending") {
@@ -1584,6 +1689,10 @@
     }
 
     function pointerUp() {
+      if (state.sticky) {
+        state.gesture = null;
+        return false;
+      }
       var g = state.gesture;
       var tapped = !!(g && g.kind === "pending");
       var changed = false;
@@ -1636,11 +1745,8 @@
     function setTool(tool) {
       state.tool = tool || "select";
       if (state.tool === "select" || state.tool === "crosshair") state.nav = state.tool;
-      if (state.draft) {
-        state.draft = null;
-        state.gesture = null;
-        render();
-      }
+      clearPlacement();
+      render();
       if (opts.onTool) opts.onTool(state.tool);
     }
 
@@ -1694,10 +1800,19 @@
         render();
         return true;
       },
+      addHorizontal: function (price, time) {
+        if (price == null || !isFinite(Number(price))) return false;
+        var item = makePointItem("hline", [{ t: time || Date.now(), p: snapTick(Number(price)) }]);
+        state.items.push(item);
+        setSelected(item.id);
+        clearPlacement();
+        persist();
+        render();
+        return true;
+      },
       cancel: function () {
         closeEditor(false);
-        state.draft = null;
-        state.gesture = null;
+        clearPlacement();
         setSelected("");
         if (state.tool !== "select") setTool("select");
         else render();
@@ -1707,8 +1822,7 @@
           var item = find(state.gesture.id);
           if (item) restore(item, state.gesture.snapshot);
         }
-        state.draft = null;
-        state.gesture = null;
+        clearPlacement();
         render();
       },
       isGrabbing: function () {
