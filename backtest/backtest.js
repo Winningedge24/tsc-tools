@@ -89,8 +89,36 @@
       targetDist: 20,
       account: 50000,
       trailing: 2000,
-      dailyLoss: 1000
+      dailyLoss: 1000,
+      riskSizing: "contracts",
+      riskValue: 1,
+      orderSide: "long",
+      stopUnit: "pts",
+      targetUnit: "pts"
     };
+  }
+
+  function normalizeSettings(raw) {
+    var base = defaultSettings();
+    var s = {};
+    var src = raw || {};
+    Object.keys(base).forEach(function (key) {
+      s[key] = src[key] == null ? base[key] : src[key];
+    });
+    if (src.riskMode === "dollars" && !src.stopUnit) {
+      var scale = (Number(s.pointValue) || 1) * Math.max(1, Number(s.contracts) || 1);
+      if (scale > 0) {
+        if (s.stopDist != null) s.stopDist = Number(s.stopDist) / scale;
+        if (s.targetDist != null) s.targetDist = Number(s.targetDist) / scale;
+      }
+    }
+    s.riskMode = "points";
+    if (s.riskSizing !== "pct" && s.riskSizing !== "usd" && s.riskSizing !== "contracts") s.riskSizing = "contracts";
+    if (s.orderSide !== "short") s.orderSide = "long";
+    if (s.stopUnit !== "ticks" && s.stopUnit !== "usd") s.stopUnit = "pts";
+    if (s.targetUnit !== "rr" && s.targetUnit !== "ticks" && s.targetUnit !== "usd") s.targetUnit = "pts";
+    if (s.riskValue == null || !isFinite(Number(s.riskValue))) s.riskValue = s.contracts || 1;
+    return s;
   }
 
   function esc(value) {
@@ -208,14 +236,80 @@
     document.body.classList.toggle("bt-reading", name !== "trades");
   }
 
+  function tickSize() {
+    var inst = instrumentById(S.settings.instrument);
+    return inst && inst.tick > 0 ? inst.tick : 0;
+  }
+
+  function pointsFromInput(raw, unit) {
+    if (raw == null) return null;
+    var tick = tickSize() || 0.01;
+    var pv = S.settings.pointValue || 1;
+    if (unit === "ticks") return raw * tick;
+    if (unit === "usd") return pv > 0 ? raw / pv : null;
+    return raw;
+  }
+
+  function inputFromPoints(points, unit) {
+    if (points == null || !isFinite(points)) return "";
+    var tick = tickSize() || 0.01;
+    var pv = S.settings.pointValue || 1;
+    if (unit === "ticks") return trimNum(points / tick);
+    if (unit === "usd") return trimNum(points * pv);
+    return trimNum(points);
+  }
+
+  function riskBalance() {
+    var acct = accountByN(S.selectedAccount);
+    if (acct && acct.firm && acct.firm !== "none") {
+      return (Number(acct.accountSize) || 0) + realizedPnl(acct.n) + openPnlFor(acct.n);
+    }
+    var net = 0;
+    var trades = (S.engine && S.engine.trades) || [];
+    for (var i = 0; i < trades.length; i++) net += Number(trades[i].pnl) || 0;
+    var start = Number(S.startBalance);
+    if (!isFinite(start)) start = Number(S.settings.account) || 0;
+    return start + net;
+  }
+
+  function contractsForRisk() {
+    var mode = S.settings.riskSizing || "contracts";
+    var raw = Number(S.settings.riskValue);
+    if (mode === "contracts") {
+      var typed = Math.round(raw);
+      return typed >= 1 ? typed : 1;
+    }
+    var stopPts = S.settings.stopDist;
+    var pv = S.settings.pointValue || 0;
+    var per = stopPts > 0 && pv > 0 ? stopPts * pv : 0;
+    var dollars = mode === "pct" ? riskBalance() * (raw > 0 ? raw : 0) / 100 : (raw > 0 ? raw : 0);
+    if (!(per > 0) || !(dollars > 0)) return 0;
+    return Math.floor(dollars / per + 1e-9);
+  }
+
+  function syncDistancesFromInputs() {
+    var stopRaw = blankNum($("stop-dist") && $("stop-dist").value);
+    S.settings.stopDist = pointsFromInput(stopRaw, S.settings.stopUnit || "pts");
+    var targetRaw = blankNum($("target-dist") && $("target-dist").value);
+    if ((S.settings.targetUnit || "pts") === "rr") {
+      S.settings.targetDist = S.settings.stopDist != null && targetRaw != null ? S.settings.stopDist * targetRaw : null;
+    } else S.settings.targetDist = pointsFromInput(targetRaw, S.settings.targetUnit || "pts");
+  }
+
   function readSettings() {
-    S.settings.instrument = $("instrument").value || "MNQ";
-    S.settings.pointValue = Math.max(0.0001, num($("point-value").value, S.settings.pointValue));
-    S.settings.contracts = Math.max(1, num($("contracts").value, 1));
-    S.settings.commission = Math.max(0, num($("commission").value, 0));
-    S.settings.riskMode = $("mode-dollars").getAttribute("aria-pressed") === "true" ? "dollars" : "points";
-    S.settings.stopDist = blankNum($("stop-dist").value);
-    S.settings.targetDist = blankNum($("target-dist").value);
+    if ($("instrument")) S.settings.instrument = $("instrument").value || "MNQ";
+    if ($("point-value")) S.settings.pointValue = Math.max(0.0001, num($("point-value").value, S.settings.pointValue));
+    if ($("commission")) S.settings.commission = Math.max(0, num($("commission").value, 0));
+    S.settings.riskMode = "points";
+    syncDistancesFromInputs();
+    if ($("risk-amount") && document.activeElement === $("risk-amount")) {
+      var live = blankNum($("risk-amount").value);
+      if (live != null) S.settings.riskValue = live;
+    } else if ($("risk-amount")) {
+      var shown = blankNum($("risk-amount").value);
+      if (shown != null) S.settings.riskValue = shown;
+    }
+    S.settings.contracts = contractsForRisk();
     readProp();
     var name = $("session-name").value.trim();
     if (name) S.sessionName = name.slice(0, 80);
@@ -236,24 +330,56 @@
     var s = S.settings;
     setField("instrument", s.instrument);
     setField("point-value", s.pointValue);
-    setField("contracts", s.contracts);
     setField("commission", s.commission);
-    setField("stop-dist", s.stopDist == null ? "" : s.stopDist);
-    setField("target-dist", s.targetDist == null ? "" : s.targetDist);
+    if (document.activeElement !== $("stop-dist")) setField("stop-dist", inputFromPoints(s.stopDist, s.stopUnit || "pts"));
+    if (document.activeElement !== $("target-dist")) {
+      if ((s.targetUnit || "pts") === "rr") {
+        var rr = s.stopDist > 0 && s.targetDist != null ? s.targetDist / s.stopDist : "";
+        setField("target-dist", rr === "" ? "" : trimNum(rr));
+      } else setField("target-dist", inputFromPoints(s.targetDist, s.targetUnit || "pts"));
+    }
+    if ($("risk-amount") && document.activeElement !== $("risk-amount")) {
+      var riskShown = s.riskSizing === "contracts" ? (s.contracts || s.riskValue || 1) : s.riskValue;
+      setField("risk-amount", riskShown == null ? "" : riskShown);
+    }
     setField("session-name", S.sessionName);
     renderSessionTitle();
     writeProp();
     var speed = $("speed");
     if (speed && document.activeElement !== speed) speed.value = String(S.speed || 2);
     syncSpeedLabel();
-    if (document.activeElement !== $("tf")) $("tf").value = S.tf || "1m";
+    if ($("tf") && document.activeElement !== $("tf")) $("tf").value = S.tf || "1m";
     if (chartUi) chartUi.refreshTf();
     refreshStepTf();
-    var dollars = s.riskMode === "dollars";
-    $("mode-points").setAttribute("aria-pressed", dollars ? "false" : "true");
-    $("mode-dollars").setAttribute("aria-pressed", dollars ? "true" : "false");
-    $("stop-label").textContent = dollars ? "Stop ($)" : "Stop (points)";
-    $("target-label").textContent = dollars ? "Target ($)" : "Target (points)";
+    paintOrderUnits();
+  }
+
+  function paintOrderUnits() {
+    var sizing = S.settings.riskSizing || "contracts";
+    document.querySelectorAll("[data-risk]").forEach(function (btn) {
+      var on = btn.getAttribute("data-risk") === sizing;
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    document.querySelectorAll("[data-stop-unit]").forEach(function (btn) {
+      btn.setAttribute("aria-pressed", btn.getAttribute("data-stop-unit") === (S.settings.stopUnit || "pts") ? "true" : "false");
+    });
+    document.querySelectorAll("[data-target-unit]").forEach(function (btn) {
+      btn.setAttribute("aria-pressed", btn.getAttribute("data-target-unit") === (S.settings.targetUnit || "pts") ? "true" : "false");
+    });
+    var amount = $("risk-amount");
+    if (amount && document.activeElement !== amount) {
+      if (sizing === "contracts") { amount.step = "1"; amount.min = "1"; amount.setAttribute("aria-label", "Contracts"); }
+      else if (sizing === "pct") { amount.step = "0.1"; amount.min = "0"; amount.setAttribute("aria-label", "Risk percent"); }
+      else { amount.step = "1"; amount.min = "0"; amount.setAttribute("aria-label", "Risk in dollars"); }
+    }
+    var side = S.settings.orderSide === "short" ? "short" : "long";
+    if ($("side-sell")) $("side-sell").setAttribute("aria-pressed", side === "short" ? "true" : "false");
+    if ($("side-buy")) $("side-buy").setAttribute("aria-pressed", side === "long" ? "true" : "false");
+    var kind = ($("order-type") && $("order-type").value) || "market";
+    document.querySelectorAll("[data-otype]").forEach(function (btn) {
+      btn.setAttribute("aria-selected", btn.getAttribute("data-otype") === kind ? "true" : "false");
+    });
+    if ($("order-price-row")) $("order-price-row").hidden = kind === "market";
   }
 
   function resetEngine() {
@@ -356,6 +482,7 @@
   function paint(reset, opts) {
     if (!S.candle) return;
     var step = !!(opts && opts.step);
+    var keepRange = !!(opts && opts.keepRange);
     var range = null;
     try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
     var follow = !range || !S.painted.length || range.to >= S.painted.length - 3;
@@ -364,27 +491,31 @@
     var rows = chartRows(candles);
     var prevLen = S.painted.length;
     var prevTime = prevLen ? S.painted[0].time : null;
-    var canUpdate = !reset && prevLen && rows.length && rows[0].time === prevTime &&
+    var canUpdate = !reset && !keepRange && prevLen && rows.length && rows[0].time === prevTime &&
       (rows.length === prevLen || rows.length === prevLen + 1);
-    if (canUpdate) {
-      var last = rows[rows.length - 1];
-      try {
-        S.candle.update({ time: last.time, open: last.open, high: last.high, low: last.low, close: last.close });
-      } catch (err2) {
-        canUpdate = false;
+    if (chartUi && chartUi.paintPrice) chartUi.paintPrice(rows, canUpdate);
+    else if (S.candle) {
+      if (canUpdate) {
+        var last = rows[rows.length - 1];
+        try {
+          S.candle.update({ time: last.time, open: last.open, high: last.high, low: last.low, close: last.close });
+        } catch (err2) { canUpdate = false; }
       }
-    }
-    if (!canUpdate) {
-      try {
-        S.candle.setData(rows.map(function (row) {
-          return { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close };
-        }));
-      } catch (err3) { /* keep playback running if a shrink rejects one frame */ }
+      if (!canUpdate) {
+        try {
+          S.candle.setData(rows.map(function (row) {
+            return { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close };
+          }));
+        } catch (err3) { /* keep playback running if a shrink rejects one frame */ }
+      }
     }
     S.painted = rows;
     if (chartUi) chartUi.paintStudies(all, candles, rows, canUpdate);
     syncLines();
-    if (reset || !range) {
+    if (keepRange && range) {
+      glideGen += 1;
+      try { S.chart.timeScale().setVisibleLogicalRange(range); } catch (err4) { /* ignore */ }
+    } else if (reset || !range) {
       glideGen += 1;
       S.chart.timeScale().setVisibleLogicalRange({
         from: Math.max(0, rows.length - 90),
@@ -410,21 +541,20 @@
     if (chartUi) chartUi.syncLines();
   }
 
-  function distText(kind, price) {
-    var pos = S.engine && S.engine.position;
-    if (!pos || price == null) return "";
-    var points = kind === "stop"
-      ? (pos.side === "long" ? pos.entry - price : price - pos.entry)
-      : (pos.side === "long" ? price - pos.entry : pos.entry - price);
-    var shown = S.settings.riskMode === "dollars" ? points * pos.pointValue * pos.contracts : points;
-    return trimNum(shown);
-  }
-
   function writeDist() {
     var pos = S.engine && S.engine.position;
     if (!pos) return;
-    setField("stop-dist", distText("stop", pos.stop));
-    setField("target-dist", distText("target", pos.target));
+    var stopPts = pos.stop == null ? null : Math.abs(pos.entry - pos.stop);
+    var targetPts = pos.target == null ? null : Math.abs(pos.target - pos.entry);
+    S.settings.stopDist = stopPts;
+    S.settings.targetDist = targetPts;
+    if (document.activeElement !== $("stop-dist")) setField("stop-dist", inputFromPoints(stopPts, S.settings.stopUnit || "pts"));
+    if (document.activeElement !== $("target-dist")) {
+      if ((S.settings.targetUnit || "pts") === "rr") {
+        var rr = stopPts > 0 && targetPts != null ? targetPts / stopPts : "";
+        setField("target-dist", rr === "" ? "" : trimNum(rr));
+      } else setField("target-dist", inputFromPoints(targetPts, S.settings.targetUnit || "pts"));
+    }
     readSettings();
   }
 
@@ -548,62 +678,119 @@
     if (chartUi) chartUi.refreshMeta();
   }
 
+  function contractSymbol() {
+    var inst = instrumentById(S.settings.instrument);
+    if (inst && inst.id !== "custom") return inst.label;
+    var sym = (S.meta && S.meta.symbol) || "";
+    return sym || (inst && inst.label) || "contracts";
+  }
+
+  function bracketSide() {
+    var pos = S.engine && S.engine.position;
+    if (pos) return pos.side === "short" ? "short" : "long";
+    return S.settings.orderSide === "short" ? "short" : "long";
+  }
+
+  function referenceEntry() {
+    var pos = S.engine && S.engine.position;
+    if (pos && pos.entry != null) return pos.entry;
+    var bar = S.bars.length ? S.bars[Math.min(S.cursor, S.bars.length - 1)] : null;
+    return bar ? bar.c : null;
+  }
+
+  function signedMoneyText(value, plus) {
+    var text = engine.money(Math.abs(value));
+    if (value < 0) return "-" + text;
+    return plus ? "+" + text : text;
+  }
+
   function renderTicket() {
+    paintOrderUnits();
     var pos = S.engine && S.engine.position;
     var atEnd = !S.bars.length || S.cursor >= endLimitIndex();
     var locked = selectedBlown();
     var flatBlocked = !pos && (atEnd || locked || !S.bars.length);
-    $("btn-buy").disabled = flatBlocked;
-    $("btn-sell").disabled = flatBlocked;
-    $("breakeven").disabled = !pos;
-    $("flatten").disabled = !pos;
-    $("contracts").disabled = false;
-    $("instrument").disabled = !!pos;
+    var qty = Math.max(0, Math.round(Number(S.settings.contracts) || 0));
+    var noSize = !(qty >= 1);
+    if ($("btn-buy")) $("btn-buy").disabled = flatBlocked || noSize;
+    if ($("btn-sell")) $("btn-sell").disabled = flatBlocked || noSize;
+    if ($("breakeven")) $("breakeven").disabled = !pos;
+    if ($("flatten")) $("flatten").disabled = !pos;
+    if ($("instrument")) $("instrument").disabled = !!pos;
     var open = $("open-line");
     var badge = $("pos-badge");
-    if (!pos) {
-      var warn = locked
-        ? "This account is blown. Order entry is locked."
-        : (blockedByEnd()
-        ? "Session complete. The replay reached the end date."
-        : (atEnd ? "End of the data. Pick an earlier start to replay again." : ""));
-      open.textContent = warn || "No Active Position";
-      open.className = warn ? "bt-open is-warn" : "bt-open is-flat";
-      badge.hidden = true;
-    } else {
-      var mark = S.bars[S.cursor] ? engine.unrealized(S.engine, S.bars[S.cursor]) : 0;
-      var signed = (mark > 0 ? "+" : "") + engine.money(mark);
-      var text = (pos.side === "long" ? "Long " : "Short ") + pos.contracts + " @ " + px(pos.entry) + " · " + signed;
-      open.textContent = text;
-      open.className = "bt-open is-pill " + (mark > 0 ? "good" : mark < 0 ? "bad" : "");
-      badge.hidden = false;
-      badge.textContent = text;
-      badge.className = "bt-pos " + (mark > 0 ? "good" : mark < 0 ? "bad" : "");
+    if (open) {
+      if (!pos) {
+        var warn = locked
+          ? "This account is blown. Order entry is locked."
+          : (blockedByEnd()
+          ? "Session complete. The replay reached the end date."
+          : (atEnd ? "End of the data. Pick an earlier start to replay again." : ""));
+        open.textContent = warn || "No Active Position";
+        open.className = warn ? "bt-open is-warn" : "bt-open is-flat";
+        if (badge) badge.hidden = true;
+      } else {
+        var mark = S.bars[S.cursor] ? engine.unrealized(S.engine, S.bars[S.cursor]) : 0;
+        var signed = (mark > 0 ? "+" : "") + engine.money(mark);
+        var text = (pos.side === "long" ? "Long " : "Short ") + pos.contracts + " @ " + px(pos.entry) + " · " + signed;
+        open.textContent = text;
+        open.className = "bt-open is-pill " + (mark > 0 ? "good" : mark < 0 ? "bad" : "");
+        if (badge) {
+          badge.hidden = false;
+          badge.textContent = text;
+          badge.className = "bt-pos " + (mark > 0 ? "good" : mark < 0 ? "bad" : "");
+        }
+      }
     }
-    var stop = S.settings.stopDist;
-    var target = S.settings.targetDist;
-    var qty = S.settings.contracts;
-    var pv = S.settings.pointValue;
-    var hint;
-    if (S.settings.riskMode === "points") {
-      hint = (stop == null ? "No stop" : "Risk " + engine.money(stop * pv * qty)) +
-        (target == null ? "" : " · Target " + engine.money(target * pv * qty));
-    } else {
-      hint = "Dollars are converted with " + engine.money(pv) + " per point × " + qty + ".";
+    var stopPts = S.settings.stopDist;
+    var targetPts = S.settings.targetDist;
+    var pv = S.settings.pointValue || 0;
+    var riskUsd = stopPts != null && qty > 0 ? stopPts * pv * qty : 0;
+    var rewardUsd = targetPts != null && qty > 0 ? targetPts * pv * qty : 0;
+    var dollars = $("risk-dollars");
+    var count = $("risk-contracts");
+    if (dollars) dollars.textContent = engine.money(riskUsd) + " at risk";
+    if (count) count.textContent = qty + (qty === 1 ? " contract" : " contracts");
+    var entry = referenceEntry();
+    var side = bracketSide();
+    var stopPx = entry == null || stopPts == null ? null : (side === "long" ? entry - stopPts : entry + stopPts);
+    var targetPx = entry == null || targetPts == null ? null : (side === "long" ? entry + targetPts : entry - targetPts);
+    if ($("stop-price")) $("stop-price").textContent = stopPx == null ? "Stop —" : "Stop " + px(stopPx);
+    if ($("target-price")) $("target-price").textContent = targetPx == null ? "Target —" : "Target " + px(targetPx);
+    var ratio = stopPts > 0 && targetPts != null ? targetPts / stopPts : 0;
+    var lossEl = $("rr-loss");
+    var winEl = $("rr-win");
+    if (lossEl && winEl) {
+      var parts = ratio > 0 ? 1 + ratio : 1;
+      var lossPct = Math.max(12, Math.min(88, (1 / parts) * 100));
+      lossEl.style.width = lossPct + "%";
+      winEl.style.width = (100 - lossPct) + "%";
+    }
+    if ($("rr-text")) {
+      var rrLabel = ratio > 0 ? "1:" + trimNum(ratio) : "1:0";
+      $("rr-text").textContent = rrLabel +
+        " · " + signedMoneyText(-riskUsd, false) + " · " + trimNum(stopPts || 0) + " pts" +
+        " · " + signedMoneyText(rewardUsd, true) + " · " + trimNum(targetPts || 0) + " pts";
     }
     var cap = engine.contractLimit(S.prop, S.settings.instrument, qty);
-    if (!cap.ok && !pos) {
-      $("btn-buy").disabled = true;
-      $("btn-sell").disabled = true;
-      hint = cap.message;
+    var blocked = flatBlocked || noSize || (!cap.ok && !pos);
+    var go = $("btn-go");
+    var selling = S.settings.orderSide === "short";
+    if (go) {
+      go.disabled = blocked;
+      go.classList.toggle("is-sell", selling);
+      go.textContent = (selling ? "Sell " : "Buy ") + qty + " " + contractSymbol();
     }
-    var orderType = $("order-type");
-    if (orderType && orderType.value !== "market") {
-      hint += " This replay still fills at the next bar's open.";
+    var hint = "";
+    if (!cap.ok && !pos) hint = cap.message;
+    else if (noSize && !pos) hint = "That risk is below one contract.";
+    else if ($("order-type") && $("order-type").value !== "market") hint = "Limit and stop fill at the next bar's open.";
+    if ($("risk-hint")) {
+      $("risk-hint").textContent = hint;
+      $("risk-hint").hidden = !hint;
     }
-    $("risk-hint").textContent = hint;
     syncPlayButton();
-    $("play").disabled = atEnd && !S.reversing && !S.playing;
+    if ($("play")) $("play").disabled = atEnd && !S.reversing && !S.playing;
     var back = $("step-back");
     if (back) {
       var atStart = !S.bars.length || S.cursor <= 0;
@@ -623,10 +810,6 @@
     if (rev) rev.disabled = !pos;
     if (flatAll) flatAll.disabled = !pos;
     if (cancel) cancel.disabled = !(S.engine && S.engine.pending);
-    document.querySelectorAll("[data-qty]").forEach(function (btn) {
-      btn.disabled = false;
-      btn.classList.toggle("is-on", btn.getAttribute("data-qty") === String(qty));
-    });
     renderQuotes();
     renderContractInfo();
   }
@@ -634,16 +817,20 @@
   function renderQuotes() {
     var bar = S.bars.length ? S.bars[Math.min(S.cursor, S.bars.length - 1)] : null;
     var last = bar ? bar.c : null;
-    ["quote-bid", "quote-last", "quote-ask"].forEach(function (id) {
-      var el = $(id);
-      if (el) el.textContent = last == null ? "—" : px(last);
-    });
+    var tick = tickSize();
+    if (!(tick > 0)) tick = last != null && Math.abs(last) >= 100 ? 0.25 : 0.01;
+    var bid = last;
+    var ask = last == null ? null : last + tick;
+    if ($("quote-bid")) $("quote-bid").textContent = bid == null ? "—" : px(bid);
+    if ($("quote-ask")) $("quote-ask").textContent = ask == null ? "—" : px(ask);
+    if ($("quote-last")) $("quote-last").textContent = last == null ? "—" : px(last);
+    if ($("quote-spread")) $("quote-spread").textContent = last == null ? "—" : trimNum(tick);
   }
 
   function renderContractInfo() {
     var info = $("contract-info");
     if (!info) return;
-    var inst = instrumentById($("instrument").value);
+    var inst = instrumentById($("instrument") ? $("instrument").value : S.settings.instrument);
     var symbol = (S.meta && S.meta.symbol) || (inst && inst.label) || "—";
     info.textContent = symbol + " · " + engine.money(S.settings.pointValue) + " / point";
   }
@@ -1721,7 +1908,8 @@
   function adjustOpen(side) {
     var bar = S.bars[S.cursor];
     if (!bar || !S.engine || !S.engine.position) return;
-    var qty = Math.max(1, S.settings.contracts);
+    var qty = S.settings.contracts;
+    if (!(qty >= 1)) return;
     var before = S.engine.position.contracts;
     var beforeSide = S.engine.position.side;
     var result = engine.applyMarket(S.engine, bar, S.cursor, {
@@ -1753,7 +1941,12 @@
     var bar = S.bars[S.cursor];
     if (!S.engine || !bar) return;
     readSettings();
-    var qty = Math.max(1, S.settings.contracts);
+    var qty = S.settings.contracts;
+    if (!(qty >= 1)) {
+      setStatus("That risk is below one contract.");
+      renderTicket();
+      return;
+    }
     if (S.engine.position) {
       adjustOpen(side);
       return;
@@ -1960,6 +2153,7 @@
     var acct = accountByN(S.selectedAccount);
     var status = view.status === "Failed" ? "Blown" : view.status;
     if (acct && (acct.status === "Blown" || acct.status === "Passed")) status = acct.status;
+    if (acct && acct.stage === "funded" && status !== "Blown") status = "Funded (Practice)";
     $("prop-balance").textContent = engine.money(view.balance);
     $("prop-distance").textContent = view.distance == null ? "—" : engine.money(view.distance);
     $("prop-daily").textContent = S.prop && S.prop.enabled && S.prop.dailyLossLimit > 0
@@ -1970,6 +2164,7 @@
     $("prop-consistency-out").textContent = view.consistency == null ? "—" : (view.consistency * 100).toFixed(0) + "%" + (view.consistencyLimit ? " / " + Math.round(view.consistencyLimit * 100) + "%" : "");
     $("prop-status").textContent = status;
     $("prop-detail").textContent = view.detail || "";
+    renderEvalChrome();
     renderPropCharges();
     var box = $("prop-status").parentNode;
     box.className = "bt-prop-stat" + (status === "Passed" ? " is-ok" : status === "Blown" ? " is-bad" : view.dailyHit ? " is-warn" : "");
@@ -2202,7 +2397,7 @@
   }
 
   function applySessionFields(session, dataset) {
-    S.settings = session.settings || defaultSettings();
+    S.settings = normalizeSettings(session.settings || defaultSettings());
     S.sessionId = session.id;
     S.sessionName = session.name || "Replay";
     S.notes = session.notes || "";
@@ -2989,9 +3184,54 @@
       $("start-time").value = "18:00";
       seek(time.globexUtc(p.year, p.month, p.day));
     });
-    $("btn-buy").addEventListener("click", function () { place("long"); });
-    $("btn-sell").addEventListener("click", function () { place("short"); });
-    $("breakeven").addEventListener("click", function () {
+    if ($("btn-go")) $("btn-go").addEventListener("click", function () {
+      place(S.settings.orderSide === "short" ? "short" : "long");
+    });
+    if ($("btn-buy")) $("btn-buy").addEventListener("click", function () { place("long"); });
+    if ($("btn-sell")) $("btn-sell").addEventListener("click", function () { place("short"); });
+    if ($("side-buy")) $("side-buy").addEventListener("click", function () {
+      S.settings.orderSide = "long";
+      renderTicket();
+    });
+    if ($("side-sell")) $("side-sell").addEventListener("click", function () {
+      S.settings.orderSide = "short";
+      renderTicket();
+    });
+    document.querySelectorAll("[data-otype]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var kind = btn.getAttribute("data-otype") || "market";
+        if ($("order-type")) $("order-type").value = kind;
+        if ($("order-type")) $("order-type").dispatchEvent(new Event("change"));
+      });
+    });
+    document.querySelectorAll("[data-risk]").forEach(function (btn) {
+      btn.addEventListener("click", function () { setRiskSizing(btn.getAttribute("data-risk")); });
+    });
+    document.querySelectorAll("[data-stop-unit]").forEach(function (btn) {
+      btn.addEventListener("click", function () { setStopUnit(btn.getAttribute("data-stop-unit")); });
+    });
+    document.querySelectorAll("[data-target-unit]").forEach(function (btn) {
+      btn.addEventListener("click", function () { setTargetUnit(btn.getAttribute("data-target-unit")); });
+    });
+    if ($("ticket-gear")) $("ticket-gear").addEventListener("click", function (event) {
+      event.stopPropagation();
+      var pop = $("ticket-settings");
+      if (!pop) return;
+      var open = pop.hidden;
+      pop.hidden = !open;
+      this.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    document.addEventListener("click", function (event) {
+      var pop = $("ticket-settings");
+      var gear = $("ticket-gear");
+      if (!pop || pop.hidden) return;
+      if (pop.contains(event.target) || (gear && gear.contains(event.target))) return;
+      pop.hidden = true;
+      if (gear) gear.setAttribute("aria-expanded", "false");
+    });
+    if ($("activate-funded")) $("activate-funded").addEventListener("click", activateFundedPractice);
+    if ($("activate-funded-results")) $("activate-funded-results").addEventListener("click", activateFundedPractice);
+    if ($("breakeven")) $("breakeven").addEventListener("click", function () {
       if (!engine.breakeven(S.engine)) return;
       writeDist();
       syncLines();
@@ -3037,21 +3277,6 @@
       }
       renderTicket();
     });
-    document.querySelectorAll("[data-qty]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        var input = $("contracts");
-        if (!input || input.disabled) return;
-        var current = Math.max(1, num(input.value, 1));
-        var key = btn.getAttribute("data-qty");
-        var next = current;
-        if (key === "dec") next = current - 1;
-        else if (key === "inc") next = current + 1;
-        else next = Number(key);
-        if (!isFinite(next) || next < 1) next = 1;
-        input.value = String(next);
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-    });
     if ($("chart-settings-btn")) $("chart-settings-btn").addEventListener("click", function (event) {
       event.stopPropagation();
       var menu = $("chart-settings-menu");
@@ -3084,32 +3309,60 @@
       readSettings();
       renderTicket();
     });
-    ["contracts", "commission", "stop-dist", "target-dist", "session-name"].forEach(function (id) {
+    ["risk-amount", "commission", "stop-dist", "target-dist", "session-name"].forEach(function (id) {
+      if (!$(id)) return;
       $(id).addEventListener("input", function () {
         readSettings();
         if (id === "stop-dist" || id === "target-dist") applyBracket();
-        if (chartUi && (id === "contracts" || id === "point-value")) chartUi.afterPaint();
         renderTicket();
-        if (!$("panel-results").hidden) renderStats();
+        if ($("panel-results") && !$("panel-results").hidden) renderStats();
         scheduleSave();
       });
     });
-    function setMode(dollars) {
-      if ((S.settings.riskMode === "dollars") === dollars) return;
+    function setRiskSizing(mode) {
+      if (mode !== "pct" && mode !== "usd" && mode !== "contracts") return;
       readSettings();
-      var scale = S.settings.pointValue * Math.max(1, S.settings.contracts);
-      if (scale > 0) {
-        if (S.settings.stopDist != null) S.settings.stopDist = dollars ? S.settings.stopDist * scale : S.settings.stopDist / scale;
-        if (S.settings.targetDist != null) S.settings.targetDist = dollars ? S.settings.targetDist * scale : S.settings.targetDist / scale;
-      }
-      S.settings.riskMode = dollars ? "dollars" : "points";
+      var stopPts = S.settings.stopDist;
+      var pv = S.settings.pointValue || 0;
+      var qty = Math.max(0, S.settings.contracts || 0);
+      var dollars = stopPts > 0 && pv > 0 ? stopPts * pv * Math.max(1, qty) : 0;
+      var balance = riskBalance();
+      if (mode === "usd") S.settings.riskValue = Math.max(0, Math.round(dollars * 100) / 100);
+      else if (mode === "pct") S.settings.riskValue = balance > 0 ? Math.round((dollars / balance) * 1000) / 10 : 1;
+      else S.settings.riskValue = Math.max(1, qty || 1);
+      S.settings.riskSizing = mode;
       writeSettings();
+      renderTicket();
+      scheduleSave();
+    }
+    function setStopUnit(unit) {
+      if (unit !== "pts" && unit !== "ticks" && unit !== "usd") return;
+      readSettings();
+      var pts = S.settings.stopDist;
+      S.settings.stopUnit = unit;
+      setField("stop-dist", inputFromPoints(pts, unit));
+      readSettings();
       if (S.engine && S.engine.position) applyBracket();
       renderTicket();
       scheduleSave();
     }
-    $("mode-points").addEventListener("click", function () { setMode(false); });
-    $("mode-dollars").addEventListener("click", function () { setMode(true); });
+    function setTargetUnit(unit) {
+      if (unit !== "rr" && unit !== "pts" && unit !== "ticks" && unit !== "usd") return;
+      readSettings();
+      var pts = S.settings.targetDist;
+      var prev = S.settings.targetUnit;
+      S.settings.targetUnit = unit;
+      if (unit === "rr") {
+        var rr = S.settings.stopDist > 0 && pts != null ? pts / S.settings.stopDist : 2;
+        setField("target-dist", trimNum(rr));
+      } else if (prev === "rr") {
+        setField("target-dist", inputFromPoints(pts, unit));
+      } else setField("target-dist", inputFromPoints(pts, unit));
+      readSettings();
+      if (S.engine && S.engine.position) applyBracket();
+      renderTicket();
+      scheduleSave();
+    }
     $("export").addEventListener("click", exportCsv);
     $("to-journal").addEventListener("click", addJournal);
     if ($("session-new")) $("session-new").addEventListener("click", function () { $("new-session").click(); });
@@ -3766,11 +4019,13 @@
   }
 
   function accountTitle(acct) {
+    if (acct && acct.stage === "funded") return "Funded (Practice)";
     return sizeLabel(acct && acct.accountSize) + " Eval";
   }
 
   function accountButtonLabel(acct) {
     if (!acct) return "No eval account";
+    if (acct.stage === "funded") return "Funded (Practice)";
     var nick = String(acct.nickname || "").trim();
     var title = accountTitle(acct);
     return nick ? title + " (" + nick + ")" : title;
@@ -3847,6 +4102,10 @@
         startedAt: acct.startedAt == null || acct.startedAt === "" || !isFinite(Number(acct.startedAt)) ? null : Number(acct.startedAt),
         endedAt: acct.endedAt == null || acct.endedAt === "" || !isFinite(Number(acct.endedAt)) ? null : Number(acct.endedAt),
         status: acct.status === "Passed" || acct.status === "Blown" ? acct.status : "Active",
+        stage: acct.stage === "funded" ? "funded" : "eval",
+        frozen: acct.frozen === true,
+        activated: acct.activated === true,
+        sourceEval: acct.sourceEval == null || acct.sourceEval === "" || !isFinite(Number(acct.sourceEval)) ? null : Number(acct.sourceEval),
         pnl: Number(acct.pnl) || 0,
         trades: Number(acct.trades) || 0,
         prop: acct.prop || null,
@@ -4041,6 +4300,10 @@
         startedAt: acct.startedAt,
         endedAt: acct.endedAt,
         status: acct.status,
+        stage: acct.stage === "funded" ? "funded" : "eval",
+        frozen: acct.frozen === true,
+        activated: acct.activated === true,
+        sourceEval: acct.sourceEval == null ? null : acct.sourceEval,
         pnl: realizedPnl(acct.n),
         trades: accountTrades(acct.n).length,
         prop: acct.prop,
@@ -4108,6 +4371,21 @@
         acct.trades = trades.length;
         changed = true;
       }
+      if (acct.frozen || acct.activated) return;
+      if (acct.stage === "funded") {
+        if (acct.status === "Blown") return;
+        var fundedView = evalAccount(acct);
+        if (fundedView.failed) {
+          acct.status = "Blown";
+          acct.endedAt = barT;
+          var fundedBook = ensureBook(acct.n);
+          fundedBook.pending = null;
+          if (acct.n === S.selectedAccount && S.engine) S.engine.pending = null;
+          syncSelectedBook();
+          changed = true;
+        }
+        return;
+      }
       if (acct.status === "Blown" || acct.status === "Passed") return;
       var view = evalAccount(acct);
       if (view.failed) {
@@ -4132,10 +4410,152 @@
     return !!(acct && acct.status === "Blown");
   }
 
+  function wholeDollars(value) {
+    var n = Math.round(Number(value) || 0);
+    return "$" + n.toLocaleString("en-US");
+  }
+
+  function canFund(acct) {
+    if (!acct || !acct.firm || acct.firm === "none") return false;
+    if (acct.stage === "funded" || acct.activated || acct.frozen || acct.status === "Blown") return false;
+    if (acct.status === "Passed") return true;
+    var view = evalAccount(acct);
+    return !!(view && view.passed && !view.failed);
+  }
+
+  function payoutState(acct, view) {
+    if (!acct || acct.stage !== "funded" || !view) return null;
+    var buffer = Math.max(0, Number(acct.maxDD) || 0);
+    var net = Number(view.net) || 0;
+    var start = Number(acct.accountSize) || 0;
+    var locked = view.floor == null || view.floor + 0.001 >= start;
+    var eligible = !view.failed && net + 0.001 >= buffer && (buffer === 0 || locked);
+    var left = Math.max(0, engine.roundMoney(buffer - net));
+    var text = view.failed
+      ? "Drawdown breached."
+      : (eligible
+        ? "Payout eligible. Drawdown is locked at the funded start."
+        : "Payout buffer " + engine.money(left) + " left to lock drawdown at the start.");
+    return { eligible: eligible, text: text };
+  }
+
+  function renderEvalChrome() {
+    var acct = accountByN(S.selectedAccount);
+    var view = currentPropView();
+    var note = "";
+    if (view && view.targetAdjusted && view.targetNote) {
+      note = "Base target " + wholeDollars(view.baseTarget) + ". " + view.targetNote;
+    }
+    var adjust = $("eval-adjust");
+    if (adjust) {
+      adjust.hidden = !note;
+      adjust.textContent = note;
+      adjust.title = note;
+    }
+    var metric = $("metric-target");
+    var metricVal = $("metric-target-val");
+    var showTarget = !!(acct && acct.firm && acct.firm !== "none" && view && view.target > 0);
+    if (metric) metric.hidden = !showTarget;
+    if (metricVal && showTarget) {
+      metricVal.textContent = wholeDollars(view.target);
+      if (metric) metric.title = note || ("Profit target " + wholeDollars(view.baseTarget || view.target));
+    }
+    var offer = canFund(acct);
+    ["activate-funded", "activate-funded-results"].forEach(function (id) {
+      var btn = $(id);
+      if (btn) btn.hidden = !offer;
+    });
+    var box = $("results-eval");
+    if (!box) return;
+    var funded = !!(acct && acct.stage === "funded");
+    var pay = funded ? payoutState(acct, view) : null;
+    box.hidden = !(note || offer || funded);
+    var targetNote = $("results-target-note");
+    if (targetNote) targetNote.textContent = note;
+    var fundedNote = $("results-funded-note");
+    if (fundedNote) {
+      fundedNote.textContent = funded
+        ? ("Funded (Practice). Balance reset to " + engine.money(acct.accountSize) + ". " + (pay ? pay.text : "") + " Passed eval kept in history.")
+        : "";
+    }
+  }
+
+  function activateFundedPractice() {
+    var acct = accountByN(S.selectedAccount);
+    if (!canFund(acct)) return;
+    var wasPassed = acct.status === "Passed" || !!(evalAccount(acct).passed);
+    if (S.engine && S.engine.position && S.bars[S.cursor] && acct.n === S.selectedAccount) {
+      engine.closeManual(S.engine, S.bars[S.cursor], S.cursor);
+      syncSelectedBook();
+    }
+    var view = evalAccount(acct);
+    if (view.failed || (!view.passed && !wasPassed)) {
+      renderLive();
+      setStatus("This eval has not met every passing term.");
+      return;
+    }
+    acct.status = "Passed";
+    acct.stage = "eval";
+    acct.frozen = true;
+    acct.activated = true;
+    acct.endedAt = S.bars[S.cursor] ? S.bars[S.cursor].t : acct.endedAt;
+    var book = ensureBook(acct.n);
+    book.position = null;
+    book.pending = null;
+    if (S.engine) {
+      S.engine.position = null;
+      S.engine.pending = null;
+    }
+    var n = (latestOf(S.accounts) ? latestOf(S.accounts).n : acct.n) + 1;
+    var funded = {
+      n: n,
+      id: shortAcctId(),
+      firm: acct.firm,
+      firmName: acct.firmName,
+      nickname: "Funded (Practice)",
+      accountSize: acct.accountSize,
+      cost: 0,
+      maxDD: acct.maxDD,
+      ddType: acct.ddType,
+      target: acct.target,
+      dailyLimit: acct.dailyLimit,
+      startedAt: S.bars[S.cursor] ? S.bars[S.cursor].t : acct.startedAt,
+      endedAt: null,
+      status: "Active",
+      stage: "funded",
+      frozen: false,
+      activated: false,
+      sourceEval: acct.n,
+      pnl: 0,
+      trades: 0,
+      prop: acct.prop ? engine.copyPlan(acct.prop) : propFromAccount(acct),
+      position: null,
+      pending: null,
+      billing: "",
+      monthPrice: null,
+      resetFee: null,
+      activationFee: 0,
+      planId: acct.planId || "",
+      sizeIndex: acct.sizeIndex,
+      sourceUrl: acct.sourceUrl || "",
+      charges: []
+    };
+    if (funded.prop) {
+      funded.prop = engine.copyPlan(funded.prop);
+      funded.prop.enabled = true;
+      funded.prop.accountSize = funded.accountSize;
+      funded.prop.label = "Funded (Practice)";
+    }
+    S.accounts.push(funded);
+    ensureBook(n);
+    selectAccount(n);
+    setStatus("Funded (Practice) is active. Balance reset to " + engine.money(funded.accountSize) + ". The passed eval stays in history.");
+  }
+
   function advanceAll(from, to) {
     if (S.selectedAccount && S.engine) {
       (S.accounts || []).forEach(function (acct) {
-        if (acct.n === S.selectedAccount) return;
+        if (acct.n === S.selectedAccount || acct.frozen) return;
         var book = ensureBook(acct.n);
         var state = {
           pointValue: S.engine.pointValue,
@@ -4341,10 +4761,12 @@
     }
     host.innerHTML = list.map(function (acct) {
       var on = acct.n === S.selectedAccount;
-      var pill = acct.status === "Passed" ? "ok" : acct.status === "Blown" ? "bad" : "warn";
+      var funded = acct.stage === "funded" && acct.status !== "Blown";
+      var pill = acct.status === "Passed" || funded ? "ok" : acct.status === "Blown" ? "bad" : "warn";
+      var pillText = funded ? "Funded (Practice)" : acct.status;
       var bal = engine.roundMoney((Number(acct.accountSize) || 0) + realizedPnl(acct.n) + openPnlFor(acct.n));
       return "<article class=\"bt-acct-card" + (on ? " is-on" : "") + "\" data-acct-pick=\"" + acct.n + "\" tabindex=\"0\" role=\"button\"" + (on ? " aria-current=\"true\"" : "") + ">" +
-        "<div class=\"bt-acct-card-top\"><strong>" + esc(accountTitle(acct)) + "</strong><span class=\"bt-pill " + pill + "\">" + esc(acct.status) + "</span></div>" +
+        "<div class=\"bt-acct-card-top\"><strong>" + esc(accountTitle(acct)) + "</strong><span class=\"bt-pill " + pill + "\">" + esc(pillText) + "</span></div>" +
         "<div class=\"bt-acct-nick\"><span data-nick-label=\"" + acct.n + "\">" + esc(acct.nickname || ("Eval " + acct.n)) + "</span>" +
         "<button type=\"button\" class=\"bt-nick-btn\" data-nick=\"" + acct.n + "\" aria-label=\"Rename " + esc(acct.nickname || "account") + "\">" + PENCIL + "</button></div>" +
         "<p class=\"bt-acct-meta\">ACCT " + esc(acct.id) + "</p>" +
@@ -6811,6 +7233,7 @@
       onBracketEnd: function () { scheduleSave(); },
       onStudiesChange: function () { scheduleSave(); },
       onDrawingsChange: function () { scheduleSave(); },
+      onChartType: function () { paint(false, { keepRange: true }); },
       barPickActive: function () { return !!S.barPick; },
       onBarPick: onBarPick,
       repaint: function () { paint(false); },
