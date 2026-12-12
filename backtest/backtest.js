@@ -241,6 +241,10 @@
 
   function showPanel(name) {
     if (name === "sessions") name = "trades";
+    if (workspaceDesktop() && toolLayout && ["order", "bracket", "trades", "positions", "results", "data", "settings"].indexOf(name) !== -1) {
+      focusTool(name);
+      return;
+    }
     ["trades", "positions", "results", "data", "settings"].forEach(function (id) {
       var on = id === name;
       var panel = $("panel-" + id);
@@ -409,10 +413,16 @@
     });
     var orderKind = ($("order-type") && $("order-type").value) || "market";
     if ($("order-price-row")) $("order-price-row").hidden = orderKind === "market";
+    var apart = bracketDockedApart();
+    var bracketHere = !apart && orderTab === "bracket";
+    var orderPane = $("ticket-pane-order");
+    var bracketPane = $("ticket-pane-bracket");
+    if (orderPane) orderPane.hidden = bracketHere;
+    if (!apart && bracketPane) bracketPane.hidden = !bracketHere;
+    var foot = document.querySelector("#ticket .bt-ticket-foot");
+    if (foot) foot.hidden = bracketHere;
     var config = $("bracket-config");
-    if (config) config.hidden = !(bracketOpen || orderTab === "bracket");
-    var gear = $("bracket-gear");
-    if (gear) gear.setAttribute("aria-expanded", config && !config.hidden ? "true" : "false");
+    if (config) config.hidden = false;
     document.querySelectorAll("[data-qty]").forEach(function (btn) {
       var key = btn.getAttribute("data-qty");
       btn.classList.toggle("is-on", key === String(S.settings.contracts || 1));
@@ -555,6 +565,9 @@
     if (chartUi) chartUi.paintStudies(all, candles, rows, canUpdate);
     if (chartUi && chartUi.paintPine) chartUi.paintPine(all, candles, rows);
     syncLines();
+    if (chartUi && chartUi.paintSecondary && workspaceLayout && workspaceLayout.charts && workspaceLayout.charts.open) {
+      chartUi.paintSecondary(S.bars, S.cursor);
+    }
     if (keepRange && range) {
       glideGen += 1;
       try { S.chart.timeScale().setVisibleLogicalRange(range); } catch (err4) { /* ignore */ }
@@ -2901,12 +2914,40 @@
 
   var workspaceLayout = null;
 
+  var TOOL_IDS = ["order", "bracket", "trades", "positions", "results", "data", "settings"];
+  var TOOL_LABELS = {
+    order: "Order",
+    bracket: "Bracket",
+    trades: "Trades",
+    positions: "Positions",
+    results: "Results / Prop Rules",
+    data: "Data & help",
+    settings: "Settings"
+  };
+  var toolLayout = null;
+  var toolHomes = {};
+  var toolDrag = null;
+  var suppressToolClick = false;
+
+  function defaultToolLayout() {
+    return {
+      side: [{ id: "side-1", tabs: ["order"], active: "order" }],
+      bottom: [{ id: "bottom-1", tabs: ["trades", "positions", "results", "data", "settings"], active: "trades" }]
+    };
+  }
+
+  function defaultCharts() {
+    return { open: false, mode: "split", active: "a", tf: "15m", type: "candles", studies: ["volume"] };
+  }
+
   function defaultWorkspace() {
     return {
       slots: { main: "chart", side: "order", bottom: "dock" },
       side: "right",
       sideWidth: 300,
-      dockHeight: 208
+      dockHeight: 208,
+      tools: defaultToolLayout(),
+      charts: defaultCharts()
     };
   }
 
@@ -2931,8 +2972,48 @@
       var dockHeight = Number(data.dockHeight);
       if (sideWidth >= 240 && sideWidth <= 900) layout.sideWidth = Math.round(sideWidth);
       if (dockHeight >= 140 && dockHeight <= 700) layout.dockHeight = Math.round(dockHeight);
+      layout.tools = sanitizeTools(data.tools);
+      layout.charts = sanitizeCharts(data.charts);
     } catch (err) { /* keep the default layout */ }
     return layout;
+  }
+
+  function sanitizeTools(raw) {
+    if (!raw) return defaultToolLayout();
+    var seen = {};
+    function boxes(list) {
+      var out = [];
+      (list || []).forEach(function (box) {
+        if (!box || !Array.isArray(box.tabs)) return;
+        var tabs = [];
+        box.tabs.forEach(function (id) {
+          if (TOOL_IDS.indexOf(id) === -1 || seen[id]) return;
+          seen[id] = true;
+          tabs.push(id);
+        });
+        if (!tabs.length) return;
+        out.push({ id: box.id || uid("box"), tabs: tabs, active: tabs.indexOf(box.active) === -1 ? tabs[0] : box.active });
+      });
+      return out;
+    }
+    var side = boxes(raw.side);
+    var bottom = boxes(raw.bottom);
+    if (!side.length && !bottom.length) return defaultToolLayout();
+    return { side: side, bottom: bottom };
+  }
+
+  function sanitizeCharts(raw) {
+    var charts = defaultCharts();
+    if (!raw) return charts;
+    charts.open = !!raw.open;
+    charts.mode = raw.mode === "tabs" ? "tabs" : "split";
+    charts.active = raw.active === "b" ? "b" : "a";
+    if (typeof raw.tf === "string" && raw.tf) charts.tf = raw.tf;
+    if (typeof raw.type === "string" && raw.type) charts.type = raw.type;
+    if (Array.isArray(raw.studies)) {
+      charts.studies = raw.studies.filter(function (id) { return id === "volume" || id === "vwap" || id === "ema"; });
+    }
+    return charts;
   }
 
   function saveWorkspace() {
@@ -3005,9 +3086,404 @@
     workspaceLayout.slots[slotB] = nameA;
   }
 
+  function bracketDockedApart() {
+    var pane = $("ticket-pane-bracket");
+    var ticket = $("ticket");
+    return !!(pane && ticket && !ticket.contains(pane));
+  }
+
+  function toolNode(id) {
+    if (id === "order") return $("ticket");
+    if (id === "bracket") return $("ticket-pane-bracket");
+    return $("panel-" + id);
+  }
+
+  function rememberToolHomes() {
+    TOOL_IDS.forEach(function (id) {
+      var el = toolNode(id);
+      if (!el || toolHomes[id]) return;
+      toolHomes[id] = { parent: el.parentNode, next: el.nextSibling };
+    });
+  }
+
+  function restoreToolHomes() {
+    TOOL_IDS.forEach(function (id) {
+      var home = toolHomes[id];
+      var el = toolNode(id);
+      if (!home || !el || !home.parent) return;
+      if (home.next && home.next.parentNode === home.parent) home.parent.insertBefore(el, home.next);
+      else home.parent.appendChild(el);
+    });
+  }
+
+  function ensureToolHosts() {
+    var side = $("bt-side");
+    if (side && !$("tool-host-side")) {
+      var host = document.createElement("div");
+      host.id = "tool-host-side";
+      host.className = "bt-tool-host";
+      host.setAttribute("data-host", "side");
+      host.setAttribute("data-group", "tool");
+      side.insertBefore(host, side.firstChild);
+    }
+    var dock = $("bt-dock");
+    if (dock && !$("tool-host-bottom")) {
+      var bottom = document.createElement("div");
+      bottom.id = "tool-host-bottom";
+      bottom.className = "bt-tool-host";
+      bottom.setAttribute("data-host", "bottom");
+      bottom.setAttribute("data-group", "tool");
+      dock.appendChild(bottom);
+    }
+  }
+
+  function placedTools() {
+    var ids = [];
+    if (!toolLayout) return ids;
+    ["side", "bottom"].forEach(function (host) {
+      (toolLayout[host] || []).forEach(function (box) {
+        box.tabs.forEach(function (id) { ids.push(id); });
+      });
+    });
+    return ids;
+  }
+
+  function clearToolMarks() {
+    document.querySelectorAll(".bt-dockbox").forEach(function (el) {
+      el.classList.remove("is-combine", "is-split-left", "is-split-right", "is-split-bottom");
+    });
+    document.body.classList.remove("bt-drop-reject");
+  }
+
+  function renderToolDock() {
+    if (!workspaceDesktop() || !workspaceLayout) {
+      document.body.classList.remove("bt-dock-tools");
+      restoreToolHomes();
+      var sideHost = $("tool-host-side");
+      var bottomHost = $("tool-host-bottom");
+      if (sideHost) sideHost.hidden = true;
+      if (bottomHost) bottomHost.hidden = true;
+      return;
+    }
+    toolLayout = workspaceLayout.tools || defaultToolLayout();
+    workspaceLayout.tools = toolLayout;
+    rememberToolHomes();
+    ensureToolHosts();
+    document.body.classList.add("bt-dock-tools");
+    var park = $("tool-park");
+    if (!park) {
+      park = document.createElement("div");
+      park.id = "tool-park";
+      park.hidden = true;
+      document.body.appendChild(park);
+    }
+    TOOL_IDS.forEach(function (id) {
+      var node = toolNode(id);
+      if (node) park.appendChild(node);
+    });
+    ["side", "bottom"].forEach(function (hostName) {
+      var host = $("tool-host-" + hostName);
+      if (!host) return;
+      host.hidden = false;
+      while (host.firstChild) host.removeChild(host.firstChild);
+      var boxes = toolLayout[hostName] || [];
+      if (!boxes.length) {
+        host.appendChild(emptyToolBox(hostName));
+        return;
+      }
+      boxes.forEach(function (box) { host.appendChild(buildToolBox(hostName, box)); });
+    });
+    var active = {};
+    ["side", "bottom"].forEach(function (hostName) {
+      (toolLayout[hostName] || []).forEach(function (box) { if (box.active) active[box.active] = true; });
+    });
+    TOOL_IDS.forEach(function (id) {
+      var el = toolNode(id);
+      if (el) el.hidden = !active[id];
+    });
+    var old = { trades: "trades", positions: "positions", results: "results", data: "data", settings: "settings" };
+    Object.keys(old).forEach(function (id) {
+      var tab = $("tab-" + id);
+      if (tab) tab.setAttribute("aria-selected", active[id] ? "true" : "false");
+    });
+    applyRail();
+    if (active.results) renderStats();
+    if (active.positions) renderPositions();
+    if (active.settings) syncRewindSettings();
+  }
+
+  function emptyToolBox(hostName) {
+    var box = document.createElement("div");
+    box.className = "bt-dockbox";
+    box.setAttribute("data-dockbox", "empty-" + hostName);
+    box.setAttribute("data-group", "tool");
+    box.setAttribute("data-host", hostName);
+    var bar = document.createElement("div");
+    bar.className = "bt-dockbox-bar";
+    var add = document.createElement("button");
+    add.type = "button";
+    add.className = "bt-dock-add";
+    add.setAttribute("data-tool-add", "empty-" + hostName);
+    add.title = "Add a tool panel";
+    add.textContent = "+";
+    bar.appendChild(add);
+    var menu = document.createElement("div");
+    menu.className = "bt-dockbox-menu";
+    menu.hidden = true;
+    menu.setAttribute("data-tool-menu", "empty-" + hostName);
+    box.appendChild(bar);
+    box.appendChild(menu);
+    return box;
+  }
+
+  function buildToolBox(hostName, box) {
+    var el = document.createElement("div");
+    el.className = "bt-dockbox";
+    el.setAttribute("data-dockbox", box.id);
+    el.setAttribute("data-group", "tool");
+    el.setAttribute("data-host", hostName);
+    var bar = document.createElement("div");
+    bar.className = "bt-dockbox-bar";
+    box.tabs.forEach(function (id) {
+      var tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "bt-dock-tab" + (id === box.active ? " is-on" : "");
+      tab.setAttribute("data-tool-tab", id);
+      var label = document.createElement("span");
+      label.textContent = TOOL_LABELS[id] || id;
+      var closer = document.createElement("span");
+      closer.className = "bt-dock-x";
+      closer.setAttribute("data-tool-x", id);
+      closer.setAttribute("aria-label", "Close " + (TOOL_LABELS[id] || id));
+      closer.textContent = "×";
+      tab.appendChild(label);
+      tab.appendChild(closer);
+      bar.appendChild(tab);
+    });
+    var add = document.createElement("button");
+    add.type = "button";
+    add.className = "bt-dock-add";
+    add.setAttribute("data-tool-add", box.id);
+    add.title = "Add a tool panel";
+    add.setAttribute("aria-label", "Add a tool panel");
+    add.textContent = "+";
+    bar.appendChild(add);
+    var menu = document.createElement("div");
+    menu.className = "bt-dockbox-menu";
+    menu.hidden = true;
+    menu.setAttribute("data-tool-menu", box.id);
+    var body = document.createElement("div");
+    body.className = "bt-dockbox-body";
+    box.tabs.forEach(function (id) {
+      var node = toolNode(id);
+      if (node) body.appendChild(node);
+    });
+    el.appendChild(bar);
+    el.appendChild(menu);
+    el.appendChild(body);
+    return el;
+  }
+
+  function removeTool(id, silent) {
+    if (!toolLayout) return;
+    ["side", "bottom"].forEach(function (host) {
+      toolLayout[host] = (toolLayout[host] || []).map(function (box) {
+        box.tabs = box.tabs.filter(function (tab) { return tab !== id; });
+        if (box.tabs.indexOf(box.active) === -1) box.active = box.tabs[0] || "";
+        return box;
+      }).filter(function (box) { return box.tabs.length; });
+    });
+    if (!silent) {
+      saveWorkspace();
+      renderToolDock();
+    }
+  }
+
+  function addTool(hostName, boxId, toolId) {
+    if (!toolLayout || TOOL_IDS.indexOf(toolId) === -1) return;
+    removeTool(toolId, true);
+    var boxes = toolLayout[hostName] || [];
+    var box = null;
+    boxes.forEach(function (item) { if (item.id === boxId) box = item; });
+    if (!box) {
+      box = { id: uid("box"), tabs: [], active: toolId };
+      boxes.push(box);
+    }
+    if (box.tabs.indexOf(toolId) === -1) box.tabs.push(toolId);
+    box.active = toolId;
+    toolLayout[hostName] = boxes;
+    workspaceLayout.tools = toolLayout;
+    if (toolId === "order" || toolId === "bracket") {
+      railState.open = true;
+      railState.tab = "order";
+      rememberRail();
+    }
+    saveWorkspace();
+    renderToolDock();
+    if (chartUi && chartUi.fit) chartUi.fit();
+  }
+
+  function splitTool(toolId, hostName, boxId, side) {
+    if (!toolLayout) return;
+    removeTool(toolId, true);
+    var created = { id: uid("box"), tabs: [toolId], active: toolId };
+    if (side === "bottom" && hostName === "side") {
+      toolLayout.bottom = toolLayout.bottom || [];
+      toolLayout.bottom.push(created);
+    } else {
+      var boxes = toolLayout[hostName] || [];
+      var index = boxes.length;
+      boxes.forEach(function (box, i) { if (box.id === boxId) index = i; });
+      boxes.splice(side === "left" ? index : index + 1, 0, created);
+      toolLayout[hostName] = boxes;
+    }
+    workspaceLayout.tools = toolLayout;
+    saveWorkspace();
+    renderToolDock();
+    if (chartUi && chartUi.fit) chartUi.fit();
+  }
+
+  function focusTool(id) {
+    if (!toolLayout || TOOL_IDS.indexOf(id) === -1) return;
+    var found = null;
+    ["side", "bottom"].forEach(function (host) {
+      (toolLayout[host] || []).forEach(function (box) {
+        if (box.tabs.indexOf(id) !== -1) found = { host: host, box: box };
+      });
+    });
+    if (!found) {
+      addTool(id === "order" || id === "bracket" ? "side" : "bottom", "", id);
+      return;
+    }
+    found.box.active = id;
+    if (id === "order" || id === "bracket") {
+      orderTab = id;
+      railState.open = true;
+      railState.tab = "order";
+      rememberRail();
+    }
+    workspaceLayout.tools = toolLayout;
+    saveWorkspace();
+    renderToolDock();
+  }
+
+  function toggleToolMenu(boxId) {
+    var menu = document.querySelector('[data-tool-menu="' + boxId + '"]');
+    if (!menu) return;
+    var open = menu.hidden;
+    document.querySelectorAll(".bt-dockbox-menu").forEach(function (el) { el.hidden = true; });
+    if (!open) return;
+    var taken = {};
+    placedTools().forEach(function (id) { taken[id] = true; });
+    var available = TOOL_IDS.filter(function (id) { return !taken[id]; });
+    menu.innerHTML = available.length
+      ? available.map(function (id) {
+        return '<button type="button" data-tool-pick="' + id + '">' + TOOL_LABELS[id] + "</button>";
+      }).join("")
+      : '<p class="bt-menu-note">Every tool panel is open.</p>';
+    menu.hidden = false;
+  }
+
+  function markToolDrop(x, y) {
+    clearToolMarks();
+    if (!toolDrag) return;
+    var hit = document.elementFromPoint(x, y);
+    if (!hit || !hit.closest) { toolDrag.intent = null; return; }
+    var chart = hit.closest("[data-group='chart']");
+    var tool = hit.closest("[data-dockbox]");
+    if (chart && !tool) {
+      document.body.classList.add("bt-drop-reject");
+      toolDrag.intent = null;
+      return;
+    }
+    if (!tool) { toolDrag.intent = null; return; }
+    var rect = tool.getBoundingClientRect();
+    var relX = (x - rect.left) / Math.max(1, rect.width);
+    var relY = (y - rect.top) / Math.max(1, rect.height);
+    var bar = tool.querySelector(".bt-dockbox-bar");
+    var boxId = tool.getAttribute("data-dockbox");
+    var host = tool.getAttribute("data-host") || "bottom";
+    if ((bar && bar.contains(hit)) || relY < 0.36) {
+      tool.classList.add("is-combine");
+      toolDrag.intent = { type: "combine", box: boxId, host: host };
+      return;
+    }
+    if (relX < 0.28) {
+      tool.classList.add("is-split-left");
+      toolDrag.intent = { type: "split", side: "left", box: boxId, host: host };
+    } else if (relX > 0.72) {
+      tool.classList.add("is-split-right");
+      toolDrag.intent = { type: "split", side: "right", box: boxId, host: host };
+    } else {
+      tool.classList.add("is-split-bottom");
+      toolDrag.intent = { type: "split", side: "bottom", box: boxId, host: host };
+    }
+  }
+
+  function fillChartBControls(charts) {
+    var host = $("tf-buttons-b");
+    if (host && !host.childNodes.length && engine && engine.TIMEFRAMES) {
+      host.innerHTML = engine.TIMEFRAMES.map(function (tf) {
+        return '<button type="button" class="bt-tf" data-tf-b="' + tf.id + '">' + tf.label + "</button>";
+      }).join("");
+    }
+    if (host) host.querySelectorAll("[data-tf-b]").forEach(function (btn) {
+      var on = btn.getAttribute("data-tf-b") === charts.tf;
+      btn.classList.toggle("is-on", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var type = $("chart-type-b");
+    if (type && !type.options.length) {
+      ["candles", "hollow", "bars", "line", "area", "heikin"].forEach(function (id) {
+        var opt = document.createElement("option");
+        opt.value = id;
+        opt.textContent = id.charAt(0).toUpperCase() + id.slice(1);
+        type.appendChild(opt);
+      });
+    }
+    if (type && charts.type) type.value = charts.type;
+    document.querySelectorAll("[data-extra-ind]").forEach(function (btn) {
+      var on = (charts.studies || []).indexOf(btn.getAttribute("data-extra-ind")) !== -1;
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  function applyChartLayout() {
+    if (!workspaceLayout) return;
+    var charts = workspaceLayout.charts || defaultCharts();
+    workspaceLayout.charts = charts;
+    var stage = $("chart-stage");
+    var paneA = document.querySelector("[data-chart-pane='a']");
+    var paneB = $("chart-pane-b");
+    var tabA = document.querySelector("[data-chart-tab='a']");
+    var tabB = $("chart-tab-b");
+    var layoutBtn = $("chart-layout");
+    var tabsMode = charts.open && charts.mode === "tabs";
+    if (stage) {
+      stage.classList.toggle("is-split", charts.open && !tabsMode);
+      stage.classList.toggle("is-tabs", tabsMode);
+    }
+    if (paneA) paneA.hidden = tabsMode && charts.active === "b";
+    if (paneB) paneB.hidden = !charts.open || (tabsMode && charts.active !== "b");
+    if (tabB) tabB.hidden = !charts.open;
+    if (tabA) tabA.classList.toggle("is-on", !tabsMode || charts.active !== "b");
+    if (tabB) tabB.classList.toggle("is-on", tabsMode && charts.active === "b");
+    if (layoutBtn) {
+      layoutBtn.hidden = !charts.open;
+      layoutBtn.textContent = tabsMode ? "Side by side" : "Combine";
+    }
+    fillChartBControls(charts);
+    if (chartUi && chartUi.configureSecondary) chartUi.configureSecondary(charts);
+    if (charts.open && chartUi && chartUi.paintSecondary) chartUi.paintSecondary(S.bars, S.cursor);
+    if (chartUi && chartUi.fit) chartUi.fit();
+  }
+
   function bindWorkspace() {
     workspaceLayout = loadWorkspace();
+    toolLayout = workspaceLayout.tools;
     applyWorkspace();
+    renderToolDock();
+    applyChartLayout();
     var drag = null;
 
     function splitterDrag(event, axis) {
@@ -3110,6 +3586,7 @@
         if (!panel) return;
         var targetName = panel.getAttribute("data-panel");
         if (!targetName || targetName === name) return;
+        if ((name === "chart") !== (targetName === "chart")) return;
         swapSlots(name, targetName);
         applyWorkspace();
         saveWorkspace();
@@ -3118,12 +3595,76 @@
 
     if ($("layout-reset")) $("layout-reset").addEventListener("click", function () {
       workspaceLayout = defaultWorkspace();
+      toolLayout = workspaceLayout.tools;
       try { localStorage.removeItem("tsc-bt-workspace"); } catch (err) { /* ignore */ }
       applyWorkspace();
+      renderToolDock();
+      applyChartLayout();
     });
     window.addEventListener("resize", function () {
       placeJumpPop();
+      placeAccountPanel();
       applyWorkspace();
+      if (chartUi && chartUi.fit) chartUi.fit();
+    });
+    document.addEventListener("pointerdown", function (event) {
+      if (!event.target || !event.target.closest) return;
+      if (event.target.closest("[data-tool-x]") || event.target.closest("[data-tool-add]")) return;
+      var tab = event.target.closest("[data-tool-tab]");
+      if (!tab || !workspaceDesktop()) return;
+      toolDrag = { id: tab.getAttribute("data-tool-tab"), x: event.clientX, y: event.clientY, moved: false, pointerId: event.pointerId, intent: null };
+    });
+    document.addEventListener("pointermove", function (event) {
+      if (!toolDrag || toolDrag.pointerId !== event.pointerId) return;
+      if (!toolDrag.moved && Math.abs(event.clientX - toolDrag.x) + Math.abs(event.clientY - toolDrag.y) < 6) return;
+      toolDrag.moved = true;
+      markToolDrop(event.clientX, event.clientY);
+    });
+    document.addEventListener("pointerup", function (event) {
+      if (!toolDrag || toolDrag.pointerId !== event.pointerId) return;
+      var drag = toolDrag;
+      toolDrag = null;
+      clearToolMarks();
+      if (!drag.moved || !drag.intent) return;
+      suppressToolClick = true;
+      if (drag.intent.type === "split") splitTool(drag.id, drag.intent.host, drag.intent.box, drag.intent.side);
+      else if (drag.intent.box && drag.intent.box.indexOf("empty-") === 0) addTool(drag.intent.host, "", drag.id);
+      else addTool(drag.intent.host, drag.intent.box, drag.id);
+    });
+    document.addEventListener("click", function (event) {
+      if (suppressToolClick) { suppressToolClick = false; return; }
+      if (!event.target || !event.target.closest) return;
+      var closer = event.target.closest("[data-tool-x]");
+      if (closer) {
+        event.preventDefault();
+        event.stopPropagation();
+        removeTool(closer.getAttribute("data-tool-x"));
+        return;
+      }
+      var add = event.target.closest("[data-tool-add]");
+      if (add) {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleToolMenu(add.getAttribute("data-tool-add"));
+        return;
+      }
+      var pick = event.target.closest("[data-tool-pick]");
+      if (pick) {
+        var menu = pick.closest("[data-tool-menu]");
+        var boxId = menu ? menu.getAttribute("data-tool-menu") : "";
+        var host = "bottom";
+        if (boxId.indexOf("empty-") === 0) host = boxId.replace("empty-", "");
+        else ["side", "bottom"].forEach(function (name) {
+          (toolLayout[name] || []).forEach(function (box) { if (box.id === boxId) host = name; });
+        });
+        addTool(host, boxId.indexOf("empty-") === 0 ? "" : boxId, pick.getAttribute("data-tool-pick"));
+        return;
+      }
+      if (!event.target.closest(".bt-dockbox-menu") && !event.target.closest("[data-tool-add]")) {
+        document.querySelectorAll(".bt-dockbox-menu").forEach(function (el) { el.hidden = true; });
+      }
+      var tab = event.target.closest("[data-tool-tab]");
+      if (tab) focusTool(tab.getAttribute("data-tool-tab"));
     });
   }
 
@@ -3189,6 +3730,11 @@
 
   function selectOrderTab(id) {
     if (!OTABS.some(function (tab) { return tab.id === id; })) return;
+    if (workspaceDesktop() && toolLayout) {
+      focusTool(id);
+      closeOrderAddMenu();
+      return;
+    }
     var state = readOrderTabs();
     if (state.hidden.indexOf(id) !== -1) return;
     state.active = id;
@@ -3752,6 +4298,104 @@
       placeJumpPop();
     });
     bindWorkspace();
+    if ($("chart-add")) $("chart-add").addEventListener("click", function () {
+      var charts = workspaceLayout.charts || defaultCharts();
+      charts.open = true;
+      charts.mode = "split";
+      charts.active = "a";
+      var mainTf = S.tf || "1m";
+      charts.tf = mainTf === "15m" ? "1m" : "15m";
+      charts.type = charts.type || "candles";
+      if (!charts.studies || !charts.studies.length) charts.studies = ["volume"];
+      workspaceLayout.charts = charts;
+      saveWorkspace();
+      applyChartLayout();
+    });
+    if ($("chart-layout")) $("chart-layout").addEventListener("click", function () {
+      var charts = workspaceLayout.charts || defaultCharts();
+      charts.mode = charts.mode === "tabs" ? "split" : "tabs";
+      if (charts.mode === "tabs") charts.active = charts.active || "a";
+      workspaceLayout.charts = charts;
+      saveWorkspace();
+      applyChartLayout();
+    });
+    var chartTabs = $("chart-tabs");
+    var chartDrag = null;
+    if (chartTabs) {
+      chartTabs.addEventListener("click", function (event) {
+        var close = event.target.closest ? event.target.closest("[data-chart-close]") : null;
+        if (close) {
+          event.preventDefault();
+          event.stopPropagation();
+          workspaceLayout.charts.open = false;
+          workspaceLayout.charts.active = "a";
+          workspaceLayout.charts.mode = "split";
+          saveWorkspace();
+          applyChartLayout();
+          return;
+        }
+        var tab = event.target.closest ? event.target.closest("[data-chart-tab]") : null;
+        if (!tab || !workspaceLayout.charts.open || workspaceLayout.charts.mode !== "tabs") return;
+        workspaceLayout.charts.active = tab.getAttribute("data-chart-tab") || "a";
+        saveWorkspace();
+        applyChartLayout();
+      });
+      chartTabs.addEventListener("pointerdown", function (event) {
+        var tab = event.target.closest ? event.target.closest("[data-chart-tab='b']") : null;
+        if (!tab || (event.target.closest && event.target.closest("[data-chart-close]"))) return;
+        chartDrag = { x: event.clientX, y: event.clientY, moved: false, pointerId: event.pointerId };
+      });
+      document.addEventListener("pointermove", function (event) {
+        if (!chartDrag || chartDrag.pointerId !== event.pointerId) return;
+        if (Math.abs(event.clientX - chartDrag.x) + Math.abs(event.clientY - chartDrag.y) > 6) chartDrag.moved = true;
+      });
+      document.addEventListener("pointerup", function (event) {
+        if (!chartDrag || chartDrag.pointerId !== event.pointerId) return;
+        var moved = chartDrag.moved;
+        chartDrag = null;
+        if (!moved || !workspaceLayout.charts.open) return;
+        var hit = document.elementFromPoint(event.clientX, event.clientY);
+        if (!hit || !hit.closest) return;
+        if (hit.closest("[data-group='tool']") && !hit.closest("[data-group='chart']")) return;
+        if (hit.closest("#chart-tabs")) workspaceLayout.charts.mode = "tabs";
+        else if (hit.closest("#chart-stage") || hit.closest("[data-group='chart']")) workspaceLayout.charts.mode = "split";
+        else return;
+        saveWorkspace();
+        applyChartLayout();
+      });
+    }
+    if ($("tf-buttons-b")) $("tf-buttons-b").addEventListener("click", function (event) {
+      var btn = event.target.closest ? event.target.closest("[data-tf-b]") : null;
+      if (!btn || !workspaceLayout.charts) return;
+      workspaceLayout.charts.tf = btn.getAttribute("data-tf-b");
+      saveWorkspace();
+      applyChartLayout();
+    });
+    if ($("chart-type-b")) $("chart-type-b").addEventListener("change", function () {
+      if (!workspaceLayout.charts) return;
+      workspaceLayout.charts.type = this.value;
+      saveWorkspace();
+      applyChartLayout();
+    });
+    if ($("ind-btn-b")) $("ind-btn-b").addEventListener("click", function (event) {
+      event.stopPropagation();
+      var menu = $("ind-menu-b");
+      if (!menu) return;
+      menu.hidden = !menu.hidden;
+      this.setAttribute("aria-expanded", menu.hidden ? "false" : "true");
+    });
+    if ($("ind-menu-b")) $("ind-menu-b").addEventListener("click", function (event) {
+      var btn = event.target.closest ? event.target.closest("[data-extra-ind]") : null;
+      if (!btn || !workspaceLayout.charts) return;
+      var id = btn.getAttribute("data-extra-ind");
+      var studies = workspaceLayout.charts.studies || [];
+      var index = studies.indexOf(id);
+      if (index === -1) studies.push(id);
+      else studies.splice(index, 1);
+      workspaceLayout.charts.studies = studies;
+      saveWorkspace();
+      applyChartLayout();
+    });
     if ($("select-bar")) $("select-bar").addEventListener("click", toggleBarPick);
     document.addEventListener("click", function (event) {
       var pop = $("jump-pop");
@@ -3894,7 +4538,7 @@
       if (closed) setStatus(prefix + " at " + px(closed.trade.exit) + " · " + engine.money(closed.trade.pnl));
       return closed;
     }
-    $("flatten").addEventListener("click", function () { closeOpen("Closed"); });
+    if ($("flatten")) $("flatten").addEventListener("click", function () { closeOpen("Closed"); });
     if ($("btn-flatten-all")) $("btn-flatten-all").addEventListener("click", function () {
       if (S.engine && S.engine.pending) S.engine.pending = null;
       if (S.engine && S.engine.position) closeOpen("Flattened");
@@ -5388,11 +6032,28 @@
     return "<span class=\"bt-pl " + cls + "\"><b>" + kind + "</b> " + esc(text) + "</span>";
   }
 
+  function placeAccountPanel() {
+    var panel = $("acct-panel");
+    var btn = $("acct-toggle");
+    if (!panel || !btn) return;
+    if (panel.hidden || !workspaceDesktop()) {
+      panel.classList.remove("is-fixed");
+      panel.style.top = "";
+      panel.style.left = "";
+      return;
+    }
+    var rect = btn.getBoundingClientRect();
+    panel.classList.add("is-fixed");
+    panel.style.top = Math.round(rect.bottom + 4) + "px";
+    panel.style.left = Math.max(8, Math.round(rect.left)) + "px";
+  }
+
   function closeAccountPanel() {
     var panel = $("acct-panel");
     var btn = $("acct-toggle");
     if (panel) panel.hidden = true;
     if (btn) btn.setAttribute("aria-expanded", "false");
+    placeAccountPanel();
   }
 
   function toggleAccountPanel() {
@@ -5403,6 +6064,7 @@
     panel.hidden = !open;
     btn.setAttribute("aria-expanded", open ? "true" : "false");
     if (open) renderAccountList();
+    placeAccountPanel();
   }
 
   function renderAccountList() {
@@ -7931,12 +8593,18 @@
       grid.style.setProperty("--bt-side-col", (open ? workspaceLayout.sideWidth : 0) + "px");
       grid.style.setProperty("--bt-split-col", open ? "8px" : "0px");
     }
-    ["order", "sessions", "scripts"].forEach(function (name) {
-      var el = name === "order" ? $("ticket") : $(name === "sessions" ? "side-sessions" : "side-scripts");
+    ["sessions", "scripts"].forEach(function (name) {
+      var el = $(name === "sessions" ? "side-sessions" : "side-scripts");
       if (!el) return;
-      var show = !desktop ? name === "order" : !!(railState.open && railState.tab === name);
+      var show = desktop && railState.open && railState.tab === name;
       el.hidden = !show;
     });
+    var host = $("tool-host-side");
+    if (host && desktop && toolLayout) host.hidden = !(railState.open && railState.tab === "order");
+    if (!(desktop && toolLayout)) {
+      var ticket = $("ticket");
+      if (ticket) ticket.hidden = desktop ? !(railState.open && railState.tab === "order") : false;
+    }
     document.querySelectorAll("[data-rail]").forEach(function (btn) {
       var on = desktop && railState.open && btn.getAttribute("data-rail") === railState.tab;
       btn.setAttribute("aria-pressed", on ? "true" : "false");
