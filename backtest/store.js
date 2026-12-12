@@ -24,9 +24,10 @@
   "use strict";
 
   var DB_NAME = "tsc-backtest-v1";
-  var DB_VERSION = 2;
+  var DB_VERSION = 3;
   var DB_STORE = "datasets";
   var META_STORE = "datasetMeta";
+  var CHUNK_STORE = "datasetChunks";
   var SESSION_STORE = "sessionPayload";
   var SESSION_META_STORE = "sessionMeta";
   var SESSION_KEY = "tsc-backtest-sessions-v1";
@@ -44,6 +45,9 @@
   var DATASET_QUOTA = 100 * 1024 * 1024;
   var DATASET_FILE_CAP = 50 * 1024 * 1024;
   var CATALOG_KIND = "dataset-catalog";
+  var CHUNK_BARS = 50000;
+  var CHUNK_FIELDS = 6;
+  var CHUNK_CACHE_MAX = 8;
 
   function openDb() {
     return new Promise(function (resolve, reject) {
@@ -54,12 +58,14 @@
       var req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = function () {
         var db = req.result;
+        var needMeta = !db.objectStoreNames.contains(META_STORE);
         if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE, { keyPath: "id" });
-        if (!db.objectStoreNames.contains(META_STORE)) db.createObjectStore(META_STORE, { keyPath: "id" });
+        if (needMeta) db.createObjectStore(META_STORE, { keyPath: "id" });
         if (!db.objectStoreNames.contains(SESSION_STORE)) db.createObjectStore(SESSION_STORE, { keyPath: "id" });
         if (!db.objectStoreNames.contains(SESSION_META_STORE)) db.createObjectStore(SESSION_META_STORE, { keyPath: "id" });
+        if (!db.objectStoreNames.contains(CHUNK_STORE)) db.createObjectStore(CHUNK_STORE, { keyPath: "id" });
         var tx = req.transaction;
-        if (tx && tx.objectStoreNames.contains(DB_STORE) && tx.objectStoreNames.contains(META_STORE)) {
+        if (needMeta && tx && tx.objectStoreNames.contains(DB_STORE) && tx.objectStoreNames.contains(META_STORE)) {
           var cursorReq = tx.objectStore(DB_STORE).openCursor();
           cursorReq.onsuccess = function () {
             var cursor = cursorReq.result;
@@ -94,6 +100,28 @@
     });
   }
 
+  function withStores(names, mode, fn) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        for (var i = 0; i < names.length; i++) {
+          if (!db.objectStoreNames.contains(names[i])) {
+            reject(new Error("no-store"));
+            return;
+          }
+        }
+        var tx = db.transaction(names, mode);
+        var stores = {};
+        names.forEach(function (name) { stores[name] = tx.objectStore(name); });
+        var result;
+        try { result = fn(stores, tx); }
+        catch (err) { reject(err); return; }
+        tx.oncomplete = function () { resolve(result); };
+        tx.onerror = function () { reject(tx.error || new Error("idb")); };
+        tx.onabort = function () { reject(tx.error || new Error("idb")); };
+      });
+    });
+  }
+
   function withStore(mode, fn) {
     return withNamedStore(DB_STORE, mode, fn);
   }
@@ -108,7 +136,9 @@
       if (start == null) start = first && first.t != null ? first.t : (first ? first[0] : null);
       if (end == null) end = last && last.t != null ? last.t : (last ? last[0] : null);
     }
-    return {
+    var count = row.barCount || row.count || 0;
+    if (!count && row.bars && row.bars.length) count = row.bars.length;
+    var meta = {
       id: row.id,
       name: row.name || "",
       symbol: row.symbol || "",
@@ -118,8 +148,12 @@
       end: end,
       savedAt: row.savedAt || "",
       demo: row.demo === true,
-      count: (row.bars && row.bars.length) || row.count || 0
+      count: count,
+      barCount: count
     };
+    if (row.chunked) meta.chunked = true;
+    if (Array.isArray(row.chunks) && row.chunks.length) meta.chunks = row.chunks;
+    return meta;
   }
 
   function sortDatasets(rows) {
@@ -146,42 +180,860 @@
     return out;
   }
 
+  /* In-memory chunk cache for this page visit. IndexedDB is the cold path.
+     When indexedDB is missing (node selftest), memoryChunks is the store. */
+  var chunkCache = { map: {}, order: [], hits: 0, misses: 0, reads: 0 };
+  var metaMem = {};
+  var memoryChunks = {};
+  var memLegacy = {};
+  var useMemoryStore = typeof indexedDB === "undefined";
+
+  function chunkKey(datasetId, index) {
+    return String(datasetId) + "#" + index;
+  }
+
+  function asPacked(value) {
+    if (value instanceof Float64Array) return value;
+    if (value && value.buffer) return new Float64Array(value.buffer, value.byteOffset || 0, (value.byteLength || value.length || 0) / 8);
+    return new Float64Array(value || []);
+  }
+
+  function packBars(bars) {
+    var list = bars || [];
+    var n = list.length;
+    var out = new Float64Array(n * CHUNK_FIELDS);
+    for (var i = 0; i < n; i++) {
+      var bar = list[i];
+      var o = i * CHUNK_FIELDS;
+      if (bar && bar.t != null) {
+        out[o] = +bar.t;
+        out[o + 1] = +bar.o;
+        out[o + 2] = +bar.h;
+        out[o + 3] = +bar.l;
+        out[o + 4] = +bar.c;
+        out[o + 5] = +bar.v || 0;
+      } else {
+        out[o] = +bar[0];
+        out[o + 1] = +bar[1];
+        out[o + 2] = +bar[2];
+        out[o + 3] = +bar[3];
+        out[o + 4] = +bar[4];
+        out[o + 5] = +bar[5] || 0;
+      }
+    }
+    return out;
+  }
+
+  function unpackBars(packed, fromBar, toBar) {
+    var src = asPacked(packed);
+    var total = (src.length / CHUNK_FIELDS) | 0;
+    var start = fromBar > 0 ? fromBar | 0 : 0;
+    if (start > total) start = total;
+    var end = toBar == null ? total : toBar | 0;
+    if (end > total) end = total;
+    if (end < start) end = start;
+    var out = new Array(end - start);
+    for (var i = start; i < end; i++) {
+      var o = i * CHUNK_FIELDS;
+      out[i - start] = { t: src[o], o: src[o + 1], h: src[o + 2], l: src[o + 3], c: src[o + 4], v: src[o + 5] };
+    }
+    return out;
+  }
+
+  function splitPacked(packed) {
+    var src = asPacked(packed);
+    var total = (src.length / CHUNK_FIELDS) | 0;
+    var parts = [];
+    var index = [];
+    for (var start = 0; start < total; start += CHUNK_BARS) {
+      var count = Math.min(CHUNK_BARS, total - start);
+      var copy = new Float64Array(count * CHUNK_FIELDS);
+      copy.set(src.subarray(start * CHUNK_FIELDS, (start + count) * CHUNK_FIELDS));
+      parts.push(copy);
+      index.push([copy[0], copy[(count - 1) * CHUNK_FIELDS], count]);
+    }
+    return { parts: parts, index: index };
+  }
+
+  function cacheStore(key, packed) {
+    if (!key || !packed) return;
+    var idx = chunkCache.order.indexOf(key);
+    if (idx >= 0) chunkCache.order.splice(idx, 1);
+    chunkCache.map[key] = packed;
+    chunkCache.order.push(key);
+    while (chunkCache.order.length > CHUNK_CACHE_MAX) {
+      var old = chunkCache.order.shift();
+      delete chunkCache.map[old];
+    }
+  }
+
+  function cacheLookup(key) {
+    var packed = chunkCache.map[key];
+    if (!packed) return null;
+    chunkCache.hits++;
+    var idx = chunkCache.order.indexOf(key);
+    if (idx >= 0) chunkCache.order.splice(idx, 1);
+    chunkCache.order.push(key);
+    return packed;
+  }
+
+  function dropCacheFor(id) {
+    var prefix = String(id) + "#";
+    chunkCache.order = chunkCache.order.filter(function (key) {
+      if (String(key).indexOf(prefix) === 0) {
+        delete chunkCache.map[key];
+        return false;
+      }
+      return true;
+    });
+  }
+
+  function clearChunkCache() {
+    chunkCache.map = {};
+    chunkCache.order = [];
+  }
+
+  function chunkCacheStats() {
+    return {
+      hits: chunkCache.hits,
+      misses: chunkCache.misses,
+      reads: chunkCache.reads,
+      size: chunkCache.order.length
+    };
+  }
+
+  function chunkIndexesForRange(index, startTs, endTs) {
+    var hits = [];
+    var list = index || [];
+    var start = Number(startTs);
+    var end = Number(endTs);
+    if (!list.length || !isFinite(start) || !isFinite(end)) return hits;
+    if (end < start) return hits;
+    for (var i = 0; i < list.length; i++) {
+      var row = list[i];
+      if (!row) continue;
+      if (row[1] < start || row[0] > end) continue;
+      hits.push(i);
+    }
+    return hits;
+  }
+
+  function sliceSpec(index, targetTs, barsBefore, barsAfter) {
+    var list = index || [];
+    var n = list.length;
+    if (!n) return { from: 0, to: -1, origin: 0 };
+    var target = Number(targetTs);
+    if (!isFinite(target)) target = list[0][0];
+    var i = 0;
+    while (i < n && list[i][1] < target) i++;
+    if (i >= n) i = n - 1;
+    var before = Math.max(0, barsBefore || 0);
+    var after = Math.max(0, barsAfter || 0);
+    var chunk = list[i];
+    var span = chunk[1] - chunk[0];
+    var frac = span > 0 ? (target - chunk[0]) / span : 0;
+    if (frac < 0) frac = 0;
+    if (frac > 1) frac = 1;
+    var beforeIn = Math.round(frac * Math.max(0, chunk[2] - 1));
+    var from = i;
+    var have = beforeIn;
+    while (from > 0 && have < before) {
+      from--;
+      have += list[from][2];
+    }
+    var to = i;
+    var haveAfter = Math.max(0, chunk[2] - 1 - beforeIn);
+    while (to < n - 1 && haveAfter < after) {
+      to++;
+      haveAfter += list[to][2];
+    }
+    var origin = 0;
+    for (var k = 0; k < from; k++) origin += list[k][2];
+    return { from: from, to: to, origin: origin };
+  }
+
+  function chunksForIndexRange(index, startIndex, endIndex) {
+    var list = index || [];
+    var start = Math.max(0, startIndex | 0);
+    var end = endIndex == null ? start : endIndex | 0;
+    if (end < start) end = start;
+    var cursor = 0;
+    var chunks = [];
+    var origin = 0;
+    var started = false;
+    for (var i = 0; i < list.length; i++) {
+      var count = list[i][2];
+      var next = cursor + count;
+      if (next > start && cursor <= end) {
+        if (!started) {
+          origin = cursor;
+          started = true;
+        }
+        chunks.push(i);
+      }
+      cursor = next;
+    }
+    return { chunks: chunks, origin: origin };
+  }
+
+  function migrateLegacyDataset(row) {
+    var source = row || {};
+    var stored = source.bars || [];
+    var packed = packBars(stored);
+    var split = splitPacked(packed);
+    var count = (packed.length / CHUNK_FIELDS) | 0;
+    var start = split.index.length ? split.index[0][0] : (source.start != null ? source.start : null);
+    var end = split.index.length ? split.index[split.index.length - 1][1] : (source.end != null ? source.end : null);
+    var meta = datasetMetaFromRow({
+      id: source.id,
+      name: source.name || source.filename || "",
+      symbol: source.symbol || "",
+      source: source.source || "",
+      barMs: source.barMs || null,
+      start: start,
+      end: end,
+      savedAt: source.savedAt || "",
+      demo: source.demo === true,
+      count: count,
+      barCount: count,
+      chunked: true,
+      chunks: split.index
+    });
+    return {
+      meta: meta,
+      parts: split.parts,
+      stub: {
+        id: source.id,
+        name: source.name || source.filename || "",
+        symbol: source.symbol || "",
+        source: source.source || "",
+        barMs: source.barMs || null,
+        start: start,
+        end: end,
+        savedAt: source.savedAt || new Date().toISOString(),
+        demo: source.demo === true,
+        count: count,
+        barCount: count,
+        chunked: true,
+        chunks: split.index,
+        bars: []
+      }
+    };
+  }
+
+  function stageChunkedDataset(migrated) {
+    if (!migrated || !migrated.meta || migrated.meta.id == null) return null;
+    var id = String(migrated.meta.id);
+    memoryChunks[id] = migrated;
+    metaMem[id] = migrated.meta;
+    delete memLegacy[id];
+    return migrated.meta;
+  }
+
+  function stageLegacyDataset(row) {
+    if (!row || row.id == null) return null;
+    var id = String(row.id);
+    memLegacy[id] = row;
+    delete memoryChunks[id];
+    delete metaMem[id];
+    var meta = datasetMetaFromRow(row);
+    if (meta) metaMem[id] = meta;
+    return meta;
+  }
+
+  function bufferOf(packed) {
+    var src = asPacked(packed);
+    if (src.byteOffset === 0 && src.byteLength === src.buffer.byteLength) return src.buffer;
+    return src.buffer.slice(src.byteOffset, src.byteOffset + src.byteLength);
+  }
+
+  function persistChunked(migrated) {
+    var meta = migrated.meta;
+    var id = meta.id;
+    var names = [DB_STORE, META_STORE, CHUNK_STORE];
+    return withStores(names, "readwrite", function (stores) {
+      var oldN = migrated.prevChunks || 0;
+      var parts = migrated.parts || [];
+      for (var i = 0; i < parts.length; i++) {
+        var row = meta.chunks[i];
+        stores[CHUNK_STORE].put({
+          id: chunkKey(id, i),
+          datasetId: id,
+          index: i,
+          start: row ? row[0] : null,
+          end: row ? row[1] : null,
+          count: row ? row[2] : 0,
+          data: bufferOf(parts[i])
+        });
+      }
+      var clearUntil = Math.max(oldN, parts.length) + 2;
+      for (var d = parts.length; d < clearUntil; d++) stores[CHUNK_STORE].delete(chunkKey(id, d));
+      stores[META_STORE].put(meta);
+      stores[DB_STORE].put(migrated.stub);
+    }).catch(function () { return null; });
+  }
+
+  function rememberMigrated(migrated, keepMemory) {
+    var id = String(migrated.meta.id);
+    metaMem[id] = migrated.meta;
+    if (keepMemory || useMemoryStore) memoryChunks[id] = migrated;
+    delete memLegacy[id];
+    dropCacheFor(id);
+    (migrated.parts || []).forEach(function (part, index) {
+      cacheStore(chunkKey(id, index), part);
+    });
+  }
+
+  function datasetRecord(meta, bars, extra) {
+    var count = meta && (meta.barCount || meta.count) ? (meta.barCount || meta.count) : (bars ? bars.length : 0);
+    var row = {
+      id: meta.id,
+      name: meta.name || meta.filename || "",
+      symbol: meta.symbol || "",
+      source: meta.source || "",
+      barMs: meta.barMs || null,
+      start: meta.start != null ? meta.start : null,
+      end: meta.end != null ? meta.end : null,
+      savedAt: meta.savedAt || "",
+      demo: meta.demo === true,
+      bars: bars || [],
+      origin: extra && extra.origin ? extra.origin : 0,
+      barCount: count,
+      partial: !!(extra && extra.partial),
+      cacheHit: !!(extra && extra.cacheHit),
+      storageRead: !!(extra && extra.storageRead),
+      migrated: !!(extra && extra.migrated),
+      chunksTouched: extra && extra.chunksTouched ? extra.chunksTouched : 0
+    };
+    if (extra && extra.alignCursor) row.alignCursor = true;
+    return row;
+  }
+
+  function sliceStoredBars(rows, startTs, endTs) {
+    var list = rows || [];
+    var n = list.length;
+    function timeAt(i) {
+      var bar = list[i];
+      if (!bar) return NaN;
+      return bar.t != null ? +bar.t : +bar[0];
+    }
+    function expandOne(i) {
+      var bar = list[i];
+      if (bar && bar.t != null) return { t: +bar.t, o: +bar.o, h: +bar.h, l: +bar.l, c: +bar.c, v: +bar.v || 0 };
+      return { t: +bar[0], o: +bar[1], h: +bar[2], l: +bar[3], c: +bar[4], v: +bar[5] || 0 };
+    }
+    if (!n) return { bars: [], origin: 0, barCount: 0 };
+    var start = Number(startTs);
+    var end = Number(endTs);
+    var lo = 0;
+    var hi = n - 1;
+    if (isFinite(start)) {
+      while (lo < hi) {
+        var mid = (lo + hi) >> 1;
+        if (timeAt(mid) < start) lo = mid + 1;
+        else hi = mid;
+      }
+    } else lo = 0;
+    var from = lo;
+    var to = n - 1;
+    if (isFinite(end)) {
+      lo = from;
+      hi = n - 1;
+      while (lo < hi) {
+        var mid2 = (lo + hi + 1) >> 1;
+        if (timeAt(mid2) > end) hi = mid2 - 1;
+        else lo = mid2;
+      }
+      to = lo;
+    }
+    if (from > to || (isFinite(start) && timeAt(from) > end)) return { bars: [], origin: from, barCount: n };
+    var bars = new Array(to - from + 1);
+    for (var i = from; i <= to; i++) bars[i - from] = expandOne(i);
+    return { bars: bars, origin: from, barCount: n };
+  }
+
+  function unpackOverlap(packed, startTs, endTs) {
+    var src = asPacked(packed);
+    var total = (src.length / CHUNK_FIELDS) | 0;
+    if (!total) return { bars: [], skip: 0 };
+    var start = Number(startTs);
+    var end = Number(endTs);
+    var lo = 0;
+    var hi = total - 1;
+    if (isFinite(start)) {
+      while (lo < hi) {
+        var mid = (lo + hi) >> 1;
+        if (src[mid * CHUNK_FIELDS] < start) lo = mid + 1;
+        else hi = mid;
+      }
+    } else lo = 0;
+    var from = lo;
+    var to = total - 1;
+    if (isFinite(end)) {
+      lo = from;
+      hi = total - 1;
+      while (lo < hi) {
+        var mid2 = (lo + hi + 1) >> 1;
+        if (src[mid2 * CHUNK_FIELDS] > end) hi = mid2 - 1;
+        else lo = mid2;
+      }
+      to = lo;
+    }
+    if (from > to || (isFinite(start) && src[from * CHUNK_FIELDS] > end)) return { bars: [], skip: from };
+    return { bars: unpackBars(src, from, to + 1), skip: from };
+  }
+
+  function readChunkFromIdb(id, index) {
+    var key = chunkKey(id, index);
+    return withNamedStore(CHUNK_STORE, "readonly", function (store) { return store.get(key); }).then(function (row) {
+      if (!row || row.data == null) return null;
+      return asPacked(row.data);
+    }).catch(function () { return null; });
+  }
+
+  function loadParts(id, indexes) {
+    var parts = new Array(indexes.length);
+    var missing = [];
+    for (var i = 0; i < indexes.length; i++) {
+      var key = chunkKey(id, indexes[i]);
+      var hit = cacheLookup(key);
+      if (hit) parts[i] = hit;
+      else missing.push(i);
+    }
+    if (!missing.length) {
+      return Promise.resolve({ parts: parts, cacheHit: true, storageRead: false });
+    }
+    chunkCache.misses += missing.length;
+    var mem = memoryChunks[id];
+    if (mem && mem.parts) {
+      missing.forEach(function (slot) {
+        var packed = mem.parts[indexes[slot]];
+        if (!packed) return;
+        chunkCache.reads++;
+        cacheStore(chunkKey(id, indexes[slot]), packed);
+        parts[slot] = packed;
+      });
+      return Promise.resolve({ parts: parts, cacheHit: false, storageRead: true });
+    }
+    if (useMemoryStore) return Promise.resolve({ parts: parts, cacheHit: false, storageRead: true });
+    var chain = Promise.resolve();
+    missing.forEach(function (slot) {
+      chain = chain.then(function () {
+        return readChunkFromIdb(id, indexes[slot]).then(function (packed) {
+          if (!packed) return;
+          chunkCache.reads++;
+          cacheStore(chunkKey(id, indexes[slot]), packed);
+          parts[slot] = packed;
+        });
+      });
+    });
+    return chain.then(function () {
+      return { parts: parts, cacheHit: false, storageRead: true };
+    });
+  }
+
+  function resolveMeta(id) {
+    var key = String(id || "");
+    if (!key) return Promise.resolve(null);
+    if (metaMem[key] && (metaMem[key].chunked || metaMem[key].chunks)) return Promise.resolve(metaMem[key]);
+    if (memoryChunks[key]) return Promise.resolve(memoryChunks[key].meta);
+    if (useMemoryStore) return Promise.resolve(metaMem[key] || null);
+    return withNamedStore(META_STORE, "readonly", function (store) { return store.get(key); }).then(function (row) {
+      var meta = row ? datasetMetaFromRow(row) : null;
+      if (meta) metaMem[key] = meta;
+      return meta;
+    }).catch(function () { return metaMem[key] || null; });
+  }
+
+  function readDatasetMeta(id) {
+    return resolveMeta(id);
+  }
+
+  function rangeIsCached(id, startTs, endTs) {
+    var meta = metaMem[String(id || "")];
+    if (!meta || !meta.chunks || !meta.chunks.length) return false;
+    var indexes = chunkIndexesForRange(meta.chunks, startTs, endTs);
+    if (!indexes.length) return false;
+    for (var i = 0; i < indexes.length; i++) {
+      if (!chunkCache.map[chunkKey(id, indexes[i])]) return false;
+    }
+    return true;
+  }
+
+  function finishRange(meta, bars, origin, loaded, extra) {
+    var count = meta.barCount || meta.count || (bars ? bars.length : 0);
+    var partial = origin > 0 || (bars ? bars.length : 0) < count;
+    return datasetRecord(meta, bars, {
+      origin: origin || 0,
+      partial: partial,
+      cacheHit: !!(loaded && loaded.cacheHit),
+      storageRead: !!(loaded && loaded.storageRead),
+      migrated: !!(extra && extra.migrated),
+      chunksTouched: extra && extra.chunksTouched != null ? extra.chunksTouched : (loaded && loaded.parts ? loaded.parts.length : 0),
+      alignCursor: !!(extra && extra.alignCursor)
+    });
+  }
+
+  function rangeFromChunked(meta, startTs, endTs, extra) {
+    var indexes = chunkIndexesForRange(meta.chunks, startTs, endTs);
+    if (!indexes.length) return Promise.resolve(finishRange(meta, [], 0, { cacheHit: false, storageRead: false, parts: [] }, extra));
+    return loadParts(meta.id, indexes).then(function (loaded) {
+      var origin = 0;
+      for (var k = 0; k < indexes[0]; k++) origin += meta.chunks[k][2];
+      var bars = [];
+      for (var i = 0; i < indexes.length; i++) {
+        var piece = unpackOverlap(loaded.parts[i], startTs, endTs);
+        if (i === 0) origin += piece.skip || 0;
+        var got = piece.bars || [];
+        for (var b = 0; b < got.length; b++) bars.push(got[b]);
+      }
+      return finishRange(meta, bars, origin, loaded, {
+        migrated: extra && extra.migrated,
+        chunksTouched: indexes.length,
+        alignCursor: extra && extra.alignCursor
+      });
+    });
+  }
+
+  function loadLegacyRow(id) {
+    if (memLegacy[id]) return Promise.resolve(memLegacy[id]);
+    if (useMemoryStore) return Promise.resolve(null);
+    return withStore("readonly", function (store) { return store.get(id); }).catch(function () { return null; });
+  }
+
+  var migrating = {};
+
+  function scheduleMigration(row, prefer) {
+    if (!row || row.id == null || row.chunked) return;
+    var id = String(row.id);
+    if (migrating[id] || (metaMem[id] && metaMem[id].chunked)) return;
+    migrating[id] = true;
+    var kick = function () {
+      try {
+        var migrated = migrateLegacyDataset(row);
+        if (!migrated.meta) {
+          delete migrating[id];
+          return;
+        }
+        var prev = metaMem[id];
+        migrated.prevChunks = prev && prev.chunks ? prev.chunks.length : (migrated.parts || []).length;
+        rememberMigrated(migrated, true);
+        (prefer || []).forEach(function (index) {
+          if (migrated.parts[index]) cacheStore(chunkKey(id, index), migrated.parts[index]);
+        });
+        if (useMemoryStore) {
+          delete migrating[id];
+          return;
+        }
+        persistChunked(migrated).then(function () {
+          delete memoryChunks[id];
+          delete migrating[id];
+        }, function () { delete migrating[id]; });
+      } catch (err) { delete migrating[id]; }
+    };
+    if (useMemoryStore || typeof setTimeout !== "function") kick();
+    else setTimeout(kick, 0);
+  }
+
+  function loadDatasetRange(id, startTs, endTs) {
+    var key = String(id || "");
+    if (!key) return Promise.resolve(null);
+    return resolveMeta(key).then(function (meta) {
+      if (meta && meta.chunks && meta.chunks.length) return rangeFromChunked(meta, startTs, endTs, null);
+      return loadLegacyRow(key).then(function (row) {
+        if (!row || !row.bars || !row.bars.length) return null;
+        var sliced = sliceStoredBars(row.bars, startTs, endTs);
+        var prefer = [];
+        if (sliced.bars.length) {
+          var firstChunk = Math.floor(sliced.origin / CHUNK_BARS);
+          var lastChunk = Math.floor((sliced.origin + sliced.bars.length - 1) / CHUNK_BARS);
+          for (var p = firstChunk; p <= lastChunk; p++) prefer.push(p);
+        }
+        scheduleMigration(row, prefer);
+        var info = datasetMetaFromRow(row) || { id: key };
+        info.barCount = row.bars.length;
+        info.count = row.bars.length;
+        if (info.start == null && row.bars.length) {
+          var first = row.bars[0];
+          var last = row.bars[row.bars.length - 1];
+          info.start = first && first.t != null ? first.t : first[0];
+          info.end = last && last.t != null ? last.t : last[0];
+        }
+        return finishRange(info, sliced.bars, sliced.origin, { cacheHit: false, storageRead: true, parts: [] }, {
+          migrated: true,
+          chunksTouched: prefer.length || 1
+        });
+      });
+    }).then(function (dataset) {
+      if (dataset) return dataset;
+      var cloud = findDatasetMeta(key);
+      if (!cloud || !cloud.storagePath) return null;
+      return ensureDataset(key).then(function (full) {
+        if (!full || !full.bars || !full.bars.length) return null;
+        var sliced = sliceStoredBars(full.bars, startTs, endTs);
+        var info = {
+          id: full.id,
+          name: full.name,
+          symbol: full.symbol,
+          source: full.source,
+          barMs: full.barMs,
+          start: full.bars[0].t,
+          end: full.bars[full.bars.length - 1].t,
+          barCount: full.bars.length,
+          count: full.bars.length,
+          savedAt: full.savedAt,
+          demo: full.demo === true
+        };
+        return finishRange(info, sliced.bars, sliced.origin, { cacheHit: false, storageRead: true, parts: [] }, { migrated: true, chunksTouched: 1 });
+      });
+    });
+  }
+
+  function ensureDatasetSlice(id, targetTs, barsBefore, barsAfter) {
+    return resolveMeta(id).then(function (meta) {
+      var before = Math.max(0, barsBefore || 0);
+      var after = Math.max(0, barsAfter || 0);
+      var target = Number(targetTs);
+      if (!meta || !meta.chunks || !meta.chunks.length) {
+        var barMs = Number(meta && meta.barMs) || 60000;
+        var start = (isFinite(target) ? target : 0) - before * barMs;
+        var end = (isFinite(target) ? target : 0) + after * barMs;
+        return loadDatasetRange(id, start, end).then(function (dataset) {
+          if (dataset) dataset.alignCursor = false;
+          return dataset;
+        });
+      }
+      var spec = sliceSpec(meta.chunks, target, before, after);
+      if (spec.to < spec.from) return loadDatasetRange(id, target, target);
+      return loadDatasetRange(id, meta.chunks[spec.from][0], meta.chunks[spec.to][1]);
+    });
+  }
+
+  function ensureDatasetCursor(id, cursor, barsBefore, barsAfter) {
+    return resolveMeta(id).then(function (meta) {
+      var before = Math.max(0, barsBefore || 0);
+      var after = Math.max(0, barsAfter || 0);
+      var target = Math.max(0, cursor | 0);
+      if (!meta || !meta.chunks || !meta.chunks.length) {
+        return loadLegacyRow(id).then(function (row) {
+          if (!row || !row.bars) return null;
+          var n = row.bars.length;
+          var start = Math.max(0, target - before);
+          var end = Math.min(n - 1, target + after);
+          var sliced = sliceStoredBars(row.bars, timeOfStored(row.bars[start]), timeOfStored(row.bars[end]));
+          scheduleMigration(row);
+          var info = datasetMetaFromRow(row) || { id: String(id) };
+          info.barCount = n;
+          info.count = n;
+          var dataset = finishRange(info, sliced.bars, sliced.origin, { cacheHit: false, storageRead: true, parts: [] }, {
+            migrated: true,
+            alignCursor: true,
+            chunksTouched: 1
+          });
+          return dataset;
+        });
+      }
+      var count = 0;
+      for (var c = 0; c < meta.chunks.length; c++) count += meta.chunks[c][2];
+      if (target >= count) target = Math.max(0, count - 1);
+      var startIndex = Math.max(0, target - before);
+      var endIndex = Math.min(count - 1, target + after);
+      var spec = chunksForIndexRange(meta.chunks, startIndex, endIndex);
+      if (!spec.chunks.length) return Promise.resolve(null);
+      return loadParts(meta.id, spec.chunks).then(function (loaded) {
+        var bars = [];
+        var abs = spec.origin;
+        var origin = startIndex;
+        for (var i = 0; i < spec.chunks.length; i++) {
+          var chunkCount = meta.chunks[spec.chunks[i]][2];
+          var localFrom = Math.max(0, startIndex - abs);
+          var localTo = Math.min(chunkCount, endIndex - abs + 1);
+          if (localTo > localFrom && loaded.parts[i]) {
+            var piece = unpackBars(loaded.parts[i], localFrom, localTo);
+            if (!bars.length) origin = abs + localFrom;
+            for (var b = 0; b < piece.length; b++) bars.push(piece[b]);
+          }
+          abs += chunkCount;
+        }
+        var dataset = finishRange(meta, bars, origin, loaded, { alignCursor: true, chunksTouched: spec.chunks.length });
+        return dataset;
+      });
+    });
+  }
+
+  function timeOfStored(bar) {
+    if (!bar) return NaN;
+    return bar.t != null ? +bar.t : +bar[0];
+  }
+
+  function tuplesJsonBytes(packed) {
+    var src = asPacked(packed);
+    var n = (src.length / CHUNK_FIELDS) | 0;
+    var tuples = new Array(n);
+    for (var i = 0; i < n; i++) {
+      var o = i * CHUNK_FIELDS;
+      tuples[i] = [src[o], src[o + 1], src[o + 2], src[o + 3], src[o + 4], src[o + 5]];
+    }
+    return toU8(JSON.stringify(tuples));
+  }
+
+  function datasetPayloadBytesFromPacked(meta, packed) {
+    var info = meta || {};
+    var src = asPacked(packed);
+    var n = (src.length / CHUNK_FIELDS) | 0;
+    var tuples = new Array(n);
+    for (var i = 0; i < n; i++) {
+      var o = i * CHUNK_FIELDS;
+      tuples[i] = [src[o], src[o + 1], src[o + 2], src[o + 3], src[o + 4], src[o + 5]];
+    }
+    return toU8(JSON.stringify({
+      id: info.id,
+      name: info.name || "Upload",
+      symbol: info.symbol || "",
+      source: info.source || "",
+      barMs: info.barMs || null,
+      bars: tuples
+    }));
+  }
+
+  function metaForPick(row) {
+    if (!row || row.id == null || row.id === "") return null;
+    var start = row.start != null ? row.start : row.startTs;
+    var end = row.end != null ? row.end : row.endTs;
+    var count = row.barCount || row.count || 0;
+    var place = "local";
+    if (typeof datasetAvailability === "function") place = datasetAvailability(row);
+    var ready = place !== "other" && count >= 2 && start != null && end != null && isFinite(Number(start)) && isFinite(Number(end));
+    return {
+      ready: ready,
+      id: String(row.id),
+      symbol: String(row.symbol || "CSV").slice(0, 32),
+      name: row.filename || row.name || "Upload",
+      barCount: count,
+      barMs: row.barMs || null,
+      start: start != null ? Number(start) : null,
+      end: end != null ? Number(end) : null,
+      startTs: start != null ? Number(start) : null,
+      endTs: end != null ? Number(end) : null,
+      availability: place,
+      dataset: {
+        id: String(row.id),
+        name: row.filename || row.name || "Upload",
+        symbol: String(row.symbol || "").slice(0, 32),
+        source: row.source || "",
+        barMs: row.barMs || null,
+        start: start != null ? Number(start) : null,
+        end: end != null ? Number(end) : null,
+        savedAt: row.savedAt || "",
+        demo: row.demo === true,
+        barCount: count,
+        bars: null,
+        partial: true,
+        metaOnly: true
+      }
+    };
+  }
+
   function putDataset(dataset) {
+    if (!dataset || dataset.metaOnly) return Promise.resolve(dataset && dataset.id);
     var bars = dataset.bars || [];
-    var start = bars.length ? (bars[0].t != null ? bars[0].t : bars[0][0]) : (dataset.start != null ? dataset.start : null);
-    var end = bars.length ? (bars[bars.length - 1].t != null ? bars[bars.length - 1].t : bars[bars.length - 1][0]) : (dataset.end != null ? dataset.end : null);
-    var copy = {
-      id: dataset.id,
+    if (dataset.partial && Number(dataset.barCount) > bars.length) return Promise.resolve(dataset.id);
+    var id = dataset.id;
+    if (!bars.length) {
+      var empty = {
+        id: id,
+        name: dataset.name,
+        symbol: dataset.symbol || "",
+        source: dataset.source || "",
+        barMs: dataset.barMs || null,
+        start: dataset.start != null ? dataset.start : null,
+        end: dataset.end != null ? dataset.end : null,
+        savedAt: dataset.savedAt || new Date().toISOString(),
+        demo: dataset.demo === true,
+        bars: []
+      };
+      var emptyMeta = datasetMetaFromRow(empty);
+      if (useMemoryStore) {
+        delete memoryChunks[id];
+        if (emptyMeta) metaMem[id] = emptyMeta;
+        return Promise.resolve(id);
+      }
+      return withStore("readwrite", function (store) { return store.put(empty); }).then(function () {
+        if (!emptyMeta) return id;
+        return withNamedStore(META_STORE, "readwrite", function (store) { return store.put(emptyMeta); }).catch(function () { return null; });
+      }).then(function () { return id; });
+    }
+    var prev = metaMem[id];
+    var migrated = migrateLegacyDataset({
+      id: id,
       name: dataset.name,
       symbol: dataset.symbol || "",
       source: dataset.source || "",
       barMs: dataset.barMs || null,
-      start: start,
-      end: end,
       savedAt: dataset.savedAt || new Date().toISOString(),
       demo: dataset.demo === true,
-      bars: compactBars(bars)
+      bars: bars
+    });
+    migrated.prevChunks = prev && prev.chunks ? prev.chunks.length : (migrated.parts ? migrated.parts.length : 0);
+    rememberMigrated(migrated, useMemoryStore);
+    if (useMemoryStore) return Promise.resolve(id);
+    return persistChunked(migrated).then(function () { return id; });
+  }
+
+  function assembleAll(id, info) {
+    return resolveMeta(id).then(function (meta) {
+      var use = meta && meta.chunks && meta.chunks.length ? meta : info;
+      if ((!use || !use.chunks || !use.chunks.length) && memoryChunks[id]) use = memoryChunks[id].meta;
+      if (!use || !use.chunks || !use.chunks.length) return null;
+      var indexes = [];
+      for (var i = 0; i < use.chunks.length; i++) indexes.push(i);
+      return loadParts(use.id || id, indexes).then(function (loaded) {
+        var bars = [];
+        for (var n = 0; n < indexes.length; n++) {
+          if (!loaded.parts[n]) continue;
+          var piece = unpackBars(loaded.parts[n]);
+          for (var b = 0; b < piece.length; b++) bars.push(piece[b]);
+        }
+        var row = datasetRecord(use, bars, { origin: 0, partial: false, cacheHit: loaded.cacheHit, storageRead: loaded.storageRead, chunksTouched: indexes.length });
+        row.partial = false;
+        return row;
+      });
+    });
+  }
+
+  function presentDataset(row) {
+    return {
+      id: row.id,
+      name: row.name,
+      symbol: row.symbol || "",
+      source: row.source || "",
+      barMs: row.barMs || null,
+      savedAt: row.savedAt || "",
+      demo: row.demo === true,
+      start: row.start != null ? row.start : null,
+      end: row.end != null ? row.end : null,
+      bars: expandBars(row.bars || [])
     };
-    var meta = datasetMetaFromRow(copy);
-    return withStore("readwrite", function (store) { return store.put(copy); }).then(function () {
-      if (!meta) return null;
-      return withNamedStore(META_STORE, "readwrite", function (store) { return store.put(meta); }).catch(function () { return null; });
-    }).then(function () { return copy.id; });
   }
 
   function getDataset(id) {
-    return withStore("readonly", function (store) { return store.get(id); }).then(function (row) {
-      if (!row) return null;
-      return {
-        id: row.id,
-        name: row.name,
-        symbol: row.symbol || "",
-        source: row.source || "",
-        barMs: row.barMs || null,
-        savedAt: row.savedAt || "",
-        demo: row.demo === true,
-        bars: expandBars(row.bars || [])
-      };
+    var key = String(id || "");
+    if (!key) return Promise.resolve(null);
+    if (useMemoryStore && memoryChunks[key]) return assembleAll(key, memoryChunks[key].meta);
+    return withStore("readonly", function (store) { return store.get(key); }).then(function (row) {
+      if (row && row.chunked) return assembleAll(key, datasetMetaFromRow(row));
+      if (row && row.bars && row.bars.length) {
+        scheduleMigration(row);
+        return presentDataset(row);
+      }
+      if (row && !(row.bars && row.bars.length)) return assembleAll(key, datasetMetaFromRow(row)).then(function (built) {
+        return built || presentDataset(row);
+      });
+      if (memoryChunks[key]) return assembleAll(key, memoryChunks[key].meta);
+      return null;
+    }).catch(function () {
+      if (memoryChunks[key]) return assembleAll(key, memoryChunks[key].meta);
+      return null;
     });
   }
 
@@ -215,8 +1067,23 @@
   }
 
   function deleteDataset(id) {
-    return withStore("readwrite", function (store) { return store.delete(id); }).then(function () {
-      return withNamedStore(META_STORE, "readwrite", function (store) { return store.delete(id); }).catch(function () { return null; });
+    var key = String(id || "");
+    var known = metaMem[key];
+    var n = known && known.chunks ? known.chunks.length : 0;
+    dropCacheFor(key);
+    delete metaMem[key];
+    delete memoryChunks[key];
+    delete memLegacy[key];
+    if (useMemoryStore) return Promise.resolve();
+    var sweep = n || 64;
+    return withStores([DB_STORE, META_STORE, CHUNK_STORE], "readwrite", function (stores) {
+      stores[DB_STORE].delete(key);
+      stores[META_STORE].delete(key);
+      for (var i = 0; i < sweep; i++) stores[CHUNK_STORE].delete(chunkKey(key, i));
+    }).catch(function () {
+      return withStore("readwrite", function (store) { return store.delete(key); }).then(function () {
+        return withNamedStore(META_STORE, "readwrite", function (store) { return store.delete(key); }).catch(function () { return null; });
+      });
     });
   }
 
@@ -1849,7 +2716,7 @@
     return "local";
   }
 
-  function coveringReuse(copy) {
+  function coveringReuse(copy, options) {
     var incomingId = "incoming-new";
     return listDatasets().then(function (rows) {
       var localIds = {};
@@ -1892,6 +2759,26 @@
       var keeper = plan.remap[incomingId];
       if (!keeper) return null;
       var meta = findDatasetMeta(keeper);
+      if (options && options.skipBars) {
+        return {
+          ok: true,
+          reused: true,
+          covered: true,
+          dataset: {
+            id: keeper,
+            symbol: (meta && meta.symbol) || incoming.symbol || "",
+            name: (meta && meta.filename) || "",
+            barMs: (meta && meta.barMs) || copy.barMs || null,
+            start: meta && meta.start != null ? meta.start : null,
+            end: meta && meta.end != null ? meta.end : null,
+            barCount: meta && meta.barCount ? meta.barCount : 0,
+            bars: null,
+            partial: true,
+            metaOnly: true
+          },
+          meta: meta
+        };
+      }
       return ensureDataset(keeper).then(function (dataset) {
         return {
           ok: true,
@@ -2024,6 +2911,132 @@
           bars: expandBars((data && data.bars) || [])
         };
         return putDataset(dataset).then(function () { return dataset; });
+      });
+    });
+  }
+
+  function completeCloudSync(dataset, gz, hash) {
+    if (!dataset || !gz) return Promise.resolve(null);
+    var existing = hash ? findDatasetByHash(hash) : null;
+    if (existing && existing.id === String(dataset.id) && existing.storagePath) return Promise.resolve(existing);
+    if (!userId || !cloudClient || !cloudClient.storage) {
+      var guest = metaFromDataset(dataset, hash || "", "", gz.length);
+      if (guest && hash) rememberDatasetMeta(guest);
+      return Promise.resolve(guest);
+    }
+    return usedCompressedBytes().then(function (used) {
+      var decision = quotaDecision(used, gz.length);
+      if (!decision.ok) {
+        var blocked = metaFromDataset(dataset, hash || "", "", gz.length);
+        if (blocked) rememberDatasetMeta(blocked);
+        return { quota: true, meta: blocked, used: decision.used, next: gz.length, limit: decision.limit };
+      }
+      var path = datasetStoragePath(userId, dataset.id);
+      if (!path) return null;
+      return uploadGzip(path, gz).then(function () {
+        var meta = metaFromDataset(dataset, hash || "", path, gz.length);
+        if (meta) rememberDatasetMeta(meta);
+        return meta;
+      }).catch(function () {
+        var failed = metaFromDataset(dataset, hash || "", "", gz.length);
+        if (failed) rememberDatasetMeta(failed);
+        return failed;
+      });
+    });
+  }
+
+  function syncPacked(meta, packed, symbol, mapping, fileBytes) {
+    var payload = datasetPayloadBytesFromPacked(meta, packed);
+    var material = fileBytes ? fileBytes : tuplesJsonBytes(packed);
+    var hash = sha256Bytes(hashMaterial(material, symbol || "", mapping || null));
+    return gzipBytes(payload).then(function (gz) {
+      return { gz: gz, hash: hash };
+    });
+  }
+
+  function backgroundSync(dataset, fileBytes, mapping) {
+    var bars = dataset && dataset.bars ? dataset.bars : [];
+    var packed = packBars(bars);
+    var meta = {
+      id: dataset.id,
+      name: dataset.name || "Upload",
+      symbol: dataset.symbol || "",
+      source: dataset.source || "",
+      barMs: dataset.barMs || null
+    };
+    var finish = function (result) {
+      if (!result || !result.gz) return null;
+      return completeCloudSync(dataset, result.gz, result.hash || "");
+    };
+    if (typeof Worker === "function") {
+      return new Promise(function (resolve) {
+        var worker = null;
+        try { worker = new Worker("data-worker.js"); }
+        catch (err) { worker = null; }
+        if (!worker) {
+          syncPacked(meta, packed, meta.symbol, mapping, fileBytes).then(finish).then(resolve, function () { resolve(null); });
+          return;
+        }
+        var settled = false;
+        function done(value) {
+          if (settled) return;
+          settled = true;
+          try { worker.terminate(); } catch (ignore) { /* already closed */ }
+          resolve(value || null);
+        }
+        worker.onmessage = function (event) {
+          var msg = event.data || {};
+          if (!msg.ok) { done(null); return; }
+          Promise.resolve(finish(msg.result)).then(done, function () { done(null); });
+        };
+        worker.onerror = function () { done(null); };
+        try {
+          worker.postMessage({
+            id: "sync-" + meta.id,
+            op: "prepareDatasetSync",
+            meta: meta,
+            packed: packed,
+            symbol: meta.symbol,
+            mapping: mapping || null,
+            fileBytes: fileBytes || null
+          });
+        } catch (err2) {
+          try { worker.terminate(); } catch (ignore2) { /* ignore */ }
+          syncPacked(meta, packed, meta.symbol, mapping, fileBytes).then(finish).then(resolve, function () { resolve(null); });
+        }
+      });
+    }
+    return syncPacked(meta, packed, meta.symbol, mapping, fileBytes).then(finish);
+  }
+
+  function publishLocal(dataset, fileBytes, options) {
+    var opt = options || {};
+    var copy = {
+      id: dataset && dataset.id ? String(dataset.id) : "",
+      name: dataset && dataset.name ? String(dataset.name) : "Upload",
+      symbol: dataset && dataset.symbol ? String(dataset.symbol) : "",
+      source: dataset && dataset.source ? String(dataset.source) : "",
+      barMs: dataset && dataset.barMs ? dataset.barMs : null,
+      demo: false,
+      savedAt: (dataset && dataset.savedAt) || new Date().toISOString(),
+      bars: (dataset && dataset.bars) || [],
+      start: dataset && dataset.start != null ? dataset.start : null,
+      end: dataset && dataset.end != null ? dataset.end : null
+    };
+    return coveringReuse(copy, { skipBars: true }).then(function (covered) {
+      if (covered && covered.reused) {
+        covered.sync = Promise.resolve(null);
+        return covered;
+      }
+      return putDataset(copy).then(function () {
+        var meta = metaFromDataset(copy, "", "", 0);
+        if (meta) rememberDatasetMeta(meta);
+        var sync = Promise.resolve().then(function () {
+          return backgroundSync(copy, fileBytes, opt.mapping);
+        }).then(function () {
+          return pruneRedundantDatasets();
+        }).catch(function () { return null; });
+        return { ok: true, local: true, dataset: copy, meta: meta, sync: sync };
       });
     });
   }
@@ -2163,7 +3176,28 @@
     mergeDatasetCatalogs: mergeDatasetCatalogs,
     splitCloudRows: splitCloudRows,
     publishDataset: publishDataset,
+    publishLocal: publishLocal,
     ensureDataset: ensureDataset,
+    loadDatasetRange: loadDatasetRange,
+    ensureDatasetSlice: ensureDatasetSlice,
+    ensureDatasetCursor: ensureDatasetCursor,
+    readDatasetMeta: readDatasetMeta,
+    rangeIsCached: rangeIsCached,
+    metaForPick: metaForPick,
+    packBars: packBars,
+    unpackBars: unpackBars,
+    migrateLegacyDataset: migrateLegacyDataset,
+    sliceSpec: sliceSpec,
+    chunksForIndexRange: chunksForIndexRange,
+    chunkIndexesForRange: chunkIndexesForRange,
+    stageChunkedDataset: stageChunkedDataset,
+    stageLegacyDataset: stageLegacyDataset,
+    clearChunkCache: clearChunkCache,
+    chunkCacheStats: chunkCacheStats,
+    datasetPayloadBytesFromPacked: datasetPayloadBytesFromPacked,
+    tuplesJsonBytes: tuplesJsonBytes,
+    CHUNK_BARS: CHUNK_BARS,
+    CHUNK_CACHE_MAX: CHUNK_CACHE_MAX,
     removeStoredDataset: removeStoredDataset,
     libraryDatasets: libraryDatasets,
     findDatasetMeta: findDatasetMeta,

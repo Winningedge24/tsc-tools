@@ -36,6 +36,17 @@ self.onmessage = function (event) {
     if (data.op === "gzip") pending = compress(data.bytes);
     else if (data.op === "gunzip") pending = decompress(data.bytes);
     else if (data.op === "gzipDataset") pending = compress(self.TscBacktestStore.datasetPayloadBytes(data.dataset || {}));
+    else if (data.op === "prepareDatasetSync") {
+      var syncStore = self.TscBacktestStore;
+      var packed = data.packed;
+      var meta = data.meta || {};
+      var payload = syncStore.datasetPayloadBytesFromPacked(meta, packed);
+      var material = data.fileBytes ? data.fileBytes : syncStore.tuplesJsonBytes(packed);
+      var hash = syncStore.sha256Bytes(syncStore.hashMaterial(material, data.symbol || meta.symbol || "", data.mapping || null));
+      pending = compress(payload).then(function (gz) {
+        return { gz: gz, hash: hash, compressedBytes: gz ? gz.length : 0 };
+      });
+    }
     else pending = jobs.handleJob(data);
   } catch (err) {
     self.postMessage({ ok: false, id: data.id, error: String(err && err.message ? err.message : err) });

@@ -1656,6 +1656,139 @@ check("redundant subset datasets are pruned and sessions remap onto the superset
   assert.strictEqual(pending.length, 0);
 });
 
+check("chunked bars pack, range-load, migrate, and cache", function () {
+  var store = require("./store.js");
+  store.clearChunkCache();
+  var price = 21000.25;
+  var bars = [
+    { t: 60000, o: price, h: price + 1, l: price - 1, c: price + 0.5, v: 3 },
+    { t: 120000, o: 2, h: 3, l: 1, c: 2.5, v: 4 }
+  ];
+  var packed = store.packBars(bars);
+  assert.ok(packed instanceof Float64Array);
+  assert.strictEqual(packed.length, 12);
+  var back = store.unpackBars(packed);
+  assert.strictEqual(back.length, 2);
+  assert.strictEqual(back[0].t, 60000);
+  assert.strictEqual(back[0].o, price);
+  assert.strictEqual(back[1].c, 2.5);
+  var dataset = { id: "ds-pack", name: "n", symbol: "MNQ", source: "csv", barMs: 60000, bars: bars };
+  var meta = { id: "ds-pack", name: "n", symbol: "MNQ", source: "csv", barMs: 60000 };
+  assert.strictEqual(
+    store.sha256Bytes(store.datasetPayloadBytes(dataset)),
+    store.sha256Bytes(store.datasetPayloadBytesFromPacked(meta, packed))
+  );
+  assert.strictEqual(
+    store.sha256Bytes(store.tuplesJsonBytes(packed)),
+    store.sha256Bytes(JSON.stringify(store.compactBars(bars)))
+  );
+
+  var index = [];
+  for (var i = 0; i < 42; i++) {
+    index.push([i * 50000 * 60000, ((i + 1) * 50000 - 1) * 60000, 50000]);
+  }
+  var edge = store.sliceSpec(index, index[10][0] + 1000, 22800, 2000);
+  assert.ok(edge.to >= edge.from);
+  assert.ok(edge.to - edge.from + 1 <= 2);
+  assert.ok(edge.from <= 10 && edge.to >= 10);
+  var midTs = index[10][0] + (index[10][1] - index[10][0]) / 2;
+  var one = store.sliceSpec(index, midTs, 22800, 2000);
+  assert.strictEqual(one.from, 10);
+  assert.strictEqual(one.to, 10);
+  var span = store.chunksForIndexRange(index, 50000 * 10 + 100, 50000 * 10 + 40000);
+  assert.deepStrictEqual(span.chunks, [10]);
+  assert.strictEqual(span.origin, 50000 * 10);
+
+  var n = 50001;
+  var tuples = new Array(n);
+  for (var t = 0; t < n; t++) tuples[t] = [t * 60000, 1, 2, 0.5, 1.5, 3];
+  var legacy = { id: "ds-legacy", name: "legacy.csv", symbol: "MNQ", source: "csv", barMs: 60000, bars: tuples };
+  var migrated = store.migrateLegacyDataset(legacy);
+  assert.strictEqual(migrated.meta.chunked, true);
+  assert.strictEqual(migrated.parts.length, 2);
+  assert.strictEqual(migrated.stub.bars.length, 0);
+  assert.strictEqual(migrated.stub.chunked, true);
+  var total = 0;
+  migrated.parts.forEach(function (part) { total += part.length / 6; });
+  assert.strictEqual(total, n);
+  assert.strictEqual(store.unpackBars(migrated.parts[0])[0].t, 0);
+  assert.strictEqual(store.unpackBars(migrated.parts[1])[0].t, 50000 * 60000);
+  assert.strictEqual(store.unpackBars(migrated.parts[1])[0].c, 1.5);
+
+  store.stageLegacyDataset(legacy);
+  var boundaryStart = 49990 * 60000;
+  var boundaryEnd = 50010 * 60000;
+  return store.loadDatasetRange("ds-legacy", boundaryStart, boundaryEnd).then(function (slice) {
+    assert.ok(slice);
+    assert.strictEqual(slice.migrated, true);
+    assert.strictEqual(slice.cacheHit, false);
+    assert.strictEqual(slice.bars.length, 11);
+    assert.ok(slice.bars[0].t >= boundaryStart);
+    assert.ok(slice.bars[slice.bars.length - 1].t <= boundaryEnd);
+    assert.strictEqual(slice.barCount, n);
+    assert.strictEqual(slice.bars[0].t, 49990 * 60000);
+    assert.strictEqual(slice.bars[10].t, 50000 * 60000);
+    var before = store.chunkCacheStats().reads;
+    return store.loadDatasetRange("ds-legacy", boundaryStart, boundaryEnd).then(function (again) {
+      assert.strictEqual(again.cacheHit, true);
+      assert.strictEqual(again.storageRead, false);
+      assert.strictEqual(again.bars.length, 11);
+      assert.strictEqual(again.bars[10].c, 1.5);
+      assert.ok(store.chunkCacheStats().hits >= 1);
+      assert.strictEqual(store.chunkCacheStats().reads, before);
+      return store.loadDatasetRange("ds-legacy", 0, (n - 1) * 60000);
+    });
+  }).then(function (full) {
+    assert.strictEqual(full.bars.length, n);
+    assert.strictEqual(full.bars[0].t, 0);
+    assert.strictEqual(full.bars[n - 1].t, (n - 1) * 60000);
+    store.clearChunkCache();
+    store.stageChunkedDataset(migrated);
+    var coldBefore = store.chunkCacheStats().reads;
+    return store.loadDatasetRange("ds-legacy", boundaryStart, boundaryEnd).then(function (cold) {
+      assert.strictEqual(cold.cacheHit, false);
+      assert.strictEqual(cold.storageRead, true);
+      assert.strictEqual(cold.chunksTouched, 2);
+      assert.ok(store.chunkCacheStats().reads > coldBefore);
+      assert.ok(store.chunkCacheStats().size <= store.CHUNK_CACHE_MAX);
+      return store.loadDatasetRange("ds-legacy", boundaryStart, boundaryEnd);
+    });
+  }).then(function (warm) {
+    assert.strictEqual(warm.cacheHit, true);
+      assert.strictEqual(warm.bars.length, 11);
+    var cursor = store.ensureDatasetCursor("ds-legacy", 50000, 30, 10);
+    return cursor;
+  }).then(function (around) {
+    assert.ok(around.bars.length <= 41);
+    assert.strictEqual(around.origin, 49970);
+    assert.strictEqual(around.bars[30].t, 50000 * 60000);
+    assert.strictEqual(around.alignCursor, true);
+    var pick = store.metaForPick({
+      id: "ds-mnq",
+      symbol: "MNQ",
+      filename: "MNQ.csv",
+      barCount: 2100000,
+      barMs: 60000,
+      start: Date.UTC(2020, 0, 1),
+      end: Date.UTC(2024, 0, 1),
+      onDevice: true,
+      storagePath: ""
+    });
+    assert.strictEqual(pick.ready, true);
+    assert.strictEqual(pick.barCount, 2100000);
+    assert.strictEqual(pick.symbol, "MNQ");
+    assert.strictEqual(pick.startTs, Date.UTC(2020, 0, 1));
+    assert.strictEqual(pick.endTs, Date.UTC(2024, 0, 1));
+    assert.strictEqual(pick.availability, "local");
+    assert.strictEqual(pick.dataset.metaOnly, true);
+    assert.strictEqual(pick.dataset.bars, null);
+    assert.ok(!pick.bars);
+    var other = store.metaForPick({ id: "ds-x", symbol: "ES", barCount: 10, start: 1, end: 2, onDevice: false, storagePath: "" });
+    assert.strictEqual(other.ready, false);
+    assert.strictEqual(other.availability, "other");
+  });
+});
+
 function finish() {
   if (failures) {
     console.error(failures + " failed");

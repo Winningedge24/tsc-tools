@@ -93,7 +93,14 @@
     dbCost: null,
     dbCover: null,
     dbQuoteKey: "",
-    dbCostTimer: null
+    dbCostTimer: null,
+    barOrigin: 0,
+    barTotal: 0,
+    datasetStart: null,
+    datasetEnd: null,
+    indicesRelative: false,
+    libraryRows: [],
+    chunkLoading: null
   };
 
   function $(id) { return document.getElementById(id); }
@@ -1344,6 +1351,74 @@
     S.vwapOn = true;
   }
 
+  function shiftRelative(delta) {
+    if (!delta) return;
+    S.cursor = (S.cursor || 0) + delta;
+    if (S.engine) {
+      if (S.engine.trades) S.engine.trades = S.engine.trades.map(function (trade) { return shiftIndexFields(trade, delta); });
+      if (S.engine.position) S.engine.position = shiftIndexFields(S.engine.position, delta);
+    }
+    (S.accounts || []).forEach(function (acct) {
+      if (acct && acct.position) acct.position = shiftIndexFields(acct.position, delta);
+    });
+    if (S.books) {
+      Object.keys(S.books).forEach(function (key) {
+        var book = S.books[key];
+        if (book && book.position) book.position = shiftIndexFields(book.position, delta);
+      });
+    }
+    if (S.barWindow) {
+      S.barWindow.from += delta;
+      S.barWindow.to += delta;
+      S.barWindow.warmupFrom += delta;
+      if (S.barWindow.cursor != null) S.barWindow.cursor += delta;
+    }
+    S.candleCache = null;
+  }
+
+  function datasetSpanStart(dataset) {
+    if (dataset && dataset.start != null && isFinite(Number(dataset.start))) return Number(dataset.start);
+    return S.bars.length ? S.bars[0].t : null;
+  }
+
+  function datasetSpanEnd(dataset) {
+    if (dataset && dataset.end != null && isFinite(Number(dataset.end))) return Number(dataset.end);
+    return S.bars.length ? S.bars[S.bars.length - 1].t : null;
+  }
+
+  function isoFromUtc(utc) {
+    var p = time.utcToEtParts(utc);
+    return p.year + "-" + (p.month < 10 ? "0" : "") + p.month + "-" + (p.day < 10 ? "0" : "") + p.day;
+  }
+
+  function applyDateBounds() {
+    var date = $("start-date");
+    if (!date || S.datasetStart == null || S.datasetEnd == null) return;
+    date.min = isoFromUtc(S.datasetStart);
+    date.max = isoFromUtc(S.datasetEnd);
+  }
+
+  function moreBefore() {
+    return (S.barOrigin || 0) > 0;
+  }
+
+  function moreAfter() {
+    return (S.barTotal || 0) > (S.barOrigin || 0) + (S.bars ? S.bars.length : 0);
+  }
+
+  function noteSlice(dataset) {
+    S.bars = dataset && dataset.bars ? dataset.bars : [];
+    S.barOrigin = dataset && dataset.origin ? dataset.origin : 0;
+    S.barTotal = dataset && dataset.barCount ? dataset.barCount : S.bars.length;
+    S.datasetStart = datasetSpanStart(dataset);
+    S.datasetEnd = datasetSpanEnd(dataset);
+    S.indicesRelative = !!(dataset && dataset.partial && (dataset.alignCursor || false));
+  }
+
+  function syncOriginShift() {
+    S.indexShift = S.indicesRelative ? (S.barOrigin || 0) : (S.indexShift || 0);
+  }
+
   function adopt(dataset, fresh) {
     pause();
     S.savedDatasetId = "";
@@ -1351,7 +1426,10 @@
     S.barWindow = null;
     S.candleCache = null;
     S.resampleGen = (S.resampleGen || 0) + 1;
-    S.bars = dataset.bars || [];
+    var align = !!(dataset && dataset.alignCursor);
+    noteSlice(dataset);
+    if (!fresh && align && S.barOrigin) shiftRelative(-S.barOrigin);
+    S.indicesRelative = !!(dataset && dataset.partial && (align || fresh));
     S.meta = {
       id: dataset.id,
       name: dataset.name,
@@ -1375,18 +1453,14 @@
       S.createdAt = new Date().toISOString();
       S.notes = "";
       S.rangeStart = null;
+      S.indicesRelative = !!dataset.partial;
     }
+    syncOriginShift();
     if (S.bars.length) {
       S.cursor = Math.max(0, Math.min(S.cursor, S.bars.length - 1));
       if (S.rangeStart == null) S.rangeStart = S.bars[S.cursor].t;
       writeStart(S.bars[S.cursor].t);
-      var first = time.utcToEtParts(S.bars[0].t);
-      var last = time.utcToEtParts(S.bars[S.bars.length - 1].t);
-      function iso(p) {
-        return p.year + "-" + (p.month < 10 ? "0" : "") + p.month + "-" + (p.day < 10 ? "0" : "") + p.day;
-      }
-      $("start-date").min = iso(first);
-      $("start-date").max = iso(last);
+      applyDateBounds();
     }
     writeSettings();
     $("symbol-row").hidden = true;
@@ -1400,8 +1474,11 @@
     S.painted = [];
     paint(true);
     renderLive();
-    var detail = S.bars.length
-      ? S.bars.length.toLocaleString() + " bars, " + zoneWhen(S.bars[0].t) + " through " + zoneStamp(S.bars[S.bars.length - 1].t) + "."
+    var detailCount = S.barTotal || S.bars.length;
+    var detailStart = S.datasetStart != null ? S.datasetStart : (S.bars.length ? S.bars[0].t : null);
+    var detailEnd = S.datasetEnd != null ? S.datasetEnd : (S.bars.length ? S.bars[S.bars.length - 1].t : null);
+    var detail = detailCount
+      ? detailCount.toLocaleString() + " bars, " + (detailStart != null ? zoneWhen(detailStart) : "") + " through " + (detailEnd != null ? zoneStamp(detailEnd) : "") + "."
       : "No bars loaded.";
     var where = store.isSignedIn && store.isSignedIn()
       ? " Saved in this browser and privately on your account."
@@ -1410,6 +1487,123 @@
     if (S.meta && $("dataset").value !== S.meta.id) $("dataset").value = S.meta.id;
     scheduleSave();
     resetUndoHistory();
+  }
+
+  var BAR_OBJECT_CAP = 160000;
+
+  function trimMaterialized() {
+    if (!S.bars || S.bars.length <= BAR_OBJECT_CAP) return;
+    var extra = S.bars.length - BAR_OBJECT_CAP;
+    if (S.cursor < S.bars.length / 2) {
+      S.bars = S.bars.slice(0, S.bars.length - extra);
+      if (S.barWindow && S.barWindow.to >= S.bars.length) S.barWindow.to = S.bars.length - 1;
+      S.candleCache = null;
+      return;
+    }
+    S.bars = S.bars.slice(extra);
+    shiftRelative(-extra);
+    S.barOrigin = (S.barOrigin || 0) + extra;
+    if (S.indicesRelative) S.indexShift = S.barOrigin || 0;
+  }
+
+  function prependBars(older, origin) {
+    if (!older || !older.length) return;
+    var n = older.length;
+    var next = new Array(n + S.bars.length);
+    for (var i = 0; i < n; i++) next[i] = older[i];
+    for (var j = 0; j < S.bars.length; j++) next[n + j] = S.bars[j];
+    S.bars = next;
+    shiftRelative(n);
+    S.barOrigin = origin != null ? origin : Math.max(0, (S.barOrigin || 0) - n);
+    if (S.indicesRelative || S.barOrigin) {
+      S.indicesRelative = true;
+      S.indexShift = S.barOrigin || 0;
+    }
+    trimMaterialized();
+  }
+
+  function appendBars(added) {
+    if (!added || !added.length) return;
+    for (var i = 0; i < added.length; i++) S.bars.push(added[i]);
+    trimMaterialized();
+  }
+
+  function absorbSlice(incoming) {
+    if (!incoming || !incoming.bars || !incoming.bars.length) return;
+    if (!S.bars.length) {
+      noteSlice(incoming);
+      S.indicesRelative = !!incoming.partial;
+      syncOriginShift();
+      return;
+    }
+    var first = S.bars[0].t;
+    var last = S.bars[S.bars.length - 1].t;
+    var inFirst = incoming.bars[0].t;
+    var inLast = incoming.bars[incoming.bars.length - 1].t;
+    var overlaps = inLast >= first && inFirst <= last;
+    if (!overlaps) {
+      noteSlice(incoming);
+      S.indicesRelative = !!incoming.partial || (incoming.origin || 0) > 0 || incoming.bars.length < (incoming.barCount || incoming.bars.length);
+      if (S.indicesRelative) S.indexShift = S.barOrigin || 0;
+      S.barWindow = null;
+      S.candleCache = null;
+      return;
+    }
+    if (inFirst < first) {
+      var older = [];
+      for (var i = 0; i < incoming.bars.length; i++) {
+        if (incoming.bars[i].t < first) older.push(incoming.bars[i]);
+        else break;
+      }
+      if (older.length) prependBars(older, incoming.origin || 0);
+    }
+    if (inLast > S.bars[S.bars.length - 1].t) {
+      var newer = [];
+      for (var k = 0; k < incoming.bars.length; k++) {
+        if (incoming.bars[k].t > last) newer.push(incoming.bars[k]);
+      }
+      appendBars(newer);
+    }
+    if (incoming.barCount) S.barTotal = incoming.barCount;
+    if (incoming.start != null) S.datasetStart = Number(incoming.start);
+    if (incoming.end != null) S.datasetEnd = Number(incoming.end);
+  }
+
+  function windowPad() {
+    var before = chartWindow ? (chartWindow.TARGET + chartWindow.WARMUP) : 22800;
+    return { before: before, after: 4000 };
+  }
+
+  function extendBars(dir) {
+    if (!S.meta || !S.meta.id || !store.ensureDatasetSlice) return Promise.resolve(false);
+    if (S.chunkLoading) return S.chunkLoading;
+    if (dir < 0 && !moreBefore()) return Promise.resolve(false);
+    if (dir > 0 && !moreAfter()) return Promise.resolve(false);
+    var edge = dir < 0 ? S.bars[0].t : S.bars[S.bars.length - 1].t;
+    var before = dir < 0 ? 50000 : 0;
+    var after = dir > 0 ? 50000 : 0;
+    S.chunkLoading = store.ensureDatasetSlice(S.meta.id, edge, before, after).then(function (incoming) {
+      S.chunkLoading = null;
+      if (!incoming || !incoming.bars || !incoming.bars.length) return false;
+      absorbSlice(incoming);
+      return true;
+    }, function () {
+      S.chunkLoading = null;
+      return false;
+    });
+    return S.chunkLoading;
+  }
+
+  function ensureReplayTime(utc) {
+    if (!S.bars.length || utc == null || !isFinite(Number(utc))) return Promise.resolve(false);
+    if (utc >= S.bars[0].t && utc <= S.bars[S.bars.length - 1].t) return Promise.resolve(true);
+    if (!S.meta || !S.meta.id || !store.ensureDatasetSlice) return Promise.resolve(false);
+    var pad = windowPad();
+    return store.ensureDatasetSlice(S.meta.id, Number(utc), pad.before, pad.after).then(function (incoming) {
+      if (!incoming || !incoming.bars || !incoming.bars.length) return false;
+      absorbSlice(incoming);
+      return true;
+    }).catch(function () { return false; });
   }
 
   function paintLivePnl() {
@@ -1472,7 +1666,18 @@
   }
 
   function stepChart() {
-    if (!S.bars.length || blockedByEnd() || S.cursor >= S.bars.length - 1) {
+    if (!S.bars.length) return false;
+    if (S.cursor >= S.bars.length - 1 && moreAfter()) {
+      var playing = !!(S.playing || S.reversing);
+      if (!S.chunkLoading) {
+        extendBars(1).then(function (ok) {
+          if (ok && !S.playing && !S.reversing) stepChart();
+        });
+      }
+      return playing;
+    }
+    if (moreAfter() && S.cursor >= S.bars.length - 4000 && !S.chunkLoading) extendBars(1);
+    if (blockedByEnd() || S.cursor >= S.bars.length - 1) {
       if (blockedByEnd()) markSessionComplete();
       return false;
     }
@@ -2188,7 +2393,17 @@
   }
 
   function rewindOne(fromReverse) {
-    if (!S.bars.length || S.cursor <= 0) return false;
+    if (!S.bars.length) return false;
+    if (S.cursor <= 0 && moreBefore()) {
+      var playing = !!S.reversing;
+      if (!S.chunkLoading) {
+        extendBars(-1).then(function (ok) {
+          if (ok && !S.playing && !S.reversing) rewindOne(fromReverse);
+        });
+      }
+      return playing;
+    }
+    if (S.cursor <= 0) return false;
     var prev = engine.stepCursorBack(S.bars, S.cursor, replayStepMs());
     if (prev >= S.cursor) return false;
     return beginRewind(prev, "step", fromReverse);
@@ -2226,8 +2441,8 @@
     var pop = $("jump-pop");
     var btn = $("clock");
     if (!pop) return;
-    var first = S.bars[0].t;
-    var last = S.bars[S.bars.length - 1].t;
+    var first = S.datasetStart != null ? S.datasetStart : S.bars[0].t;
+    var last = S.datasetEnd != null ? S.datasetEnd : S.bars[S.bars.length - 1].t;
     var cur = S.bars[Math.min(S.cursor, S.bars.length - 1)].t;
     var p = (time.parts || time.utcToEtParts)(cur);
     jumpPick = {
@@ -2270,10 +2485,14 @@
       }
       return;
     }
-    var first = S.bars[0].t;
-    var last = S.bars[S.bars.length - 1].t;
+    var first = S.datasetStart != null ? S.datasetStart : S.bars[0].t;
+    var last = S.datasetEnd != null ? S.datasetEnd : S.bars[S.bars.length - 1].t;
     if (utc < first) utc = first;
     if (utc > last) utc = last;
+    if (utc < S.bars[0].t || utc > S.bars[S.bars.length - 1].t) {
+      ensureReplayTime(utc).then(function (ok) { if (ok) jumpFromPicker(); });
+      return;
+    }
     var idx = engine.indexAtOrAfter(S.bars, utc);
     if (idx < 0) idx = S.bars.length - 1;
     if (idx >= S.cursor) {
@@ -2517,6 +2736,16 @@
 
   function seek(utc) {
     if (!S.bars.length || utc == null) return;
+    if (utc < S.bars[0].t || utc > S.bars[S.bars.length - 1].t) {
+      ensureReplayTime(utc).then(function (ok) {
+        if (!ok) {
+          setStatus("No bar at that time. Data ends " + zoneStamp(S.datasetEnd != null ? S.datasetEnd : S.bars[S.bars.length - 1].t) + ".");
+          return;
+        }
+        seek(utc);
+      });
+      return;
+    }
     var idx = engine.indexAtOrAfter(S.bars, utc);
     if (idx < 0) {
       setStatus("No bar at that time. Data ends " + zoneStamp(S.bars[S.bars.length - 1].t) + ".");
@@ -3046,11 +3275,15 @@
     if (!session) return Promise.resolve();
     S.waitingSession = null;
     var label = (session.summary && session.summary.datasetName) || session.symbol || "saved data";
-    return openDataset(session.datasetId, label).then(function (dataset) {
-      if (!dataset) {
+    var cachedResume = session.rangeStart != null && store.rangeIsCached && store.rangeIsCached(session.datasetId, Number(session.rangeStart), Number(session.rangeStart));
+    if (!cachedResume) showDatasetLoading("Loading " + label + "…");
+    return sessionWindow(session, false).then(function (dataset) {
+      hideDatasetLoading();
+      if (!dataset || !dataset.bars || !dataset.bars.length) {
         holdForDataset(session);
         return;
       }
+      if (dataset.partial) dataset.alignCursor = true;
       resumeWithDataset(session, dataset);
     }).catch(function () {
       hideDatasetLoading();
@@ -3237,6 +3470,7 @@
       refreshDatasets();
       renderDatasetLibrary();
       if (saved && saved.quota) setCreateQuota(quotaText(saved));
+      watchDatasetSync(saved);
       if (takeWaiting(next)) {
         setStatus(notePublish(saved, "Loaded " + (next.name || "the file") + "."));
         return;
@@ -4535,10 +4769,7 @@
       demo: false,
       savedAt: new Date().toISOString()
     };
-    var bytes = textToBytes(JSON.stringify(bars.map(function (bar) {
-      return [bar.t, bar.o, bar.h, bar.l, bar.c, bar.v];
-    })));
-    return publishParsed(dataset, bytes, null).then(function (saved) {
+    return publishParsed(dataset, null, null).then(function (saved) {
       if (cost > 0) spendCredits(cost);
       return (saved && saved.dataset) || dataset;
     });
@@ -4926,7 +5157,8 @@
         setSwitchError(otherDeviceMessage());
         return;
       }
-      openDataset(picked.getAttribute("data-switch-dataset"), "saved data").then(function (dataset) {
+      var switchStamp = S.bars[S.cursor] ? S.bars[S.cursor].t : null;
+      openDataset(picked.getAttribute("data-switch-dataset"), "saved data", switchStamp != null ? { target: switchStamp } : { tail: true }).then(function (dataset) {
         if (!dataset || !dataset.bars || dataset.bars.length < 2) throw new Error("That saved dataset could not be opened.");
         switchChartDataset(dataset);
         closeSymbolSwitch();
@@ -4966,7 +5198,7 @@
         this.value = S.meta && S.bars.length ? S.meta.id : "";
         return;
       }
-      openDataset(id).then(function (dataset) {
+      openDataset(id, "", { tail: true }).then(function (dataset) {
         if (!dataset) {
           setStatus("That saved file is not on this device yet.");
           return;
@@ -7372,7 +7604,37 @@
     if (el) el.hidden = true;
   }
 
-  function openDataset(id, label) {
+  function openDataset(id, label, hint) {
+    var range = hint || null;
+    var pad = windowPad();
+    if (range && range.target != null && store.ensureDatasetSlice) {
+      var instant = Number(range.target);
+      var cached = store.rangeIsCached && store.rangeIsCached(id, instant, instant);
+      if (!cached) showDatasetLoading("Loading " + (label || "saved data") + "…");
+      return store.ensureDatasetSlice(id, instant, range.barsBefore || pad.before, range.barsAfter || pad.after).then(function (dataset) {
+        hideDatasetLoading();
+        if (dataset) dataset.partial = dataset.barCount > (dataset.bars ? dataset.bars.length : 0);
+        return dataset;
+      }, function (err) {
+        hideDatasetLoading();
+        throw err;
+      });
+    }
+    if (range && range.tail && store.ensureDatasetCursor && store.readDatasetMeta) {
+      return store.readDatasetMeta(id).then(function (meta) {
+        var count = meta && (meta.barCount || meta.count) || 0;
+        if (count < 2) return openDataset(id, label);
+        var cachedTail = store.rangeIsCached && meta && meta.end != null && store.rangeIsCached(id, Number(meta.end), Number(meta.end));
+        if (!cachedTail) showDatasetLoading("Loading " + (label || "saved data") + "…");
+        return store.ensureDatasetCursor(id, Math.max(0, count - 1), pad.before, 50).then(function (dataset) {
+          hideDatasetLoading();
+          return dataset;
+        }, function (err) {
+          hideDatasetLoading();
+          throw err;
+        });
+      });
+    }
     var load = store.ensureDataset ? store.ensureDataset.bind(store) : store.getDataset;
     return store.getDataset(id).catch(function () { return null; }).then(function (local) {
       if (local && local.bars && local.bars.length) return local;
@@ -7387,6 +7649,28 @@
         throw err;
       });
     });
+  }
+
+  function sessionWindow(session, atStart) {
+    if (!session || !session.datasetId) return Promise.resolve(null);
+    var pad = windowPad();
+    var id = session.datasetId;
+    if (atStart && session.start != null && isFinite(Number(session.start)) && store.ensureDatasetSlice) {
+      return store.ensureDatasetSlice(id, Number(session.start), pad.before, pad.after).then(function (dataset) {
+        if (dataset) dataset.alignCursor = true;
+        return dataset;
+      });
+    }
+    var cursor = Number(session.cursor) || 0;
+    if (cursor > 0 && store.ensureDatasetCursor) return store.ensureDatasetCursor(id, cursor, pad.before, pad.after);
+    var ts = session.rangeStart != null && isFinite(Number(session.rangeStart)) ? Number(session.rangeStart) : Number(session.start);
+    if (isFinite(ts) && store.ensureDatasetSlice) {
+      return store.ensureDatasetSlice(id, ts, pad.before, pad.after).then(function (dataset) {
+        if (dataset) dataset.alignCursor = true;
+        return dataset;
+      });
+    }
+    return openDataset(id);
   }
 
   function datasetRangeLabel(meta) {
@@ -7426,6 +7710,7 @@
       return store.libraryDatasets();
     }).then(function (rows) {
       var items = rows || [];
+      S.libraryRows = items;
       var empty = $("create-library-empty");
       if (!items.length) {
         host.hidden = true;
@@ -7465,12 +7750,21 @@
   }
 
   function publishParsed(dataset, fileBytes, mapping) {
+    if (store.publishLocal) return store.publishLocal(dataset, fileBytes, { mapping: mapping || null });
     if (!store.publishDataset) {
       return store.putDataset(dataset).then(function () {
         return { ok: true, local: true, dataset: dataset };
       });
     }
     return store.publishDataset(dataset, fileBytes, { mapping: mapping || null });
+  }
+
+  function watchDatasetSync(saved) {
+    if (!saved || !saved.sync || !saved.sync.then) return;
+    saved.sync.then(function (final) {
+      if (final && final.quota) setCreateQuota(quotaText(final));
+      renderDatasetLibrary();
+    }).catch(function () {});
   }
 
   function syncRestartButton() {
@@ -7572,6 +7866,31 @@
     if (file) file.value = "";
     setCreateSummary("", false);
     setCreateQuota("");
+  }
+
+  function applyPickedDataset(picked, label) {
+    var data = picked && picked.dataset ? picked.dataset : null;
+    if (!picked || !picked.ready || !data) {
+      S.createBusy = false;
+      S.createData = { ready: false, error: "That dataset isn't on this device yet." };
+      setCreateSummary("That dataset isn't on this device yet.", true);
+      return;
+    }
+    var pick = $("create-symbol-pick");
+    if (pick) pick.hidden = true;
+    var map = $("create-map");
+    if (map) { map.hidden = true; map.innerHTML = ""; }
+    S.createData = {
+      ready: true,
+      symbol: picked.symbol || data.symbol || "CSV",
+      start: picked.start,
+      end: picked.end,
+      dataset: data,
+      barCount: picked.barCount,
+      label: label || "Saved dataset"
+    };
+    S.createBusy = false;
+    renderCreateSummary(S.createData);
   }
 
   function applyCreateDataset(dataset, label, keepPick) {
@@ -7697,6 +8016,7 @@
       applyCreateDataset(next, sourceLabel(result.format), !!opt.keepPick);
       if (saved && saved.quota) setCreateQuota(quotaText(saved));
       else setCreateQuota("");
+      watchDatasetSync(saved);
       if (saved && saved.reused && S.createData && S.createData.ready) {
         var current = $("create-data-summary");
         if (current && current.textContent) setCreateSummary(current.textContent + " · using the saved copy", false);
@@ -8522,6 +8842,17 @@
 
   function placeCursorAt(utc) {
     if (!S.bars.length || utc == null || !isFinite(Number(utc))) return;
+    if (Number(utc) < S.bars[0].t || Number(utc) > S.bars[S.bars.length - 1].t) {
+      if (S.placingCursor) return;
+      S.placingCursor = true;
+      ensureReplayTime(utc).then(function (ok) {
+        S.placingCursor = false;
+        if (!ok || !S.bars.length) return;
+        if (Number(utc) < S.bars[0].t || Number(utc) > S.bars[S.bars.length - 1].t) return;
+        placeCursorAt(utc);
+      });
+      return;
+    }
     var idx = engine.indexAtOrAfter(S.bars, Number(utc));
     if (idx < 0) {
       setStatus("No bar at the start date. Data ends " + zoneStamp(S.bars[S.bars.length - 1].t) + ".");
@@ -8553,16 +8884,32 @@
       return Promise.resolve();
     }
     S.awaitingData = false;
+    if (session._barsReady && session._barsReady.bars && session._barsReady.bars.length) {
+      var ready = session._barsReady;
+      session._barsReady = null;
+      ready.alignCursor = true;
+      showView("replay");
+      resumeWithDataset(session, ready);
+      if (atStart) placeCursorAt(Number(session.start));
+      return Promise.resolve();
+    }
     var label = (session.summary && session.summary.datasetName) || session.symbol || "saved data";
-    return openDataset(session.datasetId, label).then(function (dataset) {
-      if (!dataset) {
+    var targetTs = atStart ? Number(session.start) : (session.rangeStart != null ? Number(session.rangeStart) : Number(session.start));
+    var cachedOpen = isFinite(targetTs) && store.rangeIsCached && store.rangeIsCached(session.datasetId, targetTs, targetTs);
+    if (!cachedOpen) showDatasetLoading("Loading " + label + "…");
+    return sessionWindow(session, atStart).then(function (dataset) {
+      hideDatasetLoading();
+      showView("replay");
+      if (!dataset || !dataset.bars || dataset.bars.length < 2) {
         holdForDataset(session);
         return;
       }
+      if (dataset.partial) dataset.alignCursor = true;
       resumeWithDataset(session, dataset);
       if (atStart) placeCursorAt(Number(session.start));
     }).catch(function () {
       hideDatasetLoading();
+      showView("replay");
       holdForDataset(session);
     });
   }
@@ -8836,6 +9183,14 @@
     var start = function () {
       store.listDatasets().then(launch).catch(function () { launch(S.datasets); });
     };
+    if (fields.dataset && (fields.dataset.metaOnly || fields.dataset.partial)) {
+      session.datasetId = fields.dataset.id;
+      if (fields.dataset.partial && fields.dataset.bars && fields.dataset.bars.length && !fields.dataset.metaOnly) {
+        session._barsReady = fields.dataset;
+      }
+      start();
+      return;
+    }
     if (fields.dataset) {
       session.datasetId = fields.dataset.id;
       store.putDataset(fields.dataset).then(start).catch(start);
@@ -9424,12 +9779,21 @@
     });
   }
 
-  function loadSavedSets(covers) {
+  function loadSavedSets(covers, form) {
     var usable = (covers || []).filter(function (row) {
       return !(store.datasetAvailability && store.datasetAvailability(row) === "other");
     });
+    var start = form && form.start ? Date.parse(form.start + "T00:00:00Z") : NaN;
+    var end = form && form.end ? Date.parse(form.end + "T23:59:00Z") : NaN;
     return Promise.all(usable.map(function (row) {
-      var load = store.ensureDataset ? store.ensureDataset(row.id) : store.getDataset(row.id);
+      var barMs = Number(row.barMs) || 60000;
+      var load;
+      if (store.loadDatasetRange && isFinite(start) && isFinite(end)) {
+        var pad = windowPad();
+        load = store.loadDatasetRange(row.id, start - pad.before * barMs, end);
+      } else {
+        load = store.ensureDataset ? store.ensureDataset(row.id) : store.getDataset(row.id);
+      }
       return Promise.resolve(load).then(function (dataset) {
         if (!dataset || !dataset.bars || !dataset.bars.length) {
           throw new Error("That saved dataset could not be opened.");
@@ -9464,18 +9828,19 @@
       demo: false,
       savedAt: new Date().toISOString()
     };
-    var bytes = textToBytes(JSON.stringify(bars.map(function (bar) {
-      return [bar.t, bar.o, bar.h, bar.l, bar.c, bar.v];
-    })));
-    S.createBytes = bytes;
+    S.createBytes = null;
     S.createFileName = fileName;
-    return publishParsed(dataset, bytes, null).then(function (saved) {
-      var next = (saved && saved.dataset) || dataset;
+    return publishParsed(dataset, null, null).then(function (saved) {
+      if (saved && saved.reused && (!saved.dataset || !saved.dataset.bars || saved.dataset.metaOnly)) {
+        watchDatasetSync(saved);
+        return openSavedCover(saved.meta || saved.dataset || { id: dataset.id, barMs: dataset.barMs }, form);
+      }
+      var next = (saved && saved.dataset && saved.dataset.bars && saved.dataset.bars.length) ? saved.dataset : dataset;
       if (saved && saved.quota) setCreateQuota(quotaText(saved));
       if (cost > 0) spendCredits(cost);
-      renderDatasetLibrary();
+      watchDatasetSync(saved);
       var label = cost > 0 ? "Databento" : "Saved dataset";
-      setFetchStage("ready", next.bars ? next.bars.length : 0);
+      setFetchStage("ready", next.bars ? next.bars.length : bars.length);
       if (!armDatabentoSession(next, form, label)) {
         throw new Error(($("db-error") && $("db-error").textContent) || "Could not start the session.");
       }
@@ -9487,16 +9852,22 @@
   }
 
   function openSavedCover(cover, form) {
-    return loadSavedSets([cover]).then(function (sets) {
-      var dataset = sets[0];
-      if (!dataset.bars || dataset.bars.length < 2) throw new Error("That saved dataset could not be opened.");
+    var start = Date.parse(form.start + "T00:00:00Z");
+    var pad = windowPad();
+    var load = store.ensureDatasetSlice
+      ? store.ensureDatasetSlice(cover.id, start, pad.before, pad.after)
+      : loadSavedSets([cover], form).then(function (sets) { return sets[0]; });
+    return Promise.resolve(load).then(function (dataset) {
+      if (!dataset || !dataset.bars || dataset.bars.length < 2) throw new Error("That saved dataset could not be opened.");
+      dataset.partial = dataset.barCount > dataset.bars.length || dataset.partial === true;
+      dataset.alignCursor = true;
       S.dbCover = cover;
       S.dbCost = 0;
       setReuse(true);
       setCost("", true);
       renderDbWarning();
       setFetchBusy(true, "Starting…");
-      setFetchStage("ready", dataset.bars.length);
+      setFetchStage("ready", dataset.barCount || dataset.bars.length);
       if (!armDatabentoSession(dataset, form, "Saved dataset")) {
         throw new Error(($("db-error") && $("db-error").textContent) || "Could not start the session.");
       }
@@ -9510,7 +9881,7 @@
     setCost("", true);
     renderDbWarning();
     setFetchBusy(true, "Starting…");
-    return loadSavedSets(covers).then(function (sets) {
+    return loadSavedSets(covers, form).then(function (sets) {
       return saveMergedSession(sets, [], form, 0);
     });
   }
@@ -9832,7 +10203,7 @@
           setFetchStage("merge");
           return Promise.all(csvs.map(function (csv) { return parseCsvBars(csv, form.root); })).then(function (parsed) {
             setFetchStage("save");
-            return loadSavedSets(plan.covers).then(function (sets) {
+            return loadSavedSets(plan.covers, form).then(function (sets) {
               return saveMergedSession(sets, parsed, form, cost);
             });
           });
@@ -10076,21 +10447,34 @@
           return;
         }
         var pickId = pick.getAttribute("data-pick-dataset");
-        S.createBusy = true;
         S.createParseGen = (S.createParseGen || 0) + 1;
-        var gen = S.createParseGen;
-        setCreateSummary("Loading saved data…", false);
         setCreateQuota("");
-        var load = store.ensureDataset ? store.ensureDataset(pickId) : store.getDataset(pickId);
-        load.then(function (dataset) {
+        var row = null;
+        (S.libraryRows || []).forEach(function (item) {
+          if (item && String(item.id) === String(pickId)) row = item;
+        });
+        var picked = row && store.metaForPick ? store.metaForPick(row) : null;
+        if (picked && picked.ready) {
+          applyPickedDataset(picked, "Saved dataset");
+          return;
+        }
+        if (!store.readDatasetMeta) {
+          S.createBusy = false;
+          setCreateSummary("That dataset isn't on this device yet.", true);
+          return;
+        }
+        S.createBusy = true;
+        var gen = S.createParseGen;
+        store.readDatasetMeta(pickId).then(function (meta) {
           if (gen !== S.createParseGen || S.view !== "create") return;
-          if (!dataset || !dataset.bars || dataset.bars.length < 2) {
+          var next = store.metaForPick ? store.metaForPick(Object.assign({}, row || {}, meta || {}, { onDevice: true })) : null;
+          if (!next || !next.ready) {
             S.createBusy = false;
             S.createData = { ready: false, error: "That dataset isn't on this device yet." };
             setCreateSummary("That dataset isn't on this device yet.", true);
             return;
           }
-          applyCreateDataset(dataset, "Saved dataset");
+          applyPickedDataset(next, "Saved dataset");
         }).catch(function () {
           if (gen !== S.createParseGen) return;
           S.createBusy = false;
@@ -10953,6 +11337,20 @@
         var edge = chartWindow ? chartWindow.EDGE : 48;
         var nearLeft = range.from < edge;
         var nearRight = S.painted.length && range.to > S.painted.length - edge;
+        if (nearLeft && moreBefore() && S.barWindow && S.barWindow.from <= (chartWindow ? chartWindow.CHUNK : 8000)) {
+          if (!S.chunkLoading) {
+            extendBars(-1).then(function () {
+              paint(false, {
+                edge: true,
+                keepRange: true,
+                follow: false,
+                visibleFrom: range.from,
+                visibleTo: range.to
+              });
+            });
+          }
+          return;
+        }
         if (!nearLeft && !nearRight) return;
         paint(false, {
           edge: true,
