@@ -23,6 +23,13 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
+  function hostGlobal() {
+    if (typeof globalThis !== "undefined") return globalThis;
+    if (typeof self !== "undefined") return self;
+    if (typeof window !== "undefined") return window;
+    return null;
+  }
+
   var DB_NAME = "tsc-backtest-v1";
   var DB_VERSION = 3;
   var DB_STORE = "datasets";
@@ -74,10 +81,20 @@
             catch (err) { /* a bad legacy row cannot block the upgrade */ }
             cursor.continue();
           };
+          cursorReq.onerror = function (event) {
+            if (event && event.preventDefault) event.preventDefault();
+          };
         }
       };
-      req.onsuccess = function () { resolve(req.result); };
+      req.onsuccess = function () {
+        var db = req.result;
+        db.onversionchange = function () {
+          try { db.close(); } catch (err) { /* the page is going away */ }
+        };
+        resolve(db);
+      };
       req.onerror = function () { reject(req.error || new Error("idb")); };
+      req.onblocked = function () { /* wait until the other tab closes its connection */ };
     });
   }
 
@@ -2127,7 +2144,8 @@
   }
 
   function gzipBytes(bytes) {
-    var jobs = root && root.TscDataJobs;
+    var host = hostGlobal();
+    var jobs = host && host.TscDataJobs;
     if (jobs && jobs.compressAsync && jobs.workerReady && jobs.workerReady()) return jobs.compressAsync(bytes);
     var src = toU8(bytes);
     if (typeof CompressionStream === "function" && typeof Blob === "function" && typeof Response === "function") {
@@ -2142,7 +2160,8 @@
   }
 
   function gunzipBytes(bytes) {
-    var jobs = root && root.TscDataJobs;
+    var host = hostGlobal();
+    var jobs = host && host.TscDataJobs;
     if (jobs && jobs.decompressAsync && jobs.workerReady && jobs.workerReady()) return jobs.decompressAsync(bytes);
     var src = toU8(bytes);
     if (typeof DecompressionStream === "function" && typeof Blob === "function" && typeof Response === "function") {
@@ -2540,7 +2559,8 @@
   }
 
   function gzipDatasetBytes(dataset) {
-    var jobs = root && root.TscDataJobs;
+    var host = hostGlobal();
+    var jobs = host && host.TscDataJobs;
     if (jobs && jobs.compressDataset && jobs.workerReady && jobs.workerReady()) return jobs.compressDataset(dataset);
     return gzipBytes(datasetPayloadBytes(dataset));
   }
@@ -2971,7 +2991,10 @@
     if (typeof Worker === "function") {
       return new Promise(function (resolve) {
         var worker = null;
-        try { worker = new Worker("data-worker.js"); }
+        var host = hostGlobal();
+        var jobs = host && host.TscDataJobs;
+        var workerUrl = jobs && jobs.workerScript ? jobs.workerScript() : "data-worker.js?v=2";
+        try { worker = new Worker(workerUrl); }
         catch (err) { worker = null; }
         if (!worker) {
           syncPacked(meta, packed, meta.symbol, mapping, fileBytes).then(finish).then(resolve, function () { resolve(null); });

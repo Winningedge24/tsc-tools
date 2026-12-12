@@ -2,7 +2,7 @@
    The page falls back to data-jobs.js on the main thread when Worker
    is missing. importScripts resolves next to this file. */
 "use strict";
-importScripts("time.js", "parsers.js", "engine.js", "store.js", "data-jobs.js");
+importScripts("time.js?v=2", "parsers.js?v=2", "engine.js?v=16", "store.js?v=17", "data-jobs.js?v=2");
 
 function asBytes(bytes) {
   if (bytes instanceof Uint8Array) return bytes;
