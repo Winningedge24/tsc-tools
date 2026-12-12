@@ -1655,8 +1655,9 @@
     }
 
     function syncHistory() {
-      var undoOn = !!(drawings && drawings.canUndo && drawings.canUndo());
-      var redoOn = !!(drawings && drawings.canRedo && drawings.canRedo());
+      var hist = deps.historyState ? deps.historyState() : null;
+      var undoOn = hist ? hist.undo > 0 : !!(drawings && drawings.canUndo && drawings.canUndo());
+      var redoOn = hist ? hist.redo > 0 : !!(drawings && drawings.canRedo && drawings.canRedo());
       document.querySelectorAll("[data-hist='undo']").forEach(function (btn) { btn.disabled = !undoOn; });
       document.querySelectorAll("[data-hist='redo']").forEach(function (btn) { btn.disabled = !redoOn; });
       drawEditPlaced = false;
@@ -2905,8 +2906,7 @@
         if (draggingBracketLeg) return false;
         if (!mousePan(event) || onScaleChrome(event) || hitLine(event)) return false;
         var toolNow = drawings ? drawings.getTool() : "crosshair";
-        if (toolNow === "crosshair") return true;
-        if (toolNow === "select") return !(drawings && drawings.hitAt(event));
+        if (toolNow === "crosshair" || toolNow === "select") return !(drawings && drawings.hitAt(event));
         return false;
       }
 
@@ -3039,17 +3039,17 @@
           beginBracketDrag(event, hit);
           return;
         }
-        if (drawings && (drawings.getTool() === "select" || drawings.getTool() === "crosshair") && !drawings.hitAt(event)) {
-          drawings.select("");
-        }
-        if (event.pointerType === "touch" && tryArmHold(event.clientX, event.clientY, event.pointerId)) {
+        var toolNow = drawings ? drawings.getTool() : "";
+        var cursorMode = toolNow === "select" || toolNow === "crosshair";
+        var drawHit = !!(cursorMode && drawings.hitAt(event));
+        if (cursorMode && !drawHit) drawings.select("");
+        if (!drawHit && event.pointerType === "touch" && tryArmHold(event.clientX, event.clientY, event.pointerId)) {
           event.preventDefault();
           event.stopPropagation();
           try { el.setPointerCapture(event.pointerId); } catch (err2) { /* ignore */ }
           return;
         }
-        if (wantsChartPan(event)) {
-          if (drawings && drawings.getTool() === "select") drawings.pointerDown(event);
+        if (!drawHit && wantsChartPan(event)) {
           beginPan(event);
           event.preventDefault();
           event.stopPropagation();
@@ -4064,10 +4064,15 @@
         if (hist) {
           event.preventDefault();
           event.stopPropagation();
-          if (!hist.disabled && drawings) {
+          if (!hist.disabled) {
             var act = hist.getAttribute("data-hist");
-            if (act === "undo" && drawings.undo) drawings.undo();
-            else if (act === "redo" && drawings.redo) drawings.redo();
+            if (act === "undo") {
+              if (deps.onUndo) deps.onUndo();
+              else if (drawings && drawings.undo) drawings.undo();
+            } else if (act === "redo") {
+              if (deps.onRedo) deps.onRedo();
+              else if (drawings && drawings.redo) drawings.redo();
+            }
             syncHistory();
           }
           return;
@@ -4091,15 +4096,17 @@
         var tag = event.target && event.target.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (event.target && event.target.isContentEditable)) return;
         var key = event.key || "";
-        if ((event.ctrlKey || event.metaKey) && !event.altKey && drawings) {
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && (deps.onUndo || drawings)) {
           var low = key.toLowerCase();
           var undoKey = low === "z" && !event.shiftKey;
           var redoKey = low === "y" || (low === "z" && event.shiftKey);
           if (undoKey || redoKey) {
             event.preventDefault();
             if (undoKey) {
-              if (drawings.undo) drawings.undo();
-            } else if (drawings.redo) drawings.redo();
+              if (deps.onUndo) deps.onUndo();
+              else if (drawings && drawings.undo) drawings.undo();
+            } else if (deps.onRedo) deps.onRedo();
+            else if (drawings && drawings.redo) drawings.redo();
             syncHistory();
             return;
           }
@@ -4885,6 +4892,33 @@
       }
     }
 
+    function restoreIndicators(list) {
+      var next = [];
+      (list || []).forEach(function (raw) {
+        var study = normalize(raw);
+        if (study) next.push(study);
+      });
+      S.studies = next;
+      settingsId = "";
+      selectedId = "";
+      sync();
+    }
+
+    function setChartType(id) {
+      if (!id || !chartTypeById(id) || !CHART_TYPES.some(function (item) { return item.id === id; })) return;
+      if (id === displayId) {
+        updateTypeButton();
+        return;
+      }
+      displayId = id;
+      try { window.localStorage.setItem("tsc-bt-chart-type", id); } catch (err) { /* ignore */ }
+      updateTypeButton();
+      setTypeMenu(false);
+      if (!S.chart) return;
+      mountMain();
+      forceFull = true;
+    }
+
     function fit() {
       if (!S.chart) return;
       var el = $("chart");
@@ -4917,6 +4951,12 @@
       defaultStudies: defaultStudies,
       studiesFromSession: studiesFromSession,
       captureIndicators: captureIndicators,
+      restoreIndicators: restoreIndicators,
+      getChartType: function () { return displayId; },
+      setChartType: setChartType,
+      exportDrawings: function () { return drawings && drawings.exportItems ? drawings.exportItems() : []; },
+      importDrawings: function (items) { if (drawings && drawings.importItems) drawings.importItems(items || []); },
+      syncHistory: syncHistory,
       vwapOn: vwapOn,
       refreshTf: refreshTf,
       refreshMeta: refreshMeta,
