@@ -68,6 +68,7 @@
     olive: "#827717"
   };
 
+  var TYPE_WORDS = { int: 1, float: 1, bool: 1, string: 1, color: 1 };
   var TA = {
     ema: 1, sma: 1, wma: 1, rma: 1, rsi: 1, macd: 1, dmi: 1, atr: 1, kc: 1, bb: 1,
     vwap: 1, crossover: 1, crossunder: 1, highest: 1, lowest: 1, change: 1, rising: 1, falling: 1
@@ -453,12 +454,28 @@
       eat("=>");
       return { type: "fn", name: name, params: params, body: parseBlock() };
     }
+    function isTypeWord(tok) {
+      return !!(tok && tok.type === "ident" && TYPE_WORDS[tok.value]);
+    }
+    function looksLikeDecl() {
+      if (at("var")) return true;
+      if (!at("ident")) return false;
+      var n1 = tokens[p + 1];
+      if (!n1) return false;
+      if (n1.type === "=" || n1.type === ":=") return true;
+      if (isTypeWord(peek()) && n1.type === "ident") {
+        var n2 = tokens[p + 2];
+        return !!(n2 && (n2.type === "=" || n2.type === ":="));
+      }
+      return false;
+    }
     function parseStmt() {
       skipNl();
       if (looksLikeFn()) return parseFn();
-      if (at("var") || (at("ident") && tokens[p + 1] && (tokens[p + 1].type === "=" || tokens[p + 1].type === ":="))) {
+      if (looksLikeDecl()) {
         var isVar = false;
         if (at("var")) { eat("var"); isVar = true; }
+        if (isTypeWord(peek())) eat("ident");
         var name = eat("ident").value;
         var op = eat().type;
         var expr = parseExpr();
@@ -602,6 +619,7 @@
         walk(st.expr || st, function (expr) {
           if (expr.type !== "call") return;
           var name = calleeName(expr.callee);
+          if (name === "alertcondition") return;
           if (isUnsupportedName(name)) warn(unsupportedText(name));
           else if (name.indexOf("ta.") === 0 && !TA[name.slice(3)]) warn(name + " is not available in this replay.");
           else if (name.indexOf("math.") === 0 && !MATH[name.slice(5)]) warn(name + " is not available in this replay.");
@@ -972,6 +990,7 @@
         }
         return Object.prototype.hasOwnProperty.call(inputValues, expr.id) ? inputValues[expr.id] : null;
       }
+      if (name === "alertcondition") return null;
       if (name === "plot") return doPlot(expr, args);
       if (name === "plotshape") return doShape(expr, args);
       if (name === "bgcolor") return doBg(expr, args);
@@ -1388,6 +1407,7 @@
         var value = evalExpr(st.expr);
         var arr = Array.isArray(value) ? value : [value];
         st.names.forEach(function (name, index) {
+          if (name === "_") return;
           assign(name, index < arr.length ? arr[index] : null, false, false);
         });
         return value;

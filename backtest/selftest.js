@@ -1165,6 +1165,68 @@ check("pine var, functions, macd tuples, and if", function () {
   assert.ok(macd.plots[0].values[35] == null || typeof macd.plots[0].values[35] === "number");
 });
 
+check("pine accepts typed vars, underscore tuples, and alertcondition", function () {
+  var source = [
+    "//@version=5",
+    "indicator(\"Sean Momentum Setup\", overlay=true)",
+    "emaLen      = input.int(9, \"EMA length\")",
+    "allowShorts = input.bool(true, \"Show shorts\")",
+    "minBars     = input.int(5, \"Bars for strong environment\")",
+    "ema9 = ta.ema(close, emaLen)",
+    "[p1, m1, a1] = ta.dmi(14, 14)",
+    "[p2, m2, a2] = ta.dmi(9, 9)",
+    "[p3, m3, a3] = ta.dmi(6, 21)",
+    "adxUp  = a1 > a1[1] and a2 > a2[1] and a3 > a3[1]",
+    "diBull = p1 > m1 and p2 > m2 and p3 > m3",
+    "diBear = m1 > p1 and m2 > p2 and m3 > p3",
+    "[_, _, h1] = ta.macd(close, 12, 36, 9)",
+    "[_, _, h2] = ta.macd(close, 9, 12, 14)",
+    "bullEnv = adxUp and diBull and h1 > 0 and h2 > 0 and close > ema9",
+    "bearEnv = allowShorts and adxUp and diBear and h1 < 0 and h2 < 0 and close < ema9",
+    "var int bullCount = 0",
+    "var int bearCount = 0",
+    "bullCount := bullEnv ? bullCount + 1 : 0",
+    "bearCount := bearEnv ? bearCount + 1 : 0",
+    "bullStrong    = bullCount >= minBars",
+    "bearStrong    = bearCount >= minBars",
+    "bullStrongNew = bullCount == minBars",
+    "bearStrongNew = bearCount == minBars",
+    "longSig  = bullStrong and low <= ema9",
+    "shortSig = bearStrong and high >= ema9",
+    "longNew  = longSig and not longSig[1]",
+    "shortNew = shortSig and not shortSig[1]",
+    "envEnded = (bullEnv[1] and not bullEnv) or (bearEnv[1] and not bearEnv)",
+    "plot(ema9, \"EMA 9\", color.orange)",
+    "envColor = bullStrong ? color.new(color.green, 70) : bearStrong ? color.new(color.red, 70) : na",
+    "bgcolor(envColor)",
+    "plotshape(longNew,  \"Long\",  shape.triangleup,   location.belowbar, color.green, size=size.small)",
+    "plotshape(shortNew, \"Short\", shape.triangledown, location.abovebar, color.red,   size=size.small)",
+    "alertcondition(longNew,  \"Long setup\",  \"NQ long: 5+ bar environment + touched EMA 9\")",
+    "alertcondition(shortNew, \"Short setup\", \"NQ short: 5+ bar environment + touched EMA 9\")",
+    "alertcondition(envEnded, \"Environment ended\", \"NQ: environment is off\")",
+    "alertcondition(bullStrongNew, \"Bull environment 5+ bars\", \"NQ: bullish environment on for 5 bars\")",
+    "alertcondition(bearStrongNew, \"Bear environment 5+ bars\", \"NQ: bearish environment on for 5 bars\")",
+    "alertcondition(bullStrongNew or bearStrongNew, \"Environment appears\", \"NQ: your environment just appeared (5+ bars)\")"
+  ].join("\n");
+  var info = pine.inspect(source);
+  assert.strictEqual(info.ok, true, info.error);
+  assert.deepStrictEqual(info.warnings, []);
+  var bars = [];
+  for (var i = 0; i < 80; i++) {
+    var base = 100 + Math.sin(i / 4) * 3 + i * 0.15;
+    bars.push({ t: Date.UTC(2024, 0, 2, 14, 30) + i * 60000, o: base, h: base + 1.2, l: base - 1.1, c: base + 0.4, v: 40 + i });
+  }
+  var run = pine.run(source, bars);
+  assert.strictEqual(run.ok, true, run.error);
+  assert.deepStrictEqual(run.warnings, []);
+  assert.ok(run.plots.length >= 1);
+  assert.strictEqual(run.shapes.length, 2);
+  assert.strictEqual(run.shapes[0].style, "shape.triangleup");
+  assert.strictEqual(run.shapes[0].location, "location.belowbar");
+  assert.strictEqual(run.shapes[1].style, "shape.triangledown");
+  assert.strictEqual(run.shapes[1].location, "location.abovebar");
+});
+
 if (failures) {
   console.error(failures + " failed");
   process.exit(1);

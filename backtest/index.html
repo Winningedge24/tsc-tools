@@ -11,7 +11,7 @@
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=12">
-  <link rel="stylesheet" href="backtest.css?v=32">
+  <link rel="stylesheet" href="backtest.css?v=33">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -344,9 +344,8 @@
         <p class="bt-replay-name" id="replay-name">Replay</p>
         <p class="bt-replay-bal">Balance <strong id="replay-balance">—</strong></p>
       </div>
-      <button type="button" class="btn bt-restart" id="replay-restart">Start over</button>
-      <button type="button" class="btn" id="layout-reset">Reset layout</button>
     </div>
+    <div class="bt-acct-cluster">
     <div class="bt-acct" id="acct-switch">
       <button type="button" class="bt-acct-btn" id="acct-toggle" aria-expanded="false" aria-controls="acct-panel">
         <span class="bt-acct-label" id="acct-label">No eval account</span>
@@ -369,6 +368,11 @@
       <span class="bt-metric" id="metric-target" hidden><b>TGT</b> <span id="metric-target-val">—</span></span>
       <button type="button" class="btn primary bt-fund-btn" id="activate-funded" hidden>Activate Funded (Practice)</button>
       <p class="bt-adjust" id="eval-adjust" hidden></p>
+    </div>
+    </div>
+    <div class="bt-term-actions">
+      <button type="button" class="btn bt-restart" id="replay-restart">Start over</button>
+      <button type="button" class="btn bt-layout-reset" id="layout-reset">Reset layout</button>
     </div>
     </div>
     <div class="bt-blown" id="blown-banner" hidden role="status">
@@ -554,95 +558,123 @@
           <button type="button" class="bt-grip" data-grip="order" aria-label="Move order panel" title="Drag to move this panel">
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2h2v2H3zm4 0h2v2H7zM3 5h2v2H3zm4 0h2v2H7zM3 8h2v2H3zm4 0h2v2H7z" fill="currentColor"/></svg>
           </button>
-          <div class="bt-ticket-tabs" id="otype-tabs" role="tablist" aria-label="Order type"></div>
+          <div class="bt-ticket-tabs" id="otype-tabs" role="tablist" aria-label="Order panels"></div>
           <button type="button" class="bt-otab-add" id="otype-add" aria-haspopup="menu" aria-expanded="false" aria-controls="otype-add-menu" title="Add order tab">+</button>
           <div class="bt-menu bt-otab-menu" id="otype-add-menu" role="menu" aria-label="Add order tab" hidden></div>
-          <select id="order-type" class="bt-native" aria-hidden="true" tabindex="-1">
-            <option value="market" selected>Market</option>
-            <option value="limit">Limit</option>
-            <option value="stop">Stop</option>
-          </select>
           <button type="button" class="btn bt-sheet-only" id="ticket-close">Close</button>
         </div>
         <div class="bt-sheet-body bt-ticket-body">
           <div id="ticket-pane-order" class="bt-ticket-pane" role="tabpanel">
-            <div class="field">
-              <label for="instrument">Contract</label>
-              <select id="instrument"></select>
-              <p class="bt-contract-info" id="contract-info">—</p>
-            </div>
-            <div class="field" id="order-price-row" hidden>
-              <label for="order-price">Price</label>
-              <input id="order-price" type="number" inputmode="decimal" step="any" aria-label="Order price">
-            </div>
-            <div class="field">
-              <label for="contracts"># of Contracts</label>
-              <input id="contracts" type="number" inputmode="numeric" min="1" step="1" value="1">
-            </div>
-            <div class="bt-qty" role="group" aria-label="Contract quantity">
-              <button type="button" data-qty="dec" aria-label="Decrease contracts">−</button>
-              <button type="button" data-qty="1">1</button>
-              <button type="button" data-qty="2">2</button>
-              <button type="button" data-qty="5">5</button>
-              <button type="button" data-qty="10">10</button>
-              <button type="button" data-qty="15">15</button>
-              <button type="button" data-qty="inc" aria-label="Increase contracts">+</button>
-            </div>
-            <div class="bt-quotes" aria-label="Bid, last, and ask">
-              <span>Bid <b id="quote-bid">—</b></span>
-              <span class="is-last">Last <b id="quote-last">—</b></span>
-              <span>Ask <b id="quote-ask">—</b></span>
-            </div>
-            <p class="bt-open is-flat" id="open-line">No Active Position</p>
-          </div>
-          <div id="ticket-pane-bracket" class="bt-ticket-pane" role="tabpanel" hidden>
-            <div class="bt-bracket">
-              <div class="bt-bracket-head">
-                <span>Position Bracket</span>
+            <div class="bt-field-row">
+              <label class="bt-olabel" for="instrument">Contract
+                <select id="instrument"></select>
+              </label>
+              <button type="button" class="bt-iconbtn" id="ticket-gear" aria-expanded="false" aria-controls="ticket-settings" aria-label="Contract settings" title="Contract settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18"/></svg>
+              </button>
+              <div class="bt-gear" id="ticket-settings" hidden>
+                <p class="bt-contract-info" id="contract-info">—</p>
+                <label class="bt-gear-field" for="point-value">$ / point
+                  <input id="point-value" type="number" inputmode="decimal" min="0" step="any" value="2">
+                </label>
+                <label class="bt-gear-field" for="commission">Comm / side
+                  <input id="commission" type="number" inputmode="decimal" min="0" step="any" value="0">
+                </label>
+                <p class="bt-gear-label">Breakeven rule</p>
+                <p class="bt-gear-note">Moves the stop to the entry price.</p>
                 <button type="button" class="btn bt-be" id="breakeven" disabled>Breakeven</button>
               </div>
-              <div class="segmented" role="group" aria-label="Stop and target units">
-                <button type="button" id="mode-points" aria-pressed="true">Points</button>
-                <button type="button" id="mode-dollars" aria-pressed="false">Dollars</button>
+            </div>
+            <label class="bt-olabel" for="order-type">Order Type
+              <select id="order-type">
+                <option value="market" selected>Market</option>
+                <option value="limit">Limit</option>
+                <option value="stop">Stop</option>
+              </select>
+            </label>
+            <div class="bt-olabel" id="order-price-row" hidden>
+              <label for="order-price">Limit / Stop price</label>
+              <input id="order-price" type="number" inputmode="decimal" step="any" aria-label="Order price">
+            </div>
+            <label class="bt-olabel" for="contracts"># of Contracts
+              <input id="contracts" type="number" inputmode="numeric" min="1" step="1" value="1">
+            </label>
+            <div class="bt-quotes" aria-label="Bid, last, and ask">
+              <span class="bt-quote-box">Bid: <b id="quote-bid">—</b></span>
+              <span class="bt-quote-mid">
+                <small class="bt-quote-last-label">LAST</small>
+                <b id="quote-last">—</b>
+                <small id="quote-spread">—</small>
+              </span>
+              <span class="bt-quote-box">Ask: <b id="quote-ask">—</b></span>
+            </div>
+            <p class="bt-open is-flat" id="open-line">No Active Position</p>
+            <div class="bt-qty" role="group" aria-label="Contract quantity">
+              <button type="button" data-qty="dec" aria-label="Decrease contracts">−</button>
+              <button type="button" data-qty="1">(1)</button>
+              <button type="button" data-qty="2">(2)</button>
+              <button type="button" data-qty="5">(5)</button>
+              <button type="button" data-qty="10">(10)</button>
+              <button type="button" data-qty="15">(15)</button>
+              <button type="button" data-qty="inc" aria-label="Increase contracts">+</button>
+            </div>
+            <div class="bt-field-row">
+              <label class="bt-olabel" for="bracket-enabled">Position Bracket
+                <select id="bracket-enabled">
+                  <option value="on" selected>Enabled</option>
+                  <option value="off">Disabled</option>
+                </select>
+              </label>
+              <button type="button" class="bt-iconbtn" id="bracket-gear" aria-expanded="false" aria-controls="bracket-config" aria-label="Bracket settings" title="Stop and target">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18"/></svg>
+              </button>
+            </div>
+            <div id="bracket-config" class="bt-bracket-config" hidden>
+              <div class="bt-br">
+                <div class="bt-br-top">
+                  <span id="stop-label">Stop loss</span>
+                  <div class="segmented" role="group" aria-label="Stop loss unit">
+                    <button type="button" data-stop-unit="pts" aria-pressed="true">pts</button>
+                    <button type="button" data-stop-unit="ticks" aria-pressed="false">ticks</button>
+                    <button type="button" data-stop-unit="usd" aria-pressed="false">$</button>
+                  </div>
+                </div>
+                <input id="stop-dist" type="number" inputmode="decimal" step="any" value="10" aria-label="Stop loss">
               </div>
-              <div class="bt-pair">
-                <div class="field">
-                  <label for="stop-dist" id="stop-label">Stop (points)</label>
-                  <input id="stop-dist" type="number" inputmode="decimal" step="any" value="10">
+              <div class="bt-br">
+                <div class="bt-br-top">
+                  <span id="target-label">Take profit</span>
+                  <div class="segmented" role="group" aria-label="Take profit unit">
+                    <button type="button" data-target-unit="pts" aria-pressed="true">pts</button>
+                    <button type="button" data-target-unit="ticks" aria-pressed="false">ticks</button>
+                    <button type="button" data-target-unit="usd" aria-pressed="false">$</button>
+                    <button type="button" data-target-unit="rr" aria-pressed="false">R:R</button>
+                  </div>
                 </div>
-                <div class="field">
-                  <label for="target-dist" id="target-label">Target (points)</label>
-                  <input id="target-dist" type="number" inputmode="decimal" step="any" value="20">
-                </div>
+                <input id="target-dist" type="number" inputmode="decimal" step="any" value="20" aria-label="Take profit">
               </div>
               <p class="bt-hint" id="risk-hint"></p>
             </div>
-            <div class="bt-pair bt-ticket-specs">
-              <div class="field">
-                <label for="point-value">$ / point</label>
-                <input id="point-value" type="number" inputmode="decimal" min="0" step="any" value="2">
-              </div>
-              <div class="field">
-                <label for="commission">Comm / side</label>
-                <input id="commission" type="number" inputmode="decimal" min="0" step="any" value="0">
-              </div>
-            </div>
-            <details class="bt-fill-note">
-              <summary>How fills work</summary>
-              <p class="note">Buy and Sell market orders fill at the current bar's close and do not move the replay. A working limit or stop fills at the next bar's open when Play or Step moves. Drag the stop and target lines on the chart. If a bar touches both, the stop fills. If a bar opens through the stop, the fill is the open. Close flattens at the current bar's close. Commission is charged per side.</p>
-            </details>
+            <div id="ticket-pane-bracket" hidden></div>
           </div>
         </div>
         <div class="bt-sheet-foot bt-ticket-foot">
-          <div class="bt-sides bt-entry">
-            <button type="button" class="btn bt-buy" id="btn-buy">Buy</button>
-            <button type="button" class="btn bt-sell" id="btn-sell">Sell</button>
+          <div class="bt-act bt-act-2">
+            <button type="button" class="btn bt-buy" id="btn-buy">BUY +1 @ MARKET</button>
+            <button type="button" class="btn bt-sell" id="btn-sell">SELL -1 @ MARKET</button>
           </div>
-          <div class="bt-order-actions">
-            <button type="button" class="btn" id="flatten" disabled><span class="bt-wide">Close Position</span><span class="bt-short">Close</span></button>
-            <button type="button" class="btn" id="btn-reverse" disabled>Reverse</button>
-            <button type="button" class="btn" id="btn-flatten-all" disabled><span class="bt-wide">Flatten All</span><span class="bt-short">Flatten</span></button>
-            <button type="button" class="btn" id="btn-cancel" disabled><span class="bt-wide">Cancel All</span><span class="bt-short">Cancel</span></button>
+          <div class="bt-act bt-act-2">
+            <button type="button" class="btn" id="join-bid">JOIN BID</button>
+            <button type="button" class="btn" id="join-ask">JOIN ASK</button>
+          </div>
+          <div class="bt-act bt-act-3">
+            <button type="button" class="btn" id="flatten" disabled>CLOSE POSITION</button>
+            <button type="button" class="btn" id="btn-reverse" disabled>REVERSE POSITION</button>
+            <button type="button" class="btn" id="btn-cancel-orders" disabled>CANCEL ORDERS</button>
+          </div>
+          <div class="bt-act bt-act-2">
+            <button type="button" class="btn" id="btn-flatten-all" disabled>FLATTEN ALL</button>
+            <button type="button" class="btn" id="btn-cancel" disabled>CANCEL ALL</button>
           </div>
         </div>
       </aside>
@@ -1041,19 +1073,27 @@
     <form id="symbol-form" class="bt-sheet">
       <div class="bt-sheet-head">
         <h2>Switch symbol</h2>
-        <p class="lede">Keeps this eval, account, balance, and timeframe. Only the chart symbol changes.</p>
+        <p class="lede">Keeps this eval, account, balance, and timeframe. Change the symbol, the dates, or both.</p>
       </div>
       <div class="bt-sheet-body">
-        <p class="bt-switch-range" id="switch-range">Load a replay to switch symbols.</p>
-        <p class="bt-side-kicker">Saved datasets</p>
-        <ul class="bt-library-list" id="switch-saved"></ul>
-        <p class="note" id="switch-saved-empty" hidden>No saved datasets in this browser yet.</p>
         <div class="bt-db-symbol">
           <label class="field" for="switch-symbol">CME symbol
             <input id="switch-symbol" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="switch-suggest" placeholder="Search MNQ, NQ, ES, CL…" autocomplete="off" spellcheck="false">
           </label>
           <ul class="bt-db-suggest" id="switch-suggest" role="listbox" hidden></ul>
         </div>
+        <div class="bt-db-dates">
+          <label class="field" for="switch-start">Start date
+            <input id="switch-start" type="date" aria-label="Start date">
+          </label>
+          <label class="field" for="switch-end">End date
+            <input id="switch-end" type="date" aria-label="End date">
+          </label>
+        </div>
+        <p class="bt-switch-range" id="switch-range">Load a replay to switch symbols.</p>
+        <p class="bt-side-kicker">Saved datasets</p>
+        <ul class="bt-library-list" id="switch-saved"></ul>
+        <p class="note" id="switch-saved-empty" hidden>No saved datasets in this browser yet.</p>
         <p class="bt-db-map" id="switch-map">Type a CME root such as MNQ, ES, or CL.</p>
         <p class="bt-db-cost" id="switch-cost" hidden></p>
         <p class="bt-form-error" id="switch-error" role="alert"></p>
@@ -1075,12 +1115,12 @@
   <script src="store.js?v=12"></script>
   <script src="journal-adapter.js?v=1"></script>
   <script src="drawings.js?v=14"></script>
-  <script src="pine.js?v=1"></script>
-  <script src="chart-ui.js?v=20"></script>
+  <script src="pine.js?v=2"></script>
+  <script src="chart-ui.js?v=21"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=12"></script>
   <script src="databento.js?v=2"></script>
-  <script src="backtest.js?v=28"></script>
+  <script src="backtest.js?v=29"></script>
 </body>
 </html>
