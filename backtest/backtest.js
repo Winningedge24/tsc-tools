@@ -5887,7 +5887,9 @@
     if (!el) return;
     el.hidden = !!hide || !text;
     el.textContent = text || "";
-    el.classList.toggle("is-price", !!text && text.indexOf("Estimated cost:") === 0);
+    var price = !!text && text.indexOf("Estimated cost:") !== -1;
+    el.classList.toggle("is-price", price);
+    el.classList.toggle("is-gap", price && text.indexOf("Reusing saved data") === 0);
   }
 
   function setFetchBusy(busy, label) {
@@ -6016,7 +6018,14 @@
     });
   }
 
-  function coverFromLibrary(root, startDate, endDate) {
+  function planKey(root, startDate, endDate, plan) {
+    var gaps = (plan && plan.gaps ? plan.gaps : []).map(function (gap) {
+      return gap.start + ".." + gap.end;
+    }).join(",");
+    return root + "|" + startDate + "|" + endDate + "|" + gaps;
+  }
+
+  function planFromLibrary(root, startDate, endDate) {
     var api = dbApi();
     var load = store.libraryDatasets ? store.libraryDatasets() : Promise.resolve([]);
     return load.then(function (rows) {
@@ -6029,7 +6038,7 @@
         }
         var get = store.getDataset ? store.getDataset(row.id) : Promise.resolve(null);
         return get.then(function (dataset) {
-          if (!dataset || !dataset.bars || dataset.bars.length < 2) return null;
+          if (!dataset || !dataset.bars || !dataset.bars.length) return null;
           return {
             id: row.id,
             symbol: row.symbol || dataset.symbol || "",
@@ -6043,9 +6052,23 @@
         }).catch(function () { return null; });
       });
       return Promise.all(jobs).then(function (items) {
-        return api.findCovering(items.filter(Boolean), root, startDate, endDate);
+        return api.coveragePlan(items.filter(Boolean), root, startDate, endDate);
       });
-    }).catch(function () { return null; });
+    }).catch(function () {
+      return { gaps: [{ start: startDate, end: endDate }], covers: [] };
+    });
+  }
+
+  function showGapCost(plan, cost) {
+    var api = dbApi();
+    S.dbCover = null;
+    S.dbCost = cost;
+    var text = plan.covers.length
+      ? api.gapCostNotice(plan.gaps, cost)
+      : "Estimated cost: " + api.formatUsd(cost);
+    setReuse(false);
+    setCost(text, false);
+    renderDbWarning();
   }
 
   function scheduleDbQuote() {
@@ -6075,12 +6098,12 @@
     }
     setDbError("");
     setCost("Checking your saved library…", false);
-    coverFromLibrary(root, start, end).then(function (cover) {
+    planFromLibrary(root, start, end).then(function (plan) {
       if (gen !== S.dbGen || S.dbBusy) return;
-      if (cover) {
-        S.dbCover = cover;
+      if (!plan.gaps.length) {
+        S.dbCover = plan.covers[0] || { id: "merged" };
         S.dbCost = 0;
-        S.dbQuoteKey = root + "|" + start + "|" + end;
+        S.dbQuoteKey = planKey(root, start, end, plan);
         setCost("", true);
         setReuse(true);
         renderDbWarning();
@@ -6093,14 +6116,10 @@
         return;
       }
       setCost("Checking cost…", false);
-      return dbPost("cost", key, api.rangeQuery(root, start, end)).then(function (data) {
+      return quoteGapCost(root, start, end, plan, key).then(function (cost) {
         if (gen !== S.dbGen || S.dbBusy) return;
-        var cost = Number(data && data.costUsd);
-        if (!isFinite(cost) || cost < 0) throw new Error("Databento did not return a cost.");
-        S.dbCost = Math.round(cost * 100) / 100;
-        S.dbQuoteKey = root + "|" + start + "|" + end;
-        setCost("Estimated cost: " + api.formatUsd(S.dbCost), false);
-        renderDbWarning();
+        S.dbQuoteKey = planKey(root, start, end, plan);
+        showGapCost(plan, cost);
       });
     }).catch(function (err) {
       if (gen !== S.dbGen || S.dbBusy) return;
@@ -6162,67 +6181,103 @@
     return true;
   }
 
-  function importDatabentoCsv(csv, form, cost) {
+  function quoteGapCost(root, start, end, plan, key) {
+    var api = dbApi();
+    var id = planKey(root, start, end, plan);
+    if (S.dbQuoteKey === id && S.dbCost != null && isFinite(Number(S.dbCost))) return Promise.resolve(S.dbCost);
+    return Promise.all(plan.gaps.map(function (gap) {
+      return dbPost("cost", key, api.rangeQuery(root, gap.start, gap.end)).then(function (data) {
+        var cost = Number(data && data.costUsd);
+        if (!isFinite(cost) || cost < 0) throw new Error("Databento did not return a cost.");
+        return cost;
+      });
+    })).then(function (parts) {
+      var sum = 0;
+      parts.forEach(function (n) { sum += n; });
+      return Math.round(sum * 100) / 100;
+    });
+  }
+
+  function parseCsvBars(csv, root) {
     var text = String(csv || "");
     if (text.indexOf("ts_event") === -1) return Promise.reject(new Error("Databento returned no bars for that range."));
-    var fileName = form.root + ".v.0 " + form.start + " to " + form.end + ".csv";
-    var bytes = textToBytes(text);
-    S.createBytes = bytes;
-    S.createFileName = fileName;
     return new Promise(function (resolve, reject) {
-      parseBars(text, { symbol: form.root + ".v.0" }, function (err, result) {
+      parseBars(text, { symbol: root + ".v.0" }, function (err, result) {
         if (err || !result) {
           reject(new Error("Could not parse the Databento file."));
           return;
         }
-        if (!result.ok || !result.bars || result.bars.length < 2) {
-          reject(new Error(result.errors && result.errors[0] ? result.errors[0] : "Need at least two bars."));
+        if (!result.ok || !result.bars || !result.bars.length) {
+          reject(new Error(result.errors && result.errors[0] ? result.errors[0] : "Databento returned no bars for that range."));
           return;
         }
-        var dataset = {
-          id: datasetId(fileName, result, form.root),
-          name: fileName,
-          symbol: form.root,
-          source: result.format || "databento",
-          barMs: result.barMs,
-          bars: result.bars,
-          demo: false,
-          savedAt: new Date().toISOString()
-        };
-        publishParsed(dataset, bytes, null).then(function (saved) {
-          var next = (saved && saved.dataset) || dataset;
-          if (saved && saved.quota) setCreateQuota(quotaText(saved));
-          spendCredits(cost);
-          renderDatasetLibrary();
-          if (!armDatabentoSession(next, form, "Databento")) {
-            reject(new Error(($("db-error") && $("db-error").textContent) || "Could not start the session."));
-            return;
-          }
-          resolve(next);
-        }).catch(function () {
-          reject(new Error("Could not save that dataset in this browser."));
-        });
+        resolve(result);
       });
     });
   }
 
-  function quotedCost(root, start, end, key) {
+  function loadSavedSets(covers) {
+    return Promise.all((covers || []).map(function (row) {
+      var load = store.ensureDataset ? store.ensureDataset(row.id) : store.getDataset(row.id);
+      return Promise.resolve(load).then(function (dataset) {
+        if (!dataset || !dataset.bars || !dataset.bars.length) {
+          throw new Error("That saved dataset could not be opened.");
+        }
+        return dataset;
+      });
+    }));
+  }
+
+  function saveMergedSession(savedSets, parsed, form, cost) {
     var api = dbApi();
-    var same = S.dbQuoteKey === root + "|" + start + "|" + end && S.dbCost != null && isFinite(Number(S.dbCost));
-    if (same) return Promise.resolve(S.dbCost);
-    return dbPost("cost", key, api.rangeQuery(root, start, end)).then(function (data) {
-      var cost = Number(data && data.costUsd);
-      if (!isFinite(cost) || cost < 0) throw new Error("Databento did not return a cost.");
-      return Math.round(cost * 100) / 100;
+    var groups = [];
+    var barMs = null;
+    (savedSets || []).forEach(function (dataset) {
+      groups.push(dataset.bars);
+      if (!barMs && dataset.barMs) barMs = dataset.barMs;
+    });
+    (parsed || []).forEach(function (result) {
+      groups.push(result.bars);
+      if (!barMs && result.barMs) barMs = result.barMs;
+    });
+    var bars = api.mergeBars(groups);
+    if (bars.length < 2) return Promise.reject(new Error("Need at least two bars."));
+    var fileName = form.root + ".v.0 " + form.start + " to " + form.end + ".csv";
+    var dataset = {
+      id: datasetId(fileName, { bars: bars }, form.root),
+      name: fileName,
+      symbol: form.root,
+      source: "databento",
+      barMs: barMs,
+      bars: bars,
+      demo: false,
+      savedAt: new Date().toISOString()
+    };
+    var bytes = textToBytes(JSON.stringify(bars.map(function (bar) {
+      return [bar.t, bar.o, bar.h, bar.l, bar.c, bar.v];
+    })));
+    S.createBytes = bytes;
+    S.createFileName = fileName;
+    return publishParsed(dataset, bytes, null).then(function (saved) {
+      var next = (saved && saved.dataset) || dataset;
+      if (saved && saved.quota) setCreateQuota(quotaText(saved));
+      if (cost > 0) spendCredits(cost);
+      renderDatasetLibrary();
+      var label = cost > 0 ? "Databento" : "Saved dataset";
+      if (!armDatabentoSession(next, form, label)) {
+        throw new Error(($("db-error") && $("db-error").textContent) || "Could not start the session.");
+      }
+      return next;
+    }).catch(function (err) {
+      if (err && err.message) throw err;
+      throw new Error("Could not save that dataset in this browser.");
     });
   }
 
   function openSavedCover(cover, form) {
-    var load = store.ensureDataset ? store.ensureDataset(cover.id) : store.getDataset(cover.id);
-    return load.then(function (dataset) {
-      if (!dataset || !dataset.bars || dataset.bars.length < 2) {
-        throw new Error("That saved dataset could not be opened.");
-      }
+    return loadSavedSets([cover]).then(function (sets) {
+      var dataset = sets[0];
+      if (!dataset.bars || dataset.bars.length < 2) throw new Error("That saved dataset could not be opened.");
       S.dbCover = cover;
       S.dbCost = 0;
       setReuse(true);
@@ -6233,6 +6288,30 @@
         throw new Error(($("db-error") && $("db-error").textContent) || "Could not start the session.");
       }
     });
+  }
+
+  function openMergedReuse(covers, form) {
+    S.dbCover = covers[0] || { id: "merged" };
+    S.dbCost = 0;
+    setReuse(true);
+    setCost("", true);
+    renderDbWarning();
+    setFetchBusy(true, "Starting…");
+    return loadSavedSets(covers).then(function (sets) {
+      return saveMergedSession(sets, [], form, 0);
+    });
+  }
+
+  function fetchGapCsvs(root, gaps, key) {
+    var api = dbApi();
+    var csvs = [];
+    return gaps.reduce(function (chain, gap) {
+      return chain.then(function () {
+        return dbPost("range", key, api.rangeQuery(root, gap.start, gap.end)).then(function (csv) {
+          csvs.push(csv);
+        });
+      });
+    }, Promise.resolve()).then(function () { return csvs; });
   }
 
   function startDatabento() {
@@ -6251,16 +6330,22 @@
     S.dbBusy = true;
     S.dbGen = (S.dbGen || 0) + 1;
     setFetchBusy(true, "Fetching…");
-    coverFromLibrary(form.root, form.start, form.end).then(function (cover) {
-      if (cover) return openSavedCover(cover, form);
+    planFromLibrary(form.root, form.start, form.end).then(function (plan) {
+      if (!plan.gaps.length) {
+        if (plan.covers.length === 1) return openSavedCover(plan.covers[0], form);
+        if (plan.covers.length > 1) return openMergedReuse(plan.covers, form);
+        throw new Error("That saved dataset could not be opened.");
+      }
       if (!key) throw new Error("Verify and save your Databento API key first.");
-      return quotedCost(form.root, form.start, form.end, key).then(function (cost) {
-        S.dbCost = cost;
-        S.dbQuoteKey = form.root + "|" + form.start + "|" + form.end;
-        setCost("Estimated cost: " + dbApi().formatUsd(cost), false);
-        renderDbWarning();
-        return dbPost("range", key, dbApi().rangeQuery(form.root, form.start, form.end)).then(function (csv) {
-          return importDatabentoCsv(csv, form, cost);
+      return quoteGapCost(form.root, form.start, form.end, plan, key).then(function (cost) {
+        S.dbQuoteKey = planKey(form.root, form.start, form.end, plan);
+        showGapCost(plan, cost);
+        return fetchGapCsvs(form.root, plan.gaps, key).then(function (csvs) {
+          return Promise.all(csvs.map(function (csv) { return parseCsvBars(csv, form.root); })).then(function (parsed) {
+            return loadSavedSets(plan.covers).then(function (sets) {
+              return saveMergedSession(sets, parsed, form, cost);
+            });
+          });
         });
       });
     }).catch(function (err) {

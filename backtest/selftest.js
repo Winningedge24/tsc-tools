@@ -991,6 +991,71 @@ check("databento roots, coverage, presets, and credits", function () {
   assert.strictEqual(db.ROOTS.length, 15);
 });
 
+check("databento gap plan merges only missing dates", function () {
+  var db = require("./databento.js");
+  var y2025 = {
+    id: "y2025",
+    symbol: "MNQ.v.0",
+    filename: "MNQ.v.0 2025.csv",
+    start: Date.parse("2025-01-02T14:30:00Z"),
+    end: Date.parse("2025-12-31T20:59:00Z"),
+    savedAt: "2026-01-01T00:00:00.000Z"
+  };
+  var partial = db.coveragePlan([y2025], "mnq", "2024-01-01", "2025-12-31");
+  assert.deepStrictEqual(partial.gaps, [{ start: "2024-01-01", end: "2024-12-31" }]);
+  assert.strictEqual(partial.covers.length, 1);
+  assert.strictEqual(partial.covers[0].id, "y2025");
+  assert.strictEqual(
+    db.gapCostNotice(partial.gaps, 1.28),
+    "Reusing saved data + fetching missing range (2024-01-01 to 2024-12-31) — Estimated cost: $1.28"
+  );
+  var outright = {
+    id: "outright",
+    symbol: "mnqh5",
+    start: Date.parse("2025-01-02T00:00:00Z"),
+    end: Date.parse("2025-12-30T22:00:00Z")
+  };
+  assert.deepStrictEqual(db.coveragePlan([outright], "MNQ", "2025-01-01", "2025-12-31").gaps, []);
+  var y2024 = {
+    id: "y2024",
+    symbol: "MNQ",
+    start: Date.parse("2024-01-02T00:00:00Z"),
+    end: Date.parse("2024-12-30T23:00:00Z")
+  };
+  var both = db.coveragePlan([y2024, y2025, { id: "es", symbol: "ES.v.0", start: y2024.start, end: y2025.end }], "MNQ", "2024-01-01", "2025-12-31");
+  assert.deepStrictEqual(both.gaps, []);
+  assert.deepStrictEqual(both.covers.map(function (row) { return row.id; }), ["y2024", "y2025"]);
+  var spring = { id: "spr", symbol: "MNQH5", start: Date.parse("2025-01-02T00:00:00Z"), end: Date.parse("2025-06-30T20:00:00Z") };
+  var fall = { id: "fall", symbol: "MNQ", start: Date.parse("2025-08-01T00:00:00Z"), end: Date.parse("2025-12-31T20:00:00Z") };
+  assert.deepStrictEqual(db.coveragePlan([spring, fall], "MNQ", "2025-01-01", "2025-12-31").gaps, [
+    { start: "2025-07-01", end: "2025-07-31" }
+  ]);
+  assert.strictEqual(
+    db.gapCostNotice([
+      { start: "2024-01-01", end: "2024-05-31" },
+      { start: "2024-07-01", end: "2024-12-31" }
+    ], 2.5),
+    "Reusing saved data + fetching missing ranges (2024-01-01 to 2024-05-31, 2024-07-01 to 2024-12-31) — Estimated cost: $2.50"
+  );
+  var jan3 = { id: "jan3", symbol: "MNQ", start: Date.parse("2025-01-03T23:00:00Z"), end: Date.parse("2025-12-29T21:00:00Z") };
+  assert.deepStrictEqual(db.coveragePlan([jan3], "MNQ", "2025-01-01", "2025-12-31").gaps, []);
+  var jan4 = { id: "jan4", symbol: "MNQ", start: Date.parse("2025-01-04T00:00:00Z"), end: Date.parse("2025-12-31T21:00:00Z") };
+  assert.deepStrictEqual(db.coveragePlan([jan4], "MNQ", "2025-01-01", "2025-12-31").gaps, [
+    { start: "2025-01-01", end: "2025-01-03" }
+  ]);
+  var old = { id: "old", symbol: "MNQ", start: Date.parse("2020-01-02T00:00:00Z"), end: Date.parse("2020-12-31T00:00:00Z") };
+  var missed = db.coveragePlan([old], "MNQ", "2024-01-01", "2024-12-31");
+  assert.deepStrictEqual(missed.gaps, [{ start: "2024-01-01", end: "2024-12-31" }]);
+  assert.strictEqual(missed.covers.length, 0);
+  var merged = db.mergeBars([
+    [{ t: 300, o: 1 }, { t: 100, o: 2 }],
+    [{ t: 100, o: 9 }, { t: 200, o: 3 }]
+  ]);
+  assert.deepStrictEqual(merged.map(function (bar) { return bar.t; }), [100, 200, 300]);
+  assert.strictEqual(merged[0].o, 2);
+  assert.strictEqual(merged.length, 3);
+});
+
 if (failures) {
   console.error(failures + " failed");
   process.exit(1);
