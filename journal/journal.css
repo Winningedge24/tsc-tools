@@ -998,3 +998,45 @@ html[data-theme="dark"] .journal-dialog::backdrop { background: rgba(0, 0, 0, 0.
     margin: auto;
   }
 }
+
+@media (max-width: 768px) {
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter-bar,
+  .list-tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .filter-bar .field,
+  .filter-bar .btn,
+  .search-field,
+  .list-tools .field {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 100%;
+  }
+  .filter-bar input,
+  .filter-bar select,
+  .journal-dialog input,
+  .journal-dialog select,
+  .journal-dialog textarea,
+  .sheet-form input,
+  .sheet-form select,
+  .sheet-form textarea {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .table-wrap,
+  .trade-table-wrap,
+  .calendar {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .cal-grid { min-width: 0; }
+  .cal-day { min-width: 0; }
+}
+
+@media (max-width: 640px) {
+  .stat-grid { grid-template-columns: minmax(0, 1fr); }
+}

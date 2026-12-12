@@ -978,9 +978,9 @@ check("dataset hash, gzip, quota, and catalog", function () {
   assert.strictEqual(wrapped[69999], (69999 & 255));
   var room = store.quotaDecision(9 * 1024 * 1024, 512 * 1024);
   assert.strictEqual(room.ok, true);
-  var over = store.quotaDecision(9 * 1024 * 1024, 2 * 1024 * 1024);
+  var over = store.quotaDecision(99 * 1024 * 1024, 2 * 1024 * 1024);
   assert.strictEqual(over.ok, false);
-  assert.strictEqual(over.limit, 10 * 1024 * 1024);
+  assert.strictEqual(over.limit, 100 * 1024 * 1024);
   var path = store.datasetStoragePath("user-1", "ds-abc");
   assert.strictEqual(path.indexOf("user-1/"), 0);
   assert.ok(/\.json\.gz$/.test(path));
@@ -1012,6 +1012,64 @@ check("dataset hash, gzip, quota, and catalog", function () {
   assert.strictEqual(book.datasets.length, 1);
   assert.strictEqual(book.datasets[0].filename, "a.csv");
   assert.strictEqual(book.sessions[0].datasetId, "ds-a");
+});
+
+check("new session cloud upsert and 100 MB dataset quota", function () {
+  var store = require("./store.js");
+  assert.strictEqual(store.DATASET_QUOTA, 100 * 1024 * 1024);
+  assert.strictEqual(store.DATASET_FILE_CAP, 50 * 1024 * 1024);
+  var skipped = Math.round(25.8 * 1024 * 1024);
+  var fits = store.quotaDecision(20 * 1024 * 1024, skipped);
+  assert.strictEqual(fits.ok, true);
+  assert.strictEqual(fits.limit, 100 * 1024 * 1024);
+  var session = {
+    id: "sess-new",
+    name: "Morning MNQ",
+    symbol: "MNQ",
+    status: "active",
+    createdAt: "2026-12-12T10:30:24.000Z",
+    updatedAt: "2026-12-12T10:30:24.000Z",
+    datasetId: "ds-mnq",
+    trades: [],
+    drawings: [],
+    summary: { symbol: "MNQ", trades: 0 }
+  };
+  var rows = store.cloudRowsForBook({
+    version: 1,
+    activeId: "sess-new",
+    sessions: [session, { id: "sess-partial", name: "Stub", partial: true, updatedAt: "2026-12-12T10:30:24.000Z" }],
+    datasets: [{
+      id: "ds-mnq",
+      filename: "mnq.csv",
+      symbol: "MNQ",
+      storagePath: "",
+      compressedBytes: skipped,
+      savedAt: "2026-12-12T10:30:24.000Z"
+    }]
+  }, "user-1");
+  var saved = rows.filter(function (row) { return row.data && row.data.id === "sess-new"; });
+  assert.strictEqual(saved.length, 1);
+  assert.strictEqual(saved[0].id, store.rowIdForSession("sess-new"));
+  assert.strictEqual(saved[0].user_id, "user-1");
+  assert.strictEqual(saved[0].name, "Morning MNQ");
+  assert.strictEqual(saved[0].data.bookActiveId, "sess-new");
+  assert.strictEqual(saved[0].data.partial, undefined);
+  assert.strictEqual(rows.some(function (row) { return row.data && row.data.id === "sess-partial"; }), false);
+  var catalog = rows.filter(function (row) { return row.data && row.data.kind === "dataset-catalog"; });
+  assert.strictEqual(catalog.length, 1);
+  assert.strictEqual(catalog[0].id, store.rowIdForSession("dataset-catalog"));
+  assert.strictEqual(catalog[0].data.datasets[0].storagePath, "");
+  var pending = store.datasetsToBackfill([
+    { id: "ds-mnq", filename: "mnq.csv", symbol: "MNQ", storagePath: "", compressedBytes: skipped, savedAt: "2026-12-12T10:00:00.000Z" },
+    { id: "ds-huge", filename: "big.csv", symbol: "ES", storagePath: "", compressedBytes: 60 * 1024 * 1024, savedAt: "2026-12-12T10:00:00.000Z" },
+    { id: "ds-synced", filename: "done.csv", symbol: "NQ", storagePath: "user-1/ds-synced.json.gz", compressedBytes: 1000, savedAt: "2026-12-12T10:00:00.000Z" }
+  ], 0);
+  assert.strictEqual(pending.length, 1);
+  assert.strictEqual(pending[0].id, "ds-mnq");
+  var full = store.datasetsToBackfill([
+    { id: "ds-mnq", filename: "mnq.csv", symbol: "MNQ", storagePath: "", compressedBytes: skipped, savedAt: "2026-12-12T10:00:00.000Z" }
+  ], 90 * 1024 * 1024);
+  assert.strictEqual(full.length, 0);
 });
 
 check("databento roots, coverage, presets, and credits", function () {

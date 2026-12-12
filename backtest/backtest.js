@@ -4666,11 +4666,21 @@
     var parent = anchor && anchor.closest ? (anchor.closest("dialog") || document.body) : document.body;
     if (pop.parentNode !== parent) parent.appendChild(pop);
     var rect = anchor.getBoundingClientRect();
-    var width = 340;
-    var left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    var vw = window.innerWidth || document.documentElement.clientWidth || 390;
+    var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    var margin = 8;
+    var width = Math.min(340, Math.max(260, vw - margin * 2));
+    pop.style.width = width + "px";
+    pop.style.maxWidth = (vw - margin * 2) + "px";
+    pop.style.boxSizing = "border-box";
+    var left = rect.left;
+    if (left + width > vw - margin) left = vw - width - margin;
+    if (left < margin) left = margin;
     var top = rect.bottom + 6;
-    if (top + 360 > window.innerHeight) top = Math.max(8, rect.top - 360);
+    if (top + 360 > vh) top = Math.max(margin, rect.top - 360);
+    if (top < margin) top = margin;
     pop.style.left = Math.round(left) + "px";
+    pop.style.right = "auto";
     pop.style.top = Math.round(top) + "px";
   }
 
@@ -4729,6 +4739,14 @@
         else openHistCal(id, btn);
       });
     });
+    if (!window.__tscHistPlace) {
+      window.__tscHistPlace = true;
+      var reposition = function () {
+        if (histCal.pop && !histCal.pop.hidden && histCal.anchor) placeHistCal(histCal.anchor);
+      };
+      window.addEventListener("resize", reposition);
+      window.addEventListener("scroll", reposition, true);
+    }
   }
 
   function bind() {
@@ -7990,6 +8008,7 @@
             "<span class=\"bt-pill " + pill + "\">" + esc(chipLabel) + "</span>" +
           "</div></div>" +
         "<button type=\"button\" class=\"bt-more\" data-more=\"" + id + "\" aria-expanded=\"false\" aria-label=\"Actions for " + esc(name) + "\">⋮</button>" +
+        "<button type=\"button\" class=\"bt-row-delete\" data-row-delete=\"" + id + "\">Delete</button>" +
         "</article>";
     }).join("");
   }
@@ -9686,6 +9705,14 @@
       renderHome();
     });
     $("session-rows").addEventListener("click", function (event) {
+      var rowDelete = event.target.closest ? event.target.closest("[data-row-delete]") : null;
+      if (rowDelete) {
+        event.preventDefault();
+        event.stopPropagation();
+        var deleteId = rowDelete.getAttribute("data-row-delete");
+        if (deleteId && window.confirm("Delete this session?")) deleteStored([deleteId]);
+        return;
+      }
       var more = event.target.closest ? event.target.closest("[data-more]") : null;
       if (more) {
         event.stopPropagation();

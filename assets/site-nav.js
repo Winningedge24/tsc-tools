@@ -318,7 +318,9 @@
   });
 
   document.addEventListener("click", function (event) {
-    if (event.target.closest(".topbar") || event.target.closest("#nav-backdrop")) return;
+    var closest = event.target && event.target.closest ? event.target.closest.bind(event.target) : function () { return null; };
+    if (mobile() && menuOpen() && !closest("#site-menu") && !closest("#nav-toggle")) closeMobile(false);
+    if (closest(".topbar") || closest("#nav-backdrop")) return;
     closeDropdowns();
   });
 
