@@ -69,7 +69,7 @@
   }
 
   function workerScript() {
-    return "data-worker.js";
+    return "data-worker.js?v=2";
   }
 
   var jobSeq = 0;

@@ -8013,6 +8013,31 @@
     publishParsed(dataset, S.createBytes, opt.mapping).then(function (saved) {
       if (token !== S.createParseGen || S.view !== "create") return;
       var next = (saved && saved.dataset) || dataset;
+      if (saved && saved.reused && (!next.bars || next.bars.length < 2 || next.metaOnly)) {
+        var metaRow = Object.assign({ onDevice: true }, saved.meta || {}, {
+          id: (next && next.id) || (saved.meta && saved.meta.id) || dataset.id,
+          symbol: (next && next.symbol) || dataset.symbol,
+          filename: (saved.meta && saved.meta.filename) || (next && next.name) || dataset.name,
+          name: (next && next.name) || dataset.name,
+          barCount: (saved.meta && (saved.meta.barCount || saved.meta.count)) || (next && next.barCount) || dataset.bars.length,
+          start: saved.meta && saved.meta.start != null ? saved.meta.start : dataset.bars[0].t,
+          end: saved.meta && saved.meta.end != null ? saved.meta.end : dataset.bars[dataset.bars.length - 1].t,
+          barMs: (next && next.barMs) || dataset.barMs,
+          storagePath: saved.meta && saved.meta.storagePath ? saved.meta.storagePath : ""
+        });
+        var picked = store.metaForPick ? store.metaForPick(metaRow) : null;
+        if (picked && picked.ready) {
+          applyPickedDataset(picked, sourceLabel(result.format));
+          if (saved && saved.quota) setCreateQuota(quotaText(saved));
+          else setCreateQuota("");
+          watchDatasetSync(saved);
+          var reusedSummary = $("create-data-summary");
+          if (reusedSummary && reusedSummary.textContent) setCreateSummary(reusedSummary.textContent + " · using the saved copy", false);
+          renderDatasetLibrary();
+          return;
+        }
+        next = dataset;
+      }
       applyCreateDataset(next, sourceLabel(result.format), !!opt.keepPick);
       if (saved && saved.quota) setCreateQuota(quotaText(saved));
       else setCreateQuota("");
@@ -9142,9 +9167,20 @@
 
   function submitCreate(event) {
     event.preventDefault();
-    if (S.dbBusy) return;
+    var fromFetch = !!(event && event.fromFetch);
+    var gateApi = dbApi();
+    var action = "submit";
+    if (gateApi && gateApi.createAction) {
+      action = gateApi.createAction({
+        dbBusy: !!S.dbBusy,
+        fromFetch: fromFetch,
+        autoFetch: S.formMode !== "edit" && shouldAutoFetchDatabento()
+      });
+    } else if (S.dbBusy && !fromFetch) action = "ignore";
+    else if (!fromFetch && S.formMode !== "edit" && shouldAutoFetchDatabento()) action = "fetch";
+    if (action === "ignore") return;
     var err = $("create-error");
-    if (S.formMode !== "edit" && shouldAutoFetchDatabento()) {
+    if (action === "fetch") {
       var gate = databentoFormErrors();
       if (gate.errors.length) {
         if (err) err.textContent = gate.errors[0];
@@ -9327,7 +9363,7 @@
   }
 
   function databentoFetchReady() {
-    if (sourceTab() !== "databento" || !activeDbKey()) return false;
+    if (sourceTab() !== "databento") return false;
     var sel = databentoSelection();
     return !!(sel && !rangeIsLoaded(sel));
   }
@@ -9728,11 +9764,13 @@
       start: Date.parse(form.start + "T00:00:00Z"),
       end: Date.parse(form.end + "T23:59:00Z"),
       dataset: dataset,
-      barCount: dataset.bars ? dataset.bars.length : 0,
+      barCount: dataset.barCount || (dataset.bars ? dataset.bars.length : 0),
       label: label || "Databento"
     };
     renderCreateSummary(S.createData);
-    submitCreate({ preventDefault: function () {} });
+    S.dbBusy = false;
+    finishCreateFetching();
+    submitCreate({ preventDefault: function () {}, fromFetch: true });
     var createErr = $("create-error");
     if (createErr && createErr.textContent) {
       S.dbBusy = false;
@@ -10458,9 +10496,24 @@
           applyPickedDataset(picked, "Saved dataset");
           return;
         }
-        if (!store.readDatasetMeta) {
-          S.createBusy = false;
-          setCreateSummary("That dataset isn't on this device yet.", true);
+        if (!store.metaForPick || !store.readDatasetMeta) {
+          var legacyLoad = store.ensureDataset ? store.ensureDataset(pickId) : (store.getDataset ? store.getDataset(pickId) : Promise.resolve(null));
+          S.createBusy = true;
+          var legacyGen = S.createParseGen;
+          Promise.resolve(legacyLoad).then(function (dataset) {
+            if (legacyGen !== S.createParseGen || S.view !== "create") return;
+            if (!dataset || !dataset.bars || dataset.bars.length < 2) {
+              S.createBusy = false;
+              S.createData = { ready: false, error: "That dataset isn't on this device yet." };
+              setCreateSummary("That dataset isn't on this device yet.", true);
+              return;
+            }
+            applyCreateDataset(dataset, "Saved dataset");
+          }).catch(function () {
+            if (legacyGen !== S.createParseGen) return;
+            S.createBusy = false;
+            setCreateSummary("That dataset could not be loaded.", true);
+          });
           return;
         }
         S.createBusy = true;

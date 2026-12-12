@@ -1186,6 +1186,11 @@ check("databento roots, coverage, presets, and credits", function () {
   assert.strictEqual(fine.show, false);
   assert.strictEqual(db.REUSE_NOTICE, "Already saved in your library — $0 (reuses your existing dataset)");
   assert.strictEqual(db.ROOTS.length, 15);
+  assert.strictEqual(db.createAction({ dbBusy: true, fromFetch: false, autoFetch: true }), "ignore");
+  assert.strictEqual(db.createAction({ dbBusy: true, fromFetch: true, autoFetch: true }), "submit");
+  assert.strictEqual(db.createAction({ dbBusy: false, fromFetch: false, autoFetch: true }), "fetch");
+  assert.strictEqual(db.createAction({ dbBusy: false, fromFetch: false, autoFetch: false }), "submit");
+  assert.strictEqual(db.createAction({ dbBusy: false, fromFetch: true, autoFetch: true }), "submit");
 });
 
 check("databento gap plan merges only missing dates", function () {
@@ -1786,6 +1791,14 @@ check("chunked bars pack, range-load, migrate, and cache", function () {
     var other = store.metaForPick({ id: "ds-x", symbol: "ES", barCount: 10, start: 1, end: 2, onDevice: false, storagePath: "" });
     assert.strictEqual(other.ready, false);
     assert.strictEqual(other.availability, "other");
+    var raw = new Uint8Array([1, 2, 3, 4, 5, 9, 8, 7]);
+    return store.gzipBytes(raw).then(function (gz) {
+      assert.ok(gz && gz.length > 0);
+      return store.gunzipBytes(gz);
+    }).then(function (plain) {
+      assert.strictEqual(plain.length, raw.length);
+      for (var b = 0; b < raw.length; b++) assert.strictEqual(plain[b], raw[b]);
+    });
   });
 });
 

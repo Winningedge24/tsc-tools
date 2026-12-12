@@ -339,6 +339,17 @@
     };
   }
 
+  /* Create session on the Databento tab runs while a fetch is still marked
+     busy, then runs again once the bars are ready. The second call must
+     submit. Treating every busy click as a no-op drops the session and
+     leaves the button on "Fetching & creating...". */
+  function createAction(input) {
+    var opt = input || {};
+    if (opt.dbBusy && !opt.fromFetch) return "ignore";
+    if (!opt.fromFetch && opt.autoFetch) return "fetch";
+    return "submit";
+  }
+
   function warningState(remaining, cost) {
     var left = Number(remaining);
     var low = isFinite(left) && left < LOW_CREDIT;
@@ -379,6 +390,7 @@
     creditRecord: creditRecord,
     mergeCredits: mergeCredits,
     creditRow: creditRow,
-    warningState: warningState
+    warningState: warningState,
+    createAction: createAction
   };
 });
