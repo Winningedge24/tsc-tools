@@ -10,7 +10,7 @@
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
-  <link rel="stylesheet" href="backtest.css?v=47">
+  <link rel="stylesheet" href="backtest.css?v=48">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -26,6 +26,16 @@
         <span>TSC Tools</span>
       </a>
       <nav id="site-menu" class="site-menu" aria-label="Primary">
+        <div class="bt-drawer-head">
+          <strong>Navigate</strong>
+          <button type="button" class="btn" id="nav-drawer-close">Close</button>
+        </div>
+        <div class="bt-drawer-apps" id="bt-drawer-apps">
+          <button type="button" class="menu-link" data-app-nav="home">Backtester Home</button>
+          <button type="button" class="menu-link" data-app-nav="create">Create Session</button>
+          <button type="button" class="menu-link" data-app-nav="sessions" aria-expanded="false" aria-controls="bt-drawer-sessions">Sessions</button>
+          <div id="bt-drawer-sessions" hidden></div>
+        </div>
         <a class="menu-link journal-drawer" href="../journal/" data-nav="journal">Journal</a>
         <a class="menu-link" href="../" data-nav="home">Home</a>
         <a class="menu-link" href="../news/" data-nav="news">News</a>
@@ -154,7 +164,10 @@
           <div class="bt-db-pane" id="src-pane-databento" role="tabpanel" aria-labelledby="src-tab-databento">
             <div class="bt-db-key">
               <label class="field" for="db-key">Databento API key
-                <input id="db-key" type="password" name="databento-key" autocomplete="off" spellcheck="false" placeholder="db-…" aria-describedby="db-key-status">
+                <span class="bt-keyline">
+                  <input id="db-key" type="text" name="db-api-token" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" placeholder="db-…" aria-describedby="db-key-status" class="bt-mask">
+                  <button type="button" class="bt-key-toggle" id="db-key-toggle" aria-pressed="false" aria-controls="db-key">Show</button>
+                </span>
               </label>
               <button type="button" class="btn primary" id="db-verify">Verify &amp; Save</button>
               <button type="button" class="btn" id="db-clear">Disconnect</button>
@@ -268,7 +281,8 @@
               <input id="create-nick" maxlength="40" autocomplete="off" placeholder="Eval 1">
             </label>
             <label class="field" for="create-size-pick" id="create-size-pick-wrap">Account size*
-              <select id="create-size-pick"></select>
+              <span class="bt-size-pills" id="create-size-pills" role="group" aria-label="Account size"></span>
+              <select id="create-size-pick" class="bt-size-native"></select>
             </label>
             <label class="field" for="create-size" id="create-size-custom" hidden>Account size*
               <span class="bt-money">
@@ -340,15 +354,14 @@
           <button type="submit" class="btn primary" id="create-submit">Create session</button>
         </div>
       </form>
-      <aside class="bt-fetch-live" id="fetch-live" hidden aria-live="polite">
-        <p class="bt-fetch-kicker" id="fetch-live-kicker">Databento</p>
-        <h2 id="fetch-live-title">Fetch</h2>
-        <p class="bt-fetch-range" id="fetch-live-range"></p>
-        <p class="bt-fetch-split" id="fetch-live-split"></p>
-        <ol class="bt-fetch-stages" id="fetch-live-stages"></ol>
-        <p class="bt-fetch-meta" id="fetch-live-meta"></p>
-      </aside>
     </section>
+    <div id="create-overlay" class="bt-create-overlay" hidden role="status" aria-live="polite">
+      <div class="bt-create-overlay-card">
+        <div class="bt-create-ring" aria-hidden="true"></div>
+        <h2 id="create-overlay-title">Creating session</h2>
+        <p id="create-overlay-line">Loading saved data…</p>
+      </div>
+    </div>
 
     <div id="replay-view" hidden>
     <div class="bt-term-top">
@@ -447,6 +460,11 @@
               <span class="bt-type-caret" aria-hidden="true">▾</span>
             </button>
             <div class="bt-menu bt-type-menu" id="chart-type-menu" role="menu" aria-label="Chart type" hidden></div>
+          </div>
+          <span class="bt-bar-sep" aria-hidden="true"></span>
+          <div class="bt-layout-wrap">
+            <button type="button" class="bt-tvbtn" id="layout-btn" aria-expanded="false" aria-controls="layout-menu" aria-haspopup="menu">Save Layout</button>
+            <div class="bt-menu bt-layout-menu" id="layout-menu" role="menu" aria-label="Saved layouts" hidden></div>
           </div>
           <span class="bt-bar-sep" aria-hidden="true"></span>
           <div class="bt-ind-wrap">
@@ -817,7 +835,8 @@
       <div class="bt-split bt-split-y" id="bt-split-y" role="separator" aria-orientation="horizontal" aria-label="Resize the trades dock" tabindex="0"></div>
 
     <section class="bt-dock" id="bt-dock" data-panel="dock" data-group="tool" aria-label="Replay details">
-    <section class="bt-prop" id="prop-panel" aria-label="Prop firm evaluation">
+    <section class="bt-panel" id="panel-prop" role="tabpanel" aria-labelledby="tab-prop" hidden>
+    <section class="bt-prop" id="prop-panel" aria-label="Prop firm rules">
       <div class="bt-prop-head">
         <label class="bt-check" for="prop-on"><input type="checkbox" id="prop-on"> Prop mode</label>
         <button type="button" class="btn" id="prop-add">Add account</button>
@@ -825,7 +844,11 @@
       </div>
       <div class="bt-prop-grid">
         <label>Firm<select id="prop-firm" aria-label="Prop firm"></select></label>
-        <label>Account plan<select id="prop-plan" aria-label="Account size and plan"></select></label>
+        <label id="prop-plan-label">Plan / option<select id="prop-plan" aria-label="Plan or option"></select></label>
+        <label id="prop-size-label">Account size
+          <span class="bt-size-pills" id="prop-size-pills" role="group" aria-label="Account size"></span>
+          <select id="prop-size-pick" class="bt-size-native" aria-label="Account size"></select>
+        </label>
         <label>Account size ($)<input id="prop-account" type="number" min="0" step="1" inputmode="decimal"></label>
         <label>Profit target ($)<input id="prop-target" type="number" min="0" step="1" inputmode="decimal"></label>
         <label>Max loss ($)<input id="prop-loss" type="number" min="0" step="1" inputmode="decimal"></label>
@@ -887,6 +910,7 @@
         </div>
       </div>
     </section>
+    </section>
 
     <div class="bt-dock-bar">
     <button type="button" class="bt-grip" data-grip="dock" aria-label="Move trades panel" title="Drag to move this panel">
@@ -896,7 +920,8 @@
       <button type="button" role="tab" id="tab-trades" data-tab="trades" aria-selected="true" aria-controls="panel-trades">Trades</button>
       <button type="button" role="tab" id="tab-openpos" data-tab="openpos" aria-selected="false" aria-controls="panel-openpos">Open Positions <span class="bt-count" id="openpos-count">(0)</span></button>
       <button type="button" role="tab" id="tab-closed" data-tab="closed" aria-selected="false" aria-controls="panel-closed">Closed Positions</button>
-      <button type="button" role="tab" id="tab-results" data-tab="results" aria-selected="false" aria-controls="panel-results">Results / Prop Rules</button>
+      <button type="button" role="tab" id="tab-results" data-tab="results" aria-selected="false" aria-controls="panel-results">Results</button>
+      <button type="button" role="tab" id="tab-prop" data-tab="prop" aria-selected="false" aria-controls="panel-prop">Prop Rules</button>
       <button type="button" role="tab" id="tab-data" data-tab="data" aria-selected="false" aria-controls="panel-data">Data &amp; help</button>
       <button type="button" role="tab" id="tab-settings" data-tab="settings" aria-selected="false" aria-controls="panel-settings">Settings</button>
     </div>
@@ -938,7 +963,7 @@
       <div class="metrics" id="metrics"></div>
       <h2>Equity</h2>
       <div id="equity" class="bt-equity"></div>
-      <p class="note">The prop panel above checks the selected account. Balance, drawdown, daily loss, and the profit target follow that account's trades.</p>
+      <p class="note">Rule status follows the selected account. Open Prop Rules to change the firm, plan, and account size.</p>
     </section>
 
     <section class="bt-panel" id="panel-data" role="tabpanel" aria-labelledby="tab-data" hidden>
@@ -1029,7 +1054,9 @@
           <strong>Replay settings</strong>
           <button type="button" class="btn" id="bt-m-more-close">Close</button>
         </div>
-        <div id="bt-m-more-body"></div>
+        <div id="bt-m-more-body">
+          <button type="button" class="btn" id="layout-more">Save Layout</button>
+        </div>
       </div>
       <div class="bt-m-chart" id="bt-m-chart">
         <p class="bt-m-attr">Charts by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">Lightweight Charts</a></p>
@@ -1044,6 +1071,7 @@
             <button type="button" data-m-tab="closed" aria-selected="false">Closed Positions</button>
             <button type="button" data-m-tab="trades" aria-selected="false">Trades</button>
             <button type="button" data-m-tab="results" aria-selected="false">Results</button>
+            <button type="button" data-m-tab="prop" aria-selected="false">Prop Rules</button>
             <button type="button" data-m-tab="replay" aria-selected="false">Replay</button>
           </div>
           <div class="bt-m-sheet-panes">
@@ -1053,6 +1081,7 @@
             <div data-m-pane="closed" id="bt-m-pane-closed" hidden></div>
             <div data-m-pane="trades" id="bt-m-pane-trades" hidden></div>
             <div data-m-pane="results" id="bt-m-pane-results" hidden></div>
+            <div data-m-pane="prop" id="bt-m-pane-prop" hidden></div>
             <div data-m-pane="replay" id="bt-m-pane-replay" hidden>
               <p class="bt-m-kicker">Step and select</p>
               <div class="bt-m-replay-extra" id="bt-m-replay-extra"></div>
@@ -1131,7 +1160,8 @@
         <input id="eval-nick" maxlength="40" autocomplete="off">
       </label>
       <label class="field" for="eval-size-pick" id="eval-size-pick-wrap">Account size*
-        <select id="eval-size-pick"></select>
+        <span class="bt-size-pills" id="eval-size-pills" role="group" aria-label="Account size"></span>
+        <select id="eval-size-pick" class="bt-size-native"></select>
       </label>
       <label class="field" for="eval-size" id="eval-size-custom" hidden>Account size*
         <input id="eval-size" type="number" inputmode="decimal" min="1" step="1">
@@ -1325,18 +1355,18 @@
   <script src="../journal/journal.js?v=10"></script>
   <script src="time.js?v=2"></script>
   <script src="parsers.js?v=2"></script>
-  <script src="engine.js?v=17"></script>
+  <script src="engine.js?v=18"></script>
   <script src="store.js?v=18"></script>
   <script src="journal-adapter.js?v=1"></script>
   <script src="drawings.js?v=16"></script>
   <script src="pine.js?v=3"></script>
   <script src="chart-window.js?v=1"></script>
   <script src="data-jobs.js?v=2"></script>
-  <script src="chart-ui.js?v=31"></script>
+  <script src="chart-ui.js?v=33"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
-  <script src="../assets/site-nav.js?v=18"></script>
+  <script src="../assets/site-nav.js?v=19"></script>
   <script src="databento.js?v=4"></script>
-  <script src="backtest.js?v=46"></script>
+  <script src="backtest.js?v=47"></script>
 </body>
 </html>

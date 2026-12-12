@@ -114,9 +114,9 @@
     var replay = document.body.classList.contains("bt-mode-replay");
     var collapsed = false;
     if (!mobile()) {
-      if (replay && !lastReplay) replayChoice = null;
       if (!replay) replayChoice = null;
-      collapsed = replay ? (replayChoice === null ? true : replayChoice) : readCollapsed();
+      else if (replayChoice === null) replayChoice = true;
+      collapsed = replay ? replayChoice : readCollapsed();
     }
     lastReplay = replay;
     if (document.body.classList.contains("sidebar-collapsed") !== collapsed) {
@@ -256,8 +256,10 @@
       return;
     }
     var nextCollapsed = !document.body.classList.contains("sidebar-collapsed");
-    if (document.body.classList.contains("bt-mode-replay")) replayChoice = nextCollapsed;
-    else persistCollapsed(nextCollapsed);
+    if (document.body.classList.contains("bt-mode-replay")) {
+      replayChoice = nextCollapsed;
+      lastReplay = true;
+    } else persistCollapsed(nextCollapsed);
     applySidebar();
     applyMobileHidden();
     syncToggle();

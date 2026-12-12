@@ -1802,6 +1802,60 @@ check("chunked bars pack, range-load, migrate, and cache", function () {
   });
 });
 
+check("prop firm one-click locks and date field calendar", function () {
+  var catalog = require("./data/prop-firms.json");
+  function firm(id) {
+    for (var i = 0; i < catalog.firms.length; i++) if (catalog.firms[i].id === id) return catalog.firms[i];
+    return null;
+  }
+  var apex = firm("apex");
+  var bulenox = firm("bulenox");
+  var funded = firm("fundednext");
+  assert.ok(apex && bulenox && funded);
+  assert.ok(engine.planChooserVisible(apex.plans.length));
+  assert.strictEqual(engine.planChooserVisible(1), false);
+  var intraday = null;
+  apex.plans.forEach(function (plan) { if (plan.id === "apex_intraday_standard") intraday = plan; });
+  assert.ok(intraday && intraday.sizes.length >= 4);
+  var locks = engine.catalogFieldLocks(intraday.sizes[0]);
+  assert.strictEqual(locks.dailyLoss.offered, false);
+  assert.strictEqual(locks.dailyLoss.locked, true);
+  assert.strictEqual(locks.dailyLoss.label, "Not offered");
+  assert.strictEqual(locks.drawdown.locked, true);
+  assert.strictEqual(locks.drawdown.value, "intraday");
+  assert.strictEqual(locks.drawdown.label, "Trailing intraday");
+  assert.strictEqual(locks.startBalance, 25000);
+  assert.ok(locks.evalFee.offered && locks.evalFee.value > 0);
+  assert.ok(locks.activation.offered && locks.activation.value > 0);
+  var eod = null;
+  bulenox.plans.forEach(function (plan) { if (plan.id === "bulenox_eod") eod = plan; });
+  var eodLocks = engine.catalogFieldLocks(eod.sizes[1]);
+  assert.strictEqual(eodLocks.dailyLoss.value, 1100);
+  assert.strictEqual(eodLocks.activation.value, 148);
+  assert.strictEqual(eodLocks.drawdown.value, "eod");
+  var rapid = null;
+  funded.plans.forEach(function (plan) { if (plan.id === "fn_rapid_pro") rapid = plan; });
+  var rapidLocks = engine.catalogFieldLocks(rapid.sizes[0]);
+  assert.strictEqual(rapidLocks.dailyLoss.label, "Not offered");
+  assert.strictEqual(rapidLocks.activation.label, "Not offered");
+  assert.strictEqual(rapidLocks.profitTarget.value, 1500);
+  assert.strictEqual(engine.datePickerOnInput(false, "", "db-start"), "open");
+  assert.strictEqual(engine.datePickerOnInput(true, "db-start", "db-start"), "stay");
+  assert.strictEqual(engine.datePickerOnInput(true, "db-start", "db-end"), "open");
+  catalog.firms.forEach(function (row) {
+    assert.ok(row.plans.length > 0, row.id);
+    row.plans.forEach(function (plan) {
+      assert.ok(plan.sizes.length > 0, plan.id);
+      plan.sizes.forEach(function (size) {
+        assert.ok(size.accountSize > 0);
+        assert.ok(Object.prototype.hasOwnProperty.call(size, "maxDrawdown"));
+        assert.ok(Object.prototype.hasOwnProperty.call(size, "dailyLossLimit"));
+        assert.ok(Object.prototype.hasOwnProperty.call(size, "activationFee"));
+      });
+    });
+  });
+});
+
 check("home filters, cumulative stats, and per-session results", function () {
   assert.strictEqual(engine.normalizeHomeFilter("passed"), "all");
   assert.strictEqual(engine.normalizeHomeFilter("blown"), "all");
