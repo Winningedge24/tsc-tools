@@ -81,7 +81,7 @@
     }
 
     function hitRadius() {
-      return coarsePointer() ? 18 : 6;
+      return coarsePointer() ? 18 : 8;
     }
 
     function tapSlop() {
@@ -1647,7 +1647,6 @@
 
     function pointerDown(event) {
       if (event.button != null && event.button !== 0) return false;
-      if (state.tool === "crosshair") return false;
       armHistory();
       var loc = local(event);
       if (state.draft && state.draft.waiting) {
@@ -1672,7 +1671,7 @@
         removeById(erased.id);
         return true;
       }
-      if (state.tool === "select") {
+      if (state.tool === "select" || state.tool === "crosshair") {
         if (!inPlot(loc.x, loc.y)) return false;
         if (state.hidden) return false;
         var hit = hitTest(loc.x, loc.y);
@@ -1889,15 +1888,15 @@
       if (changed && !state.stay && state.tool !== "select" && state.tool !== "crosshair" && state.tool !== "eraser") {
         setTool(state.nav || "select");
       }
-      if (tapped && state.tool === "select" && state.selected && opts.onTapSelect) opts.onTapSelect(state.selected);
+      if (tapped && (state.tool === "select" || state.tool === "crosshair") && state.selected && opts.onTapSelect) opts.onTapSelect(state.selected);
       return changed;
     }
 
     function cursorFor(event) {
-      if (state.tool !== "select") return "crosshair";
+      if (state.tool !== "select" && state.tool !== "crosshair") return "crosshair";
       var loc = local(event);
       var hit = hitTest(loc.x, loc.y);
-      if (!hit) return "";
+      if (!hit) return state.tool === "crosshair" ? "crosshair" : "";
       var held = find(hit.id);
       if (held && held.locked) return "default";
       return hit.handle ? "pointer" : "move";

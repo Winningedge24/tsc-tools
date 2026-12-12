@@ -11,7 +11,7 @@
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=13">
-  <link rel="stylesheet" href="backtest.css?v=38">
+  <link rel="stylesheet" href="backtest.css?v=40">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -130,7 +130,8 @@
       <div class="bt-rows is-list" id="session-rows"></div>
       <div class="bt-bulk" id="bulk-bar" hidden>
         <span id="bulk-count">0 selected</span>
-        <button type="button" class="btn" id="bulk-delete">Delete</button>
+        <span class="bt-bulk-sep" aria-hidden="true">·</span>
+        <button type="button" class="btn" id="bulk-delete">Delete selected</button>
       </div>
     </section>
 
@@ -194,7 +195,6 @@
               </label>
             </div>
             <div class="bt-quick" id="db-presets" role="group" aria-label="Date range presets">
-              <button type="button" data-db-preset="2025">2025 Full Year</button>
               <button type="button" data-db-preset="6m">Last 6 Months</button>
               <button type="button" data-db-preset="3m">Last 3 Months</button>
               <button type="button" data-db-preset="30d">Last 30 Days</button>
@@ -434,26 +434,34 @@
             <button type="button" class="bt-symbol" id="tv-symbol" aria-haspopup="dialog" aria-controls="symbol-dialog" title="Switch symbol">—</button>
             <span class="bt-session-label" id="tv-session">Replay</span>
           </div>
+          <span class="bt-bar-sep" aria-hidden="true"></span>
           <div class="bt-tfs" id="tf-buttons" role="group" aria-label="Timeframe"></div>
           <select id="tf" class="bt-native" aria-hidden="true" tabindex="-1"></select>
+          <span class="bt-bar-sep" aria-hidden="true"></span>
           <div class="bt-type-wrap">
             <button type="button" class="bt-tvbtn bt-type-btn" id="chart-type-btn" aria-expanded="false" aria-controls="chart-type-menu" aria-haspopup="menu" aria-label="Chart type">
               <span class="bt-type-icon" id="chart-type-icon"></span>
               <span id="chart-type-label">Candles</span>
+              <span class="bt-type-caret" aria-hidden="true">▾</span>
             </button>
             <div class="bt-menu bt-type-menu" id="chart-type-menu" role="menu" aria-label="Chart type" hidden></div>
           </div>
-            <div class="bt-ind-wrap">
-            <button type="button" class="bt-tvbtn" id="ind-btn" aria-expanded="false" aria-controls="ind-menu">Indicators</button>
+          <span class="bt-bar-sep" aria-hidden="true"></span>
+          <div class="bt-ind-wrap">
+            <button type="button" class="bt-tvbtn" id="ind-btn" aria-expanded="false" aria-controls="ind-menu">
+              <svg class="bt-ind-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 12.5 5.2 7.2l2.4 2.6L14.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Indicators
+            </button>
             <div class="bt-menu" id="ind-menu" hidden>
               <input id="ind-search" type="search" placeholder="Search indicators" aria-label="Search indicators" autocomplete="off">
               <div id="ind-list"></div>
               <p class="bt-menu-note">Indicators use only bars the replay has revealed.</p>
             </div>
           </div>
-          <div class="bt-history" role="group" aria-label="Drawing history">
-            <button type="button" class="bt-tvbtn bt-hist-btn" id="draw-undo" data-hist="undo" disabled aria-label="Undo" title="Undo">↩</button>
-            <button type="button" class="bt-tvbtn bt-hist-btn" id="draw-redo" data-hist="redo" disabled aria-label="Redo" title="Redo">↪</button>
+          <span class="bt-bar-sep" aria-hidden="true"></span>
+          <div class="bt-history" role="group" aria-label="Undo and redo">
+            <button type="button" class="bt-tvbtn bt-hist-btn" id="draw-undo" data-hist="undo" disabled aria-label="Undo" title="Undo (Ctrl+Z)"><svg class="bt-hist-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5.65 2.4 2.3 4.75 5.65 7.1M5.1 4.75C8.2 4.5 13.15 4.65 13.15 8.5 13.15 12.05 10.35 13.55 6.9 13.15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button type="button" class="bt-tvbtn bt-hist-btn" id="draw-redo" data-hist="redo" disabled aria-label="Redo" title="Redo (Ctrl+Y)"><svg class="bt-hist-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10.35 2.4 13.7 4.75 10.35 7.1M10.9 4.75C7.8 4.5 2.85 4.65 2.85 8.5 2.85 12.05 5.65 13.55 9.1 13.15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           </div>
           <div class="bt-chart-menu" id="chart-settings-menu">
           <div class="bt-jump">
@@ -504,21 +512,28 @@
         <div class="bt-chart-pane" id="chart-pane-b" data-chart-pane="b" hidden>
           <div class="bt-tvbar bt-tvbar-b">
             <span class="bt-symbol" id="tv-symbol-b">Chart 2</span>
+            <span class="bt-bar-sep" aria-hidden="true"></span>
             <div class="bt-tfs" id="tf-buttons-b" role="group" aria-label="Chart 2 timeframe"></div>
-            <label class="bt-mini" for="chart-type-b">Type
-              <select id="chart-type-b" aria-label="Chart 2 type"></select>
+            <span class="bt-bar-sep" aria-hidden="true"></span>
+            <label class="bt-mini bt-type-b" for="chart-type-b">
+              <select id="chart-type-b" aria-label="Chart type"></select>
             </label>
+            <span class="bt-bar-sep" aria-hidden="true"></span>
             <div class="bt-ind-wrap">
-              <button type="button" class="bt-tvbtn" id="ind-btn-b" aria-expanded="false" aria-controls="ind-menu-b">Indicators</button>
+              <button type="button" class="bt-tvbtn" id="ind-btn-b" aria-expanded="false" aria-controls="ind-menu-b">
+                <svg class="bt-ind-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 12.5 5.2 7.2l2.4 2.6L14.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Indicators
+              </button>
               <div class="bt-menu" id="ind-menu-b" hidden>
                 <button type="button" data-extra-ind="volume" aria-pressed="true">Volume</button>
                 <button type="button" data-extra-ind="vwap" aria-pressed="false">VWAP</button>
                 <button type="button" data-extra-ind="ema" aria-pressed="false">EMA 20</button>
               </div>
             </div>
-            <div class="bt-history" role="group" aria-label="Drawing history">
-              <button type="button" class="bt-tvbtn bt-hist-btn" id="draw-undo-b" data-hist="undo" disabled aria-label="Undo" title="Undo">↩</button>
-              <button type="button" class="bt-tvbtn bt-hist-btn" id="draw-redo-b" data-hist="redo" disabled aria-label="Redo" title="Redo">↪</button>
+            <span class="bt-bar-sep" aria-hidden="true"></span>
+            <div class="bt-history" role="group" aria-label="Undo and redo">
+              <button type="button" class="bt-tvbtn bt-hist-btn" id="draw-undo-b" data-hist="undo" disabled aria-label="Undo" title="Undo (Ctrl+Z)"><svg class="bt-hist-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5.65 2.4 2.3 4.75 5.65 7.1M5.1 4.75C8.2 4.5 13.15 4.65 13.15 8.5 13.15 12.05 10.35 13.55 6.9 13.15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <button type="button" class="bt-tvbtn bt-hist-btn" id="draw-redo-b" data-hist="redo" disabled aria-label="Redo" title="Redo (Ctrl+Y)"><svg class="bt-hist-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10.35 2.4 13.7 4.75 10.35 7.1M10.9 4.75C7.8 4.5 2.85 4.65 2.85 8.5 2.85 12.05 5.65 13.55 9.1 13.15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             </div>
           </div>
           <div class="bt-plot" id="plot-b">
@@ -1226,13 +1241,13 @@
   <script src="engine.js?v=16"></script>
   <script src="store.js?v=12"></script>
   <script src="journal-adapter.js?v=1"></script>
-  <script src="drawings.js?v=15"></script>
+  <script src="drawings.js?v=16"></script>
   <script src="pine.js?v=2"></script>
-  <script src="chart-ui.js?v=26"></script>
+  <script src="chart-ui.js?v=27"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=13"></script>
   <script src="databento.js?v=3"></script>
-  <script src="backtest.js?v=34"></script>
+  <script src="backtest.js?v=35"></script>
 </body>
 </html>

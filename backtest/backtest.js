@@ -80,7 +80,7 @@
     view: "home",
     filter: "all",
     listMode: "list",
-    picked: {},
+    picked: new Set(),
     menuFor: "",
     accounts: [],
     selectedAccount: 0,
@@ -645,6 +645,7 @@
     renderTicket();
     scheduleSave();
     setStatus("Bracket restored from the current stop and target.");
+    noteUndo();
   }
 
   function setBracketPrice(kind, price) {
@@ -656,6 +657,7 @@
     renderPositions();
     renderTicket();
     scheduleSave();
+    noteUndo();
   }
 
   function renderClock() {
@@ -1029,6 +1031,7 @@
     if ($("metrics")) renderStats();
     saveSession();
     setStatus("Deleted that closed trade. Balance and prop stats now use the trades that remain.");
+    noteUndo();
   }
 
   function renderOrders() {
@@ -1284,6 +1287,7 @@
     $("data-detail").textContent = detail + where + " A replay remembers the cursor, the trades, the settings, and the drawings.";
     if (S.meta && $("dataset").value !== S.meta.id) $("dataset").value = S.meta.id;
     scheduleSave();
+    resetUndoHistory();
   }
 
   function paintLivePnl() {
@@ -1356,6 +1360,7 @@
     }
     revealTo(next);
     if (blockedByEnd()) markSessionComplete();
+    if (!S.playing && !S.reversing) noteUndo();
     return true;
   }
 
@@ -1425,6 +1430,7 @@
     if (was) {
       renderLive();
       scheduleSave();
+      noteUndo();
     }
   }
 
@@ -1941,6 +1947,7 @@
     else renderLive();
     setStatus("Replay at " + zoneStamp(S.bars[S.cursor].t) + ".");
     scheduleSave();
+    if (!keepPlaying) noteUndo();
     return true;
   }
 
@@ -2231,6 +2238,7 @@
     } else if (result.trade) {
       setStatus("Closed " + beforeSide + " " + before + " at " + px(result.trade.exit) + ". Flat.");
     }
+    noteUndo();
   }
 
   function orderKindAt(side, price) {
@@ -2293,6 +2301,7 @@
       renderLive();
       scheduleSave();
       setStatus("Canceled the working order. Flat, nothing filled.");
+      noteUndo();
       return;
     }
     if (S.engine.pending && S.engine.pending.side !== side && qty < S.engine.pending.contracts) {
@@ -2301,6 +2310,7 @@
       renderLive();
       scheduleSave();
       setStatus("Working order reduced to " + S.engine.pending.contracts + ".");
+      noteUndo();
       return;
     }
     if (selectedBlown()) {
@@ -2337,6 +2347,7 @@
       renderLive();
       scheduleSave();
       setStatus((kind === "stop" ? "Stop" : "Limit") + " " + (side === "long" ? "buy" : "sell") + " working at " + px(price) + ".");
+      noteUndo();
       return;
     }
     var cursor = S.cursor;
@@ -2348,6 +2359,7 @@
     if (opened && opened.position && S.cursor === cursor) {
       setStatus((opened.position.side === "long" ? "Bought " : "Sold ") + opened.position.contracts + " @ " + px(opened.position.entry) + ".");
     }
+    noteUndo();
   }
 
   function closeOpenPosition(prefix) {
@@ -2357,15 +2369,25 @@
     syncLines();
     renderLive();
     scheduleSave();
-    if (closed) setStatus((prefix || "Closed") + " at " + px(closed.trade.exit) + " · " + engine.money(closed.trade.pnl));
+    if (closed) {
+      setStatus((prefix || "Closed") + " at " + px(closed.trade.exit) + " · " + engine.money(closed.trade.pnl));
+      noteUndo();
+    }
     return closed;
   }
 
   function reverseOpenPosition() {
     if (!S.engine || !S.engine.position) return;
     var side = S.engine.position.side === "long" ? "short" : "long";
-    if (!closeOpenPosition("Reversed")) return;
-    place(side);
+    undoSuppress++;
+    var closed = null;
+    try {
+      closed = closeOpenPosition("Reversed");
+      if (closed) place(side);
+    } finally {
+      undoSuppress--;
+    }
+    if (closed) noteUndo();
   }
 
   function seek(utc) {
@@ -4886,12 +4908,14 @@
       workspaceLayout.charts.tf = btn.getAttribute("data-tf-b");
       saveWorkspace();
       applyChartLayout();
+      noteUndo();
     });
     if ($("chart-type-b")) $("chart-type-b").addEventListener("change", function () {
       if (!workspaceLayout.charts) return;
       workspaceLayout.charts.type = this.value;
       saveWorkspace();
       applyChartLayout();
+      noteUndo();
     });
     if ($("ind-btn-b")) $("ind-btn-b").addEventListener("click", function (event) {
       event.stopPropagation();
@@ -4911,6 +4935,7 @@
       workspaceLayout.charts.studies = studies;
       saveWorkspace();
       applyChartLayout();
+      noteUndo();
     });
     if ($("select-bar")) $("select-bar").addEventListener("click", toggleBarPick);
     document.addEventListener("click", function (event) {
@@ -4936,6 +4961,7 @@
         setStatus("These bars are wider than " + S.tf + ", so a smaller timeframe cannot add detail.");
       }
       scheduleSave();
+      noteUndo();
     });
     if ($("step-tf")) $("step-tf").addEventListener("change", function () {
       S.stepTf = this.value;
@@ -5043,6 +5069,7 @@
       renderTicket();
       scheduleSave();
       setStatus("Stop moved to the entry.");
+      noteUndo();
     });
     if ($("flatten")) $("flatten").addEventListener("click", function () { closeOpenPosition("Closed"); });
     if ($("btn-flatten-all")) $("btn-flatten-all").addEventListener("click", function () {
@@ -5052,6 +5079,7 @@
         renderLive();
         scheduleSave();
         setStatus("Flattened. Working orders canceled.");
+        noteUndo();
       }
     });
     if ($("btn-cancel-orders")) $("btn-cancel-orders").addEventListener("click", function () {
@@ -5097,6 +5125,7 @@
       renderLive();
       scheduleSave();
       setStatus("Canceled working orders.");
+      noteUndo();
     });
     if ($("order-type")) $("order-type").addEventListener("change", function () {
       var row = $("order-price-row");
@@ -5143,7 +5172,10 @@
       if (!$(id)) return;
       $(id).addEventListener("input", function () {
         readSettings();
-        if (id === "stop-dist" || id === "target-dist") applyBracket();
+        if (id === "stop-dist" || id === "target-dist") {
+          applyBracket();
+          noteUndo();
+        }
         renderTicket();
         if ($("panel-results") && !$("panel-results").hidden) renderStats();
         scheduleSave();
@@ -7886,7 +7918,8 @@
       var name = session.name || "Replay";
       var count = sessionTradeCount(session);
       var symbol = sessionSymbolOf(session);
-      var checked = S.picked[session.id] ? " checked" : "";
+      var pickedOn = S.picked.has(session.id);
+      var checked = pickedOn ? " checked" : "";
       var chip = displayStatus(session);
       var chipLabel = { active: "Active", passed: "Passed", blown: "Blown", completed: "Completed" }[chip] || "Active";
       var pill = chip === "passed" ? "ok" : chip === "blown" ? "bad" : chip === "active" ? "warn" : "";
@@ -7896,8 +7929,8 @@
       var evalMeta = accounts.length
         ? "<span>" + accounts.length + (accounts.length === 1 ? " account" : " accounts") + " · " + esc(engine.money(engine.roundMoney(spent))) + " spent</span>"
         : "";
-      return "<article class=\"bt-row\">" +
-        "<label class=\"bt-pick\"><input type=\"checkbox\" data-pick=\"" + id + "\"" + checked + " aria-label=\"Select " + esc(name) + "\"></label>" +
+      return "<article class=\"bt-row" + (pickedOn ? " is-picked" : "") + "\">" +
+        "<label class=\"bt-pick" + (pickedOn ? " is-on" : "") + "\"><input type=\"checkbox\" data-pick=\"" + id + "\"" + checked + " aria-label=\"Select " + esc(name) + "\"><span class=\"bt-pick-dot\" aria-hidden=\"true\"></span></label>" +
         "<button type=\"button\" class=\"bt-play\" data-open=\"" + id + "\" aria-label=\"Play " + esc(name) + "\">" + play + "</button>" +
         "<div class=\"bt-row-main\">" +
           "<button type=\"button\" class=\"bt-row-name\" data-open=\"" + id + "\">" + esc(name) + "</button>" +
@@ -7912,7 +7945,7 @@
   }
 
   function updateBulk() {
-    var ids = Object.keys(S.picked).filter(function (id) { return S.picked[id]; });
+    var ids = Array.from(S.picked);
     var bar = $("bulk-bar");
     if (!bar) return;
     bar.hidden = ids.length === 0;
@@ -8327,7 +8360,7 @@
       book.activeId = book.sessions.length ? String(book.sessions[book.sessions.length - 1].id) : "";
     }
     store.writeSessions(book);
-    ids.forEach(function (id) { delete S.picked[id]; });
+    ids.forEach(function (id) { S.picked.delete(id); });
     if (drop[S.sessionId]) {
       S.sessionId = "";
       S.meta = null;
@@ -9305,6 +9338,8 @@
         else openSessionMenu(id, more);
         return;
       }
+      var pick = event.target.closest ? event.target.closest(".bt-pick") : null;
+      if (pick) return;
       var open = event.target.closest ? event.target.closest("[data-open]") : null;
       if (!open) return;
       openStoredSession(open.getAttribute("data-open"));
@@ -9312,12 +9347,16 @@
     $("session-rows").addEventListener("change", function (event) {
       var id = event.target.getAttribute && event.target.getAttribute("data-pick");
       if (!id) return;
-      if (event.target.checked) S.picked[id] = true;
-      else delete S.picked[id];
+      if (event.target.checked) S.picked.add(id);
+      else S.picked.delete(id);
+      var label = event.target.closest ? event.target.closest(".bt-pick") : null;
+      if (label) label.classList.toggle("is-on", !!event.target.checked);
+      var row = event.target.closest ? event.target.closest(".bt-row") : null;
+      if (row) row.classList.toggle("is-picked", !!event.target.checked);
       updateBulk();
     });
     $("bulk-delete").addEventListener("click", function () {
-      var ids = Object.keys(S.picked).filter(function (id) { return S.picked[id]; });
+      var ids = Array.from(S.picked);
       if (!ids.length) return;
       var label = ids.length === 1 ? "Delete this session?" : "Delete " + ids.length + " sessions?";
       if (!window.confirm(label)) return;
@@ -9722,6 +9761,191 @@
     if (chartUi && chartUi.setPineScripts) chartUi.setPineScripts(readPineScripts());
   }
 
+  var undoPast = [];
+  var undoFuture = [];
+  var undoPresent = null;
+  var undoLock = 0;
+  var undoSuppress = 0;
+  var undoTimer = 0;
+  var undoGen = 0;
+  var UNDO_CAP = 100;
+
+  function undoClone(value) {
+    return JSON.parse(JSON.stringify(value == null ? null : value));
+  }
+
+  function captureUndo() {
+    var accounts = [];
+    try { accounts = snapshotAccounts(); } catch (err) { accounts = []; }
+    var snap = {
+      cursor: S.cursor,
+      tf: ($("tf") && $("tf").value) || S.tf || "1m",
+      rangeStart: S.rangeStart,
+      status: S.status,
+      progress: S.progress,
+      studies: chartUi && chartUi.captureIndicators ? chartUi.captureIndicators() : [],
+      chartType: chartUi && chartUi.getChartType ? chartUi.getChartType() : "candles",
+      drawings: chartUi && chartUi.exportDrawings ? chartUi.exportDrawings() : [],
+      engine: S.engine ? {
+        trades: S.engine.trades || [],
+        position: S.engine.position || null,
+        pending: S.engine.pending || null,
+        pointValue: S.engine.pointValue,
+        commission: S.engine.commission
+      } : null,
+      books: S.books || {},
+      accounts: accounts,
+      settings: {
+        stopDist: S.settings ? S.settings.stopDist : null,
+        targetDist: S.settings ? S.settings.targetDist : null,
+        bracketOn: S.settings ? S.settings.bracketOn !== false : true
+      },
+      charts: workspaceLayout && workspaceLayout.charts ? workspaceLayout.charts : null
+    };
+    try { return undoClone(snap); } catch (err2) { return null; }
+  }
+
+  function sameUndo(a, b) {
+    if (!a || !b) return false;
+    try { return JSON.stringify(a) === JSON.stringify(b); } catch (err) { return false; }
+  }
+
+  function syncUndoButtons() {
+    if (chartUi && chartUi.syncHistory) chartUi.syncHistory();
+  }
+
+  function applyAccountSnap(list) {
+    (list || []).forEach(function (saved) {
+      var acct = null;
+      (S.accounts || []).forEach(function (item) { if (item.n === saved.n) acct = item; });
+      if (!acct) return;
+      acct.status = saved.status;
+      acct.endedAt = saved.endedAt;
+      acct.pnl = saved.pnl;
+      acct.trades = saved.trades;
+      acct.position = saved.position || null;
+      acct.pending = saved.pending || null;
+      acct.frozen = saved.frozen === true;
+      acct.activated = saved.activated === true;
+      if (saved.stage === "funded" || saved.stage === "eval") acct.stage = saved.stage;
+    });
+  }
+
+  function applyUndoSnap(snap) {
+    if (!snap) return;
+    undoLock++;
+    try {
+      pause();
+      S.cursor = Math.max(0, Number(snap.cursor) || 0);
+      S.tf = snap.tf || "1m";
+      S.rangeStart = snap.rangeStart;
+      if (snap.status) S.status = snap.status;
+      if (snap.progress != null) S.progress = snap.progress;
+      if ($("tf")) $("tf").value = S.tf;
+      S.candleCache = null;
+      if (snap.engine && S.engine) {
+        S.engine.trades = snap.engine.trades || [];
+        S.engine.position = snap.engine.position || null;
+        S.engine.pending = snap.engine.pending || null;
+        if (snap.engine.pointValue != null) S.engine.pointValue = snap.engine.pointValue;
+        if (snap.engine.commission != null) S.engine.commission = snap.engine.commission;
+      }
+      if (snap.books) S.books = undoClone(snap.books) || {};
+      applyAccountSnap(snap.accounts);
+      if (snap.settings && S.settings) {
+        S.settings.stopDist = snap.settings.stopDist;
+        S.settings.targetDist = snap.settings.targetDist;
+        S.settings.bracketOn = snap.settings.bracketOn !== false;
+      }
+      if (snap.charts && workspaceLayout) {
+        workspaceLayout.charts = undoClone(snap.charts);
+        applyChartLayout();
+      }
+      if (chartUi) {
+        if (chartUi.setChartType) chartUi.setChartType(snap.chartType);
+        if (chartUi.restoreIndicators) chartUi.restoreIndicators(snap.studies || []);
+        if (chartUi.importDrawings) chartUi.importDrawings(snap.drawings || []);
+        if (chartUi.refreshTf) chartUi.refreshTf();
+      }
+      syncSelectedBook();
+      S.painted = [];
+      paint(false, { keepRange: true });
+      syncLines();
+      if (S.engine && S.engine.position) writeDist();
+      renderLive();
+      scheduleSave();
+    } finally {
+      undoLock--;
+    }
+    undoPresent = captureUndo();
+    syncUndoButtons();
+  }
+
+  function noteUndoNow() {
+    if (undoLock || undoSuppress) return;
+    var next = captureUndo();
+    if (!next) return;
+    if (!undoPresent) {
+      undoPresent = next;
+      syncUndoButtons();
+      return;
+    }
+    if (sameUndo(undoPresent, next)) return;
+    undoPast.push(undoPresent);
+    if (undoPast.length > UNDO_CAP) undoPast.shift();
+    undoPresent = next;
+    undoFuture = [];
+    syncUndoButtons();
+  }
+
+  function noteUndo() {
+    if (undoLock || undoSuppress) return;
+    var gen = undoGen;
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(function () {
+      undoTimer = 0;
+      if (gen !== undoGen) return;
+      noteUndoNow();
+    }, 80);
+  }
+
+  function flushUndo() {
+    if (!undoTimer) return;
+    clearTimeout(undoTimer);
+    undoTimer = 0;
+    noteUndoNow();
+  }
+
+  function resetUndoHistory() {
+    undoGen++;
+    clearTimeout(undoTimer);
+    undoTimer = 0;
+    undoPast = [];
+    undoFuture = [];
+    undoPresent = captureUndo();
+    syncUndoButtons();
+  }
+
+  function undoAction() {
+    if (undoLock) return;
+    flushUndo();
+    if (!undoPast.length) return;
+    undoFuture.push(undoPresent || captureUndo());
+    if (undoFuture.length > UNDO_CAP) undoFuture.shift();
+    applyUndoSnap(undoPast.pop());
+    setStatus("Undone.");
+  }
+
+  function redoAction() {
+    if (undoLock) return;
+    flushUndo();
+    if (!undoFuture.length) return;
+    undoPast.push(undoPresent || captureUndo());
+    if (undoPast.length > UNDO_CAP) undoPast.shift();
+    applyUndoSnap(undoFuture.pop());
+    setStatus("Redone.");
+  }
+
   function boot() {
     if (!engine || !time || !store) {
       setStatus("The replay scripts did not load.");
@@ -9746,19 +9970,24 @@
         renderTicket();
         renderPositions();
         scheduleSave();
+        noteUndo();
       },
       onBracketCancel: function () {
         renderTicket();
         renderPositions();
         scheduleSave();
+        noteUndo();
       },
       onBracketPrice: setBracketPrice,
       onReaddBracket: readdBracket,
       onReverse: reverseOpenPosition,
       onClose: function () { closeOpenPosition("Closed"); },
-      onStudiesChange: function () { scheduleSave(); },
-      onDrawingsChange: function () { scheduleSave(); },
-      onChartType: function () { paint(false, { keepRange: true }); },
+      onStudiesChange: function () { scheduleSave(); noteUndo(); },
+      onDrawingsChange: function () { scheduleSave(); noteUndo(); },
+      onChartType: function () { paint(false, { keepRange: true }); noteUndo(); },
+      historyState: function () { return { undo: undoPast.length, redo: undoFuture.length }; },
+      onUndo: function () { undoAction(); },
+      onRedo: function () { redoAction(); },
       onContextOrder: function (side, price, kind) { placeAt(side, price, kind); },
       onPrefillOrder: function (price, kind) { prefillOrder(price, kind); },
       orderQty: function () { return Math.max(1, Math.round(Number(S.settings.contracts) || 1)); },
