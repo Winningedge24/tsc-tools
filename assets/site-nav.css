@@ -265,19 +265,13 @@ html[data-theme="dark"] .site-menu .submenu a:focus-visible {
     box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent);
   }
 
-  /* The fixed tab bar sits on top of the iOS keyboard. Drop it while a field
-     is focused or the visual viewport shrinks, and while a replay session
-     owns the bottom of the screen. */
-  body.is-keyboard-open .app-tabs,
-  body.bt-mobile-replay .app-tabs {
+  /* The fixed tab bar sits on top of the iOS keyboard. Drop it only while a
+     field is focused or the visual viewport shrinks. Replay keeps the bar. */
+  body.is-keyboard-open .app-tabs {
     display: none !important;
   }
 
   body.is-keyboard-open.app-phone {
     padding-bottom: env(safe-area-inset-bottom);
-  }
-
-  body.bt-mobile-replay.app-phone {
-    padding-bottom: 0;
   }
 }
