@@ -121,6 +121,11 @@
     var railTool = {};
     DRAW_GROUPS.forEach(function (group) { railTool[group.id] = group.tools[0][0]; });
     var panDrag = null;
+    var priceLock = null;
+    var cursorLock = null;
+    var clipPrice = null;
+    var hoverPrice = null;
+    var treeGuard = 0;
     var eatMenu = false;
     var flyoutGroup = "";
     var bound = false;
@@ -392,7 +397,7 @@
             labelBackgroundColor: look.ink
           }
         },
-        handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+        handleScroll: { mouseWheel: true, pressedMouseMove: false, horzTouchDrag: true, vertTouchDrag: false },
         handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
       };
     }
@@ -1435,7 +1440,7 @@
       S.chart.applyOptions({
         handleScroll: {
           mouseWheel: true,
-          pressedMouseMove: true,
+          pressedMouseMove: false,
           horzTouchDrag: true,
           vertTouchDrag: false
         },
@@ -1714,8 +1719,34 @@
       menu.style.top = Math.round(top) + "px";
     }
 
+    function pushPriceLock() {
+      if (!S.chart) return;
+      var lock = priceLock;
+      function provider(original) {
+        if (lock) return { priceRange: { minValue: lock.from, maxValue: lock.to } };
+        return original ? original() : null;
+      }
+      if (S.candle) {
+        try { S.candle.applyOptions({ autoscaleInfoProvider: lock ? provider : autoscale }); } catch (err) { /* ignore */ }
+      }
+      Object.keys(slots).forEach(function (id) {
+        var slot = slots[id];
+        if (!slot || slot.chart !== S.chart || slot.type === "volume") return;
+        slot.series.forEach(function (series) {
+          try { series.applyOptions({ autoscaleInfoProvider: provider }); } catch (err2) { /* ignore */ }
+        });
+      });
+      pineSlots.forEach(function (slot) {
+        if (!slot || slot.pane) return;
+        try { slot.series.applyOptions({ autoscaleInfoProvider: provider }); } catch (err3) { /* ignore */ }
+      });
+      try { S.chart.priceScale("right").applyOptions({ autoScale: true }); } catch (err4) { /* ignore */ }
+    }
+
     function resetChartView() {
       if (!S.chart) return;
+      priceLock = null;
+      pushPriceLock();
       try { S.chart.priceScale("right").applyOptions({ autoScale: true }); } catch (err) { /* ignore */ }
       try { S.chart.timeScale().fitContent(); } catch (err2) { /* ignore */ }
       if (drawings) drawings.render();
@@ -1806,6 +1837,146 @@
       if (dialog.showModal && !dialog.open) dialog.showModal();
     }
 
+    function ctxIcon(name) {
+      var paths = {
+        reset: '<path d="M4 12a8 8 0 1 0 2.2-5.5"/><path d="M4 4v4h4"/>',
+        copy: '<rect x="8" y="8" width="10" height="12" rx="1.5"/><path d="M6 16H5.5A1.5 1.5 0 0 1 4 14.5v-9A1.5 1.5 0 0 1 5.5 4h7A1.5 1.5 0 0 1 14 5.5V6"/>',
+        paste: '<path d="M8 6h8v14H8z"/><path d="M10 6V4h4v2"/>',
+        hline: '<path d="M4 12h16"/><path d="M8 9v6M16 9v6"/>',
+        buy: '<path d="M12 19V6"/><path d="M7 11l5-5 5 5"/>',
+        sell: '<path d="M12 5v13"/><path d="M7 13l5 5 5-5"/>',
+        order: '<rect x="6" y="4" width="12" height="16" rx="1.5"/><path d="M9 9h6M9 13h6M9 17h4"/>',
+        lock: '<rect x="6" y="11" width="12" height="8" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+        tree: '<path d="M12 4v16M12 9h5M12 15H7"/>',
+        profile: '<path d="M5 19V9M10 19V5M15 19v-7M20 19V8"/>',
+        trash: '<path d="M5 7h14M9 7V5h6v2M8 7l1 12h6l1-12"/>',
+        gear: '<circle cx="12" cy="12" r="3"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/>'
+      };
+      return '<span class="bt-ctx-ico" aria-hidden="true"><svg viewBox="0 0 24 24">' + (paths[name] || "") + "</svg></span>";
+    }
+
+    function ctxItem(act, iconName, label, shortcut, extra) {
+      return '<button type="button" role="menuitem" data-ctx="' + act + '"' + (extra || "") + ">" +
+        ctxIcon(iconName) + '<span class="bt-ctx-label">' + label + "</span>" +
+        (shortcut ? "<kbd>" + shortcut + "</kbd>" : "") + "</button>";
+    }
+
+    function activePrice() {
+      if (hoverPrice != null && isFinite(hoverPrice)) return hoverPrice;
+      return deps.marketPrice ? deps.marketPrice() : null;
+    }
+
+    function orderKindFor(side, price) {
+      var market = deps.marketPrice ? deps.marketPrice() : null;
+      if (market == null || price == null || !isFinite(price)) return "limit";
+      if (side === "long") return price > market ? "stop" : "limit";
+      return price > market ? "limit" : "stop";
+    }
+
+    function pasteChart() {
+      function apply(text) {
+        var n = Number(String(text || "").replace(/,/g, "").trim());
+        if (!isFinite(n) || !drawings) return;
+        drawings.addHorizontal(n, cursorUtc());
+      }
+      if (clipPrice != null && isFinite(clipPrice)) {
+        apply(String(clipPrice));
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(apply).catch(function () {});
+      }
+    }
+
+    function removeIndicators() {
+      S.studies = [];
+      selectedId = "";
+      settingsId = "";
+      sync();
+      touch();
+    }
+
+    function ensureObjectTree() {
+      var box = $("object-tree");
+      if (box) return box;
+      box = document.createElement("div");
+      box.id = "object-tree";
+      box.className = "bt-object-tree";
+      box.hidden = true;
+      box.setAttribute("role", "dialog");
+      box.setAttribute("aria-label", "Object tree");
+      document.body.appendChild(box);
+      box.addEventListener("click", function (event) {
+        var btn = event.target && event.target.closest ? event.target.closest("[data-tree]") : null;
+        if (!btn) return;
+        var kind = btn.getAttribute("data-tree");
+        if (kind === "study") {
+          selectedId = btn.getAttribute("data-id") || "";
+          renderLegendStructure();
+        } else if (kind === "draw" && drawings && drawings.select) {
+          drawings.select(btn.getAttribute("data-id"));
+          syncSwatch();
+        }
+      });
+      return box;
+    }
+
+    function renderObjectTree() {
+      var box = ensureObjectTree();
+      var studies = S.studies || [];
+      var draws = drawings && drawings.exportItems ? drawings.exportItems() : [];
+      var html = "<h3>Indicators</h3>";
+      if (!studies.length) html += "<p class=\"bt-menu-note\">No indicators</p>";
+      else {
+        html += "<ul>";
+        studies.forEach(function (study) {
+          html += '<li><button type="button" data-tree="study" data-id="' + deps.esc(study.id) + '">' + deps.esc(labelOf(study)) + "</button></li>";
+        });
+        html += "</ul>";
+      }
+      html += "<h3>Drawings</h3>";
+      if (!draws.length) html += "<p class=\"bt-menu-note\">No drawings</p>";
+      else {
+        html += "<ul>";
+        draws.forEach(function (item) {
+          html += '<li><button type="button" data-tree="draw" data-id="' + deps.esc(item.id) + '">' + deps.esc(item.type || "Drawing") + "</button></li>";
+        });
+        html += "</ul>";
+      }
+      box.innerHTML = html;
+    }
+
+    function toggleObjectTree(x, y) {
+      var box = ensureObjectTree();
+      var open = box.hidden;
+      box.hidden = !open;
+      treeGuard = Date.now();
+      if (!open) return;
+      renderObjectTree();
+      placeFixed(box, x || 80, y || 80);
+    }
+
+    function runChartAction(act, price) {
+      var priced = price != null && isFinite(price);
+      if (act === "reset") resetChartView();
+      else if (act === "copy" && priced) {
+        clipPrice = price;
+        copyText(deps.px ? deps.px(price) : String(price));
+      } else if (act === "paste") pasteChart();
+      else if (act === "hline" && drawings && priced) drawings.addHorizontal(price, cursorUtc());
+      else if (act === "buy" && priced && deps.onContextOrder) deps.onContextOrder("long", price, orderKindFor("long", price));
+      else if (act === "sell" && priced && deps.onContextOrder) deps.onContextOrder("short", price, orderKindFor("short", price));
+      else if (act === "prefill" && priced && deps.onPrefillOrder) deps.onPrefillOrder(price, orderKindFor("long", price));
+      else if (act === "lock") cursorLock = cursorLock == null ? (S.painted && S.hover != null && S.painted[S.hover] ? S.painted[S.hover].time : (S.painted && S.painted.length ? S.painted[S.painted.length - 1].time : null)) : null;
+      else if (act === "tree") toggleObjectTree(72, 72);
+      else if (act === "profile") toggleProfile();
+      else if (act === "remove-ind") removeIndicators();
+      else if (act === "remove-draw" && drawings && drawings.clearAll) drawings.clearAll();
+      else if (act === "delete" && drawings) drawings.deleteSelected();
+      else if (act === "colors") openBarColors();
+      syncSwatch();
+    }
+
     function ensureChartMenu() {
       var menu = $("chart-context");
       if (menu) return menu;
@@ -1821,19 +1992,13 @@
         var btn = event.target && event.target.closest ? event.target.closest("[data-ctx]") : null;
         if (!btn || btn.disabled) return;
         event.preventDefault();
+        event.stopPropagation();
         var act = btn.getAttribute("data-ctx");
         var price = Number(menu.getAttribute("data-price"));
-        if (act === "reset") resetChartView();
-        else if (act === "copy") copyText(isFinite(price) ? (deps.px ? deps.px(price) : String(price)) : "");
-        else if (act === "hline" && drawings && isFinite(price)) drawings.addHorizontal(price, cursorUtc());
-        else if (act === "hide" && drawings && drawings.setHidden) drawings.setHidden(!drawings.getHidden());
-        else if (act === "remove" && drawings && drawings.clearAll) {
-          if (window.confirm("Remove all drawings?")) drawings.clearAll();
-        } else if (act === "delete" && drawings) drawings.deleteSelected();
-        else if (act === "profile") toggleProfile();
-        else if (act === "colors") openBarColors();
-        closeChartMenu();
-        syncSwatch();
+        if (act === "tree") treeGuard = Date.now();
+        runChartAction(act, price);
+        if (act !== "tree") closeChartMenu();
+        else closeChartMenu();
       });
       return menu;
     }
@@ -1846,16 +2011,32 @@
       var menu = ensureChartMenu();
       var price = info && info.price;
       var priced = price != null && isFinite(price);
-      var hidden = drawings && drawings.getHidden && drawings.getHidden();
+      var text = priced ? (deps.px ? deps.px(price) : String(price)) : "";
+      var qty = deps.orderQty ? deps.orderQty() : 1;
+      var symbol = deps.orderSymbol ? deps.orderSymbol() : "contract";
+      var buyKind = priced ? orderKindFor("long", price) : "limit";
+      var sellKind = priced ? orderKindFor("short", price) : "stop";
+      var indCount = (S.studies || []).length;
+      var drawCount = drawings && drawings.exportItems ? drawings.exportItems().length : 0;
       var html = "";
-      if (info && info.hit) html += '<button type="button" role="menuitem" data-ctx="delete">Delete drawing</button>';
-      html += '<button type="button" role="menuitem" data-ctx="reset">Reset chart view</button>';
-      html += '<button type="button" role="menuitem" data-ctx="copy"' + (priced ? "" : " disabled") + ">Copy price at cursor</button>";
-      html += '<button type="button" role="menuitem" data-ctx="hline"' + (priced ? "" : " disabled") + ">Add horizontal line at cursor price</button>";
-      html += '<button type="button" role="menuitem" data-ctx="hide">' + (hidden ? "Show drawings" : "Hide drawings") + "</button>";
-      html += '<button type="button" role="menuitem" data-ctx="remove">Remove drawings</button>';
-      html += '<button type="button" role="menuitem" data-ctx="profile">Toggle Session Volume Profile</button>';
-      html += '<button type="button" role="menuitem" data-ctx="colors">Chart &amp; Bar Colors…</button>';
+      html += ctxItem("reset", "reset", "Reset chart view", "Alt + R");
+      html += '<div class="bt-ctx-sep" role="separator"></div>';
+      html += ctxItem("copy", "copy", "Copy price " + (text || ""), "", priced ? "" : " disabled");
+      html += ctxItem("paste", "paste", "Paste", "Ctrl + V");
+      html += '<div class="bt-ctx-sep" role="separator"></div>';
+      html += ctxItem("hline", "hline", "Add horizontal line at " + (text || "price") + "…", "Alt + H", priced ? "" : " disabled");
+      html += ctxItem("buy", "buy", "Buy " + qty + " " + deps.esc(symbol) + " @ " + (text || "price") + " " + buyKind, "Alt + Shift + B", priced ? "" : " disabled");
+      html += ctxItem("sell", "sell", "Sell " + qty + " " + deps.esc(symbol) + " @ " + (text || "price") + " " + sellKind, "", priced ? "" : " disabled");
+      html += ctxItem("prefill", "order", "Add order on " + deps.esc(symbol) + " @ " + (text || "price") + "…", "Shift + T", priced ? "" : " disabled");
+      html += '<div class="bt-ctx-sep" role="separator"></div>';
+      html += ctxItem("lock", "lock", "Lock vertical cursor line by time", "", cursorLock != null ? ' class="is-on" aria-checked="true"' : "");
+      html += '<div class="bt-ctx-sep" role="separator"></div>';
+      html += ctxItem("tree", "tree", "Object tree", "");
+      html += ctxItem("profile", "profile", "Toggle Session Volume Profile", "");
+      html += ctxItem("remove-ind", "trash", "Remove " + indCount + " indicator" + (indCount === 1 ? "" : "s"), "");
+      if (drawCount) html += ctxItem("remove-draw", "trash", "Remove " + drawCount + " drawing" + (drawCount === 1 ? "" : "s"), "");
+      html += '<div class="bt-ctx-sep" role="separator"></div>';
+      html += ctxItem("colors", "gear", "Settings…", "");
       menu.innerHTML = html;
       if (priced) menu.setAttribute("data-price", String(price));
       else menu.removeAttribute("data-price");
@@ -1986,13 +2167,22 @@
         }
         if (panDrag.price && panDrag.perPx && dy !== 0) {
           var dPrice = dy * panDrag.perPx;
-          try {
-            S.chart.priceScale("right").applyOptions({ autoScale: false });
-            S.chart.priceScale("right").setVisibleRange({
-              from: panDrag.price.from + dPrice,
-              to: panDrag.price.to + dPrice
-            });
-          } catch (err2) { /* ignore */ }
+          var fromPx = panDrag.price.from + dPrice;
+          var toPx = panDrag.price.to + dPrice;
+          var scale = null;
+          try { scale = S.chart.priceScale("right"); } catch (errScale) { scale = null; }
+          if (scale && typeof scale.setVisibleRange === "function") {
+            try {
+              scale.applyOptions({ autoScale: false });
+              scale.setVisibleRange({ from: fromPx, to: toPx });
+            } catch (err2) {
+              priceLock = { from: fromPx, to: toPx };
+              pushPriceLock();
+            }
+          } else {
+            priceLock = { from: fromPx, to: toPx };
+            pushPriceLock();
+          }
           if (drawings) drawings.render();
         }
         return true;
@@ -2111,6 +2301,12 @@
         }
         var cursor = hitLine(event) ? "ns-resize" : (drawings ? drawings.cursorFor(event) : "");
         el.style.cursor = cursor;
+        var seen = priceAt(event);
+        if (seen != null && isFinite(seen)) hoverPrice = seen;
+      }, true);
+      document.addEventListener("pointermove", function (event) {
+        if (!panDrag || panDrag.id !== event.pointerId) return;
+        movePan(event);
       }, true);
       function endPointer(event) {
         if (event && event.pointerId != null) delete pointers[event.pointerId];
@@ -2413,6 +2609,7 @@
     }
 
     function autoscale(original) {
+      if (priceLock) return { priceRange: { minValue: priceLock.from, maxValue: priceLock.to } };
       var res = original();
       if (!res || !res.priceRange) return res;
       var pos = S.engine && S.engine.position;
@@ -2902,7 +3099,19 @@
       });
       S.chart.subscribeCrosshairMove(function (param) {
         if (crossLock) return;
-        S.hover = param && param.time != null ? timeIndex(S.painted, param.time) : null;
+        if (cursorLock != null && S.candle && param) {
+          var price = null;
+          try {
+            var row = S.painted && S.hover != null ? S.painted[S.hover] : null;
+            price = row ? row.close : (deps.marketPrice ? deps.marketPrice() : null);
+          } catch (err) { price = null; }
+          if (price != null) {
+            crossLock = true;
+            try { S.chart.setCrosshairPosition(price, cursorLock, S.candle); } catch (err2) { /* ignore */ }
+            crossLock = false;
+          }
+        }
+        S.hover = cursorLock != null ? timeIndex(S.painted, cursorLock) : (param && param.time != null ? timeIndex(S.painted, param.time) : null);
         renderLegendValues();
         syncCrosshair(param);
       });
@@ -2910,6 +3119,20 @@
       initDrawings();
       sync();
       applyPriceFormat();
+      el.__btView = function () {
+        var price = null;
+        var range = null;
+        try { price = S.candle.coordinateToPrice((el.clientHeight || 1) / 2); } catch (err) { price = null; }
+        try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err2) { range = null; }
+        return {
+          price: price,
+          from: range ? range.from : null,
+          to: range ? range.to : null,
+          autoScale: (function () {
+            try { return S.chart.priceScale("right").options().autoScale; } catch (err3) { return null; }
+          })()
+        };
+      };
     }
 
     function applyPriceFormat() {
@@ -2963,9 +3186,46 @@
       });
       document.addEventListener("click", function (event) {
         var menu = $("chart-context");
-        if (!menu || menu.hidden) return;
-        if (menu.contains(event.target)) return;
-        closeChartMenu();
+        if (menu && !menu.hidden && !menu.contains(event.target)) closeChartMenu();
+        var tree = $("object-tree");
+        if (!tree || tree.hidden) return;
+        if (Date.now() - treeGuard < 400) return;
+        if (tree.contains(event.target)) return;
+        tree.hidden = true;
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+          closeChartMenu();
+          var tree = $("object-tree");
+          if (tree) tree.hidden = true;
+        }
+        var tag = event.target && event.target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (event.target && event.target.isContentEditable)) return;
+        var key = event.key || "";
+        if (event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey && key.toLowerCase() === "r") {
+          event.preventDefault();
+          resetChartView();
+          return;
+        }
+        var price = activePrice();
+        if (event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey && key.toLowerCase() === "h") {
+          event.preventDefault();
+          runChartAction("hline", price);
+          return;
+        }
+        if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && key.toLowerCase() === "b") {
+          event.preventDefault();
+          runChartAction("buy", price);
+          return;
+        }
+        if (!event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && key.toLowerCase() === "t") {
+          event.preventDefault();
+          runChartAction("prefill", price);
+          return;
+        }
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && key.toLowerCase() === "v") {
+          pasteChart();
+        }
       });
       var typeBtn = $("chart-type-btn");
       if (typeBtn) {

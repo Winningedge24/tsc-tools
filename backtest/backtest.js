@@ -21,13 +21,12 @@
   var THEME_KEY = "tsc-bt-theme";
   var OTAB_KEY = "tsc-bt-order-tabs";
   var OTABS = [
-    { id: "market", label: "Market" },
-    { id: "limit", label: "Limit" },
-    { id: "stop", label: "Stop" },
+    { id: "order", label: "Order" },
     { id: "bracket", label: "Bracket" }
   ];
   var chartUi = null;
-  var orderTab = "market";
+  var orderTab = "order";
+  var bracketOpen = false;
 
   var S = {
     bars: [],
@@ -405,12 +404,15 @@
     var side = S.settings.orderSide === "short" ? "short" : "long";
     if ($("side-sell")) $("side-sell").setAttribute("aria-pressed", side === "short" ? "true" : "false");
     if ($("side-buy")) $("side-buy").setAttribute("aria-pressed", side === "long" ? "true" : "false");
-    var kind = orderTab || (($("order-type") && $("order-type").value) || "market");
     document.querySelectorAll("[data-otype]").forEach(function (btn) {
-      btn.setAttribute("aria-selected", btn.getAttribute("data-otype") === kind ? "true" : "false");
+      btn.setAttribute("aria-selected", btn.getAttribute("data-otype") === orderTab ? "true" : "false");
     });
     var orderKind = ($("order-type") && $("order-type").value) || "market";
-    if ($("order-price-row")) $("order-price-row").hidden = orderTab === "bracket" || orderKind === "market";
+    if ($("order-price-row")) $("order-price-row").hidden = orderKind === "market";
+    var config = $("bracket-config");
+    if (config) config.hidden = !(bracketOpen || orderTab === "bracket");
+    var gear = $("bracket-gear");
+    if (gear) gear.setAttribute("aria-expanded", config && !config.hidden ? "true" : "false");
     document.querySelectorAll("[data-qty]").forEach(function (btn) {
       var key = btn.getAttribute("data-qty");
       btn.classList.toggle("is-on", key === String(S.settings.contracts || 1));
@@ -418,8 +420,8 @@
     var dollars = (S.settings.stopUnit === "usd" && S.settings.targetUnit === "usd");
     if ($("mode-points")) $("mode-points").setAttribute("aria-pressed", dollars ? "false" : "true");
     if ($("mode-dollars")) $("mode-dollars").setAttribute("aria-pressed", dollars ? "true" : "false");
-    if ($("stop-label")) $("stop-label").textContent = dollars ? "Stop (dollars)" : "Stop (points)";
-    if ($("target-label")) $("target-label").textContent = dollars ? "Target (dollars)" : "Target (points)";
+    if ($("mode-points") && $("stop-label")) $("stop-label").textContent = dollars ? "Stop (dollars)" : "Stop (points)";
+    if ($("mode-points") && $("target-label")) $("target-label").textContent = dollars ? "Target (dollars)" : "Target (points)";
   }
 
   function resetEngine() {
@@ -755,6 +757,11 @@
     var noSize = !(qty >= 1);
     if ($("btn-buy")) $("btn-buy").disabled = flatBlocked || noSize;
     if ($("btn-sell")) $("btn-sell").disabled = flatBlocked || noSize;
+    if ($("join-bid")) $("join-bid").disabled = flatBlocked || noSize;
+    if ($("join-ask")) $("join-ask").disabled = flatBlocked || noSize;
+    var orderWord = (($("order-type") && $("order-type").value) || "market").toUpperCase();
+    if ($("btn-buy")) $("btn-buy").textContent = "BUY +" + Math.max(qty, 0) + " @ " + orderWord;
+    if ($("btn-sell")) $("btn-sell").textContent = "SELL -" + Math.max(qty, 0) + " @ " + orderWord;
     if ($("breakeven")) $("breakeven").disabled = !pos;
     if ($("flatten")) $("flatten").disabled = !pos;
     if ($("instrument")) $("instrument").disabled = !!pos;
@@ -773,7 +780,7 @@
       } else {
         var mark = S.bars[S.cursor] ? engine.unrealized(S.engine, S.bars[S.cursor]) : 0;
         var signed = (mark > 0 ? "+" : "") + engine.money(mark);
-        var text = (pos.side === "long" ? "Long " : "Short ") + pos.contracts + " @ " + px(pos.entry) + " · " + signed;
+        var text = (pos.side === "long" ? "LONG +" : "SHORT -") + pos.contracts + " @ " + px(pos.entry) + " · " + signed;
         open.textContent = text;
         open.className = "bt-open is-pill " + (mark > 0 ? "good" : mark < 0 ? "bad" : "");
         if (badge) {
@@ -849,8 +856,10 @@
     var flatAll = $("btn-flatten-all");
     var cancel = $("btn-cancel");
     if (rev) rev.disabled = !pos;
-    if (flatAll) flatAll.disabled = !pos;
+    if (flatAll) flatAll.disabled = !pos && !(S.engine && S.engine.pending);
     if (cancel) cancel.disabled = !(S.engine && S.engine.pending);
+    var cancelOrders = $("btn-cancel-orders");
+    if (cancelOrders) cancelOrders.disabled = !(S.engine && S.engine.pending);
     renderQuotes();
     renderContractInfo();
   }
@@ -1958,8 +1967,8 @@
       side: side,
       contracts: qty,
       riskMode: S.settings.riskMode,
-      stopDist: S.settings.stopDist,
-      targetDist: S.settings.targetDist,
+      stopDist: bracketOn() ? S.settings.stopDist : null,
+      targetDist: bracketOn() ? S.settings.targetDist : null,
       attempt: S.selectedAccount || undefined
     });
     syncSelectedBook();
@@ -1976,6 +1985,46 @@
     } else if (result.trade) {
       setStatus("Closed " + beforeSide + " " + before + " at " + px(result.trade.exit) + ". Flat.");
     }
+  }
+
+  function orderKindAt(side, price) {
+    var bar = S.bars.length ? S.bars[Math.min(S.cursor, S.bars.length - 1)] : null;
+    var last = bar ? bar.c : null;
+    if (last == null || price == null || !isFinite(price)) return "limit";
+    if (side === "long") return Number(price) > last ? "stop" : "limit";
+    return Number(price) > last ? "limit" : "stop";
+  }
+
+  function setOrderDraft(kind, price) {
+    if ($("order-type") && kind) {
+      $("order-type").value = kind;
+      $("order-type").dispatchEvent(new Event("change"));
+    }
+    if (kind && kind !== "market" && $("order-price") && price != null && isFinite(Number(price))) {
+      $("order-price").value = String(price);
+    }
+    renderTicket();
+  }
+
+  function prefillOrder(price, kind) {
+    var next = kind || "limit";
+    setOrderDraft(next, price);
+    setStatus("Order panel set to " + next + " at " + px(price) + ".");
+  }
+
+  function placeAt(side, price, kind) {
+    setOrderDraft(kind || orderKindAt(side, price), price);
+    place(side);
+  }
+
+  function joinSide(side) {
+    var bar = S.bars[S.cursor];
+    if (!bar) return;
+    var tick = tickSize();
+    if (!(tick > 0)) tick = Math.abs(bar.c) >= 100 ? 0.25 : 0.01;
+    var price = side === "short" ? bar.c + tick : bar.c;
+    setOrderDraft("limit", price);
+    place(side);
   }
 
   function place(side) {
@@ -2025,8 +2074,8 @@
       side: side,
       contracts: S.settings.contracts,
       riskMode: S.settings.riskMode,
-      stopDist: S.settings.stopDist,
-      targetDist: S.settings.targetDist,
+      stopDist: bracketOn() ? S.settings.stopDist : null,
+      targetDist: bracketOn() ? S.settings.targetDist : null,
       attempt: S.selectedAccount || undefined
     };
     if (kind !== "market") {
@@ -3078,25 +3127,30 @@
     });
   }
 
+  function bracketOn() {
+    var pick = $("bracket-enabled");
+    return !pick || pick.value !== "off";
+  }
+
   function readOrderTabs() {
-    var hidden = [];
-    var active = "market";
+    var hidden = ["bracket"];
+    var active = "order";
     try {
       var raw = JSON.parse(localStorage.getItem(OTAB_KEY) || "");
-      if (raw && Array.isArray(raw.hidden)) {
-        hidden = raw.hidden.filter(function (id) {
-          return OTABS.some(function (tab) { return tab.id === id; });
-        });
+      var knownActive = raw && OTABS.some(function (tab) { return tab.id === raw.active; });
+      if (raw && knownActive) {
+        active = raw.active;
+        if (Array.isArray(raw.hidden)) {
+          hidden = raw.hidden.filter(function (id) {
+            return OTABS.some(function (tab) { return tab.id === id; });
+          });
+        }
       }
-      if (raw && OTABS.some(function (tab) { return tab.id === raw.active; })) active = raw.active;
     } catch (err) { /* defaults */ }
-    if (hidden.indexOf(active) !== -1) {
-      active = "";
-      for (var i = 0; i < OTABS.length; i++) {
-        if (hidden.indexOf(OTABS[i].id) === -1) { active = OTABS[i].id; break; }
-      }
-    }
-    return { hidden: hidden, active: active || "market" };
+    if (hidden.indexOf("order") !== -1 && hidden.length >= OTABS.length) hidden = ["bracket"];
+    if (hidden.indexOf(active) !== -1) active = "order";
+    if (!OTABS.some(function (tab) { return tab.id === active; })) active = "order";
+    return { hidden: hidden, active: active };
   }
 
   function writeOrderTabs(state) {
@@ -3140,17 +3194,7 @@
     state.active = id;
     writeOrderTabs(state);
     orderTab = id;
-    var bracket = id === "bracket";
-    var orderPane = $("ticket-pane-order");
-    var bracketPane = $("ticket-pane-bracket");
-    var foot = document.querySelector("#ticket .bt-ticket-foot");
-    if (orderPane) orderPane.hidden = bracket;
-    if (bracketPane) bracketPane.hidden = !bracket;
-    if (foot) foot.hidden = bracket;
-    if (!bracket && $("order-type") && $("order-type").value !== id) {
-      $("order-type").value = id;
-      $("order-type").dispatchEvent(new Event("change"));
-    }
+    if (id === "bracket") bracketOpen = true;
     closeOrderAddMenu();
     renderOrderTabs();
     renderTicket();
@@ -3233,6 +3277,14 @@
     var end = api.utcDay(S.bars[S.bars.length - 1].t);
     if (!api.validDate(start) || !api.validDate(end) || end < start) return null;
     return { start: start, end: end };
+  }
+
+  function switchRange() {
+    var api = dbApi();
+    var start = $("switch-start") && $("switch-start").value;
+    var end = $("switch-end") && $("switch-end").value;
+    if (api && api.validDate(start) && api.validDate(end) && end >= start) return { start: start, end: end };
+    return sessionRangeDates();
   }
 
   function setSwitchCost(text, hide) {
@@ -3373,7 +3425,7 @@
     var gen = (S.switchGen || 0) + 1;
     S.switchGen = gen;
     var root = api.rootOf(input.value);
-    var range = sessionRangeDates();
+    var range = switchRange();
     S.switchPlan = null;
     S.switchCost = null;
     var map = $("switch-map");
@@ -3458,7 +3510,7 @@
   function runSymbolSwitch() {
     if (S.switchBusy) return;
     var api = dbApi();
-    var range = sessionRangeDates();
+    var range = switchRange();
     var root = api ? api.rootOf($("switch-symbol").value) : "";
     if (!root || !range) {
       setSwitchError("Load a replay and enter a CME symbol first.");
@@ -3502,10 +3554,12 @@
     var dialog = $("symbol-dialog");
     if (!dialog) return;
     var range = sessionRangeDates();
+    if ($("switch-start") && range) $("switch-start").value = range.start;
+    if ($("switch-end") && range) $("switch-end").value = range.end;
     var label = $("switch-range");
     if (label) {
       label.textContent = range
-        ? ("Date range " + range.start + " to " + range.end + " · timeframe " + (S.tf || "1m") + ". Same eval, account, and balance.")
+        ? ("Same eval, account, balance, and " + (S.tf || "1m") + " timeframe.")
         : "Load a replay before switching symbols.";
     }
     var input = $("switch-symbol");
@@ -3537,6 +3591,18 @@
     if ($("tv-symbol")) $("tv-symbol").addEventListener("click", openSymbolSwitch);
     if ($("switch-cancel")) $("switch-cancel").addEventListener("click", closeSymbolSwitch);
     if ($("switch-fetch")) $("switch-fetch").addEventListener("click", runSymbolSwitch);
+    if ($("symbol-dialog")) {
+      $("symbol-dialog").addEventListener("click", function (event) {
+        if (event.target === this) closeSymbolSwitch();
+      });
+    }
+    ["switch-start", "switch-end"].forEach(function (id) {
+      if (!$(id)) return;
+      $(id).addEventListener("change", function () {
+        clearTimeout(S.switchTimer);
+        S.switchTimer = setTimeout(refreshSwitchQuote, 200);
+      });
+    });
     if ($("switch-symbol")) {
       $("switch-symbol").addEventListener("input", function () {
         renderSwitchSuggest(this.value);
@@ -3782,7 +3848,7 @@
     if ($("mode-points")) $("mode-points").addEventListener("click", function () { setBracketMode(false); });
     if ($("mode-dollars")) $("mode-dollars").addEventListener("click", function () { setBracketMode(true); });
     renderOrderTabs();
-    selectOrderTab(readOrderTabs().active || "market");
+    selectOrderTab(readOrderTabs().active || "order");
     document.querySelectorAll("[data-risk]").forEach(function (btn) {
       btn.addEventListener("click", function () { setRiskSizing(btn.getAttribute("data-risk")); });
     });
@@ -3829,7 +3895,29 @@
       return closed;
     }
     $("flatten").addEventListener("click", function () { closeOpen("Closed"); });
-    if ($("btn-flatten-all")) $("btn-flatten-all").addEventListener("click", function () { closeOpen("Flattened"); });
+    if ($("btn-flatten-all")) $("btn-flatten-all").addEventListener("click", function () {
+      if (S.engine && S.engine.pending) S.engine.pending = null;
+      if (S.engine && S.engine.position) closeOpen("Flattened");
+      else {
+        renderLive();
+        scheduleSave();
+        setStatus("Flattened. Working orders canceled.");
+      }
+    });
+    if ($("btn-cancel-orders")) $("btn-cancel-orders").addEventListener("click", function () {
+      if ($("btn-cancel")) $("btn-cancel").click();
+    });
+    if ($("join-bid")) $("join-bid").addEventListener("click", function () { joinSide("long"); });
+    if ($("join-ask")) $("join-ask").addEventListener("click", function () { joinSide("short"); });
+    if ($("bracket-gear")) $("bracket-gear").addEventListener("click", function () {
+      bracketOpen = !bracketOpen;
+      if (orderTab === "bracket") bracketOpen = true;
+      renderTicket();
+    });
+    if ($("bracket-enabled")) $("bracket-enabled").addEventListener("change", function () {
+      renderTicket();
+      scheduleSave();
+    });
     if ($("btn-reverse")) $("btn-reverse").addEventListener("click", function () {
       if (!S.engine || !S.engine.position) return;
       var side = S.engine.position.side === "long" ? "short" : "long";
@@ -8138,6 +8226,14 @@
       onStudiesChange: function () { scheduleSave(); },
       onDrawingsChange: function () { scheduleSave(); },
       onChartType: function () { paint(false, { keepRange: true }); },
+      onContextOrder: function (side, price, kind) { placeAt(side, price, kind); },
+      onPrefillOrder: function (price, kind) { prefillOrder(price, kind); },
+      orderQty: function () { return Math.max(1, Math.round(Number(S.settings.contracts) || 1)); },
+      orderSymbol: function () { return contractSymbol(); },
+      marketPrice: function () {
+        var bar = S.bars.length ? S.bars[Math.min(S.cursor, S.bars.length - 1)] : null;
+        return bar ? bar.c : null;
+      },
       barPickActive: function () { return !!S.barPick; },
       onBarPick: onBarPick,
       repaint: function () { paint(false); },
