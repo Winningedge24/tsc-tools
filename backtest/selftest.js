@@ -1070,6 +1070,18 @@ check("new session cloud upsert and 100 MB dataset quota", function () {
     { id: "ds-mnq", filename: "mnq.csv", symbol: "MNQ", storagePath: "", compressedBytes: skipped, savedAt: "2026-12-12T10:00:00.000Z" }
   ], 90 * 1024 * 1024);
   assert.strictEqual(full.length, 0);
+  assert.strictEqual(store.datasetAvailability({ onDevice: true, storagePath: "" }), "local");
+  assert.strictEqual(store.datasetAvailabilityLabel({ onDevice: true, storagePath: "" }), "Available");
+  assert.strictEqual(store.datasetAvailability({ onDevice: false, storagePath: "user-1/a.json.gz" }), "cloud");
+  assert.strictEqual(store.datasetAvailabilityLabel({ onDevice: false, storagePath: "user-1/a.json.gz" }), "Cloud synced");
+  assert.strictEqual(store.datasetAvailability({ onDevice: true, storagePath: "user-1/a.json.gz" }), "cloud");
+  assert.strictEqual(store.datasetAvailability({ onDevice: false, storagePath: "" }), "other");
+  assert.strictEqual(store.datasetAvailability({ storagePath: "   " }), "other");
+  assert.strictEqual(store.datasetAvailabilityLabel({ storagePath: "" }), "On another device");
+  assert.strictEqual(store.datasetCanReuse({ onDevice: false, storagePath: "" }), false);
+  assert.strictEqual(store.datasetCanReuse({ onDevice: true, storagePath: "" }), true);
+  assert.strictEqual(store.datasetCanReuse({ onDevice: false, storagePath: "user-1/a.json.gz" }), true);
+  assert.ok(store.DATASET_OTHER_DEVICE.indexOf("only saved on the device where it was downloaded") !== -1);
 });
 
 check("databento roots, coverage, presets, and credits", function () {

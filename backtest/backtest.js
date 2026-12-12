@@ -4290,11 +4290,12 @@
       if (empty) empty.hidden = true;
       list.innerHTML = items.map(function (row) {
         var range = datasetRangeLabel(row);
+        var place = datasetPlace(row);
         var meta = (range ? range + " · " : "") + "$0 instant";
-        return '<li class="bt-library-item"><button type="button" class="bt-library-pick" data-switch-dataset="' + esc(row.id) + '">' +
+        return '<li class="bt-library-item"><button type="button" class="bt-library-pick" data-switch-dataset="' + esc(row.id) + '" data-availability="' + esc(place.id) + '">' +
           '<span class="bt-library-symbol">' + esc(row.symbol || "CSV") + "</span>" +
           '<span class="bt-library-name">' + esc(row.filename || row.name || "Saved data") + "</span>" +
-          '<span class="bt-library-meta">' + esc(meta) + "</span></button></li>";
+          '<span class="bt-library-meta">' + datasetPlaceHtml(place) + (meta ? " · " + esc(meta) : "") + "</span></button></li>";
       }).join("");
     }).catch(function () { if (empty) empty.hidden = false; });
   }
@@ -4788,6 +4789,10 @@
     if ($("switch-saved")) $("switch-saved").addEventListener("click", function (event) {
       var picked = event.target.closest ? event.target.closest("[data-switch-dataset]") : null;
       if (!picked) return;
+      if (picked.getAttribute("data-availability") === "other") {
+        setSwitchError(otherDeviceMessage());
+        return;
+      }
       openDataset(picked.getAttribute("data-switch-dataset"), "saved data").then(function (dataset) {
         if (!dataset || !dataset.bars || dataset.bars.length < 2) throw new Error("That saved dataset could not be opened.");
         switchChartDataset(dataset);
@@ -7183,7 +7188,7 @@
   function quotaText(result) {
     var used = result && result.used ? result.used : 0;
     var next = result && result.next ? result.next : 0;
-    return "Saved datasets are over the 10 MB limit (" + formatBytes(used) + " used, this file is " + formatBytes(next) + " compressed). Delete an older dataset to free space.";
+    return "Saved datasets are over the 100 MB limit (" + formatBytes(used) + " used, this file is " + formatBytes(next) + " compressed). Delete an older dataset to free space.";
   }
 
   function setCreateQuota(text) {
@@ -7257,6 +7262,27 @@
     return zoneWhen(meta.start) + " – " + zoneWhen(meta.end);
   }
 
+  function otherDeviceMessage() {
+    return store.DATASET_OTHER_DEVICE || "This file is only saved on the device where it was downloaded. Open Backtest there while signed in to sync it to the cloud.";
+  }
+
+  function datasetPlace(row) {
+    var id = "local";
+    if (store.datasetAvailability) id = store.datasetAvailability(row);
+    else if (!row || (!row.onDevice && !String(row.storagePath || "").trim())) id = "other";
+    else if (String(row.storagePath || "").trim()) id = "cloud";
+    var label = store.datasetAvailabilityLabel ? store.datasetAvailabilityLabel(row) : (
+      id === "other" ? "On another device" : id === "cloud" ? "Cloud synced" : "Available"
+    );
+    return { id: id, label: label };
+  }
+
+  function datasetPlaceHtml(place) {
+    if (!place || !place.label) return "";
+    var id = place.id === "cloud" || place.id === "other" ? place.id : "local";
+    return "<span class=\"bt-library-place is-" + id + "\">" + esc(place.label) + "</span>";
+  }
+
   function renderDatasetLibrary() {
     var host = $("create-library");
     var list = $("create-library-list");
@@ -7275,16 +7301,17 @@
       list.innerHTML = items.map(function (row) {
         var size = row.compressedBytes ? formatBytes(row.compressedBytes) : "";
         var range = datasetRangeLabel(row);
+        var place = datasetPlace(row);
         var bits = [];
         if (range) bits.push(range);
         if (size) bits.push(size);
         else if (row.barCount) bits.push(Number(row.barCount).toLocaleString() + " bars");
         var meta = bits.join(" · ");
         return "<li class=\"bt-library-item\">" +
-          "<button type=\"button\" class=\"bt-library-pick\" data-pick-dataset=\"" + esc(row.id) + "\">" +
+          "<button type=\"button\" class=\"bt-library-pick\" data-pick-dataset=\"" + esc(row.id) + "\" data-availability=\"" + esc(place.id) + "\">" +
           "<span class=\"bt-library-symbol\">" + esc(row.symbol || "CSV") + "</span>" +
           "<span class=\"bt-library-name\">" + esc(row.filename || "Upload") + "</span>" +
-          (meta ? "<span class=\"bt-library-meta\">" + esc(meta) + "</span>" : "") +
+          "<span class=\"bt-library-meta\">" + datasetPlaceHtml(place) + (meta ? " · " + esc(meta) : "") + "</span>" +
           "</button>" +
           "<button type=\"button\" class=\"bt-textbtn bt-library-delete\" data-delete-dataset=\"" + esc(row.id) + "\" aria-label=\"Delete " + esc(row.filename || row.symbol || "dataset") + "\">Delete</button>" +
           "</li>";
@@ -8720,6 +8747,7 @@
     return load.then(function (rows) {
       var jobs = (rows || []).map(function (row) {
         if (!row || row.demo) return Promise.resolve(null);
+        if (store.datasetCanReuse && !store.datasetCanReuse(row)) return Promise.resolve(null);
         var sym = api.rootOf(row.symbol) || api.rootOf(row.filename) || api.rootOf(row.name);
         if (sym !== root) return Promise.resolve(null);
         if (row.start != null && row.end != null && isFinite(Number(row.start)) && isFinite(Number(row.end))) {
@@ -8736,6 +8764,8 @@
             start: dataset.bars[0].t,
             end: dataset.bars[dataset.bars.length - 1].t,
             savedAt: row.savedAt || dataset.savedAt || "",
+            storagePath: row.storagePath || "",
+            onDevice: !!row.onDevice,
             demo: false
           };
         }).catch(function () { return null; });
@@ -8917,7 +8947,10 @@
   }
 
   function loadSavedSets(covers) {
-    return Promise.all((covers || []).map(function (row) {
+    var usable = (covers || []).filter(function (row) {
+      return !(store.datasetAvailability && store.datasetAvailability(row) === "other");
+    });
+    return Promise.all(usable.map(function (row) {
       var load = store.ensureDataset ? store.ensureDataset(row.id) : store.getDataset(row.id);
       return Promise.resolve(load).then(function (dataset) {
         if (!dataset || !dataset.bars || !dataset.bars.length) {
@@ -9479,7 +9512,24 @@
     if ($("db-fetch")) $("db-fetch").addEventListener("click", startDatabento);
   }
 
+  function bindCreateFieldFocus() {
+    var form = $("create-form");
+    if (!form || form.getAttribute("data-focus-scroll") === "1") return;
+    form.setAttribute("data-focus-scroll", "1");
+    form.addEventListener("focusin", function (event) {
+      var el = event.target;
+      if (!el || !el.matches || !el.matches("input, select, textarea")) return;
+      var narrow = false;
+      var reduce = false;
+      try { narrow = window.matchMedia("(max-width: 768px)").matches; } catch (err) { narrow = false; }
+      if (!narrow || typeof el.scrollIntoView !== "function") return;
+      try { reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (err2) { reduce = false; }
+      el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    });
+  }
+
   function bindHome() {
+    bindCreateFieldFocus();
     $("create-open").addEventListener("click", function () {
       S.formMode = "create";
       S.editingId = "";
@@ -9533,6 +9583,15 @@
         }
         var pick = event.target.closest ? event.target.closest("[data-pick-dataset]") : null;
         if (!pick) return;
+        if (pick.getAttribute("data-availability") === "other") {
+          var unavailable = otherDeviceMessage();
+          S.createBusy = false;
+          S.createData = { ready: false, error: unavailable };
+          setCreateSummary(unavailable, true);
+          var unavailableErr = $("create-error");
+          if (unavailableErr) unavailableErr.textContent = unavailable;
+          return;
+        }
         var pickId = pick.getAttribute("data-pick-dataset");
         S.createBusy = true;
         S.createParseGen = (S.createParseGen || 0) + 1;

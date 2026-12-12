@@ -241,4 +241,27 @@ html[data-theme="dark"] .site-menu .submenu a:focus-visible {
     left: auto;
     max-width: calc(100vw - 16px);
   }
+
+  /* The phone tab bar is painted white in site.css. Dark mode uses the
+     same surface, border, and text as the rest of the chrome. */
+  html[data-theme="dark"] body.app-phone .app-tabs {
+    background: var(--surface);
+    color: var(--ink);
+    border-top-color: var(--line);
+  }
+
+  html[data-theme="dark"] body.app-phone .app-tab {
+    color: var(--muted);
+  }
+
+  html[data-theme="dark"] body.app-phone .app-tab[aria-current="page"],
+  html[data-theme="dark"] body.app-phone .app-tab.is-active {
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+  }
+
+  html[data-theme="dark"] body.app-phone .app-tab-log[aria-current="page"] svg,
+  html[data-theme="dark"] body.app-phone .app-tab-log.is-active svg {
+    box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent);
+  }
 }

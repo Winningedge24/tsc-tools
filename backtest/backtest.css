@@ -2348,6 +2348,12 @@ html[data-theme="dark"] .tool .bt-pick input:checked + .bt-pick-dot::after {
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
 }
+.bt-library-place {
+  font-weight: 750;
+}
+.bt-library-place.is-local { color: var(--ok); }
+.bt-library-place.is-cloud { color: var(--accent-ink); }
+.bt-library-place.is-other { color: var(--warn-ink); }
 .bt-library-delete {
   flex: none;
   align-self: center;
@@ -6253,5 +6259,60 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   body.bt-mode-replay .bt-dock {
     max-width: calc(100% - 20px);
     box-sizing: border-box;
+  }
+}
+
+/* Phone "New manual backtest": scroll the page, not a fixed inner slit.
+   Desktop (min-width 769px) keeps the fixed sheet above. */
+@media (max-width: 768px) {
+  body.bt-mode-create:not(.bt-dialog-open):not(.bt-ticket-open) {
+    height: auto;
+    overflow-x: clip;
+    overflow-y: auto;
+  }
+  body.bt-mode-create .bt-create {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    box-sizing: border-box;
+    padding: 10px 12px calc(20px + 58px + env(safe-area-inset-bottom));
+  }
+  body.bt-mode-create .bt-form.bt-sheet {
+    display: flex;
+    flex: none;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+  }
+  body.bt-mode-create .bt-sheet-head,
+  body.bt-mode-create .bt-sheet-body,
+  body.bt-mode-create .bt-sheet-foot {
+    position: static;
+    flex: none;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+  }
+  body.bt-mode-create .bt-sheet-foot {
+    z-index: auto;
+    bottom: auto;
+    border-top: 0;
+    background: transparent;
+    padding: 4px 0 8px;
+  }
+  body.bt-mode-create .bt-form input,
+  body.bt-mode-create .bt-form select,
+  body.bt-mode-create .bt-form textarea {
+    scroll-margin-top: 80px;
+    scroll-margin-bottom: 120px;
   }
 }
