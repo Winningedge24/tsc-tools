@@ -43,7 +43,7 @@
   var DRAW_MERGED_KEY = "tsc-bt-drawings-merged-v1";
   var CLOUD_TABLE = "backtest_sessions";
   var SESSION_INDEX_SELECT = "id,name,symbol,status,trade_count,account_count,total_spent,created_at,updated_at";
-  var SESSION_INDEX_JSON = "id,name,created_at,updated_at,client_id:data->>id,kind:data->>kind,symbol:data->>symbol,status:data->>status,trade_count:data->>tradeCount,account_count:data->>accountCount,total_spent:data->>totalSpent,summary_trades:data->summary->>trades,dataset_id:data->>datasetId";
+  var SESSION_INDEX_JSON = "id,name,created_at,updated_at,client_id:data->>id,kind:data->>kind,symbol:data->>symbol,status:data->>status,trade_count:data->>tradeCount,account_count:data->>accountCount,total_spent:data->>totalSpent,summary_trades:data->summary->>trades,summary_net:data->summary->>net,summary_win:data->summary->>winRate,replay_ms:data->>replayMs,dataset_id:data->>datasetId";
   var SAVE_MS = 800;
   var READY_MS = 5000;
   var SESSION_CAP = 40;
@@ -1236,8 +1236,18 @@
       updatedAt: session.updatedAt || "",
       datasetId: session.datasetId || "",
       partial: session.partial === true,
-      last_opened_at: session.last_opened_at || ""
+      last_opened_at: session.last_opened_at || "",
+      replayMs: replayMsOf(session)
     };
+  }
+
+  function replayMsOf(session) {
+    var n = session && session.replayMs != null && session.replayMs !== "" ? Number(session.replayMs) : NaN;
+    if (!isFinite(n)) {
+      n = session && session.summary && session.summary.replayMs != null ? Number(session.summary.replayMs) : 0;
+    }
+    if (!isFinite(n) || n < 0) return 0;
+    return n;
   }
 
   function listSessions() {
@@ -1727,6 +1737,12 @@
     if (!isFinite(accounts) || accounts < 0) accounts = 0;
     var spent = row.total_spent != null && row.total_spent !== "" ? Number(row.total_spent) : 0;
     if (!isFinite(spent)) spent = 0;
+    var replayMs = row.replay_ms != null && row.replay_ms !== "" ? Number(row.replay_ms) : 0;
+    if (!isFinite(replayMs) || replayMs < 0) replayMs = 0;
+    var net = row.summary_net != null && row.summary_net !== "" ? Number(row.summary_net) : null;
+    if (net != null && !isFinite(net)) net = null;
+    var winRate = row.summary_win != null && row.summary_win !== "" ? Number(row.summary_win) : null;
+    if (winRate != null && !isFinite(winRate)) winRate = null;
     return {
       id: id,
       name: row.name || "Replay",
@@ -1735,10 +1751,11 @@
       tradeCount: trades,
       accountCount: accounts,
       totalSpent: spent,
+      replayMs: replayMs,
       datasetId: row.dataset_id || "",
       createdAt: isoOrEmpty(row.created_at) || "",
       updatedAt: isoOrEmpty(row.updated_at) || String(row.updated_at || ""),
-      summary: { symbol: row.symbol || "", trades: trades, datasetName: "" },
+      summary: { symbol: row.symbol || "", trades: trades, datasetName: "", net: net, winRate: winRate, replayMs: replayMs },
       accounts: [],
       trades: [],
       drawings: [],

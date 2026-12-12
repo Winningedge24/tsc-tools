@@ -19,6 +19,8 @@
     }
   } catch (err) { /* keep the order panel open */ }
   var VIEW_MODE_KEY = "tsc-bt-sessions-view";
+  var FILTER_KEY = "tsc-bt-session-filter";
+  var STATS_OPEN_KEY = "tsc-bt-stats-open";
   var THEME_KEY = "tsc-bt-theme";
   var OTAB_KEY = "tsc-bt-order-tabs";
   var OTABS = [
@@ -80,6 +82,8 @@
     awaitingData: false,
     view: "home",
     filter: "all",
+    replayMs: 0,
+    replayMark: 0,
     listMode: "list",
     picked: new Set(),
     menuFor: "",
@@ -1727,11 +1731,18 @@
     S.playRaf = requestAnimationFrame(frame);
   }
 
+  function syncReplayClock(running) {
+    var next = engine.accrueReplayMs(S.replayMs, S.replayMark, Date.now(), !!running);
+    S.replayMs = next.replayMs;
+    S.replayMark = next.mark;
+  }
+
   function play() {
     if (!S.bars.length || S.cursor >= endLimitIndex()) return;
     S.reversing = false;
     if (S.playing) return;
     S.playing = true;
+    syncReplayClock(true);
     S.playFrames = 0;
     syncPlayButton();
     startPlaybackLoop();
@@ -1745,6 +1756,7 @@
     if (!S.bars.length || S.cursor <= 0) return;
     S.playing = false;
     S.reversing = true;
+    syncReplayClock(true);
     S.playFrames = 0;
     syncPlayButton();
     startPlaybackLoop();
@@ -1754,6 +1766,7 @@
     var was = S.playing || S.reversing;
     S.playing = false;
     S.reversing = false;
+    syncReplayClock(false);
     stopPlaybackLoop();
     syncPlayButton();
     if (!S.rewindOpen) S.rewindAck = null;
@@ -2932,7 +2945,8 @@
       profitFactor: stats.profitFactor,
       maxDrawdown: stats.maxDrawdown,
       propStatus: view.status,
-      propDetail: view.detail || ""
+      propDetail: view.detail || "",
+      replayMs: Math.round(Number(S.replayMs) || 0)
     };
   }
 
@@ -2957,6 +2971,7 @@
   function captureSession() {
     if (!S.meta || !S.sessionId) return null;
     if (!S.createdAt) S.createdAt = new Date().toISOString();
+    syncReplayClock(!!(S.playing || S.reversing));
     syncSelectedBook();
     var accounts = snapshotAccounts();
     var trades = S.engine ? S.engine.trades : [];
@@ -3007,6 +3022,7 @@
       tradeCount: trades.length,
       accountCount: accounts.filter(function (acct) { return acct && acct.firm && acct.firm !== "none"; }).length,
       totalSpent: engine.spendBreakdown(accounts).total,
+      replayMs: Math.round(Number(S.replayMs) || 0),
       updatedAt: new Date().toISOString()
     };
   }
@@ -3177,6 +3193,7 @@
 
   function applySessionFields(session, dataset) {
     S.settings = normalizeSettings(session.settings || defaultSettings());
+    var sameSession = !!(S.sessionId && String(S.sessionId) === String(session.id));
     S.sessionId = session.id;
     S.sessionName = session.name || "Replay";
     S.notes = session.notes || "";
@@ -3194,6 +3211,10 @@
     S.layout = session.layout || null;
     S.progress = session.progress != null && isFinite(Number(session.progress)) ? Number(session.progress) : 0;
     S.lastOpenedAt = session.last_opened_at || S.lastOpenedAt || new Date().toISOString();
+    if (!sameSession) {
+      S.replayMs = engine.readReplayMs(session);
+      S.replayMark = 0;
+    }
     S.createdAt = session.createdAt || session.updatedAt || "";
     S.rangeStart = session.rangeStart || null;
     S.prop = session.prop ? engine.copyPlan(session.prop) : engine.defaultProp();
@@ -5962,6 +5983,34 @@
     setTicket(false);
   }
 
+  function readHomeFilter() {
+    var raw = "";
+    try { raw = localStorage.getItem(FILTER_KEY) || ""; } catch (err) { raw = ""; }
+    var next = engine.normalizeHomeFilter(raw);
+    if (raw && raw !== next) {
+      try { localStorage.setItem(FILTER_KEY, next); } catch (err2) { /* private mode */ }
+    }
+    return next;
+  }
+
+  function writeHomeFilter(value) {
+    S.filter = engine.normalizeHomeFilter(value);
+    try { localStorage.setItem(FILTER_KEY, S.filter); } catch (err) { /* private mode */ }
+  }
+
+  function readStatsOpen() {
+    try { return localStorage.getItem(STATS_OPEN_KEY) === "1"; }
+    catch (err) { return false; }
+  }
+
+  function applyStatsOpen(open) {
+    var btn = $("stats-toggle");
+    var body = $("stats-body");
+    if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (body) body.hidden = !open;
+    try { localStorage.setItem(STATS_OPEN_KEY, open ? "1" : "0"); } catch (err) { /* private mode */ }
+  }
+
   function readListMode() {
     try {
       return localStorage.getItem(VIEW_MODE_KEY) === "grid" ? "grid" : "list";
@@ -8676,7 +8725,7 @@
     var syncNote = $("home-sync");
     if (syncNote) syncNote.hidden = !!(store.isSignedIn && store.isSignedIn());
     renderContinue(list);
-    renderStatsCard(list);
+    renderHomeStats(list);
     renderSessionRows(list);
     var listBtn = $("view-list");
     var gridBtn = $("view-grid");
@@ -8684,7 +8733,8 @@
     if (gridBtn) gridBtn.setAttribute("aria-pressed", S.listMode === "grid" ? "true" : "false");
     var rows = $("session-rows");
     if (rows) rows.className = "bt-rows is-" + (S.listMode === "grid" ? "grid" : "list");
-    ["all", "active", "passed", "blown", "completed"].forEach(function (id) {
+    S.filter = engine.normalizeHomeFilter(S.filter);
+    ["all", "active", "completed"].forEach(function (id) {
       var btn = $("filter-" + id);
       if (btn) btn.setAttribute("aria-selected", S.filter === id ? "true" : "false");
     });
@@ -8708,52 +8758,89 @@
     $("continue-fill").style.width = pct + "%";
   }
 
-  function renderStatsCard(list) {
-    var trades = [];
-    (list || []).forEach(function (session) {
-      (session.trades || []).forEach(function (trade) { trades.push(trade); });
-    });
-    var stats = engine.summarize(trades, {});
-    var tradesEl = $("stat-trades");
-    var winEl = $("stat-win");
-    var netEl = $("stat-net");
-    var pfEl = $("stat-pf");
-    if (tradesEl) tradesEl.textContent = String(stats.count || 0);
-    if (winEl) winEl.textContent = stats.winRate == null ? "—" : (stats.winRate * 100).toFixed(1) + "%";
-    if (netEl) {
-      netEl.textContent = engine.money(stats.net || 0);
-      netEl.className = stats.net > 0 ? "good" : stats.net < 0 ? "bad" : "";
+  function renderHomeStats(list) {
+    var roll = engine.homeRollup(list);
+    var timeEl = $("stat-time");
+    var sessEl = $("stat-session-win");
+    var tradeEl = $("stat-trade-win");
+    if (timeEl) timeEl.textContent = roll.timeInvested;
+    if (sessEl) sessEl.textContent = roll.sessionWin;
+    if (tradeEl) tradeEl.textContent = roll.tradeWin;
+    var timeNote = $("stat-expand-time");
+    var sessNote = $("stat-expand-sessions");
+    var tradeNote = $("stat-expand-trades");
+    if (timeNote) timeNote.textContent = roll.timeInvested + " of replay across all sessions.";
+    if (sessNote) {
+      sessNote.textContent = roll.sessionsWithTrades
+        ? roll.winningSessions + " of " + roll.sessionsWithTrades + (roll.sessionsWithTrades === 1 ? " session with trades has" : " sessions with trades have") + " a positive Net P&L."
+        : "No sessions with trades yet.";
     }
-    if (pfEl) pfEl.textContent = fmtPf(stats.profitFactor);
-    var evals = engine.summarizeEvals(list);
-    var spend = engine.spendBreakdownSessions(list);
-    var spentEl = $("stat-spent");
-    var actEl = $("stat-activations");
-    var totalEl = $("stat-prop-total");
-    var lostEl = $("stat-lost");
-    var countEl = $("stat-eval-count");
-    var passEl = $("stat-pass");
-    if (spentEl) spentEl.textContent = engine.money(spend.evals || 0);
-    if (actEl) actEl.textContent = engine.money(spend.activations || 0);
-    if (totalEl) totalEl.textContent = engine.money(spend.total || 0);
-    if (lostEl) {
-      lostEl.textContent = engine.money(evals.lost || 0);
-      lostEl.className = evals.lost > 0 ? "bad" : "";
+    if (tradeNote) {
+      tradeNote.textContent = roll.tradeCount
+        ? roll.tradeWin + " win rate across " + roll.tradeCount + (roll.tradeCount === 1 ? " trade." : " trades.")
+        : "No trades yet.";
     }
-    if (countEl) countEl.textContent = evals.passed + " / " + evals.blown;
-    if (passEl) passEl.textContent = evals.passRate == null ? "—" : (evals.passRate * 100).toFixed(0) + "%";
-    var firms = $("stat-firms");
-    if (firms) {
-      if (!evals.firms.length) {
-        firms.innerHTML = "<p class=\"note\">No evals yet.</p>";
-      } else {
-        var html = "<table><thead><tr><th>Firm</th><th>Evals</th><th>Spent</th><th>Blown</th><th>Passed</th></tr></thead><tbody>";
-        evals.firms.forEach(function (row) {
-          html += "<tr><td>" + esc(row.firm) + "</td><td>" + row.evals + "</td><td>" + esc(engine.money(row.spent)) + "</td><td>" + row.blown + "</td><td>" + row.passed + "</td></tr>";
-        });
-        firms.innerHTML = html + "</tbody></table>";
-      }
+  }
+
+  function resultsCell(label, value, cls) {
+    return "<div" + (cls ? " class=\"" + cls + "\"" : "") + "><span>" + esc(label) + "</span><strong class=\"" + (cls || "") + "\">" + esc(value) + "</strong></div>";
+  }
+
+  function renderSessionResults(session) {
+    var view = engine.sessionResults(session);
+    var title = $("results-title");
+    if (title) title.textContent = (session && session.name ? session.name : "Replay") + " results";
+    var sub = $("results-sub");
+    if (sub) {
+      var symbol = sessionSymbolOf(session);
+      sub.hidden = !symbol;
+      sub.textContent = symbol || "";
     }
+    var body = $("results-body");
+    if (!body) return;
+    var netCls = view.net > 0 ? "good" : view.net < 0 ? "bad" : "";
+    var html = "";
+    html += resultsCell("Total trades", String(view.trades || 0));
+    html += resultsCell("Win rate", view.winRate == null ? "—" : (view.winRate * 100).toFixed(1) + "%");
+    html += resultsCell("Net P&L", engine.money(view.net || 0), netCls);
+    html += resultsCell("Profit factor", fmtPf(view.profitFactor));
+    html += resultsCell("Spent on evals", engine.money(view.spentEvals || 0));
+    html += resultsCell("Spent on activations", engine.money(view.spentActivations || 0));
+    html += resultsCell("Total spent on prop firms", engine.money(view.spentTotal || 0));
+    html += resultsCell("Lost on blown evals", engine.money(view.lost || 0), view.lost > 0 ? "bad" : "");
+    html += resultsCell("Evals passed / blown", view.passed + " / " + view.blown);
+    html += resultsCell("Pass rate", view.passRate == null ? "—" : (view.passRate * 100).toFixed(0) + "%");
+    html += "<div class=\"bt-stat-wide\"><span>By firm</span><div class=\"bt-firms\" id=\"results-firms\">";
+    if (!view.firms.length) html += "<p class=\"note\">No evals yet.</p>";
+    else {
+      html += "<table><thead><tr><th>Firm</th><th>Evals</th><th>Spent</th><th>Blown</th><th>Passed</th></tr></thead><tbody>";
+      view.firms.forEach(function (row) {
+        html += "<tr><td>" + esc(row.firm) + "</td><td>" + row.evals + "</td><td>" + esc(engine.money(row.spent)) + "</td><td>" + row.blown + "</td><td>" + row.passed + "</td></tr>";
+      });
+      html += "</tbody></table>";
+    }
+    html += "</div></div>";
+    body.innerHTML = html;
+  }
+
+  function openSessionResults(id) {
+    var session = sessionById(id);
+    if (!session) return;
+    var dialog = $("results-dialog");
+    var title = $("results-title");
+    var body = $("results-body");
+    if (title) title.textContent = (session.name || "Replay") + " results";
+    if (body && session.partial) body.innerHTML = "<p class=\"note\">Loading results…</p>";
+    if (dialog && dialog.showModal && !dialog.open) dialog.showModal();
+    var paint = function (full) {
+      if (dialog && dialog.open === false) return;
+      renderSessionResults(full || session);
+    };
+    if (session.partial && store.loadSession) {
+      store.loadSession(id).then(function (full) { paint(full || session); }).catch(function () { paint(session); });
+      return;
+    }
+    paint(session);
   }
 
   function renderSessionRows(list) {
@@ -8761,8 +8848,7 @@
     var empty = $("home-empty");
     if (!host) return;
     var filtered = (list || []).filter(function (session) {
-      if (S.filter === "all") return true;
-      return displayStatus(session) === S.filter;
+      return engine.sessionMatchesHomeFilter(session, S.filter);
     });
     if (empty) {
       empty.hidden = filtered.length > 0;
@@ -8943,6 +9029,10 @@
     var session = sessionById(id);
     if (!session) return;
     closeSessionMenu();
+    if (S.sessionId && String(S.sessionId) !== String(id)) {
+      pause();
+      flushSave();
+    }
     var now = new Date().toISOString();
     var go = function (full) {
       if (!full || (store.isSessionTombstoned && store.isSessionTombstoned(full.id))) return;
@@ -9042,6 +9132,7 @@
       accounts: fields.evalAccount ? [fields.evalAccount] : [],
       selectedAccount: fields.evalAccount ? fields.evalAccount.n : 0,
       drawings: [],
+      replayMs: 0,
       summary: {
         symbol: fields.symbol,
         datasetName: fields.dataset ? (fields.dataset.name || fields.symbol) : fields.symbol,
@@ -9260,6 +9351,8 @@
     copy.createdAt = new Date().toISOString();
     copy.updatedAt = copy.createdAt;
     copy.last_opened_at = "";
+    copy.replayMs = 0;
+    if (copy.summary) copy.summary.replayMs = 0;
     var book = store.readSessions();
     book.sessions.push(copy);
     if (book.sessions.length > 40) book.sessions = book.sessions.slice(book.sessions.length - 40);
@@ -9329,7 +9422,7 @@
     var width = menu.offsetWidth || 180;
     var left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
     var top = rect.bottom + 4;
-    if (top + 260 > window.innerHeight) top = Math.max(8, rect.top - 4 - menu.offsetHeight);
+    if (top + 320 > window.innerHeight) top = Math.max(8, rect.top - 4 - menu.offsetHeight);
     menu.style.left = left + "px";
     menu.style.top = top + "px";
   }
@@ -9424,7 +9517,7 @@
     var btn = $("db-fetch");
     if (!btn) return;
     btn.disabled = !!busy;
-    btn.textContent = label || "Fetch & Start Session";
+    btn.textContent = label || "Fetching…";
   }
 
   function hideSuggest() {
@@ -9943,8 +10036,8 @@
     { id: "save", label: "Saving" },
     { id: "open", label: "Opening session..." }
   ];
-  var FETCH_NEED_TEXT = "This date range isn't saved on this device yet. Click Fetch above to download it first.";
-  var FETCH_SAVED_TEXT = "This range is already saved on this device. Click Fetch above to open it.";
+  var FETCH_NEED_TEXT = "This date range isn't saved on this device yet. Create session downloads it.";
+  var FETCH_SAVED_TEXT = "This range is already saved on this device. Create session opens it.";
   var fetchUi = { mode: "", stage: "", started: 0, timer: null, bars: 0, error: "", symbol: "", start: "", end: "", saved: "", missing: "", skip: {} };
 
   function rememberDbPlan(root, start, end, plan) {
@@ -10130,7 +10223,7 @@
     if (!saved && plan && plan.gaps && plan.gaps.length) {
       text = "This date range isn't saved on this device yet (" + plan.gaps.map(function (gap) {
         return gap.start + " → " + gap.end;
-      }).join(", ") + "). Click Fetch above to download it first.";
+      }).join(", ") + "). Create session downloads it.";
     }
     showCreateFoot(text);
     var err = $("create-error");
@@ -10401,7 +10494,6 @@
         queueCreditPush();
       });
     }
-    if ($("db-fetch")) $("db-fetch").addEventListener("click", startDatabento);
   }
 
   function bindCreateFieldFocus() {
@@ -10666,12 +10758,17 @@
     });
     $("stats-toggle").addEventListener("click", function () {
       var open = this.getAttribute("aria-expanded") !== "false";
-      this.setAttribute("aria-expanded", open ? "false" : "true");
-      $("stats-body").hidden = open;
+      applyStatsOpen(!open);
     });
+    if ($("results-close")) {
+      $("results-close").addEventListener("click", function () {
+        var dialog = $("results-dialog");
+        if (dialog && dialog.close) dialog.close();
+      });
+    }
     document.querySelectorAll("[data-filter]").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        S.filter = btn.getAttribute("data-filter") || "all";
+        writeHomeFilter(btn.getAttribute("data-filter") || "all");
         renderHome();
       });
     });
@@ -10751,6 +10848,7 @@
       if (act === "edit") beginEdit(session);
       else if (act === "rename") beginRename(session);
       else if (act === "duplicate") duplicateStored(session);
+      else if (act === "results") openSessionResults(id);
       else if (act === "toggle") setStoredStatus(id, sessionStatusOf(session) === "completed" ? "active" : "completed");
       else if (act === "delete") {
         if (window.confirm("Delete this session?")) deleteStored([id]);
@@ -11442,6 +11540,8 @@
     });
     S.studies = chartUi.defaultStudies();
     S.listMode = readListMode();
+    S.filter = readHomeFilter();
+    applyStatsOpen(readStatsOpen());
     bind();
     bindSide();
     bindMobileTerminal();

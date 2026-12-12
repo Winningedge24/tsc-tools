@@ -1802,6 +1802,121 @@ check("chunked bars pack, range-load, migrate, and cache", function () {
   });
 });
 
+check("home filters, cumulative stats, and per-session results", function () {
+  assert.strictEqual(engine.normalizeHomeFilter("passed"), "all");
+  assert.strictEqual(engine.normalizeHomeFilter("blown"), "all");
+  assert.strictEqual(engine.normalizeHomeFilter("ACTIVE"), "active");
+  assert.strictEqual(engine.normalizeHomeFilter("completed"), "completed");
+  assert.strictEqual(engine.normalizeHomeFilter(""), "all");
+  assert.strictEqual(engine.normalizeHomeFilter("nope"), "all");
+
+  var active = {
+    id: "a",
+    status: "active",
+    progress: 40,
+    replayMs: 100 * 3600000 + 38 * 60000,
+    trades: [{ pnl: 10 }, { pnl: -4 }],
+    accounts: [
+      { firm: "topstep", firmName: "Topstep", cost: 150, status: "Passed", charges: [
+        { amount: 150, kind: "eval" },
+        { amount: 149, kind: "activation" }
+      ] }
+    ]
+  };
+  var done = { id: "b", status: "completed", trades: [{ pnl: -5 }], replayMs: 60000 };
+  var finishedTf = { id: "c", status: "active", progress: 100, trades: [], replayMs: 0 };
+  var ended = {
+    id: "d",
+    status: "active",
+    progress: 10,
+    end: 1000,
+    summary: { rangeEnd: 1000, trades: 2, net: 20, winRate: 0.5 },
+    replayMs: 0
+  };
+  var blownActive = {
+    id: "e",
+    status: "active",
+    progress: 12,
+    trades: [{ pnl: 1 }, { pnl: 1 }, { pnl: -3 }],
+    accounts: [{ firm: "apex", firmName: "Apex", cost: 100, status: "Blown" }]
+  };
+
+  assert.strictEqual(engine.sessionListBucket(active), "active");
+  assert.strictEqual(engine.sessionListBucket(done), "completed");
+  assert.strictEqual(engine.sessionListBucket(finishedTf), "completed");
+  assert.strictEqual(engine.sessionListBucket(ended), "completed");
+  assert.strictEqual(engine.sessionListBucket(blownActive), "active");
+  assert.strictEqual(engine.sessionMatchesHomeFilter(active, "all"), true);
+  assert.strictEqual(engine.sessionMatchesHomeFilter(done, "all"), true);
+  assert.strictEqual(engine.sessionMatchesHomeFilter(blownActive, "active"), true);
+  assert.strictEqual(engine.sessionMatchesHomeFilter(blownActive, "passed"), true);
+  assert.strictEqual(engine.sessionMatchesHomeFilter(blownActive, "blown"), true);
+  assert.strictEqual(engine.sessionMatchesHomeFilter(active, "completed"), false);
+  assert.strictEqual(engine.sessionMatchesHomeFilter(done, "active"), false);
+  assert.strictEqual(engine.sessionMatchesHomeFilter(finishedTf, "completed"), true);
+  assert.strictEqual(engine.sessionMatchesHomeFilter(ended, "completed"), true);
+
+  var roll = engine.homeRollup([active, done, finishedTf, ended, blownActive]);
+  assert.strictEqual(roll.timeInvested, "100h 39m");
+  assert.strictEqual(roll.sessionWin, "50.00%");
+  assert.strictEqual(roll.sessionsWithTrades, 4);
+  assert.strictEqual(roll.winningSessions, 2);
+  assert.strictEqual(roll.tradeCount, 8);
+  assert.strictEqual(roll.tradeWin, "50.00%");
+  assert.strictEqual(engine.formatInvested(0), "0m");
+  assert.strictEqual(engine.formatInvested(59999), "0m");
+  assert.strictEqual(engine.formatInvested(38 * 60000), "38m");
+  assert.strictEqual(engine.formatInvested(100 * 3600000 + 38 * 60000), "100h 38m");
+  assert.strictEqual(engine.formatWinPct(0.5771), "57.71%");
+  assert.strictEqual(engine.formatWinPct(null), "—");
+  assert.strictEqual(engine.homeRollup([]).timeInvested, "0m");
+  assert.strictEqual(engine.homeRollup([]).sessionWin, "—");
+  assert.strictEqual(engine.homeRollup([]).tradeWin, "—");
+  assert.strictEqual(engine.homeRollup([{ trades: [], replayMs: 0 }]).tradeWin, "—");
+
+  var clock = engine.accrueReplayMs(0, 0, 1000, true);
+  assert.strictEqual(clock.replayMs, 0);
+  assert.strictEqual(clock.mark, 1000);
+  var stopped = engine.accrueReplayMs(clock.replayMs, clock.mark, 2500, false);
+  assert.strictEqual(stopped.replayMs, 1500);
+  assert.strictEqual(stopped.mark, 0);
+  var kept = engine.accrueReplayMs(stopped.replayMs, 2500, 4000, true);
+  assert.strictEqual(kept.replayMs, 3000);
+  assert.strictEqual(kept.mark, 4000);
+
+  var one = engine.sessionResults(active);
+  assert.strictEqual(one.trades, 2);
+  assert.strictEqual(one.net, 6);
+  assert.strictEqual(one.winRate, 0.5);
+  assert.strictEqual(one.profitFactor, 2.5);
+  assert.strictEqual(one.passed, 1);
+  assert.strictEqual(one.blown, 0);
+  assert.strictEqual(one.spentEvals, 150);
+  assert.strictEqual(one.spentActivations, 149);
+  assert.strictEqual(one.spentTotal, 299);
+  assert.strictEqual(one.firms.length, 1);
+  assert.strictEqual(one.firms[0].firm, "Topstep");
+  assert.strictEqual(one.firms[0].passed, 1);
+  var other = engine.sessionResults(done);
+  assert.strictEqual(other.trades, 1);
+  assert.strictEqual(other.net, -5);
+  assert.strictEqual(other.passed, 0);
+  assert.strictEqual(other.spentTotal, 0);
+  var blown = engine.sessionResults(blownActive);
+  assert.strictEqual(blown.blown, 1);
+  assert.strictEqual(blown.lost, 100);
+  assert.strictEqual(blown.firms[0].firm, "Apex");
+  assert.notStrictEqual(one.net, other.net);
+  assert.notStrictEqual(one.firms[0].firm, blown.firms[0].firm);
+
+  var store = require("./store.js");
+  assert.ok(store.sessionIndexSelect().indexOf("data->>replayMs") !== -1);
+  assert.ok(store.sessionIndexSelect().indexOf("data,") === -1);
+  assert.strictEqual(store.sessionMeta({ id: "s", replayMs: 60000, summary: { replayMs: 1 } }).replayMs, 60000);
+  assert.strictEqual(store.sessionMeta({ id: "s2", summary: { replayMs: 120000 } }).replayMs, 120000);
+  assert.strictEqual(store.sessionMeta({ id: "s3" }).replayMs, 0);
+});
+
 function finish() {
   if (failures) {
     console.error(failures + " failed");
