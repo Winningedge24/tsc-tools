@@ -1630,8 +1630,8 @@
         var id = deps.esc(study.id);
         var name = deps.esc(labelOf(study));
         html += '<div class="bt-ind-on"><span>' + name + '</span>' +
-          '<button type="button" data-ind-act="gear" data-id="' + id + '">Edit</button>' +
-          '<button type="button" data-ind-act="x" data-id="' + id + '">Remove</button></div>';
+          '<button type="button" class="bt-menu-btn" data-ind-act="gear" data-id="' + id + '">Edit</button>' +
+          '<button type="button" class="bt-menu-btn is-danger" data-ind-act="x" data-id="' + id + '">Remove</button></div>';
       });
       host.innerHTML = html;
     }

@@ -3072,13 +3072,16 @@ body.bt-mode-create .bt-fetch-live.is-error:not([hidden]) {
     border: 0;
     overflow: visible;
     background: transparent;
-    position: static;
+    position: relative;
+    z-index: 160;
+    pointer-events: none;
   }
   body.bt-mode-replay .topbar-inner {
     height: 0;
     min-height: 0;
     padding: 0;
     overflow: visible;
+    pointer-events: none;
   }
   body.bt-mode-replay .brand,
   body.bt-mode-replay .journal-nav,
@@ -3087,7 +3090,8 @@ body.bt-mode-create .bt-fetch-live.is-error:not([hidden]) {
     position: fixed;
     top: 8px;
     left: 8px;
-    z-index: 70;
+    z-index: 170;
+    pointer-events: auto;
   }
   body.bt-mode-replay.sidebar-collapsed .site-menu {
     transform: translateX(-100%);
@@ -3680,8 +3684,9 @@ body.bt-mode-create .bt-fetch-live.is-error:not([hidden]) {
     white-space: nowrap;
   }
   body.bt-mode-replay .bt-side {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     min-height: 0;
     overflow: hidden;
@@ -3689,6 +3694,12 @@ body.bt-mode-create .bt-fetch-live.is-error:not([hidden]) {
     border: 1px solid var(--line);
     border-radius: var(--radius);
     box-shadow: var(--shadow-sm);
+  }
+  body.bt-mode-replay .bt-side > .bt-ticket,
+  body.bt-mode-replay .bt-side > .bt-side-pane {
+    grid-area: 1 / 1;
+    min-width: 0;
+    min-height: 0;
   }
   body.bt-mode-replay .bt-side .bt-ticket {
     flex: 1 1 auto;
@@ -7335,10 +7346,139 @@ body.bt-mode-replay.nav-open #nav-backdrop {
   z-index: 120;
   background: rgba(16, 20, 24, 0.35);
 }
-body.bt-mode-replay .nav-toggle { z-index: 140; }
+body.bt-mode-replay .nav-toggle { z-index: 170; pointer-events: auto; }
+body.bt-mode-replay .site-menu,
+body.bt-mode-replay #nav-backdrop { pointer-events: auto; }
 
 #chart-type-menu,
 #ind-menu,
 #layout-menu {
   z-index: 140;
+}
+
+/* Select chevrons. Dark theme sets `background` on selects, which drops the
+   arrow from site.css. Draw it again, and fade it when the control is locked. */
+:root {
+  --bt-select-chevron: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1.2 1.5 6 6.2 10.8 1.5' fill='none' stroke='%235c6773' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  --bt-select-chevron-dim: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1.2 1.5 6 6.2 10.8 1.5' fill='none' stroke='%239aabba' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' opacity='0.45'/></svg>");
+}
+html[data-theme="dark"] {
+  --bt-select-chevron: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1.2 1.5 6 6.2 10.8 1.5' fill='none' stroke='%23d5e2ee' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  --bt-select-chevron-dim: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1.2 1.5 6 6.2 10.8 1.5' fill='none' stroke='%239aabba' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' opacity='0.4'/></svg>");
+}
+.tool select,
+html[data-theme="dark"] .tool select,
+.bt-form select,
+html[data-theme="dark"] .bt-form select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: var(--surface);
+  background-image: var(--bt-select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 8px;
+  padding-right: 34px;
+}
+.tool select:disabled,
+html[data-theme="dark"] .tool select:disabled,
+.bt-form select:disabled,
+html[data-theme="dark"] .bt-form select:disabled {
+  background-image: var(--bt-select-chevron-dim);
+}
+body.bt-mode-replay .bt-ticket select,
+html[data-theme="dark"] body.bt-mode-replay .bt-ticket select {
+  padding-right: 22px;
+  background-position: right 6px center;
+  background-size: 10px 7px;
+}
+.bt-native,
+.bt-size-native { background-image: none !important; }
+
+.bt-quick button:disabled,
+.bt-quick.is-locked button {
+  opacity: 0.38;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.bt-ind-on {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 2px 0 6px;
+  padding: 4px 4px 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.bt-ind-on span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
+  font-weight: 750;
+  color: var(--ink);
+}
+#layout-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bt-layout-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bt-menu-btn,
+#layout-menu button,
+.bt-ind-on button,
+.bt-layout-row button {
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 750;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  min-height: 30px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+#layout-menu button[data-layout-act="save"],
+#layout-menu button[data-layout-load],
+.bt-layout-row button[data-layout-load] {
+  flex: 1 1 auto;
+  text-align: left;
+}
+.bt-menu-btn:hover,
+#layout-menu button:hover,
+.bt-ind-on button:hover,
+.bt-layout-row button:hover {
+  background: var(--bg);
+  border-color: var(--line-strong);
+}
+.bt-menu-btn.is-on,
+#layout-menu button.is-on,
+#layout-menu button[data-layout-default]:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.bt-menu-btn.is-danger:hover,
+#layout-menu button[data-layout-delete]:hover,
+.bt-ind-on button[data-ind-act="x"]:hover,
+.bt-layout-row button[data-layout-delete]:hover {
+  background: var(--danger-bg);
+  border-color: #e7b4b4;
+  color: var(--danger);
+}
+html[data-theme="dark"] .bt-menu-btn.is-danger:hover,
+html[data-theme="dark"] #layout-menu button[data-layout-delete]:hover,
+html[data-theme="dark"] .bt-ind-on button[data-ind-act="x"]:hover {
+  border-color: #6a3030;
 }

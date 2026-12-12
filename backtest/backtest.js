@@ -5301,13 +5301,6 @@
     catch (err2) { /* private mode */ }
   }
 
-  function defaultChartLayout() {
-    var book = readChartLayouts();
-    if (!book.defaultId) return null;
-    for (var i = 0; i < book.items.length; i++) if (book.items[i].id === book.defaultId) return book.items[i];
-    return null;
-  }
-
   function captureChartLayout(name, id) {
     return {
       id: id || uid("layout"),
@@ -5359,12 +5352,12 @@
     var menu = $("layout-menu");
     if (!menu) return;
     var book = readChartLayouts();
-    var html = "<button type=\"button\" data-layout-act=\"save\">Save current layout…</button>";
+    var html = "<button type=\"button\" class=\"bt-menu-btn\" data-layout-act=\"save\">Save current layout…</button>";
     book.items.forEach(function (item) {
-      var star = item.id === book.defaultId ? " · default" : "";
-      html += "<div class=\"bt-layout-row\"><button type=\"button\" data-layout-load=\"" + esc(item.id) + "\">" + esc(item.name + star) + "</button>" +
-        "<button type=\"button\" data-layout-default=\"" + esc(item.id) + "\">Default</button>" +
-        "<button type=\"button\" data-layout-delete=\"" + esc(item.id) + "\">Delete</button></div>";
+      var star = item.id === book.defaultId;
+      html += "<div class=\"bt-layout-row\"><button type=\"button\" class=\"bt-menu-btn" + (star ? " is-on" : "") + "\" data-layout-load=\"" + esc(item.id) + "\">" + esc(item.name + (star ? " · default" : "")) + "</button>" +
+        "<button type=\"button\" class=\"bt-menu-btn" + (star ? " is-on" : "") + "\" data-layout-default=\"" + esc(item.id) + "\">Default</button>" +
+        "<button type=\"button\" class=\"bt-menu-btn is-danger\" data-layout-delete=\"" + esc(item.id) + "\">Delete</button></div>";
     });
     if (!book.items.length) html += "<p class=\"bt-menu-note\">No saved layouts. New sessions stay price bars and volume until you set a default or load one.</p>";
     menu.innerHTML = html;
@@ -6676,6 +6669,7 @@
     if (pick) pick.hidden = !usePick;
     if (custom) custom.hidden = !!usePick;
     if (!known) clearPresetNote(prefix);
+    if (prefix === "create") syncBalancePills();
   }
 
   function applySelectedSize(prefix) {
@@ -9132,6 +9126,8 @@
     if (S.view === "home") renderHome();
     if (S.view === "create") prepareCreateForm();
     if (S.view === "replay") {
+      stopFetchClock();
+      fetchUi.mode = "";
       hideCreatingOverlay(false);
       ensureChart();
       renderSessionTitle();
@@ -9516,13 +9512,7 @@
     var vwapOn = false;
     var vwapMode = String(fields.symbol).toUpperCase().indexOf("BTC") === 0 ? "utc" : "globex";
     var layout = { mode: "scratch" };
-    var savedLayout = !layoutSource ? defaultChartLayout() : null;
-    if (savedLayout) {
-      if (savedLayout.indicators && savedLayout.indicators.length) studies = savedLayout.indicators;
-      if (savedLayout.tf) tf = savedLayout.tf;
-      vwapOn = studies.some(function (study) { return study && study.type === "vwap" && study.visible !== false; });
-      if (savedLayout.vwapMode) vwapMode = savedLayout.vwapMode;
-    }
+    var savedLayout = null;
     if (layoutSource) {
       tf = layoutSource.tf || (layoutSource.summary && layoutSource.summary.tf) || tf;
       speed = layoutSource.speed || speed;
@@ -9623,7 +9613,7 @@
       start: start,
       end: end,
       balance: balance,
-      layoutId: $("create-layout").value || "",
+      layoutId: ($("create-layout") && $("create-layout").value) || "",
       dataset: imported && imported.dataset ? imported.dataset : null,
       eval: evalFields,
       evalAccount: evalAccount
@@ -9658,11 +9648,31 @@
     if (current) sel.value = current;
   }
 
+  function balancePillsLocked() {
+    var firm = $("create-firm") ? $("create-firm").value : "none";
+    return !!(firm && firm !== "none");
+  }
+
+  function syncBalancePills() {
+    var locked = balancePillsLocked();
+    document.querySelectorAll("[data-balance]").forEach(function (btn) {
+      btn.disabled = locked;
+      btn.classList.toggle("is-locked", locked);
+    });
+    var group = document.querySelector("[aria-label='Starting balance shortcuts']");
+    if (group) {
+      group.classList.toggle("is-locked", locked);
+      if (locked) group.setAttribute("aria-disabled", "true");
+      else group.removeAttribute("aria-disabled");
+    }
+  }
+
   function markBalanceButtons() {
     var value = Number($("create-balance").value);
     document.querySelectorAll("[data-balance]").forEach(function (btn) {
       btn.classList.toggle("is-on", Number(btn.getAttribute("data-balance")) === value);
     });
+    syncBalancePills();
   }
 
   function prepareCreateForm() {
@@ -10578,6 +10588,10 @@
   }
 
   function paintFetchLive() {
+    if (S.view === "replay") {
+      stopFetchClock();
+      return;
+    }
     if (fetchUi.mode === "need" || fetchUi.mode === "error" || !fetchUi.mode) return;
     var line = CREATE_LINES[fetchUi.stage] || "Loading saved data…";
     if (fetchUi.stage === "open" || fetchUi.mode === "ready") line = "Opening session…";
@@ -11284,6 +11298,7 @@
     });
     document.querySelectorAll("[data-balance]").forEach(function (btn) {
       btn.addEventListener("click", function () {
+        if (btn.disabled || balancePillsLocked()) return;
         $("create-balance").value = btn.getAttribute("data-balance");
         markBalanceButtons();
       });
@@ -12013,10 +12028,7 @@
       onReverse: reverseOpenPosition,
       onClose: function () { closeOpenPosition("Closed"); },
       onStudiesChange: function () { scheduleSave(); noteUndo(); },
-      onIndicatorsOpen: function () {
-        if ($("side-scripts")) $("side-scripts").hidden = false;
-        renderScriptList();
-      },
+      onIndicatorsOpen: function () {},
       onDrawingsChange: function () { scheduleSave(); noteUndo(); },
       onChartType: function () { paint(false, { keepRange: true }); noteUndo(); },
       onVisibleRange: function (range) {
