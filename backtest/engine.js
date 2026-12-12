@@ -1215,6 +1215,42 @@
     };
   }
 
+  /* Eval charges are purchases, months, and resets. Activation is the
+     fee added when a passed eval is turned into a funded account. */
+  function spendBreakdown(accounts) {
+    var evals = 0;
+    var activations = 0;
+    (accounts || []).forEach(function (acct) {
+      if (!acct || !acct.firm || acct.firm === "none") return;
+      if (Array.isArray(acct.charges) && acct.charges.length) {
+        acct.charges.forEach(function (charge) {
+          var n = Number(charge && charge.amount);
+          if (!isFinite(n) || !(n > 0)) return;
+          if (charge.kind === "activation") activations += n;
+          else evals += n;
+        });
+        return;
+      }
+      var cost = Number(acct.cost);
+      if (isFinite(cost) && cost > 0) evals += cost;
+    });
+    return {
+      evals: roundMoney(evals),
+      activations: roundMoney(activations),
+      total: roundMoney(evals + activations)
+    };
+  }
+
+  function spendBreakdownSessions(sessions) {
+    var accounts = [];
+    (sessions || []).forEach(function (session) {
+      var list = session && session.accounts;
+      if (!Array.isArray(list)) return;
+      list.forEach(function (acct) { accounts.push(acct); });
+    });
+    return spendBreakdown(accounts);
+  }
+
   function money(value) {
     if (value == null || !isFinite(value)) return "—";
     var sign = value < 0 ? "-" : "";
@@ -1266,6 +1302,8 @@
     mapEvalDrawdown: mapEvalDrawdown,
     parseEvalConsistency: parseEvalConsistency,
     accountSpend: accountSpend,
+    spendBreakdown: spendBreakdown,
+    spendBreakdownSessions: spendBreakdownSessions,
     contractLimit: contractLimit,
     money: money
   };

@@ -778,6 +778,31 @@
       refreshPanes();
     }
 
+    function moneyWrap(value) {
+      var n = Number(value) || 0;
+      var body = engine.money(Math.abs(n));
+      if (body.charAt(0) === "-") body = body.slice(1);
+      return n < 0 ? "(-" + body + ")" : "(+" + body + ")";
+    }
+
+    function entryTitle(pos) {
+      if (!pos) return "Entry";
+      var side = pos.side === "short" ? "SHORT" : "LONG";
+      var qty = Math.max(1, Math.round(Number(pos.contracts) || 1));
+      var signed = (pos.side === "short" ? "-" : "+") + qty;
+      var bar = S.bars && S.bars.length ? S.bars[Math.min(S.cursor || 0, S.bars.length - 1)] : null;
+      var pnl = bar && engine.unrealized ? engine.unrealized(S.engine, bar) : 0;
+      return side + " " + signed + " " + moneyWrap(pnl);
+    }
+
+    function legPnlText(pos, price) {
+      if (!pos || price == null || !isFinite(Number(price)) || pos.entry == null) return "";
+      var points = pos.side === "short" ? Number(pos.entry) - Number(price) : Number(price) - Number(pos.entry);
+      var pv = Number(pos.pointValue) || (S.engine && S.engine.pointValue) || 0;
+      var qty = Number(pos.contracts) || 1;
+      return moneyWrap(points * qty * pv);
+    }
+
     function pnlTitle(kind, price, entry, qty) {
       var name = kind === "stop" ? "Stop" : "Target";
       var pv = (S.engine && S.engine.pointValue) || (S.settings && S.settings.pointValue) || 0;
@@ -828,7 +853,7 @@
         clearKey("pending");
         var entry = pos.entry;
         var qty = pos.contracts || 1;
-        put("entry", pos.entry, look.ink, "Entry", false);
+        put("entry", pos.entry, look.ink, entryTitle(pos), false);
         put("stop", pos.stop, look.down, pos.stop != null ? pnlTitle("stop", pos.stop, entry, qty) : "Stop", true);
         put("target", pos.target, look.up, pos.target != null ? pnlTitle("target", pos.target, entry, qty) : "Target", true);
       }
@@ -839,6 +864,7 @@
         if (pos && pos.target != null) labels.push(pnlTitle("target", pos.target, pos.entry, pos.contracts || 1));
         if (!pos && pending) labels.push(pending.orderType === "stop" ? "Stop" : "Limit");
         node.dataset.lineLabels = labels.join("|");
+        node.dataset.entryLabel = pos ? entryTitle(pos) : "";
         node.dataset.flat = pos ? "0" : "1";
       }
       placeBracketMarks();
@@ -2115,6 +2141,9 @@
       else if (act === "remove-ind") removeIndicators();
       else if (act === "remove-draw" && drawings && drawings.clearAll) drawings.clearAll();
       else if (act === "delete" && drawings) drawings.deleteSelected();
+      else if (act === "set-tp" && priced && deps.onBracketPrice) deps.onBracketPrice("target", price);
+      else if (act === "set-sl" && priced && deps.onBracketPrice) deps.onBracketPrice("stop", price);
+      else if (act === "rebracket" && deps.onReaddBracket) deps.onReaddBracket();
       else if (act === "colors") openBarColors();
       syncSwatch();
     }
@@ -2145,6 +2174,33 @@
       return menu;
     }
 
+    function positionMenuHtml(price, text) {
+      var pos = S.engine && S.engine.position;
+      if (!pos || price == null || !isFinite(price)) return "";
+      var market = deps.marketPrice ? deps.marketPrice() : null;
+      if (market == null || !isFinite(market)) market = pos.entry;
+      if (market == null || !isFinite(market) || price === market) {
+        if (pos.stop == null || pos.target == null) {
+          return ctxItem("rebracket", "order", "Re-add Bracket") + '<div class="bt-ctx-sep" role="separator"></div>';
+        }
+        return "";
+      }
+      var long = pos.side !== "short";
+      var above = price > market;
+      var takeProfit = long ? above : !above;
+      var pnl = legPnlText(pos, price);
+      var html = "";
+      if (takeProfit) {
+        var tpVerb = pos.target != null ? "Move Take Profit" : "Add Take Profit";
+        html += ctxItem("set-tp", "buy", tpVerb + " @ " + (text || price) + (pnl ? " " + pnl : ""));
+      } else {
+        var slVerb = pos.stop != null ? "Move Stop Loss" : "Add Stop Loss";
+        html += ctxItem("set-sl", "sell", slVerb + " @ " + (text || price) + (pnl ? " " + pnl : ""));
+      }
+      if (pos.stop == null || pos.target == null) html += ctxItem("rebracket", "order", "Re-add Bracket");
+      return html + '<div class="bt-ctx-sep" role="separator"></div>';
+    }
+
     function openChartMenu(x, y, info) {
       menuOwner = info && info.owner === "extra" ? "extra" : "main";
       closeDrawMenu();
@@ -2162,6 +2218,7 @@
       var indCount = (S.studies || []).length;
       var drawCount = drawings && drawings.exportItems ? drawings.exportItems().length : 0;
       var html = "";
+      if (info && info.owner !== "extra") html += positionMenuHtml(priced ? price : null, text);
       html += ctxItem("reset", "reset", "Reset chart view", "Alt + R");
       html += '<div class="bt-ctx-sep" role="separator"></div>';
       html += ctxItem("copy", "copy", "Copy price " + (text || ""), "", priced ? "" : " disabled");
@@ -2413,7 +2470,19 @@
         var timeH = 0;
         try { scaleW = S.chart.priceScale("right").width() || 0; } catch (err) { scaleW = 0; }
         try { timeH = S.chart.timeScale().height() || 0; } catch (err2) { timeH = 0; }
+        var rect = el.getBoundingClientRect();
+        if (rect.width > 0 && scaleW > rect.width * 0.4) scaleW = Math.min(72, rect.width);
+        if (rect.height > 0 && timeH > rect.height * 0.45) timeH = 28;
         return { scaleW: scaleW, timeH: timeH };
+      }
+
+      function chartSurfaceEvent(event) {
+        if (!event || !event.target) return false;
+        if (el.contains(event.target)) return true;
+        var plot = $("plot");
+        if (!plot || !plot.contains(event.target)) return false;
+        if (event.target.closest && event.target.closest("button, a, input, select, textarea, .bt-floatnav, .bt-legend, .bt-bracket-x")) return false;
+        return true;
       }
 
       function onScaleChrome(event) {
@@ -2422,8 +2491,8 @@
         var x = event.clientX - rect.left;
         var y = event.clientY - rect.top;
         var box = scaleMetrics();
-        if (box.scaleW > 0 && x >= rect.width - box.scaleW) return true;
-        if (box.timeH > 0 && y >= rect.height - box.timeH) return true;
+        if (box.scaleW > 0 && x >= rect.width - box.scaleW && x <= rect.width) return true;
+        if (box.timeH > 0 && y >= rect.height - box.timeH && y <= rect.height) return true;
         return false;
       }
 
@@ -2433,7 +2502,7 @@
         var x = event.clientX - rect.left;
         var y = event.clientY - rect.top;
         var box = scaleMetrics();
-        if (!(box.scaleW > 0) || x < rect.width - box.scaleW) return false;
+        if (!(box.scaleW > 0) || x < rect.width - box.scaleW || x > rect.width) return false;
         if (box.timeH > 0 && y >= rect.height - box.timeH) return false;
         return true;
       }
@@ -2515,7 +2584,7 @@
       }
 
       document.addEventListener("pointerdown", function (event) {
-        if (!event.target || !el.contains(event.target)) return;
+        if (!chartSurfaceEvent(event)) return;
         if (event.pointerType !== "touch" && event.ctrlKey) return;
         if (event.button === 0 && priceAxisHit(event)) {
           finishHold("cancel");
@@ -2665,6 +2734,14 @@
       }
       el.addEventListener("pointerup", endPointer, true);
       el.addEventListener("pointercancel", endPointer, true);
+      var plotHost = $("plot");
+      if (plotHost) plotHost.addEventListener("contextmenu", function (event) {
+        if (!event.target || el.contains(event.target) || !chartSurfaceEvent(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (eatMenu) { eatMenu = false; closeChartMenu(); return; }
+        openChartMenu(event.clientX, event.clientY, { price: priceAt(event) });
+      }, true);
       el.addEventListener("contextmenu", function (event) {
         event.preventDefault();
         event.stopPropagation();
@@ -2692,21 +2769,32 @@
         event.stopPropagation();
         resetChartView();
       });
-      el.addEventListener("wheel", function (event) {
+      function onWheel(event) {
         closeDrawMenu();
         closeChartMenu();
-        if (!priceAxisHit(event)) return;
-        var span = currentPriceSpan();
-        if (!span) return;
+        if (priceAxisHit(event)) {
+          var span = currentPriceSpan();
+          if (!span) return;
+          event.preventDefault();
+          event.stopPropagation();
+          var steps = (event.deltaY || 0) / 100;
+          if (!steps) return;
+          var factor = Math.pow(1.15, steps);
+          factor = Math.max(0.25, Math.min(6, factor));
+          var next = scaleAround(span, factor);
+          applyPriceSpan(next.from, next.to);
+          return;
+        }
+        if (!chartSurfaceEvent(event) && !el.contains(event.target)) return;
+        var delta = (event.deltaY || 0) / 100;
+        if (!delta) return;
         event.preventDefault();
         event.stopPropagation();
-        var steps = (event.deltaY || 0) / 100;
-        if (!steps) return;
-        var factor = Math.pow(1.15, steps);
-        factor = Math.max(0.25, Math.min(6, factor));
-        var next = scaleAround(span, factor);
-        applyPriceSpan(next.from, next.to);
-      }, { capture: true, passive: false });
+        zoomTime(S.chart, Math.max(0.25, Math.min(6, Math.pow(1.15, delta))));
+      }
+      el.addEventListener("wheel", onWheel, { capture: true, passive: false });
+      var plot = $("plot");
+      if (plot && plot !== el) plot.addEventListener("wheel", onWheel, { capture: true, passive: false });
     }
 
     function timeIndex(list, stamp) {
@@ -2746,6 +2834,7 @@
       });
       if (!(width > 0)) return;
       var target = Math.ceil(width);
+      if (target > 120) target = 72;
       try { S.chart.priceScale("right").applyOptions({ minimumWidth: target }); } catch (err3) { /* ignore */ }
       Object.keys(panes).forEach(function (kind) {
         try { panes[kind].chart.priceScale("right").applyOptions({ minimumWidth: target }); } catch (err4) { /* ignore */ }
@@ -3470,6 +3559,9 @@
       initDrawings();
       sync();
       applyPriceFormat();
+      el.__btPriceY = function (price) {
+        try { return S.candle.priceToCoordinate(Number(price)); } catch (err) { return null; }
+      };
       el.__btView = function () {
         var price = null;
         var range = null;
@@ -4023,6 +4115,17 @@
       var state = { pan: null, scale: null };
       var eat = false;
       exposeMeasure(el, function () { return extra.series; });
+      el.__btView = function () {
+        var price = null;
+        var range = null;
+        try { price = extra.series.coordinateToPrice((el.clientHeight || 1) / 2); } catch (err) { price = null; }
+        try { range = extra.chart.timeScale().getVisibleLogicalRange(); } catch (err2) { range = null; }
+        return {
+          price: price,
+          from: range ? range.from : null,
+          to: range ? range.to : null
+        };
+      };
       mountFloatNav($("plot-b"), "b", {
         out: function () { zoomTime(extra.chart, 1.25); },
         in: function () { zoomTime(extra.chart, 0.8); },
@@ -4126,16 +4229,24 @@
       });
       el.addEventListener("wheel", function (event) {
         closeChartMenu();
-        if (!onPriceAxis(event)) return;
-        var span = priceSpanNow(el, extra.chart, extra.series, extra.priceLock);
-        if (!span) return;
+        if (onPriceAxis(event)) {
+          var span = priceSpanNow(el, extra.chart, extra.series, extra.priceLock);
+          if (!span) return;
+          event.preventDefault();
+          event.stopPropagation();
+          var steps = (event.deltaY || 0) / 100;
+          if (!steps) return;
+          var factor = Math.max(0.25, Math.min(6, Math.pow(1.15, steps)));
+          var next = scaleAroundSpan(span, factor);
+          commitExtraPrice(next.from, next.to);
+          return;
+        }
+        if (onTimeAxis(event)) return;
+        var delta = (event.deltaY || 0) / 100;
+        if (!delta) return;
         event.preventDefault();
         event.stopPropagation();
-        var steps = (event.deltaY || 0) / 100;
-        if (!steps) return;
-        var factor = Math.max(0.25, Math.min(6, Math.pow(1.15, steps)));
-        var next = scaleAroundSpan(span, factor);
-        commitExtraPrice(next.from, next.to);
+        zoomTime(extra.chart, Math.max(0.25, Math.min(6, Math.pow(1.15, delta))));
       }, { capture: true, passive: false });
       el.addEventListener("pointermove", function (event) {
         if (state.pan || state.scale) return;

@@ -32,10 +32,29 @@
     };
   }
 
+  var ZONES = {
+    ET: { id: "ET", name: "US Eastern", iana: "America/New_York", standard: 5, daylight: 4 },
+    CT: { id: "CT", name: "US Central", iana: "America/Chicago", standard: 6, daylight: 5 },
+    PT: { id: "PT", name: "US Pacific", iana: "America/Los_Angeles", standard: 8, daylight: 7 }
+  };
+  var activeId = "ET";
+
+  function zoneSpec(id) {
+    var key = String(id || activeId || "ET").toUpperCase();
+    return ZONES[key] || ZONES.ET;
+  }
+
   function isEdtInstant(utcMs) {
     var year = new Date(utcMs).getUTCFullYear();
     var bounds = edtBounds(year);
     return utcMs >= bounds.start && utcMs < bounds.end;
+  }
+
+  function daylightInstant(utcMs, spec) {
+    var year = new Date(utcMs).getUTCFullYear();
+    var start = Date.UTC(year, 2, nthSunday(year, 2, 2), spec.standard + 2, 0, 0);
+    var end = Date.UTC(year, 10, nthSunday(year, 10, 1), spec.daylight + 2, 0, 0);
+    return utcMs >= start && utcMs < end;
   }
 
   function isEdtWall(year, month, day, hour) {
@@ -49,13 +68,15 @@
     return day < endDay || (day === endDay && hour < 2);
   }
 
-  function etWallToUtcMs(year, month, day, hour, minute, second) {
-    var offset = isEdtWall(year, month, day, hour) ? 4 : 5;
+  function wallToUtc(year, month, day, hour, minute, second, spec) {
+    var zone = spec || zoneSpec();
+    var offset = isEdtWall(year, month, day, hour) ? zone.daylight : zone.standard;
     return Date.UTC(year, month - 1, day, hour + offset, minute || 0, second || 0);
   }
 
-  function utcToEtParts(utcMs) {
-    var offset = isEdtInstant(utcMs) ? 4 : 5;
+  function partsOf(utcMs, spec) {
+    var zone = spec || zoneSpec();
+    var offset = daylightInstant(utcMs, zone) ? zone.daylight : zone.standard;
     var shifted = new Date(utcMs - offset * 3600000);
     return {
       year: shifted.getUTCFullYear(),
@@ -67,8 +88,16 @@
     };
   }
 
+  function etWallToUtcMs(year, month, day, hour, minute, second) {
+    return wallToUtc(year, month, day, hour, minute, second, ZONES.ET);
+  }
+
+  function utcToEtParts(utcMs) {
+    return partsOf(utcMs, ZONES.ET);
+  }
+
   function chartTime(utcMs) {
-    var p = utcToEtParts(utcMs);
+    var p = partsOf(utcMs, zoneSpec());
     return Math.floor(Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) / 1000);
   }
 
@@ -76,19 +105,41 @@
     var ms = Math.round(Number(chartSec) * 1000);
     if (!isFinite(ms)) return null;
     var shifted = new Date(ms);
-    return etWallToUtcMs(
+    return wallToUtc(
       shifted.getUTCFullYear(),
       shifted.getUTCMonth() + 1,
       shifted.getUTCDate(),
       shifted.getUTCHours(),
       shifted.getUTCMinutes(),
-      shifted.getUTCSeconds()
+      shifted.getUTCSeconds(),
+      zoneSpec()
     );
   }
 
+  function formatParts(parts) {
+    return parts.year + "-" + pad(parts.month) + "-" + pad(parts.day) + " " + pad(parts.hour) + ":" + pad(parts.minute);
+  }
+
   function formatEt(utcMs) {
-    var p = utcToEtParts(utcMs);
-    return p.year + "-" + pad(p.month) + "-" + pad(p.day) + " " + pad(p.hour) + ":" + pad(p.minute);
+    return formatParts(utcToEtParts(utcMs));
+  }
+
+  function formatActive(utcMs) {
+    return formatParts(partsOf(utcMs, zoneSpec()));
+  }
+
+  function formatClock(utcMs) {
+    return formatActive(utcMs) + " " + zoneSpec().id;
+  }
+
+  function formatActiveSec(utcMs) {
+    var p = partsOf(Number(utcMs), zoneSpec());
+    return formatParts(p) + ":" + pad(p.second || 0);
+  }
+
+  function setZone(id) {
+    activeId = zoneSpec(id).id;
+    return activeId;
   }
 
   function formatTradedAt(utcMs) {
@@ -118,7 +169,18 @@
     chartTime: chartTime,
     chartTimeToUtc: chartTimeToUtc,
     formatEt: formatEt,
+    formatActive: formatActive,
+    formatActiveSec: formatActiveSec,
+    formatClock: formatClock,
     formatTradedAt: formatTradedAt,
+    parts: function (utcMs) { return partsOf(utcMs, zoneSpec()); },
+    wallToUtc: function (year, month, day, hour, minute, second) {
+      return wallToUtc(year, month, day, hour, minute, second, zoneSpec());
+    },
+    setZone: setZone,
+    zone: function () { return zoneSpec().id; },
+    zoneName: function () { return zoneSpec().name; },
+    zoneIana: function () { return zoneSpec().iana; },
     dateKey: dateKey,
     rthUtc: rthUtc,
     globexUtc: globexUtc
