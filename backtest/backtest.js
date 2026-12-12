@@ -27,6 +27,7 @@
   var chartUi = null;
   var orderTab = "order";
   var bracketOpen = false;
+  var bookView = "closed";
 
   var S = {
     bars: [],
@@ -112,7 +113,8 @@
       riskValue: 1,
       orderSide: "long",
       stopUnit: "pts",
-      targetUnit: "pts"
+      targetUnit: "pts",
+      bracketOn: true
     };
   }
 
@@ -342,6 +344,8 @@
       if (shown != null) S.settings.riskValue = shown;
     }
     S.settings.contracts = contractsForRisk();
+    var bracketPick = $("order-bracket") || $("bracket-enabled");
+    if (bracketPick) S.settings.bracketOn = bracketPick.value !== "off";
     readProp();
     var name = $("session-name").value.trim();
     if (name) S.sessionName = name.slice(0, 80);
@@ -381,6 +385,9 @@
     var speed = $("speed");
     if (speed && document.activeElement !== speed) speed.value = String(S.speed || 2);
     syncSpeedLabel();
+    var bracketVal = s.bracketOn === false ? "off" : "on";
+    setField("order-bracket", bracketVal);
+    setField("bracket-enabled", bracketVal);
     if ($("tf") && document.activeElement !== $("tf")) $("tf").value = S.tf || "1m";
     if (chartUi) chartUi.refreshTf();
     refreshStepTf();
@@ -948,7 +955,7 @@
     if ($("export")) $("export").disabled = !trades.length;
     if ($("to-journal")) $("to-journal").disabled = !((S.engine && S.engine.trades) || []).length;
     var symbol = (S.meta && S.meta.symbol) || S.settings.instrument || "—";
-    var html = "<table class=\"bt-trades\"><thead><tr><th>ID</th><th>Contract</th><th>Size</th><th>Entry Time</th><th>Exit Time</th><th>Duration</th><th>Entry Price</th><th>Exit Price</th><th>P&L</th><th>Direction</th></tr></thead><tbody>";
+    var html = "<table class=\"bt-trades\"><thead><tr><th>ID</th><th>Contract</th><th>Size</th><th>Entry Time</th><th>Exit Time</th><th>Duration</th><th>Entry Price</th><th>Exit Price</th><th>P&L</th><th>Direction</th><th></th></tr></thead><tbody>";
     for (var i = trades.length - 1; i >= 0; i--) {
       var t = trades[i];
       var cls = t.pnl > 0 ? "good" : t.pnl < 0 ? "bad" : "";
@@ -956,15 +963,90 @@
       html += "<tr><td class=\"bt-id\" title=\"" + esc(t.id || "") + "\">" + esc(t.id || "—") + "</td><td>" + esc(symbol) + "</td><td>" +
         esc(t.contracts) + "</td><td>" + esc(formatEtSec(t.entryTime)) + "</td><td>" + esc(formatEtSec(t.exitTime)) + "</td><td>" +
         esc(formatDuration(t.entryTime, t.exitTime)) + "</td><td>" + esc(px(t.entry)) + "</td><td>" + esc(px(t.exit)) +
-        "</td><td class=\"" + cls + "\">" + esc(engine.money(t.pnl)) + "</td><td class=\"" + (t.side === "short" ? "bad" : "good") + "\">" + dir + "</td></tr>";
+        "</td><td class=\"" + cls + "\">" + esc(engine.money(t.pnl)) + "</td><td class=\"" + (t.side === "short" ? "bad" : "good") + "\">" + dir +
+        "</td><td><button type=\"button\" class=\"bt-trash\" data-delete-trade=\"" + esc(t.id || "") + "\" aria-label=\"Delete closed trade\" title=\"Delete closed trade\">🗑</button></td></tr>";
     }
     html += "</tbody></table>";
     if (table) table.innerHTML = html;
+    syncBookChrome();
+  }
+
+  function deleteClosedTrade(id) {
+    if (!S.engine || !id) return;
+    var trades = S.engine.trades || [];
+    var next = [];
+    var removed = false;
+    for (var i = 0; i < trades.length; i++) {
+      if (!removed && trades[i] && String(trades[i].id) === String(id)) {
+        removed = true;
+        continue;
+      }
+      next.push(trades[i]);
+    }
+    if (!removed) return;
+    S.engine.trades = next;
+    var acct = accountByN(S.selectedAccount);
+    if (acct && acct.firm && acct.firm !== "none" && !acct.frozen && !acct.activated) {
+      var view = evalAccount(acct);
+      if (view.failed) acct.status = "Blown";
+      else if (view.passed) acct.status = "Passed";
+      else if (acct.status === "Blown" || acct.status === "Passed") {
+        acct.status = "Active";
+        acct.endedAt = null;
+      }
+    }
+    if (acct) {
+      acct.pnl = realizedPnl(acct.n);
+      acct.trades = accountTrades(acct.n).length;
+    }
+    syncSelectedBook();
+    renderLive();
+    if ($("metrics")) renderStats();
+    saveSession();
+    setStatus("Deleted that closed trade. Balance and prop stats now use the trades that remain.");
+  }
+
+  function renderOrders() {
+    var host = $("orders-table");
+    if (!host) return;
+    var pending = S.engine && S.engine.pending;
+    var symbol = (S.meta && S.meta.symbol) || S.settings.instrument || "—";
+    var html = "<table class=\"bt-trades\"><thead><tr><th>Contract</th><th>Type</th><th>Side</th><th>Size</th><th>Price</th><th>Placed</th></tr></thead><tbody>";
+    if (!pending) html += "<tr><td colspan=\"6\">No working orders</td></tr>";
+    else {
+      var kind = pending.orderType === "stop" ? "Stop" : (pending.orderType === "limit" ? "Limit" : "Market");
+      var side = pending.side === "short" ? "Short" : "Long";
+      html += "<tr><td>" + esc(symbol) + "</td><td>" + kind + "</td><td class=\"" + (pending.side === "short" ? "bad" : "good") + "\">" + side +
+        "</td><td>" + esc(pending.contracts) + "</td><td>" + esc(pending.price == null ? "—" : px(pending.price)) +
+        "</td><td>" + esc(formatEtSec(pending.placedTime)) + "</td></tr>";
+    }
+    html += "</tbody></table>";
+    host.innerHTML = html;
+  }
+
+  function syncBookChrome() {
+    var n = S.engine && S.engine.position ? 1 : 0;
+    var badge = $("book-open-count");
+    if (badge) badge.textContent = String(n);
+    ["orders", "open", "closed"].forEach(function (id) {
+      var on = bookView === id;
+      var btn = $("book-tab-" + id);
+      var pane = $("book-" + id);
+      if (btn) btn.setAttribute("aria-selected", on ? "true" : "false");
+      if (pane) pane.hidden = !on;
+    });
+  }
+
+  function showBook(id) {
+    if (id !== "orders" && id !== "open" && id !== "closed") return;
+    bookView = id;
+    syncBookChrome();
+    if (id === "orders") renderOrders();
+    if (id === "open") renderPositions();
+    if (id === "closed") renderTrades();
   }
 
   function renderPositions() {
-    var host = inTool("positions", "positions-table");
-    if (!host) return;
     var pos = S.engine && S.engine.position;
     var symbol = (S.meta && S.meta.symbol) || S.settings.instrument || "—";
     var html = "<table class=\"bt-trades\"><thead><tr><th>Contract</th><th>Size</th><th>Entry Time</th><th>Entry Price</th><th>Stop</th><th>Target</th><th>UP&L</th><th>Direction</th></tr></thead><tbody>";
@@ -977,10 +1059,17 @@
       var dir = pos.side === "short" ? "Short" : "Long";
       html += "<tr><td>" + esc(symbol) + "</td><td>" + esc(pos.contracts) + "</td><td>" + esc(formatEtSec(pos.entryTime)) +
         "</td><td>" + esc(px(pos.entry)) + "</td><td>" + esc(px(pos.stop)) + "</td><td>" + esc(px(pos.target)) +
-        "</td><td class=\"" + cls + "\">" + esc(engine.money(upl)) + "</td><td class=\"" + (pos.side === "short" ? "bad" : "good") + "\">" + dir + "</td></tr>";
+        "</td><td class=\"" + cls + "\" data-upl=\"1\">" + esc(engine.money(upl)) + "</td><td class=\"" + (pos.side === "short" ? "bad" : "good") + "\">" + dir + "</td></tr>";
     }
     html += "</tbody></table>";
-    host.innerHTML = html;
+    var hosts = [];
+    var docked = inTool("positions", "positions-table");
+    var openHost = $("open-positions-table");
+    if (docked) hosts.push(docked);
+    if (openHost && hosts.indexOf(openHost) === -1) hosts.push(openHost);
+    hosts.forEach(function (host) { host.innerHTML = html; });
+    var badge = $("book-open-count");
+    if (badge) badge.textContent = String(pos ? 1 : 0);
   }
 
   function equitySvg(points) {
@@ -1049,6 +1138,8 @@
     renderTicket();
     renderTrades();
     renderPositions();
+    renderOrders();
+    syncBookChrome();
     renderProp();
     renderSessionTitle();
     renderAccountSwitcher();
@@ -1173,14 +1264,38 @@
     scheduleSave();
   }
 
+  function paintLivePnl() {
+    var pos = S.engine && S.engine.position;
+    var upl = pos && S.bars[S.cursor] ? engine.unrealized(S.engine, S.bars[S.cursor]) : 0;
+    paintMetric("metric-upl-val", upl, true);
+    var acct = accountByN(S.selectedAccount);
+    var chips = $("acct-chips");
+    if (chips && acct) chips.innerHTML = plChip("RP&L", realizedPnl(acct.n)) + plChip("UP&L", upl);
+    var open = $("open-line");
+    if (open && pos) {
+      var signed = (upl > 0 ? "+" : "") + engine.money(upl);
+      var text = (pos.side === "long" ? "LONG +" : "SHORT -") + pos.contracts + " @ " + px(pos.entry) + " · " + signed;
+      if (open.textContent !== text) open.textContent = text;
+      open.className = "bt-open is-pill " + (upl > 0 ? "good" : upl < 0 ? "bad" : "");
+      var badge = $("pos-badge");
+      if (badge) {
+        badge.hidden = false;
+        if (badge.textContent !== text) badge.textContent = text;
+        badge.className = "bt-pos " + (upl > 0 ? "good" : upl < 0 ? "bad" : "");
+      }
+    }
+    syncLines();
+  }
+
   function notePlaybackFrame() {
     S.playFrames = (S.playFrames || 0) + 1;
     renderClock();
     renderQuotes();
     renderSessionTitle();
     syncPlayButton();
-    if (S.playFrames % 8 === 0) renderTicket();
+    paintLivePnl();
     renderPositions();
+    if (S.playFrames % 8 === 0) renderTicket();
   }
 
   function revealTo(index) {
@@ -2211,6 +2326,24 @@
     if (opened && opened.position && S.cursor === cursor) {
       setStatus((opened.position.side === "long" ? "Bought " : "Sold ") + opened.position.contracts + " @ " + px(opened.position.entry) + ".");
     }
+  }
+
+  function closeOpenPosition(prefix) {
+    if (!S.engine || !S.engine.position) return null;
+    var bar = S.bars[S.cursor];
+    var closed = engine.closeManual(S.engine, bar, S.cursor);
+    syncLines();
+    renderLive();
+    scheduleSave();
+    if (closed) setStatus((prefix || "Closed") + " at " + px(closed.trade.exit) + " · " + engine.money(closed.trade.pnl));
+    return closed;
+  }
+
+  function reverseOpenPosition() {
+    if (!S.engine || !S.engine.position) return;
+    var side = S.engine.position.side === "long" ? "short" : "long";
+    if (!closeOpenPosition("Reversed")) return;
+    place(side);
   }
 
   function seek(utc) {
@@ -3782,8 +3915,20 @@
   }
 
   function bracketOn() {
-    var pick = $("bracket-enabled");
-    return !pick || pick.value !== "off";
+    var pick = $("order-bracket") || $("bracket-enabled");
+    if (pick) return pick.value !== "off";
+    return !S.settings || S.settings.bracketOn !== false;
+  }
+
+  function applyBracketEnabled(value) {
+    var next = value === "off" ? "off" : "on";
+    ["order-bracket", "bracket-enabled"].forEach(function (id) {
+      var el = $(id);
+      if (el && el.value !== next) el.value = next;
+    });
+    if (S.settings) S.settings.bracketOn = next === "on";
+    renderTicket();
+    scheduleSave();
   }
 
   function readOrderTabs() {
@@ -3942,6 +4087,8 @@
     var api = dbApi();
     var start = $("switch-start") && $("switch-start").value;
     var end = $("switch-end") && $("switch-end").value;
+    if (start > todayIso()) start = todayIso();
+    if (end > todayIso()) end = todayIso();
     if (api && api.validDate(start) && api.validDate(end) && end >= start) return { start: start, end: end };
     return sessionRangeDates();
   }
@@ -4242,7 +4389,213 @@
     if (dialog && dialog.open && dialog.close) dialog.close();
   }
 
+  var HIST_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var histCal = { id: "", year: 0, month: 1, anchor: null, pop: null };
+
+  function todayParts() {
+    var now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+  }
+
+  function isoFromParts(y, m, d) {
+    return y + "-" + (m < 10 ? "0" : "") + m + "-" + (d < 10 ? "0" : "") + d;
+  }
+
+  function todayIso() {
+    var p = todayParts();
+    return isoFromParts(p.year, p.month, p.day);
+  }
+
+  function clampHistDate(value) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || "").trim());
+    if (!match) return "";
+    var y = Number(match[1]);
+    var m = Number(match[2]);
+    var d = Number(match[3]);
+    if (m < 1 || m > 12) return "";
+    var dim = new Date(y, m, 0).getDate();
+    if (d < 1 || d > dim) return "";
+    var today = todayParts();
+    if (y > today.year || (y === today.year && (m > today.month || (m === today.month && d > today.day)))) return todayIso();
+    return isoFromParts(y, m, d);
+  }
+
+  function ensureHistCal() {
+    if (histCal.pop) return histCal.pop;
+    var pop = document.createElement("div");
+    pop.id = "hist-cal";
+    pop.className = "bt-hist";
+    pop.hidden = true;
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", "Historical date");
+    pop.innerHTML = '<div class="bt-hist-top"><button type="button" class="bt-hist-nav" data-hist-nav="-1" aria-label="Previous month">‹</button><div class="bt-hist-title" id="hist-cal-title"></div><button type="button" class="bt-hist-nav" data-hist-nav="1" aria-label="Next month">›</button></div><div class="bt-hist-body"><div><div class="bt-hist-week" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div><div class="bt-hist-grid" id="hist-cal-grid"></div></div><div class="bt-hist-years" id="hist-cal-years" role="listbox" aria-label="Year"></div></div>';
+    document.body.appendChild(pop);
+    pop.addEventListener("click", function (event) {
+      event.stopPropagation();
+      var nav = event.target.closest ? event.target.closest("[data-hist-nav]") : null;
+      if (nav && !nav.disabled) {
+        shiftHistMonth(Number(nav.getAttribute("data-hist-nav")));
+        return;
+      }
+      var yearBtn = event.target.closest ? event.target.closest("[data-year]") : null;
+      if (yearBtn) {
+        histCal.year = Number(yearBtn.getAttribute("data-year"));
+        var today = todayParts();
+        if (histCal.year === today.year && histCal.month > today.month) histCal.month = today.month;
+        renderHistCal();
+        return;
+      }
+      var day = event.target.closest ? event.target.closest("[data-day]") : null;
+      if (day && !day.disabled) chooseHistDay(day.getAttribute("data-day"));
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && histCal.pop && !histCal.pop.hidden) closeHistCal();
+    });
+    document.addEventListener("click", function (event) {
+      if (!histCal.pop || histCal.pop.hidden) return;
+      if (histCal.pop.contains(event.target)) return;
+      if (event.target.closest && event.target.closest("[data-hist-for]")) return;
+      closeHistCal();
+    });
+    histCal.pop = pop;
+    return pop;
+  }
+
+  function closeHistCal() {
+    if (!histCal.pop) return;
+    histCal.pop.hidden = true;
+    if (histCal.anchor) histCal.anchor.setAttribute("aria-expanded", "false");
+  }
+
+  function shiftHistMonth(dir) {
+    var today = todayParts();
+    var month = histCal.month + dir;
+    var year = histCal.year;
+    if (month < 1) { month = 12; year -= 1; }
+    if (month > 12) { month = 1; year += 1; }
+    if (year > today.year || (year === today.year && month > today.month)) return;
+    if (year < today.year - 40) return;
+    histCal.year = year;
+    histCal.month = month;
+    renderHistCal();
+  }
+
+  function renderHistCal() {
+    var pop = ensureHistCal();
+    var today = todayParts();
+    var title = $("hist-cal-title");
+    if (title) title.textContent = HIST_MONTHS[histCal.month - 1] + " " + histCal.year;
+    pop.setAttribute("data-max-year", String(today.year));
+    var next = pop.querySelector("[data-hist-nav='1']");
+    if (next) next.disabled = histCal.year > today.year || (histCal.year === today.year && histCal.month >= today.month);
+    var prev = pop.querySelector("[data-hist-nav='-1']");
+    if (prev) prev.disabled = histCal.year <= today.year - 40 && histCal.month <= 1;
+    var input = $(histCal.id);
+    var selected = input ? clampHistDate(input.value) : "";
+    var grid = $("hist-cal-grid");
+    if (grid) {
+      var first = new Date(histCal.year, histCal.month - 1, 1);
+      var startPad = first.getDay();
+      var dim = new Date(histCal.year, histCal.month, 0).getDate();
+      var html = "";
+      for (var i = 0; i < startPad; i++) html += '<span></span>';
+      for (var day = 1; day <= dim; day++) {
+        var iso = isoFromParts(histCal.year, histCal.month, day);
+        var future = histCal.year > today.year || (histCal.year === today.year && (histCal.month > today.month || (histCal.month === today.month && day > today.day)));
+        var cls = (iso === selected ? " is-on" : "") + (iso === todayIso() ? " is-today" : "");
+        html += '<button type="button" class="bt-hist-day' + cls + '" data-day="' + iso + '"' + (future ? " disabled" : "") + ">" + day + "</button>";
+      }
+      grid.innerHTML = html;
+    }
+    var years = $("hist-cal-years");
+    if (years) {
+      var yhtml = "";
+      for (var y = today.year - 40; y <= today.year; y++) {
+        yhtml += '<button type="button" class="bt-hist-year' + (y === histCal.year ? " is-on" : "") + '" data-year="' + y + '" role="option" aria-selected="' + (y === histCal.year ? "true" : "false") + '">' + y + "</button>";
+      }
+      years.innerHTML = yhtml;
+      var keep = histCal.year;
+      requestAnimationFrame(function () {
+        years.scrollTop = years.scrollHeight;
+        if (keep < today.year - 4) {
+          var btn = years.querySelector("[data-year='" + keep + "']");
+          if (btn && btn.scrollIntoView) btn.scrollIntoView({ block: "nearest" });
+        }
+      });
+    }
+  }
+
+  function placeHistCal(anchor) {
+    var pop = ensureHistCal();
+    var parent = anchor && anchor.closest ? (anchor.closest("dialog") || document.body) : document.body;
+    if (pop.parentNode !== parent) parent.appendChild(pop);
+    var rect = anchor.getBoundingClientRect();
+    var width = 340;
+    var left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    var top = rect.bottom + 6;
+    if (top + 360 > window.innerHeight) top = Math.max(8, rect.top - 360);
+    pop.style.left = Math.round(left) + "px";
+    pop.style.top = Math.round(top) + "px";
+  }
+
+  function openHistCal(id, anchor) {
+    var input = $(id);
+    if (!input) return;
+    var today = todayParts();
+    var parsed = clampHistDate(input.value);
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(parsed || "");
+    histCal.id = id;
+    histCal.anchor = anchor;
+    histCal.year = match ? Number(match[1]) : today.year;
+    histCal.month = match ? Number(match[2]) : today.month;
+    if (histCal.year > today.year) histCal.year = today.year;
+    if (histCal.year === today.year && histCal.month > today.month) histCal.month = today.month;
+    document.querySelectorAll("[data-hist-for]").forEach(function (btn) {
+      btn.setAttribute("aria-expanded", btn === anchor ? "true" : "false");
+    });
+    placeHistCal(anchor);
+    renderHistCal();
+    ensureHistCal().hidden = false;
+  }
+
+  function chooseHistDay(iso) {
+    var input = $(histCal.id);
+    var next = clampHistDate(iso);
+    if (input && next) {
+      input.value = next;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    closeHistCal();
+  }
+
+  function bindHistoricalDates() {
+    ["db-start", "db-end", "switch-start", "switch-end"].forEach(function (id) {
+      var input = $(id);
+      if (!input || input.getAttribute("data-hist") === "1") return;
+      input.setAttribute("data-hist", "1");
+      input.setAttribute("max", todayIso());
+      input.addEventListener("change", function () {
+        var next = clampHistDate(input.value);
+        if (input.value && next && next !== input.value) input.value = next;
+      });
+    });
+    document.querySelectorAll("[data-hist-for]").forEach(function (btn) {
+      if (btn.getAttribute("data-bound") === "1") return;
+      btn.setAttribute("data-bound", "1");
+      btn.setAttribute("aria-expanded", "false");
+      btn.addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        var id = btn.getAttribute("data-hist-for");
+        if (histCal.pop && !histCal.pop.hidden && histCal.id === id) closeHistCal();
+        else openHistCal(id, btn);
+      });
+    });
+  }
+
   function bind() {
+    bindHistoricalDates();
     fillSelects();
     applySavedTheme(readSavedTheme());
     if ($("theme-light")) $("theme-light").addEventListener("click", function () { applySavedTheme("light"); });
@@ -4641,20 +4994,10 @@
       scheduleSave();
       setStatus("Stop moved to the entry.");
     });
-    function closeOpen(prefix) {
-      if (!S.engine || !S.engine.position) return null;
-      var bar = S.bars[S.cursor];
-      var closed = engine.closeManual(S.engine, bar, S.cursor);
-      syncLines();
-      renderLive();
-      scheduleSave();
-      if (closed) setStatus(prefix + " at " + px(closed.trade.exit) + " · " + engine.money(closed.trade.pnl));
-      return closed;
-    }
-    if ($("flatten")) $("flatten").addEventListener("click", function () { closeOpen("Closed"); });
+    if ($("flatten")) $("flatten").addEventListener("click", function () { closeOpenPosition("Closed"); });
     if ($("btn-flatten-all")) $("btn-flatten-all").addEventListener("click", function () {
       if (S.engine && S.engine.pending) S.engine.pending = null;
-      if (S.engine && S.engine.position) closeOpen("Flattened");
+      if (S.engine && S.engine.position) closeOpenPosition("Flattened");
       else {
         renderLive();
         scheduleSave();
@@ -4666,20 +5009,25 @@
     });
     if ($("join-bid")) $("join-bid").addEventListener("click", function () { joinSide("long"); });
     if ($("join-ask")) $("join-ask").addEventListener("click", function () { joinSide("short"); });
-    if ($("bracket-gear")) $("bracket-gear").addEventListener("click", function () {
-      bracketOpen = !bracketOpen;
-      if (orderTab === "bracket") bracketOpen = true;
-      renderTicket();
+    if ($("bracket-gear")) $("bracket-gear").addEventListener("click", function (event) {
+      event.stopPropagation();
+      bracketOpen = true;
+      selectOrderTab("bracket");
     });
-    if ($("bracket-enabled")) $("bracket-enabled").addEventListener("change", function () {
-      renderTicket();
-      scheduleSave();
+    ["order-bracket", "bracket-enabled"].forEach(function (id) {
+      if (!$(id)) return;
+      $(id).addEventListener("change", function () { applyBracketEnabled(this.value); });
     });
-    if ($("btn-reverse")) $("btn-reverse").addEventListener("click", function () {
-      if (!S.engine || !S.engine.position) return;
-      var side = S.engine.position.side === "long" ? "short" : "long";
-      if (!closeOpen("Reversed")) return;
-      place(side);
+    if ($("btn-reverse")) $("btn-reverse").addEventListener("click", reverseOpenPosition);
+    document.querySelectorAll("[data-book]").forEach(function (btn) {
+      btn.addEventListener("click", function () { showBook(btn.getAttribute("data-book")); });
+    });
+    document.addEventListener("click", function (event) {
+      var trash = event.target && event.target.closest ? event.target.closest("[data-delete-trade]") : null;
+      if (!trash) return;
+      event.preventDefault();
+      event.stopPropagation();
+      deleteClosedTrade(trash.getAttribute("data-delete-trade"));
     });
     if ($("btn-cancel")) $("btn-cancel").addEventListener("click", function () {
       if (!S.engine || !S.engine.pending) {
@@ -5905,6 +6253,80 @@
     }
   }
 
+  function catalogActivationFee(acct) {
+    if (!acct) return 0;
+    var firm = catalogFirm(acct.firm);
+    var plan = null;
+    if (firm) {
+      (firm.plans || []).forEach(function (item) {
+        if (item && item.id === acct.planId) plan = item;
+      });
+      if (!plan) {
+        (firm.plans || []).forEach(function (item) {
+          if (!plan && Number(item && item.activationFee) > 0) plan = item;
+        });
+      }
+    }
+    if (plan) {
+      var size = plan.sizes && acct.sizeIndex != null ? plan.sizes[Number(acct.sizeIndex)] : null;
+      var raw = size && size.activationFee != null && size.activationFee !== "" ? size.activationFee : plan.activationFee;
+      var n = Number(raw);
+      if (isFinite(n) && n >= 0) return engine.roundMoney(n);
+    }
+    if (acct.firm === "topstep") return 149;
+    return 0;
+  }
+
+  function editedActivationFee(acct) {
+    if (!acct) return null;
+    var nodes = [];
+    var propAmt = $("prop-activate-amt");
+    if (propAmt) nodes.push(propAmt);
+    document.querySelectorAll("[data-amt-for='activation']").forEach(function (el) {
+      if (String(el.getAttribute("data-acct") || "") === String(acct.n)) nodes.push(el);
+    });
+    var evalAmt = $("eval-activation");
+    if (evalAmt && document.activeElement === evalAmt) nodes.push(evalAmt);
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (!el || el.value == null) continue;
+      var raw = String(el.value).trim();
+      if (raw === "") continue;
+      var n = Number(raw);
+      if (isFinite(n) && n >= 0) return engine.roundMoney(n);
+    }
+    return null;
+  }
+
+  function activationFeeDue(acct) {
+    var edited = editedActivationFee(acct);
+    if (edited != null && edited > 0) return edited;
+    var stored = Math.max(0, Number(acct && acct.activationFee) || 0);
+    if (stored > 0) return stored;
+    var catalog = catalogActivationFee(acct);
+    if (catalog > 0) return catalog;
+    if (acct && acct.firm === "topstep") return 149;
+    return edited != null ? edited : 0;
+  }
+
+  function recordActivationCharge(acct, fee) {
+    if (!acct || !(fee > 0) || hasCharge(acct, "activation")) return false;
+    if (!Array.isArray(acct.charges)) acct.charges = [];
+    if (!acct.charges.length) {
+      var seeded = Math.max(0, Number(acct.cost) || 0);
+      if (seeded > 0) {
+        acct.charges.push({
+          kind: acct.billing === "monthly" ? "month" : "purchase",
+          amount: engine.roundMoney(seeded),
+          at: chargeStamp(acct)
+        });
+      }
+    }
+    acct.charges.push({ kind: "activation", amount: engine.roundMoney(fee), at: chargeStamp(acct) });
+    acct.activationFee = engine.roundMoney(fee);
+    return true;
+  }
+
   function activateFundedPractice() {
     var acct = accountByN(S.selectedAccount);
     if (!canFund(acct)) return;
@@ -5923,14 +6345,9 @@
     acct.stage = "eval";
     acct.frozen = true;
     acct.activated = true;
-    var fee = Math.max(0, Number(acct.activationFee) || 0);
-    if (fee > 0 && !hasCharge(acct, "activation")) {
-      if (!Array.isArray(acct.charges) || !acct.charges.length) {
-        var seeded = Math.max(0, Number(acct.cost) || 0);
-        acct.charges = seeded > 0 ? [{ kind: acct.billing === "monthly" ? "month" : "purchase", amount: engine.roundMoney(seeded), at: chargeStamp(acct) }] : [];
-      }
-      acct.charges.push({ kind: "activation", amount: engine.roundMoney(fee), at: chargeStamp(acct) });
-    }
+    var fee = activationFeeDue(acct);
+    if (!(fee > 0) && acct.firm === "topstep") fee = 149;
+    recordActivationCharge(acct, fee);
     acct.endedAt = S.bars[S.cursor] ? S.bars[S.cursor].t : acct.endedAt;
     var book = ensureBook(acct.n);
     book.position = null;
@@ -5982,7 +6399,10 @@
     S.accounts.push(funded);
     ensureBook(n);
     selectAccount(n);
-    setStatus("Funded (Practice) is active. Balance reset to " + engine.money(funded.accountSize) + ". The passed eval stays in history.");
+    paintSpend(S.accounts);
+    saveSession();
+    var parts = engine.spendBreakdown(S.accounts);
+    setStatus("Funded (Practice) is active. Activation fee " + engine.money(fee) + " added. Spent on activations " + engine.money(parts.activations) + ". Total spent on prop firms " + engine.money(parts.total) + ".");
   }
 
   function advanceAll(from, to) {
@@ -7983,6 +8403,10 @@
     setCost("", true);
     renderDbWarning();
     if (!root || !api.validDate(start) || !api.validDate(end)) return;
+    if (start > todayIso() || end > todayIso()) {
+      setDbError("Dates cannot be in the future.");
+      return;
+    }
     if (end < start) {
       setDbError("End date must be on or after the start date.");
       return;
@@ -8043,6 +8467,7 @@
     if (!balanceRaw || !isFinite(balance) || balance <= 0) errors.push("Start balance is required.");
     if (!root) errors.push("Enter a CME root symbol such as MNQ.");
     if (!api || !api.validDate(start) || !api.validDate(end)) errors.push("Choose a start and end date.");
+    else if (start > todayIso() || end > todayIso()) errors.push("Dates cannot be in the future.");
     else if (end < start) errors.push("End date must be on or after the start date.");
     var evalFields = readCreateEval();
     (evalFields.errors || []).forEach(function (message) { errors.push(message); });
@@ -9051,6 +9476,8 @@
       },
       onBracketPrice: setBracketPrice,
       onReaddBracket: readdBracket,
+      onReverse: reverseOpenPosition,
+      onClose: function () { closeOpenPosition("Closed"); },
       onStudiesChange: function () { scheduleSave(); },
       onDrawingsChange: function () { scheduleSave(); },
       onChartType: function () { paint(false, { keepRange: true }); },
