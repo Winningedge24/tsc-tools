@@ -1,0 +1,211 @@
+/* Bring-your-own Databento key helpers for the manual backtest.
+   Pure functions: no DOM and no network. The page sends the key only as
+   the x-databento-key header on the user's own proxy request. */
+(function (root, factory) {
+  "use strict";
+  var api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  if (root) root.TscDatabento = api;
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var PROXY_URL = "https://uerrtweedpjnputjvjub.supabase.co/functions/v1/databento-proxy";
+  var KEY_STORAGE = "tsc-bt-databento-key";
+  var CREDIT_STORAGE = "tsc-bt-databento-credits";
+  var CREDIT_START = 125;
+  var LOW_CREDIT = 15;
+  var DATASET = "GLBX.MDP3";
+  var SCHEMA = "ohlcv-1m";
+  var STYPE_IN = "continuous";
+  var MONTHS = "FGHJKMNQUVXZ";
+  var REUSE_NOTICE = "Already saved in your library — $0 (reuses your existing dataset)";
+  var ROOTS = [
+    { root: "MNQ", name: "Micro Nasdaq-100" },
+    { root: "NQ", name: "Nasdaq-100" },
+    { root: "ES", name: "E-mini S&P 500" },
+    { root: "MES", name: "Micro E-mini S&P 500" },
+    { root: "YM", name: "E-mini Dow" },
+    { root: "MYM", name: "Micro E-mini Dow" },
+    { root: "RTY", name: "E-mini Russell 2000" },
+    { root: "M2K", name: "Micro E-mini Russell 2000" },
+    { root: "GC", name: "Gold" },
+    { root: "MGC", name: "Micro Gold" },
+    { root: "CL", name: "Crude Oil" },
+    { root: "MCL", name: "Micro Crude Oil" },
+    { root: "ZB", name: "30-Year Bond" },
+    { root: "ZN", name: "10-Year Note" },
+    { root: "6E", name: "Euro FX" }
+  ];
+
+  function pad(n) {
+    return (n < 10 ? "0" : "") + n;
+  }
+
+  function utcDay(ms) {
+    var d = new Date(Number(ms));
+    if (!isFinite(d.getTime())) return "";
+    return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate());
+  }
+
+  function rootOf(symbol) {
+    var s = String(symbol || "").trim().toUpperCase();
+    if (!s) return "";
+    var dot = s.indexOf(".");
+    if (dot > 0) s = s.slice(0, dot);
+    s = s.replace(/[^A-Z0-9]/g, "");
+    if (!s) return "";
+    var year = /(\d{1,2})$/.exec(s);
+    if (year && s.length - year[1].length >= 2) {
+      var head = s.slice(0, -year[1].length);
+      var month = head.charAt(head.length - 1);
+      if (MONTHS.indexOf(month) !== -1) {
+        var outright = head.slice(0, -1);
+        if (/^[A-Z0-9]{1,6}$/.test(outright)) return outright;
+      }
+    }
+    if (!/^[A-Z0-9]{1,8}$/.test(s)) return "";
+    return s;
+  }
+
+  function suggestions(query) {
+    var raw = String(query || "").trim().toUpperCase();
+    if (!raw) return ROOTS.slice(0, 8);
+    var q = raw.replace(/[^A-Z0-9]/g, "");
+    var rooted = rootOf(raw);
+    var ranked = ROOTS.filter(function (item) {
+      return item.root.indexOf(q) !== -1 || item.name.toUpperCase().indexOf(raw) !== -1 || item.root === rooted;
+    });
+    ranked.sort(function (a, b) {
+      function rank(item) {
+        if (item.root === q || item.root === rooted) return 0;
+        if (q && item.root.indexOf(q) === 0) return 1;
+        return 2;
+      }
+      var diff = rank(a) - rank(b);
+      if (diff) return diff;
+      return a.root < b.root ? -1 : a.root > b.root ? 1 : 0;
+    });
+    var known = {};
+    ranked.forEach(function (item) { known[item.root] = true; });
+    var starts = ranked.some(function (item) { return q && item.root.indexOf(q) === 0; });
+    if (rooted && rooted === q && !known[rooted] && !starts) {
+      ranked.push({ root: rooted, name: "Custom CME root", custom: true });
+    }
+    return ranked.slice(0, 8);
+  }
+
+  function validDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return false;
+    var ms = Date.parse(value + "T00:00:00Z");
+    return isFinite(ms) && utcDay(ms) === value;
+  }
+
+  function rangeQuery(root, startDate, endDate) {
+    return {
+      dataset: DATASET,
+      symbols: root + ".v.0",
+      schema: SCHEMA,
+      stype_in: STYPE_IN,
+      start: startDate + "T00:00:00Z",
+      end: endDate + "T23:59:00Z"
+    };
+  }
+
+  function covers(startMs, endMs, startDate, endDate) {
+    if (!validDate(startDate) || !validDate(endDate) || endDate < startDate) return false;
+    var first = utcDay(startMs);
+    var last = utcDay(endMs);
+    if (!first || !last) return false;
+    return first <= startDate && last >= endDate;
+  }
+
+  function findCovering(rows, root, startDate, endDate) {
+    var want = rootOf(root);
+    if (!want) return null;
+    var best = null;
+    (rows || []).forEach(function (row) {
+      if (!row || row.demo) return;
+      var sym = rootOf(row.symbol) || rootOf(row.filename) || rootOf(row.name);
+      if (sym !== want) return;
+      if (!covers(row.start, row.end, startDate, endDate)) return;
+      if (!best || String(row.savedAt || "") > String(best.savedAt || "")) best = row;
+    });
+    return best;
+  }
+
+  function utcDateString(d) {
+    return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate());
+  }
+
+  function presetRange(id, now) {
+    if (id === "2025") return { start: "2025-01-01", end: "2025-12-31" };
+    var today = now ? new Date(now) : new Date();
+    if (!isFinite(today.getTime())) return null;
+    var end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+    var start = end;
+    if (id === "6m") start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 6, end.getUTCDate()));
+    else if (id === "3m") start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 3, end.getUTCDate()));
+    else if (id === "30d") start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate() - 30));
+    else return null;
+    return { start: utcDateString(start), end: utcDateString(end) };
+  }
+
+  function formatUsd(value) {
+    var n = Number(value);
+    if (!isFinite(n)) return "";
+    return "$" + n.toFixed(2);
+  }
+
+  function readCredits(storage) {
+    try {
+      if (!storage) return CREDIT_START;
+      var raw = storage.getItem(CREDIT_STORAGE);
+      if (raw == null || raw === "") return CREDIT_START;
+      var n = Number(raw);
+      if (!isFinite(n) || n < 0) return CREDIT_START;
+      return Math.round(n * 100) / 100;
+    } catch (err) {
+      return CREDIT_START;
+    }
+  }
+
+  function writeCredits(storage, value) {
+    var n = Math.round(Number(value) * 100) / 100;
+    if (!isFinite(n) || n < 0) n = 0;
+    if (storage) storage.setItem(CREDIT_STORAGE, String(n));
+    return n;
+  }
+
+  function warningState(remaining, cost) {
+    var left = Number(remaining);
+    var low = isFinite(left) && left < LOW_CREDIT;
+    var price = cost == null || cost === "" ? null : Number(cost);
+    var exceeds = price != null && isFinite(price) && price > left;
+    return { show: !!(low || exceeds), low: low, exceeds: exceeds };
+  }
+
+  return {
+    PROXY_URL: PROXY_URL,
+    KEY_STORAGE: KEY_STORAGE,
+    CREDIT_STORAGE: CREDIT_STORAGE,
+    CREDIT_START: CREDIT_START,
+    LOW_CREDIT: LOW_CREDIT,
+    DATASET: DATASET,
+    SCHEMA: SCHEMA,
+    STYPE_IN: STYPE_IN,
+    REUSE_NOTICE: REUSE_NOTICE,
+    ROOTS: ROOTS,
+    rootOf: rootOf,
+    suggestions: suggestions,
+    validDate: validDate,
+    rangeQuery: rangeQuery,
+    utcDay: utcDay,
+    covers: covers,
+    findCovering: findCovering,
+    presetRange: presetRange,
+    formatUsd: formatUsd,
+    readCredits: readCredits,
+    writeCredits: writeCredits,
+    warningState: warningState
+  };
+});
