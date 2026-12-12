@@ -6,7 +6,8 @@
   var time = window.TscBacktestTime;
   var store = window.TscBacktestStore;
   var journal = window.TscBacktestJournal;
-  var CAP = 1600;
+  var chartWindow = window.TscChartWindow;
+  var dataJobs = window.TscDataJobs;
   var PINE_KEY = "tsc-bt-pine-v1";
   var railState = { open: true, tab: "order" };
   var scriptEditing = "";
@@ -481,23 +482,85 @@
 
   var glideGen = 0;
 
-  function aggregatedCandles() {
-    var tfMs = engine.timeframeMs(($("tf") && $("tf").value) || S.tf || "1m");
-    if (!S.bars.length) {
-      S.candleCache = { tfMs: tfMs, cursor: -1, bars: S.bars, candles: [] };
-      return [];
+  function activeTfMs() {
+    return engine.timeframeMs(($("tf") && $("tf").value) || S.tf || "1m");
+  }
+
+  function planChartWindow(opts) {
+    var options = opts || {};
+    var tfMs = activeTfMs();
+    var barMs = S.meta && S.meta.barMs > 0 ? S.meta.barMs : 0;
+    var bpc = chartWindow ? chartWindow.barsPerCandle(tfMs, barMs) : 1;
+    if (!chartWindow) {
+      var end = S.bars.length ? Math.max(0, Math.min(S.cursor, S.bars.length - 1)) : -1;
+      return { from: 0, to: end, warmupFrom: 0, mode: "rebuild", barsPerCandle: bpc, cursor: end };
     }
-    var end = Math.max(0, Math.min(S.cursor, S.bars.length - 1));
+    return chartWindow.planWindow({
+      barCount: S.bars.length,
+      cursor: S.bars.length ? S.cursor : -1,
+      barsPerCandle: bpc,
+      prev: options.jump ? null : S.barWindow,
+      jump: !!options.jump,
+      edge: !!options.edge,
+      visibleFrom: options.visibleFrom,
+      visibleTo: options.visibleTo,
+      seriesLength: S.painted ? S.painted.length : 0,
+      follow: !!options.follow
+    });
+  }
+
+  function rememberCandles(plan, tfMs, candles) {
+    S.candleCache = {
+      tfMs: tfMs,
+      bars: S.bars,
+      warmupFrom: plan.warmupFrom,
+      from: plan.from,
+      to: plan.to,
+      cursor: plan.to,
+      candles: candles
+    };
+    return candles;
+  }
+
+  function loadWindowCandles(plan) {
+    var tfMs = activeTfMs();
+    if (!S.bars.length || plan.to < 0) return rememberCandles(plan, tfMs, []);
     var cache = S.candleCache;
-    if (!cache || cache.tfMs !== tfMs || cache.bars !== S.bars || !cache.candles) {
-      var built = engine.aggregate(S.bars, 0, end, tfMs);
-      S.candleCache = { tfMs: tfMs, cursor: end, bars: S.bars, candles: built };
-      return built;
+    var same = cache && cache.tfMs === tfMs && cache.bars === S.bars && cache.candles &&
+      cache.warmupFrom === plan.warmupFrom && cache.from === plan.from;
+    if (same) {
+      if (plan.to > cache.cursor) engine.extendAggregate(S.bars, cache.candles, plan.to, tfMs);
+      else if (plan.to < cache.cursor) engine.trimAggregate(S.bars, cache.candles, plan.to, tfMs);
+      cache.cursor = plan.to;
+      cache.to = plan.to;
+      return cache.candles;
     }
-    if (end > cache.cursor) engine.extendAggregate(S.bars, cache.candles, end, tfMs);
-    else if (end < cache.cursor) engine.trimAggregate(S.bars, cache.candles, end, tfMs);
-    cache.cursor = end;
-    return cache.candles;
+    var span = plan.to - plan.warmupFrom + 1;
+    var heavy = span > 50000 && (plan.mode === "rebuild" || plan.mode === "slide");
+    if (heavy && dataJobs && dataJobs.resample) {
+      var gen = (S.resampleGen || 0) + 1;
+      S.resampleGen = gen;
+      dataJobs.resample(S.bars, plan.warmupFrom, plan.to, tfMs).then(function (candles) {
+        var live = S.barWindow;
+        if (gen !== S.resampleGen || !candles || !live) return;
+        if (live.from !== plan.from || live.to !== plan.to || live.warmupFrom !== plan.warmupFrom) return;
+        if (activeTfMs() !== tfMs) return;
+        rememberCandles(plan, tfMs, candles);
+        paint(false, { keepRange: true, resampled: true });
+      }).catch(function () {
+        if (gen !== S.resampleGen) return;
+        rememberCandles(plan, tfMs, engine.aggregate(S.bars, plan.warmupFrom, plan.to, tfMs));
+        paint(false, { keepRange: true, resampled: true });
+      });
+      return null;
+    }
+    return rememberCandles(plan, tfMs, engine.aggregate(S.bars, Math.max(0, plan.warmupFrom), plan.to, tfMs));
+  }
+
+  function aggregatedCandles() {
+    var plan = S.barWindow || planChartWindow(null);
+    var candles = loadWindowCandles(plan);
+    return candles || [];
   }
 
   function stepInterval() {
@@ -542,14 +605,26 @@
 
   function paint(reset, opts) {
     if (!S.candle) return;
-    var step = !!(opts && opts.step);
-    var keepRange = !!(opts && opts.keepRange);
+    var options = opts || {};
+    if (reset) options.jump = true;
+    var step = !!options.step;
+    var keepRange = !!options.keepRange;
+    var plan = planChartWindow(options);
+    if (options.edge && plan.mode === "hold") return;
+    S.barWindow = plan;
+    S.painting = true;
     var range = null;
     try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
     var follow = !range || !S.painted.length || range.to >= S.painted.length - 3;
-    var all = aggregatedCandles();
-    var candles = all.length > CAP ? all.slice(all.length - CAP) : all;
+    var all = loadWindowCandles(plan);
+    if (!all) {
+      S.painting = false;
+      return;
+    }
+    var offset = chartWindow ? chartWindow.plottedOffset(all, plan.from) : 0;
+    var candles = offset > 0 ? all.slice(offset) : all;
     var rows = chartRows(candles);
+    var prevFirst = S.painted.length ? S.painted[0].time : null;
     var prevLen = S.painted.length;
     var prevTime = prevLen ? S.painted[0].time : null;
     var prevLast = prevLen ? S.painted[prevLen - 1].time : null;
@@ -563,7 +638,8 @@
       }
       appended = kept;
     }
-    var canUpdate = !reset && !keepRange && (sameWindow || appended);
+    var stable = plan.mode === "extend" || plan.mode === "hold";
+    var canUpdate = !reset && !keepRange && !options.edge && stable && (sameWindow || appended);
     if (chartUi && chartUi.paintPrice) chartUi.paintPrice(rows, canUpdate);
     else if (S.candle) {
       if (canUpdate) {
@@ -587,7 +663,19 @@
     if (chartUi && chartUi.paintSecondary && workspaceLayout && workspaceLayout.charts && workspaceLayout.charts.open) {
       chartUi.paintSecondary(S.bars, S.cursor);
     }
-    if (keepRange && range) {
+    if (options.edge && keepRange && range) {
+      var added = 0;
+      if (prevFirst != null) {
+        for (var ai = 0; ai < rows.length; ai++) {
+          if (rows[ai].time >= prevFirst) break;
+          added++;
+        }
+      }
+      glideGen += 1;
+      try {
+        S.chart.timeScale().setVisibleLogicalRange({ from: range.from + added, to: range.to + added });
+      } catch (errEdge) { /* ignore */ }
+    } else if (keepRange && range) {
       glideGen += 1;
       try { S.chart.timeScale().setVisibleLogicalRange(range); } catch (err4) { /* ignore */ }
     } else if (reset || !range) {
@@ -610,6 +698,7 @@
     }
     if (chartUi) chartUi.afterPaint(step);
     renderClock();
+    S.painting = false;
   }
 
   function syncLines() {
@@ -1252,6 +1341,11 @@
 
   function adopt(dataset, fresh) {
     pause();
+    S.savedDatasetId = "";
+    S.indexShift = 0;
+    S.barWindow = null;
+    S.candleCache = null;
+    S.resampleGen = (S.resampleGen || 0) + 1;
     S.bars = dataset.bars || [];
     S.meta = {
       id: dataset.id,
@@ -2608,6 +2702,24 @@
     };
   }
 
+  function shiftIndexFields(row, delta) {
+    if (!row || !delta) return row;
+    var copy = {};
+    Object.keys(row).forEach(function (key) { copy[key] = row[key]; });
+    if (copy.entryIndex != null && isFinite(Number(copy.entryIndex))) copy.entryIndex = Number(copy.entryIndex) + delta;
+    if (copy.exitIndex != null && isFinite(Number(copy.exitIndex))) copy.exitIndex = Number(copy.exitIndex) + delta;
+    return copy;
+  }
+
+  function noteDatasetRemap(plan) {
+    if (!plan || !plan.remap || !S.meta || !S.meta.id) return;
+    var id = String(S.meta.id);
+    var next = plan.remap[id];
+    if (!next || next === id) return;
+    S.savedDatasetId = next;
+    S.indexShift = plan.shifts && plan.shifts[id] ? plan.shifts[id] : 0;
+  }
+
   function captureSession() {
     if (!S.meta || !S.sessionId) return null;
     if (!S.createdAt) S.createdAt = new Date().toISOString();
@@ -2615,6 +2727,17 @@
     var accounts = snapshotAccounts();
     var trades = S.engine ? S.engine.trades : [];
     var progress = cursorProgress();
+    var delta = S.indexShift || 0;
+    if (delta) {
+      trades = trades.map(function (trade) { return shiftIndexFields(trade, delta); });
+      accounts = (accounts || []).map(function (acct) {
+        if (!acct || !acct.position) return acct;
+        var next = {};
+        Object.keys(acct).forEach(function (key) { next[key] = acct[key]; });
+        next.position = shiftIndexFields(acct.position, delta);
+        return next;
+      });
+    }
     S.progress = progress;
     return {
       id: S.sessionId,
@@ -2630,8 +2753,8 @@
       progress: progress,
       last_opened_at: S.lastOpenedAt || new Date().toISOString(),
       createdAt: S.createdAt,
-      datasetId: S.meta.id,
-      cursor: S.cursor,
+      datasetId: S.savedDatasetId || S.meta.id,
+      cursor: (S.cursor || 0) + delta,
       rangeStart: S.rangeStart,
       tf: $("tf").value || S.tf || "1m",
       stepTf: S.stepTf || ($("step-tf") && $("step-tf").value) || "1m",
@@ -2640,7 +2763,7 @@
       vwapMode: S.vwapMode,
       indicators: chartUi ? chartUi.captureIndicators() : S.studies,
       trades: trades,
-      position: S.engine ? S.engine.position : null,
+      position: delta && S.engine && S.engine.position ? shiftIndexFields(S.engine.position, delta) : (S.engine ? S.engine.position : null),
       settings: S.settings,
       prop: S.prop,
       accounts: accounts,
@@ -3124,30 +3247,18 @@
   }
 
   function parseBars(text, options, done) {
-    var worker = null;
-    try { worker = new Worker("worker.js"); } catch (err) { worker = null; }
-    if (!worker) {
-      try { done(null, window.TscBacktestParse.parse(text, options || {})); }
-      catch (err2) { done(err2 || new Error("Could not parse that file.")); }
+    var jobs = dataJobs;
+    if (jobs && jobs.parse) {
+      jobs.parse(text, options).then(function (result) {
+        done(null, result);
+      }).catch(function (err) {
+        try { done(null, window.TscBacktestParse.parse(text, options || {})); }
+        catch (err2) { done(err2 || err || new Error("Could not parse that file.")); }
+      });
       return;
     }
-    var settled = false;
-    function finish(err, result) {
-      if (settled) return;
-      settled = true;
-      try { worker.terminate(); } catch (ignore) { /* already gone */ }
-      done(err, result);
-    }
-    worker.onmessage = function (event) {
-      var data = event.data || {};
-      if (!data.ok) finish(new Error(data.error || "Could not parse that file."));
-      else finish(null, data.result);
-    };
-    worker.onerror = function () {
-      try { finish(null, window.TscBacktestParse.parse(text, options || {})); }
-      catch (err3) { finish(err3 || new Error("Could not parse that file.")); }
-    };
-    worker.postMessage({ id: uid("parse"), text: text, options: options || {} });
+    try { done(null, window.TscBacktestParse.parse(text, options || {})); }
+    catch (err3) { done(err3 || new Error("Could not parse that file.")); }
   }
 
   function parseText(text, options) {
@@ -7304,7 +7415,11 @@
     var host = $("create-library");
     var list = $("create-library-list");
     if (!host || !list || !store.libraryDatasets) return Promise.resolve();
-    return store.libraryDatasets().then(function (rows) {
+    var prep = store.pruneRedundantDatasets ? store.pruneRedundantDatasets() : Promise.resolve(null);
+    return prep.catch(function () { return null; }).then(function (plan) {
+      noteDatasetRemap(plan);
+      return store.libraryDatasets();
+    }).then(function (rows) {
       var items = rows || [];
       var empty = $("create-library-empty");
       if (!items.length) {
@@ -10649,6 +10764,20 @@
       onStudiesChange: function () { scheduleSave(); noteUndo(); },
       onDrawingsChange: function () { scheduleSave(); noteUndo(); },
       onChartType: function () { paint(false, { keepRange: true }); noteUndo(); },
+      onVisibleRange: function (range) {
+        if (!range || !S.bars.length || S.painting) return;
+        var edge = chartWindow ? chartWindow.EDGE : 48;
+        var nearLeft = range.from < edge;
+        var nearRight = S.painted.length && range.to > S.painted.length - edge;
+        if (!nearLeft && !nearRight) return;
+        paint(false, {
+          edge: true,
+          keepRange: true,
+          follow: !S.painted.length || range.to >= S.painted.length - 3,
+          visibleFrom: range.from,
+          visibleTo: range.to
+        });
+      },
       historyState: function () { return { undo: undoPast.length, redo: undoFuture.length }; },
       onUndo: function () { undoAction(); },
       onRedo: function () { redoAction(); },

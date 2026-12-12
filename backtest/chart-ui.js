@@ -155,6 +155,11 @@
     var pineSlots = [];
     var pineLines = [];
     var pineFrame = null;
+    var pineMemoKey = "";
+    var legendNodes = null;
+    var hoverQueued = 0;
+    var hoverParam = null;
+    var rangeNotify = 0;
     var pinePaneOn = false;
     var forceFull = false;
     var sourceRows = [];
@@ -1249,10 +1254,8 @@
         '<span class="bt-ohlc-ch ' + ch + '">' + sign + deps.px(change) + " (" + sign + pct.toFixed(2) + "%)</span>";
     }
 
-    function renderLegendValues() {
-      var idx = S.hover == null ? S.painted.length - 1 : S.hover;
-      if (idx < 0) idx = null;
-      paintOhlc(idx);
+    function legendGroups() {
+      if (legendNodes) return legendNodes;
       var nodes = document.querySelectorAll("[data-leg-val]");
       var grouped = {};
       for (var i = 0; i < nodes.length; i++) {
@@ -1260,15 +1263,26 @@
         if (!grouped[id]) grouped[id] = [];
         grouped[id].push(nodes[i]);
       }
+      legendNodes = grouped;
+      return grouped;
+    }
+
+    function renderLegendValues() {
+      var idx = S.hover == null ? S.painted.length - 1 : S.hover;
+      if (idx < 0) idx = null;
+      paintOhlc(idx);
+      var grouped = legendGroups();
       Object.keys(grouped).forEach(function (id) {
         var study = findStudy(id);
         var parts = study ? valueParts(study, idx) : [];
         var spans = grouped[id];
         for (var j = 0; j < spans.length; j++) {
           var part = parts[j] || { text: "—", color: "" };
-          spans[j].textContent = part.text;
-          if (part.color) spans[j].style.color = part.color;
-          else spans[j].style.removeProperty("color");
+          var span = spans[j];
+          if (span.textContent !== part.text) span.textContent = part.text;
+          if (part.color) {
+            if (span.style.color !== part.color) span.style.color = part.color;
+          } else if (span.style.color) span.style.removeProperty("color");
         }
       });
     }
@@ -1314,6 +1328,7 @@
     }
 
     function renderPaneLegends() {
+      legendNodes = null;
       Object.keys(panes).forEach(function (kind) {
         var pane = panes[kind];
         var rows = pane.el.querySelector(".bt-pane-rows");
@@ -1329,6 +1344,7 @@
     }
 
     function renderLegendStructure() {
+      legendNodes = null;
       var host = $("legend-studies");
       if (!host) return;
       var overlays = [];
@@ -3823,23 +3839,39 @@
       try { return S.candle.priceToCoordinate(price); } catch (err) { return null; }
     }
 
+    function visibleRowSpan(rows) {
+      var from = 0;
+      var to = rows.length - 1;
+      if (!S.chart || !rows.length) return { from: from, to: to };
+      var range = null;
+      try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
+      if (!range) return { from: from, to: to };
+      from = Math.max(0, Math.floor(range.from) - 1);
+      to = Math.min(rows.length - 1, Math.ceil(range.to) + 1);
+      if (to < from) return { from: 0, to: -1 };
+      return { from: from, to: to };
+    }
+
     function paintHlc(ctx) {
       if (displayId !== "hlc-area" || !displayRows.length) return;
+      var span = visibleRowSpan(displayRows);
+      if (span.to < span.from) return;
       ctx.beginPath();
       var started = false;
-      displayRows.forEach(function (row) {
+      for (var i = span.from; i <= span.to; i++) {
+        var row = displayRows[i];
         var x = barX(row.time);
         var y = priceY(row.high);
-        if (x == null || y == null) return;
+        if (x == null || y == null) continue;
         if (!started) { ctx.moveTo(x, y); started = true; }
         else ctx.lineTo(x, y);
-      });
+      }
       if (!started) return;
-      for (var i = displayRows.length - 1; i >= 0; i--) {
-        var x = barX(displayRows[i].time);
-        var y = priceY(displayRows[i].low);
-        if (x == null || y == null) continue;
-        ctx.lineTo(x, y);
+      for (var j = span.to; j >= span.from; j--) {
+        var lowX = barX(displayRows[j].time);
+        var lowY = priceY(displayRows[j].low);
+        if (lowX == null || lowY == null) continue;
+        ctx.lineTo(lowX, lowY);
       }
       ctx.closePath();
       ctx.fillStyle = withAlpha(theme().accent, 0.18);
@@ -3859,15 +3891,17 @@
         if (a != null && b != null) width = Math.abs(b - a) / Math.min(8, displayRows.length - 1);
       }
       var colW = Math.max(2, Math.min(14, (width || 6) * 0.72));
-      displayRows.forEach(function (row) {
+      var span = visibleRowSpan(displayRows);
+      for (var ci = span.from; ci <= span.to; ci++) {
+        var row = displayRows[ci];
         var x = barX(row.time);
         var y = priceY(row.close);
-        if (x == null || y == null) return;
+        if (x == null || y == null) continue;
         var top = Math.min(y, bottom);
         var h = Math.max(1, bottom - top);
         ctx.fillStyle = row.close >= row.open ? withAlpha(look.up, 0.85) : withAlpha(look.down, 0.8);
         ctx.fillRect(x - colW / 2, top, colW, h);
-      });
+      }
     }
 
     function sessionOf(row) {
@@ -3954,7 +3988,8 @@
         if (x0 != null && x1 != null && rows.length > 1) step = Math.abs(x1 - x0) / Math.min(8, rows.length - 1);
       }
       var colW = Math.max(1, step);
-      for (var i = 0; i < rows.length; i++) {
+      var shadeSpan = visibleRowSpan(rows);
+      for (var i = shadeSpan.from; i <= shadeSpan.to; i++) {
         if (!backgrounds[i]) continue;
         var x = barX(rows[i].time);
         if (x == null) continue;
@@ -3970,7 +4005,7 @@
         ctx.arc(x, y, 4, 0, Math.PI * 2);
         ctx.fill();
       });
-      for (var b = 0; b < rows.length; b++) {
+      for (var b = shadeSpan.from; b <= shadeSpan.to; b++) {
         if (!barColors[b]) continue;
         var bx = barX(rows[b].time);
         var high = priceY(rows[b].high);
@@ -4109,8 +4144,20 @@
           placeBracketMarks();
         }).observe(el);
       }
+      function notifyVisibleRange() {
+        if (!deps.onVisibleRange || rangeNotify) return;
+        var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+        rangeNotify = raf(function () {
+          rangeNotify = 0;
+          if (!S.chart || S.painting) return;
+          var range = null;
+          try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
+          if (range) deps.onVisibleRange(range);
+        });
+      }
       S.chart.timeScale().subscribeVisibleLogicalRangeChange(function () {
         if (rangeLock) return;
+        notifyVisibleRange();
         if (panDrag || scaleDrag) {
           scheduleChartChrome();
           return;
@@ -4133,8 +4180,14 @@
           }
         }
         S.hover = cursorLock != null ? timeIndex(S.painted, cursorLock) : (param && param.time != null ? timeIndex(S.painted, param.time) : null);
-        renderLegendValues();
-        syncCrosshair(param);
+        hoverParam = param;
+        if (hoverQueued) return;
+        var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+        hoverQueued = raf(function () {
+          hoverQueued = 0;
+          renderLegendValues();
+          syncCrosshair(hoverParam);
+        });
       });
       bindPointers(el);
       mountFloatNav($("plot"), "a", {
@@ -4526,6 +4579,63 @@
 
     function setPineScripts(list) {
       pineScripts = Array.isArray(list) ? list : [];
+      pineMemoKey = "";
+    }
+
+    function pineScriptKey() {
+      var parts = [];
+      pineScripts.forEach(function (script) {
+        if (!script) return;
+        parts.push((script.id || "") + ":" + (script.enabled === false ? "0" : "1") + ":" + (script.source || ""));
+      });
+      return parts.join("~");
+    }
+
+    function pineBars(candles) {
+      var out = new Array(candles.length);
+      for (var i = 0; i < candles.length; i++) {
+        var candle = candles[i];
+        out[i] = {
+          t: candle.t,
+          o: candle.o,
+          h: candle.h,
+          l: candle.l,
+          c: candle.c,
+          v: candle.v == null ? 0 : candle.v
+        };
+      }
+      return out;
+    }
+
+    function stepPine(all, rows) {
+      if (!pineSlots.length || !rows.length || pineMemoKey !== pineScriptKey()) return false;
+      var pine = window.TscPine;
+      if (!pine || !pine.run) return false;
+      var tail = all.length > 1000 ? all.slice(all.length - 1000) : all;
+      var bars = pineBars(tail);
+      var last = rows[rows.length - 1];
+      var ok = false;
+      pineScripts.forEach(function (script) {
+        if (!script || script.enabled === false || !script.source) return;
+        var result;
+        try { result = pine.run(script.source, bars, { inputs: script.inputs || {} }); }
+        catch (err) { return; }
+        if (!result) return;
+        (result.plots || []).forEach(function (plot, index) {
+          var key = (script.id || result.scriptId || "script") + ":" + index;
+          var slot = null;
+          for (var s = 0; s < pineSlots.length; s++) if (pineSlots[s].key === key) slot = pineSlots[s];
+          if (!slot) return;
+          var values = plot.values || [];
+          var value = values.length ? values[values.length - 1] : null;
+          try {
+            if (value == null || !isFinite(value)) slot.series.update({ time: last.time });
+            else slot.series.update({ time: last.time, value: value });
+            ok = true;
+          } catch (err2) { /* series needs a full upload */ }
+        });
+      });
+      return ok;
     }
 
     function paintPine(all, view, rows, incremental) {
@@ -4550,25 +4660,13 @@
         }
         return;
       }
+      if (incremental && stepPine(all || [], rows)) return;
       var outputs = [];
       var pine = window.TscPine;
       var ranLength = all ? all.length : 0;
       if (pine && pine.run && pineScripts.length) {
         var source = all || [];
-        if (incremental && source.length > 1800) {
-          source = source.slice(source.length - 1800);
-          ranLength = source.length;
-        }
-        var bars = source.map(function (candle) {
-          return {
-            t: candle.t,
-            o: candle.o,
-            h: candle.h,
-            l: candle.l,
-            c: candle.c,
-            v: candle.v == null ? 0 : candle.v
-          };
-        });
+        var bars = pineBars(source);
         pineScripts.forEach(function (script) {
           if (!script || script.enabled === false || !script.source) return;
           try {
@@ -4586,6 +4684,7 @@
         if (!offset) return src;
         return src.slice(offset, offset + rows.length);
       }
+      pineMemoKey = pineScriptKey();
       pinePaneOn = false;
       var keep = {};
       function slotByKey(key) {
@@ -5001,20 +5100,26 @@
       var list = bars || [];
       var end = list.length ? Math.max(0, Math.min(cursor == null ? list.length - 1 : cursor, list.length - 1)) : -1;
       var tfMs = engine.timeframeMs(extra.tf || "1m");
+      var win = S.barWindow;
+      if (win && win.to != null && win.to >= 0 && win.to < end) end = win.to;
+      var origin = win && win.warmupFrom != null ? win.warmupFrom : Math.max(0, end - 25000);
+      if (end >= 0 && origin > end) origin = Math.max(0, end - 25000);
       var candles;
-      if (extra.candles && extra.tfMs === tfMs && extra.bars === list && extra.cursor != null && end >= extra.cursor) {
+      if (extra.candles && extra.tfMs === tfMs && extra.bars === list && extra.origin === origin && extra.cursor != null && end >= extra.cursor) {
         candles = engine.extendAggregate(list, extra.candles, end, tfMs);
-      } else if (extra.candles && extra.tfMs === tfMs && extra.bars === list && end < extra.cursor) {
+      } else if (extra.candles && extra.tfMs === tfMs && extra.bars === list && extra.origin === origin && end < extra.cursor) {
         candles = engine.trimAggregate(list, extra.candles, end, tfMs);
       } else {
-        candles = end >= 0 ? engine.aggregate(list, 0, end, tfMs) : [];
+        candles = end >= 0 ? engine.aggregate(list, origin, end, tfMs) : [];
       }
       extra.candles = candles;
       extra.cursor = end;
+      extra.origin = origin;
       extra.tfMs = tfMs;
       extra.bars = list;
-      var stepped = extra.painted === candles.length || extra.painted + 1 === candles.length;
-      if (candles.length > 1600) candles = candles.slice(candles.length - 1600);
+      var plottedAt = win && window.TscChartWindow ? window.TscChartWindow.plottedOffset(candles, win.from) : 0;
+      if (plottedAt > 0) candles = candles.slice(plottedAt);
+      var stepped = extra.painted === (extra.candles ? extra.candles.length : 0) || extra.painted + 1 === (extra.candles ? extra.candles.length : 0);
       var grew = stepped && extra.painted != null && candles.length === (extra.rowCount || 0) + 1;
       var rows = [];
       var last = -1;
