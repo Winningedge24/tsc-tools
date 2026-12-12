@@ -649,7 +649,33 @@ check("prop drawdown types, daily loss, and contract cap", function () {
     { pnl: 800, exitTime: day2 }
   ], { cursorTime: day3, consistency: 0.55, consistencyOf: "target", minDays: 2, dailyLossLimit: 0, maxLoss: 5000 });
   assert.strictEqual(raised.target, 4000);
+  assert.strictEqual(raised.baseTarget, 3000);
+  assert.strictEqual(raised.targetAdjusted, true);
+  assert.strictEqual(raised.targetNote, "Target adjusted to $4,000 due to 55% consistency rule");
   assert.strictEqual(raised.passed, false);
+  var share = evalProp([
+    { pnl: 2000, exitTime: day1 }
+  ], { cursorTime: day2, consistency: 0.5, consistencyOf: "profit", minDays: 0, dailyLossLimit: 0, maxLoss: 5000, profitTarget: 3000 });
+  assert.strictEqual(share.target, 4000);
+  assert.strictEqual(share.targetAdjusted, true);
+  assert.strictEqual(share.targetNote, "Target adjusted to $4,000 due to 50% consistency rule");
+  assert.strictEqual(share.passed, false);
+  var shareHit = evalProp([
+    { pnl: 2000, exitTime: day1 },
+    { pnl: 2000, exitTime: day2 }
+  ], { cursorTime: day3, consistency: 0.5, consistencyOf: "profit", minDays: 0, dailyLossLimit: 0, maxLoss: 5000, profitTarget: 3000 });
+  assert.strictEqual(shareHit.bestDay, 2000);
+  assert.strictEqual(shareHit.target, 4000);
+  assert.strictEqual(shareHit.passed, true);
+  var underCap = evalProp([
+    { pnl: 1000, exitTime: day1 }
+  ], { cursorTime: day2, consistency: 0.5, consistencyOf: "profit", minDays: 0, dailyLossLimit: 0, maxLoss: 5000, profitTarget: 3000 });
+  assert.strictEqual(underCap.target, 3000);
+  assert.strictEqual(underCap.targetAdjusted, false);
+  var ceiled = evalProp([
+    { pnl: 2000.2, exitTime: day1 }
+  ], { cursorTime: day2, consistency: 0.5, consistencyOf: "target", minDays: 0, dailyLossLimit: 0, maxLoss: 5000, profitTarget: 3000 });
+  assert.strictEqual(ceiled.target, 4001);
   var cleared = evalProp([
     { pnl: 2200, exitTime: day1 },
     { pnl: 1800, exitTime: day2 }

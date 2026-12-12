@@ -1039,10 +1039,10 @@
     if (today > best) best = today;
     var net = roundMoney(live - account);
     var consistencyPct = net > 0 && best > 0 ? best / net : null;
-    var effectiveTarget = prop.profitTarget;
-    if (prop.consistency != null && prop.consistency > 0 && prop.consistencyOf === "target" && best > prop.consistency * prop.profitTarget) {
-      effectiveTarget = roundMoney(best / prop.consistency);
-    }
+    var baseTarget = prop.profitTarget;
+    var raised = raisedProfitTarget(best, prop.consistency, baseTarget);
+    var effectiveTarget = raised.target;
+    var targetAdjusted = raised.adjusted;
     var consistencyOk = true;
     if (prop.consistency != null && prop.consistency > 0 && prop.consistencyOf === "profit" && consistencyPct != null) {
       consistencyOk = consistencyPct <= prop.consistency + 1e-9;
@@ -1053,6 +1053,9 @@
     var daysOk = tradeDays >= (prop.minDays || 0);
     var passed = prop.enabled && !failed && profitOk && daysOk && consistencyOk;
     var status = !prop.enabled ? "Off" : failed ? "Failed" : passed ? "Passed" : "Active";
+    var targetNote = targetAdjusted
+      ? ("Target adjusted to " + wholeDollars(effectiveTarget) + " due to " + Math.round(prop.consistency * 100) + "% consistency rule")
+      : "";
     var detail = "";
     if (!prop.enabled) detail = "Prop mode is off.";
     else if (failed) detail = rules.join(". ") + ".";
@@ -1064,6 +1067,7 @@
       if (!consistencyOk && consistencyPct != null) bits.push("best day is " + (consistencyPct * 100).toFixed(0) + "% of profit");
       detail = bits.length ? bits.join(" · ") : "Still working the objectives.";
     }
+    if (targetNote) detail = detail ? (targetNote + " " + detail) : targetNote;
     return {
       enabled: prop.enabled,
       status: status,
@@ -1078,7 +1082,10 @@
       dailyHit: dailyHit,
       dailyFails: prop.dailyLossMode !== "soft",
       progress: effectiveTarget > 0 ? net / effectiveTarget : null,
+      baseTarget: baseTarget,
       target: effectiveTarget,
+      targetAdjusted: targetAdjusted,
+      targetNote: targetNote,
       consistency: consistencyPct,
       consistencyLimit: prop.consistency,
       consistencyOk: consistencyOk,
@@ -1088,6 +1095,25 @@
       failed: failed,
       passed: passed
     };
+  }
+
+  /* A single day above baseTarget * cap lifts the required profit to
+     ceil(bestDay / cap), the way Topstep, Tradeify, and similar evals
+     keep that day inside the consistency share. */
+  function raisedProfitTarget(best, cap, base) {
+    var start = base > 0 ? base : 0;
+    if (!(cap > 0) || !(best > 0) || !(start > 0)) return { target: start, adjusted: false };
+    if (!(best > cap * start + 1e-6)) return { target: start, adjusted: false };
+    var raw = best / cap;
+    var nearest = Math.round(raw);
+    var bumped = Math.abs(raw - nearest) < 1e-6 ? nearest : Math.ceil(raw - 1e-9);
+    if (!(bumped > start)) return { target: start, adjusted: false };
+    return { target: bumped, adjusted: true };
+  }
+
+  function wholeDollars(value) {
+    var n = Math.round(Number(value) || 0);
+    return "$" + n.toLocaleString("en-US");
   }
 
   function engineMoneyGap(value) {
@@ -1156,7 +1182,7 @@
       var accounts = session && session.accounts;
       if (!Array.isArray(accounts)) return;
       accounts.forEach(function (acct) {
-        if (!acct || !acct.firm || acct.firm === "none") return;
+        if (!acct || !acct.firm || acct.firm === "none" || acct.stage === "funded") return;
         var paid = accountSpend(acct);
         var name = String(acct.firmName || acct.firm);
         spent += paid;
