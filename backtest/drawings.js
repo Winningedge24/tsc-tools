@@ -36,6 +36,8 @@
     };
     var editor = null;
     var haloPass = false;
+    var styleItem = null;
+    var stylePreview = false;
 
     function spec() {
       var raw = opts.getSpec ? opts.getSpec() : {};
@@ -361,25 +363,40 @@
     function stroke(color, width, dash) {
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
+      var w = width || 1.5;
+      var d = dash || [];
+      if (styleItem && !stylePreview && !haloPass) {
+        var chosen = Number(styleItem.width);
+        if (chosen >= 1 && chosen <= 4) w = chosen;
+        if (styleItem.style === "dashed") d = [8, 5];
+        else if (styleItem.style === "dotted") d = [1.5, 4];
+        else if (styleItem.style === "solid") d = [];
+      }
       if (haloPass) {
         ctx.strokeStyle = ink();
-        ctx.lineWidth = (width || 1.5) + 4;
+        ctx.lineWidth = w + 4;
         ctx.setLineDash([]);
         return;
       }
       ctx.strokeStyle = color;
-      ctx.lineWidth = width || 1.5;
-      ctx.setLineDash(dash || []);
+      ctx.lineWidth = w;
+      ctx.setLineDash(d);
     }
 
     function handleAt(x, y) {
-      var s = coarsePointer() ? 7 : 4;
+      var r = 5;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = ink();
-      ctx.lineWidth = 1.5;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#2962ff";
       ctx.setLineDash([]);
-      ctx.fillRect(x - s, y - s, s * 2, s * 2);
-      ctx.strokeRect(x - s, y - s, s * 2, s * 2);
+      ctx.stroke();
+    }
+
+    function labelInk(item, fallback) {
+      return (item && item.textColor) || fallback;
     }
 
     function rayEnd(x1, y1, x2, y2, box) {
@@ -728,7 +745,7 @@
         stroke(color, 1.5, []);
         ctx.strokeRect(bx, by, tw + 12, 22);
         if (!haloPass) {
-          ctx.fillStyle = color;
+          ctx.fillStyle = labelInk(item, color);
           ctx.textAlign = "left";
           ctx.textBaseline = "middle";
           ctx.fillText(label, bx + 6, by + 11);
@@ -762,6 +779,8 @@
 
     function drawItem(item, preview) {
       if (state.hidden && !preview) return;
+      styleItem = item;
+      stylePreview = !!preview;
       var color = item.color || state.color;
       var box = plotBox();
       if (drawSpecial(item, preview, color, box)) return;
@@ -779,6 +798,7 @@
         ctx.moveTo(x1, y1);
         ctx.lineTo(end.x, end.y);
         ctx.stroke();
+        if (!haloPass && item.text) putLabel(item.text, (x1 + end.x) / 2, Math.min(y1, end.y) - 4, labelInk(item, color), "center");
         return;
       }
       if (item.type === "hline" || item.type === "hray") {
@@ -871,7 +891,7 @@
           ctx.strokeRect(tx - 4, ty - 18, width + 8, 22);
           return;
         }
-        ctx.fillStyle = color;
+        ctx.fillStyle = labelInk(item, color);
         ctx.fillText(item.text || "", tx, ty);
         return;
       }
@@ -1219,7 +1239,17 @@
     }
 
     function makePointItem(type, points) {
-      return { id: uid(), type: type, color: state.color, points: points, text: "" };
+      return {
+        id: uid(),
+        type: type,
+        color: state.color,
+        points: points,
+        text: "",
+        textColor: state.color,
+        width: 2,
+        style: "solid",
+        locked: false
+      };
     }
 
     function updateDraft(draft, origin, cur) {
@@ -1437,6 +1467,11 @@
           id: uid(),
           type: state.tool,
           color: state.tool === "short" ? downColor() : upColor(),
+          textColor: state.color,
+          width: 2,
+          style: "solid",
+          locked: false,
+          text: "",
           entry: pt.p,
           stop: pt.p,
           target: pt.p,
@@ -1533,7 +1568,7 @@
           return true;
         }
         setSelected(hit.id);
-        if (state.locked) {
+        if (state.locked || (item && item.locked)) {
           render();
           return true;
         }
@@ -1739,6 +1774,8 @@
       var loc = local(event);
       var hit = hitTest(loc.x, loc.y);
       if (!hit) return "";
+      var held = find(hit.id);
+      if (held && held.locked) return "default";
       return hit.handle ? "pointer" : "move";
     }
 
@@ -1779,6 +1816,53 @@
       deleteSelected: function () {
         if (state.locked) return false;
         return removeById(state.selected);
+      },
+      removeSelected: function () { return removeById(state.selected); },
+      selectedSnapshot: function () {
+        var item = find(state.selected);
+        if (!item) return null;
+        var spots = anchors(item);
+        var keys = Object.keys(spots);
+        var screen = null;
+        for (var i = 0; i < keys.length; i++) {
+          var pt = spots[keys[i]];
+          if (!pt || pt.x == null || pt.y == null || !isFinite(pt.x) || !isFinite(pt.y)) continue;
+          var rect = canvas.getBoundingClientRect();
+          screen = { x: rect.left + pt.x, y: rect.top + pt.y };
+          break;
+        }
+        return {
+          id: item.id,
+          type: item.type,
+          color: item.color || state.color,
+          text: item.text || "",
+          textColor: item.textColor || item.color || state.color,
+          width: item.width >= 1 ? Number(item.width) : 2,
+          style: item.style || "solid",
+          locked: !!item.locked,
+          x: screen ? screen.x : null,
+          y: screen ? screen.y : null
+        };
+      },
+      patchSelected: function (patch) {
+        var item = find(state.selected);
+        if (!item || !patch) return false;
+        if (patch.color) {
+          item.color = patch.color;
+          state.color = patch.color;
+        }
+        if (patch.textColor) item.textColor = patch.textColor;
+        if (patch.text != null) item.text = String(patch.text).slice(0, 80);
+        if (patch.width != null) {
+          var width = Math.round(Number(patch.width));
+          if (width >= 1 && width <= 4) item.width = width;
+        }
+        if (patch.style === "solid" || patch.style === "dashed" || patch.style === "dotted") item.style = patch.style;
+        if (patch.locked != null) item.locked = !!patch.locked;
+        persist();
+        render();
+        if (opts.onSelect) opts.onSelect(item.id);
+        return true;
       },
       setStay: function (on) { state.stay = !!on; },
       getStay: function () { return state.stay; },
