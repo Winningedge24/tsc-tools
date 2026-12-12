@@ -10,9 +10,21 @@ var pine = require("./pine.js");
 
 var failures = 0;
 
+var pending = [];
+
 function check(name, fn) {
   try {
-    fn();
+    var result = fn();
+    if (result && typeof result.then === "function") {
+      pending.push(result.then(function () {
+        console.log("ok  " + name);
+      }, function (err) {
+        failures++;
+        console.error("FAIL " + name);
+        console.error(err && err.stack ? err.stack : err);
+      }));
+      return;
+    }
     console.log("ok  " + name);
   } catch (err) {
     failures++;
@@ -1442,8 +1454,215 @@ check("pine playback can skip a lookback prefix", function () {
   assert.ok(fastLast != null && isFinite(fastLast));
 });
 
-if (failures) {
-  console.error(failures + " failed");
-  process.exit(1);
+check("windowed chart keeps a cursor slice and expands at the left edge", function () {
+  var win = require("./chart-window.js");
+  var bars = [];
+  for (var i = 0; i < 120000; i++) bars.push(i);
+  assert.strictEqual(bars.length, 120000);
+  assert.strictEqual(win.barsPerCandle(60000, 60000), 1);
+  assert.strictEqual(win.barsPerCandle(300000, 60000), 5);
+  var opened = win.planWindow({
+    barCount: bars.length,
+    cursor: bars.length - 1,
+    barsPerCandle: 1
+  });
+  assert.strictEqual(opened.mode, "rebuild");
+  assert.strictEqual(opened.to, bars.length - 1);
+  assert.strictEqual(opened.to - opened.from + 1, win.TARGET);
+  assert.strictEqual(opened.warmupFrom, opened.from - win.WARMUP);
+  assert.ok(opened.warmup >= 500 && opened.warmup <= 1000);
+  var stepped = win.planWindow({
+    barCount: bars.length,
+    cursor: opened.to + 1 > bars.length - 1 ? opened.to : opened.cursor,
+    barsPerCandle: 1,
+    prev: opened
+  });
+  assert.strictEqual(stepped.mode, "hold");
+  var advanced = win.planWindow({
+    barCount: bars.length + 1,
+    cursor: opened.to + 1,
+    barsPerCandle: 1,
+    prev: opened
+  });
+  assert.strictEqual(advanced.mode, "extend");
+  assert.strictEqual(advanced.from, opened.from);
+  assert.strictEqual(advanced.to, opened.to + 1);
+  var full = win.planWindow({
+    barCount: 80000,
+    cursor: win.MAX,
+    barsPerCandle: 1,
+    prev: { from: 0, to: win.MAX - 1, barsPerCandle: 1, warmupFrom: 0 }
+  });
+  assert.strictEqual(full.mode, "slide");
+  assert.strictEqual(full.to, win.MAX);
+  assert.ok(full.to - full.from + 1 <= win.MAX);
+  assert.ok(full.from > 0);
+  var edge = win.planWindow({
+    barCount: bars.length,
+    cursor: 90000,
+    barsPerCandle: 1,
+    prev: { from: 40000, to: 61999, barsPerCandle: 1, warmupFrom: 39200 },
+    edge: true,
+    visibleFrom: 8,
+    visibleTo: 40,
+    seriesLength: 22000,
+    follow: false
+  });
+  assert.strictEqual(edge.mode, "slide");
+  assert.ok(edge.from < 40000);
+  assert.ok(edge.to - edge.from + 1 <= win.MAX);
+  assert.strictEqual(edge.warmupFrom, Math.max(0, edge.from - win.WARMUP));
+  var jumped = win.planWindow({
+    barCount: bars.length,
+    cursor: 1500,
+    barsPerCandle: 1,
+    prev: opened,
+    jump: true
+  });
+  assert.strictEqual(jumped.mode, "rebuild");
+  assert.strictEqual(jumped.to, 1500);
+  assert.strictEqual(jumped.from, 0);
+  var offset = win.plottedOffset([
+    { to: 10 },
+    { to: 20 },
+    { to: 30 }
+  ], 21);
+  assert.strictEqual(offset, 2);
+  assert.strictEqual(bars.length, 120000);
+  var closes = [];
+  for (var c = 0; c < 4000; c++) closes.push(100 + Math.sin(c / 12));
+  var emaFull = engine.ema(closes, 200);
+  var warmed = engine.ema(closes.slice(closes.length - (win.TARGET > closes.length ? closes.length : 2200) - win.WARMUP), 200);
+  var fullLast = emaFull[emaFull.length - 1];
+  var warmLast = warmed[warmed.length - 1];
+  assert.ok(Math.abs(fullLast - warmLast) < 0.02);
+});
+
+check("resample uses the worker when present and the sync fallback otherwise", function () {
+  var jobs = require("./data-jobs.js");
+  var bars = [];
+  for (var i = 0; i < 12; i++) {
+    bars.push({ t: Date.UTC(2024, 0, 2, 14, 30) + i * 60000, o: 10 + i, h: 11 + i, l: 9 + i, c: 10.5 + i, v: 3 });
+  }
+  var sync = jobs.resampleSync(bars, 0, 11, 120000);
+  var direct = engine.aggregate(bars, 0, 11, 120000);
+  assert.strictEqual(sync.length, direct.length);
+  assert.strictEqual(sync[0].o, direct[0].o);
+  assert.strictEqual(sync[sync.length - 1].c, direct[direct.length - 1].c);
+  assert.strictEqual(sync[0].from, 0);
+  function FakeWorker() {
+    this.postMessage = function (msg) {
+      var self = this;
+      Promise.resolve(jobs.handleJob(msg)).then(function (result) {
+        if (self.onmessage) self.onmessage({ data: { ok: true, id: msg.id, result: result } });
+      });
+    };
+    this.terminate = function () {};
+  }
+  return jobs.resample(bars, 2, 11, 120000, { Worker: FakeWorker, forceWorker: true }).then(function (candles) {
+    var expected = engine.aggregate(bars, 2, 11, 120000);
+    assert.strictEqual(candles.length, expected.length);
+    assert.strictEqual(candles[0].from, expected[0].from);
+    assert.strictEqual(candles[0].o, expected[0].o);
+    assert.strictEqual(candles[candles.length - 1].c, expected[expected.length - 1].c);
+    return jobs.resample(bars, 0, 11, 60000, { Worker: null });
+  }).then(function (fallback) {
+    assert.strictEqual(fallback.length, bars.length);
+    assert.strictEqual(fallback[3].c, bars[3].c);
+    var parsed = jobs.handleJob({
+      op: "parse",
+      text: "ts_event,open,high,low,close,volume,symbol\n2024-01-02T14:30:00.000000000Z,10,11,9,10.5,3,MNQH4\n",
+      options: { symbol: "MNQH4" }
+    });
+    assert.strictEqual(parsed.ok, true);
+    assert.strictEqual(parsed.bars.length, 1);
+    var packed = jobs.handleJob({ op: "gzip", bytes: new Uint8Array([7, 8, 9]) });
+    var unpacked = jobs.handleJob({ op: "gunzip", bytes: packed });
+    assert.strictEqual(unpacked[0], 7);
+    assert.strictEqual(unpacked[2], 9);
+    var prep = jobs.handleJob({
+      op: "backfill",
+      usedBytes: 0,
+      metas: [
+        { id: "ds-wide", filename: "wide.csv", symbol: "MNQ", barMs: 60000, start: Date.UTC(2020, 0, 1), end: Date.UTC(2025, 11, 31), storagePath: "user/wide.json.gz", compressedBytes: 100, onDevice: true, local: true },
+        { id: "ds-year", filename: "2025.csv", symbol: "MNQH5", barMs: 60000, start: Date.UTC(2025, 0, 2), end: Date.UTC(2025, 11, 30), storagePath: "", compressedBytes: 40, onDevice: true, local: true }
+      ]
+    });
+    assert.strictEqual(prep.length, 0);
+  });
+});
+
+check("redundant subset datasets are pruned and sessions remap onto the superset", function () {
+  var store = require("./store.js");
+  var wideStart = Date.UTC(2020, 0, 1);
+  var wideEnd = Date.UTC(2025, 11, 31);
+  var year = Date.UTC(2021, 0, 1);
+  var barMs = 60000;
+  var datasets = [
+    { id: "ds-wide", symbol: "MNQ", filename: "MNQ 2020-2025", barMs: barMs, start: wideStart, end: wideEnd, barCount: 2000000, onDevice: true, local: true, savedAt: "2026-01-01T00:00:00.000Z" },
+    { id: "ds-2025", symbol: "MNQH5", filename: "2025.csv", barMs: barMs, start: Date.UTC(2025, 0, 2), end: Date.UTC(2025, 11, 30), barCount: 300000, onDevice: true, local: true, savedAt: "2026-02-01T00:00:00.000Z" },
+    { id: "ds-mid", symbol: "MNQ.v.0", filename: "2021-2023.csv", barMs: barMs, start: Date.UTC(2021, 0, 4), end: Date.UTC(2023, 11, 29), barCount: 800000, onDevice: true, local: true, savedAt: "2024-01-01T00:00:00.000Z" },
+    { id: "ds-span", symbol: "MNQ", filename: "2021-2025.csv", barMs: barMs, start: year, end: Date.UTC(2025, 11, 30), barCount: 1500000, onDevice: true, local: true, savedAt: "2025-06-01T00:00:00.000Z" },
+    { id: "ds-es", symbol: "ES", filename: "ES 2025.csv", barMs: barMs, start: Date.UTC(2025, 0, 2), end: Date.UTC(2025, 11, 30), barCount: 10, onDevice: true, local: true },
+    { id: "ds-5m", symbol: "MNQ", filename: "MNQ 5m.csv", barMs: 300000, start: Date.UTC(2025, 0, 2), end: Date.UTC(2025, 11, 30), barCount: 10, onDevice: true, local: true },
+    { id: "ds-overlap", symbol: "MNQ", filename: "overlap.csv", barMs: barMs, start: Date.UTC(2019, 0, 1), end: Date.UTC(2021, 5, 1), barCount: 10, onDevice: true, local: true },
+    { id: "ds-cloud", symbol: "MNQ", filename: "cloud-only.csv", barMs: barMs, start: Date.UTC(2018, 0, 1), end: Date.UTC(2026, 0, 1), barCount: 10, onDevice: false, local: false, storagePath: "user/cloud.json.gz" }
+  ];
+  var trade = { id: "t1", pnl: 42, entryIndex: 4, exitIndex: 9, entryTime: Date.UTC(2025, 0, 2), notes: "kept" };
+  var sessions = [{
+    id: "sess-1",
+    name: "Morning",
+    datasetId: "ds-2025",
+    cursor: 12,
+    notes: "still here",
+    trades: [trade],
+    position: { side: "long", entryIndex: 4, entry: 100 },
+    drawings: [{ id: "d1", type: "trend" }]
+  }];
+  var plan = store.planDatasetPrune(datasets, sessions);
+  var dropped = plan.drop.map(function (item) { return item.id; }).sort();
+  assert.deepStrictEqual(dropped, ["ds-2025", "ds-mid", "ds-span"]);
+  assert.strictEqual(plan.remap["ds-2025"], "ds-wide");
+  assert.strictEqual(plan.remap["ds-mid"], "ds-wide");
+  assert.strictEqual(plan.remap["ds-span"], "ds-wide");
+  assert.strictEqual(plan.remap["ds-es"], undefined);
+  assert.strictEqual(plan.remap["ds-5m"], undefined);
+  assert.strictEqual(plan.remap["ds-overlap"], undefined);
+  assert.strictEqual(plan.remap["ds-cloud"], undefined);
+  var session = plan.sessions[0];
+  var delta = Math.round((Date.UTC(2025, 0, 2) - wideStart) / barMs);
+  assert.strictEqual(session.id, "sess-1");
+  assert.strictEqual(session.name, "Morning");
+  assert.strictEqual(session.notes, "still here");
+  assert.strictEqual(session.datasetId, "ds-wide");
+  assert.strictEqual(session.cursor, 12 + delta);
+  assert.strictEqual(session.trades.length, 1);
+  assert.strictEqual(session.trades[0].pnl, 42);
+  assert.strictEqual(session.trades[0].entryIndex, 4 + delta);
+  assert.strictEqual(session.trades[0].exitIndex, 9 + delta);
+  assert.strictEqual(session.trades[0].entryTime, trade.entryTime);
+  assert.strictEqual(session.position.entry, 100);
+  assert.strictEqual(session.position.entryIndex, 4 + delta);
+  assert.strictEqual(session.position.side, "long");
+  assert.strictEqual(session.drawings.length, 1);
+  assert.strictEqual(session.drawings[0].id, "d1");
+  assert.strictEqual(sessions[0].datasetId, "ds-2025");
+  assert.strictEqual(sessions[0].trades[0].entryIndex, 4);
+  assert.strictEqual(plan.shifts["ds-2025"], delta);
+  var pending = store.datasetsToBackfill([
+    { id: "ds-wide", filename: "wide.csv", symbol: "MNQ", barMs: barMs, start: wideStart, end: wideEnd, storagePath: "user/wide.json.gz", compressedBytes: 80, onDevice: true, local: true, savedAt: "2026-01-01T00:00:00.000Z" },
+    { id: "ds-2025", filename: "2025.csv", symbol: "MNQ", barMs: barMs, start: Date.UTC(2025, 0, 2), end: Date.UTC(2025, 11, 30), storagePath: "", compressedBytes: 40, onDevice: true, local: true, savedAt: "2026-02-01T00:00:00.000Z" }
+  ], 0);
+  assert.strictEqual(pending.length, 0);
+});
+
+function finish() {
+  if (failures) {
+    console.error(failures + " failed");
+    process.exit(1);
+  }
+  console.log("all passed");
 }
-console.log("all passed");
+
+if (pending.length) Promise.all(pending).then(finish);
+else finish();
