@@ -41,7 +41,8 @@
   var SESSION_CAP = 40;
   var PAYLOAD_LIMIT = 900000;
   var DATASET_BUCKET = "backtest-datasets";
-  var DATASET_QUOTA = 10 * 1024 * 1024;
+  var DATASET_QUOTA = 100 * 1024 * 1024;
+  var DATASET_FILE_CAP = 50 * 1024 * 1024;
   var CATALOG_KIND = "dataset-catalog";
 
   function openDb() {
@@ -663,14 +664,15 @@
     return "Load " + label + " to continue this replay. The cursor is saved.";
   }
 
-  function cloudRow(session, activeId) {
-    if (!session || !session.id || !userId) return null;
+  function cloudRow(session, activeId, ownerId) {
+    var owner = ownerId || userId;
+    if (!session || !session.id || !owner || session.partial) return null;
     var data = sessionPayload(session, activeId);
     if (!data) return null;
     var name = String(session.name || "Replay").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 80) || "Replay";
     var row = {
       id: rowIdForSession(session.id),
-      user_id: userId,
+      user_id: owner,
       name: name,
       data: data,
       updated_at: isoOrEmpty(session.updatedAt) || new Date().toISOString()
@@ -678,6 +680,28 @@
     var created = isoOrEmpty(session.createdAt);
     if (created) row.created_at = created;
     return row;
+  }
+
+  function cloudRowsForBook(book, ownerId) {
+    var owner = ownerId || userId;
+    var normalized = normalizeBook(book);
+    var tombs = readTombstones();
+    var rows = [];
+    normalized.sessions.forEach(function (session) {
+      if (!session || !session.id || tombs[String(session.id)]) return;
+      var row = cloudRow(session, normalized.activeId, owner);
+      if (row) rows.push(row);
+    });
+    if (owner) {
+      rows.push({
+        id: rowIdForSession("dataset-catalog"),
+        user_id: owner,
+        name: "Datasets",
+        data: { kind: CATALOG_KIND, datasets: normalizeDatasetList(normalized.datasets) },
+        updated_at: new Date().toISOString()
+      });
+    }
+    return rows;
   }
 
   function emit(info) {
@@ -713,42 +737,59 @@
     }, SAVE_MS);
   }
 
-  function enqueuePush(book) {
-    var gen = bookGen;
-    var snapshot = cloneBook(normalizeBook(book));
-    pushTail = pushTail.then(function () {
-      if (!userId || !cloudClient || gen !== bookGen) return null;
-      return pushBook(snapshot);
+  /* Always push the book as it is when the request runs. A generation
+     check used to drop the snapshot when a cloud merge wrote the book
+     with applyingCloud (no new timer). That left new sessions only on
+     the desktop: the dataset catalog upsert still ran, and the session
+     row never did. If the book changes while a push is in flight, push
+     once more with the latest copy. */
+  function enqueuePush() {
+    var owner = userId;
+    var client = cloudClient;
+    pushTail = pushTail.then(function pump() {
+      if (!owner || !client) return null;
+      if (userId && userId !== owner) return null;
+      var seen = bookGen;
+      return pushBook(readSessions(), owner, client).then(function (result) {
+        if ((!userId || userId === owner) && seen !== bookGen && owner) return pump();
+        return result;
+      });
     }).catch(function () { return null; });
     return pushTail;
   }
 
-  function pushBook(book) {
-    var rows = [];
+  function pushBook(book, ownerId, client) {
+    var owner = ownerId || userId;
+    var api = client || cloudClient;
+    if (!owner || !api) return Promise.resolve(null);
+    var normalized = normalizeBook(book);
     var tombs = readTombstones();
     var keep = {};
-    book.sessions.forEach(function (session) {
+    normalized.sessions.forEach(function (session) {
       if (!session || !session.id || tombs[String(session.id)]) return;
-      var rid = rowIdForSession(session.id);
-      if (session.partial) {
-        keep[rid] = true;
-        return;
-      }
-      var row = cloudRow(session, book.activeId);
-      if (row) {
-        rows.push(row);
-        keep[row.id] = true;
-      }
+      keep[rowIdForSession(session.id)] = true;
     });
-    var catalog = catalogCloudRow(book && book.datasets);
-    if (catalog) rows.push(catalog);
     keep[rowIdForSession("dataset-catalog")] = true;
-    var write = rows.length
-      ? cloudClient.from(CLOUD_TABLE).upsert(rows, { onConflict: "id" })
-      : Promise.resolve({ error: null, data: null });
-    return Promise.resolve(write).then(function (result) {
-      if (!result || result.error) return null;
-      return cloudClient.from(CLOUD_TABLE).select("id").eq("user_id", userId);
+    var rows = cloudRowsForBook(normalized, owner);
+    function upsert(list) {
+      if (!list.length) return Promise.resolve({ error: null, data: null });
+      return Promise.resolve(api.from(CLOUD_TABLE).upsert(list, { onConflict: "id" }));
+    }
+    return upsert(rows).then(function (result) {
+      if (result && !result.error) return true;
+      var chain = Promise.resolve(false);
+      rows.forEach(function (row) {
+        chain = chain.then(function (prev) {
+          return upsert([row]).then(function (one) {
+            if (one && !one.error) return true;
+            return prev;
+          }).catch(function () { return prev; });
+        });
+      });
+      return chain;
+    }).then(function (ok) {
+      if (!ok) return null;
+      return api.from(CLOUD_TABLE).select("id").eq("user_id", owner);
     }).then(function (listed) {
       if (!listed || listed.error) return null;
       var gone = [];
@@ -757,7 +798,7 @@
         if (!keep[id]) gone.push(row.id);
       });
       if (!gone.length) return null;
-      return cloudClient.from(CLOUD_TABLE).delete().in("id", gone).eq("user_id", userId);
+      return api.from(CLOUD_TABLE).delete().in("id", gone).eq("user_id", owner);
     });
   }
 
@@ -944,6 +985,9 @@
       });
     }).then(function () {
       if (serial !== authSerial) return null;
+      return backfillUnsyncedDatasets();
+    }).then(function () {
+      if (serial !== authSerial) return null;
       return enqueuePush(readSessions());
     });
   }
@@ -955,9 +999,15 @@
     if (!nextId && nextId === userId && readyInfo) return;
     authSerial += 1;
     var serial = authSerial;
+    if (saveTimer && userId && cloudClient) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      enqueuePush(readSessions());
+    } else {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
     userId = nextId;
-    clearTimeout(saveTimer);
-    saveTimer = null;
     pulling = false;
     if (!userId) {
       var signedOut = { signedIn: false, hydrated: false };
@@ -1381,6 +1431,74 @@
     };
   }
 
+  /* Local files skipped under the old 10 MB cap keep storagePath "".
+     Upload them on sign-in when the gzip is at most 50 MB and the
+     account still has room under the 100 MB quota. */
+  function datasetsToBackfill(metas, usedBytes) {
+    var used = Math.max(0, Number(usedBytes) || 0);
+    var picks = [];
+    normalizeDatasetList(metas).forEach(function (meta) {
+      if (meta.storagePath) return;
+      var size = Number(meta.compressedBytes) || 0;
+      if (!(size > 0) || size > DATASET_FILE_CAP) return;
+      var decision = quotaDecision(used, size);
+      if (!decision.ok) return;
+      picks.push(meta);
+      used += size;
+    });
+    return picks;
+  }
+
+  function backfillUnsyncedDatasets() {
+    if (!userId || !cloudClient || !cloudClient.storage) return Promise.resolve();
+    return listDatasets().then(function (rows) {
+      var metas = datasetMetas();
+      var byId = {};
+      metas.forEach(function (meta) { byId[meta.id] = meta; });
+      var ids = [];
+      (rows || []).forEach(function (row) {
+        if (!row || row.demo || row.id === "demo-btcusdt") return;
+        var meta = byId[row.id];
+        if (meta && meta.storagePath) return;
+        ids.push(String(row.id));
+      });
+      metas.forEach(function (meta) {
+        if (!meta.storagePath && ids.indexOf(meta.id) === -1) ids.push(meta.id);
+      });
+      if (!ids.length) return null;
+      return usedCompressedBytes().then(function (used) {
+        var running = Math.max(0, Number(used) || 0);
+        var chain = Promise.resolve();
+        ids.forEach(function (id) {
+          chain = chain.then(function () {
+            var known = byId[id];
+            if (known && known.storagePath) return null;
+            if (known && Number(known.compressedBytes) > DATASET_FILE_CAP) return null;
+            return getDataset(id).then(function (dataset) {
+              if (!dataset || dataset.demo || !dataset.bars || dataset.bars.length < 2) return null;
+              return gzipBytes(datasetPayloadBytes(dataset)).then(function (gz) {
+                if (!gz || gz.length > DATASET_FILE_CAP) return null;
+                var decision = quotaDecision(running, gz.length);
+                if (!decision.ok) return null;
+                var path = datasetStoragePath(userId, dataset.id || id);
+                if (!path) return null;
+                return uploadGzip(path, gz).then(function () {
+                  running += gz.length;
+                  var next = metaFromDataset(dataset, (known && known.hash) || "", path, gz.length);
+                  if (!next) return null;
+                  byId[next.id] = next;
+                  rememberDatasetMeta(next);
+                  return next;
+                });
+              });
+            }).catch(function () { return null; });
+          });
+        });
+        return chain;
+      });
+    }).catch(function () { return null; });
+  }
+
   function storageSize(item) {
     if (!item) return 0;
     var meta = item.metadata || {};
@@ -1623,6 +1741,7 @@
     SESSION_KEY: SESSION_KEY,
     DATASET_BUCKET: DATASET_BUCKET,
     DATASET_QUOTA: DATASET_QUOTA,
+    DATASET_FILE_CAP: DATASET_FILE_CAP,
     putDataset: putDataset,
     getDataset: getDataset,
     listDatasets: listDatasets,
@@ -1657,6 +1776,8 @@
     gzipBytes: gzipBytes,
     gunzipBytes: gunzipBytes,
     quotaDecision: quotaDecision,
+    datasetsToBackfill: datasetsToBackfill,
+    cloudRowsForBook: cloudRowsForBook,
     datasetStoragePath: datasetStoragePath,
     normalizeDatasetList: normalizeDatasetList,
     mergeDatasetCatalogs: mergeDatasetCatalogs,

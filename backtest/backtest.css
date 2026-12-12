@@ -6094,3 +6094,164 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     box-shadow: none;
   }
 }
+
+/* Phone layout. Rules above 768px, including the 1280 desktop terminal, stay as they are. */
+.bt-row-delete { display: none; }
+
+@media (max-width: 768px) {
+  body.bt-mode-home .bt-rows,
+  body.bt-mode-home .bt-rows.is-grid {
+    display: flex;
+    flex-direction: column;
+    grid-template-columns: none;
+    gap: 10px;
+    min-width: 0;
+  }
+  body.bt-mode-home .bt-row,
+  body.bt-mode-home .bt-rows.is-list .bt-row,
+  body.bt-mode-home .bt-rows.is-grid .bt-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    box-sizing: border-box;
+  }
+  body.bt-mode-home .bt-row-main {
+    flex: 1 1 calc(100% - 56px);
+    order: 1;
+    min-width: 0;
+  }
+  body.bt-mode-home .bt-pick { order: 2; width: 44px; height: 44px; }
+  body.bt-mode-home .bt-play {
+    order: 3;
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+    gap: 6px;
+  }
+  body.bt-mode-home .bt-play::after {
+    content: "Open";
+    font-size: 0.88rem;
+    font-weight: 700;
+  }
+  body.bt-mode-home .bt-row-delete {
+    display: inline-flex;
+    order: 4;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: var(--danger-bg);
+    color: var(--danger);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  body.bt-mode-home .bt-more { order: 5; width: 44px; height: 44px; }
+
+  .bt-db-dates,
+  #symbol-dialog .bt-db-dates,
+  body.bt-mode-create .bt-db-dates { grid-template-columns: minmax(0, 1fr); }
+  .bt-date { width: 100%; min-width: 0; max-width: 100%; }
+  .bt-date input {
+    width: 1%;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  body.bt-mode-create .bt-create {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  body.bt-mode-create .bt-form.bt-sheet,
+  body.bt-mode-create .bt-fetch-live:not([hidden]) {
+    position: static;
+    width: 100%;
+    max-width: 100%;
+    margin-right: 0;
+    box-sizing: border-box;
+  }
+
+  .bt-hist {
+    box-sizing: border-box;
+    max-width: calc(100vw - 16px);
+  }
+  .bt-hist-body {
+    grid-template-columns: minmax(0, 1fr) 64px;
+    min-width: 0;
+  }
+  .bt-hist-main,
+  .bt-hist-week,
+  .bt-hist-grid,
+  .bt-hist-months { min-width: 0; }
+  .bt-hist-day,
+  .bt-hist-mon {
+    min-width: 0;
+    padding: 0 1px;
+  }
+
+  body.bt-mode-replay .bt-term-top {
+    flex-wrap: wrap;
+    align-items: center;
+    max-width: 100%;
+    min-width: 0;
+    overflow: visible;
+    box-sizing: border-box;
+  }
+  body.bt-mode-replay .bt-term-actions {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+  body.bt-mode-replay .bt-term-actions .btn { min-height: 40px; }
+  body.bt-mode-replay .bt-chart-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    max-width: 100%;
+  }
+  body.bt-mode-replay .bt-chart-card > .bt-transport { order: -1; }
+  body.bt-mode-replay .bt-chart-tabs {
+    max-width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  body.bt-mode-replay .bt-tvbar {
+    flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
+    overflow: visible;
+    box-sizing: border-box;
+  }
+  body.bt-mode-replay .bt-tvbar > * { min-width: 0; max-width: 100%; }
+  body.bt-mode-replay .bt-tfs { flex-wrap: wrap; max-width: 100%; }
+  body.bt-mode-replay .bt-plot {
+    height: clamp(280px, 42dvh, 420px);
+    min-height: 280px;
+    max-height: none;
+  }
+  body.bt-mode-replay .bt-transport {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    overflow: visible;
+  }
+  body.bt-mode-replay .bt-brackets { grid-template-columns: minmax(0, 1fr); }
+  body.bt-mode-replay .bt-ticket,
+  body.bt-mode-replay .bt-dock {
+    max-width: calc(100% - 20px);
+    box-sizing: border-box;
+  }
+}
