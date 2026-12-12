@@ -1703,10 +1703,39 @@
     });
   }
 
+  /* local: bars are in this device's IndexedDB.
+     cloud: a storage path can be downloaded.
+     other: catalog-only, saved on another device and never uploaded. */
+  function datasetAvailability(row) {
+    var local = !!(row && row.onDevice);
+    var cloud = !!(row && String(row.storagePath || "").trim());
+    if (cloud) return "cloud";
+    if (local) return "local";
+    return "other";
+  }
+
+  function datasetAvailabilityLabel(row) {
+    var place = datasetAvailability(row);
+    if (place === "cloud") return "Cloud synced";
+    if (place === "local") return "Available";
+    return "On another device";
+  }
+
+  function datasetCanReuse(row) {
+    var place = datasetAvailability(row);
+    return place === "local" || place === "cloud";
+  }
+
+  var DATASET_OTHER_DEVICE = "This file is only saved on the device where it was downloaded. Open Backtest there while signed in to sync it to the cloud.";
+
   function libraryDatasets() {
     var metas = datasetMetas();
     var byId = {};
-    metas.forEach(function (row) { byId[row.id] = row; });
+    metas.forEach(function (row) {
+      var copy = clone(row);
+      copy.onDevice = false;
+      byId[row.id] = copy;
+    });
     return listDatasets().then(function (rows) {
       (rows || []).forEach(function (row) {
         if (!row || row.demo || row.id === "demo-btcusdt") return;
@@ -1724,10 +1753,12 @@
             source: row.source || "",
             barMs: row.barMs || null,
             demo: false,
-            savedAt: row.savedAt || ""
+            savedAt: row.savedAt || "",
+            onDevice: true
           };
-        } else if (!byId[row.id].barCount && row.count) {
-          byId[row.id].barCount = row.count;
+        } else {
+          byId[row.id].onDevice = true;
+          if (!byId[row.id].barCount && row.count) byId[row.id].barCount = row.count;
         }
       });
       return Object.keys(byId).map(function (key) { return byId[key]; }).sort(function (a, b) {
@@ -1789,6 +1820,10 @@
     findDatasetMeta: findDatasetMeta,
     findDatasetByHash: findDatasetByHash,
     datasetMetas: datasetMetas,
+    datasetAvailability: datasetAvailability,
+    datasetAvailabilityLabel: datasetAvailabilityLabel,
+    datasetCanReuse: datasetCanReuse,
+    DATASET_OTHER_DEVICE: DATASET_OTHER_DEVICE,
     publishPlan: publishPlan
   };
 });
