@@ -897,7 +897,7 @@
       host.className = "bt-pills";
       ["entry", "target", "stop"].forEach(function (key) {
         var pill = document.createElement("div");
-        pill.className = "bt-pill is-" + key;
+        pill.className = "bt-line-pill is-" + key;
         pill.setAttribute("data-pill", key);
         pill.hidden = true;
         var text = document.createElement("span");
@@ -2548,7 +2548,7 @@
         if (el.contains(event.target)) return true;
         var plot = $("plot");
         if (!plot || !plot.contains(event.target)) return false;
-        if (event.target.closest && event.target.closest("button, a, input, select, textarea, .bt-floatnav, .bt-legend, .bt-bracket-x, .bt-pill")) return false;
+        if (event.target.closest && event.target.closest("button, a, input, select, textarea, .bt-floatnav, .bt-legend, .bt-bracket-x, .bt-line-pill")) return false;
         return true;
       }
 

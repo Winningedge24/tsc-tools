@@ -6609,12 +6609,21 @@
       panel.classList.remove("is-fixed");
       panel.style.top = "";
       panel.style.left = "";
+      panel.style.maxHeight = "";
       return;
     }
     var rect = btn.getBoundingClientRect();
     panel.classList.add("is-fixed");
-    panel.style.top = Math.round(rect.bottom + 4) + "px";
+    var top = Math.round(rect.bottom + 4);
+    panel.style.top = top + "px";
     panel.style.left = Math.max(8, Math.round(rect.left)) + "px";
+    var limit = window.innerHeight - 12;
+    var dock = $("bt-dock");
+    if (dock) {
+      var dockTop = dock.getBoundingClientRect().top;
+      if (dockTop > top + 120) limit = dockTop - 8;
+    }
+    panel.style.maxHeight = Math.max(160, Math.round(limit - top)) + "px";
   }
 
   function closeAccountPanel() {

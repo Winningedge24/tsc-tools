@@ -1653,7 +1653,14 @@ body:not(.bt-mode-replay) .bt-fab { display: none !important; }
   border-radius: 14px;
   box-shadow: var(--shadow);
 }
-.bt-acct-heading { margin: 0 0 8px; font-weight: 700; }
+.bt-acct-heading {
+  display: block;
+  margin: 0 0 10px;
+  padding: 0;
+  line-height: 1.4;
+  font-weight: 700;
+  overflow: visible;
+}
 .bt-acct-card {
   display: block;
   width: 100%;
@@ -1668,8 +1675,26 @@ body:not(.bt-mode-replay) .bt-fab { display: none !important; }
   cursor: pointer;
 }
 .bt-acct-card.is-on { background: var(--accent-soft); border-color: var(--accent); }
-.bt-acct-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.bt-acct-card-top strong { font-size: 0.98rem; }
+.bt-acct-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bt-acct-card-top strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.98rem;
+  line-height: 1.35;
+}
+.bt-acct-card-top > .bt-pill {
+  position: static;
+  flex: none;
+  height: auto;
+  margin: 0;
+  line-height: 1.3;
+  transform: none;
+}
 .bt-acct-nick {
   display: flex;
   align-items: center;
@@ -4686,13 +4711,20 @@ html[data-theme="dark"] .brand { color: var(--ink); }
 body.bt-mode-replay .bt-ticket-body {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0;
+  min-height: 0;
   overflow: hidden;
 }
 body.bt-mode-replay .bt-ticket-pane {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
+}
+body.bt-mode-replay #ticket-pane-order {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 2px;
 }
 body.bt-mode-replay .bt-quotes {
   display: grid;
@@ -4819,6 +4851,31 @@ body.bt-mode-replay .bt-olabel input {
   body.bt-mode-replay .bt-ticket .bt-sheet-foot { padding: 4px 0 0; gap: 3px; }
   body.bt-mode-replay .bt-act .btn { min-height: 26px; font-size: 0.6rem; }
   body.bt-mode-replay .bt-metric { min-height: 24px; padding: 1px 5px; font-size: 0.7rem; gap: 3px; }
+  body.bt-mode-replay #ticket-pane-order { gap: 3px; }
+  body.bt-mode-replay #ticket-pane-order .bt-olabel {
+    gap: 1px;
+    line-height: 1.15;
+  }
+  body.bt-mode-replay .bt-quote-box { padding: 2px 4px; }
+  body.bt-mode-replay .bt-quote-mid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    column-gap: 4px;
+    row-gap: 0;
+    line-height: 1.15;
+  }
+  body.bt-mode-replay .bt-quote-mid small { line-height: 1.1; }
+  body.bt-mode-replay .bt-open.is-pill {
+    min-height: 20px;
+    padding: 1px 8px;
+    line-height: 1.3;
+  }
+  body.bt-mode-replay .bt-qty button {
+    height: 24px;
+    min-height: 24px;
+    line-height: 22px;
+  }
 }
 html[data-theme="dark"] .segmented {
   background: #24303a;
@@ -4858,6 +4915,8 @@ body.bt-mode-replay .bt-panel[hidden],
   right: auto;
   width: min(24rem, 70vw);
   max-height: min(70vh, 32rem);
+  padding-top: 14px;
+  overflow: auto;
 }
 
 .bt-chart-tabs {
@@ -5279,7 +5338,7 @@ html[data-theme="dark"] .bt-dockbox-menu { background: var(--surface); color: va
 .bt-trash:hover,
 .bt-trash:focus-visible { background: var(--danger-bg); outline: none; }
 .bt-pills { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
-.bt-pill {
+.bt-line-pill {
   position: absolute;
   display: inline-flex;
   align-items: center;
@@ -5297,11 +5356,11 @@ html[data-theme="dark"] .bt-dockbox-menu { background: var(--surface); color: va
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
   transform: translateY(-50%);
 }
-.bt-pill.is-target { background: #0f6b4c; }
-.bt-pill.is-stop { background: #9b2c2c; }
-.bt-pill.is-entry { background: #243044; }
+.bt-line-pill.is-target { background: #0f6b4c; }
+.bt-line-pill.is-stop { background: #9b2c2c; }
+.bt-line-pill.is-entry { background: #243044; }
 .bt-pill-text { pointer-events: none; }
-.bt-pill button {
+.bt-line-pill button {
   width: 18px;
   height: 18px;
   margin: 0;
@@ -5317,9 +5376,23 @@ html[data-theme="dark"] .bt-dockbox-menu { background: var(--surface); color: va
   text-align: center;
   cursor: pointer;
 }
-.bt-pill button:hover,
-.bt-pill button:focus-visible { background: rgba(255, 255, 255, 0.34); outline: none; }
-.bt-pill[hidden] { display: none !important; }
+.bt-line-pill button:hover,
+.bt-line-pill button:focus-visible { background: rgba(255, 255, 255, 0.34); outline: none; }
+.bt-line-pill[hidden] { display: none !important; }
 html[data-theme="dark"] .bt-hist,
 html[data-theme="dark"] .bt-date-open { background: var(--surface); color: var(--ink); }
-html[data-theme="dark"] .bt-pill.is-entry { background: #1b2836; }
+html[data-theme="dark"] .bt-line-pill.is-entry { background: #1b2836; }
+
+body.bt-mode-replay .bt-open.is-pill {
+  overflow: visible;
+  line-height: 1.35;
+  min-height: 22px;
+  height: auto;
+  flex: none;
+}
+body.bt-mode-replay .bt-qty { flex: none; }
+body.bt-mode-replay .bt-qty button {
+  min-height: 24px;
+  line-height: 22px;
+  overflow: visible;
+}
