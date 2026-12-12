@@ -74,6 +74,19 @@
     NG: 10000
   });
 
+  function readCached() {
+    try {
+      if (typeof localStorage === "undefined") return emptyJournal();
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return emptyJournal();
+      var data = JSON.parse(raw);
+      if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+      return data;
+    } catch (err) {
+      return null;
+    }
+  }
+
   function emptyJournal() {
     return {
       schemaVersion: SCHEMA_VERSION,
@@ -1253,6 +1266,7 @@
   return {
     SCHEMA_VERSION: SCHEMA_VERSION,
     STORAGE_KEY: STORAGE_KEY,
+    readCached: readCached,
     APP_ID: APP_ID,
     BACKUP_AFTER_DAYS: BACKUP_AFTER_DAYS,
     BACKUP_AFTER_TRADES: BACKUP_AFTER_TRADES,

@@ -159,6 +159,7 @@
     var forceFull = false;
     var sourceRows = [];
     var displayRows = [];
+    var studyMemo = {};
     var brickMemo = { id: "", size: 0 };
     var rangeMemo = { id: "", size: 0 };
     var BAR_COLOR_KEY = "tsc-bt-bar-colors";
@@ -587,6 +588,7 @@
     }
 
     function sync() {
+      studyMemo = {};
       if (!S.chart) return;
       var keep = {};
       S.studies.forEach(function (study) {
@@ -648,23 +650,153 @@
 
     function computeVwap(candles) {
       var values = new Array(candles.length);
-      if (!candles.length || !S.bars.length) return values;
+      var acc = { key: null, pv: 0, v: 0, last: null };
+      var end = -1;
+      if (!candles.length || !S.bars.length) return { values: values, acc: acc, bar: end };
       var start = candles[0].from;
-      var end = candles[candles.length - 1].to;
-      if (start == null || end == null) return values;
+      end = candles[candles.length - 1].to;
+      if (start == null || end == null) return { values: values, acc: acc, bar: -1 };
       var mode = S.vwapMode || "globex";
       var key0 = engine.sessionKey(S.bars[start].t, mode);
       while (start > 0 && engine.sessionKey(S.bars[start - 1].t, mode) === key0) start--;
-      var acc = { key: null, pv: 0, v: 0 };
       var ci = 0;
       for (var i = start; i <= end && i < S.bars.length; i++) {
         var value = engine.vwapPush(acc, S.bars[i], mode);
+        acc.last = value;
         while (ci < candles.length && candles[ci].to === i) {
           values[ci] = value;
           ci++;
         }
       }
+      return { values: values, acc: acc, bar: end };
+    }
+
+    function lastFinite(values) {
+      if (!values) return null;
+      for (var i = values.length - 1; i >= 0; i--) {
+        var v = values[i];
+        if (v != null && isFinite(v)) return v;
+      }
+      return null;
+    }
+
+    function studyKey(study) {
+      var p = study.params || {};
+      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", S.vwapMode || ""].join("|");
+    }
+
+    function fullStudy(study, all) {
+      var p = study.params || {};
+      var fullCloses = closes(all);
+      if (study.type === "ema") return engine.ema(fullCloses, p.length || 20);
+      if (study.type === "sma") return engine.sma(fullCloses, p.length || 20);
+      if (study.type === "kc") return engine.keltner(all, p.length || 20, p.atr || 10, p.mult == null ? 2 : p.mult);
+      if (study.type === "bb") return engine.bollinger(fullCloses, p.length || 20, p.mult == null ? 2 : p.mult);
+      if (study.type === "rsi") return engine.rsi(fullCloses, p.length || 14);
+      if (study.type === "macd") return engine.macd(fullCloses, p.fast || 12, p.slow || 26, p.signal || 9);
+      if (study.type === "dmi") return engine.dmi(all, p.length || 14, p.smooth || 14);
+      return null;
+    }
+
+    function windowStudy(study, all) {
+      var p = study.params || {};
+      var period = Math.max(p.length || 0, p.slow || 0, p.atr || 0, p.smooth || 0, p.fast || 0, 20);
+      var keep = Math.max(1800, period * 8);
+      if (!all || all.length <= keep) return fullStudy(study, all);
+      var start = all.length - keep;
+      var tail = fullStudy(study, all.slice(start));
+      var values = new Array(all.length);
+      if (tail) {
+        for (var i = 0; i < tail.length; i++) values[start + i] = tail[i];
+      }
       return values;
+    }
+
+    function stepMa(study, hit, all) {
+      var p = study.params || {};
+      var period = p.length || 20;
+      var close = all[all.length - 1].c;
+      if (close == null || !isFinite(close)) return false;
+      if (study.type === "ema") {
+        if (hit.state == null || !isFinite(hit.state)) return false;
+        var k = 2 / (period + 1);
+        var next = close * k + hit.state * (1 - k);
+        hit.state = next;
+        hit.values.push(next);
+        hit.n = all.length;
+        hit.t = all[all.length - 1].t;
+        return true;
+      }
+      if (study.type === "sma") {
+        if (!hit.sum || hit.sum.count !== period) return false;
+        var dropped = all.length - 1 - period;
+        var prev = dropped >= 0 ? all[dropped].c : null;
+        if (prev == null || !isFinite(prev)) return false;
+        hit.sum.total += close - prev;
+        var avg = hit.sum.total / period;
+        hit.state = avg;
+        hit.values.push(avg);
+        hit.n = all.length;
+        hit.t = all[all.length - 1].t;
+        return true;
+      }
+      return false;
+    }
+
+    function takeStudy(study, all, incremental) {
+      var key = studyKey(study);
+      var hit = studyMemo[key];
+      var n = all ? all.length : 0;
+      var t = n ? all[n - 1].t : 0;
+      if (hit && hit.n === n && hit.t === t) return hit.values;
+      if (incremental && hit && n === hit.n + 1 && (study.type === "ema" || study.type === "sma") && stepMa(study, hit, all)) {
+        return hit.values;
+      }
+      if (incremental && hit && n < hit.n && n > hit.n - 8 && (study.type === "ema" || study.type === "sma")) {
+        hit.values = hit.values.slice(0, n);
+        hit.n = n;
+        hit.t = t;
+        hit.state = lastFinite(hit.values);
+        hit.sum = null;
+        return hit.values;
+      }
+      var heavy = study.type !== "ema" && study.type !== "sma";
+      var values = incremental && heavy && n > 1800 ? windowStudy(study, all) : fullStudy(study, all);
+      var state = study.type === "ema" || study.type === "sma" ? lastFinite(values) : null;
+      var sum = null;
+      if (study.type === "sma" && n >= (study.params && study.params.length || 20)) {
+        var period = (study.params && study.params.length) || 20;
+        var total = 0;
+        for (var i = n - period; i < n; i++) total += all[i].c;
+        sum = { count: period, total: total };
+      }
+      studyMemo[key] = { values: values || [], n: n, t: t, state: state, sum: sum };
+      return values || [];
+    }
+
+    function takeVwap(view, incremental) {
+      var mode = S.vwapMode || "globex";
+      var key = "vwap|" + mode;
+      var hit = studyMemo[key];
+      var end = view.length && view[view.length - 1].to != null ? view[view.length - 1].to : -1;
+      var lastFrom = view.length ? view[view.length - 1].from : -1;
+      if (incremental && hit && hit.mode === mode && hit.acc && end > hit.bar) {
+        for (var i = hit.bar + 1; i <= end && i < S.bars.length; i++) {
+          hit.acc.last = engine.vwapPush(hit.acc, S.bars[i], mode);
+        }
+        hit.bar = end;
+        if (lastFrom === hit.lastFrom && hit.values.length) hit.values[hit.values.length - 1] = hit.acc.last;
+        else {
+          hit.values.push(hit.acc.last);
+          while (hit.values.length > view.length) hit.values.shift();
+        }
+        hit.lastFrom = lastFrom;
+        return hit.values;
+      }
+      if (hit && hit.mode === mode && view.length === hit.values.length && end === hit.bar) return hit.values;
+      var built = computeVwap(view);
+      studyMemo[key] = { values: built.values, acc: built.acc, bar: built.bar, mode: mode, lastFrom: lastFrom };
+      return built.values;
     }
 
     function writeSeries(series, data, incremental) {
@@ -700,6 +832,17 @@
           }
           var up = withAlpha(study.color || look.up, 0.45);
           var down = withAlpha(study.color2 || look.down, 0.45);
+          if (incremental && rows.length) {
+            var volRow = rows[rows.length - 1];
+            try {
+              S.volume.update({
+                time: volRow.time,
+                value: volRow.volume,
+                color: volRow.close >= volRow.open ? up : down
+              });
+              return;
+            } catch (errVol) { /* series is empty; upload the window */ }
+          }
           writeSeries(S.volume, rows.map(function (row) {
             return {
               time: row.time,
@@ -710,20 +853,12 @@
           return;
         }
         if (study.type === "vwap") {
-          var vwapValues = computeVwap(view);
+          var vwapValues = viewOf(takeVwap(view, incremental), view.length, view.length);
           S.studyCache[study.id] = vwapValues;
           writeSeries(slot.series[0], show ? overlayPoints(rows, vwapValues) : [], incremental);
           return;
         }
-        var fullCloses = closes(all);
-        var values = null;
-        if (study.type === "ema") values = viewOf(engine.ema(fullCloses, p.length || 20), all.length, view.length);
-        else if (study.type === "sma") values = viewOf(engine.sma(fullCloses, p.length || 20), all.length, view.length);
-        else if (study.type === "kc") values = viewOf(engine.keltner(all, p.length || 20, p.atr || 10, p.mult == null ? 2 : p.mult), all.length, view.length);
-        else if (study.type === "bb") values = viewOf(engine.bollinger(fullCloses, p.length || 20, p.mult == null ? 2 : p.mult), all.length, view.length);
-        else if (study.type === "rsi") values = viewOf(engine.rsi(fullCloses, p.length || 14), all.length, view.length);
-        else if (study.type === "macd") values = viewOf(engine.macd(fullCloses, p.fast || 12, p.slow || 26, p.signal || 9), all.length, view.length);
-        else if (study.type === "dmi") values = viewOf(engine.dmi(all, p.length || 14, p.smooth || 14), all.length, view.length);
+        var values = viewOf(takeStudy(study, all, incremental), all.length, view.length);
         S.studyCache[study.id] = values || [];
         if (!values) return;
         if (study.type === "kc" || study.type === "bb") {
@@ -3616,6 +3751,28 @@
     function paintPrice(rows, incremental) {
       if (!S.chart) return false;
       if (!S.candle) mountMain();
+      var heavy = displayId === "heikin" || displayId === "renko" || displayId === "range" || displayId === "volume-candles";
+      var prevLast = sourceRows.length ? sourceRows[sourceRows.length - 1] : null;
+      var nextLast = rows && rows.length ? rows[rows.length - 1] : null;
+      var forward = !!(prevLast && nextLast && nextLast.time >= prevLast.time);
+      if (incremental && !forceFull && !heavy && forward) {
+        var last = nextLast;
+        var mapped = { time: last.time, open: last.open, high: last.high, low: last.low, close: last.close, volume: last.volume, to: last.to };
+        if (last.time === prevLast.time) {
+          sourceRows[sourceRows.length - 1] = last;
+          displayRows[displayRows.length - 1] = mapped;
+        } else {
+          sourceRows = sourceRows.concat([last]);
+          displayRows = displayRows.concat([mapped]);
+        }
+        try {
+          S.candle.update(toSeriesPoint(mapped, 1));
+          if (displayId === "baseline" && sourceRows.length) {
+            S.candle.applyOptions({ baseValue: { type: "price", price: sourceRows[0].close } });
+          }
+          return true;
+        } catch (err) { /* the series needs a full upload */ }
+      }
       var data = seriesPayload(rows);
       var full = !incremental || forceFull || !data.length;
       forceFull = false;
@@ -4371,13 +4528,38 @@
       pineScripts = Array.isArray(list) ? list : [];
     }
 
-    function paintPine(all, view, rows) {
+    function paintPine(all, view, rows, incremental) {
       if (!S.chart || !S.candle) return;
       rows = rows || [];
+      var activeScript = false;
+      for (var s = 0; s < pineScripts.length; s++) {
+        var item = pineScripts[s];
+        if (item && item.enabled !== false && item.source) { activeScript = true; break; }
+      }
+      if (!activeScript) {
+        if (pineSlots.length || pineLines.length) {
+          pineSlots.forEach(dropPineSlot);
+          pineSlots = [];
+          clearPineLines();
+          pinePaneOn = false;
+          dropPane("pine");
+          try { S.candle.setMarkers([]); } catch (err0) { /* series replaced */ }
+          pineFrame = null;
+          var emptyLegend = $("pine-legend");
+          if (emptyLegend) emptyLegend.innerHTML = "";
+        }
+        return;
+      }
       var outputs = [];
       var pine = window.TscPine;
+      var ranLength = all ? all.length : 0;
       if (pine && pine.run && pineScripts.length) {
-        var bars = (all || []).map(function (candle) {
+        var source = all || [];
+        if (incremental && source.length > 1800) {
+          source = source.slice(source.length - 1800);
+          ranLength = source.length;
+        }
+        var bars = source.map(function (candle) {
           return {
             t: candle.t,
             o: candle.o,
@@ -4398,7 +4580,7 @@
           } catch (err) { /* a script must not stop the replay */ }
         });
       }
-      var offset = Math.max(0, (all ? all.length : 0) - rows.length);
+      var offset = Math.max(0, ranLength - rows.length);
       function sliceValues(values) {
         var src = values || [];
         if (!offset) return src;
@@ -4819,8 +5001,21 @@
       var list = bars || [];
       var end = list.length ? Math.max(0, Math.min(cursor == null ? list.length - 1 : cursor, list.length - 1)) : -1;
       var tfMs = engine.timeframeMs(extra.tf || "1m");
-      var candles = end >= 0 ? engine.aggregate(list, 0, end, tfMs) : [];
+      var candles;
+      if (extra.candles && extra.tfMs === tfMs && extra.bars === list && extra.cursor != null && end >= extra.cursor) {
+        candles = engine.extendAggregate(list, extra.candles, end, tfMs);
+      } else if (extra.candles && extra.tfMs === tfMs && extra.bars === list && end < extra.cursor) {
+        candles = engine.trimAggregate(list, extra.candles, end, tfMs);
+      } else {
+        candles = end >= 0 ? engine.aggregate(list, 0, end, tfMs) : [];
+      }
+      extra.candles = candles;
+      extra.cursor = end;
+      extra.tfMs = tfMs;
+      extra.bars = list;
+      var stepped = extra.painted === candles.length || extra.painted + 1 === candles.length;
       if (candles.length > 1600) candles = candles.slice(candles.length - 1600);
+      var grew = stepped && extra.painted != null && candles.length === (extra.rowCount || 0) + 1;
       var rows = [];
       var last = -1;
       candles.forEach(function (c) {
@@ -4834,15 +5029,34 @@
         if (kind === "line" || kind === "area") return { time: row.time, value: row.close };
         return { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close };
       });
-      try { extra.series.setData(data); } catch (err) { /* keep the last frame */ }
-      if (extra.volume) {
-        var look = theme();
+      var look = theme();
+      var updated = false;
+      if (grew && data.length) {
         try {
-          extra.volume.setData(rows.map(function (row) {
-            return { time: row.time, value: row.volume || 0, color: row.close >= row.open ? withAlpha(look.up, 0.45) : withAlpha(look.down, 0.45) };
-          }));
-        } catch (err2) { /* ignore */ }
+          extra.series.update(data[data.length - 1]);
+          if (extra.volume && rows.length) {
+            var vol = rows[rows.length - 1];
+            extra.volume.update({
+              time: vol.time,
+              value: vol.volume || 0,
+              color: vol.close >= vol.open ? withAlpha(look.up, 0.45) : withAlpha(look.down, 0.45)
+            });
+          }
+          updated = true;
+        } catch (errUp) { updated = false; }
       }
+      if (!updated) {
+        try { extra.series.setData(data); } catch (err) { /* keep the last frame */ }
+        if (extra.volume) {
+          try {
+            extra.volume.setData(rows.map(function (row) {
+              return { time: row.time, value: row.volume || 0, color: row.close >= row.open ? withAlpha(look.up, 0.45) : withAlpha(look.down, 0.45) };
+            }));
+          } catch (err2) { /* ignore */ }
+        }
+      }
+      extra.painted = extra.candles ? extra.candles.length : 0;
+      extra.rowCount = rows.length;
       paintExtraOverlays(rows);
       if (!extra.fitted && rows.length) {
         extra.fitted = true;
@@ -4966,6 +5180,9 @@
         brickMemo.size = 0;
         rangeMemo.id = "";
         rangeMemo.size = 0;
+        studyMemo = {};
+        extra.candles = null;
+        extra.cursor = -1;
         if (drawings) drawings.setDataset(id || "");
       },
       closeDrawSheet: function () { setDrawSheet(false); },

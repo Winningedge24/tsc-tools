@@ -1428,8 +1428,10 @@
       });
       if (!b) return;
     }
+    var startBar = 0;
+    if (options && options.lookback > 0 && list.length > options.lookback) startBar = list.length - (options.lookback | 0);
     try {
-      for (bar = 0; bar < list.length; bar++) {
+      for (bar = startBar; bar < list.length; bar++) {
         seedBar();
         execList(compiled.body);
       }

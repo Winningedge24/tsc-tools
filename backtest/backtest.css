@@ -2049,17 +2049,34 @@ body:not(.bt-mode-replay) .bt-fab { display: none !important; }
   flex: none;
   cursor: pointer;
 }
-.tool .bt-pick input {
+.tool .bt-pick input,
+html[data-theme="dark"] .tool .bt-pick input {
   position: absolute;
-  width: 22px;
-  height: 22px;
+  inset: 0;
+  width: 44px;
+  height: 44px;
   min-height: 0;
   margin: 0;
   padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   opacity: 0;
+  appearance: none;
+  -webkit-appearance: none;
   cursor: pointer;
+  z-index: 0;
+}
+.tool .bt-pick input:focus,
+html[data-theme="dark"] .tool .bt-pick input:focus {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
 }
 .bt-pick-dot {
+  position: relative;
+  z-index: 1;
   width: 18px;
   height: 18px;
   box-sizing: border-box;
@@ -2071,13 +2088,17 @@ body:not(.bt-mode-replay) .bt-fab { display: none !important; }
   justify-content: center;
   pointer-events: none;
 }
-.bt-pick.is-on .bt-pick-dot,
-.bt-pick input:checked + .bt-pick-dot {
+.tool .bt-pick.is-on .bt-pick-dot,
+.tool .bt-pick input:checked + .bt-pick-dot,
+html[data-theme="dark"] .tool .bt-pick.is-on .bt-pick-dot,
+html[data-theme="dark"] .tool .bt-pick input:checked + .bt-pick-dot {
   background: var(--accent);
   border-color: var(--accent);
 }
-.bt-pick.is-on .bt-pick-dot::after,
-.bt-pick input:checked + .bt-pick-dot::after {
+.tool .bt-pick.is-on .bt-pick-dot::after,
+.tool .bt-pick input:checked + .bt-pick-dot::after,
+html[data-theme="dark"] .tool .bt-pick.is-on .bt-pick-dot::after,
+html[data-theme="dark"] .tool .bt-pick input:checked + .bt-pick-dot::after {
   content: "";
   width: 8px;
   height: 4px;
