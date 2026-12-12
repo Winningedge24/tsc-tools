@@ -1367,6 +1367,164 @@
     return spendBreakdown(accounts);
   }
 
+  /* Home list buckets ignore eval Passed/Blown. A session is completed when
+     it is marked complete, the saved progress is finished, or the replay
+     cursor has reached the session end. Anything else stays active. */
+  function sessionListBucket(session) {
+    if (!session) return "active";
+    if (session.status === "completed") return "completed";
+    var progress = session.progress != null && session.progress !== "" ? Number(session.progress) : NaN;
+    if (isFinite(progress) && progress >= 100) return "completed";
+    var end = session.end != null && session.end !== "" ? Number(session.end) : NaN;
+    var cursor = NaN;
+    if (session.summary && session.summary.rangeEnd != null && session.summary.rangeEnd !== "") {
+      cursor = Number(session.summary.rangeEnd);
+    }
+    if (isFinite(end) && isFinite(cursor) && cursor >= end) return "completed";
+    return "active";
+  }
+
+  function normalizeHomeFilter(value) {
+    var v = String(value == null ? "" : value).trim().toLowerCase();
+    if (v === "active" || v === "completed") return v;
+    return "all";
+  }
+
+  function sessionMatchesHomeFilter(session, filter) {
+    if (normalizeHomeFilter(filter) === "all") return true;
+    return sessionListBucket(session) === normalizeHomeFilter(filter);
+  }
+
+  function readReplayMs(session) {
+    var n = session && session.replayMs != null && session.replayMs !== "" ? Number(session.replayMs) : NaN;
+    if (!isFinite(n)) {
+      n = session && session.summary && session.summary.replayMs != null ? Number(session.summary.replayMs) : 0;
+    }
+    if (!isFinite(n) || n < 0) return 0;
+    return n;
+  }
+
+  function formatInvested(ms) {
+    var n = Number(ms);
+    if (!isFinite(n) || n <= 0) return "0m";
+    var minutes = Math.floor(n / 60000);
+    if (minutes <= 0) return "0m";
+    var hours = Math.floor(minutes / 60);
+    var rem = minutes % 60;
+    if (hours > 0) return hours + "h " + rem + "m";
+    return rem + "m";
+  }
+
+  function formatWinPct(rate) {
+    if (rate == null || !isFinite(Number(rate))) return "—";
+    return (Number(rate) * 100).toFixed(2) + "%";
+  }
+
+  /* Wall-clock replay time. `mark` is the timestamp playback started, or 0
+     when the replay is paused. Calling this while still running keeps the
+     clock open so the next save does not count the same span twice. */
+  function accrueReplayMs(total, mark, now, running) {
+    var base = Number(total);
+    if (!isFinite(base) || base < 0) base = 0;
+    var start = Number(mark);
+    var at = Number(now);
+    if (isFinite(start) && start > 0 && isFinite(at) && at > start) base += at - start;
+    return { replayMs: base, mark: running && isFinite(at) ? at : 0 };
+  }
+
+  function finiteOrNull(value) {
+    if (value == null || value === "") return null;
+    var n = Number(value);
+    return isFinite(n) ? n : null;
+  }
+
+  function sessionTradeFacts(session) {
+    var trades = session && Array.isArray(session.trades) ? session.trades : [];
+    if (trades.length) {
+      var stats = summarize(trades, {});
+      return {
+        hasTrades: stats.count > 0,
+        count: stats.count,
+        net: stats.net,
+        wins: stats.wins,
+        winRate: stats.winRate,
+        profitFactor: stats.profitFactor
+      };
+    }
+    var summary = session && session.summary ? session.summary : {};
+    var count = finiteOrNull(summary.trades);
+    if (count == null || count <= 0) {
+      return { hasTrades: false, count: 0, net: null, wins: null, winRate: null, profitFactor: null };
+    }
+    var winRate = finiteOrNull(summary.winRate);
+    var pf = summary.profitFactor === Infinity ? Infinity : finiteOrNull(summary.profitFactor);
+    return {
+      hasTrades: true,
+      count: count,
+      net: finiteOrNull(summary.net),
+      wins: winRate == null ? null : winRate * count,
+      winRate: winRate,
+      profitFactor: pf
+    };
+  }
+
+  function homeRollup(sessions) {
+    var replayMs = 0;
+    var withTrades = 0;
+    var green = 0;
+    var tradeCount = 0;
+    var tradeWins = 0;
+    var winsKnown = false;
+    (sessions || []).forEach(function (session) {
+      replayMs += readReplayMs(session);
+      var facts = sessionTradeFacts(session);
+      if (facts.hasTrades && facts.net != null) {
+        withTrades += 1;
+        if (facts.net > 0) green += 1;
+      }
+      if (facts.hasTrades && facts.wins != null && facts.count > 0) {
+        winsKnown = true;
+        tradeCount += facts.count;
+        tradeWins += facts.wins;
+      }
+    });
+    var sessionRate = withTrades ? green / withTrades : null;
+    var tradeRate = winsKnown && tradeCount ? tradeWins / tradeCount : null;
+    return {
+      replayMs: replayMs,
+      timeInvested: formatInvested(replayMs),
+      sessionWinRate: sessionRate,
+      sessionWin: formatWinPct(sessionRate),
+      tradeWinRate: tradeRate,
+      tradeWin: formatWinPct(tradeRate),
+      sessionsWithTrades: withTrades,
+      winningSessions: green,
+      tradeCount: tradeCount,
+      tradeWins: winsKnown ? tradeWins : null
+    };
+  }
+
+  function sessionResults(session) {
+    var facts = sessionTradeFacts(session);
+    var evals = summarizeEvals(session ? [session] : []);
+    var spend = spendBreakdownSessions(session ? [session] : []);
+    return {
+      name: session && session.name ? String(session.name) : "Replay",
+      trades: facts.count,
+      winRate: facts.winRate,
+      net: facts.net == null ? 0 : facts.net,
+      profitFactor: facts.profitFactor,
+      spentEvals: spend.evals,
+      spentActivations: spend.activations,
+      spentTotal: spend.total,
+      lost: evals.lost,
+      passed: evals.passed,
+      blown: evals.blown,
+      passRate: evals.passRate,
+      firms: evals.firms
+    };
+  }
+
   function money(value) {
     if (value == null || !isFinite(value)) return "—";
     var sign = value < 0 ? "-" : "";
@@ -1424,6 +1582,15 @@
     spendBreakdown: spendBreakdown,
     spendBreakdownSessions: spendBreakdownSessions,
     contractLimit: contractLimit,
-    money: money
+    money: money,
+    sessionListBucket: sessionListBucket,
+    normalizeHomeFilter: normalizeHomeFilter,
+    sessionMatchesHomeFilter: sessionMatchesHomeFilter,
+    readReplayMs: readReplayMs,
+    formatInvested: formatInvested,
+    formatWinPct: formatWinPct,
+    accrueReplayMs: accrueReplayMs,
+    homeRollup: homeRollup,
+    sessionResults: sessionResults
   };
 });
