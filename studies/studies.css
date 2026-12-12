@@ -636,3 +636,22 @@
 @media (prefers-reduced-motion: reduce) {
   .study-detail { scroll-behavior: auto; }
 }
+
+html[data-theme="dark"] .filters select,
+html[data-theme="dark"] .filters button,
+html[data-theme="dark"] .study-card,
+html[data-theme="dark"] .study-detail,
+html[data-theme="dark"] .study-table-wrap,
+html[data-theme="dark"] .study-table,
+html[data-theme="dark"] .empty,
+html[data-theme="dark"] .how-to,
+html[data-theme="dark"] .stat-derived,
+html[data-theme="dark"] .rr-table,
+html[data-theme="dark"] .preset-row button,
+html[data-theme="dark"] .calc-form button,
+html[data-theme="dark"] .calc-form input,
+html[data-theme="dark"] .calc-form select {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}

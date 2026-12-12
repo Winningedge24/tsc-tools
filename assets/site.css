@@ -188,6 +188,33 @@ body.nav-open .nav-toggle-box span:nth-child(3) { top: 6px; transform: rotate(-4
   overscroll-behavior: contain;
 }
 
+.site-theme {
+  display: inline-flex;
+  margin-left: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--surface);
+  flex: none;
+}
+.site-theme ~ .site-auth { margin-left: 8px; }
+.site-theme button {
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.site-theme button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+.site-theme button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
 .site-auth {
   position: relative;
   flex: none;
@@ -1942,6 +1969,65 @@ details.inline-fold > summary::-webkit-details-marker { display: none; }
   from { transform: translateY(18px); }
   to { transform: none; }
 }
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #101418;
+  --surface: #1a2128;
+  --ink: #e7eef4;
+  --muted: #9aabba;
+  --line: #2c3844;
+  --line-strong: #3d4d5c;
+  --accent: #1f8a80;
+  --accent-ink: #c8f3ee;
+  --accent-soft: #14332f;
+  --ok: #3cbe86;
+  --ok-bg: #123028;
+  --danger: #e07a7a;
+  --danger-bg: #3a1c1c;
+  --warn-bg: #3a2e18;
+  --warn-ink: #f0d7a2;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+html[data-theme="dark"] body {
+  background: var(--bg);
+  color: var(--ink);
+}
+html[data-theme="dark"] .topbar,
+html[data-theme="dark"] .site-menu,
+html[data-theme="dark"] .nav-toggle,
+html[data-theme="dark"] .submenu,
+html[data-theme="dark"] .site-auth-menu,
+html[data-theme="dark"] .tool input,
+html[data-theme="dark"] .tool select,
+html[data-theme="dark"] .tool textarea,
+html[data-theme="dark"] .hub-card,
+html[data-theme="dark"] .hub-feature,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] dialog,
+html[data-theme="dark"] table,
+html[data-theme="dark"] .app-sheet,
+html[data-theme="dark"] .app-sheet-panel,
+html[data-theme="dark"] .app-sheet-close {
+  background: var(--surface);
+  color: var(--ink);
+}
+html[data-theme="dark"] .topbar { background: #141b22; }
+html[data-theme="dark"] .site-menu { background: #141b22; }
+html[data-theme="dark"] .menu-link,
+html[data-theme="dark"] .menu-btn,
+html[data-theme="dark"] .brand,
+html[data-theme="dark"] .nav-toggle { color: var(--ink); }
+html[data-theme="dark"] .tool input,
+html[data-theme="dark"] .tool select,
+html[data-theme="dark"] .tool textarea {
+  background: #12181e;
+  border-color: var(--line-strong);
+}
+html[data-theme="dark"] .site-theme button[aria-pressed="true"] { color: #fff; }
+html[data-theme="dark"] a { color: var(--accent-ink); }
+html[data-theme="dark"] .skip { background: var(--surface); color: var(--ink); }
 
 @media (prefers-reduced-motion: reduce) {
   body.app-phone .wrap,

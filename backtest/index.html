@@ -10,8 +10,8 @@
   <meta name="description" content="Manual replay backtester for futures practice. Upload your own CSV or try a Bitcoin demo. Signed out, the file stays in this browser. Signed in, a private copy syncs to your account. Educational only, not financial advice.">
   <title>Backtesting · TSC Tools</title>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
-  <link rel="stylesheet" href="../assets/site.css?v=12">
-  <link rel="stylesheet" href="backtest.css?v=37">
+  <link rel="stylesheet" href="../assets/site.css?v=13">
+  <link rel="stylesheet" href="backtest.css?v=38">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -366,10 +366,14 @@
       </button>
       <p class="bt-acct-now" id="acct-now" hidden></p>
       <div class="bt-acct-panel" id="acct-panel" role="region" aria-label="Accounts" hidden>
-        <p class="bt-acct-heading" id="acct-count">Accounts (0)</p>
-        <div id="acct-list"></div>
-        <button type="button" class="btn" id="acct-add">+ Add account</button>
-        <p class="bt-acct-spent" id="acct-spent"><span>Spent on evals: $0.00</span><span>Spent on activations: $0.00</span><span>Total spent on prop firms: $0.00</span></p>
+        <div class="bt-acct-pin">
+          <p class="bt-acct-heading" id="acct-count">Accounts (0)</p>
+          <p class="bt-acct-spent" id="acct-spent"><span>Spent on evals: $0.00</span><span>Spent on activations: $0.00</span><span>Total spent on prop firms: $0.00</span></p>
+          <button type="button" class="btn" id="acct-add">+ Add account</button>
+        </div>
+        <div class="bt-acct-scroll" id="acct-scroll">
+          <div id="acct-list"></div>
+        </div>
       </div>
     </div>
     <div class="bt-metrics" id="desk-metrics" aria-label="Account metrics">
@@ -439,13 +443,17 @@
             </button>
             <div class="bt-menu bt-type-menu" id="chart-type-menu" role="menu" aria-label="Chart type" hidden></div>
           </div>
-          <div class="bt-ind-wrap">
+            <div class="bt-ind-wrap">
             <button type="button" class="bt-tvbtn" id="ind-btn" aria-expanded="false" aria-controls="ind-menu">Indicators</button>
             <div class="bt-menu" id="ind-menu" hidden>
               <input id="ind-search" type="search" placeholder="Search indicators" aria-label="Search indicators" autocomplete="off">
               <div id="ind-list"></div>
               <p class="bt-menu-note">Indicators use only bars the replay has revealed.</p>
             </div>
+          </div>
+          <div class="bt-history" role="group" aria-label="Drawing history">
+            <button type="button" class="bt-tvbtn bt-hist-btn" id="draw-undo" data-hist="undo" disabled aria-label="Undo" title="Undo">↩</button>
+            <button type="button" class="bt-tvbtn bt-hist-btn" id="draw-redo" data-hist="redo" disabled aria-label="Redo" title="Redo">↪</button>
           </div>
           <div class="bt-chart-menu" id="chart-settings-menu">
           <div class="bt-jump">
@@ -507,6 +515,10 @@
                 <button type="button" data-extra-ind="vwap" aria-pressed="false">VWAP</button>
                 <button type="button" data-extra-ind="ema" aria-pressed="false">EMA 20</button>
               </div>
+            </div>
+            <div class="bt-history" role="group" aria-label="Drawing history">
+              <button type="button" class="bt-tvbtn bt-hist-btn" id="draw-undo-b" data-hist="undo" disabled aria-label="Undo" title="Undo">↩</button>
+              <button type="button" class="bt-tvbtn bt-hist-btn" id="draw-redo-b" data-hist="redo" disabled aria-label="Redo" title="Redo">↪</button>
             </div>
           </div>
           <div class="bt-plot" id="plot-b">
@@ -1120,7 +1132,7 @@
     <form id="restart-form" class="bt-sheet">
       <div class="bt-sheet-head">
         <h2>Start over</h2>
-        <p class="note">This resets the replay cursor to the beginning and clears this session's trades, open positions, working orders, and balance back to the starting balance. The same data file stays loaded.</p>
+        <p class="note">This clears every eval and funded account in this session, then starts a fresh Eval 1 at $50,000. The position goes flat, trades go to zero, eval and activation spend reset, and the replay returns to the first bar. The same data file stays loaded.</p>
       </div>
       <div class="bt-sheet-foot">
         <div class="bt-actions">
@@ -1214,13 +1226,13 @@
   <script src="engine.js?v=16"></script>
   <script src="store.js?v=12"></script>
   <script src="journal-adapter.js?v=1"></script>
-  <script src="drawings.js?v=14"></script>
+  <script src="drawings.js?v=15"></script>
   <script src="pine.js?v=2"></script>
-  <script src="chart-ui.js?v=25"></script>
+  <script src="chart-ui.js?v=26"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
-  <script src="../assets/site-nav.js?v=12"></script>
-  <script src="databento.js?v=2"></script>
-  <script src="backtest.js?v=33"></script>
+  <script src="../assets/site-nav.js?v=13"></script>
+  <script src="databento.js?v=3"></script>
+  <script src="backtest.js?v=34"></script>
 </body>
 </html>

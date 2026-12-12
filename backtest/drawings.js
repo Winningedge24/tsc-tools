@@ -265,10 +265,12 @@
       if (!id) return false;
       var next = state.items.filter(function (item) { return item.id !== id; });
       if (next.length === state.items.length) return false;
+      armHistory();
       state.items = next;
       if (state.selected === id) setSelected("");
       persist();
       render();
+      commitHistory();
       return true;
     }
 
@@ -283,9 +285,118 @@
       if (opts.onChange) opts.onChange();
     }
 
+    var undoStack = [];
+    var redoStack = [];
+    var historyLock = false;
+    var armedBefore = null;
+    var editBefore = null;
+    var editTimer = 0;
+    var HISTORY_LIMIT = 80;
+
+    function itemsJson() {
+      return JSON.stringify(state.items);
+    }
+
+    function notifyHistory() {
+      if (opts.onHistory) opts.onHistory({ undo: undoStack.length, redo: redoStack.length });
+    }
+
+    function resetHistory() {
+      undoStack = [];
+      redoStack = [];
+      armedBefore = null;
+      editBefore = null;
+      clearTimeout(editTimer);
+      editTimer = 0;
+      notifyHistory();
+    }
+
+    function pushUndo(snapshot) {
+      if (historyLock || snapshot == null) return;
+      undoStack.push(snapshot);
+      if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+      redoStack = [];
+      notifyHistory();
+    }
+
+    function dropArm() {
+      armedBefore = null;
+    }
+
+    function flushEdit() {
+      clearTimeout(editTimer);
+      editTimer = 0;
+      if (editBefore == null || historyLock) {
+        editBefore = null;
+        return;
+      }
+      var before = editBefore;
+      editBefore = null;
+      if (before !== itemsJson()) pushUndo(before);
+    }
+
+    function armHistory() {
+      if (historyLock || armedBefore != null) return;
+      flushEdit();
+      armedBefore = itemsJson();
+    }
+
+    function commitHistory() {
+      if (historyLock) {
+        armedBefore = null;
+        return;
+      }
+      flushEdit();
+      if (armedBefore == null) return;
+      var before = armedBefore;
+      armedBefore = null;
+      if (before !== itemsJson()) pushUndo(before);
+    }
+
+    function noteEdit() {
+      if (historyLock) return;
+      if (armedBefore != null) commitHistory();
+      if (editBefore == null) editBefore = itemsJson();
+      clearTimeout(editTimer);
+      editTimer = setTimeout(flushEdit, 400);
+    }
+
+    function restoreHistory(json) {
+      historyLock = true;
+      try { state.items = JSON.parse(json); }
+      catch (err) { state.items = []; }
+      state.draft = null;
+      state.gesture = null;
+      if (state.selected && !find(state.selected)) setSelected("");
+      persist();
+      render();
+      historyLock = false;
+      notifyHistory();
+      if (opts.onSelect) opts.onSelect(state.selected);
+    }
+
+    function undo() {
+      flushEdit();
+      if (armedBefore != null) commitHistory();
+      if (!undoStack.length || historyLock) return false;
+      redoStack.push(itemsJson());
+      restoreHistory(undoStack.pop());
+      return true;
+    }
+
+    function redo() {
+      flushEdit();
+      if (armedBefore != null) commitHistory();
+      if (!redoStack.length || historyLock) return false;
+      undoStack.push(itemsJson());
+      restoreHistory(redoStack.pop());
+      return true;
+    }
+
     function load(id) {
       var next = id || "";
       if (state.datasetId && state.datasetId !== next) persist();
+      dropArm();
       state.datasetId = next;
       state.items = [];
       setSelected("");
@@ -293,6 +404,7 @@
       state.gesture = null;
       closeEditor(false);
       if (!state.datasetId) {
+        resetHistory();
         render();
         return;
       }
@@ -303,6 +415,7 @@
       } catch (err) {
         state.items = [];
       }
+      resetHistory();
       render();
     }
 
@@ -1334,6 +1447,7 @@
       state.draft = null;
       state.gesture = null;
       persist();
+      commitHistory();
       render();
       if (draft.type === "callout") openEditor(draft.points[0], draft);
       if (!state.stay && state.tool !== "select" && state.tool !== "crosshair") setTool(state.nav || "select");
@@ -1397,15 +1511,19 @@
         return;
       }
       if (editing) {
+        armHistory();
         if (value) editing.text = value.slice(0, 80);
         else state.items = state.items.filter(function (item) { return item !== editing; });
         persist();
+        commitHistory();
       } else if (value && point) {
+        armHistory();
         var item = makePointItem("text", [point]);
         item.text = value.slice(0, 80);
         state.items.push(item);
         setSelected(item.id);
         persist();
+        commitHistory();
       }
       render();
     }
@@ -1530,6 +1648,7 @@
     function pointerDown(event) {
       if (event.button != null && event.button !== 0) return false;
       if (state.tool === "crosshair") return false;
+      armHistory();
       var loc = local(event);
       if (state.draft && state.draft.waiting) {
         var next = readPoint(event);
@@ -1607,6 +1726,7 @@
         state.draft = null;
         state.gesture = null;
         persist();
+        commitHistory();
         render();
         if (!state.stay) setTool(state.nav || "select");
         return true;
@@ -1732,6 +1852,7 @@
       var tapped = !!(g && g.kind === "pending");
       var changed = false;
       if (state.draft && state.draft.type === "zoom") {
+        dropArm();
         finishDraft();
         return false;
       }
@@ -1760,7 +1881,10 @@
       }
       if (g && g.kind !== "draft" && g.kind !== "pending") changed = true;
       state.gesture = null;
-      if (changed) persist();
+      if (changed) {
+        persist();
+        commitHistory();
+      } else dropArm();
       render();
       if (changed && !state.stay && state.tool !== "select" && state.tool !== "crosshair" && state.tool !== "eraser") {
         setTool(state.nav || "select");
@@ -1797,6 +1921,7 @@
         state.color = color || state.color;
         var sel = find(state.selected);
         if (sel) {
+          noteEdit();
           sel.color = state.color;
           persist();
           render();
@@ -1847,6 +1972,7 @@
       patchSelected: function (patch) {
         var item = find(state.selected);
         if (!item || !patch) return false;
+        noteEdit();
         if (patch.color) {
           item.color = patch.color;
           state.color = patch.color;
@@ -1876,21 +2002,25 @@
       getHidden: function () { return state.hidden; },
       clearAll: function () {
         if (!state.items.length && !state.draft) return false;
+        armHistory();
         state.items = [];
         state.draft = null;
         state.gesture = null;
         setSelected("");
         persist();
+        commitHistory();
         render();
         return true;
       },
       addHorizontal: function (price, time) {
         if (price == null || !isFinite(Number(price))) return false;
+        armHistory();
         var item = makePointItem("hline", [{ t: time || Date.now(), p: snapTick(Number(price)) }]);
         state.items.push(item);
         setSelected(item.id);
         clearPlacement();
         persist();
+        commitHistory();
         render();
         return true;
       },
@@ -1934,13 +2064,21 @@
       },
       exportItems: function () { return clone(state.items); },
       importItems: function (items) {
+        historyLock = true;
+        dropArm();
         state.items = clone(items || []);
         state.draft = null;
         state.gesture = null;
         setSelected("");
         persist();
         render();
-      }
+        historyLock = false;
+        resetHistory();
+      },
+      undo: undo,
+      redo: redo,
+      canUndo: function () { return undoStack.length > 0; },
+      canRedo: function () { return redoStack.length > 0; }
     };
   }
 

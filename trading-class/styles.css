@@ -561,3 +561,18 @@ main:focus-visible { outline: none; }
   .nav-toggle-box span,
   .confetti { transition: none; animation: none; }
 }
+
+html[data-theme="dark"] .progress-row,
+html[data-theme="dark"] .reader,
+html[data-theme="dark"] .turn-btn,
+html[data-theme="dark"] .choice,
+html[data-theme="dark"] .search,
+html[data-theme="dark"] .chip,
+html[data-theme="dark"] .dict-card,
+html[data-theme="dark"] .sheet,
+html[data-theme="dark"] .chapter-tile {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+html[data-theme="dark"] .btn { color: #fff; }
