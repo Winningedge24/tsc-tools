@@ -133,6 +133,113 @@
     return best;
   }
 
+  function addUtcDays(dateStr, days) {
+    var ms = Date.parse(String(dateStr) + "T00:00:00Z");
+    if (!isFinite(ms)) return "";
+    return utcDay(ms + days * 86400000);
+  }
+
+  /* A full-year download has no bar on New Year's Day, and the last session
+     can fall on Dec 29–30 when the 31st is a weekend. Pull those edges back
+     onto the calendar year so they are not quoted as a one-day gap. */
+  function widenYearEdges(first, last) {
+    var start = first;
+    var end = last;
+    if (/^\d{4}-01-0[23]$/.test(start)) start = start.slice(0, 4) + "-01-01";
+    if (/^\d{4}-12-(29|30)$/.test(end)) end = end.slice(0, 4) + "-12-31";
+    return { start: start, end: end };
+  }
+
+  function coveragePlan(rows, root, startDate, endDate) {
+    var want = rootOf(root);
+    if (!want || !validDate(startDate) || !validDate(endDate) || endDate < startDate) {
+      return { gaps: [], covers: [] };
+    }
+    var spans = [];
+    (rows || []).forEach(function (row) {
+      if (!row || row.demo) return;
+      var sym = rootOf(row.symbol) || rootOf(row.filename) || rootOf(row.name);
+      if (sym !== want) return;
+      var first = utcDay(row.start);
+      var last = utcDay(row.end);
+      if (!first || !last || last < first) return;
+      var wide = widenYearEdges(first, last);
+      if (wide.end < startDate || wide.start > endDate) return;
+      spans.push({ start: wide.start, end: wide.end, row: row });
+    });
+    spans.sort(function (a, b) {
+      if (a.start < b.start) return -1;
+      if (a.start > b.start) return 1;
+      var aSaved = String(a.row.savedAt || "");
+      var bSaved = String(b.row.savedAt || "");
+      if (aSaved < bSaved) return -1;
+      if (aSaved > bSaved) return 1;
+      return 0;
+    });
+    var clipped = [];
+    spans.forEach(function (span) {
+      var start = span.start > startDate ? span.start : startDate;
+      var end = span.end < endDate ? span.end : endDate;
+      if (start <= end) clipped.push({ start: start, end: end });
+    });
+    clipped.sort(function (a, b) {
+      if (a.start < b.start) return -1;
+      if (a.start > b.start) return 1;
+      return a.end < b.end ? -1 : a.end > b.end ? 1 : 0;
+    });
+    var merged = [];
+    clipped.forEach(function (span) {
+      var prev = merged[merged.length - 1];
+      if (!prev) {
+        merged.push({ start: span.start, end: span.end });
+        return;
+      }
+      if (span.start <= addUtcDays(prev.end, 1)) {
+        if (span.end > prev.end) prev.end = span.end;
+      } else {
+        merged.push({ start: span.start, end: span.end });
+      }
+    });
+    var gaps = [];
+    var cursor = startDate;
+    merged.forEach(function (span) {
+      if (cursor < span.start) {
+        var gapEnd = addUtcDays(span.start, -1);
+        if (cursor <= gapEnd) gaps.push({ start: cursor, end: gapEnd });
+      }
+      var after = addUtcDays(span.end, 1);
+      if (after > cursor) cursor = after;
+    });
+    if (cursor <= endDate) gaps.push({ start: cursor, end: endDate });
+    return {
+      gaps: gaps,
+      covers: spans.map(function (span) { return span.row; })
+    };
+  }
+
+  function mergeBars(groups) {
+    var seen = Object.create(null);
+    var out = [];
+    (groups || []).forEach(function (bars) {
+      (bars || []).forEach(function (bar) {
+        if (!bar || !isFinite(Number(bar.t))) return;
+        var key = String(Math.round(Number(bar.t)));
+        if (seen[key]) return;
+        seen[key] = true;
+        out.push(bar);
+      });
+    });
+    out.sort(function (a, b) { return Number(a.t) - Number(b.t); });
+    return out;
+  }
+
+  function gapCostNotice(gaps, usd) {
+    var list = gaps || [];
+    var noun = list.length === 1 ? "range" : "ranges";
+    var bits = list.map(function (gap) { return gap.start + " to " + gap.end; });
+    return "Reusing saved data + fetching missing " + noun + " (" + bits.join(", ") + ") — Estimated cost: " + formatUsd(usd);
+  }
+
   function utcDateString(d) {
     return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate());
   }
@@ -202,6 +309,10 @@
     utcDay: utcDay,
     covers: covers,
     findCovering: findCovering,
+    addUtcDays: addUtcDays,
+    coveragePlan: coveragePlan,
+    mergeBars: mergeBars,
+    gapCostNotice: gapCostNotice,
     presetRange: presetRange,
     formatUsd: formatUsd,
     readCredits: readCredits,
