@@ -100,7 +100,9 @@
           <div><span>Win rate</span><strong id="stat-win">—</strong></div>
           <div><span>Net P&amp;L</span><strong id="stat-net">$0.00</strong></div>
           <div><span>Profit factor</span><strong id="stat-pf">—</strong></div>
-          <div><span>Total spent on evals</span><strong id="stat-spent">$0.00</strong></div>
+          <div><span>Spent on evals</span><strong id="stat-spent">$0.00</strong></div>
+          <div><span>Spent on activations</span><strong id="stat-activations">$0.00</strong></div>
+          <div><span>Total spent on prop firms</span><strong id="stat-prop-total">$0.00</strong></div>
           <div><span>Lost on blown evals</span><strong id="stat-lost">$0.00</strong></div>
           <div><span>Evals passed / blown</span><strong id="stat-eval-count">0 / 0</strong></div>
           <div><span>Pass rate</span><strong id="stat-pass">—</strong></div>
@@ -357,7 +359,7 @@
         <p class="bt-acct-heading" id="acct-count">Accounts (0)</p>
         <div id="acct-list"></div>
         <button type="button" class="btn" id="acct-add">+ Add account</button>
-        <p class="bt-acct-spent" id="acct-spent">Spent on evals: $0.00</p>
+        <p class="bt-acct-spent" id="acct-spent"><span>Spent on evals: $0.00</span><span>Spent on activations: $0.00</span><span>Total spent on prop firms: $0.00</span></p>
       </div>
     </div>
     <div class="bt-metrics" id="desk-metrics" aria-label="Account metrics">
@@ -501,7 +503,7 @@
           </div>
         </div>
         </div>
-        <p class="bt-attr">Charting by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts</a> (Apache-2.0). Times shown in US Eastern. Volume is the histogram at the bottom.</p>
+        <p class="bt-attr">Charting by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts</a> (Apache-2.0). <span id="chart-tz-note">Times shown in US Eastern.</span> Volume is the histogram at the bottom.</p>
   <div class="bt-transport" role="group" aria-label="Replay playback">
         <label class="bt-speed">
           <span id="speed-readout">2x</span>
@@ -523,6 +525,13 @@
           </button>
         </div>
         <div class="bt-clock-wrap" id="clock-wrap">
+          <label class="bt-tz" for="tz-select">
+            <select id="tz-select" aria-label="Timezone">
+              <option value="ET">ET</option>
+              <option value="CT">CT</option>
+              <option value="PT">PT</option>
+            </select>
+          </label>
           <button type="button" class="bt-clock" id="clock" aria-haspopup="dialog" aria-expanded="false" aria-controls="jump-pop" title="Jump to a time in this file">
             <span id="clock-text">—</span>
             <svg class="bt-clock-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.2 4.3 6 8l3.8-3.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -531,7 +540,7 @@
             <p class="bt-jump-kicker">Jump to date</p>
             <p class="bt-jump-range" id="jump-range">Load a file to see the available range.</p>
             <div class="bt-cal" id="jump-cal">
-              <p class="bt-cal-label">Date and time (US Eastern)</p>
+              <p class="bt-cal-label" id="jump-cal-label">Date and time (US Eastern)</p>
               <div class="bt-cal-readout" id="jump-readout" aria-live="polite">—</div>
               <div class="bt-cal-head">
                 <button type="button" class="bt-cal-nav" id="jump-prev" aria-label="Previous month">‹</button>
@@ -544,7 +553,7 @@
               </div>
               <div class="bt-cal-week" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
               <div class="bt-cal-grid" id="jump-grid" role="grid" aria-label="Calendar"></div>
-              <div class="bt-cal-time" role="group" aria-label="Time, US Eastern">
+              <div class="bt-cal-time" id="jump-cal-time" role="group" aria-label="Time, US Eastern">
                 <div class="bt-cal-stepper">
                   <button type="button" class="bt-cal-step" id="jump-hour-down" aria-label="Decrease hour">−</button>
                   <input id="jump-hour" inputmode="numeric" maxlength="2" aria-label="Hour">
@@ -687,6 +696,7 @@
               <p class="bt-px" id="stop-price">Stop —</p>
               <p class="bt-px" id="target-price">Target —</p>
             </div>
+            <button type="button" class="btn" id="readd-bracket" disabled>Re-add Bracket</button>
             <p class="bt-hint" id="risk-hint"></p>
           </div>
         </div>
@@ -858,6 +868,7 @@
         <p id="results-funded-note"></p>
         <button type="button" class="btn primary bt-fund-btn" id="activate-funded-results" hidden>Activate Funded (Practice)</button>
       </div>
+      <p class="bt-prop-spend" id="results-spend"><span>Spent on evals: $0.00</span><span>Spent on activations: $0.00</span><span>Total spent on prop firms: $0.00</span></p>
       <div class="metrics" id="metrics"></div>
       <h2>Equity</h2>
       <div id="equity" class="bt-equity"></div>
@@ -924,6 +935,13 @@
         <label class="bt-choice"><input type="radio" name="rewind-pref" value="ask"> Ask every time</label>
         <label class="bt-choice"><input type="radio" name="rewind-pref" value="keep"> Always keep past trades</label>
         <label class="bt-choice"><input type="radio" name="rewind-pref" value="delete"> Always delete past trades</label>
+      </div>
+      <h2>Timezone</h2>
+      <p class="note">Replay clock, both chart axes, the crosshair, and trade times. Eastern is the default.</p>
+      <div class="bt-rewind-options" role="radiogroup" aria-label="Timezone">
+        <label class="bt-choice"><input type="radio" name="tz-pref" value="ET" checked> Eastern (ET)</label>
+        <label class="bt-choice"><input type="radio" name="tz-pref" value="CT"> Central (CT)</label>
+        <label class="bt-choice"><input type="radio" name="tz-pref" value="PT"> Pacific (PT)</label>
       </div>
       <h2>Bracket × cancels</h2>
       <p class="note">The × on a live Target or Stop line. The open position stays on.</p>

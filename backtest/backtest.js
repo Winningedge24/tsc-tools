@@ -628,6 +628,27 @@
     syncLines();
   }
 
+  function readdBracket() {
+    if (!S.engine || !S.engine.position) return;
+    readSettings();
+    applyBracket();
+    renderPositions();
+    renderTicket();
+    scheduleSave();
+    setStatus("Bracket restored from the current stop and target.");
+  }
+
+  function setBracketPrice(kind, price) {
+    var pos = S.engine && S.engine.position;
+    if (!pos || price == null || !isFinite(price)) return;
+    if (kind === "stop") engine.setStop(S.engine, price);
+    else engine.setTarget(S.engine, price);
+    syncLines();
+    renderPositions();
+    renderTicket();
+    scheduleSave();
+  }
+
   function renderClock() {
     var el = $("clock");
     var label = $("clock-text");
@@ -640,7 +661,7 @@
       return;
     }
     var bar = S.bars[Math.min(S.cursor, S.bars.length - 1)];
-    var text = time.formatEt(bar.t) + " ET";
+    var text = zoneStamp(bar.t);
     if (label) label.textContent = text;
     else el.textContent = text;
     el.title = "Jump to a time in this file. Bar " + (S.cursor + 1).toLocaleString() + " / " + S.bars.length.toLocaleString();
@@ -776,6 +797,7 @@
     if ($("btn-buy")) $("btn-buy").textContent = "BUY +" + Math.max(qty, 0) + " @ " + orderWord;
     if ($("btn-sell")) $("btn-sell").textContent = "SELL -" + Math.max(qty, 0) + " @ " + orderWord;
     if ($("breakeven")) $("breakeven").disabled = !pos;
+    if ($("readd-bracket")) $("readd-bracket").disabled = !pos;
     if ($("flatten")) $("flatten").disabled = !pos;
     if ($("instrument")) $("instrument").disabled = !!pos;
     var open = $("open-line");
@@ -899,7 +921,9 @@
   }
 
   function formatEtSec(utc) {
-    if (utc == null || !time.utcToEtParts) return "—";
+    if (utc == null) return "—";
+    if (time.formatActiveSec) return time.formatActiveSec(utc);
+    if (!time.utcToEtParts) return "—";
     var p = time.utcToEtParts(Number(utc));
     function pad(n) { return (n < 10 ? "0" : "") + n; }
     return p.year + "-" + pad(p.month) + "-" + pad(p.day) + " " + pad(p.hour) + ":" + pad(p.minute) + ":" + pad(p.second || 0);
@@ -1139,7 +1163,7 @@
     paint(true);
     renderLive();
     var detail = S.bars.length
-      ? S.bars.length.toLocaleString() + " bars, " + time.formatEt(S.bars[0].t) + " ET through " + time.formatEt(S.bars[S.bars.length - 1].t) + " ET."
+      ? S.bars.length.toLocaleString() + " bars, " + zoneWhen(S.bars[0].t) + " through " + zoneStamp(S.bars[S.bars.length - 1].t) + "."
       : "No bars loaded.";
     var where = store.isSignedIn && store.isSignedIn()
       ? " Saved in this browser and privately on your account."
@@ -1324,7 +1348,7 @@
 
   function jumpUtc() {
     if (!jumpPick) return null;
-    return time.etWallToUtcMs(jumpPick.year, jumpPick.month, jumpPick.day, jumpPick.hour, jumpPick.minute, 0);
+    return (time.wallToUtc || time.etWallToUtcMs)(jumpPick.year, jumpPick.month, jumpPick.day, jumpPick.hour, jumpPick.minute, 0);
   }
 
   function clampJump() {
@@ -1332,7 +1356,7 @@
     var utc = jumpUtc();
     if (utc < jumpPick.minUtc) utc = jumpPick.minUtc;
     if (utc > jumpPick.maxUtc) utc = jumpPick.maxUtc;
-    var p = time.utcToEtParts(utc);
+    var p = (time.parts || time.utcToEtParts)(utc);
     jumpPick.year = p.year;
     jumpPick.month = p.month;
     jumpPick.day = p.day;
@@ -1346,15 +1370,17 @@
 
   function monthOverlaps(year, month) {
     if (!jumpPick) return false;
-    var start = time.etWallToUtcMs(year, month, 1, 0, 0, 0);
-    var end = time.etWallToUtcMs(year, month, monthLastDay(year, month), 23, 59, 0);
+    var wall = time.wallToUtc || time.etWallToUtcMs;
+    var start = wall(year, month, 1, 0, 0, 0);
+    var end = wall(year, month, monthLastDay(year, month), 23, 59, 0);
     return end >= jumpPick.minUtc && start <= jumpPick.maxUtc;
   }
 
   function dayEnabled(year, month, day) {
     if (!jumpPick) return false;
-    var start = time.etWallToUtcMs(year, month, day, 0, 0, 0);
-    var end = time.etWallToUtcMs(year, month, day, 23, 59, 0);
+    var wall = time.wallToUtc || time.etWallToUtcMs;
+    var start = wall(year, month, day, 0, 0, 0);
+    var end = wall(year, month, day, 23, 59, 0);
     return end >= jumpPick.minUtc && start <= jumpPick.maxUtc;
   }
 
@@ -1374,13 +1400,14 @@
   function jumpReadout() {
     if (!jumpPick) return "—";
     var pm = jumpPick.hour >= 12;
-    return JUMP_MONTHS[jumpPick.month - 1] + " " + jumpPick.day + ", " + jumpPick.year + " · " + hour12(jumpPick.hour) + ":" + pad2(jumpPick.minute) + " " + (pm ? "PM" : "AM") + " ET";
+    return JUMP_MONTHS[jumpPick.month - 1] + " " + jumpPick.day + ", " + jumpPick.year + " · " + hour12(jumpPick.hour) + ":" + pad2(jumpPick.minute) + " " + (pm ? "PM" : "AM") + " " + (time.zone ? time.zone() : "ET");
   }
 
   function fillJumpYearMonth() {
     if (!jumpPick) return;
-    var minY = time.utcToEtParts(jumpPick.minUtc).year;
-    var maxY = time.utcToEtParts(jumpPick.maxUtc).year;
+    var partsOf = time.parts || time.utcToEtParts;
+    var minY = partsOf(jumpPick.minUtc).year;
+    var maxY = partsOf(jumpPick.maxUtc).year;
     var yearSel = $("jump-year-sel");
     var monthSel = $("jump-month-sel");
     if (yearSel) {
@@ -1547,6 +1574,51 @@
     document.querySelectorAll('input[name="bracket-cancel"]').forEach(function (input) {
       input.checked = input.value === mode;
     });
+  }
+
+  var TZ_KEY = "tsc-bt-tz";
+
+  function savedZone() {
+    try {
+      var value = localStorage.getItem(TZ_KEY);
+      if (value === "CT" || value === "PT" || value === "ET") return value;
+    } catch (err) { /* private mode */ }
+    return "ET";
+  }
+
+  function zoneStamp(utc) {
+    if (utc == null) return "—";
+    if (time.formatClock) return time.formatClock(utc);
+    return time.formatEt(utc) + " ET";
+  }
+
+  function zoneWhen(utc) {
+    if (utc == null) return "—";
+    if (time.formatActive) return time.formatActive(utc);
+    return time.formatEt(utc);
+  }
+
+  function applyZone(id, repaint) {
+    if (!time.setZone) return "ET";
+    var next = time.setZone(id);
+    try { localStorage.setItem(TZ_KEY, next); } catch (err) { /* private mode */ }
+    var sel = $("tz-select");
+    if (sel && sel.value !== next) sel.value = next;
+    document.querySelectorAll('input[name="tz-pref"]').forEach(function (input) {
+      input.checked = input.value === next;
+    });
+    var name = time.zoneName ? time.zoneName() : "US Eastern";
+    var note = $("chart-tz-note");
+    if (note) note.textContent = "Times shown in " + name + ".";
+    var cal = $("jump-cal-label");
+    if (cal) cal.textContent = "Date and time (" + name + ")";
+    var calTime = $("jump-cal-time");
+    if (calTime) calTime.setAttribute("aria-label", "Time, " + name);
+    if (repaint && S.candle && S.bars && S.bars.length) paint(false, { keepRange: true });
+    renderClock();
+    if ($("trades-table")) renderTrades();
+    if ($("positions-table")) renderPositions();
+    return next;
   }
 
   function syncRewindSettings() {
@@ -1730,7 +1802,7 @@
     paint(!step, step ? { step: true } : null);
     if (keepPlaying && step) notePlaybackFrame();
     else renderLive();
-    setStatus("Replay at " + time.formatEt(S.bars[S.cursor].t) + " ET.");
+    setStatus("Replay at " + zoneStamp(S.bars[S.cursor].t) + ".");
     scheduleSave();
     return true;
   }
@@ -1888,7 +1960,7 @@
     var first = S.bars[0].t;
     var last = S.bars[S.bars.length - 1].t;
     var cur = S.bars[Math.min(S.cursor, S.bars.length - 1)].t;
-    var p = time.utcToEtParts(cur);
+    var p = (time.parts || time.utcToEtParts)(cur);
     jumpPick = {
       year: p.year,
       month: p.month,
@@ -1901,7 +1973,7 @@
       maxUtc: last
     };
     var range = $("jump-range");
-    if (range) range.textContent = "Available " + time.formatEt(first) + " ET – " + time.formatEt(last) + " ET";
+    if (range) range.textContent = "Available " + zoneWhen(first) + " – " + zoneWhen(last) + " " + (time.zone ? time.zone() : "ET");
     var note = $("jump-note");
     if (note) {
       note.hidden = true;
@@ -2145,7 +2217,7 @@
     if (!S.bars.length || utc == null) return;
     var idx = engine.indexAtOrAfter(S.bars, utc);
     if (idx < 0) {
-      setStatus("No bar at that time. Data ends " + time.formatEt(S.bars[S.bars.length - 1].t) + " ET.");
+      setStatus("No bar at that time. Data ends " + zoneStamp(S.bars[S.bars.length - 1].t) + ".");
       return;
     }
     var limit = endLimitIndex();
@@ -2160,7 +2232,7 @@
     paint(true);
     renderLive();
     if (sessionEndActive() && S.cursor >= limit) markSessionComplete();
-    else setStatus("Replay at " + time.formatEt(S.bars[idx].t) + " ET. Bars after this stay hidden.");
+    else setStatus("Replay at " + zoneStamp(S.bars[idx].t) + ". Bars after this stay hidden.");
     scheduleSave();
   }
 
@@ -2384,8 +2456,8 @@
     var start = summary.rangeStart || session.rangeStart;
     var end = summary.rangeEnd;
     if (!start && !end) return "—";
-    if (start && end) return time.formatEt(start) + " – " + time.formatEt(end);
-    return time.formatEt(start || end);
+    if (start && end) return zoneWhen(start) + " – " + zoneWhen(end);
+    return zoneWhen(start || end);
   }
 
   function sessionRow(session) {
@@ -4907,6 +4979,14 @@
       });
     });
     syncBracketCancelSettings();
+    applyZone(savedZone(), false);
+    if ($("tz-select")) $("tz-select").addEventListener("change", function () { applyZone(this.value, true); });
+    document.querySelectorAll('input[name="tz-pref"]').forEach(function (input) {
+      input.addEventListener("change", function () {
+        if (this.checked) applyZone(this.value, true);
+      });
+    });
+    if ($("readd-bracket")) $("readd-bracket").addEventListener("click", readdBracket);
     if ($("rewind-keep")) $("rewind-keep").addEventListener("click", function () { finishRewind("keep"); });
     if ($("rewind-delete")) $("rewind-delete").addEventListener("click", function () { finishRewind("delete"); });
     if ($("rewind-cancel")) $("rewind-cancel").addEventListener("click", cancelRewind);
@@ -5843,6 +5923,14 @@
     acct.stage = "eval";
     acct.frozen = true;
     acct.activated = true;
+    var fee = Math.max(0, Number(acct.activationFee) || 0);
+    if (fee > 0 && !hasCharge(acct, "activation")) {
+      if (!Array.isArray(acct.charges) || !acct.charges.length) {
+        var seeded = Math.max(0, Number(acct.cost) || 0);
+        acct.charges = seeded > 0 ? [{ kind: acct.billing === "monthly" ? "month" : "purchase", amount: engine.roundMoney(seeded), at: chargeStamp(acct) }] : [];
+      }
+      acct.charges.push({ kind: "activation", amount: engine.roundMoney(fee), at: chargeStamp(acct) });
+    }
     acct.endedAt = S.bars[S.cursor] ? S.bars[S.cursor].t : acct.endedAt;
     var book = ensureBook(acct.n);
     book.position = null;
@@ -5940,9 +6028,23 @@
   }
 
   function spentOf(list) {
-    var sum = 0;
-    (list || []).forEach(function (acct) { sum += engine.accountSpend(acct); });
-    return engine.roundMoney(sum);
+    return engine.spendBreakdown(list).total;
+  }
+
+  function spendText(parts) {
+    return "<span>Spent on evals: " + esc(engine.money(parts.evals)) + "</span>" +
+      "<span>Spent on activations: " + esc(engine.money(parts.activations)) + "</span>" +
+      "<span>Total spent on prop firms: " + esc(engine.money(parts.total)) + "</span>";
+  }
+
+  function paintSpend(list) {
+    var parts = engine.spendBreakdown(list);
+    var html = spendText(parts);
+    var spent = $("acct-spent");
+    if (spent) spent.innerHTML = html;
+    var results = $("results-spend");
+    if (results) results.innerHTML = html;
+    return parts;
   }
 
   function chargeLabel(amount) {
@@ -6145,7 +6247,7 @@
     var blown = !!(acct && acct.status === "Blown");
     banner.hidden = !blown;
     if (!blown || !$("blown-text")) return;
-    var when = acct.endedAt ? time.formatEt(acct.endedAt) + " ET" : "this bar";
+    var when = acct.endedAt ? zoneStamp(acct.endedAt) : "this bar";
     $("blown-text").textContent = accountButtonLabel(acct) + " is blown as of " + when + ". Order entry is locked.";
   }
 
@@ -6158,12 +6260,11 @@
     if (chips) chips.innerHTML = acct ? plChip("RP&L", realizedPnl(acct.n)) + plChip("UP&L", openPnlFor(acct.n)) : "";
     if (now) {
       now.hidden = !acct;
-      now.textContent = acct ? ("Eval #" + acct.n + " · Spent so far " + engine.money(spentOf(S.accounts))) : "";
+      now.textContent = acct ? ("Eval #" + acct.n + " · Spent so far " + engine.money(engine.spendBreakdown(S.accounts).total)) : "";
     }
     var count = $("acct-count");
-    var spent = $("acct-spent");
     if (count) count.textContent = "Accounts (" + (S.accounts || []).length + ")";
-    if (spent) spent.textContent = "Spent on evals: " + engine.money(spentOf(S.accounts));
+    paintSpend(S.accounts);
     var panel = $("acct-panel");
     if (panel && !panel.hidden) {
       var active = document.activeElement;
@@ -6441,7 +6542,7 @@
   function datasetRangeLabel(meta) {
     if (!meta || meta.start == null || meta.end == null || !time || !time.formatEt) return "";
     if (!isFinite(Number(meta.start)) || !isFinite(Number(meta.end))) return "";
-    return time.formatEt(meta.start) + " – " + time.formatEt(meta.end);
+    return zoneWhen(meta.start) + " – " + zoneWhen(meta.end);
   }
 
   function renderDatasetLibrary() {
@@ -6568,7 +6669,7 @@
     var bits = [];
     if (data.barCount) bits.push(Number(data.barCount).toLocaleString() + " bars");
     if (data.start != null && data.end != null && time && time.formatEt) {
-      bits.push(time.formatEt(data.start) + " ET through " + time.formatEt(data.end) + " ET");
+      bits.push(zoneWhen(data.start) + " through " + zoneStamp(data.end));
     }
     if (data.label) bits.push(data.label);
     setCreateSummary((data.symbol || "CSV") + (bits.length ? " · " + bits.join(" · ") : ""), false);
@@ -7113,11 +7214,16 @@
     }
     if (pfEl) pfEl.textContent = fmtPf(stats.profitFactor);
     var evals = engine.summarizeEvals(list);
+    var spend = engine.spendBreakdownSessions(list);
     var spentEl = $("stat-spent");
+    var actEl = $("stat-activations");
+    var totalEl = $("stat-prop-total");
     var lostEl = $("stat-lost");
     var countEl = $("stat-eval-count");
     var passEl = $("stat-pass");
-    if (spentEl) spentEl.textContent = engine.money(evals.spent || 0);
+    if (spentEl) spentEl.textContent = engine.money(spend.evals || 0);
+    if (actEl) actEl.textContent = engine.money(spend.activations || 0);
+    if (totalEl) totalEl.textContent = engine.money(spend.total || 0);
     if (lostEl) {
       lostEl.textContent = engine.money(evals.lost || 0);
       lostEl.className = evals.lost > 0 ? "bad" : "";
@@ -7249,7 +7355,7 @@
     if (!S.bars.length || utc == null || !isFinite(Number(utc))) return;
     var idx = engine.indexAtOrAfter(S.bars, Number(utc));
     if (idx < 0) {
-      setStatus("No bar at the start date. Data ends " + time.formatEt(S.bars[S.bars.length - 1].t) + " ET.");
+      setStatus("No bar at the start date. Data ends " + zoneStamp(S.bars[S.bars.length - 1].t) + ".");
       idx = S.bars.length - 1;
     }
     var limit = endLimitIndex();
@@ -7264,7 +7370,7 @@
     renderLive();
     if (blockedByEnd()) markSessionComplete();
     else {
-      setStatus("Replay at " + time.formatEt(S.bars[idx].t) + " ET. Bars after this stay hidden.");
+      setStatus("Replay at " + zoneStamp(S.bars[idx].t) + ". Bars after this stay hidden.");
       scheduleSave();
     }
   }
@@ -8943,6 +9049,8 @@
         renderPositions();
         scheduleSave();
       },
+      onBracketPrice: setBracketPrice,
+      onReaddBracket: readdBracket,
       onStudiesChange: function () { scheduleSave(); },
       onDrawingsChange: function () { scheduleSave(); },
       onChartType: function () { paint(false, { keepRange: true }); },

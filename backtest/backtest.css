@@ -332,7 +332,22 @@
   border-color: var(--line);
   cursor: pointer;
 }
-.bt-clock-wrap { position: relative; display: inline-flex; }
+.bt-clock-wrap { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+.bt-tz select {
+  height: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 22px 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background-color: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.bt-tz select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button.bt-clock {
   gap: 6px;
   font-family: inherit;
@@ -1019,6 +1034,7 @@ body.bt-layout-drag, body.bt-layout-drag * { cursor: grabbing !important; user-s
 .bt-legend {
   position: absolute;
   z-index: 4;
+  pointer-events: none;
   top: 4px;
   left: 8px;
   right: auto;
@@ -1039,6 +1055,11 @@ body.bt-layout-drag, body.bt-layout-drag * { cursor: grabbing !important; user-s
   transform: none;
   text-shadow: 0 0 2px var(--surface), 0 0 3px var(--surface), 0 1px 0 var(--surface);
 }
+.bt-legend .bt-leg,
+.bt-legend .bt-settings,
+.bt-legend button,
+.bt-legend input,
+.bt-legend select { pointer-events: auto; }
 .bt-ohlc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-variant-numeric: tabular-nums; font-weight: 700; }
 .bt-ohlc-sym { color: var(--ink); margin-right: 2px; }
 .bt-ohlc-px.up, .bt-ohlc-ch.up, .bt-pos.good, .bt-open.good { color: var(--ok); }
@@ -1724,7 +1745,20 @@ body:not(.bt-mode-replay) .bt-fab { display: none !important; }
 .bt-per { flex: none; color: var(--muted); font-size: 0.85rem; font-weight: 700; }
 .bt-eval-dialog .bt-money { display: flex; align-items: center; gap: 8px; }
 .bt-eval-dialog .bt-money input { width: auto; flex: 1; }
-.bt-acct-spent { margin: 8px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bt-acct-spent, .bt-prop-spend {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.bt-prop-spend {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0 0 10px;
+}
 .bt-blown {
   display: flex;
   flex-wrap: wrap;
@@ -3510,6 +3544,8 @@ body.bt-mode-create .bt-sheet-foot { background: var(--bg); }
   pointer-events: none;
   z-index: 1;
 }
+.bt-draw,
+.bt-style { pointer-events: none !important; }
 .bt-otype {
   display: flex;
   flex: 1 1 auto;
@@ -4680,6 +4716,8 @@ body.bt-mode-replay .bt-olabel input {
 }
 .bt-ctx {
   min-width: 280px;
+  max-height: min(280px, calc(100vh - 16px));
+  overflow: auto;
   padding: 6px;
   background: var(--surface);
   color: var(--ink);

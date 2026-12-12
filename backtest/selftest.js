@@ -33,6 +33,21 @@ check("eastern clock", function () {
   assert.strictEqual(time.chartTimeToUtc(time.chartTime(summer)), summer);
   assert.strictEqual(time.rthUtc(2024, 1, 2), winter);
   assert.strictEqual(time.globexUtc(2024, 1, 2), time.etWallToUtcMs(2024, 1, 1, 18, 0, 0));
+  assert.strictEqual(time.zone(), "ET");
+  time.setZone("CT");
+  assert.strictEqual(time.formatActive(winter), "2024-01-02 08:30");
+  assert.strictEqual(time.formatClock(winter), "2024-01-02 08:30 CT");
+  assert.strictEqual(time.zoneName(), "US Central");
+  assert.strictEqual(time.zoneIana(), "America/Chicago");
+  time.setZone("PT");
+  assert.strictEqual(time.formatActive(winter), "2024-01-02 06:30");
+  assert.strictEqual(time.formatClock(summer), "2024-07-02 06:30 PT");
+  assert.strictEqual(time.chartTime(winter), Math.floor(Date.UTC(2024, 0, 2, 6, 30) / 1000));
+  assert.strictEqual(time.chartTimeToUtc(time.chartTime(summer)), summer);
+  assert.strictEqual(time.formatEt(winter), "2024-01-02 09:30");
+  time.setZone("ET");
+  assert.strictEqual(time.chartTime(winter), Math.floor(Date.UTC(2024, 0, 2, 9, 30) / 1000));
+  assert.strictEqual(time.chartTimeToUtc(time.chartTime(winter)), winter);
 });
 
 check("databento ISO and symbol filter", function () {
@@ -776,6 +791,15 @@ check("prop drawdown types, daily loss, and contract cap", function () {
   assert.strictEqual(charged.spent, 487);
   assert.strictEqual(charged.lost, 240);
   assert.strictEqual(engine.accountSpend({ firm: "topstep", cost: 49, billing: "monthly" }), 49);
+  var parts = engine.spendBreakdown([monthly, blownReset, { firm: "none", cost: 999, charges: [{ kind: "activation", amount: 50 }] }]);
+  assert.strictEqual(parts.evals, 338);
+  assert.strictEqual(parts.activations, 149);
+  assert.strictEqual(parts.total, 487);
+  assert.strictEqual(engine.spendBreakdown([{ firm: "topstep", cost: 49 }]).evals, 49);
+  assert.strictEqual(engine.spendBreakdown([{ firm: "topstep", cost: 49 }]).activations, 0);
+  var rolled = engine.spendBreakdownSessions([{ accounts: [monthly] }, { accounts: [blownReset] }]);
+  assert.strictEqual(rolled.total, 487);
+  assert.strictEqual(rolled.activations, 149);
 });
 
 check("journal adapter tags Backtest and keeps existing trades", function () {
