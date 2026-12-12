@@ -5,6 +5,39 @@
   "use strict";
   if (typeof document === "undefined") return;
 
+  /* Browsers without cross-document view transitions get a short entry fade.
+     The head script adds site-enter before paint. This never sets opacity to 0
+     after the page is already showing, and bfcache restore cancels the fade. */
+  var root = document.documentElement;
+
+  function motionReduced() {
+    try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
+    catch (err) { return false; }
+  }
+
+  function supportsCrossDocumentVT() {
+    try { return "CSSViewTransitionRule" in window; }
+    catch (err) { return false; }
+  }
+
+  function clearEntryFade() {
+    root.classList.remove("site-enter");
+    if (!document.body) return;
+    document.body.style.opacity = "";
+    if (!document.body.getAnimations) return;
+    document.body.getAnimations().forEach(function (anim) {
+      try { anim.cancel(); } catch (err) { /* the page stays visible */ }
+    });
+  }
+
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted) clearEntryFade();
+  });
+
+  if (!root.classList.contains("site-enter") && !motionReduced() && !supportsCrossDocumentVT() && document.readyState === "loading") {
+    root.classList.add("site-enter");
+  }
+
   var toggle = document.getElementById("nav-toggle");
   var menu = document.getElementById("site-menu");
   var backdrop = document.getElementById("nav-backdrop");
@@ -460,7 +493,10 @@
 
   function paintTheme(mode) {
     var dark = mode === "dark";
-    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    var rootEl = document.documentElement;
+    rootEl.setAttribute("data-theme", dark ? "dark" : "light");
+    rootEl.style.colorScheme = dark ? "dark" : "light";
+    rootEl.style.backgroundColor = dark ? "#101418" : "#f4f6f8";
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", dark ? "#101418" : "#ffffff");
     document.querySelectorAll("[data-theme-choice]").forEach(function (btn) {
@@ -499,8 +535,56 @@
     });
   }
 
+  function warmNavLinks(doc) {
+    var page = doc || document;
+    var seen = Object.create(null);
+
+    function documentUrl(anchor) {
+      var url;
+      try { url = new URL(anchor.href, window.location.href); }
+      catch (err) { return ""; }
+      if (url.origin !== window.location.origin) return "";
+      if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+      if (anchor.hasAttribute("download")) return "";
+      var target = anchor.getAttribute("target");
+      if (target && target !== "_self") return "";
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return "";
+      return url.origin + url.pathname + url.search;
+    }
+
+    function warm(anchor) {
+      var href = documentUrl(anchor);
+      if (!href || seen[href]) return;
+      var existing = page.querySelectorAll('link[rel="prefetch"]');
+      for (var i = 0; i < existing.length; i++) {
+        if (existing[i].href === href) {
+          seen[href] = true;
+          return;
+        }
+      }
+      seen[href] = true;
+      var link = page.createElement("link");
+      link.rel = "prefetch";
+      link.as = "document";
+      link.href = href;
+      if (page.head) page.head.appendChild(link);
+    }
+
+    function fromEvent(event) {
+      var target = event.target;
+      if (!target || !target.closest) return;
+      var anchor = target.closest("a[href]");
+      if (!anchor || !anchor.closest("#site-menu, .topbar")) return;
+      warm(anchor);
+    }
+
+    page.addEventListener("pointerover", fromEvent, true);
+    page.addEventListener("focusin", fromEvent, true);
+  }
+
   mountThemeToggle();
   paintTheme(readTheme());
+  warmNavLinks(document);
   window.addEventListener("storage", function (event) {
     if (!event || event.key !== THEME_KEY) return;
     paintTheme(event.newValue === "dark" ? "dark" : "light");

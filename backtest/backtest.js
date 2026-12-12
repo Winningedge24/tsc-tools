@@ -4155,7 +4155,10 @@
 
   function applySavedTheme(mode) {
     var dark = mode === "dark";
-    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    var root = document.documentElement;
+    root.setAttribute("data-theme", dark ? "dark" : "light");
+    root.style.colorScheme = dark ? "dark" : "light";
+    root.style.backgroundColor = dark ? "#101418" : "#f4f6f8";
     try { localStorage.setItem(THEME_KEY, dark ? "dark" : "light"); } catch (err) { /* private mode */ }
     if ($("theme-light")) $("theme-light").setAttribute("aria-pressed", dark ? "false" : "true");
     if ($("theme-dark")) $("theme-dark").setAttribute("aria-pressed", dark ? "true" : "false");
@@ -4484,7 +4487,7 @@
   }
 
   var HIST_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  var histCal = { id: "", year: 0, month: 1, anchor: null, pop: null };
+  var histCal = { id: "", year: 0, month: 1, anchor: null, pop: null, monthsOpen: false };
 
   function todayParts() {
     var now = new Date();
@@ -4522,13 +4525,29 @@
     pop.hidden = true;
     pop.setAttribute("role", "dialog");
     pop.setAttribute("aria-label", "Historical date");
-    pop.innerHTML = '<div class="bt-hist-top"><button type="button" class="bt-hist-nav" data-hist-nav="-1" aria-label="Previous month">‹</button><div class="bt-hist-title" id="hist-cal-title"></div><button type="button" class="bt-hist-nav" data-hist-nav="1" aria-label="Next month">›</button></div><div class="bt-hist-body"><div><div class="bt-hist-week" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div><div class="bt-hist-grid" id="hist-cal-grid"></div></div><div class="bt-hist-years" id="hist-cal-years" role="listbox" aria-label="Year"></div></div>';
+    pop.innerHTML = '<div class="bt-hist-top"><button type="button" class="bt-hist-nav" data-hist-nav="-1" aria-label="Previous month">‹</button><div class="bt-hist-title" id="hist-cal-title"><button type="button" class="bt-hist-month" id="hist-cal-month" aria-expanded="false" aria-controls="hist-cal-months"><span id="hist-cal-month-label">Month</span><svg class="bt-hist-chevron" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="bt-hist-title-year" id="hist-cal-yearlabel"></span></div><button type="button" class="bt-hist-nav" data-hist-nav="1" aria-label="Next month">›</button></div><div class="bt-hist-body"><div class="bt-hist-main"><div class="bt-hist-months" id="hist-cal-months" hidden></div><div class="bt-hist-week" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div><div class="bt-hist-grid" id="hist-cal-grid"></div></div><div class="bt-hist-years" id="hist-cal-years" role="listbox" aria-label="Year"></div></div>';
     document.body.appendChild(pop);
     pop.addEventListener("click", function (event) {
       event.stopPropagation();
       var nav = event.target.closest ? event.target.closest("[data-hist-nav]") : null;
       if (nav && !nav.disabled) {
         shiftHistMonth(Number(nav.getAttribute("data-hist-nav")));
+        return;
+      }
+      var monthToggle = event.target.closest ? event.target.closest("#hist-cal-month") : null;
+      if (monthToggle) {
+        histCal.monthsOpen = !histCal.monthsOpen;
+        renderHistCal();
+        return;
+      }
+      var monthBtn = event.target.closest ? event.target.closest("[data-month]") : null;
+      if (monthBtn && !monthBtn.disabled) {
+        var pickedMonth = Number(monthBtn.getAttribute("data-month"));
+        if (pickedMonth >= 1 && pickedMonth <= 12) {
+          histCal.month = pickedMonth;
+          histCal.monthsOpen = false;
+          renderHistCal();
+        }
         return;
       }
       var yearBtn = event.target.closest ? event.target.closest("[data-year]") : null;
@@ -4557,6 +4576,7 @@
 
   function closeHistCal() {
     if (!histCal.pop) return;
+    histCal.monthsOpen = false;
     histCal.pop.hidden = true;
     if (histCal.anchor) histCal.anchor.setAttribute("aria-expanded", "false");
   }
@@ -4577,8 +4597,27 @@
   function renderHistCal() {
     var pop = ensureHistCal();
     var today = todayParts();
-    var title = $("hist-cal-title");
-    if (title) title.textContent = HIST_MONTHS[histCal.month - 1] + " " + histCal.year;
+    var monthLabel = $("hist-cal-month-label");
+    var monthToggle = $("hist-cal-month");
+    var yearLabel = $("hist-cal-yearlabel");
+    if (monthLabel) monthLabel.textContent = HIST_MONTHS[histCal.month - 1];
+    if (yearLabel) yearLabel.textContent = String(histCal.year);
+    if (monthToggle) monthToggle.setAttribute("aria-expanded", histCal.monthsOpen ? "true" : "false");
+    var months = $("hist-cal-months");
+    var week = pop.querySelector(".bt-hist-week");
+    if (week) week.hidden = !!histCal.monthsOpen;
+    if (months) {
+      months.hidden = !histCal.monthsOpen;
+      if (histCal.monthsOpen) {
+        var shortName = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        var mhtml = "";
+        for (var m = 1; m <= 12; m++) {
+          var futureMonth = histCal.year > today.year || (histCal.year === today.year && m > today.month);
+          mhtml += '<button type="button" class="bt-hist-mon' + (m === histCal.month ? " is-on" : "") + '" data-month="' + m + '"' + (futureMonth ? " disabled" : "") + ">" + shortName[m - 1] + "</button>";
+        }
+        months.innerHTML = mhtml;
+      }
+    }
     pop.setAttribute("data-max-year", String(today.year));
     var next = pop.querySelector("[data-hist-nav='1']");
     if (next) next.disabled = histCal.year > today.year || (histCal.year === today.year && histCal.month >= today.month);
@@ -4588,6 +4627,9 @@
     var selected = input ? clampHistDate(input.value) : "";
     var grid = $("hist-cal-grid");
     if (grid) {
+      grid.hidden = !!histCal.monthsOpen;
+    }
+    if (grid && !histCal.monthsOpen) {
       var first = new Date(histCal.year, histCal.month - 1, 1);
       var startPad = first.getDay();
       var dim = new Date(histCal.year, histCal.month, 0).getDate();
@@ -4642,6 +4684,7 @@
     histCal.anchor = anchor;
     histCal.year = match ? Number(match[1]) : today.year;
     histCal.month = match ? Number(match[2]) : today.month;
+    histCal.monthsOpen = false;
     if (histCal.year > today.year) histCal.year = today.year;
     if (histCal.year === today.year && histCal.month > today.month) histCal.month = today.month;
     document.querySelectorAll("[data-hist-for]").forEach(function (btn) {
@@ -8285,9 +8328,18 @@
     var fields = readCreateForm();
     var err = $("create-error");
     if (fields.errors.length) {
+      var sel = databentoSelection();
+      var needsDownload = sel && !rangeIsLoaded(sel) && fields.errors.length === 1 && fields.errors[0].indexOf("Fetch a Databento range") === 0;
+      if (needsDownload) {
+        if (err) err.textContent = "";
+        explainUnfetched(sel);
+        return;
+      }
       if (err) err.textContent = fields.errors[0];
+      showCreateFoot(fields.errors[0]);
       return;
     }
+    showCreateFoot("");
     if (err) err.textContent = "";
     if (S.formMode === "edit") {
       saveEdit(fields);
@@ -8691,6 +8743,9 @@
 
   function scheduleDbQuote() {
     clearTimeout(S.dbCostTimer);
+    showCreateFoot("");
+    var fetchBtn = $("db-fetch");
+    if (fetchBtn) fetchBtn.classList.remove("is-attention");
     S.dbCostTimer = setTimeout(refreshDbQuote, 400);
   }
 
@@ -8705,6 +8760,7 @@
     S.dbCover = null;
     S.dbCost = null;
     S.dbQuoteKey = "";
+    S.dbPlan = null;
     renderDbMap(root);
     setReuse(false);
     setCost("", true);
@@ -8726,6 +8782,7 @@
         S.dbCover = plan.covers[0] || { id: "merged" };
         S.dbCost = 0;
         S.dbQuoteKey = planKey(root, start, end, plan);
+        rememberDbPlan(root, start, end, plan);
         setCost("", true);
         setReuse(true);
         renderDbWarning();
@@ -8741,6 +8798,7 @@
       return quoteGapCost(root, start, end, plan, key).then(function (cost) {
         if (gen !== S.dbGen || S.dbBusy) return;
         S.dbQuoteKey = planKey(root, start, end, plan);
+        rememberDbPlan(root, start, end, plan);
         showGapCost(plan, cost);
       });
     }).catch(function (err) {
@@ -8887,6 +8945,7 @@
       if (cost > 0) spendCredits(cost);
       renderDatasetLibrary();
       var label = cost > 0 ? "Databento" : "Saved dataset";
+      setFetchStage("ready", next.bars ? next.bars.length : 0);
       if (!armDatabentoSession(next, form, label)) {
         throw new Error(($("db-error") && $("db-error").textContent) || "Could not start the session.");
       }
@@ -8907,6 +8966,7 @@
       setCost("", true);
       renderDbWarning();
       setFetchBusy(true, "Starting…");
+      setFetchStage("ready", dataset.bars.length);
       if (!armDatabentoSession(dataset, form, "Saved dataset")) {
         throw new Error(($("db-error") && $("db-error").textContent) || "Could not start the session.");
       }
@@ -8937,6 +8997,264 @@
     }, Promise.resolve()).then(function () { return csvs; });
   }
 
+  var FETCH_STAGES = [
+    { id: "check", label: "Checking saved data" },
+    { id: "request", label: "Requesting Databento bars" },
+    { id: "merge", label: "Merging & parsing candles" },
+    { id: "save", label: "Saving to browser" },
+    { id: "ready", label: "Ready!" }
+  ];
+  var FETCH_NEED_TEXT = "This date range isn't saved on this device yet. Click Fetch above to download it first.";
+  var FETCH_SAVED_TEXT = "This range is already saved on this device. Click Fetch above to open it.";
+  var fetchUi = { mode: "", stage: "", started: 0, timer: null, bars: 0, error: "", symbol: "", start: "", end: "", saved: "", missing: "", skip: {} };
+
+  function rememberDbPlan(root, start, end, plan) {
+    S.dbPlan = {
+      root: root,
+      start: start,
+      end: end,
+      gaps: (plan && plan.gaps) || [],
+      covers: (plan && plan.covers) || []
+    };
+  }
+
+  function isoDay(value) {
+    if (value == null || value === "") return "";
+    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
+    var n = Number(value);
+    if (!isFinite(n)) return "";
+    var d = new Date(n);
+    if (!isFinite(d.getTime())) return "";
+    return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
+  }
+
+  function showCreateFoot(text) {
+    var note = $("create-fetch-need");
+    if (!note) return;
+    note.hidden = !text;
+    note.textContent = text || "";
+  }
+
+  function stopFetchClock() {
+    if (fetchUi.timer) {
+      clearInterval(fetchUi.timer);
+      fetchUi.timer = null;
+    }
+  }
+
+  function elapsedLabel() {
+    var ms = fetchUi.started ? Math.max(0, Date.now() - fetchUi.started) : 0;
+    var total = Math.floor(ms / 1000);
+    var min = Math.floor(total / 60);
+    var sec = total % 60;
+    return min + ":" + (sec < 10 ? "0" : "") + sec;
+  }
+
+  function hideFetchLive() {
+    stopFetchClock();
+    fetchUi.mode = "";
+    var panel = $("fetch-live");
+    if (!panel) return;
+    panel.hidden = true;
+    panel.classList.remove("is-need", "is-error", "is-ready");
+  }
+
+  function paintFetchLive() {
+    var panel = $("fetch-live");
+    if (!panel) return;
+    panel.hidden = false;
+    panel.classList.toggle("is-need", fetchUi.mode === "need");
+    panel.classList.toggle("is-error", fetchUi.mode === "error");
+    panel.classList.toggle("is-ready", fetchUi.mode === "ready");
+    var kicker = $("fetch-live-kicker");
+    var title = $("fetch-live-title");
+    var range = $("fetch-live-range");
+    var split = $("fetch-live-split");
+    var stages = $("fetch-live-stages");
+    var meta = $("fetch-live-meta");
+    if (kicker) kicker.textContent = fetchUi.symbol || "Databento";
+    if (range) {
+      range.textContent = fetchUi.start && fetchUi.end ? fetchUi.start + " → " + fetchUi.end : "";
+    }
+    if (split) {
+      var bits = [];
+      if (fetchUi.saved) bits.push("Saved " + fetchUi.saved);
+      if (fetchUi.missing) bits.push((fetchUi.mode === "need" ? "Missing " : "Fetching ") + fetchUi.missing);
+      split.textContent = bits.join(" · ");
+    }
+    if (fetchUi.mode === "need") {
+      if (title) title.textContent = "Not saved yet";
+      if (stages) stages.innerHTML = "";
+      if (meta) meta.textContent = FETCH_NEED_TEXT;
+      return;
+    }
+    if (title) {
+      title.textContent = fetchUi.mode === "error" ? "Fetch failed" : (fetchUi.mode === "ready" ? "Ready!" : "Fetching data");
+    }
+    if (stages) {
+      var order = FETCH_STAGES.map(function (stage) { return stage.id; });
+      var current = order.indexOf(fetchUi.stage);
+      stages.innerHTML = FETCH_STAGES.map(function (stage, index) {
+        var state = "wait";
+        if (fetchUi.skip && fetchUi.skip[stage.id]) state = "skip";
+        else if (fetchUi.mode === "error" && index === current) state = "error";
+        else if (index < current || fetchUi.mode === "ready") state = "done";
+        else if (index === current) state = "now";
+        var mark = state === "now" && fetchUi.mode !== "error" ? '<span class="bt-fetch-spin" aria-hidden="true"></span>' : '<span class="bt-fetch-mark" aria-hidden="true"></span>';
+        var suffix = state === "skip" ? " · skipped" : "";
+        return '<li class="is-' + state + '">' + mark + "<span>" + stage.label + suffix + "</span></li>";
+      }).join("");
+    }
+    if (meta) {
+      if (fetchUi.mode === "error") meta.textContent = fetchUi.error || "Something went wrong.";
+      else if (fetchUi.mode === "ready") meta.textContent = elapsedLabel() + (fetchUi.bars ? " · " + Number(fetchUi.bars).toLocaleString() + " bars" : "");
+      else meta.textContent = elapsedLabel();
+    }
+  }
+
+  function openFetchRun(form) {
+    stopFetchClock();
+    fetchUi.mode = "run";
+    fetchUi.stage = "check";
+    fetchUi.started = Date.now();
+    fetchUi.bars = 0;
+    fetchUi.error = "";
+    fetchUi.symbol = form.root;
+    fetchUi.start = form.start;
+    fetchUi.end = form.end;
+    fetchUi.saved = "";
+    fetchUi.missing = "";
+    fetchUi.skip = {};
+    paintFetchLive();
+    fetchUi.timer = setInterval(paintFetchLive, 1000);
+  }
+
+  function describeFetchPlan(form, plan) {
+    var saved = [];
+    (plan && plan.covers ? plan.covers : []).forEach(function (row) {
+      var a = isoDay(row && row.start);
+      var b = isoDay(row && row.end);
+      if (a && b) saved.push(a + " → " + b);
+    });
+    var missing = (plan && plan.gaps ? plan.gaps : []).map(function (gap) {
+      return gap.start + " → " + gap.end;
+    });
+    fetchUi.symbol = form.root;
+    fetchUi.start = form.start;
+    fetchUi.end = form.end;
+    fetchUi.saved = saved.join(", ");
+    fetchUi.missing = missing.join(", ");
+    if (!plan || !plan.gaps || !plan.gaps.length) fetchUi.skip = { request: true };
+    paintFetchLive();
+  }
+
+  function setFetchStage(id, bars) {
+    fetchUi.stage = id;
+    if (bars) fetchUi.bars = bars;
+    if (id === "ready") {
+      fetchUi.mode = "ready";
+      stopFetchClock();
+    }
+    paintFetchLive();
+  }
+
+  function failFetchLive(message) {
+    fetchUi.mode = "error";
+    fetchUi.error = message || "Databento could not start that session.";
+    stopFetchClock();
+    paintFetchLive();
+  }
+
+  function pointAtFetch() {
+    var btn = $("db-fetch");
+    if (!btn) return;
+    btn.classList.add("is-attention");
+    var reduce = false;
+    try { reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
+    catch (err) { reduce = false; }
+    if (btn.scrollIntoView) btn.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    clearTimeout(S.fetchAttention);
+    S.fetchAttention = setTimeout(function () { btn.classList.remove("is-attention"); }, 2600);
+  }
+
+  function showRangeNotice(sel, plan, saved) {
+    fetchUi.mode = "need";
+    fetchUi.stage = "";
+    fetchUi.error = "";
+    fetchUi.symbol = sel.root;
+    fetchUi.start = sel.start;
+    fetchUi.end = sel.end;
+    describeFetchPlan(sel, plan || { gaps: [], covers: [] });
+    fetchUi.mode = "need";
+    stopFetchClock();
+    var text = saved ? FETCH_SAVED_TEXT : FETCH_NEED_TEXT;
+    if (!saved && plan && plan.gaps && plan.gaps.length) {
+      text = "This date range isn't saved on this device yet (" + plan.gaps.map(function (gap) {
+        return gap.start + " → " + gap.end;
+      }).join(", ") + "). Click Fetch above to download it first.";
+    }
+    showCreateFoot(text);
+    var err = $("create-error");
+    if (err) err.textContent = text;
+    var meta = $("fetch-live-meta");
+    if (meta) meta.textContent = text;
+    var title = $("fetch-live-title");
+    if (title) title.textContent = saved ? "Already saved" : "Not saved yet";
+    pointAtFetch();
+  }
+
+  function databentoSelection() {
+    var selected = document.querySelector(".bt-source-tabs [aria-selected='true']");
+    if (!selected || selected.getAttribute("data-source-tab") !== "databento") return null;
+    var api = dbApi();
+    if (!api || !$("db-symbol")) return null;
+    var root = api.rootOf($("db-symbol").value);
+    var start = $("db-start") ? $("db-start").value : "";
+    var end = $("db-end") ? $("db-end").value : "";
+    if (!root || !api.validDate(start) || !api.validDate(end)) return null;
+    if (start > todayIso() || end > todayIso() || end < start) return null;
+    return { root: root, start: start, end: end };
+  }
+
+  function rangeIsLoaded(sel) {
+    var data = S.createData;
+    if (!sel || !data || !data.ready || data.symbol !== sel.root) return false;
+    return data.start === Date.parse(sel.start + "T00:00:00Z") && data.end === Date.parse(sel.end + "T23:59:00Z");
+  }
+
+  function explainUnfetched(sel) {
+    var plan = S.dbPlan;
+    if (plan && plan.root === sel.root && plan.start === sel.start && plan.end === sel.end) {
+      showRangeNotice(sel, plan, !(plan.gaps && plan.gaps.length));
+      return;
+    }
+    fetchUi.mode = "run";
+    fetchUi.stage = "check";
+    fetchUi.started = Date.now();
+    fetchUi.error = "";
+    fetchUi.symbol = sel.root;
+    fetchUi.start = sel.start;
+    fetchUi.end = sel.end;
+    fetchUi.saved = "";
+    fetchUi.missing = "";
+    fetchUi.skip = {};
+    fetchUi.bars = 0;
+    paintFetchLive();
+    var title = $("fetch-live-title");
+    if (title) title.textContent = "Checking saved data";
+    showCreateFoot("Checking whether this date range is saved on this device…");
+    var gen = (S.fetchNeedGen || 0) + 1;
+    S.fetchNeedGen = gen;
+    planFromLibrary(sel.root, sel.start, sel.end).then(function (next) {
+      if (gen !== S.fetchNeedGen) return;
+      rememberDbPlan(sel.root, sel.start, sel.end, next);
+      showRangeNotice(sel, next, !(next.gaps && next.gaps.length));
+    }).catch(function () {
+      if (gen !== S.fetchNeedGen) return;
+      showRangeNotice(sel, { gaps: [{ start: sel.start, end: sel.end }], covers: [] }, false);
+    });
+  }
+
   function startDatabento() {
     if (S.dbBusy || !dbApi()) return;
     var form = databentoFormErrors();
@@ -8944,27 +9262,42 @@
       setDbError(form.errors[0]);
       var createErr = $("create-error");
       if (createErr) createErr.textContent = form.errors[0];
+      showCreateFoot(form.errors[0]);
       return;
     }
     setDbError("");
     var topErr = $("create-error");
     if (topErr) topErr.textContent = "";
+    showCreateFoot("");
+    var fetchBtn = $("db-fetch");
+    if (fetchBtn) fetchBtn.classList.remove("is-attention");
     var key = readDbKey();
     S.dbBusy = true;
     S.dbGen = (S.dbGen || 0) + 1;
+    S.fetchNeedGen = (S.fetchNeedGen || 0) + 1;
     setFetchBusy(true, "Fetching…");
+    openFetchRun(form);
     planFromLibrary(form.root, form.start, form.end).then(function (plan) {
+      rememberDbPlan(form.root, form.start, form.end, plan);
+      describeFetchPlan(form, plan);
       if (!plan.gaps.length) {
+        setFetchStage("merge");
         if (plan.covers.length === 1) return openSavedCover(plan.covers[0], form);
-        if (plan.covers.length > 1) return openMergedReuse(plan.covers, form);
+        if (plan.covers.length > 1) {
+          setFetchStage("save");
+          return openMergedReuse(plan.covers, form);
+        }
         throw new Error("That saved dataset could not be opened.");
       }
       if (!key) throw new Error("Verify and save your Databento API key first.");
+      setFetchStage("request");
       return quoteGapCost(form.root, form.start, form.end, plan, key).then(function (cost) {
         S.dbQuoteKey = planKey(form.root, form.start, form.end, plan);
         showGapCost(plan, cost);
         return fetchGapCsvs(form.root, plan.gaps, key).then(function (csvs) {
+          setFetchStage("merge");
           return Promise.all(csvs.map(function (csv) { return parseCsvBars(csv, form.root); })).then(function (parsed) {
+            setFetchStage("save");
             return loadSavedSets(plan.covers).then(function (sets) {
               return saveMergedSession(sets, parsed, form, cost);
             });
@@ -8974,7 +9307,9 @@
     }).catch(function (err) {
       S.dbBusy = false;
       setFetchBusy(false);
-      setDbError(err && err.message ? err.message : "Databento could not start that session.");
+      var message = err && err.message ? err.message : "Databento could not start that session.";
+      setDbError(message);
+      failFetchLive(message);
     });
   }
 
@@ -9041,6 +9376,8 @@
     setReuse(false);
     setCost("", true);
     setDbError("");
+    hideFetchLive();
+    showCreateFoot("");
     hideSuggest();
     document.querySelectorAll("[data-db-preset]").forEach(function (btn) { btn.classList.remove("is-on"); });
     renderDbMap(dbApi().rootOf($("db-symbol") ? $("db-symbol").value : ""));

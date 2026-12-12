@@ -1,0 +1,119 @@
+/* Shared navigation chrome: cross-document transitions, a stable bar height,
+   and dark-mode sidebar states. Linked after site.css on every top-nav page. */
+
+@view-transition {
+  navigation: auto;
+}
+
+html {
+  color-scheme: light;
+  background-color: #f4f6f8;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  background-color: #101418;
+}
+
+.topbar,
+.topbar-inner,
+.site-menu {
+  box-sizing: border-box;
+}
+
+.topbar {
+  view-transition-name: site-nav;
+  height: calc(var(--bar, 56px) + env(safe-area-inset-top, 0px));
+  min-height: calc(var(--bar, 56px) + env(safe-area-inset-top, 0px));
+}
+
+.topbar-inner {
+  height: var(--bar, 56px);
+  min-height: var(--bar, 56px);
+}
+
+.site-menu {
+  view-transition-name: site-sidebar;
+}
+
+/* Header and sidebar stay put. The default plus-lighter blend flashes. */
+::view-transition-group(site-nav),
+::view-transition-group(site-sidebar) {
+  animation: none;
+  z-index: 10;
+}
+
+::view-transition-old(site-nav),
+::view-transition-new(site-nav),
+::view-transition-old(site-sidebar),
+::view-transition-new(site-sidebar) {
+  animation: none;
+  mix-blend-mode: normal;
+  height: 100%;
+  width: 100%;
+  overflow: clip;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 170ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  mix-blend-mode: normal;
+}
+
+/* Fallback entry for browsers without cross-document view transitions.
+   The class is added only when that feature is missing, and never leaves
+   the page hidden: the animation ends at full opacity. */
+@keyframes site-nav-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+html.site-enter body {
+  animation: site-nav-enter 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Dark sidebar: hover, focus, active, and open accordions use the same
+   dark teal surface as the current page (Strategy Studies), with bright text.
+   The light-mode grays in site.css stay as they are. */
+html[data-theme="dark"] .site-menu .menu-link:hover,
+html[data-theme="dark"] .site-menu .menu-link:focus,
+html[data-theme="dark"] .site-menu .menu-link:focus-visible,
+html[data-theme="dark"] .site-menu .menu-link:active,
+html[data-theme="dark"] .site-menu .menu-btn:hover,
+html[data-theme="dark"] .site-menu .menu-btn:focus,
+html[data-theme="dark"] .site-menu .menu-btn:focus-visible,
+html[data-theme="dark"] .site-menu .menu-btn:active,
+html[data-theme="dark"] .site-menu .menu-btn[aria-expanded="true"],
+html[data-theme="dark"] .site-menu .journal-nav:hover,
+html[data-theme="dark"] .site-menu .journal-nav:focus,
+html[data-theme="dark"] .site-menu .journal-nav:focus-visible,
+html[data-theme="dark"] .site-menu .journal-nav:active,
+html[data-theme="dark"] .site-menu .submenu a:hover,
+html[data-theme="dark"] .site-menu .submenu a:focus,
+html[data-theme="dark"] .site-menu .submenu a:focus-visible,
+html[data-theme="dark"] .site-menu .submenu a:active {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+html[data-theme="dark"] .site-menu .menu-btn[aria-expanded="true"] {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+html[data-theme="dark"] .site-menu .menu-link:focus-visible,
+html[data-theme="dark"] .site-menu .menu-btn:focus-visible,
+html[data-theme="dark"] .site-menu .journal-nav:focus-visible,
+html[data-theme="dark"] .site-menu .submenu a:focus-visible {
+  outline-color: var(--accent-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+
+  html.site-enter body {
+    animation: none;
+  }
+}

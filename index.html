@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <script>try{if(localStorage.getItem("tsc-bt-theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
+  <script>try{var d=localStorage.getItem("tsc-bt-theme")==="dark",r=document.documentElement;r.setAttribute("data-theme",d?"dark":"light");r.style.colorScheme=d?"dark":"light";r.style.backgroundColor=d?"#101418":"#f4f6f8";if(window.matchMedia&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!("CSSViewTransitionRule"in window))r.classList.add("site-enter");addEventListener("pageshow",function(e){if(e.persisted)r.classList.remove("site-enter");});}catch(e){}</script>
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <meta name="description" content="Traders Support Collective tools and Trading Academy. Picture-book courses, strategy studies, a trading journal, news alerts, a futures position calculator, The Hype Tape, and The Meme Pit. Educational only, not financial advice.">
   <title>Good morning, trader · TSC Tools</title>
   <link rel="stylesheet" href="assets/site.css?v=13">
+  <link rel="stylesheet" href="assets/site-nav.css?v=1">
   <link rel="stylesheet" href="assets/vision.css?v=9">
-  <link rel="stylesheet" href="assets/home-challenge.css?v=2">
+  <link rel="stylesheet" href="assets/home-challenge.css?v=3">
   <script src="assets/vision.js?v=8" defer></script>
 </head>
 <body data-page="home">
@@ -99,11 +100,13 @@
     <h2 class="section-label">Learn</h2>
     <div class="hub-grid" id="hub-learn">
       <a class="hub-feature" href="trading-class/">
+        <span class="hub-preview" aria-hidden="true"><svg viewBox="0 0 200 72"><rect x="8" y="10" width="46" height="52" rx="4" class="soft"/><rect x="8" y="10" width="46" height="52" rx="4" class="ink"/><path d="M16 24h30M16 32h22M16 40h26" class="ink"/><rect x="66" y="14" width="122" height="10" rx="5" class="track"/><rect x="66" y="14" width="92" height="10" rx="5" class="bar"/><rect x="66" y="32" width="122" height="10" rx="5" class="track"/><rect x="66" y="32" width="58" height="10" rx="5" class="bar"/><rect x="66" y="50" width="122" height="10" rx="5" class="track"/><rect x="66" y="50" width="24" height="10" rx="5" class="bar"/></svg></span>
         <span class="level">Academy</span>
         <strong>Trading Academy</strong>
         <p>Picture books for people who have never traded. Trading Words, Indicators &amp; Tools, and ICT Concepts. Your progress stays on this device.</p>
       </a>
       <a class="hub-feature" id="hub-studies" href="studies/">
+        <span class="hub-preview" aria-hidden="true"><svg viewBox="0 0 200 72"><path d="M12 60h110" class="ink"/><rect x="18" y="38" width="16" height="22" rx="2" class="bar"/><rect x="40" y="26" width="16" height="34" rx="2" class="bar"/><rect x="62" y="16" width="16" height="44" rx="2" class="bar"/><rect x="84" y="30" width="16" height="30" rx="2" class="soft"/><rect x="138" y="14" width="50" height="18" rx="4" class="soft"/><path d="M146 23h28" class="ink"/><rect x="138" y="40" width="50" height="8" rx="4" class="track"/><rect x="138" y="40" width="34" height="8" rx="4" class="bar"/></svg></span>
         <span class="level">Studies</span>
         <strong>Strategy Studies</strong>
         <p>Ten published trading setups, in plain English. The win rate as printed, the sample size, and the caveats. Educational only.</p>
@@ -113,26 +116,31 @@
     <h2 class="section-label">Tools</h2>
     <div class="hub-grid" id="hub-tools">
       <a class="hub-card" id="hub-news" href="news/">
+        <span class="hub-preview" aria-hidden="true"><svg viewBox="0 0 200 72"><circle cx="18" cy="18" r="4" class="bar"/><rect x="30" y="14" width="78" height="8" rx="4" class="bar"/><rect x="116" y="14" width="36" height="8" rx="4" class="soft"/><rect x="12" y="32" width="176" height="8" rx="4" class="track"/><rect x="12" y="32" width="132" height="8" rx="4" class="bar" opacity="0.85"/><rect x="12" y="46" width="176" height="8" rx="4" class="track"/><rect x="12" y="46" width="96" height="8" rx="4" class="bar" opacity="0.55"/><rect x="12" y="60" width="120" height="6" rx="3" class="track"/></svg></span>
         <span class="level">Alerts</span>
         <strong>News</strong>
         <p>Market, crypto, and world alerts from the Discord feed. Updated hourly on weekdays.</p>
       </a>
       <a class="hub-card" href="calculator/">
+        <span class="hub-preview" aria-hidden="true"><svg viewBox="0 0 200 72"><path d="M24 56a32 32 0 0 1 64 0" class="ink"/><path d="M24 56a32 32 0 0 1 48-28" class="barline"/><circle cx="56" cy="56" r="3" class="bar"/><rect x="112" y="16" width="76" height="16" rx="4" class="soft"/><path d="M120 24h36" class="ink"/><rect x="112" y="40" width="76" height="16" rx="4" class="soft"/><path d="M120 48h48" class="ink"/></svg></span>
         <span class="level">Risk</span>
         <strong>Position calculator</strong>
         <p>How many futures contracts to trade so a stopped-out trade only loses the amount you chose.</p>
       </a>
       <a class="hub-card" href="backtest/">
+        <span class="hub-preview" aria-hidden="true"><svg viewBox="0 0 200 72"><line x1="22" y1="14" x2="22" y2="58" class="wick"/><rect x="17" y="24" width="10" height="22" rx="1" class="bar"/><line x1="44" y1="18" x2="44" y2="60" class="wick"/><rect x="39" y="30" width="10" height="16" rx="1" class="soft"/><line x1="66" y1="12" x2="66" y2="54" class="wick"/><rect x="61" y="20" width="10" height="24" rx="1" class="bar"/><line x1="88" y1="22" x2="88" y2="62" class="wick"/><rect x="83" y="34" width="10" height="18" rx="1" class="soft"/><line x1="110" y1="16" x2="110" y2="50" class="wick"/><rect x="105" y="22" width="10" height="20" rx="1" class="bar"/><line x1="132" y1="8" x2="132" y2="64" class="play"/><path d="M148 30l16 8-16 8z" class="bar"/></svg></span>
         <span class="level">Practice</span>
         <strong>Replay backtest</strong>
         <p>Step through a chart one bar at a time and practice entries. Your file stays in this browser.</p>
       </a>
       <a class="hub-card" href="meme-screener/">
+        <span class="hub-preview" aria-hidden="true"><svg viewBox="0 0 200 72"><rect x="10" y="8" width="18" height="12" rx="3" class="bar"/><rect x="34" y="10" width="70" height="8" rx="4" class="track"/><rect x="112" y="10" width="76" height="8" rx="4" class="bar"/><rect x="10" y="26" width="18" height="12" rx="3" class="soft"/><rect x="34" y="28" width="56" height="8" rx="4" class="track"/><rect x="112" y="28" width="58" height="8" rx="4" class="bar" opacity="0.75"/><rect x="10" y="44" width="18" height="12" rx="3" class="soft"/><rect x="34" y="46" width="48" height="8" rx="4" class="track"/><rect x="112" y="46" width="40" height="8" rx="4" class="bar" opacity="0.5"/><rect x="10" y="58" width="18" height="8" rx="3" class="soft"/><rect x="34" y="58" width="40" height="8" rx="4" class="track"/><rect x="112" y="58" width="24" height="8" rx="4" class="bar" opacity="0.35"/></svg></span>
         <span class="level">Stocks</span>
         <strong>The Hype Tape</strong>
         <p>Meme and retail-hype stocks, ranked by talk versus the tape.</p>
       </a>
       <a class="hub-card" href="meme-coins/">
+        <span class="hub-preview" aria-hidden="true"><svg viewBox="0 0 200 72"><circle cx="18" cy="16" r="6" class="bar"/><rect x="32" y="12" width="80" height="8" rx="4" class="track"/><rect x="120" y="12" width="68" height="8" rx="4" class="bar"/><circle cx="18" cy="36" r="6" class="bar" opacity="0.7"/><rect x="32" y="32" width="64" height="8" rx="4" class="track"/><rect x="120" y="32" width="50" height="8" rx="4" class="bar" opacity="0.7"/><circle cx="18" cy="56" r="6" class="bar" opacity="0.45"/><rect x="32" y="52" width="52" height="8" rx="4" class="track"/><rect x="120" y="52" width="32" height="8" rx="4" class="bar" opacity="0.45"/></svg></span>
         <span class="level">Crypto</span>
         <strong>The Meme Pit</strong>
         <p>Crypto meme coins, ranked by on-chain heat versus the tape.</p>
@@ -145,6 +153,6 @@
   <script src="assets/hub-hello.js?v=5"></script>
   <script src="assets/home-challenge.js?v=1"></script>
   <script src="assets/app-chrome.js?v=3"></script>
-  <script src="assets/site-nav.js?v=14"></script>
+  <script src="assets/site-nav.js?v=15"></script>
 </body>
 </html>
