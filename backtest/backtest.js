@@ -6,7 +6,8 @@
   var time = window.TscBacktestTime;
   var store = window.TscBacktestStore;
   var journal = window.TscBacktestJournal;
-  var CAP = 1600;
+  var chartWindow = window.TscChartWindow;
+  var dataJobs = window.TscDataJobs;
   var PINE_KEY = "tsc-bt-pine-v1";
   var railState = { open: true, tab: "order" };
   var scriptEditing = "";
@@ -486,23 +487,85 @@
 
   var glideGen = 0;
 
-  function aggregatedCandles() {
-    var tfMs = engine.timeframeMs(($("tf") && $("tf").value) || S.tf || "1m");
-    if (!S.bars.length) {
-      S.candleCache = { tfMs: tfMs, cursor: -1, bars: S.bars, candles: [] };
-      return [];
+  function activeTfMs() {
+    return engine.timeframeMs(($("tf") && $("tf").value) || S.tf || "1m");
+  }
+
+  function planChartWindow(opts) {
+    var options = opts || {};
+    var tfMs = activeTfMs();
+    var barMs = S.meta && S.meta.barMs > 0 ? S.meta.barMs : 0;
+    var bpc = chartWindow ? chartWindow.barsPerCandle(tfMs, barMs) : 1;
+    if (!chartWindow) {
+      var end = S.bars.length ? Math.max(0, Math.min(S.cursor, S.bars.length - 1)) : -1;
+      return { from: 0, to: end, warmupFrom: 0, mode: "rebuild", barsPerCandle: bpc, cursor: end };
     }
-    var end = Math.max(0, Math.min(S.cursor, S.bars.length - 1));
+    return chartWindow.planWindow({
+      barCount: S.bars.length,
+      cursor: S.bars.length ? S.cursor : -1,
+      barsPerCandle: bpc,
+      prev: options.jump ? null : S.barWindow,
+      jump: !!options.jump,
+      edge: !!options.edge,
+      visibleFrom: options.visibleFrom,
+      visibleTo: options.visibleTo,
+      seriesLength: S.painted ? S.painted.length : 0,
+      follow: !!options.follow
+    });
+  }
+
+  function rememberCandles(plan, tfMs, candles) {
+    S.candleCache = {
+      tfMs: tfMs,
+      bars: S.bars,
+      warmupFrom: plan.warmupFrom,
+      from: plan.from,
+      to: plan.to,
+      cursor: plan.to,
+      candles: candles
+    };
+    return candles;
+  }
+
+  function loadWindowCandles(plan) {
+    var tfMs = activeTfMs();
+    if (!S.bars.length || plan.to < 0) return rememberCandles(plan, tfMs, []);
     var cache = S.candleCache;
-    if (!cache || cache.tfMs !== tfMs || cache.bars !== S.bars || !cache.candles) {
-      var built = engine.aggregate(S.bars, 0, end, tfMs);
-      S.candleCache = { tfMs: tfMs, cursor: end, bars: S.bars, candles: built };
-      return built;
+    var same = cache && cache.tfMs === tfMs && cache.bars === S.bars && cache.candles &&
+      cache.warmupFrom === plan.warmupFrom && cache.from === plan.from;
+    if (same) {
+      if (plan.to > cache.cursor) engine.extendAggregate(S.bars, cache.candles, plan.to, tfMs);
+      else if (plan.to < cache.cursor) engine.trimAggregate(S.bars, cache.candles, plan.to, tfMs);
+      cache.cursor = plan.to;
+      cache.to = plan.to;
+      return cache.candles;
     }
-    if (end > cache.cursor) engine.extendAggregate(S.bars, cache.candles, end, tfMs);
-    else if (end < cache.cursor) engine.trimAggregate(S.bars, cache.candles, end, tfMs);
-    cache.cursor = end;
-    return cache.candles;
+    var span = plan.to - plan.warmupFrom + 1;
+    var heavy = span > 50000 && (plan.mode === "rebuild" || plan.mode === "slide");
+    if (heavy && dataJobs && dataJobs.resample) {
+      var gen = (S.resampleGen || 0) + 1;
+      S.resampleGen = gen;
+      dataJobs.resample(S.bars, plan.warmupFrom, plan.to, tfMs).then(function (candles) {
+        var live = S.barWindow;
+        if (gen !== S.resampleGen || !candles || !live) return;
+        if (live.from !== plan.from || live.to !== plan.to || live.warmupFrom !== plan.warmupFrom) return;
+        if (activeTfMs() !== tfMs) return;
+        rememberCandles(plan, tfMs, candles);
+        paint(false, { keepRange: true, resampled: true });
+      }).catch(function () {
+        if (gen !== S.resampleGen) return;
+        rememberCandles(plan, tfMs, engine.aggregate(S.bars, plan.warmupFrom, plan.to, tfMs));
+        paint(false, { keepRange: true, resampled: true });
+      });
+      return null;
+    }
+    return rememberCandles(plan, tfMs, engine.aggregate(S.bars, Math.max(0, plan.warmupFrom), plan.to, tfMs));
+  }
+
+  function aggregatedCandles() {
+    var plan = S.barWindow || planChartWindow(null);
+    var candles = loadWindowCandles(plan);
+    return candles || [];
   }
 
   function stepInterval() {
@@ -547,14 +610,26 @@
 
   function paint(reset, opts) {
     if (!S.candle) return;
-    var step = !!(opts && opts.step);
-    var keepRange = !!(opts && opts.keepRange);
+    var options = opts || {};
+    if (reset) options.jump = true;
+    var step = !!options.step;
+    var keepRange = !!options.keepRange;
+    var plan = planChartWindow(options);
+    if (options.edge && plan.mode === "hold") return;
+    S.barWindow = plan;
+    S.painting = true;
     var range = null;
     try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
     var follow = !range || !S.painted.length || range.to >= S.painted.length - 3;
-    var all = aggregatedCandles();
-    var candles = all.length > CAP ? all.slice(all.length - CAP) : all;
+    var all = loadWindowCandles(plan);
+    if (!all) {
+      S.painting = false;
+      return;
+    }
+    var offset = chartWindow ? chartWindow.plottedOffset(all, plan.from) : 0;
+    var candles = offset > 0 ? all.slice(offset) : all;
     var rows = chartRows(candles);
+    var prevFirst = S.painted.length ? S.painted[0].time : null;
     var prevLen = S.painted.length;
     var prevTime = prevLen ? S.painted[0].time : null;
     var prevLast = prevLen ? S.painted[prevLen - 1].time : null;
@@ -568,7 +643,8 @@
       }
       appended = kept;
     }
-    var canUpdate = !reset && !keepRange && (sameWindow || appended);
+    var stable = plan.mode === "extend" || plan.mode === "hold";
+    var canUpdate = !reset && !keepRange && !options.edge && stable && (sameWindow || appended);
     if (chartUi && chartUi.paintPrice) chartUi.paintPrice(rows, canUpdate);
     else if (S.candle) {
       if (canUpdate) {
@@ -592,7 +668,19 @@
     if (chartUi && chartUi.paintSecondary && workspaceLayout && workspaceLayout.charts && workspaceLayout.charts.open) {
       chartUi.paintSecondary(S.bars, S.cursor);
     }
-    if (keepRange && range) {
+    if (options.edge && keepRange && range) {
+      var added = 0;
+      if (prevFirst != null) {
+        for (var ai = 0; ai < rows.length; ai++) {
+          if (rows[ai].time >= prevFirst) break;
+          added++;
+        }
+      }
+      glideGen += 1;
+      try {
+        S.chart.timeScale().setVisibleLogicalRange({ from: range.from + added, to: range.to + added });
+      } catch (errEdge) { /* ignore */ }
+    } else if (keepRange && range) {
       glideGen += 1;
       try { S.chart.timeScale().setVisibleLogicalRange(range); } catch (err4) { /* ignore */ }
     } else if (reset || !range) {
@@ -615,6 +703,7 @@
     }
     if (chartUi) chartUi.afterPaint(step);
     renderClock();
+    S.painting = false;
   }
 
   function syncLines() {
@@ -1257,6 +1346,11 @@
 
   function adopt(dataset, fresh) {
     pause();
+    S.savedDatasetId = "";
+    S.indexShift = 0;
+    S.barWindow = null;
+    S.candleCache = null;
+    S.resampleGen = (S.resampleGen || 0) + 1;
     S.bars = dataset.bars || [];
     S.meta = {
       id: dataset.id,
@@ -2613,6 +2707,24 @@
     };
   }
 
+  function shiftIndexFields(row, delta) {
+    if (!row || !delta) return row;
+    var copy = {};
+    Object.keys(row).forEach(function (key) { copy[key] = row[key]; });
+    if (copy.entryIndex != null && isFinite(Number(copy.entryIndex))) copy.entryIndex = Number(copy.entryIndex) + delta;
+    if (copy.exitIndex != null && isFinite(Number(copy.exitIndex))) copy.exitIndex = Number(copy.exitIndex) + delta;
+    return copy;
+  }
+
+  function noteDatasetRemap(plan) {
+    if (!plan || !plan.remap || !S.meta || !S.meta.id) return;
+    var id = String(S.meta.id);
+    var next = plan.remap[id];
+    if (!next || next === id) return;
+    S.savedDatasetId = next;
+    S.indexShift = plan.shifts && plan.shifts[id] ? plan.shifts[id] : 0;
+  }
+
   function captureSession() {
     if (!S.meta || !S.sessionId) return null;
     if (!S.createdAt) S.createdAt = new Date().toISOString();
@@ -2620,6 +2732,17 @@
     var accounts = snapshotAccounts();
     var trades = S.engine ? S.engine.trades : [];
     var progress = cursorProgress();
+    var delta = S.indexShift || 0;
+    if (delta) {
+      trades = trades.map(function (trade) { return shiftIndexFields(trade, delta); });
+      accounts = (accounts || []).map(function (acct) {
+        if (!acct || !acct.position) return acct;
+        var next = {};
+        Object.keys(acct).forEach(function (key) { next[key] = acct[key]; });
+        next.position = shiftIndexFields(acct.position, delta);
+        return next;
+      });
+    }
     S.progress = progress;
     return {
       id: S.sessionId,
@@ -2635,8 +2758,8 @@
       progress: progress,
       last_opened_at: S.lastOpenedAt || new Date().toISOString(),
       createdAt: S.createdAt,
-      datasetId: S.meta.id,
-      cursor: S.cursor,
+      datasetId: S.savedDatasetId || S.meta.id,
+      cursor: (S.cursor || 0) + delta,
       rangeStart: S.rangeStart,
       tf: $("tf").value || S.tf || "1m",
       stepTf: S.stepTf || ($("step-tf") && $("step-tf").value) || "1m",
@@ -2645,7 +2768,7 @@
       vwapMode: S.vwapMode,
       indicators: chartUi ? chartUi.captureIndicators() : S.studies,
       trades: trades,
-      position: S.engine ? S.engine.position : null,
+      position: delta && S.engine && S.engine.position ? shiftIndexFields(S.engine.position, delta) : (S.engine ? S.engine.position : null),
       settings: S.settings,
       prop: S.prop,
       accounts: accounts,
@@ -3129,30 +3252,18 @@
   }
 
   function parseBars(text, options, done) {
-    var worker = null;
-    try { worker = new Worker("worker.js"); } catch (err) { worker = null; }
-    if (!worker) {
-      try { done(null, window.TscBacktestParse.parse(text, options || {})); }
-      catch (err2) { done(err2 || new Error("Could not parse that file.")); }
+    var jobs = dataJobs;
+    if (jobs && jobs.parse) {
+      jobs.parse(text, options).then(function (result) {
+        done(null, result);
+      }).catch(function (err) {
+        try { done(null, window.TscBacktestParse.parse(text, options || {})); }
+        catch (err2) { done(err2 || err || new Error("Could not parse that file.")); }
+      });
       return;
     }
-    var settled = false;
-    function finish(err, result) {
-      if (settled) return;
-      settled = true;
-      try { worker.terminate(); } catch (ignore) { /* already gone */ }
-      done(err, result);
-    }
-    worker.onmessage = function (event) {
-      var data = event.data || {};
-      if (!data.ok) finish(new Error(data.error || "Could not parse that file."));
-      else finish(null, data.result);
-    };
-    worker.onerror = function () {
-      try { finish(null, window.TscBacktestParse.parse(text, options || {})); }
-      catch (err3) { finish(err3 || new Error("Could not parse that file.")); }
-    };
-    worker.postMessage({ id: uid("parse"), text: text, options: options || {} });
+    try { done(null, window.TscBacktestParse.parse(text, options || {})); }
+    catch (err3) { done(err3 || new Error("Could not parse that file.")); }
   }
 
   function parseText(text, options) {
@@ -7309,7 +7420,11 @@
     var host = $("create-library");
     var list = $("create-library-list");
     if (!host || !list || !store.libraryDatasets) return Promise.resolve();
-    return store.libraryDatasets().then(function (rows) {
+    var prep = store.pruneRedundantDatasets ? store.pruneRedundantDatasets() : Promise.resolve(null);
+    return prep.catch(function () { return null; }).then(function (plan) {
+      noteDatasetRemap(plan);
+      return store.libraryDatasets();
+    }).then(function (rows) {
       var items = rows || [];
       var empty = $("create-library-empty");
       if (!items.length) {
@@ -7914,6 +8029,14 @@
     if (otype && $("order-type") && document.activeElement !== otype && otype.value !== $("order-type").value) {
       otype.value = $("order-type").value;
     }
+    syncMobileTz();
+  }
+
+  function syncMobileTz() {
+    var zone = ($("tz-select") && $("tz-select").value) || "ET";
+    document.querySelectorAll("[data-m-tz]").forEach(function (btn) {
+      btn.setAttribute("aria-pressed", btn.getAttribute("data-m-tz") === zone ? "true" : "false");
+    });
   }
 
   function mobileReplayWanted() {
@@ -7941,8 +8064,12 @@
     if (id === "order") {
       if ($("ticket-pane-order")) $("ticket-pane-order").hidden = false;
       renderOrders();
+      renderTicket();
     }
-    if (id === "bracket" && $("ticket-pane-bracket")) $("ticket-pane-bracket").hidden = false;
+    if (id === "bracket") {
+      if ($("ticket-pane-bracket")) $("ticket-pane-bracket").hidden = false;
+      renderTicket();
+    }
     if (id === "open") {
       if ($("panel-openpos")) $("panel-openpos").hidden = false;
       renderPositions();
@@ -7958,9 +8085,14 @@
     }
     if (id === "results") {
       if ($("panel-results")) $("panel-results").hidden = false;
+      if ($("prop-panel")) $("prop-panel").hidden = false;
       renderStats();
+      renderProp();
     }
-    if (id === "replay" && $("panel-settings")) $("panel-settings").hidden = false;
+    if (id === "replay") {
+      if ($("panel-settings")) $("panel-settings").hidden = false;
+      syncMobileTz();
+    }
   }
 
   function mountMobileReplay() {
@@ -8016,10 +8148,11 @@
     takeMobile($("panel-closed"), $("bt-m-pane-closed"));
     takeMobile($("panel-trades"), $("bt-m-pane-trades"));
     takeMobile($("panel-results"), $("bt-m-pane-results"));
+    takeMobile($("prop-panel"), $("bt-m-pane-results"));
     takeMobile($("select-bar"), $("bt-m-replay-extra"));
     takeMobile($("step-tf"), $("bt-m-replay-extra"));
     takeMobile($("side-scripts"), $("ind-pine"));
-    ["side-sessions", "side-scripts", "panel-settings", "panel-data", "ticket-pane-order"].forEach(function (id) {
+    ["side-sessions", "side-scripts", "panel-settings", "panel-data", "ticket-pane-order", "prop-panel"].forEach(function (id) {
       if ($(id)) $(id).hidden = false;
     });
     if ($("chart-settings-menu")) $("chart-settings-menu").classList.add("is-open");
@@ -8138,6 +8271,16 @@
       });
     }
     if ($("bt-m-more-close")) $("bt-m-more-close").addEventListener("click", function () { setMore(false); });
+    document.querySelectorAll("[data-m-tz]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var zone = btn.getAttribute("data-m-tz");
+        var sel = $("tz-select");
+        if (!sel || !zone) return;
+        sel.value = zone;
+        sel.dispatchEvent(new Event("change"));
+        syncMobileTz();
+      });
+    });
     var symEl = $("tv-symbol");
     if (symEl && window.MutationObserver) {
       new MutationObserver(function () { syncMobileChrome(); }).observe(symEl, { childList: true, characterData: true, subtree: true });
@@ -8629,7 +8772,11 @@
     var title = $("create-view") && $("create-view").querySelector("h1");
     var submit = $("create-submit");
     if (title) title.textContent = editing ? "Edit session" : "New manual backtest";
-    if (submit) submit.textContent = editing ? "Save" : "Create session";
+    if (submit) {
+      submit.disabled = false;
+      submit.textContent = editing ? "Save" : "Create session";
+    }
+    S.createFetching = false;
     var form = $("create-form");
     if (form && !editing) form.reset();
     clearCreateImport();
@@ -8648,16 +8795,23 @@
 
   function submitCreate(event) {
     event.preventDefault();
-    var fields = readCreateForm();
+    if (S.dbBusy) return;
     var err = $("create-error");
-    if (fields.errors.length) {
-      var sel = databentoSelection();
-      var needsDownload = sel && !rangeIsLoaded(sel) && fields.errors.length === 1 && fields.errors[0].indexOf("Fetch a Databento range") === 0;
-      if (needsDownload) {
-        if (err) err.textContent = "";
-        explainUnfetched(sel);
+    if (S.formMode !== "edit" && shouldAutoFetchDatabento()) {
+      var gate = databentoFormErrors();
+      if (gate.errors.length) {
+        if (err) err.textContent = gate.errors[0];
+        showCreateFoot(gate.errors[0]);
         return;
       }
+      if (err) err.textContent = "";
+      showCreateFoot("");
+      beginCreateFetch();
+      startDatabento();
+      return;
+    }
+    var fields = readCreateForm();
+    if (fields.errors.length) {
       if (err) err.textContent = fields.errors[0];
       showCreateFoot(fields.errors[0]);
       return;
@@ -8798,6 +8952,51 @@
     if (!api) return "";
     try { return localStorage.getItem(api.KEY_STORAGE) || ""; }
     catch (err) { return ""; }
+  }
+
+  function activeDbKey() {
+    var api = dbApi();
+    if (!api) return "";
+    var typed = $("db-key") ? $("db-key").value.trim() : "";
+    if (typed.indexOf("db-") === 0) {
+      try { localStorage.setItem(api.KEY_STORAGE, typed); } catch (err) { /* private mode */ }
+      return typed;
+    }
+    var saved = readDbKey();
+    return saved.indexOf("db-") === 0 ? saved : "";
+  }
+
+  function sourceTab() {
+    var selected = document.querySelector(".bt-source-tabs [aria-selected='true']");
+    return selected ? selected.getAttribute("data-source-tab") : "";
+  }
+
+  function databentoFetchReady() {
+    if (sourceTab() !== "databento" || !activeDbKey()) return false;
+    var sel = databentoSelection();
+    return !!(sel && !rangeIsLoaded(sel));
+  }
+
+  function shouldAutoFetchDatabento() {
+    if (S.formMode === "edit" || !databentoFetchReady()) return false;
+    return databentoFormErrors().errors.length === 0;
+  }
+
+  function beginCreateFetch() {
+    S.createFetching = true;
+    var btn = $("create-submit");
+    if (!btn) return;
+    btn.disabled = true;
+    btn.textContent = "Fetching & creating...";
+  }
+
+  function finishCreateFetching() {
+    if (!S.createFetching) return;
+    S.createFetching = false;
+    var btn = $("create-submit");
+    if (!btn) return;
+    btn.disabled = false;
+    btn.textContent = S.formMode === "edit" ? "Save" : "Create session";
   }
 
   function setKeyStatus(text, bad) {
@@ -9166,6 +9365,7 @@
   }
 
   function armDatabentoSession(dataset, form, label) {
+    setFetchStage("open", dataset && dataset.bars ? dataset.bars.length : 0);
     S.createBusy = false;
     S.createData = {
       ready: true,
@@ -9182,6 +9382,7 @@
     if (createErr && createErr.textContent) {
       S.dbBusy = false;
       setFetchBusy(false);
+      finishCreateFetching();
       setDbError(createErr.textContent);
       return false;
     }
@@ -9328,10 +9529,10 @@
 
   var FETCH_STAGES = [
     { id: "check", label: "Checking saved data" },
-    { id: "request", label: "Requesting Databento bars" },
-    { id: "merge", label: "Merging & parsing candles" },
-    { id: "save", label: "Saving to browser" },
-    { id: "ready", label: "Ready!" }
+    { id: "request", label: "Fetching bars from Databento" },
+    { id: "merge", label: "Merging saved data" },
+    { id: "save", label: "Saving" },
+    { id: "open", label: "Opening session..." }
   ];
   var FETCH_NEED_TEXT = "This date range isn't saved on this device yet. Click Fetch above to download it first.";
   var FETCH_SAVED_TEXT = "This range is already saved on this device. Click Fetch above to open it.";
@@ -9418,7 +9619,7 @@
       return;
     }
     if (title) {
-      title.textContent = fetchUi.mode === "error" ? "Fetch failed" : (fetchUi.mode === "ready" ? "Ready!" : "Fetching data");
+      title.textContent = fetchUi.mode === "error" ? "Fetch failed" : (fetchUi.stage === "open" ? "Opening session..." : "Fetching data");
     }
     if (stages) {
       var order = FETCH_STAGES.map(function (stage) { return stage.id; });
@@ -9431,7 +9632,9 @@
         else if (index === current) state = "now";
         var mark = state === "now" && fetchUi.mode !== "error" ? '<span class="bt-fetch-spin" aria-hidden="true"></span>' : '<span class="bt-fetch-mark" aria-hidden="true"></span>';
         var suffix = state === "skip" ? " · skipped" : "";
-        return '<li class="is-' + state + '">' + mark + "<span>" + stage.label + suffix + "</span></li>";
+        var label = stage.label;
+        if (stage.id === "request") label = "Fetching " + (fetchUi.symbol || "bars") + " bars from Databento";
+        return '<li class="is-' + state + '">' + mark + "<span>" + label + suffix + "</span></li>";
       }).join("");
     }
     if (meta) {
@@ -9478,12 +9681,10 @@
   }
 
   function setFetchStage(id, bars) {
+    if (id === "ready") id = "open";
     fetchUi.stage = id;
     if (bars) fetchUi.bars = bars;
-    if (id === "ready") {
-      fetchUi.mode = "ready";
-      stopFetchClock();
-    }
+    if (fetchUi.mode !== "error") fetchUi.mode = "run";
     paintFetchLive();
   }
 
@@ -9585,13 +9786,17 @@
   }
 
   function startDatabento() {
-    if (S.dbBusy || !dbApi()) return;
+    if (S.dbBusy || !dbApi()) {
+      if (!S.dbBusy) finishCreateFetching();
+      return;
+    }
     var form = databentoFormErrors();
     if (form.errors.length) {
       setDbError(form.errors[0]);
       var createErr = $("create-error");
       if (createErr) createErr.textContent = form.errors[0];
       showCreateFoot(form.errors[0]);
+      finishCreateFetching();
       return;
     }
     setDbError("");
@@ -9600,7 +9805,7 @@
     showCreateFoot("");
     var fetchBtn = $("db-fetch");
     if (fetchBtn) fetchBtn.classList.remove("is-attention");
-    var key = readDbKey();
+    var key = activeDbKey();
     S.dbBusy = true;
     S.dbGen = (S.dbGen || 0) + 1;
     S.fetchNeedGen = (S.fetchNeedGen || 0) + 1;
@@ -9636,6 +9841,7 @@
     }).catch(function (err) {
       S.dbBusy = false;
       setFetchBusy(false);
+      finishCreateFetching();
       var message = err && err.message ? err.message : "Databento could not start that session.";
       setDbError(message);
       failFetchLive(message);
@@ -10742,6 +10948,20 @@
       },
       onDrawingsChange: function () { scheduleSave(); noteUndo(); },
       onChartType: function () { paint(false, { keepRange: true }); noteUndo(); },
+      onVisibleRange: function (range) {
+        if (!range || !S.bars.length || S.painting) return;
+        var edge = chartWindow ? chartWindow.EDGE : 48;
+        var nearLeft = range.from < edge;
+        var nearRight = S.painted.length && range.to > S.painted.length - edge;
+        if (!nearLeft && !nearRight) return;
+        paint(false, {
+          edge: true,
+          keepRange: true,
+          follow: !S.painted.length || range.to >= S.painted.length - 3,
+          visibleFrom: range.from,
+          visibleTo: range.to
+        });
+      },
       historyState: function () { return { undo: undoPast.length, redo: undoFuture.length }; },
       onUndo: function () { undoAction(); },
       onRedo: function () { redoAction(); },

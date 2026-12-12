@@ -100,12 +100,22 @@
 
   function datasetMetaFromRow(row) {
     if (!row || row.id == null || row.id === "") return null;
+    var start = row.start != null ? row.start : null;
+    var end = row.end != null ? row.end : null;
+    if ((start == null || end == null) && row.bars && row.bars.length) {
+      var first = row.bars[0];
+      var last = row.bars[row.bars.length - 1];
+      if (start == null) start = first && first.t != null ? first.t : (first ? first[0] : null);
+      if (end == null) end = last && last.t != null ? last.t : (last ? last[0] : null);
+    }
     return {
       id: row.id,
       name: row.name || "",
       symbol: row.symbol || "",
       source: row.source || "",
       barMs: row.barMs || null,
+      start: start,
+      end: end,
       savedAt: row.savedAt || "",
       demo: row.demo === true,
       count: (row.bars && row.bars.length) || row.count || 0
@@ -137,15 +147,20 @@
   }
 
   function putDataset(dataset) {
+    var bars = dataset.bars || [];
+    var start = bars.length ? (bars[0].t != null ? bars[0].t : bars[0][0]) : (dataset.start != null ? dataset.start : null);
+    var end = bars.length ? (bars[bars.length - 1].t != null ? bars[bars.length - 1].t : bars[bars.length - 1][0]) : (dataset.end != null ? dataset.end : null);
     var copy = {
       id: dataset.id,
       name: dataset.name,
       symbol: dataset.symbol || "",
       source: dataset.source || "",
       barMs: dataset.barMs || null,
+      start: start,
+      end: end,
       savedAt: dataset.savedAt || new Date().toISOString(),
       demo: dataset.demo === true,
-      bars: compactBars(dataset.bars || [])
+      bars: compactBars(bars)
     };
     var meta = datasetMetaFromRow(copy);
     return withStore("readwrite", function (store) { return store.put(copy); }).then(function () {
@@ -1245,6 +1260,8 @@
   }
 
   function gzipBytes(bytes) {
+    var jobs = root && root.TscDataJobs;
+    if (jobs && jobs.compressAsync && jobs.workerReady && jobs.workerReady()) return jobs.compressAsync(bytes);
     var src = toU8(bytes);
     if (typeof CompressionStream === "function" && typeof Blob === "function" && typeof Response === "function") {
       try {
@@ -1258,6 +1275,8 @@
   }
 
   function gunzipBytes(bytes) {
+    var jobs = root && root.TscDataJobs;
+    if (jobs && jobs.decompressAsync && jobs.workerReady && jobs.workerReady()) return jobs.decompressAsync(bytes);
     var src = toU8(bytes);
     if (typeof DecompressionStream === "function" && typeof Blob === "function" && typeof Response === "function") {
       try {
@@ -1434,10 +1453,214 @@
   /* Local files skipped under the old 10 MB cap keep storagePath "".
      Upload them on sign-in when the gzip is at most 50 MB and the
      account still has room under the 100 MB quota. */
+  var MONTHS = "FGHJKMNQUVXZ";
+
+  function normalizeRoot(symbol) {
+    var s = String(symbol || "").trim().toUpperCase();
+    if (!s) return "";
+    var dot = s.indexOf(".");
+    if (dot > 0) s = s.slice(0, dot);
+    s = s.replace(/[^A-Z0-9]/g, "");
+    if (!s) return "";
+    var year = /(\d{1,2})$/.exec(s);
+    if (year && s.length - year[1].length >= 2) {
+      var head = s.slice(0, -year[1].length);
+      var month = head.charAt(head.length - 1);
+      if (MONTHS.indexOf(month) !== -1) {
+        var outright = head.slice(0, -1);
+        if (/^[A-Z0-9]{1,6}$/.test(outright)) return outright;
+      }
+    }
+    if (!/^[A-Z0-9]{1,8}$/.test(s)) return "";
+    return s;
+  }
+
+  function datasetInterval(row) {
+    var ms = Number(row && row.barMs);
+    if (!isFinite(ms) || ms <= 0) return "";
+    return String(Math.round(ms));
+  }
+
+  function datasetSpan(row) {
+    var start = Number(row && row.start);
+    var end = Number(row && row.end);
+    if (!isFinite(start) || !isFinite(end) || end < start) return null;
+    return { start: start, end: end, span: end - start };
+  }
+
+  function isLocalDataset(row) {
+    if (!row || row.demo || row.id === "demo-btcusdt") return false;
+    if (row.local === false || row.onDevice === false) return false;
+    if (row.local === true || row.onDevice === true) return true;
+    if (row.bars && row.bars.length) return true;
+    return false;
+  }
+
+  function keeperScore(item) {
+    var bars = Number(item.row.barCount) || (item.row.bars && item.row.bars.length) || 0;
+    return {
+      bars: bars,
+      stored: item.row.storagePath ? 1 : 0,
+      saved: String(item.row.savedAt || ""),
+      id: String(item.row.id)
+    };
+  }
+
+  function betterKeeper(sup, item) {
+    var a = keeperScore(sup);
+    var b = keeperScore(item);
+    if (a.bars !== b.bars) return a.bars > b.bars;
+    if (a.stored !== b.stored) return a.stored > b.stored;
+    if (a.saved !== b.saved) return a.saved > b.saved;
+    return a.id < b.id;
+  }
+
+  function indexShift(fromRow, toRow) {
+    var barMs = Number(fromRow && fromRow.barMs) || Number(toRow && toRow.barMs);
+    if (!(barMs > 0) || fromRow.start == null || toRow.start == null) return 0;
+    var delta = Math.round((Number(fromRow.start) - Number(toRow.start)) / barMs);
+    return isFinite(delta) ? delta : 0;
+  }
+
+  function shiftIndexed(value, delta) {
+    if (!delta || value == null || value === "") return value;
+    var n = Number(value);
+    if (!isFinite(n)) return value;
+    return n + delta;
+  }
+
+  function shiftSession(session, delta) {
+    var copy = {};
+    Object.keys(session).forEach(function (key) { copy[key] = session[key]; });
+    copy.cursor = shiftIndexed(session.cursor || 0, delta);
+    if (session.position) {
+      copy.position = {};
+      Object.keys(session.position).forEach(function (key) { copy.position[key] = session.position[key]; });
+      copy.position.entryIndex = shiftIndexed(session.position.entryIndex, delta);
+    }
+    copy.trades = (session.trades || []).map(function (trade) {
+      if (!trade) return trade;
+      var next = {};
+      Object.keys(trade).forEach(function (key) { next[key] = trade[key]; });
+      next.entryIndex = shiftIndexed(trade.entryIndex, delta);
+      next.exitIndex = shiftIndexed(trade.exitIndex, delta);
+      return next;
+    });
+    if (session.accounts) {
+      copy.accounts = session.accounts.map(function (acct) {
+        if (!acct || !acct.position) return acct;
+        var next = {};
+        Object.keys(acct).forEach(function (key) { next[key] = acct[key]; });
+        next.position = {};
+        Object.keys(acct.position).forEach(function (key) { next.position[key] = acct.position[key]; });
+        next.position.entryIndex = shiftIndexed(acct.position.entryIndex, delta);
+        return next;
+      });
+    }
+    return copy;
+  }
+
+  /* Subsets whose [start, end] sits inside a broader local dataset for the
+     same root and bar size are redundant. Sessions that pointed at a
+     dropped id are retargeted, and bar indexes move by the start gap. */
+  function planDatasetPrune(datasets, sessions) {
+    var list = Array.isArray(datasets) ? datasets : [];
+    var groups = {};
+    list.forEach(function (row) {
+      if (!row || row.id == null || row.id === "" || row.demo) return;
+      var root = normalizeRoot(row.symbol || row.filename || row.name);
+      var interval = datasetInterval(row);
+      var span = datasetSpan(row);
+      if (!root || !interval || !span) return;
+      var key = root + "|" + interval;
+      if (!groups[key]) groups[key] = [];
+      groups[key].push({ row: row, span: span, local: isLocalDataset(row) });
+    });
+    var dropMap = {};
+    var keeperRow = {};
+    Object.keys(groups).forEach(function (key) {
+      var items = groups[key];
+      var locals = items.filter(function (item) { return item.local; });
+      items.forEach(function (item) {
+        var best = null;
+        locals.forEach(function (sup) {
+          if (String(sup.row.id) === String(item.row.id)) return;
+          if (sup.span.start > item.span.start || sup.span.end < item.span.end) return;
+          var strict = sup.span.start < item.span.start || sup.span.end > item.span.end;
+          var equal = sup.span.start === item.span.start && sup.span.end === item.span.end;
+          if (!strict && !(equal && betterKeeper(sup, item))) return;
+          if (!best || sup.span.span > best.span.span || (sup.span.span === best.span.span && sup.span.start < best.span.start)) {
+            best = sup;
+          } else if (best && sup.span.span === best.span.span && sup.span.start === best.span.start && betterKeeper(sup, best)) {
+            best = sup;
+          }
+        });
+        if (!best) return;
+        dropMap[String(item.row.id)] = String(best.row.id);
+        keeperRow[String(best.row.id)] = best.row;
+      });
+    });
+    function resolve(id) {
+      var seen = {};
+      var cur = String(id);
+      while (dropMap[cur] && !seen[cur]) {
+        seen[cur] = true;
+        cur = dropMap[cur];
+      }
+      return cur;
+    }
+    var drop = [];
+    var remap = {};
+    var shifts = {};
+    Object.keys(dropMap).forEach(function (id) {
+      var keeper = resolve(id);
+      if (!keeper || keeper === id) return;
+      remap[id] = keeper;
+      drop.push({ id: id, coveredBy: keeper });
+    });
+    var byId = {};
+    list.forEach(function (row) { if (row && row.id != null) byId[String(row.id)] = row; });
+    var nextSessions = (sessions || []).map(function (session) {
+      if (!session) return session;
+      var id = String(session.datasetId || "");
+      var keeper = remap[id];
+      if (!keeper || keeper === id) return session;
+      var delta = indexShift(byId[id], keeperRow[keeper] || byId[keeper]);
+      shifts[id] = delta;
+      var copy = delta ? shiftSession(session, delta) : (function () {
+        var bare = {};
+        Object.keys(session).forEach(function (key) { bare[key] = session[key]; });
+        return bare;
+      })();
+      copy.datasetId = keeper;
+      return copy;
+    });
+    return { drop: drop, remap: remap, shifts: shifts, sessions: nextSessions };
+  }
+
   function datasetsToBackfill(metas, usedBytes) {
     var used = Math.max(0, Number(usedBytes) || 0);
     var picks = [];
-    normalizeDatasetList(metas).forEach(function (meta) {
+    var flags = {};
+    (Array.isArray(metas) ? metas : []).forEach(function (row) {
+      if (!row || row.id == null) return;
+      flags[String(row.id)] = row.local === true || row.onDevice === true;
+    });
+    var marked = normalizeDatasetList(metas).map(function (meta) {
+      var copy = clone(meta);
+      if (flags[copy.id]) {
+        copy.onDevice = true;
+        copy.local = true;
+      } else if (!copy.storagePath) {
+        copy.onDevice = true;
+        copy.local = true;
+      }
+      return copy;
+    });
+    var covered = {};
+    planDatasetPrune(marked, []).drop.forEach(function (item) { covered[item.id] = true; });
+    marked.forEach(function (meta) {
+      if (covered[meta.id]) return;
       if (meta.storagePath) return;
       var size = Number(meta.compressedBytes) || 0;
       if (!(size > 0) || size > DATASET_FILE_CAP) return;
@@ -1447,6 +1670,12 @@
       used += size;
     });
     return picks;
+  }
+
+  function gzipDatasetBytes(dataset) {
+    var jobs = root && root.TscDataJobs;
+    if (jobs && jobs.compressDataset && jobs.workerReady && jobs.workerReady()) return jobs.compressDataset(dataset);
+    return gzipBytes(datasetPayloadBytes(dataset));
   }
 
   function backfillUnsyncedDatasets() {
@@ -1465,6 +1694,35 @@
       metas.forEach(function (meta) {
         if (!meta.storagePath && ids.indexOf(meta.id) === -1) ids.push(meta.id);
       });
+      var onDevice = {};
+      (rows || []).forEach(function (row) {
+        if (row && !row.demo && row.id !== "demo-btcusdt") onDevice[String(row.id)] = true;
+      });
+      var pool = [];
+      Object.keys(byId).forEach(function (id) {
+        if (!onDevice[id]) return;
+        var copy = clone(byId[id]);
+        copy.onDevice = true;
+        copy.local = true;
+        pool.push(copy);
+      });
+      (rows || []).forEach(function (row) {
+        if (!row || row.demo || byId[row.id]) return;
+        pool.push({
+          id: String(row.id),
+          symbol: row.symbol || "",
+          filename: row.name || "",
+          barMs: row.barMs || null,
+          start: row.start != null ? row.start : null,
+          end: row.end != null ? row.end : null,
+          barCount: row.count || 0,
+          onDevice: true,
+          local: true
+        });
+      });
+      var skip = {};
+      planDatasetPrune(pool, []).drop.forEach(function (item) { skip[item.id] = true; });
+      ids = ids.filter(function (id) { return !skip[id]; });
       if (!ids.length) return null;
       return usedCompressedBytes().then(function (used) {
         var running = Math.max(0, Number(used) || 0);
@@ -1476,7 +1734,7 @@
             if (known && Number(known.compressedBytes) > DATASET_FILE_CAP) return null;
             return getDataset(id).then(function (dataset) {
               if (!dataset || dataset.demo || !dataset.bars || dataset.bars.length < 2) return null;
-              return gzipBytes(datasetPayloadBytes(dataset)).then(function (gz) {
+              return gzipDatasetBytes(dataset).then(function (gz) {
                 if (!gz || gz.length > DATASET_FILE_CAP) return null;
                 var decision = quotaDecision(running, gz.length);
                 if (!decision.ok) return null;
@@ -1591,6 +1849,83 @@
     return "local";
   }
 
+  function coveringReuse(copy) {
+    var incomingId = "incoming-new";
+    return listDatasets().then(function (rows) {
+      var localIds = {};
+      (rows || []).forEach(function (row) {
+        if (!row || row.demo || row.id === "demo-btcusdt") return;
+        localIds[String(row.id)] = row;
+      });
+      var metas = [];
+      datasetMetas().forEach(function (meta) {
+        if (!localIds[meta.id]) return;
+        var item = clone(meta);
+        item.onDevice = true;
+        item.local = true;
+        if (!item.barMs && localIds[meta.id].barMs) item.barMs = localIds[meta.id].barMs;
+        if (item.start == null && localIds[meta.id].start != null) item.start = localIds[meta.id].start;
+        if (item.end == null && localIds[meta.id].end != null) item.end = localIds[meta.id].end;
+        metas.push(item);
+      });
+      Object.keys(localIds).forEach(function (id) {
+        if (metas.some(function (meta) { return meta.id === id; })) return;
+        var row = localIds[id];
+        metas.push({
+          id: id,
+          symbol: row.symbol || "",
+          filename: row.name || "",
+          barMs: row.barMs || null,
+          start: row.start != null ? row.start : null,
+          end: row.end != null ? row.end : null,
+          barCount: row.count || 0,
+          onDevice: true,
+          local: true
+        });
+      });
+      var incoming = metaFromDataset(copy, "", "", 0);
+      if (!incoming) return null;
+      incoming.id = incomingId;
+      incoming.onDevice = true;
+      incoming.local = true;
+      var plan = planDatasetPrune(metas.concat([incoming]), []);
+      var keeper = plan.remap[incomingId];
+      if (!keeper) return null;
+      var meta = findDatasetMeta(keeper);
+      return ensureDataset(keeper).then(function (dataset) {
+        return {
+          ok: true,
+          reused: true,
+          covered: true,
+          dataset: dataset || { id: keeper, symbol: incoming.symbol, bars: [] },
+          meta: meta
+        };
+      });
+    }).catch(function () { return null; });
+  }
+
+  function pruneRedundantDatasets() {
+    return libraryDatasets().then(function (rows) {
+      var book = readSessions();
+      var plan = planDatasetPrune(rows || [], (book && book.sessions) || []);
+      if (!plan.drop.length) return plan;
+      var dropIds = {};
+      plan.drop.forEach(function (item) { dropIds[item.id] = true; });
+      book.sessions = plan.sessions;
+      book.datasets = (book.datasets || []).filter(function (item) {
+        return item && !dropIds[String(item.id)];
+      });
+      writeSessions(book);
+      var chain = Promise.resolve();
+      plan.drop.forEach(function (item) {
+        chain = chain.then(function () {
+          return removeStoredDataset(item.id).catch(function () { return null; });
+        });
+      });
+      return chain.then(function () { return plan; });
+    });
+  }
+
   function publishDataset(dataset, fileBytes, options) {
     var opt = options || {};
     var copy = {
@@ -1603,6 +1938,13 @@
       savedAt: (dataset && dataset.savedAt) || new Date().toISOString(),
       bars: (dataset && dataset.bars) || []
     };
+    return coveringReuse(copy).then(function (covered) {
+      if (covered) return covered;
+      return publishPrepared(copy, fileBytes, opt);
+    });
+  }
+
+  function publishPrepared(copy, fileBytes, opt) {
     var material = fileBytes ? hashMaterial(fileBytes, copy.symbol, opt.mapping) : null;
     var hash = material ? sha256Bytes(material) : "";
     var existing = hash ? findDatasetByHash(hash) : null;
@@ -1614,7 +1956,7 @@
     }
     if (hash) copy.id = existing && existing.id ? existing.id : ("ds-" + hash.slice(0, 32));
     else if (!copy.id) copy.id = "ds-" + sha256Bytes(datasetPayloadBytes(copy)).slice(0, 32);
-    return gzipBytes(datasetPayloadBytes(copy)).then(function (gz) {
+    return gzipDatasetBytes(copy).then(function (gz) {
       var signedIn = !!(userId && cloudClient && cloudClient.storage && fileBytes);
       var usedPromise = signedIn ? usedCompressedBytes() : Promise.resolve(0);
       return usedPromise.then(function (used) {
@@ -1745,8 +2087,8 @@
             filename: row.name || "Upload",
             symbol: row.symbol || "",
             barCount: row.count || 0,
-            start: null,
-            end: null,
+            start: row.start != null ? row.start : null,
+            end: row.end != null ? row.end : null,
             compressedBytes: 0,
             storagePath: "",
             hash: "",
@@ -1759,6 +2101,9 @@
         } else {
           byId[row.id].onDevice = true;
           if (!byId[row.id].barCount && row.count) byId[row.id].barCount = row.count;
+          if (byId[row.id].start == null && row.start != null) byId[row.id].start = row.start;
+          if (byId[row.id].end == null && row.end != null) byId[row.id].end = row.end;
+          if (!byId[row.id].barMs && row.barMs) byId[row.id].barMs = row.barMs;
         }
       });
       return Object.keys(byId).map(function (key) { return byId[key]; }).sort(function (a, b) {
@@ -1808,6 +2153,10 @@
     gunzipBytes: gunzipBytes,
     quotaDecision: quotaDecision,
     datasetsToBackfill: datasetsToBackfill,
+    planDatasetPrune: planDatasetPrune,
+    pruneRedundantDatasets: pruneRedundantDatasets,
+    normalizeRoot: normalizeRoot,
+    datasetPayloadBytes: datasetPayloadBytes,
     cloudRowsForBook: cloudRowsForBook,
     datasetStoragePath: datasetStoragePath,
     normalizeDatasetList: normalizeDatasetList,

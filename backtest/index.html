@@ -1043,7 +1043,7 @@
       <div class="bt-m-play" id="bt-m-play" role="group" aria-label="Replay playback"></div>
       <footer class="bt-m-dock" id="bt-m-dock">
         <div class="bt-m-sheet" id="bt-m-sheet" hidden>
-          <div class="bt-m-sheet-tabs" role="tablist" aria-label="Replay sheet">
+          <div class="bt-m-sheet-tabs" role="tablist" aria-label="Replay panels">
             <button type="button" data-m-tab="order" aria-selected="true">Order</button>
             <button type="button" data-m-tab="bracket" aria-selected="false">Bracket</button>
             <button type="button" data-m-tab="open" aria-selected="false">Open Positions</button>
@@ -1062,6 +1062,12 @@
             <div data-m-pane="replay" id="bt-m-pane-replay" hidden>
               <p class="bt-m-kicker">Step and select</p>
               <div class="bt-m-replay-extra" id="bt-m-replay-extra"></div>
+              <p class="bt-m-kicker">Timezone</p>
+              <div class="bt-m-tz" role="group" aria-label="Timezone">
+                <button type="button" data-m-tz="ET" aria-pressed="true">ET</button>
+                <button type="button" data-m-tz="CT" aria-pressed="false">CT</button>
+                <button type="button" data-m-tz="PT" aria-pressed="false">PT</button>
+              </div>
             </div>
           </div>
         </div>
@@ -1309,15 +1315,17 @@
   <script src="time.js?v=2"></script>
   <script src="parsers.js?v=2"></script>
   <script src="engine.js?v=16"></script>
-  <script src="store.js?v=14"></script>
+  <script src="store.js?v=15"></script>
   <script src="journal-adapter.js?v=1"></script>
   <script src="drawings.js?v=16"></script>
   <script src="pine.js?v=3"></script>
-  <script src="chart-ui.js?v=29"></script>
+  <script src="chart-window.js?v=1"></script>
+  <script src="data-jobs.js?v=1"></script>
+  <script src="chart-ui.js?v=31"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=18"></script>
   <script src="databento.js?v=3"></script>
-  <script src="backtest.js?v=41"></script>
+  <script src="backtest.js?v=43"></script>
 </body>
 </html>
