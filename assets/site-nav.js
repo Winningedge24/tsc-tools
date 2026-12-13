@@ -107,22 +107,23 @@
     catch (err) { return true; }
   }
 
-  function placeToggle() {
-    if (!toggle) return;
-    var bar = document.querySelector(".topbar-inner");
-    var brand = document.querySelector(".topbar-inner > .brand");
-    var docked = !mobile() && !document.body.classList.contains("sidebar-collapsed");
-    if (docked) {
-      if (toggle.parentElement !== menu) menu.insertBefore(toggle, menu.firstChild);
-      toggle.classList.add("is-docked");
-      menu.classList.add("has-docked-toggle");
-      return;
-    }
+  /* One hamburger, always immediately left of the TSC Tools brand. The open
+     sidebar used to move this same button to the panel's upper-right. */
+  function pinChromeLock() {
+    if (!toggle || !menu) return;
     toggle.classList.remove("is-docked");
     menu.classList.remove("has-docked-toggle");
-    if (!bar || toggle.parentElement === bar) return;
-    if (brand && brand.parentElement === bar) bar.insertBefore(toggle, brand);
-    else bar.insertBefore(toggle, bar.firstChild);
+    var bar = document.querySelector(".topbar-inner");
+    if (!bar) return;
+    var brand = bar.querySelector(".brand") || document.querySelector(".brand");
+    var lock = bar.querySelector(".tsc-chrome-lock");
+    if (!lock) {
+      lock = document.createElement("div");
+      lock.className = "tsc-chrome-lock";
+      bar.insertBefore(lock, bar.firstChild);
+    }
+    if (toggle.parentElement !== lock) lock.insertBefore(toggle, lock.firstChild);
+    if (brand && brand.parentElement !== lock) lock.appendChild(brand);
   }
 
   function applySidebar() {
@@ -144,7 +145,7 @@
     document.body.classList.toggle("sidebar-collapsed", collapsed);
     if (mobile()) document.documentElement.classList.remove("tsc-sidebar-collapsed");
     else document.documentElement.classList.toggle("tsc-sidebar-collapsed", collapsed);
-    placeToggle();
+    pinChromeLock();
   }
 
   function navIcon(name) {
