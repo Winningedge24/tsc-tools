@@ -341,7 +341,7 @@ class SharedChromeTests(unittest.TestCase):
                 self.assertIn('aria-controls="site-menu"', html)
                 self.assertIn('id="courses-panel"', html)
                 self.assertIn('id="more-panel"', html)
-                self.assertIn(">Home<", html)
+                self.assertIn(">Dashboard<", html)
                 self.assertIn("Trading Academy", html)
                 self.assertIn("Trading Words", html)
                 self.assertIn("Hype Tape", html)

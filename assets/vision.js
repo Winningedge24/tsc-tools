@@ -523,7 +523,12 @@
       var name = displayName(profile.name, currentUser, signedIn);
       var lineText = profileGreeting(new Date().getHours(), name, signedIn);
       hello.textContent = lineText;
-      if (page && typeof page.title === "string") page.title = lineText + " · TSC Tools";
+      if (page && typeof page.title === "string") {
+        var onHub = page.body && page.body.getAttribute("data-page") === "home";
+        var gateIn = page.documentElement.classList.contains("tsc-signed-in");
+        if (signedIn) page.title = lineText + " · TSC Tools";
+        else if (onHub && !gateIn) page.title = "TSC Tools · Traders Support Collective";
+      }
       var bio = plainBio(profile.bio);
       bioEl.textContent = bio || "Add a bio";
       bioEl.classList.toggle("is-empty", !bio);
