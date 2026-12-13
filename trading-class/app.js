@@ -3616,45 +3616,43 @@
     state.books[course] = data;
   }
 
-  fetch(BOOK_URL)
-    .then(function (res) {
-      if (!res.ok) throw new Error("missing book");
+  var BOOK_FILES = {
+    words: BOOK_URL,
+    tools: TOOLS_URL,
+    ict: ICT_URL,
+    grimes: GRIMES_URL,
+    deep: DEEP_URL
+  };
+
+  function loadBook(course) {
+    return fetch(BOOK_FILES[course]).then(function (res) {
+      if (!res.ok) throw new Error("missing " + course);
       return res.json();
-    })
-    .then(function (words) {
-      takeBook("words", words);
-      return fetch(TOOLS_URL).then(function (res) {
-        if (!res.ok) throw new Error("missing tools");
-        return res.json();
-      }).catch(function () { return null; });
-    })
-    .then(function (tools) {
-      takeBook("tools", tools);
-      return fetch(ICT_URL).then(function (res) {
-        if (!res.ok) throw new Error("missing ict");
-        return res.json();
-      }).catch(function () { return null; });
-    })
-    .then(function (ict) {
-      takeBook("ict", ict);
-      return fetch(GRIMES_URL).then(function (res) {
-        if (!res.ok) throw new Error("missing grimes");
-        return res.json();
-      }).catch(function () { return null; });
-    })
-    .then(function (grimes) {
-      takeBook("grimes", grimes);
-      return fetch(DEEP_URL).then(function (res) {
-        if (!res.ok) throw new Error("missing deep");
-        return res.json();
-      }).catch(function () { return null; });
-    })
-    .then(function (deep) {
-      takeBook("deep", deep);
-      render();
-      window.addEventListener("hashchange", render);
-    })
-    .catch(function () {
-      document.getElementById("app").innerHTML = '<div class="sheet"><p>The picture book could not be loaded.</p></div>';
+    }).then(function (data) {
+      takeBook(course, data);
+      return data;
     });
+  }
+
+  var routeNow = parseRoute();
+  var firstBook = routeNow.course && BOOK_FILES[routeNow.course] ? routeNow.course : "words";
+  var booksShown = false;
+  function showBooks() {
+    if (!COURSE_ORDER.some(function (key) { return state.books[key]; })) return;
+    if (!booksShown) {
+      booksShown = true;
+      window.addEventListener("hashchange", render);
+    }
+    render();
+  }
+  Promise.all(COURSE_ORDER.map(function (key) {
+    return loadBook(key).then(function () {
+      if (key === firstBook || key === "words") showBooks();
+    }).catch(function () { return null; });
+  })).then(function () {
+    if (!booksShown) throw new Error("missing book");
+    showBooks();
+  }).catch(function () {
+    document.getElementById("app").innerHTML = '<div class="sheet"><p>The picture book could not be loaded.</p></div>';
+  });
 })();

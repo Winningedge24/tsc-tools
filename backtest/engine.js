@@ -845,6 +845,263 @@
     return out;
   }
 
+  /* Incremental twins of the batch indicators. A replay precomputes the
+     series once, then push() / replaceLast() keep the same values as the
+     batch functions without walking from bar 0 on every forward tick. */
+  function sourcePrice(bar, name) {
+    if (!bar) return null;
+    var open = bar.o != null ? bar.o : bar.open;
+    var high = bar.h != null ? bar.h : bar.high;
+    var low = bar.l != null ? bar.l : bar.low;
+    var close = bar.c != null ? bar.c : bar.close;
+    if (name === "open") return open;
+    if (name === "high") return high;
+    if (name === "low") return low;
+    if (name === "hl2") return (Number(high) + Number(low)) / 2;
+    if (name === "hlc3") return (Number(high) + Number(low) + Number(close)) / 3;
+    if (name === "ohlc4") return (Number(open) + Number(high) + Number(low) + Number(close)) / 4;
+    return close;
+  }
+
+  function barHLC(bar) {
+    return {
+      h: Number(bar && (bar.h != null ? bar.h : bar.high)),
+      l: Number(bar && (bar.l != null ? bar.l : bar.low)),
+      c: Number(bar && (bar.c != null ? bar.c : bar.close))
+    };
+  }
+
+  function emaApply(period, state, value) {
+    var p = period | 0;
+    var sum = state ? state.sum : 0;
+    var count = state ? state.count : 0;
+    var prev = state ? state.prev : null;
+    var out = null;
+    if (!(p >= 1) || value == null || !isFinite(value)) {
+      return { sum: sum, count: count, prev: prev, out: null };
+    }
+    if (prev == null) {
+      sum += value;
+      count++;
+      if (count >= p) {
+        prev = sum / p;
+        out = prev;
+      }
+    } else {
+      var k = 2 / (p + 1);
+      prev = value * k + prev * (1 - k);
+      out = prev;
+    }
+    return { sum: sum, count: count, prev: prev, out: out };
+  }
+
+  function smaApply(period, state, value) {
+    var p = period | 0;
+    var buf = state && state.buf ? state.buf.slice() : [];
+    var sum = state ? state.sum : 0;
+    var out = null;
+    var v = Number(value);
+    if (!(p >= 1) || !isFinite(v)) {
+      buf = [];
+      sum = 0;
+    } else {
+      buf.push(v);
+      sum += v;
+      if (buf.length > p) sum -= buf.shift();
+      if (buf.length === p) out = sum / p;
+    }
+    return { buf: buf, sum: sum, out: out };
+  }
+
+  function rmaApply(period, state, value) {
+    var p = period | 0;
+    var sum = state ? state.sum : 0;
+    var count = state ? state.count : 0;
+    var prev = state ? state.prev : null;
+    var out = null;
+    if (!(p >= 1) || value == null || !isFinite(value)) {
+      return { sum: sum, count: count, prev: prev, out: null };
+    }
+    if (prev == null) {
+      sum += value;
+      count++;
+      if (count >= p) {
+        prev = sum / p;
+        out = prev;
+      }
+    } else {
+      prev = (prev * (p - 1) + value) / p;
+      out = prev;
+    }
+    return { sum: sum, count: count, prev: prev, out: out };
+  }
+
+  function rsiApply(period, state, price) {
+    var prevClose = state ? state.prevClose : null;
+    var gain = null;
+    var loss = null;
+    var finite = price != null && isFinite(price);
+    if (prevClose != null && finite) {
+      var change = price - prevClose;
+      gain = change > 0 ? change : 0;
+      loss = change < 0 ? -change : 0;
+    } else if (prevClose != null) {
+      gain = 0;
+      loss = 0;
+    }
+    var g = rmaApply(period, state && state.g, gain);
+    var l = rmaApply(period, state && state.l, loss);
+    var out = null;
+    if (g.out != null && l.out != null) {
+      if (l.out === 0) out = 100;
+      else out = 100 - 100 / (1 + g.out / l.out);
+    }
+    return { prevClose: finite ? price : prevClose, g: g, l: l, out: out };
+  }
+
+  function macdApply(fast, slow, signal, state, price) {
+    var f = emaApply(fast, state && state.f, price);
+    var s = emaApply(slow, state && state.s, price);
+    var line = (f.out == null || s.out == null) ? null : f.out - s.out;
+    var sig = emaApply(signal, state && state.sig, line);
+    var out = null;
+    if (line != null) {
+      out = {
+        macd: line,
+        signal: sig.out,
+        hist: sig.out == null ? null : line - sig.out
+      };
+    }
+    return { f: f, s: s, sig: sig, out: out };
+  }
+
+  function bbApply(period, mult, state, price) {
+    var mid = smaApply(period, state && state.mid, price);
+    var out = null;
+    if (mid.out != null && mid.buf && mid.buf.length) {
+      var p = mid.buf.length;
+      var sum = 0;
+      var m = Number(mult);
+      if (!isFinite(m)) m = 2;
+      for (var j = 0; j < p; j++) {
+        var d = mid.buf[j] - mid.out;
+        sum += d * d;
+      }
+      var dev = Math.sqrt(sum / p) * m;
+      out = { mid: mid.out, upper: mid.out + dev, lower: mid.out - dev };
+    }
+    return { mid: mid, out: out };
+  }
+
+  function kcApply(emaLen, atrLen, mult, state, bar, price) {
+    var hl = barHLC(bar);
+    var mid = emaApply(emaLen, state && state.mid, price);
+    var prevC = state ? state.prevC : null;
+    var tr = prevC == null ? hl.h - hl.l : Math.max(hl.h - hl.l, Math.abs(hl.h - prevC), Math.abs(hl.l - prevC));
+    var atr = rmaApply(atrLen, state && state.atr, tr);
+    var m = Number(mult);
+    if (!isFinite(m)) m = 2;
+    var out = null;
+    if (mid.out != null && atr.out != null) {
+      out = { mid: mid.out, upper: mid.out + m * atr.out, lower: mid.out - m * atr.out };
+    }
+    return { mid: mid, atr: atr, prevC: hl.c, out: out };
+  }
+
+  function dmiApply(diLen, adxLen, state, bar) {
+    var hl = barHLC(bar);
+    var prev = state && state.prevBar;
+    var tr;
+    var plusDM = null;
+    var minusDM = null;
+    if (!prev) tr = hl.h - hl.l;
+    else {
+      var up = hl.h - prev.h;
+      var down = prev.l - hl.l;
+      plusDM = up > down && up > 0 ? up : 0;
+      minusDM = down > up && down > 0 ? down : 0;
+      tr = Math.max(hl.h - hl.l, Math.abs(hl.h - prev.c), Math.abs(hl.l - prev.c));
+    }
+    var smPlus = rmaApply(diLen, state && state.smPlus, plusDM);
+    var smMinus = rmaApply(diLen, state && state.smMinus, minusDM);
+    var smTr = rmaApply(diLen, state && state.smTr, tr);
+    var lastPlus = state ? state.lastPlus : null;
+    var lastMinus = state ? state.lastMinus : null;
+    var rawP = null;
+    var rawM = null;
+    if (smPlus.out != null && smMinus.out != null && smTr.out) {
+      rawP = 100 * smPlus.out / smTr.out;
+      rawM = 100 * smMinus.out / smTr.out;
+    }
+    var plus;
+    var minus;
+    if (rawP == null || !isFinite(rawP)) plus = lastPlus;
+    else { plus = rawP; lastPlus = rawP; }
+    if (rawM == null || !isFinite(rawM)) minus = lastMinus;
+    else { minus = rawM; lastMinus = rawM; }
+    var dx = null;
+    if (plus != null && minus != null) {
+      var sum = plus + minus;
+      dx = Math.abs(plus - minus) / (sum === 0 ? 1 : sum);
+    }
+    var adx = rmaApply(adxLen, state && state.adx, dx);
+    var out = null;
+    if (!(plus == null && minus == null)) {
+      out = { plus: plus, minus: minus, adx: adx.out == null ? null : 100 * adx.out };
+    }
+    return {
+      prevBar: { h: hl.h, l: hl.l, c: hl.c },
+      smPlus: smPlus,
+      smMinus: smMinus,
+      smTr: smTr,
+      lastPlus: lastPlus,
+      lastMinus: lastMinus,
+      adx: adx,
+      out: out
+    };
+  }
+
+  function makeIndicator(type, params) {
+    var p = params || {};
+    var stepFn = null;
+    if (type === "ema") {
+      stepFn = function (state, bar) { return emaApply(p.length || 20, state, sourcePrice(bar, p.source || "close")); };
+    } else if (type === "sma") {
+      stepFn = function (state, bar) { return smaApply(p.length || 20, state, sourcePrice(bar, p.source || "close")); };
+    } else if (type === "rsi") {
+      stepFn = function (state, bar) { return rsiApply(p.length || 14, state, sourcePrice(bar, p.source || "close")); };
+    } else if (type === "macd") {
+      stepFn = function (state, bar) {
+        return macdApply(p.fast || 12, p.slow || 26, p.signal || 9, state, sourcePrice(bar, p.source || "close"));
+      };
+    } else if (type === "bb") {
+      stepFn = function (state, bar) {
+        return bbApply(p.length || 20, p.mult == null ? 2 : p.mult, state, sourcePrice(bar, p.source || "close"));
+      };
+    } else if (type === "kc") {
+      stepFn = function (state, bar) {
+        var src = p.source || "close";
+        return kcApply(p.length || 20, p.atr || 10, p.mult == null ? 2 : p.mult, state, bar, sourcePrice(bar, src));
+      };
+    } else if (type === "dmi") {
+      stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
+    }
+    if (!stepFn) return null;
+    var state = null;
+    var prior = null;
+    return {
+      push: function (bar) {
+        prior = state;
+        state = stepFn(state, bar);
+        return state ? state.out : null;
+      },
+      replaceLast: function (bar) {
+        state = stepFn(prior, bar);
+        return state ? state.out : null;
+      }
+    };
+  }
+
   /* Prop-firm evaluation presets. Checked December 7, 2026 against each
      firm's own help pages. Rules change — the page tells the trader to
      verify, and every number stays editable.
@@ -2082,6 +2339,7 @@
     rsi: rsi,
     macd: macd,
     dmi: dmi,
+    makeIndicator: makeIndicator,
     summarize: summarize,
     PROP_FIRMS: PROP_FIRMS,
     PROP_PLANS: PROP_PLANS,

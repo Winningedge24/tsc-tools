@@ -614,6 +614,90 @@ check("dmi adx matches wilder and ignores the future", function () {
   }
 });
 
+check("indicator stepper matches a one-shot series and a replaced bar", function () {
+  function samePoint(actual, expected) {
+    if (expected == null || typeof expected !== "object") {
+      if (expected == null) assert.strictEqual(actual, null);
+      else near(actual, expected, 1e-8);
+      return;
+    }
+    assert.ok(actual && typeof actual === "object", "expected an object point");
+    Object.keys(expected).forEach(function (key) {
+      if (expected[key] == null) assert.strictEqual(actual[key], null);
+      else near(actual[key], expected[key], 1e-8);
+    });
+  }
+  function walk(type, params, bars) {
+    var runner = engine.makeIndicator(type, params);
+    var out = [];
+    bars.forEach(function (bar) { out.push(runner.push(bar)); });
+    return { runner: runner, out: out };
+  }
+  var bars = [];
+  for (var i = 0; i < 96; i++) {
+    var c = 100 + Math.sin(i / 4) * 6 + (i % 7) * 0.35;
+    bars.push({ o: c - 0.4, h: c + 1.2, l: c - 1.1, c: c, t: 1700000000000 + i * 60000 });
+  }
+  var closes = bars.map(function (bar) { return bar.c; });
+  var hlc3 = bars.map(function (bar) { return (bar.h + bar.l + bar.c) / 3; });
+  function expectBatch(type, params) {
+    if (type === "ema") return engine.ema(params.source === "hlc3" ? hlc3 : closes, params.length || 20);
+    if (type === "sma") return engine.sma(closes, params.length || 20);
+    if (type === "rsi") return engine.rsi(closes, params.length || 14);
+    if (type === "macd") return engine.macd(closes, params.fast || 12, params.slow || 26, params.signal || 9);
+    if (type === "bb") return engine.bollinger(closes, params.length || 20, params.mult == null ? 2 : params.mult);
+    if (type === "kc") return engine.keltner(bars, params.length || 20, params.atr || 10, params.mult == null ? 2 : params.mult);
+    if (type === "dmi") return engine.dmi(bars, params.length || 14, params.smooth || 14);
+    return [];
+  }
+  [
+    ["ema", { length: 20 }],
+    ["ema", { length: 8, source: "hlc3" }],
+    ["sma", { length: 10 }],
+    ["rsi", { length: 14 }],
+    ["macd", { fast: 12, slow: 26, signal: 9 }],
+    ["bb", { length: 20, mult: 2 }],
+    ["kc", { length: 20, atr: 10, mult: 2 }],
+    ["dmi", { length: 14, smooth: 14 }]
+  ].forEach(function (spec) {
+    var batch = expectBatch(spec[0], spec[1]);
+    var stepped = walk(spec[0], spec[1], bars);
+    assert.strictEqual(stepped.out.length, batch.length, spec[0]);
+    for (var n = 0; n < batch.length; n++) samePoint(stepped.out[n], batch[n]);
+    var mutated = bars.map(function (bar) { return { o: bar.o, h: bar.h, l: bar.l, c: bar.c, t: bar.t }; });
+    var last = mutated[mutated.length - 1];
+    mutated[mutated.length - 1] = { o: last.o, h: last.h + 3, l: last.l - 2, c: last.c + 1.5, t: last.t };
+    var replaced = engine.makeIndicator(spec[0], spec[1]);
+    for (n = 0; n < bars.length; n++) replaced.push(bars[n]);
+    var lastPoint = replaced.replaceLast(mutated[mutated.length - 1]);
+    var again = expectBatch(spec[0], spec[1]);
+    if (spec[0] === "ema" && spec[1].source === "hlc3") {
+      again = engine.ema(mutated.map(function (bar) { return (bar.h + bar.l + bar.c) / 3; }), spec[1].length);
+    } else if (spec[0] === "ema") again = engine.ema(mutated.map(function (bar) { return bar.c; }), spec[1].length);
+    else if (spec[0] === "sma") again = engine.sma(mutated.map(function (bar) { return bar.c; }), spec[1].length);
+    else if (spec[0] === "rsi") again = engine.rsi(mutated.map(function (bar) { return bar.c; }), spec[1].length);
+    else if (spec[0] === "macd") again = engine.macd(mutated.map(function (bar) { return bar.c; }), 12, 26, 9);
+    else if (spec[0] === "bb") again = engine.bollinger(mutated.map(function (bar) { return bar.c; }), spec[1].length, spec[1].mult);
+    else if (spec[0] === "kc") again = engine.keltner(mutated, spec[1].length, spec[1].atr, spec[1].mult);
+    else again = engine.dmi(mutated, spec[1].length, spec[1].smooth);
+    samePoint(lastPoint, again[again.length - 1]);
+    var extra = { o: 110, h: 112, l: 109, c: 111, t: last.t + 60000 };
+    var pushed = replaced.push(extra);
+    var withExtra = mutated.concat([extra]);
+    var extended;
+    if (spec[0] === "ema" && spec[1].source === "hlc3") {
+      extended = engine.ema(withExtra.map(function (bar) { return (bar.h + bar.l + bar.c) / 3; }), spec[1].length);
+    } else if (spec[0] === "ema") extended = engine.ema(withExtra.map(function (bar) { return bar.c; }), spec[1].length);
+    else if (spec[0] === "sma") extended = engine.sma(withExtra.map(function (bar) { return bar.c; }), spec[1].length);
+    else if (spec[0] === "rsi") extended = engine.rsi(withExtra.map(function (bar) { return bar.c; }), spec[1].length);
+    else if (spec[0] === "macd") extended = engine.macd(withExtra.map(function (bar) { return bar.c; }), 12, 26, 9);
+    else if (spec[0] === "bb") extended = engine.bollinger(withExtra.map(function (bar) { return bar.c; }), spec[1].length, spec[1].mult);
+    else if (spec[0] === "kc") extended = engine.keltner(withExtra, spec[1].length, spec[1].atr, spec[1].mult);
+    else extended = engine.dmi(withExtra, spec[1].length, spec[1].smooth);
+    samePoint(pushed, extended[extended.length - 1]);
+  });
+});
+
 check("prop drawdown types, daily loss, and contract cap", function () {
   var day1 = Date.UTC(2024, 0, 2, 15, 0);
   var day2 = Date.UTC(2024, 0, 3, 15, 0);
