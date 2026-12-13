@@ -317,7 +317,8 @@
     var specs = [
       { file: "trading-class/book.json", short: "Trading Words", readHash: "trading-class/#/read/{id}/0" },
       { file: "trading-class/indicators.json", short: "Indicators", readHash: "trading-class/#/tools/read/{id}/0" },
-      { file: "trading-class/ict.json", short: "ICT", readHash: "trading-class/#/ict/read/{id}/0" }
+      { file: "trading-class/ict.json", short: "ICT", readHash: "trading-class/#/ict/read/{id}/0" },
+      { file: "trading-class/grimes.json", short: "Price Action", readHash: "trading-class/#/grimes/read/{id}/0" }
     ];
     Promise.all(specs.map(function (spec) {
       return fetch(spec.file).then(function (response) { return response.json(); }).then(function (book) {

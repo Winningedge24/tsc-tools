@@ -12,7 +12,9 @@ Open the shelf and pick a course.
 
 **ICT Concepts** is the Inner Circle Trader book. Same cards. It covers the ideas beginners hear first: structure, liquidity, fair value gaps, order blocks, premium and discount, sessions, and one simple story with the loss named first. It is a framework, not a promise. Each short name is spelled out the first time it appears.
 
-The app is static: `index.html`, `styles.css`, `app.js`, [`book.json`](book.json), [`indicators.json`](indicators.json), and [`ict.json`](ict.json). The sticky menu and page colors come from the shared site sheet at `../assets/site.css`. There is no account. Progress for all three courses stays in `localStorage` on your device. Nothing calls an AI model or a live data API.
+**Price Action** is the Adam Grimes book, from *The Art and Science of Technical Analysis*. Same cards. A picture guide shows a pivot, a leg, a pullback, a range, a breakout, a failure test, an anti, and a climax. Four short modules cover market cycles, trend strength, the four setups (with the entry and the stop), and why one trade is still a coin flip. The last chapter is a picture quiz with a score and a try-again button.
+
+The app is static: `index.html`, `styles.css`, `app.js`, [`book.json`](book.json), [`indicators.json`](indicators.json), [`ict.json`](ict.json), and [`grimes.json`](grimes.json). The sticky menu and page colors come from the shared site sheet at `../assets/site.css`. There is no account. Progress for all four courses stays in `localStorage` on your device. Nothing calls an AI model or a live data API.
 
 [`trading_class.py`](../trading_class.py) can post one Trading Words chapter to Discord. The action is `workflow_dispatch` only until a sample is approved. Pass `--book` to preview another course instead.
 
@@ -20,4 +22,5 @@ The app is static: `index.html`, `styles.css`, `app.js`, [`book.json`](book.json
 python trading_class.py --lesson 1 --render /tmp/chapter1.md
 python trading_class.py --book trading-class/indicators.json --lesson 1 --render /tmp/indicators1.md
 python trading_class.py --book trading-class/ict.json --lesson 1 --render /tmp/ict1.md
+python trading_class.py --book trading-class/grimes.json --lesson 1 --render /tmp/grimes1.md
 ```
