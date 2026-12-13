@@ -2798,5 +2798,175 @@ function runSessionDeviceSync() {
   });
 }
 
+check("funded payout eligibility, balance, and net profit", function () {
+  var catalog = require("./data/prop-firms.json");
+  var store = require("./store.js");
+  function firm(id) {
+    for (var i = 0; i < catalog.firms.length; i++) if (catalog.firms[i].id === id) return catalog.firms[i];
+    return null;
+  }
+  function plan(firmId, planId) {
+    var row = firm(firmId);
+    var found = null;
+    (row.plans || []).forEach(function (item) { if (item.id === planId) found = item; });
+    return found;
+  }
+  catalog.firms.forEach(function (row) {
+    row.plans.forEach(function (item) {
+      assert.ok(item.payout, item.id);
+      assert.ok(item.payout.split > 0 && item.payout.split <= 1, item.id);
+      assert.ok(item.payout.postPayoutMll === "lock-start" || item.payout.postPayoutMll === "keep", item.id);
+    });
+  });
+  var topstep = plan("topstep", "topstep_combine_standard").payout;
+  assert.strictEqual(topstep.minWinningDays, 5);
+  assert.strictEqual(topstep.winningDayMin, 150);
+  assert.strictEqual(topstep.split, 0.9);
+  assert.strictEqual(topstep.minPayout, 125);
+  function day(n) { return time.etWallToUtcMs(2026, 1, n, 10, 0, 0); }
+  function trades(days, pnl) {
+    return days.map(function (n) { return { pnl: pnl, exitTime: day(n) }; });
+  }
+  var base = {
+    accountSize: 50000,
+    maxDD: 2000,
+    balance: 54000,
+    floor: 52000,
+    cursorTime: day(10),
+    cursor: 40,
+    payouts: [],
+    rules: topstep
+  };
+  var denied = engine.quotePayout(Object.assign({}, base, { stage: "eval", trades: trades([5, 6, 7, 8, 9], 800) }));
+  assert.strictEqual(denied.eligible, false);
+  assert.strictEqual(denied.funded, false);
+  assert.ok(denied.block.indexOf("Available once funded") === 0);
+  var earlyCommit = engine.commitPayout(Object.assign({}, base, { stage: "eval", amount: 2000, trades: trades([5, 6, 7, 8, 9], 800) }));
+  assert.strictEqual(earlyCommit.ok, false);
+
+  var short = engine.quotePayout(Object.assign({}, base, { stage: "funded", status: "Active", trades: trades([5, 6, 7, 8], 800) }));
+  assert.strictEqual(short.eligible, false);
+  var winning = null;
+  short.checks.forEach(function (check) { if (check.id === "winning") winning = check; });
+  assert.ok(winning && winning.pass === false);
+  assert.ok(winning.detail.indexOf("4/5") === 0);
+
+  var apex = plan("apex", "apex_intraday_standard").payout;
+  var thin = engine.quotePayout({
+    stage: "funded",
+    status: "Active",
+    accountSize: 50000,
+    maxDD: 2000,
+    balance: 51000,
+    floor: 49000,
+    cursorTime: day(10),
+    trades: trades([5, 6, 7, 8, 9], 200),
+    payouts: [],
+    rules: apex
+  });
+  assert.strictEqual(thin.eligible, false);
+  var buffer = null;
+  thin.checks.forEach(function (check) { if (check.id === "buffer") buffer = check; });
+  assert.ok(buffer && buffer.pass === false);
+  assert.ok(thin.block.indexOf("Safety buffer") === 0);
+
+  var readyTrades = trades([5, 6, 7, 8, 9], 800);
+  var ready = engine.quotePayout(Object.assign({}, base, { stage: "funded", status: "Active", trades: readyTrades, amount: 2000 }));
+  assert.strictEqual(ready.eligible, true);
+  assert.strictEqual(ready.maxWithdrawable, 2000);
+  assert.strictEqual(ready.netToYou, 1800);
+  assert.strictEqual(ready.floorAfter, 50000);
+  assert.strictEqual(engine.payoutAmountIssue(50, ready), "Minimum payout is $125.00.");
+  assert.ok(engine.payoutAmountIssue(5000, ready).indexOf("Maximum withdrawable") === 0);
+
+  var committed = engine.commitPayout(Object.assign({}, base, { stage: "funded", status: "Active", trades: readyTrades, amount: 2000 }));
+  assert.strictEqual(committed.ok, true);
+  assert.strictEqual(committed.withdrawn, 2000);
+  assert.strictEqual(committed.balanceAfter, 52000);
+  assert.strictEqual(committed.floorAfter, 50000);
+  assert.strictEqual(committed.mllFrozen, true);
+  assert.strictEqual(committed.mllLock, 50000);
+  assert.strictEqual(committed.payouts.length, 1);
+  assert.strictEqual(committed.payout.net, 1800);
+  assert.strictEqual(committed.payout.gross, 2000);
+  assert.strictEqual(committed.payout.split, 0.9);
+  assert.strictEqual(committed.payoutCycleAt, day(10));
+
+  var view = engine.evaluateProp(readyTrades, {
+    enabled: true,
+    accountSize: 50000,
+    maxLoss: 2000,
+    profitTarget: 3000,
+    drawdownType: "eod",
+    trailLock: "none",
+    withdrawn: committed.withdrawn,
+    mllLock: committed.mllLock,
+    cursorTime: day(11)
+  });
+  assert.strictEqual(view.balance, 52000);
+  assert.strictEqual(view.floor, 50000);
+  assert.strictEqual(view.failed, false);
+  var breached = engine.evaluateProp(readyTrades, {
+    enabled: true,
+    accountSize: 50000,
+    maxLoss: 2000,
+    profitTarget: 3000,
+    drawdownType: "eod",
+    trailLock: "none",
+    withdrawn: 2000,
+    cursorTime: day(11)
+  });
+  assert.strictEqual(breached.floor, 52000);
+  assert.strictEqual(breached.failed, true);
+
+  var again = engine.quotePayout({
+    stage: "funded",
+    status: "Active",
+    accountSize: 50000,
+    maxDD: 2000,
+    balance: view.balance,
+    floor: view.floor,
+    cursorTime: day(11),
+    trades: readyTrades,
+    payouts: committed.payouts,
+    payoutCycleAt: committed.payoutCycleAt,
+    rules: topstep
+  });
+  var reset = null;
+  again.checks.forEach(function (check) { if (check.id === "winning") reset = check; });
+  assert.ok(reset && reset.pass === false);
+  assert.ok(reset.detail.indexOf("0/5") === 0);
+  assert.strictEqual(again.eligible, false);
+
+  var accounts = [
+    { firm: "topstep", stage: "eval", charges: [{ kind: "purchase", amount: 49 }, { kind: "activation", amount: 149 }] },
+    { firm: "topstep", stage: "funded", payouts: committed.payouts, charges: [] }
+  ];
+  var roi = engine.roiSummary(accounts);
+  assert.strictEqual(roi.payouts, 1800);
+  assert.strictEqual(roi.spending, 198);
+  assert.strictEqual(roi.net, 1602);
+  assert.strictEqual(roi.net, roi.payouts - roi.spending);
+
+  var payload = store.sessionPayload({
+    id: "11111111-1111-4111-8111-111111111111",
+    name: "Replay",
+    accounts: [{
+      firm: "topstep",
+      stage: "funded",
+      payouts: committed.payouts,
+      withdrawn: committed.withdrawn,
+      mllLock: committed.mllLock,
+      mllFrozen: true,
+      payoutCycleAt: committed.payoutCycleAt
+    }]
+  }, "11111111-1111-4111-8111-111111111111");
+  assert.strictEqual(payload.accounts[0].payouts[0].net, 1800);
+  assert.strictEqual(payload.accounts[0].withdrawn, 2000);
+  var cloud = store.sessionFromCloudRow({ id: payload.id, name: "Replay", data: payload });
+  assert.strictEqual(cloud.session.accounts[0].mllLock, 50000);
+  assert.strictEqual(cloud.session.accounts[0].payouts[0].balanceAfter, 52000);
+});
+
 if (pending.length) Promise.all(pending).then(runSessionDeviceSync).then(finish);
 else runSessionDeviceSync().then(finish);

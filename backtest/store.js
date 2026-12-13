@@ -1536,6 +1536,8 @@
     return n;
   }
 
+  /* The whole session, including each account's charges and payout history,
+     is the JSON stored in localStorage, IndexedDB, and the Supabase row. */
   function sessionPayload(session, activeId) {
     if (!session || session.id == null || session.id === "" || session.partial) return null;
     var data = cloneBook(session);

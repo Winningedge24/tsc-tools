@@ -8398,3 +8398,94 @@ html[data-theme="dark"] .bt-ind-modal-backdrop { background: rgba(0, 0, 0, 0.55)
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.bt-payout-dialog { width: min(36rem, calc(100vw - 24px)); }
+.bt-payout-dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.bt-payout-dialog input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.bt-pay-btn {
+  background: #143d73;
+  color: #fff;
+  border: 0;
+  font-weight: 800;
+}
+.bt-pay-btn:hover,
+.bt-pay-btn:focus-visible { background: #0e2d57; color: #fff; }
+.bt-pay-btn:disabled,
+.bt-pay-btn[disabled] {
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.bt-pay-note {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.bt-pay-stats,
+.bt-pay-impact,
+.bt-roi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+.bt-pay-stats p,
+.bt-pay-impact p,
+.bt-roi-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.bt-pay-stats span,
+.bt-pay-impact span,
+.bt-roi-line span { color: var(--muted); font-weight: 700; }
+.bt-pay-checks {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bt-pay-check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-2, #f4f6f8);
+  font-size: 0.9rem;
+}
+.bt-pay-check b { margin-right: 6px; }
+.bt-pay-mark { font-weight: 800; line-height: 1.3; }
+.bt-pay-check.is-pass .bt-pay-mark,
+.bt-roi-net.is-up,
+.bt-roi-net.is-up strong { color: var(--ok, #0f6b3c); }
+.bt-pay-check.is-fail .bt-pay-mark,
+.bt-roi-net.is-down,
+.bt-roi-net.is-down strong { color: var(--danger, #9b2c2c); }
+.bt-pay-amount { display: flex; gap: 8px; align-items: center; }
+.bt-pay-amount input { flex: 1; min-width: 0; }
+.bt-pay-block { margin: 0 0 8px; font-weight: 700; }
+.bt-pay-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bt-pay-history li { display: flex; flex-direction: column; gap: 2px; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.bt-payout-dialog h3 { margin: 4px 0; font-size: 0.95rem; }
+.bt-payout-dialog .bt-sheet-head { padding-bottom: 0; }
+.bt-payout-dialog .bt-sheet-body { display: flex; flex-direction: column; gap: 6px; }
+.bt-acct-spent .bt-roi,
+.bt-prop-spend .bt-roi { margin-bottom: 6px; }
