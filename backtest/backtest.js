@@ -7855,7 +7855,7 @@
 
   function roiMarkup(list) {
     var roi = engine.roiSummary(list || []);
-    var cls = roi.net > 0 ? " is-up" : (roi.net < 0 ? " is-down" : "");
+    var cls = roi.net < 0 ? " is-down" : " is-up";
     return "<div class=\"bt-roi\">" +
       "<p class=\"bt-roi-line\"><span>Total payouts received</span><strong>" + esc(engine.money(roi.payouts)) + "</strong></p>" +
       "<p class=\"bt-roi-line\"><span>Total prop spending</span><strong>" + esc(engine.money(roi.spending)) + "</strong></p>" +
@@ -8250,10 +8250,14 @@
 
   function spendText(list) {
     var parts = engine.spendBreakdown(list);
-    return roiMarkup(list) +
-      "<span>Spent on evals: " + esc(engine.money(parts.evals)) + "</span>" +
-      "<span>Spent on activations: " + esc(engine.money(parts.activations)) + "</span>" +
-      "<span>Total spent on prop firms: " + esc(engine.money(parts.total)) + "</span>";
+    return "<div class=\"bt-acct-summary\">" +
+      "<p class=\"bt-acct-summary-kicker\">SUMMARY</p>" +
+      roiMarkup(list) +
+      "<ul class=\"bt-acct-summary-spent\">" +
+      "<li><span>Spent on evals</span><strong>" + esc(engine.money(parts.evals)) + "</strong></li>" +
+      "<li><span>Spent on activations</span><strong>" + esc(engine.money(parts.activations)) + "</strong></li>" +
+      "<li><span>Total spent on prop firms</span><strong>" + esc(engine.money(parts.total)) + "</strong></li>" +
+      "</ul></div>";
   }
 
   function paintSpend(list) {
@@ -8431,6 +8435,7 @@
     if (panel) panel.hidden = true;
     if (btn) btn.setAttribute("aria-expanded", "false");
     placeAccountPanel();
+    syncMobileSheetChrome();
   }
 
   function toggleAccountPanel() {
@@ -8442,6 +8447,7 @@
     btn.setAttribute("aria-expanded", open ? "true" : "false");
     if (open) renderAccountList();
     placeAccountPanel();
+    syncMobileSheetChrome();
   }
 
   function renderAccountList() {
@@ -9664,11 +9670,22 @@
 
   function paintMobileAccountExtras() {
     var roi = $("bt-m-roi");
-    if (roi) roi.innerHTML = "<h3>Net profit vs. spending</h3>" + roiMarkup(S.accounts);
+    if (roi) roi.innerHTML = spendText(S.accounts);
     var hist = $("bt-m-payhist");
     if (!hist) return;
     var acct = accountByN(S.selectedAccount);
     hist.innerHTML = acct ? payoutHistoryHtml(acct.payouts) : "<h3>Payout history</h3><p class=\"note\">No payouts yet.</p>";
+  }
+
+  function mobileOverlayOpen() {
+    function showing(el) { return !!(el && !el.hidden); }
+    if (document.querySelector("dialog[open]")) return true;
+    return showing($("bt-m-trade")) || showing($("bt-m-account-sheet")) || showing($("bt-m-more-sheet")) ||
+      showing($("acct-panel")) || showing($("ind-modal")) || showing($("ind-menu"));
+  }
+
+  function syncMobileSheetChrome() {
+    document.body.classList.toggle("is-m-sheet", document.body.classList.contains("bt-mobile-replay") && mobileOverlayOpen());
   }
 
   function setMobileAccountSheet(open) {
@@ -9677,12 +9694,14 @@
     sheet.hidden = !open;
     var btn = $("bt-m-account");
     if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+    syncMobileSheetChrome();
     if (!open) return;
     closeAccountPanel();
     if ($("panel-prop")) $("panel-prop").hidden = false;
     renderAccountList();
     if (typeof renderProp === "function") renderProp();
     paintMobileAccountExtras();
+    syncMobileSheetChrome();
   }
 
   function mountMobileReplay() {
@@ -9786,6 +9805,7 @@
     var handle = $("bt-m-handle");
     if (handle) handle.setAttribute("aria-expanded", open ? "true" : "false");
     if (open) showMobileSheetTab("trade");
+    syncMobileSheetChrome();
     if (window.requestAnimationFrame) {
       requestAnimationFrame(function () { requestAnimationFrame(refitMobileChart); });
     }
@@ -9804,6 +9824,7 @@
     mobileHomes = null;
     document.body.classList.remove("bt-mobile-replay");
     document.body.classList.remove("is-m-panel");
+    document.body.classList.remove("is-m-sheet");
     renderAccountSwitcher();
     for (var i = homes.length - 1; i >= 0; i--) {
       var home = homes[i];
@@ -9941,6 +9962,7 @@
       if (!moreSheet || !moreBtn) return;
       moreSheet.hidden = !open;
       moreBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      syncMobileSheetChrome();
       if (open) {
         if ($("side-sessions")) $("side-sessions").hidden = false;
         if ($("panel-settings")) $("panel-settings").hidden = false;
