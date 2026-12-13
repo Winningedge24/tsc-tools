@@ -1701,12 +1701,7 @@
     var step = steps[guideIndex];
     doc.getElementById("guide-title").textContent = step.question ? step.title : step.title;
     doc.getElementById("guide-step-label").textContent = step.question ? (step.question + " of 3") : (step.kind === "summary" ? "Review" : "Trade details");
-    var bar = doc.getElementById("guide-progress");
-    var pct = Math.round(((guideIndex + 1) / steps.length) * 100);
-    bar.setAttribute("aria-valuenow", String(guideIndex + 1));
-    bar.setAttribute("aria-valuemax", String(steps.length));
-    bar.setAttribute("aria-valuetext", "Step " + (guideIndex + 1) + " of " + steps.length);
-    bar.innerHTML = '<span class="progress-fill" style="width:' + pct + '%"></span>';
+    paintTourProgress(doc.getElementById("guide-progress"), guideIndex, steps.length);
     doc.getElementById("guide-tip").textContent = "Why we track this: " + (step.tip || "");
     doc.getElementById("guide-skip").hidden = !step.optional;
     doc.getElementById("guide-back").hidden = guideIndex === 0;
@@ -2088,16 +2083,50 @@
     ["Grade the work, not the money", "A loss can be an A when you followed the plan. A win can be a D when you broke a rule."],
     ["Read one line before the next trade", "The coaching line is a rule, not a vibe. Revenge, FOMO, or a lucky break of the plan means do not size up."]
   ];
+  function paintTourProgress(bar, stepIndex, total) {
+    if (!bar) return;
+    var html = "";
+    var i;
+    for (i = 0; i < total; i++) {
+      html += '<span class="tour-seg' + (i <= stepIndex ? " is-on" : "") + '"></span>';
+    }
+    bar.innerHTML = html;
+    bar.setAttribute("aria-valuemin", "1");
+    bar.setAttribute("aria-valuemax", String(total));
+    bar.setAttribute("aria-valuenow", String(stepIndex + 1));
+    bar.setAttribute("aria-valuetext", "Step " + (stepIndex + 1) + " of " + total);
+  }
   function openCoach() {
     coachIndex = 0;
     paintCoach();
-    doc.getElementById("coach-dialog").showModal();
+    var dialog = doc.getElementById("coach-dialog");
+    dialog.showModal();
+    lockCoachSize(dialog);
   }
   function paintCoach() {
     doc.getElementById("coach-title").textContent = coachSlides[coachIndex][0];
     doc.getElementById("coach-body").textContent = coachSlides[coachIndex][1];
     doc.getElementById("coach-next").textContent = coachIndex === coachSlides.length - 1 ? "Start logging" : "Next";
+    paintTourProgress(doc.getElementById("coach-progress"), coachIndex, coachSlides.length);
   }
+  function lockCoachSize(dialog) {
+    if (!dialog || !dialog.open) return;
+    var saved = coachIndex;
+    var max = 0;
+    var i;
+    dialog.style.minHeight = "0px";
+    for (i = 0; i < coachSlides.length; i++) {
+      coachIndex = i;
+      paintCoach();
+      max = Math.max(max, dialog.getBoundingClientRect().height);
+    }
+    dialog.style.minHeight = Math.ceil(max) + "px";
+    coachIndex = saved;
+    paintCoach();
+  }
+  window.addEventListener("resize", function () {
+    lockCoachSize(doc.getElementById("coach-dialog"));
+  });
   function stepCoach() {
     if (coachIndex === coachSlides.length - 1) { finishCoach(); return; }
     coachIndex += 1;

@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=1">
-  <link rel="stylesheet" href="journal.css?v=12">
+  <link rel="stylesheet" href="journal.css?v=14">
 </head>
 <body data-page="journal">
   <a class="skip" href="#content">Skip to content</a>
@@ -487,13 +487,13 @@
     </div>
   </dialog>
 
-  <dialog id="guide-dialog" class="journal-dialog guide-dialog tool" aria-labelledby="guide-title">
+  <dialog id="guide-dialog" class="journal-dialog guide-dialog guide-tour tool" aria-labelledby="guide-title">
     <form id="guide-form" class="dialog-body" autocomplete="off">
       <div class="section-head">
         <h2 id="guide-title">Log a trade</h2>
         <button type="button" class="btn" id="guide-close">Close</button>
       </div>
-      <div class="progress" id="guide-progress" role="progressbar" aria-valuemin="1" aria-valuemax="12" aria-valuenow="1"></div>
+      <div class="tour-progress" id="guide-progress" role="progressbar" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1" aria-label="Guide progress"></div>
       <p class="step-kicker" id="guide-step-label"></p>
       <div id="guide-step"></div>
       <p class="why-tip" id="guide-tip"></p>
@@ -507,11 +507,12 @@
     </form>
   </dialog>
 
-  <dialog id="coach-dialog" class="journal-dialog tool" aria-labelledby="coach-title">
+  <dialog id="coach-dialog" class="journal-dialog guide-tour tool" aria-labelledby="coach-title">
     <div class="dialog-body">
+      <div class="tour-progress" id="coach-progress" role="progressbar" aria-valuemin="1" aria-valuemax="3" aria-valuenow="1" aria-label="Tour progress"></div>
       <h2 id="coach-title">How a journal helps</h2>
       <p id="coach-body"></p>
-      <div class="journal-actions">
+      <div class="journal-actions guide-nav">
         <button type="button" class="btn" id="coach-skip">Skip</button>
         <button type="button" class="btn primary" id="coach-next">Next</button>
       </div>
@@ -658,13 +659,13 @@
     </div>
   </dialog>
 
-  <dialog id="reflect-dialog" class="journal-dialog guide-dialog tool" aria-labelledby="reflect-title">
+  <dialog id="reflect-dialog" class="journal-dialog guide-dialog guide-tour tool" aria-labelledby="reflect-title">
     <div class="dialog-body">
       <div class="section-head">
         <h2 id="reflect-title">Journal</h2>
         <button type="button" class="btn" id="reflect-dialog-close">Close</button>
       </div>
-      <div class="progress" id="reflect-progress"></div>
+      <div class="tour-progress" id="reflect-progress" role="progressbar" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1" aria-label="Journal progress"></div>
       <p class="step-kicker" id="reflect-kicker"></p>
       <p class="why-tip" id="reflect-prompt"></p>
       <div id="reflect-step"></div>
@@ -703,8 +704,8 @@
   <script src="journal.js?v=10"></script>
   <script src="capture.js?v=9"></script>
   <script src="sync.js?v=9"></script>
-  <script src="journal-ui.js?v=11"></script>
-  <script src="capture-ui.js?v=9"></script>
+  <script src="journal-ui.js?v=12"></script>
+  <script src="capture-ui.js?v=10"></script>
   <script src="sync-ui.js?v=10"></script>
 </body>
 </html>
