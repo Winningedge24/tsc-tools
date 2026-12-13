@@ -1250,6 +1250,10 @@ html[data-theme="dark"] .bt-chart-busy-dim { background: rgba(8, 10, 12, 0.32); 
   stroke-width: 1.5;
   display: block;
 }
+.bt-leg-tools .bt-iconbtn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
 .bt-leg-tools [data-act="gear"] svg { stroke-linejoin: miter; }
 .bt-leg-fold { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
 .bt-leg-caret, .bt-leg-pill {
@@ -1362,18 +1366,27 @@ body.bt-pane-resize * { cursor: row-resize !important; user-select: none !import
 }
 .bt-pane-grip:hover::after,
 .bt-pane-grip:focus-visible::after { background: var(--accent); }
+.bt-plot.is-max-hidden,
+.bt-pane-split.is-max-hidden,
 body.bt-mode-replay .bt-plot.is-max-hidden,
 .bt-pane.is-max-hidden,
 .bt-chart-pane.is-max-hidden,
 #pane-stack.is-max-hidden { display: none !important; }
-body.bt-mode-replay .bt-pane-stack.is-fill {
-  flex: 1 1 auto;
-  min-height: 0;
+body.bt-mode-replay .bt-pane-stack.is-fill,
+#pane-stack.is-fill {
+  display: flex !important;
+  flex-direction: column;
+  flex: 1 1 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
 }
-body.bt-mode-replay .bt-pane.is-maximized {
-  flex: 1 1 auto;
-  height: auto !important;
-  min-height: 0;
+.bt-plot.is-maximized,
+body.bt-mode-replay .bt-pane.is-maximized,
+.bt-pane.is-maximized {
+  flex: 1 1 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
   max-height: none !important;
 }
 body.bt-mode-replay .bt-chart-pane { position: relative; }
