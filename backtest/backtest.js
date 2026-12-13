@@ -637,6 +637,7 @@
     if (!S.candle) return;
     var options = opts || {};
     if (reset) options.jump = true;
+    if (reset && chartUi && chartUi.clearUserView) chartUi.clearUserView();
     var step = !!options.step;
     var keepRange = !!options.keepRange;
     var plan = planChartWindow(options);
@@ -645,7 +646,8 @@
     S.painting = true;
     var range = null;
     try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
-    var follow = !range || !S.painted.length || range.to >= S.painted.length - 3;
+    var heldView = !!(chartUi && chartUi.userHoldsView && chartUi.userHoldsView());
+    var follow = !heldView && (!range || !S.painted.length || range.to >= S.painted.length - 3);
     var all = loadWindowCandles(plan);
     if (!all) {
       S.painting = false;
@@ -670,6 +672,8 @@
     }
     var stable = plan.mode === "extend" || plan.mode === "hold";
     var canUpdate = !reset && !keepRange && !options.edge && stable && (sameWindow || appended);
+    if (chartUi && chartUi.beginSeriesUpdate) chartUi.beginSeriesUpdate();
+    try {
     if (chartUi && chartUi.paintPrice) chartUi.paintPrice(rows, canUpdate);
     else if (S.candle) {
       if (canUpdate) {
@@ -695,6 +699,9 @@
     if (chartUi && chartUi.paintSecondary && workspaceLayout && workspaceLayout.charts && workspaceLayout.charts.open) {
       chartUi.paintSecondary(S.bars, S.cursor);
     }
+    } finally {
+      if (chartUi && chartUi.endSeriesUpdate) chartUi.endSeriesUpdate();
+    }
     if (options.edge && keepRange && range) {
       var added = 0;
       if (prevFirst != null) {
@@ -707,9 +714,16 @@
       try {
         S.chart.timeScale().setVisibleLogicalRange({ from: range.from + added, to: range.to + added });
       } catch (errEdge) { /* ignore */ }
-    } else if (keepRange && range) {
+    } else if ((keepRange || heldView) && range) {
       glideGen += 1;
-      try { S.chart.timeScale().setVisibleLogicalRange(range); } catch (err4) { /* ignore */ }
+      if (S.rangeRaf) {
+        cancelAnimationFrame(S.rangeRaf);
+        S.rangeRaf = 0;
+      }
+      if (chartUi && chartUi.restoreRange) chartUi.restoreRange(range);
+      else {
+        try { S.chart.timeScale().setVisibleLogicalRange(range); } catch (err4) { /* ignore */ }
+      }
     } else if (reset || !range) {
       glideGen += 1;
       S.chart.timeScale().setVisibleLogicalRange({
@@ -717,6 +731,7 @@
         to: rows.length + 5
       });
     } else if (follow && rows.length) {
+      if (range && chartUi && chartUi.restoreRange) chartUi.restoreRange(range);
       var width = Math.max(20, range.to - range.from);
       var target = {
         from: rows.length - width + 5,
@@ -12689,6 +12704,13 @@
         }, 0);
       },
       busyChange: busyChange,
+      onUserPan: function () {
+        glideGen += 1;
+        if (S.rangeRaf) {
+          cancelAnimationFrame(S.rangeRaf);
+          S.rangeRaf = 0;
+        }
+      },
       onVisibleRange: function (range) {
         if (!range || !S.bars.length || S.painting) return;
         var edge = chartWindow ? chartWindow.EDGE : 48;

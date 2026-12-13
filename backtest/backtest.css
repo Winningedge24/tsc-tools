@@ -1287,8 +1287,42 @@ html[data-theme="dark"] .bt-chart-busy-dim { background: rgba(8, 10, 12, 0.32); 
   z-index: 5;
   min-width: 120px;
 }
-.bt-pane-stack { display: flex; flex-direction: column; }
-.bt-pane { position: relative; height: 132px; width: 100%; border-top: 1px solid var(--line-strong); background: var(--surface); }
+.bt-pane-stack { display: flex; flex-direction: column; min-height: 0; }
+.bt-pane-stack[hidden] { display: none !important; }
+.bt-pane { position: relative; height: 132px; width: 100%; border-top: 1px solid var(--line-strong); background: var(--surface); overflow: hidden; }
+.bt-pane-split {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 6px;
+  width: 100%;
+  height: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+}
+.bt-pane-split::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 2px;
+  height: 2px;
+  background: var(--line-strong);
+}
+.bt-pane-split:hover::before,
+.bt-pane-split:focus-visible::before,
+.bt-pane-split.is-active::before {
+  top: 1px;
+  height: 4px;
+  background: var(--accent);
+}
+.bt-pane-split:focus-visible { outline: none; }
+body.bt-pane-resize,
+body.bt-pane-resize * { cursor: row-resize !important; user-select: none !important; }
 .bt-pane.is-settings { z-index: 6; }
 .bt-pane-legend {
   position: absolute;
@@ -1310,6 +1344,29 @@ html[data-theme="dark"] .bt-chart-busy-dim { background: rgba(8, 10, 12, 0.32); 
 .bt-pane-legend .bt-leg,
 .bt-pane-legend .bt-leg button,
 .bt-pane-legend .bt-settings { pointer-events: auto; }
+body.bt-mode-replay .bt-pane { border-top: 0; min-height: 0; }
+body.bt-mode-replay .bt-pane.is-compact .bt-pane-legend {
+  top: 0;
+  left: 4px;
+  gap: 0;
+  max-width: calc(100% - 62px);
+  font-size: 10px;
+  line-height: 1.05;
+}
+body.bt-mode-replay .bt-pane.is-compact .bt-leg,
+body.bt-mode-replay .bt-pane.is-compact .bt-leg-hit {
+  flex-wrap: nowrap;
+  min-height: 0;
+  margin-top: 0;
+  padding: 0;
+  gap: 3px 4px;
+}
+body.bt-mode-replay .bt-pane.is-compact a#tv-attr-logo {
+  left: 2px;
+  bottom: 0;
+  transform: scale(0.62);
+  transform-origin: left bottom;
+}
 .bt-pos {
   position: absolute;
   z-index: 4;
