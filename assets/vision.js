@@ -1,7 +1,8 @@
 /* Thin rotating banner and profile header on the hub.
    Ten curated photos live in assets/vision/. Nothing is typed into an
    image service. Sign-in lives in the site header.
-   Display name, bio, and the avatar border are stored by hub-hello under tsc-profile-v1.
+   Display name, bio, and the profile border are stored by hub-hello under tsc-profile-v1
+   as avatarBorder. The same choice frames the avatar ring and the profile card.
    tsc-vision-v1 is ignored. public.visions is a goal sentence plus a
    banner seed, so this file does not read or write it. */
 (function (root, factory) {
@@ -505,11 +506,11 @@
     var currentUser = null;
     var lastFocus = null;
     var borderSection = el("fieldset", "avatar-border-section");
-    var borderLegend = el("legend", "avatar-border-heading", "Avatar Border");
+    var borderLegend = el("legend", "avatar-border-heading", "Profile Border");
     var borderGrid = el("div", "avatar-border-grid");
     borderGrid.id = "avatar-border-grid";
     borderGrid.setAttribute("role", "radiogroup");
-    borderGrid.setAttribute("aria-label", "Avatar border");
+    borderGrid.setAttribute("aria-label", "Profile border");
     borderSection.appendChild(borderLegend);
     borderSection.appendChild(borderGrid);
     form.insertBefore(borderSection, form.querySelector(".profile-actions"));
@@ -566,7 +567,9 @@
     }
 
     function applyAvatarBorder(id) {
-      avatarWrap.setAttribute("data-avatar-border", cleanBorder(id));
+      var border = cleanBorder(id);
+      avatarWrap.setAttribute("data-avatar-border", border);
+      host.setAttribute("data-avatar-border", border);
     }
 
     function fillRingFace(node) {
@@ -604,11 +607,16 @@
         var label = style.name + (style.unlocked ? ", unlocked" : ", locked");
         if (style.requirement) label += ". " + style.requirement;
         card.setAttribute("aria-label", label + ". " + style.progress);
-        var swatch = el("span", "avatar-border-swatch avatar-ring");
-        swatch.setAttribute("data-avatar-border", style.id);
+        var swatch = el("span", "avatar-border-swatch");
+        var mini = el("span", "profile-border-mini");
+        mini.setAttribute("data-avatar-border", style.id);
+        var ring = el("span", "avatar-ring");
+        ring.setAttribute("data-avatar-border", style.id);
         var swatchFace = el("span", "avatar-ring-face");
         fillRingFace(swatchFace);
-        swatch.appendChild(swatchFace);
+        ring.appendChild(swatchFace);
+        swatch.appendChild(mini);
+        swatch.appendChild(ring);
         var copy = el("span", "avatar-border-copy");
         copy.appendChild(el("span", "avatar-border-name", style.name));
         if (!style.unlocked && style.requirement) copy.appendChild(el("span", "avatar-border-req", style.requirement));

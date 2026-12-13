@@ -5649,6 +5649,7 @@
   }
 
   function bindDbHelp() {
+    if (window.tscOpenHelp) return;
     document.querySelectorAll("[data-db-help]").forEach(function (btn) {
       if (btn.getAttribute("data-db-help-bound") === "1") return;
       btn.setAttribute("data-db-help-bound", "1");
