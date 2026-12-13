@@ -1399,18 +1399,25 @@
     },
     "breaker-flip": function () {
       return frame(
-        panel(36, 48, 250, 180, "#d7efe8") +
-        '<path d="M110 170 V90" stroke="#1c7c66" stroke-width="10"/>' +
-        '<path d="M110 82 L136 118 H84 Z" fill="#1c7c66"/>' +
-        text(200, 140, "Held", "#1c7c66", 32) +
-        text(200, 178, "as a floor", "#1b2230", 18) +
-        panel(354, 48, 250, 180, "#f6ddd8") +
-        '<path d="M430 100 V180" stroke="#b94a3c" stroke-width="10"/>' +
-        '<path d="M430 196 L456 160 H404 Z" fill="#b94a3c"/>' +
-        text(520, 140, "Flipped", "#b94a3c", 28) +
-        text(520, 178, "after it failed", "#1b2230", 16) +
-        text(320, 270, "Breaker", "#1b2230", 24),
-        "A block that held as a floor, beside the same idea flipped after it failed."
+        '<rect x="28" y="116" width="584" height="54" fill="#d7efe8"/>' +
+        '<line x1="28" y1="116" x2="612" y2="116" stroke="#1c7c66" stroke-width="3"/>' +
+        '<line x1="28" y1="170" x2="612" y2="170" stroke="#1c7c66" stroke-width="3"/>' +
+        '<rect x="24" y="108" width="64" height="74" rx="10" fill="#d7efe8" stroke="#1c7c66" stroke-width="4"/>' +
+        candle(56, 124, 136, 160, 168) +
+        candle(118, 68, 148, 82, 158) +
+        candle(180, 40, 92, 52, 104) +
+        candle(242, 36, 48, 100, 112) +
+        candle(308, 58, 72, 196, 208) +
+        candle(374, 178, 188, 222, 232) +
+        candle(440, 168, 218, 184, 228) +
+        candle(506, 176, 186, 214, 224) +
+        candle(572, 200, 208, 240, 250) +
+        text(78, 30, "Order block", "#1c7c66", 15) +
+        text(408, 46, "Broken", "#b94a3c", 18) +
+        text(408, 74, "Failed OB", "#b94a3c", 15) +
+        text(440, 146, "Retest", "#1b2230", 15) +
+        text(400, 284, "Breaker — now a ceiling", "#b94a3c", 16),
+        "A boxed red order block and its shaded zone. Red candles break through, price retests the underside, then falls."
       );
     },
     "range-box": function () {
@@ -2439,10 +2446,14 @@
   }
 
   function infoHtml(item) {
+    var line = item.text;
+    if (item.scene === "ob-last") {
+      line = "An order block is the last opposite candle before a strong push. Big buyers stepped in heavily at that candle and often leave unfilled orders there. If price returns to that zone, buyers may defend it again and push price back up.";
+    }
     return (
       '<h1 class="term-title">' + escapeHtml(item.term) + "</h1>" +
       sceneHtml(item.scene) +
-      '<p class="page-line">' + escapeHtml(item.text) + "</p>"
+      '<p class="page-line">' + escapeHtml(line) + "</p>"
     );
   }
 
