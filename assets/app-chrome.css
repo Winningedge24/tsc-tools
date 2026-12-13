@@ -4,10 +4,71 @@
 
 .nav-support-block {
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
-.nav-support-block .nav-group { margin-top: 10px; }
+.nav-support-block .nav-group { margin-top: 2px; }
+
+.nav-account {
+  flex: none;
+  margin-top: 8px;
+  padding: 10px 2px 2px;
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+
+html[data-theme="dark"] .nav-account { background: #141b22; }
+
+.nav-account .site-auth {
+  position: relative;
+  width: 100%;
+  margin: 0;
+}
+
+.nav-account .site-auth-login,
+.nav-account .site-auth-chip {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 8px;
+  border-radius: 10px;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.nav-account .site-auth-login {
+  background: #5865f2;
+  color: #fff;
+}
+
+.nav-account .site-auth-chip {
+  background: transparent;
+  color: var(--ink);
+}
+
+.nav-account .site-auth-chip:hover,
+.nav-account .site-auth-chip:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.nav-account .site-auth-name,
+.nav-account .site-auth-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-account .site-auth-avatar {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
 
 #nav-help.menu-link {
   appearance: none;
@@ -401,8 +462,20 @@ a.tsc-help-btn:focus-visible {
     margin: 0;
   }
 
+  html.tsc-sidebar-collapsed body,
+  body.sidebar-collapsed {
+    --sidebar-offset: 0px;
+    padding-left: 0;
+  }
+
+  html.tsc-sidebar-collapsed .site-menu,
+  body.sidebar-collapsed .site-menu {
+    transform: translateX(-100%);
+    pointer-events: none;
+  }
+
   .topbar-inner {
-    padding-left: calc(var(--sidebar, 240px) + var(--space-4, 16px));
+    padding-left: 10px;
   }
 
   html:not(.tsc-signed-in) body[data-page="home"] .topbar-inner {
@@ -410,11 +483,40 @@ a.tsc-help-btn:focus-visible {
   }
 
   .nav-toggle {
-    position: absolute;
-    left: 10px;
-    top: calc(env(safe-area-inset-top, 0px) + (var(--bar, 56px) - 44px) / 2);
+    position: relative;
+    left: auto;
+    top: auto;
     z-index: 2;
     margin: 0;
+  }
+
+  .site-menu > .nav-toggle.is-docked {
+    position: absolute;
+    top: 14px;
+    right: 8px;
+    width: 40px;
+    height: 40px;
+    margin: 0;
+    flex: none;
+    z-index: 4;
+  }
+
+  .site-menu .menu-link,
+  .site-menu .menu-btn,
+  .site-menu > .journal-nav {
+    min-height: 36px;
+  }
+
+  .site-menu > .nav-group {
+    margin-top: 10px;
+  }
+
+  .site-menu.has-docked-toggle > .nav-group:first-of-type {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    margin-top: 2px;
+    margin-right: 48px;
   }
 
   .site-menu {
@@ -427,6 +529,31 @@ a.tsc-help-btn:focus-visible {
 }
 
 @media (max-width: 768px) {
+  .nav-account .site-auth-label,
+  .nav-account .site-auth-name,
+  body.app-phone .nav-account .site-auth-label,
+  body.app-phone .nav-account .site-auth-name {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip: auto;
+    white-space: nowrap;
+  }
+
+  .nav-account .site-auth-login,
+  .nav-account .site-auth-chip,
+  body.app-phone .nav-account .site-auth-login,
+  body.app-phone .nav-account .site-auth-chip {
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    padding: 0 10px;
+    gap: 8px;
+  }
+
   #db-help-dialog {
     width: 100%;
     height: 100dvh;

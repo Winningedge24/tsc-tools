@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <script>try{var d=localStorage.getItem("tsc-bt-theme")==="dark",r=document.documentElement;if(localStorage.getItem("tsc-sidebar")!=="open")r.classList.add("tsc-sidebar-collapsed");r.setAttribute("data-theme",d?"dark":"light");r.style.colorScheme=d?"dark":"light";r.style.backgroundColor=d?"#101418":"#f4f6f8";if(window.matchMedia&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!("CSSViewTransitionRule"in window))r.classList.add("site-enter");try{if(sessionStorage.getItem("tsc-nav-transition")==="1")r.classList.add("tsc-nav-on");}catch(err){}addEventListener("pageshow",function(e){if(e.persisted){r.classList.remove("site-enter");r.classList.remove("tsc-nav-on");r.classList.remove("tsc-nav-out");try{sessionStorage.removeItem("tsc-nav-transition");}catch(err2){}}});}catch(e){}</script>
+  <meta name="description" content="Settings for TSC Tools. Discord account, appearance, notification choices, and how the workspace fits together. Educational only, not financial advice.">
+  <title>Settings · TSC Tools</title>
+  <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+  <link rel="stylesheet" href="../assets/site.css?v=13">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=5">
+  <link rel="stylesheet" href="../assets/app-chrome.css?v=4">
+  <link rel="stylesheet" href="../assets/vision.css?v=11">
+  <link rel="stylesheet" href="settings.css?v=1">
+</head>
+<body data-page="settings">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0f5c56"/>
+          <path d="M8 22.5 V11.5 L16 8 L24 11.5 V22.5 L16 26 Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M16 8 V26" stroke="#fff" stroke-width="1.8"/>
+          <path d="M11 16.5 H14.2 M17.8 15 H21" stroke="#d7f3ef" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span>TSC Tools</span>
+      </a>
+      <nav id="site-menu" class="site-menu" aria-label="Primary">
+        <a class="menu-link journal-drawer" href="../journal/" data-nav="journal">Journal</a>
+        <a class="menu-link" href="../" data-nav="home">Dashboard</a>
+        <a class="menu-link" href="../news/" data-nav="news">News</a>
+        <div class="menu-item">
+          <button type="button" class="menu-btn" id="courses-btn" aria-expanded="false" aria-controls="courses-panel">
+            Trading Academy
+          </button>
+          <div id="courses-panel" class="submenu" hidden>
+            <a href="../trading-class/"><span>All courses</span></a>
+            <a href="../trading-class/#/words"><span>Trading Words</span><span class="sub-meta">Beginner</span></a>
+            <a href="../trading-class/#/tools"><span>Indicators &amp; Tools</span><span class="sub-meta">Level 2</span></a>
+            <a href="../trading-class/#/ict"><span>ICT Concepts</span><span class="sub-meta">Level 3</span></a>
+            <a href="../trading-class/#/grimes"><span>Price Action</span><span class="sub-meta">Beginner</span></a>
+            <a href="../trading-class/#/deep"><span>Grimes: Deep Dive</span><span class="sub-meta">Intermediate</span></a>
+          </div>
+        </div>
+        <a class="menu-link" href="../studies/" data-nav="studies">Strategy Studies</a>
+        <a class="menu-link" href="../trading-class/#/glossary">Dictionary</a>
+        <a class="menu-link" href="../trading-class/#/progress">My Progress</a>
+        <div class="menu-item menu-more">
+          <button type="button" class="menu-btn" id="more-btn" aria-expanded="false" aria-controls="more-panel">
+            Tools
+          </button>
+          <div id="more-panel" class="submenu" hidden>
+            <a href="../calculator/" data-nav="calculator">Position calculator</a>
+            <a href="../backtest/" data-nav="backtest">Replay backtest</a>
+            <a href="../meme-screener/" data-nav="tape">Hype Tape</a>
+            <a href="../meme-coins/" data-nav="pit">Meme Pit</a>
+          </div>
+        </div>
+      </nav>
+      <a class="journal-nav" href="../journal/" data-nav="journal">Journal<span class="journal-nav-count" id="journal-nav-count" hidden></span></a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle-box" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="sr-only" id="nav-toggle-label">Open menu</span>
+      </button>
+    </div>
+  </header>
+  <div class="nav-backdrop" id="nav-backdrop" hidden></div>
+
+  <main class="set-wrap" id="content">
+    <p class="set-kicker">TSC Tools</p>
+    <h1>Settings</h1>
+    <p class="set-lead">Account, appearance, and how this workspace fits together. Educational only, not financial advice.</p>
+    <nav class="set-nav" aria-label="Settings sections">
+      <a href="#profile" data-set="profile">Profile &amp; Account</a>
+      <a href="#appearance" data-set="appearance">Appearance</a>
+      <a href="#notifications" data-set="notifications">Notifications</a>
+      <a href="#how" data-set="how">How TSC Works</a>
+      <a href="#legal" data-set="legal">Legal</a>
+    </nav>
+
+    <section class="set-section" id="set-profile">
+      <div class="set-card">
+        <h2>Profile &amp; Account</h2>
+        <p>Sign in with Discord to sync your profile, journal, and replay sessions. The same name, bio, and profile border show on the dashboard.</p>
+        <div class="set-identity">
+          <div class="avatar-ring set-avatar" id="set-avatar" data-avatar-border="default">
+            <div class="avatar-ring-face" id="set-avatar-face"><span class="avatar-ring-initials">T</span></div>
+          </div>
+          <div class="set-who">
+            <p class="set-name" id="set-display">Not signed in</p>
+            <p class="set-handle" id="set-handle" hidden></p>
+          </div>
+        </div>
+        <div class="set-actions" id="set-guest">
+          <button type="button" class="set-discord" id="set-login">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.3 5.2A17 17 0 0 0 15 4l-.4.7a15 15 0 0 1 3.6 1.4 16 16 0 0 0-13.4 0A12 12 0 0 1 8.4 4.7L8 4a17 17 0 0 0-4.3 1.2C1.2 8.7.4 12.1.7 15.4A17.4 17.4 0 0 0 6 18l.8-1.1a11.3 11.3 0 0 1-1.7-.8l.4-.3c3.2 1.5 6.7 1.5 9.9 0l.4.3c-.5.3-1.1.6-1.7.8l.8 1.1a17.4 17.4 0 0 0 5.3-2.6c.4-3.8-.6-7.1-2.9-10.2ZM8.7 13.7c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.9.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.9.9 1.8 2-.8 2-1.8 2Z"/></svg>
+            Log in with Discord
+          </button>
+        </div>
+        <div class="set-actions" id="set-member" hidden>
+          <button type="button" class="set-signout" id="set-signout">Sign out</button>
+        </div>
+      </div>
+
+      <form class="set-card" id="set-profile-form">
+        <h2>Display name, bio, and border</h2>
+        <p>Edits save to this browser and, when you are signed in, to the same Supabase profile the dashboard uses.</p>
+        <label class="set-field" for="set-name"><span>Display name <em>(optional)</em></span>
+          <input id="set-name" name="display-name" maxlength="32" autocomplete="nickname" aria-describedby="set-name-hint">
+        </label>
+        <p class="set-hint" id="set-name-hint">Leave blank to stay Trader.</p>
+        <label class="set-field" for="set-bio"><span>Bio</span>
+          <textarea id="set-bio" name="bio" maxlength="150" rows="4" aria-describedby="set-bio-count"></textarea>
+        </label>
+        <p class="set-count" id="set-bio-count">0 / 150</p>
+        <fieldset class="avatar-border-section">
+          <legend class="avatar-border-heading">Profile border</legend>
+          <div class="avatar-border-grid" id="set-borders" role="radiogroup" aria-label="Profile border"></div>
+        </fieldset>
+        <div class="set-actions">
+          <button type="submit" class="set-save">Save profile</button>
+        </div>
+        <p class="set-status" id="set-status" role="status"></p>
+      </form>
+    </section>
+
+    <section class="set-section" id="set-appearance" hidden>
+      <div class="set-card">
+        <h2>Appearance</h2>
+        <p>Light and dark use the same saved choice on every TSC Tools page.</p>
+        <div class="set-theme" role="group" aria-label="Color theme">
+          <button type="button" data-theme-choice="light" aria-pressed="true">Light</button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="set-section" id="set-notifications" hidden>
+      <div class="set-card">
+        <h2>Notifications</h2>
+        <p>These choices stay in this browser. They do not send messages until browser notifications are allowed.</p>
+        <div class="set-row">
+          <div>
+            <strong>Daily Journal Reminder</strong>
+            <p>A nudge to log the day after the session.</p>
+          </div>
+          <label class="set-switch"><input type="checkbox" data-pref="journal" aria-label="Daily Journal Reminder"><i></i></label>
+        </div>
+        <div class="set-row">
+          <div>
+            <strong>Market &amp; Earnings Alerts</strong>
+            <p>Headlines and earnings dates you choose to follow.</p>
+          </div>
+          <label class="set-switch"><input type="checkbox" data-pref="market" aria-label="Market and Earnings Alerts"><i></i></label>
+        </div>
+        <div class="set-row">
+          <div>
+            <strong>Academy Streak Reminders</strong>
+            <p>A reminder to keep a Trading Academy streak going.</p>
+          </div>
+          <label class="set-switch"><input type="checkbox" data-pref="academy" aria-label="Academy Streak Reminders"><i></i></label>
+        </div>
+        <p class="set-badge" id="set-notify-badge">Checking browser notifications</p>
+        <div class="set-actions">
+          <button type="button" class="set-signout" id="set-notify-enable" hidden>Enable browser notifications</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="set-section" id="set-how" hidden>
+      <div class="set-card">
+        <h2>How TSC Works</h2>
+        <p>TSC Tools is a practice workspace for Traders Support Collective. It helps you review trades and study price action. It does not place trades or promise results.</p>
+        <ul class="set-works">
+          <li>
+            <strong>Dashboard &amp; Profile</strong>
+            <p>Your home page after you sign in. The profile card shows your Discord name, an optional display name and bio, and a profile border you unlock by using the academy, journal, and replay.</p>
+          </li>
+          <li>
+            <strong>Trade Journal</strong>
+            <p>Log trades by hand or import a broker CSV. Signed out, the journal stays in this browser. Signed in with Discord, a copy syncs to your Supabase account so it follows you across devices.</p>
+          </li>
+          <li>
+            <strong>Replay Backtester</strong>
+            <p>Step through futures bars you load from a CSV or from Databento. Charts can show indicator sub-panes under the price. Sessions stay on this device, and sync when you are signed in.</p>
+          </li>
+          <li>
+            <strong>Trading Academy</strong>
+            <p>Short visual lessons and quizzes on trading words, indicators, ICT ideas, and price action. Progress is kept in this browser.</p>
+          </li>
+          <li>
+            <strong>News &amp; Earnings</strong>
+            <p>Market headlines and an earnings calendar so you can see what is on the tape before you practice.</p>
+          </li>
+        </ul>
+        <div class="set-actions">
+          <button type="button" class="set-help" id="set-open-help">Help &amp; Support</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="set-section" id="set-legal" hidden>
+      <div class="set-card set-legal">
+        <h2>Terms of Use</h2>
+        <p>TSC Tools is an educational and journaling workspace. It is not financial advice, a broker, or a signal service. Nothing on these pages is a recommendation to buy, sell, or hold any instrument.</p>
+        <p>You are responsible for your own trading decisions, position size, and risk. Futures and other leveraged products can lose more than you deposit. Practice results, backtests, and lesson quizzes are not a prediction of live results.</p>
+        <h3>Privacy Policy</h3>
+        <p>Most of what you type stays in this browser until you sign in.</p>
+        <ul>
+          <li><strong>On this device:</strong> journal entries, replay sessions, academy progress, display name, bio, profile border, theme, and notification choices are stored in local storage.</li>
+          <li><strong>When you sign in with Discord:</strong> your journal, profile (display name, bio, and profile border), and replay sessions can sync to the TSC Supabase project tied to that Discord account.</li>
+          <li><strong>Discord sign-in</strong> asks only for your identity (name, username, and avatar). TSC Tools does not post to Discord, read your messages, or change your Discord account.</li>
+          <li><strong>Sign out</strong> from Profile &amp; Account. That ends the session in this browser. Data already synced stays on your account until you delete it from the journal’s account menu.</li>
+          <li><strong>Clear local data</strong> removes the TSC keys stored in this browser. It does not delete the cloud copy and does not sign you out by itself.</li>
+        </ul>
+        <div class="set-actions">
+          <button type="button" class="set-clear" id="set-clear-local">Clear local data</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="../assets/vision.js?v=11"></script>
+  <script src="../assets/hub-hello.js?v=9"></script>
+  <script src="../assets/journal-badge.js?v=3"></script>
+  <script src="../assets/app-chrome.js?v=10"></script>
+  <script src="../assets/site-nav.js?v=24"></script>
+  <script src="settings.js?v=1"></script>
+</body>
+</html>

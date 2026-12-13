@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <script>try{var d=localStorage.getItem("tsc-bt-theme")==="dark",r=document.documentElement;r.setAttribute("data-theme",d?"dark":"light");r.style.colorScheme=d?"dark":"light";r.style.backgroundColor=d?"#101418":"#f4f6f8";if(window.matchMedia&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!("CSSViewTransitionRule"in window))r.classList.add("site-enter");try{if(sessionStorage.getItem("tsc-nav-transition")==="1")r.classList.add("tsc-nav-on");}catch(err){}addEventListener("pageshow",function(e){if(e.persisted){r.classList.remove("site-enter");r.classList.remove("tsc-nav-on");r.classList.remove("tsc-nav-out");try{sessionStorage.removeItem("tsc-nav-transition");}catch(err2){}}});}catch(e){}</script>
+  <script>try{var d=localStorage.getItem("tsc-bt-theme")==="dark",r=document.documentElement;if(localStorage.getItem("tsc-sidebar")!=="open")r.classList.add("tsc-sidebar-collapsed");r.setAttribute("data-theme",d?"dark":"light");r.style.colorScheme=d?"dark":"light";r.style.backgroundColor=d?"#101418":"#f4f6f8";if(window.matchMedia&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!("CSSViewTransitionRule"in window))r.classList.add("site-enter");try{if(sessionStorage.getItem("tsc-nav-transition")==="1")r.classList.add("tsc-nav-on");}catch(err){}addEventListener("pageshow",function(e){if(e.persisted){r.classList.remove("site-enter");r.classList.remove("tsc-nav-on");r.classList.remove("tsc-nav-out");try{sessionStorage.removeItem("tsc-nav-transition");}catch(err2){}}});}catch(e){}</script>
   <meta name="description" content="Free futures position size calculator. Enter your account, risk, and trade levels to see how many contracts to trade, your dollar risk and reward, and the reward-to-risk ratio.">
   <title>TSC Futures Position Size Calculator</title>
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
-  <link rel="stylesheet" href="../assets/app-chrome.css?v=3">
+  <link rel="stylesheet" href="../assets/app-chrome.css?v=4">
 </head>
 <body data-page="calculator">
   <a class="skip" href="#content">Skip to content</a>
@@ -190,8 +190,8 @@
     <footer class="page-foot">Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.</footer>
   </div>
   <script src="../assets/journal-badge.js?v=3"></script>
-  <script src="../assets/app-chrome.js?v=9"></script>
-  <script src="../assets/site-nav.js?v=23"></script>
+  <script src="../assets/app-chrome.js?v=10"></script>
+  <script src="../assets/site-nav.js?v=24"></script>
   <script>
     const SPECS = {
       ES:  { name: "E-mini S&P 500",           pv: 50,    tick: 0.25 },

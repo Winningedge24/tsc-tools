@@ -7621,26 +7621,6 @@ html[data-theme="dark"] .bt-create-overlay { background: #101418; color: #d7f3ef
 }
 
 .bt-layout-wrap { position: relative; flex: none; }
-.bt-drawer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 0 8px;
-}
-.bt-drawer-apps { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; }
-.bt-drawer-apps .menu-link { width: 100%; text-align: left; }
-#bt-drawer-sessions { display: flex; flex-direction: column; gap: 2px; padding: 0 0 6px 8px; }
-#bt-drawer-sessions button {
-  min-height: 36px;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 650;
-  text-align: left;
-  cursor: pointer;
-}
 
 /* Desktop replay keeps a collapsible 240px sidebar. Phones use the off-canvas
    drawer (body.nav-open) and must not inherit the desktop "not collapsed" open
@@ -7693,10 +7673,6 @@ html[data-theme="dark"] .bt-create-overlay { background: #101418; color: #d7f3ef
     display: none !important;
     pointer-events: none;
   }
-  /* One drawer. The backtester links sit under the Close header instead of
-     a second Navigate panel stacked at the bottom of the site list. */
-  body.bt-mode-replay .bt-drawer-head { order: -2; margin-top: 0; }
-  body.bt-mode-replay .bt-drawer-apps { order: -1; }
 }
 
 body.bt-mode-replay .nav-toggle { z-index: 170; pointer-events: auto; }
