@@ -134,6 +134,7 @@
     var PANE_DIVIDER = 6;
     var PANE_MAIN_MIN = 120;
     var PANE_SUB_MIN = 56;
+    var MOBILE_SUB_MIN = 108;
     var SPLIT_HOLD_MS = 450;
     var SPLIT_HOLD_SLOP = 8;
     var touchAxisResetAt = 0;
@@ -1727,6 +1728,97 @@
       el.style.maxHeight = h + "px";
     }
 
+    function syncMobilePaneScroll() {
+      var bar = $("bt-m-pane-scroll");
+      if (!document.body.classList.contains("bt-mobile-replay")) {
+        if (bar) bar.hidden = true;
+        return;
+      }
+      var stack = $("pane-stack");
+      var stage = $("bt-m-stage");
+      if (!stack || !stage || !stack.classList.contains("is-scroll")) {
+        if (bar) bar.hidden = true;
+        return;
+      }
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "bt-m-pane-scroll";
+        bar.className = "bt-m-pane-scroll";
+        bar.setAttribute("role", "scrollbar");
+        bar.setAttribute("aria-orientation", "vertical");
+        bar.setAttribute("aria-label", "Indicator panes");
+        var thumb = document.createElement("div");
+        thumb.className = "bt-m-pane-scroll-thumb";
+        bar.appendChild(thumb);
+        bar.addEventListener("pointerdown", onPaneScrollPointer);
+        stage.appendChild(bar);
+        if (stack.getAttribute("data-pane-scroll") !== "1") {
+          stack.setAttribute("data-pane-scroll", "1");
+          stack.addEventListener("scroll", function () { syncMobilePaneScroll(); }, { passive: true });
+        }
+      }
+      var max = stack.scrollHeight - stack.clientHeight;
+      if (!(max > 4) || !(stack.clientHeight > 0)) {
+        bar.hidden = true;
+        return;
+      }
+      bar.hidden = false;
+      bar.style.top = stack.offsetTop + "px";
+      bar.style.height = stack.clientHeight + "px";
+      bar.style.right = "2px";
+      var knob = bar.querySelector(".bt-m-pane-scroll-thumb");
+      if (!knob) return;
+      var track = stack.clientHeight;
+      var thumbH = Math.max(18, Math.round(track * (stack.clientHeight / stack.scrollHeight)));
+      if (thumbH > track) thumbH = track;
+      var travel = Math.max(1, track - thumbH);
+      knob.style.height = thumbH + "px";
+      knob.style.top = Math.round((stack.scrollTop / max) * travel) + "px";
+      bar.setAttribute("aria-valuemin", "0");
+      bar.setAttribute("aria-valuemax", String(Math.round(max)));
+      bar.setAttribute("aria-valuenow", String(Math.round(stack.scrollTop)));
+    }
+
+    function onPaneScrollPointer(event) {
+      var stack = $("pane-stack");
+      var bar = event.currentTarget;
+      if (!stack || !bar) return;
+      event.preventDefault();
+      event.stopPropagation();
+      var thumb = bar.querySelector(".bt-m-pane-scroll-thumb");
+      var trackBox = bar.getBoundingClientRect();
+      var max = stack.scrollHeight - stack.clientHeight;
+      if (!(max > 0) || !thumb) return;
+      var thumbH = thumb.getBoundingClientRect().height || 18;
+      var startY = event.clientY;
+      var startTop = stack.scrollTop;
+      if (event.target !== thumb) {
+        var y = event.clientY - trackBox.top - thumbH / 2;
+        var ratio = y / Math.max(1, trackBox.height - thumbH);
+        stack.scrollTop = Math.max(0, Math.min(max, ratio * max));
+        startTop = stack.scrollTop;
+        syncMobilePaneScroll();
+      }
+      if (bar.setPointerCapture) {
+        try { bar.setPointerCapture(event.pointerId); } catch (err) { /* ignore */ }
+      }
+      function move(ev) {
+        if (ev.cancelable) ev.preventDefault();
+        var dy = ev.clientY - startY;
+        var travel = Math.max(1, trackBox.height - thumbH);
+        stack.scrollTop = Math.max(0, Math.min(max, startTop + (dy / travel) * max));
+        syncMobilePaneScroll();
+      }
+      function end() {
+        bar.removeEventListener("pointermove", move);
+        bar.removeEventListener("pointerup", end);
+        bar.removeEventListener("pointercancel", end);
+      }
+      bar.addEventListener("pointermove", move);
+      bar.addEventListener("pointerup", end);
+      bar.addEventListener("pointercancel", end);
+    }
+
     function clearReplayPaneLayout() {
       var plot = $("plot");
       if (plot) {
@@ -1743,6 +1835,7 @@
         stack.style.maxHeight = "";
         stack.classList.remove("is-scroll");
       }
+      syncMobilePaneScroll();
       splitEls.forEach(function (el) {
         if (el.parentNode) el.parentNode.removeChild(el);
       });
@@ -1900,9 +1993,9 @@
           var priceFloor = Math.max(1, Math.ceil(mobileHostH * 0.45));
           if (priceFloor < pair - 8) minAbove = priceFloor;
           if (minAbove + minBelow > pair - 4) minBelow = Math.max(8, pair - minAbove - 4);
-        } else if (index > 0 && pair >= 48 * 2 + 4) {
-          minAbove = 48;
-          minBelow = 48;
+        } else if (index > 0 && pair >= MOBILE_SUB_MIN * 2 + 4) {
+          minAbove = MOBILE_SUB_MIN;
+          minBelow = MOBILE_SUB_MIN;
         }
       }
       layoutState.dragging = true;
@@ -2050,8 +2143,8 @@
     }
 
     /* Phone replay keeps the price pane at least 45% of the chart box.
-       Indicator panes share what is left, at least 48px each. When that
-       does not fit, the price pane stays put and the stack scrolls. */
+       Indicator panes share what is left, at least MOBILE_SUB_MIN each.
+       When that does not fit, the price pane stays put and the stack scrolls. */
     function mobilePaneParts(hostH, entries, divider, maxIndex) {
       var count = entries.length;
       var mainMin = Math.max(1, Math.ceil(hostH * 0.45));
@@ -2060,12 +2153,12 @@
       var custom = layoutState.custom;
       if (custom && custom.main > 0 && !(maxIndex >= 0)) mainPx = Math.round(custom.main * usable);
       if (maxIndex === 0) {
-        var expanded = usable - count * 48;
+        var expanded = usable - count * MOBILE_SUB_MIN;
         if (expanded > mainPx) mainPx = expanded;
       }
       if (mainPx < mainMin) mainPx = mainMin;
       var subBudget = usable - mainPx;
-      var scroll = subBudget < count * 48;
+      var scroll = subBudget < count * MOBILE_SUB_MIN;
       var subs = [];
       var i;
       if (!scroll) {
@@ -2083,22 +2176,22 @@
         var sum = 0;
         weights.forEach(function (w) { sum += w; });
         var raw = weights.map(function (w) { return subBudget * w / (sum || 1); });
-        if (maxIndex < 0 && raw.some(function (n) { return n < 48; })) {
+        if (maxIndex < 0 && raw.some(function (n) { return n < MOBILE_SUB_MIN; })) {
           raw = [];
           for (i = 0; i < count; i++) raw.push(subBudget / count);
         }
         subs = packTo(Math.max(count, Math.round(subBudget)), raw);
-        if (subs.some(function (n) { return n < 48; })) scroll = true;
+        if (subs.some(function (n) { return n < MOBILE_SUB_MIN; })) scroll = true;
       }
       if (scroll) {
         subs = [];
         var mainFrac = custom && custom.main > 0 ? custom.main : 0;
         for (i = 0; i < count; i++) {
-          var px = 48;
-          if (maxIndex > 0 && i === maxIndex - 1) px = Math.max(48, Math.round(hostH * 0.35));
+          var px = MOBILE_SUB_MIN;
+          if (maxIndex > 0 && i === maxIndex - 1) px = Math.max(MOBILE_SUB_MIN, Math.round(hostH * 0.35));
           else if (maxIndex < 0 && custom && custom.panes && mainFrac > 0) {
             var frac = Number(custom.panes[entries[i].kind]) || 0;
-            if (frac > 0) px = Math.max(48, Math.round(frac / mainFrac * mainPx));
+            if (frac > 0) px = Math.max(MOBILE_SUB_MIN, Math.round(frac / mainFrac * mainPx));
           }
           subs.push(px);
         }
@@ -2211,6 +2304,7 @@
             } catch (errTouch) { /* chart gone */ }
           });
         }
+        syncMobilePaneScroll();
       } finally {
         layoutLock = false;
       }
@@ -5818,7 +5912,7 @@
 
       document.addEventListener("pointerdown", function (event) {
         var sheetNode = event.target && event.target.closest
-          ? event.target.closest(".bt-m-account-sheet, .bt-m-side, .bt-m-account-body, .bt-sheet-body, .bt-dialog, .bt-ind-modal, dialog")
+          ? event.target.closest(".bt-m-account-sheet, .bt-m-side, .bt-m-trade, .bt-m-pane-scroll, .bt-m-account-body, .bt-sheet-body, .bt-dialog, .bt-ind-modal, dialog")
           : null;
         if (sheetNode) return;
         var pill = pillDragTarget(event);
