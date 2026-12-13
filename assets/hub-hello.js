@@ -400,6 +400,10 @@
 
   function boot() {
     if (typeof document === "undefined") return;
+    document.addEventListener("tsc-auth", function (event) {
+      var detail = event && event.detail ? event.detail : {};
+      pullProfile(detail.user, detail.client);
+    });
     var greeting = document.getElementById("hub-greeting");
     var resume = document.getElementById("hub-resume");
     if (!greeting && !resume && !document.getElementById("hub-journal-stat")) return;
@@ -414,10 +418,6 @@
       document.title = greetingWhen(hour) + ", " + who + " · TSC Tools";
     }
     paint();
-    document.addEventListener("tsc-auth", function (event) {
-      var detail = event && event.detail ? event.detail : {};
-      pullProfile(detail.user, detail.client);
-    });
 
     function journalData() {
       try { return JSON.parse(window.localStorage.getItem(JOURNAL_KEY) || "null"); }

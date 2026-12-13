@@ -103,8 +103,26 @@
   }
 
   function readCollapsed() {
-    try { return localStorage.getItem(SIDEBAR_KEY) === "collapsed"; }
-    catch (err) { return false; }
+    try { return localStorage.getItem(SIDEBAR_KEY) !== "open"; }
+    catch (err) { return true; }
+  }
+
+  function placeToggle() {
+    if (!toggle) return;
+    var bar = document.querySelector(".topbar-inner");
+    var brand = document.querySelector(".topbar-inner > .brand");
+    var docked = !mobile() && !document.body.classList.contains("sidebar-collapsed");
+    if (docked) {
+      if (toggle.parentElement !== menu) menu.insertBefore(toggle, menu.firstChild);
+      toggle.classList.add("is-docked");
+      menu.classList.add("has-docked-toggle");
+      return;
+    }
+    toggle.classList.remove("is-docked");
+    menu.classList.remove("has-docked-toggle");
+    if (!bar || toggle.parentElement === bar) return;
+    if (brand && brand.parentElement === bar) bar.insertBefore(toggle, brand);
+    else bar.insertBefore(toggle, bar.firstChild);
   }
 
   function applySidebar() {
@@ -123,9 +141,10 @@
       if (backdrop) backdrop.hidden = true;
       closeDropdowns();
     }
-    if (document.body.classList.contains("sidebar-collapsed") !== collapsed) {
-      document.body.classList.toggle("sidebar-collapsed", collapsed);
-    }
+    document.body.classList.toggle("sidebar-collapsed", collapsed);
+    if (mobile()) document.documentElement.classList.remove("tsc-sidebar-collapsed");
+    else document.documentElement.classList.toggle("tsc-sidebar-collapsed", collapsed);
+    placeToggle();
   }
 
   function navIcon(name) {
@@ -136,6 +155,7 @@
       studies: '<path d="M7 4.5h7.2L19 9.2V19a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1Z"/><path d="M9 12h6M9 16h4"/>',
       news: '<path d="M5 6.5h11.5A2.5 2.5 0 0 1 19 9v9.2H7.2A2.2 2.2 0 0 0 5 20.4V6.5Z"/><path d="M8 10h7M8 13.5h7"/>',
       earnings: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M8 3.5v3.2M16 3.5v3.2M3.5 10h17"/><path d="M8 17.2V14M12 17.2v-4.4M16 17.2v-2.2"/>',
+      settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 13a7.6 7.6 0 0 0 .1-2l1.8-1.1-1.8-3.1-2 .7a7.8 7.8 0 0 0-1.7-1L15.2 4h-3.4l-.6 2.5a7.8 7.8 0 0 0-1.7 1l-2-.7-1.8 3.1L7.5 11a7.6 7.6 0 0 0 .1 2l-1.8 1.1 1.8 3.1 2-.7a7.8 7.8 0 0 0 1.7 1l.6 2.5h3.4l.6-2.5a7.8 7.8 0 0 0 1.7-1l2 .7 1.8-3.1-1.8-1.1Z"/>',
       academy: '<path d="M3.5 10 12 6l8.5 4L12 14 3.5 10Z"/><path d="M7 12.2V16c1.6 1.4 3.2 2 5 2s3.4-.6 5-2v-3.8"/>',
       dictionary: '<path d="M6 5.5h9.5A2.5 2.5 0 0 1 18 8v11H8.2A2.2 2.2 0 0 0 6 21.2V5.5Z"/><path d="M6 5.5A2.2 2.2 0 0 1 8.2 4H18"/>',
       progress: '<path d="M4 16.5 9 11l3 3 7-7"/><path d="M14 7h5v5"/>',
@@ -217,6 +237,30 @@
       frag.appendChild(el);
     });
     nav.appendChild(frag);
+    ensureSettingsLink(nav);
+  }
+
+  function ensureSettingsLink(nav) {
+    if (!nav || nav.querySelector("[data-nav='settings']")) return;
+    var block = nav.querySelector(".nav-support-block");
+    if (!block) {
+      block = document.createElement("div");
+      block.className = "nav-support-block";
+      var label = document.createElement("p");
+      label.className = "nav-group nav-support";
+      label.textContent = "Support";
+      block.appendChild(label);
+      nav.appendChild(block);
+    }
+    var link = document.createElement("a");
+    link.className = "menu-link";
+    link.href = siteRoot() + "settings/";
+    link.setAttribute("data-nav", "settings");
+    link.textContent = "Settings";
+    paintIcon(link, "settings");
+    var help = block.querySelector("#nav-help");
+    if (help) help.insertAdjacentElement("afterend", link);
+    else block.appendChild(link);
   }
 
   function setExpanded(btn, open) {
@@ -555,27 +599,11 @@
     paintTheme(next);
   }
 
-  function mountThemeToggle() {
-    if (document.body.getAttribute("data-page") === "backtest") return;
-    if (document.querySelector(".site-theme")) return;
-    var bar = document.querySelector(".topbar-inner");
-    if (!bar) return;
-    var group = document.createElement("div");
-    group.className = "site-theme";
-    group.setAttribute("role", "group");
-    group.setAttribute("aria-label", "Color theme");
-    group.innerHTML = '<button type="button" data-theme-choice="light">Light</button><button type="button" data-theme-choice="dark">Dark</button>';
-    var auth = bar.querySelector(".site-auth");
-    var quiet = bar.querySelector(".landing-header-signin");
-    if (auth) bar.insertBefore(group, auth);
-    else if (quiet) bar.insertBefore(group, quiet);
-    else bar.appendChild(group);
-    group.addEventListener("click", function (event) {
-      var btn = event.target && event.target.closest ? event.target.closest("[data-theme-choice]") : null;
-      if (!btn) return;
-      applyTheme(btn.getAttribute("data-theme-choice"));
-    });
-  }
+  document.addEventListener("click", function (event) {
+    var btn = event.target && event.target.closest ? event.target.closest("[data-theme-choice]") : null;
+    if (!btn || (btn.closest && btn.closest(".bt-theme"))) return;
+    applyTheme(btn.getAttribute("data-theme-choice"));
+  });
 
   function warmNavLinks(doc) {
     var page = doc || document;
@@ -734,7 +762,6 @@
     else if (mq.addListener) mq.addListener(syncKeyboard);
   }
 
-  mountThemeToggle();
   paintTheme(readTheme());
   warmNavLinks(document);
   window.addEventListener("storage", function (event) {
@@ -815,10 +842,43 @@
   function mount(doc) {
     var page = doc || (typeof document !== "undefined" ? document : null);
     if (!page || !page.querySelector) return;
-    var bar = page.querySelector(".topbar-inner");
-    if (!bar || bar.querySelector(".site-auth")) return;
+    var menuNav = page.getElementById("site-menu");
+    if (!menuNav || page.querySelector(".site-auth")) return;
     var scope = typeof globalThis !== "undefined" ? globalThis : window;
     var loginIntent = false;
+    var pageRoot = assetBase().replace(/assets\/$/, "");
+    var host = page.createElement("div");
+    host.className = "site-auth";
+    host.innerHTML =
+      '<button type="button" class="site-auth-login">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.3 5.2A17 17 0 0 0 15 4l-.4.7a15 15 0 0 1 3.6 1.4 16 16 0 0 0-13.4 0A12 12 0 0 1 8.4 4.7L8 4a17 17 0 0 0-4.3 1.2C1.2 8.7.4 12.1.7 15.4A17.4 17.4 0 0 0 6 18l.8-1.1a11.3 11.3 0 0 1-1.7-.8l.4-.3c3.2 1.5 6.7 1.5 9.9 0l.4.3c-.5.3-1.1.6-1.7.8l.8 1.1a17.4 17.4 0 0 0 5.3-2.6c.4-3.8-.6-7.1-2.9-10.2ZM8.7 13.7c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.9.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.9.9 1.8 2-.8 2-1.8 2Z"/></svg>' +
+        '<span class="site-auth-label">Log in with Discord</span>' +
+      "</button>" +
+      '<div class="site-auth-signed" hidden>' +
+        '<a class="site-auth-chip" href="' + pageRoot + 'settings/#profile">' +
+          '<img class="site-auth-avatar" alt="" width="28" height="28" hidden>' +
+          '<span class="site-auth-name"></span>' +
+        "</a>" +
+      "</div>";
+    var login = host.querySelector(".site-auth-login");
+    if (login) login.setAttribute("aria-label", LOGIN_LABEL);
+    if (login && page.body && page.body.getAttribute("data-page") === "home") {
+      var quietLabel = login.querySelector(".site-auth-label");
+      if (quietLabel) quietLabel.textContent = "Sign in";
+      login.setAttribute("aria-label", "Sign in with Discord");
+      login.classList.add("is-quiet");
+    }
+    var signed = host.querySelector(".site-auth-signed");
+    var chip = host.querySelector(".site-auth-chip");
+    var avatar = host.querySelector(".site-auth-avatar");
+    var nameEl = host.querySelector(".site-auth-name");
+    var footer = page.createElement("div");
+    footer.className = "nav-account";
+    footer.appendChild(host);
+    var supportBlock = menuNav.querySelector(".nav-support-block");
+    if (supportBlock) supportBlock.insertAdjacentElement("afterend", footer);
+    else menuNav.appendChild(footer);
+    if (page.body) page.body.classList.add("has-site-auth");
 
     function requestDiscordLogin() {
       var btn = page.querySelector(".site-auth-login");
@@ -931,64 +991,6 @@
 
     function open(syncApi, config, existing, sessionPromise) {
       var client = existing || scope.supabase.createClient(config.url, config.anonKey, syncApi.clientOptions());
-      var host = page.createElement("div");
-      host.className = "site-auth";
-      host.innerHTML =
-        '<button type="button" class="site-auth-login">' +
-          '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.3 5.2A17 17 0 0 0 15 4l-.4.7a15 15 0 0 1 3.6 1.4 16 16 0 0 0-13.4 0A12 12 0 0 1 8.4 4.7L8 4a17 17 0 0 0-4.3 1.2C1.2 8.7.4 12.1.7 15.4A17.4 17.4 0 0 0 6 18l.8-1.1a11.3 11.3 0 0 1-1.7-.8l.4-.3c3.2 1.5 6.7 1.5 9.9 0l.4.3c-.5.3-1.1.6-1.7.8l.8 1.1a17.4 17.4 0 0 0 5.3-2.6c.4-3.8-.6-7.1-2.9-10.2ZM8.7 13.7c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.9.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.9.9 1.8 2-.8 2-1.8 2Z"/></svg>' +
-          '<span class="site-auth-label">Log in with Discord</span>' +
-        "</button>" +
-        '<div class="site-auth-signed" hidden>' +
-          '<button type="button" class="site-auth-chip" aria-expanded="false" aria-controls="site-auth-menu" aria-haspopup="menu">' +
-            '<img class="site-auth-avatar" alt="" width="22" height="22" hidden>' +
-            '<span class="site-auth-name"></span>' +
-          "</button>" +
-          '<div id="site-auth-menu" class="site-auth-menu" role="menu" hidden>' +
-            '<a class="site-auth-item" role="menuitem" data-auth="journal">Journal</a>' +
-            '<p class="site-auth-sync"><span class="site-auth-sync-kicker">Sync status</span><span class="site-auth-sync-text">Journal stays in this browser</span></p>' +
-            '<button type="button" class="site-auth-item" role="menuitem" data-auth="sign-out">Sign out</button>' +
-          "</div>" +
-        "</div>";
-      var login = host.querySelector(".site-auth-login");
-      login.setAttribute("aria-label", LOGIN_LABEL);
-      if (page.body && page.body.getAttribute("data-page") === "home") {
-        var quietLabel = login.querySelector(".site-auth-label");
-        if (quietLabel) quietLabel.textContent = "Sign in";
-        login.setAttribute("aria-label", "Sign in with Discord");
-        login.classList.add("is-quiet");
-      }
-      var signed = host.querySelector(".site-auth-signed");
-      var chip = host.querySelector(".site-auth-chip");
-      var menu = host.querySelector(".site-auth-menu");
-      var avatar = host.querySelector(".site-auth-avatar");
-      var nameEl = host.querySelector(".site-auth-name");
-      var journal = host.querySelector("[data-auth='journal']");
-      journal.setAttribute("href", rootBase() + "journal/");
-      var syncText = host.querySelector(".site-auth-sync-text");
-      bar.appendChild(host);
-      page.body.classList.add("has-site-auth");
-
-      function rootBase() {
-        return assetBase().replace(/assets\/$/, "");
-      }
-
-      function closeMenu() {
-        menu.hidden = true;
-        chip.setAttribute("aria-expanded", "false");
-      }
-
-      function openMenu() {
-        readSync();
-        menu.hidden = false;
-        chip.setAttribute("aria-expanded", "true");
-      }
-
-      function readSync() {
-        var node = page.getElementById("sync-status");
-        var text = node && node.textContent ? node.textContent.replace(/\s+/g, " ").trim() : "";
-        syncText.textContent = text || "Journal stays in this browser";
-      }
-
       var hubUser = null;
 
       function applyHubGate(user) {
@@ -1029,6 +1031,17 @@
         }
       }
 
+      function accountLabel(user) {
+        var profile = syncApi.discordProfile(user);
+        var custom = "";
+        try {
+          var data = JSON.parse(scope.localStorage.getItem("tsc-profile-v1") || "null");
+          custom = data && data.name ? String(data.name).replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim() : "";
+          if (custom.length > 32) custom = custom.slice(0, 32).trim();
+        } catch (err) { custom = ""; }
+        return custom || (profile && profile.name) || "Discord";
+      }
+
       function paint(session) {
         var user = session && session.user ? session.user : null;
         hubUser = user;
@@ -1036,18 +1049,20 @@
         try {
           page.dispatchEvent(new CustomEvent("tsc-auth", { detail: { user: user, client: client } }));
         } catch (err) { /* the banner can stay on the signed-out profile */ }
+        if (!login || !signed) return;
         if (!user) {
           login.hidden = false;
           signed.hidden = true;
-          closeMenu();
           return;
         }
         var profile = syncApi.discordProfile(user);
+        var label = accountLabel(user);
         login.hidden = true;
         signed.hidden = false;
-        nameEl.textContent = profile.name;
-        chip.setAttribute("aria-label", profile.name);
-        if (profile.avatar) {
+        if (nameEl) nameEl.textContent = label;
+        if (chip) chip.setAttribute("aria-label", label + ". Profile and account");
+        if (!avatar) return;
+        if (profile && profile.avatar) {
           avatar.hidden = false;
           avatar.src = profile.avatar;
         } else {
@@ -1056,36 +1071,22 @@
         }
       }
 
-      login.addEventListener("click", function () {
+      if (login) login.addEventListener("click", function () {
         var redirectTo = loginRedirect(scope.location || {});
         Promise.resolve(client.auth.signInWithOAuth(syncApi.discordSignInOptions(redirectTo))).then(function () {}, fail);
       });
-      chip.addEventListener("click", function () {
-        if (menu.hidden) openMenu();
-        else closeMenu();
-      });
-      host.querySelector("[data-auth='sign-out']").addEventListener("click", function () {
-        closeMenu();
-        var native = page.getElementById("sign-out");
-        if (native) { native.click(); return; }
-        Promise.resolve(client.auth.signOut()).then(function () { paint(null); }, fail);
-      });
       scope.addEventListener("hashchange", function () { applyHubGate(hubUser); });
-      page.addEventListener("click", function (event) {
-        if (!host.contains(event.target)) closeMenu();
+      page.addEventListener("tsc-profile", function () {
+        if (!hubUser || !nameEl) return;
+        var label = accountLabel(hubUser);
+        nameEl.textContent = label;
+        if (chip) chip.setAttribute("aria-label", label + ". Profile and account");
       });
-      page.addEventListener("keydown", function (event) {
-        if (event.key === "Escape") closeMenu();
-      });
-      var syncNode = page.getElementById("sync-status");
-      if (syncNode && scope.MutationObserver) {
-        new scope.MutationObserver(readSync).observe(syncNode, { childList: true, characterData: true, subtree: true });
-      }
 
       if (scope.TscSiteAuth) {
         scope.TscSiteAuth.previewAccount = function (user) { paint(user ? { user: user } : null); };
       }
-      if (loginIntent) {
+      if (loginIntent && login) {
         loginIntent = false;
         login.click();
       }

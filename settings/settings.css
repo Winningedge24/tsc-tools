@@ -1,0 +1,324 @@
+/* Settings page. Shared chrome, theme tokens, and profile borders come from
+   site.css, app-chrome.css, and vision.css. */
+
+.set-wrap {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 28px 24px 72px;
+}
+
+.set-kicker {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.set-wrap h1 {
+  margin: 0;
+  font-size: 1.8rem;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.set-lead {
+  margin: 8px 0 0;
+  max-width: 40rem;
+  color: var(--muted);
+}
+
+.set-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0 18px;
+}
+
+.set-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.set-nav a[aria-current="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.set-card {
+  margin: 0 0 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.set-card h2 {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+
+.set-card > p,
+.set-copy {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.set-section[hidden] { display: none !important; }
+
+.set-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.set-avatar {
+  width: 64px;
+  height: 64px;
+  flex: none;
+}
+
+.set-avatar .avatar-ring-face,
+.set-avatar .vision-avatar-face {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.set-who { min-width: 0; }
+
+.set-name {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.set-handle {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.set-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.set-discord,
+.set-signout,
+.set-save,
+.set-clear,
+.set-help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.set-discord {
+  border: 0;
+  background: #5865f2;
+  color: #fff;
+}
+
+.set-discord svg { flex: none; }
+
+.set-signout,
+.set-clear,
+.set-help {
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.set-save {
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+}
+
+.set-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.set-field span {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.set-field em {
+  font-style: normal;
+  font-weight: 600;
+}
+
+.set-field input,
+.set-field textarea {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.set-field textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.set-hint,
+.set-count,
+.set-status {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.set-count { text-align: right; }
+.set-count.is-low { color: var(--warn-ink); font-weight: 700; }
+.set-status { min-height: 1.2em; color: var(--ok); font-weight: 700; }
+
+.set-theme {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.set-theme button {
+  min-width: 108px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.set-theme button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.set-row:first-of-type { border-top: 0; }
+
+.set-row strong { display: block; font-size: 0.95rem; }
+.set-row p { margin: 2px 0 0; color: var(--muted); font-size: 0.82rem; }
+
+.set-switch {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  flex: none;
+}
+
+.set-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.set-switch i {
+  display: block;
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: background 0.15s ease;
+}
+
+.set-switch i::after {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 3px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+
+.set-switch input:checked + i { background: var(--accent); }
+.set-switch input:checked + i::after { transform: translateX(18px); }
+.set-switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.set-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin-top: 12px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.set-works { margin: 12px 0 0; padding: 0; list-style: none; }
+.set-works li { margin-top: 12px; }
+.set-works strong { display: block; }
+.set-works p { margin: 2px 0 0; color: var(--muted); }
+
+.set-legal h3 { margin: 16px 0 6px; font-size: 1rem; }
+.set-legal p + p { margin-top: 8px; }
+.set-legal ul { margin: 8px 0 0; padding-left: 1.2rem; color: var(--muted); }
+.set-legal li + li { margin-top: 4px; }
+
+@media (max-width: 720px) {
+  .set-wrap { padding: 20px 16px 88px; }
+  .set-identity { align-items: flex-start; }
+  .set-nav a { min-height: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .set-switch i,
+  .set-switch i::after { transition: none; }
+}

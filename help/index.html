@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <script>try{var d=localStorage.getItem("tsc-bt-theme")==="dark",r=document.documentElement;if(localStorage.getItem("tsc-sidebar")!=="open")r.classList.add("tsc-sidebar-collapsed");r.setAttribute("data-theme",d?"dark":"light");r.style.colorScheme=d?"dark":"light";r.style.backgroundColor=d?"#101418":"#f4f6f8";if(window.matchMedia&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!("CSSViewTransitionRule"in window))r.classList.add("site-enter");try{if(sessionStorage.getItem("tsc-nav-transition")==="1")r.classList.add("tsc-nav-on");}catch(err){}addEventListener("pageshow",function(e){if(e.persisted){r.classList.remove("site-enter");r.classList.remove("tsc-nav-on");r.classList.remove("tsc-nav-out");try{sessionStorage.removeItem("tsc-nav-transition");}catch(err2){}}});}catch(e){}</script>
+  <meta name="description" content="Help and support for TSC Tools. Databento keys and trade journal CSV import. Educational only, not financial advice.">
+  <title>Help &amp; Support · TSC Tools</title>
+  <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+  <link rel="stylesheet" href="../assets/site.css?v=13">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=5">
+  <link rel="stylesheet" href="../assets/app-chrome.css?v=4">
+</head>
+<body data-page="help">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0f5c56"/>
+          <path d="M8 22.5 V11.5 L16 8 L24 11.5 V22.5 L16 26 Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M16 8 V26" stroke="#fff" stroke-width="1.8"/>
+          <path d="M11 16.5 H14.2 M17.8 15 H21" stroke="#d7f3ef" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span>TSC Tools</span>
+      </a>
+      <nav id="site-menu" class="site-menu" aria-label="Primary">
+        <a class="menu-link journal-drawer" href="../journal/" data-nav="journal">Journal</a>
+        <a class="menu-link" href="../" data-nav="home">Dashboard</a>
+        <a class="menu-link" href="../news/" data-nav="news">News</a>
+        <div class="menu-item">
+          <button type="button" class="menu-btn" id="courses-btn" aria-expanded="false" aria-controls="courses-panel">
+            Trading Academy
+          </button>
+          <div id="courses-panel" class="submenu" hidden>
+            <a href="../trading-class/"><span>All courses</span></a>
+            <a href="../trading-class/#/words"><span>Trading Words</span><span class="sub-meta">Beginner</span></a>
+            <a href="../trading-class/#/tools"><span>Indicators &amp; Tools</span><span class="sub-meta">Level 2</span></a>
+            <a href="../trading-class/#/ict"><span>ICT Concepts</span><span class="sub-meta">Level 3</span></a>
+            <a href="../trading-class/#/grimes"><span>Price Action</span><span class="sub-meta">Beginner</span></a>
+            <a href="../trading-class/#/deep"><span>Grimes: Deep Dive</span><span class="sub-meta">Intermediate</span></a>
+          </div>
+        </div>
+        <a class="menu-link" href="../studies/" data-nav="studies">Strategy Studies</a>
+        <a class="menu-link" href="../trading-class/#/glossary">Dictionary</a>
+        <a class="menu-link" href="../trading-class/#/progress">My Progress</a>
+        <div class="menu-item menu-more">
+          <button type="button" class="menu-btn" id="more-btn" aria-expanded="false" aria-controls="more-panel">
+            Tools
+          </button>
+          <div id="more-panel" class="submenu" hidden>
+            <a href="../calculator/" data-nav="calculator">Position calculator</a>
+            <a href="../backtest/" data-nav="backtest">Replay backtest</a>
+            <a href="../meme-screener/" data-nav="tape">Hype Tape</a>
+            <a href="../meme-coins/" data-nav="pit">Meme Pit</a>
+          </div>
+        </div>
+      </nav>
+      <a class="journal-nav" href="../journal/" data-nav="journal">Journal<span class="journal-nav-count" id="journal-nav-count" hidden></span></a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle-box" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="sr-only" id="nav-toggle-label">Open menu</span>
+      </button>
+    </div>
+  </header>
+  <div class="nav-backdrop" id="nav-backdrop" hidden></div>
+  <main class="wrap" id="content">
+    <div class="page-intro">
+      <p class="level">Support</p>
+      <h1>Help &amp; Support</h1>
+      <p class="lede">Setup guides for a Databento API key and for importing a trade journal CSV. Educational only, not financial advice.</p>
+      <p><button type="button" class="btn primary" id="open-help">Open the setup guide</button></p>
+    </div>
+  </main>
+  <script src="../assets/journal-badge.js?v=3"></script>
+  <script src="../assets/app-chrome.js?v=10"></script>
+  <script src="../assets/site-nav.js?v=24"></script>
+  <script>
+    document.getElementById("open-help").addEventListener("click", function () {
+      if (window.tscOpenHelp) window.tscOpenHelp("key");
+    });
+  </script>
+</body>
+</html>

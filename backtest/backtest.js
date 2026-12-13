@@ -5602,19 +5602,6 @@
     setTimeout(syncReplayDrawer, 0);
   }
 
-  function renderDrawerSessions() {
-    var host = $("bt-drawer-sessions");
-    if (!host) return;
-    var list = sortedSessions();
-    if (!list.length) {
-      host.innerHTML = "<p class=\"bt-menu-note\">No sessions yet.</p>";
-      return;
-    }
-    host.innerHTML = list.slice(0, 12).map(function (session) {
-      return "<button type=\"button\" data-drawer-session=\"" + esc(session.id) + "\">" + esc(session.name || "Replay") + "</button>";
-    }).join("");
-  }
-
   function openDbHelp() {
     var dialog = $("db-help-dialog");
     if (!dialog || !dialog.showModal) return;
@@ -11646,40 +11633,8 @@
       toggleLayoutMenu(false);
     });
     if ($("nav-toggle")) $("nav-toggle").addEventListener("click", function () { setTimeout(syncReplayDrawer, 0); });
-    if ($("nav-drawer-close")) $("nav-drawer-close").addEventListener("click", closeReplayDrawer);
     if ($("nav-backdrop")) $("nav-backdrop").addEventListener("click", function () {
       if (document.body.classList.contains("bt-mode-replay")) closeReplayDrawer();
-    });
-    var drawerApps = $("bt-drawer-apps");
-    if (drawerApps) drawerApps.addEventListener("click", function (event) {
-      var sessionBtn = event.target.closest ? event.target.closest("[data-drawer-session]") : null;
-      if (sessionBtn) {
-        closeReplayDrawer();
-        openStoredSession(sessionBtn.getAttribute("data-drawer-session"));
-        return;
-      }
-      var btn = event.target.closest ? event.target.closest("[data-app-nav]") : null;
-      if (!btn) return;
-      var act = btn.getAttribute("data-app-nav");
-      if (act === "sessions") {
-        var host = $("bt-drawer-sessions");
-        if (!host) return;
-        var open = !!host.hidden;
-        host.hidden = !open;
-        btn.setAttribute("aria-expanded", open ? "true" : "false");
-        if (open) renderDrawerSessions();
-        return;
-      }
-      closeReplayDrawer();
-      if (act === "home") {
-        if (S.view === "replay") leaveReplay();
-        else showView("home");
-      } else if (act === "create") {
-        if (S.view === "replay") flushSave();
-        S.formMode = "create";
-        S.editingId = "";
-        showView("create");
-      }
     });
     if ($("create-firm")) $("create-firm").addEventListener("change", function () { onEvalFirmChange("create"); });
     if ($("create-plan")) $("create-plan").addEventListener("change", function () { onEvalPlanChange("create"); });

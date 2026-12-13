@@ -26,7 +26,8 @@
     studies: "Studies",
     news: "News",
     earnings: "Earnings",
-    backtest: "Backtest"
+    backtest: "Backtest",
+    settings: "Settings"
   };
 
   function icon(name) {
@@ -67,7 +68,7 @@
     if (page === "calculator" || page === "tape" || page === "pit" || page === "backtest") return "tools";
     if (page === "studies") return "studies";
     if (page === "home") return "home";
-    if (page === "news" || page === "earnings") return "more";
+    if (page === "news" || page === "earnings" || page === "settings") return "more";
     if ((location.pathname || "").indexOf("trading-class") !== -1) return "more";
     return "home";
   }
@@ -129,6 +130,7 @@
 
   addSheetLink("News", root + "news/");
   addSheetLink("Earnings", root + "earnings/");
+  addSheetLink("Settings", root + "settings/");
   addSheetLink("Trading Academy", root + "trading-class/");
   addSheetLink("Dictionary", root + "trading-class/#/glossary");
   addSheetLink("My Progress", root + "trading-class/#/progress");
@@ -143,6 +145,10 @@
   if (page === "earnings") {
     var earningsLink = sheetBody.querySelector('a[href$="earnings/"]');
     if (earningsLink) earningsLink.setAttribute("aria-current", "page");
+  }
+  if (page === "settings") {
+    var settingsLink = sheetBody.querySelector('a[href$="settings/"]');
+    if (settingsLink) settingsLink.setAttribute("aria-current", "page");
   }
   if (page === "backtest") {
     var backtestLink = sheetBody.querySelector('a[href$="backtest/"]');
