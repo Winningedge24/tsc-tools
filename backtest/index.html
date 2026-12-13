@@ -10,7 +10,7 @@
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
-  <link rel="stylesheet" href="backtest.css?v=54">
+  <link rel="stylesheet" href="backtest.css?v=55">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -71,8 +71,8 @@
         <span class="sr-only" id="nav-toggle-label">Open menu</span>
       </button>
       <div class="bt-theme" role="group" aria-label="Color theme">
-        <button type="button" id="theme-light" aria-pressed="true">Light</button>
-        <button type="button" id="theme-dark" aria-pressed="false">Dark</button>
+        <button type="button" id="theme-light" data-theme-choice="light" aria-pressed="true">Light</button>
+        <button type="button" id="theme-dark" data-theme-choice="dark" aria-pressed="false">Dark</button>
       </div>
     </div>
   </header>
@@ -1358,6 +1358,27 @@
       </div>
     </form>
   </dialog>
+  <div id="ind-modal" class="bt-ind-modal" hidden>
+    <button type="button" class="bt-ind-modal-backdrop" data-ind-modal="cancel" aria-label="Close indicator settings"></button>
+    <div class="bt-ind-modal-card" role="dialog" aria-modal="true" aria-labelledby="ind-modal-title" tabindex="-1">
+      <div class="bt-ind-modal-head">
+        <h2 id="ind-modal-title">Indicator</h2>
+        <button type="button" class="bt-ind-modal-x" data-ind-modal="cancel" aria-label="Close">×</button>
+      </div>
+      <div class="bt-ind-tabs" role="tablist" aria-label="Indicator settings">
+        <button type="button" role="tab" data-ind-tab="inputs" aria-selected="true">Inputs</button>
+        <button type="button" role="tab" data-ind-tab="style" aria-selected="false">Style</button>
+        <button type="button" role="tab" data-ind-tab="visibility" aria-selected="false">Visibility</button>
+      </div>
+      <div class="bt-ind-modal-body" id="ind-modal-body"></div>
+      <div class="bt-ind-modal-foot">
+        <button type="button" data-ind-modal="defaults">Defaults</button>
+        <span class="bt-ind-modal-gap"></span>
+        <button type="button" data-ind-modal="cancel">Cancel</button>
+        <button type="button" class="bt-ind-ok" data-ind-modal="ok">Ok</button>
+      </div>
+    </div>
+  </div>
   <script src="vendor/lightweight-charts.standalone.production.js"></script>
   <script src="../journal/guide.js?v=9"></script>
   <script src="../journal/journal.js?v=10"></script>
@@ -1366,15 +1387,15 @@
   <script src="engine.js?v=18"></script>
   <script src="store.js?v=20"></script>
   <script src="journal-adapter.js?v=1"></script>
-  <script src="drawings.js?v=17"></script>
+  <script src="drawings.js?v=18"></script>
   <script src="pine.js?v=3"></script>
   <script src="chart-window.js?v=1"></script>
   <script src="data-jobs.js?v=2"></script>
-  <script src="chart-ui.js?v=37"></script>
+  <script src="chart-ui.js?v=38"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=21"></script>
   <script src="databento.js?v=5"></script>
-  <script src="backtest.js?v=53"></script>
+  <script src="backtest.js?v=54"></script>
 </body>
 </html>
