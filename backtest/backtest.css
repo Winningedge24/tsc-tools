@@ -1244,6 +1244,13 @@ html[data-theme="dark"] .bt-chart-busy-dim { background: rgba(8, 10, 12, 0.32); 
 .bt-leg.is-selected .bt-leg-tools { display: inline-flex; }
 .bt-leg.is-tf-off .bt-leg-hit { opacity: 0.45; }
 .bt-leg-tools .bt-iconbtn { width: 22px; height: 22px; }
+.bt-leg-tools .bt-iconbtn svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.5;
+  display: block;
+}
+.bt-leg-tools [data-act="gear"] svg { stroke-linejoin: miter; }
 .bt-leg-fold { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
 .bt-leg-caret, .bt-leg-pill {
   margin: 0;
@@ -8176,9 +8183,10 @@ body.bt-mobile-replay .bt-m-chart #toolbar.is-open .bt-swatch input[type="color"
   background: rgba(16, 20, 24, 0.46);
   cursor: pointer;
 }
+.bt-ind-modal-backdrop { z-index: 0; }
 .bt-ind-modal-card {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   width: min(440px, 100%);
   max-height: min(640px, calc(100vh - 48px));
   display: flex;

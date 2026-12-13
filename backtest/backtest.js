@@ -728,9 +728,12 @@
         cancelAnimationFrame(S.rangeRaf);
         S.rangeRaf = 0;
       }
-      if (chartUi && chartUi.restoreRange) chartUi.restoreRange(replayTarget);
-      else {
-        try { S.chart.timeScale().setVisibleLogicalRange(replayTarget); } catch (errReplay) { /* ignore */ }
+      var sameReplay = range && Math.abs(replayTarget.from - range.from) < 0.001 && Math.abs(replayTarget.to - range.to) < 0.001;
+      if (!sameReplay) {
+        if (chartUi && chartUi.restoreRange) chartUi.restoreRange(replayTarget);
+        else {
+          try { S.chart.timeScale().setVisibleLogicalRange(replayTarget); } catch (errReplay) { /* ignore */ }
+        }
       }
     } else if ((keepRange || heldView) && range) {
       glideGen += 1;
@@ -749,14 +752,28 @@
         to: rows.length + 5
       });
     } else if (follow && rows.length) {
-      if (range && chartUi && chartUi.restoreRange) chartUi.restoreRange(range);
       var width = Math.max(20, range.to - range.from);
       var target = {
         from: rows.length - width + 5,
         to: rows.length + 5
       };
-      if (step) glideRange(target, (S.playing || S.reversing) ? stepInterval() : 180);
-      else {
+      if (step && (S.playing || S.reversing)) {
+        glideGen += 1;
+        if (S.rangeRaf) {
+          cancelAnimationFrame(S.rangeRaf);
+          S.rangeRaf = 0;
+        }
+        var playShift = Math.abs(target.from - range.from) >= 0.001 || Math.abs(target.to - range.to) >= 0.001;
+        if (playShift && rows.length !== prevLen) {
+          if (chartUi && chartUi.restoreRange) chartUi.restoreRange(target);
+          else {
+            try { S.chart.timeScale().setVisibleLogicalRange(target); } catch (errPlay) { /* ignore */ }
+          }
+        }
+      } else if (step) {
+        if (chartUi && chartUi.restoreRange) chartUi.restoreRange(range);
+        glideRange(target, 180);
+      } else {
         glideGen += 1;
         S.chart.timeScale().setVisibleLogicalRange(target);
       }
@@ -12636,7 +12653,8 @@
       setStatus("The replay scripts did not load.");
       return;
     }
-    loadPropCatalog();
+    var idleBoot = window.requestIdleCallback || function (fn) { setTimeout(fn, 1); };
+    idleBoot(function () { loadPropCatalog(); });
     chartUi = window.TscBacktestChart.create({
       $: $,
       S: S,
