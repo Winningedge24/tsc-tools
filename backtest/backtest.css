@@ -7251,15 +7251,32 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     touch-action: pan-y;
   }
   body.bt-mobile-replay .bt-m-stage .bt-legend {
-    max-width: calc(100% - 12px);
-    max-height: 46%;
-    overflow: hidden;
+    max-width: calc(100% - 72px);
+    max-height: none;
+    overflow: visible;
   }
   body.bt-mobile-replay .bt-m-stage .bt-legend .bt-leg,
-  body.bt-mobile-replay .bt-m-stage .bt-legend .bt-ohlc,
   body.bt-mobile-replay .bt-m-stage .bt-legend .bt-leg-hit {
     flex-wrap: nowrap;
   }
+  body.bt-mobile-replay .bt-m-stage .bt-ohlc {
+    flex-wrap: nowrap;
+    align-items: baseline;
+    gap: 0 3px;
+    max-width: 100%;
+    margin: 0;
+    font-size: 9px;
+    line-height: 1.15;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  body.bt-mobile-replay .bt-m-stage .bt-ohlc > span {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  body.bt-mobile-replay .bt-m-stage .bt-ohlc-sym { margin-right: 1px; }
+  body.bt-mobile-replay .bt-m-stage .bt-ohlc-ch { display: none; }
   body.bt-mobile-replay .bt-m-stage .bt-pane-legend .bt-leg,
   body.bt-mobile-replay .bt-m-stage .bt-pane-legend .bt-leg-hit {
     flex-wrap: nowrap;
