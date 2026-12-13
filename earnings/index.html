@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <script>try{var d=localStorage.getItem("tsc-bt-theme")==="dark",r=document.documentElement;r.setAttribute("data-theme",d?"dark":"light");r.style.colorScheme=d?"dark":"light";r.style.backgroundColor=d?"#101418":"#f4f6f8";if(window.matchMedia&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!("CSSViewTransitionRule"in window))r.classList.add("site-enter");try{if(sessionStorage.getItem("tsc-nav-transition")==="1")r.classList.add("tsc-nav-on");}catch(err){}addEventListener("pageshow",function(e){if(e.persisted){r.classList.remove("site-enter");r.classList.remove("tsc-nav-on");r.classList.remove("tsc-nav-out");try{sessionStorage.removeItem("tsc-nav-transition");}catch(err2){}}});}catch(e){}</script>
+  <meta name="description" content="Earnings calendar for Traders Support Collective. Upcoming reports, before the open and after the close, with major index names marked. Educational only, not financial advice.">
+  <title>Earnings · TSC Tools</title>
+  <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+  <link rel="stylesheet" href="../assets/site.css?v=13">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=5">
+  <link rel="stylesheet" href="../assets/app-chrome.css?v=3">
+  <link rel="stylesheet" href="earnings.css?v=1">
+</head>
+<body data-page="earnings">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0f5c56"/>
+          <path d="M8 22.5 V11.5 L16 8 L24 11.5 V22.5 L16 26 Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M16 8 V26" stroke="#fff" stroke-width="1.8"/>
+          <path d="M11 16.5 H14.2 M17.8 15 H21" stroke="#d7f3ef" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span>TSC Tools</span>
+      </a>
+      <nav id="site-menu" class="site-menu" aria-label="Primary">
+        <a class="menu-link journal-drawer" href="../journal/" data-nav="journal">Journal</a>
+        <a class="menu-link" href="../" data-nav="home">Dashboard</a>
+        <a class="menu-link" href="../news/" data-nav="news">News</a>
+        <div class="menu-item">
+          <button type="button" class="menu-btn" id="courses-btn" aria-expanded="false" aria-controls="courses-panel">
+            Trading Academy
+          </button>
+          <div id="courses-panel" class="submenu" hidden>
+            <a href="../trading-class/"><span>All courses</span></a>
+            <a href="../trading-class/#/words"><span>Trading Words</span><span class="sub-meta">Beginner</span></a>
+            <a href="../trading-class/#/tools"><span>Indicators &amp; Tools</span><span class="sub-meta">Level 2</span></a>
+            <a href="../trading-class/#/ict"><span>ICT Concepts</span><span class="sub-meta">Level 3</span></a>
+            <a href="../trading-class/#/grimes"><span>Price Action</span><span class="sub-meta">Beginner</span></a>
+            <a href="../trading-class/#/deep"><span>Grimes: Deep Dive</span><span class="sub-meta">Intermediate</span></a>
+          </div>
+        </div>
+        <a class="menu-link" href="../studies/" data-nav="studies">Strategy Studies</a>
+        <a class="menu-link" href="../trading-class/#/glossary">Dictionary</a>
+        <a class="menu-link" href="../trading-class/#/progress">My Progress</a>
+        <div class="menu-item menu-more">
+          <button type="button" class="menu-btn" id="more-btn" aria-expanded="false" aria-controls="more-panel">
+            Tools
+          </button>
+          <div id="more-panel" class="submenu" hidden>
+            <a href="../calculator/" data-nav="calculator">Position calculator</a>
+            <a href="../meme-screener/" data-nav="tape">Hype Tape</a>
+            <a href="../meme-coins/" data-nav="pit">Meme Pit</a>
+          </div>
+        </div>
+      </nav>
+      <a class="journal-nav" href="../journal/" data-nav="journal">Journal<span class="journal-nav-count" id="journal-nav-count" hidden></span></a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle-box" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="sr-only" id="nav-toggle-label">Open menu</span>
+      </button>
+    </div>
+  </header>
+  <div class="nav-backdrop" id="nav-backdrop" hidden></div>
+  <main class="wrap" id="content">
+    <div class="page-intro">
+      <p class="level">Calendar</p>
+      <h1>Earnings</h1>
+      <p class="lede">Upcoming company reports for the next two weeks. Major index names are marked because they can move NQ and ES. Educational only, not financial advice.</p>
+      <p class="stamp earn-cadence">Refreshes weekdays around 6:00 AM ET</p>
+      <p class="stamp" id="earn-updated"></p>
+    </div>
+
+    <div class="earn-controls">
+      <div class="earn-seg" role="tablist" aria-label="Week">
+        <button type="button" role="tab" data-week="this" aria-selected="true">This Week</button>
+        <button type="button" role="tab" data-week="next" aria-selected="false">Next Week</button>
+      </div>
+      <div class="earn-days" id="earn-days" role="tablist" aria-label="Trading day"></div>
+      <div class="earn-filters">
+        <div class="earn-seg" role="group" aria-label="Timing">
+          <button type="button" data-timing="all" aria-pressed="true">All</button>
+          <button type="button" data-timing="BMO" aria-pressed="false">Before Open<span class="earn-key">BMO</span></button>
+          <button type="button" data-timing="AMC" aria-pressed="false">After Close<span class="earn-key">AMC</span></button>
+        </div>
+        <div class="earn-seg" role="group" aria-label="Focus">
+          <button type="button" data-focus="major" aria-pressed="false">Major Movers</button>
+          <button type="button" data-focus="all" aria-pressed="true">All Companies</button>
+        </div>
+      </div>
+      <label class="sr-only" for="earn-search">Search ticker or company</label>
+      <input class="earn-search" id="earn-search" type="search" placeholder="Search ticker or company" autocomplete="off" spellcheck="false">
+    </div>
+
+    <p class="status" id="earn-status" role="status">Loading earnings…</p>
+    <section class="earn-board" id="earn-board" hidden>
+      <div class="earn-board-head">
+        <h2 id="earn-day-label"></h2>
+        <p class="earn-day-meta" id="earn-day-meta"></p>
+      </div>
+      <p class="status earn-empty" id="earn-empty" hidden></p>
+      <div class="earn-table-wrap" id="earn-table-wrap">
+        <table class="earn-table">
+          <caption class="sr-only">Earnings reports</caption>
+          <thead>
+            <tr>
+              <th>Ticker</th>
+              <th>Company</th>
+              <th>Timing</th>
+              <th class="earn-num">Market cap</th>
+              <th class="earn-num">EPS forecast</th>
+              <th class="earn-num">Reported EPS</th>
+              <th class="earn-num">Surprise</th>
+              <th class="earn-num">Fiscal quarter</th>
+            </tr>
+          </thead>
+          <tbody id="earn-rows"></tbody>
+        </table>
+      </div>
+      <p class="earn-source">Before open (BMO) and after close (AMC) follow the US equity session. Source: Nasdaq public earnings calendar.</p>
+    </section>
+    <noscript><p class="callout warn">The earnings calendar needs JavaScript to filter the schedule.</p></noscript>
+
+    <footer class="page-foot">Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.</footer>
+  </main>
+  <script src="../assets/journal-badge.js?v=3"></script>
+  <script src="../assets/app-chrome.js?v=9"></script>
+  <script src="../assets/site-nav.js?v=23"></script>
+  <script src="earnings.js?v=1"></script>
+</body>
+</html>
