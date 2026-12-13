@@ -497,6 +497,19 @@
     return out;
   }
 
+  var chartRowCache = null;
+  function cachedChartRows(candles, plan) {
+    var last = candles && candles.length ? candles[candles.length - 1] : null;
+    var tail = last ? last.t + ":" + last.o + ":" + last.h + ":" + last.l + ":" + last.c : "";
+    var key = (plan ? plan.from : 0) + "|" + (plan ? plan.to : 0) + "|" + activeTfMs() + "|" +
+      (S.bars ? S.bars.length : 0) + "|" + (candles ? candles.length : 0) + "|" + tail + "|" +
+      ((S.meta && S.meta.id) || "");
+    if (chartRowCache && chartRowCache.key === key) return chartRowCache.rows;
+    var rows = chartRows(candles);
+    chartRowCache = { key: key, rows: rows };
+    return rows;
+  }
+
   var glideGen = 0;
 
   function activeTfMs() {
@@ -640,7 +653,7 @@
     }
     var offset = chartWindow ? chartWindow.plottedOffset(all, plan.from) : 0;
     var candles = offset > 0 ? all.slice(offset) : all;
-    var rows = chartRows(candles);
+    var rows = cachedChartRows(candles, plan);
     var prevFirst = S.painted.length ? S.painted[0].time : null;
     var prevLen = S.painted.length;
     var prevTime = prevLen ? S.painted[0].time : null;
@@ -674,7 +687,9 @@
       }
     }
     S.painted = rows;
-    if (chartUi) chartUi.paintStudies(all, candles, rows, canUpdate);
+    if (chartUi) chartUi.paintStudies(all, candles, rows, canUpdate, {
+      skipVolume: !!options.skipVolume
+    });
     if (chartUi && chartUi.paintPine) chartUi.paintPine(all, candles, rows, canUpdate);
     syncLines();
     if (chartUi && chartUi.paintSecondary && workspaceLayout && workspaceLayout.charts && workspaceLayout.charts.open) {
@@ -3323,6 +3338,50 @@
     else arm();
   }
 
+  var chartBusyTimer = 0;
+  function showChartBusy() {
+    var el = $("chart-busy");
+    if (!el) return;
+    if (chartBusyTimer) {
+      clearTimeout(chartBusyTimer);
+      chartBusyTimer = 0;
+    }
+    el.classList.remove("is-out");
+    el.hidden = false;
+    el.classList.add("is-on");
+  }
+
+  function hideChartBusy() {
+    var el = $("chart-busy");
+    if (!el || el.hidden) return;
+    el.classList.remove("is-on");
+    el.classList.add("is-out");
+    chartBusyTimer = setTimeout(function () {
+      chartBusyTimer = 0;
+      if (!el.classList.contains("is-out")) return;
+      el.hidden = true;
+      el.classList.remove("is-out");
+    }, 180);
+  }
+
+  function afterFrame(work) {
+    var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+    raf(function () {
+      setTimeout(work, 0);
+    });
+  }
+
+  function busyChange(work) {
+    showChartBusy();
+    afterFrame(function () {
+      try { work(); }
+      finally {
+        if (window.requestAnimationFrame) requestAnimationFrame(hideChartBusy);
+        else hideChartBusy();
+      }
+    });
+  }
+
   function applySessionFields(session, dataset) {
     S.settings = normalizeSettings(session.settings || defaultSettings());
     var sameSession = !!(S.sessionId && String(S.sessionId) === String(session.id));
@@ -5353,15 +5412,18 @@
     if (chartUi && chartUi.captureIndicators) S.studies = chartUi.captureIndicators();
     S.tf = nextTf;
     if ($("tf") && $("tf").value !== nextTf) $("tf").value = nextTf;
-    if (chartUi && chartUi.refreshTf) chartUi.refreshTf();
     if (tfChanged) {
+      if (chartUi && chartUi.refreshTf) chartUi.refreshTf();
       S.candleCache = null;
+      chartRowCache = null;
       if (chartUi && chartUi.invalidateStudies) chartUi.invalidateStudies();
     }
     if (item.chartType && chartUi && chartUi.setChartType) {
       chartUi.setChartType(item.chartType, { deferPaint: true, deferStore: true });
     }
+    var prevVwap = S.vwapMode;
     if (item.vwapMode) S.vwapMode = item.vwapMode;
+    if (item.vwapMode && item.vwapMode !== prevVwap && chartUi && chartUi.invalidateStudies) chartUi.invalidateStudies();
     if (Array.isArray(item.pine)) {
       if (chartUi && chartUi.setPineScripts) chartUi.setPineScripts(item.pine);
       var pineCopy = item.pine;
@@ -5378,7 +5440,9 @@
       toolLayout = workspaceLayout.tools;
       renderToolDock();
     }
-    if (S.view === "replay" && S.bars && S.bars.length && S.candle) paint(false, { keepRange: true });
+    if (S.view === "replay" && S.bars && S.bars.length && S.candle) {
+      paint(false, { keepRange: true, skipVolume: !tfChanged });
+    }
     if ((item.tools || item.charts) && chartUi && chartUi.fit) chartUi.fit();
     var chartType = item.chartType || "";
     queueStorage(function () {
@@ -5771,19 +5835,27 @@
       scheduleSave();
     });
     $("tf").addEventListener("change", function () {
-      S.tf = this.value;
-      if (chartUi) {
-        chartUi.refreshTf();
-        if (chartUi.invalidateStudies) chartUi.invalidateStudies();
-      }
-      S.candleCache = null;
-      S.painted = [];
-      paint(false);
-      if (S.meta && S.meta.barMs && S.meta.barMs > engine.timeframeMs(S.tf) * 1.5) {
-        setStatus("These bars are wider than " + S.tf + ", so a smaller timeframe cannot add detail.");
-      }
-      scheduleSave();
-      noteUndo();
+      var value = this.value;
+      S.tf = value;
+      if (chartUi) chartUi.refreshTf();
+      showChartBusy();
+      afterFrame(function () {
+        try {
+          if (chartUi && chartUi.invalidateStudies) chartUi.invalidateStudies();
+          S.candleCache = null;
+          chartRowCache = null;
+          S.painted = [];
+          paint(false);
+          if (S.meta && S.meta.barMs && S.meta.barMs > engine.timeframeMs(S.tf) * 1.5) {
+            setStatus("These bars are wider than " + S.tf + ", so a smaller timeframe cannot add detail.");
+          }
+          scheduleSave();
+          noteUndo();
+        } finally {
+          if (window.requestAnimationFrame) requestAnimationFrame(hideChartBusy);
+          else hideChartBusy();
+        }
+      });
     });
     if ($("step-tf")) $("step-tf").addEventListener("change", function () {
       S.stepTf = this.value;
@@ -9178,7 +9250,7 @@
     if (S.view === "replay") {
       stopFetchClock();
       fetchUi.mode = "";
-      hideCreatingOverlay(false);
+      if (!S.openingSession) hideCreatingOverlay(false);
       ensureChart();
       renderSessionTitle();
       renderAccountSwitcher();
@@ -9506,22 +9578,39 @@
     var session = sessionById(id);
     if (!session) return;
     closeSessionMenu();
-    if (S.sessionId && String(S.sessionId) !== String(id)) {
-      pause();
-      flushSave();
-    }
-    var now = new Date().toISOString();
-    var go = function (full) {
-      if (!full || (store.isSessionTombstoned && store.isSessionTombstoned(full.id))) return;
-      full.last_opened_at = now;
-      if (!full.partial) patchSession(full.id, function (item) { item.last_opened_at = now; });
-      launchSession(full, false);
-    };
-    if (session.partial && store.loadSession) {
-      store.loadSession(id).then(go).catch(function () { go(session); });
-      return;
-    }
-    go(session);
+    showOpeningOverlay(session);
+    S.openingSession = true;
+    afterFrame(function () {
+      var finish = function (failed) {
+        S.openingSession = false;
+        if (failed) hideCreatingOverlay(true);
+        else if (window.requestAnimationFrame) requestAnimationFrame(function () { hideCreatingOverlay(false); });
+        else hideCreatingOverlay(false);
+      };
+      try {
+        if (S.sessionId && String(S.sessionId) !== String(id)) {
+          pause();
+          flushSave();
+        }
+        var now = new Date().toISOString();
+        var go = function (full) {
+          try {
+            if (!full || (store.isSessionTombstoned && store.isSessionTombstoned(full.id))) {
+              finish(true);
+              return;
+            }
+            full.last_opened_at = now;
+            if (!full.partial) patchSession(full.id, function (item) { item.last_opened_at = now; });
+            Promise.resolve(launchSession(full, false)).then(function () { finish(false); }).catch(function () { finish(true); });
+          } catch (err) { finish(true); }
+        };
+        if (session.partial && store.loadSession) {
+          store.loadSession(id).then(go).catch(function () { go(session); });
+          return;
+        }
+        go(session);
+      } catch (err2) { finish(true); }
+    });
   }
 
   function leaveReplay() {
@@ -10599,16 +10688,21 @@
     open: "Opening session…"
   };
 
-  function showCreatingOverlay(line) {
+  function showCreatingOverlay(line, titleText) {
     var overlay = $("create-overlay");
     if (!overlay) return;
     overlay.classList.remove("is-out");
     overlay.hidden = false;
     var title = $("create-overlay-title");
-    if (title) title.textContent = "Creating session";
+    if (title) title.textContent = titleText || "Creating session";
     var note = $("create-overlay-line");
     if (note && line) note.textContent = line;
     document.body.classList.add("bt-creating");
+  }
+
+  function showOpeningOverlay(session) {
+    var name = session && session.name ? session.name : "Replay";
+    showCreatingOverlay(name, "Opening session");
   }
 
   function hideCreatingOverlay(immediate) {
@@ -11205,8 +11299,15 @@
       var item = null;
       book.items.forEach(function (row) { if (row.id === id) item = row; });
       if (act.hasAttribute("data-layout-load") && item) {
-        applySavedLayout(item);
         toggleLayoutMenu(false);
+        showChartBusy();
+        afterFrame(function () {
+          try { applySavedLayout(item); }
+          finally {
+            if (window.requestAnimationFrame) requestAnimationFrame(hideChartBusy);
+            else hideChartBusy();
+          }
+        });
       } else if (act.hasAttribute("data-layout-default")) {
         book.defaultId = book.defaultId === id ? "" : id;
         writeChartLayouts(book);
@@ -11389,12 +11490,40 @@
       var open = this.getAttribute("aria-expanded") !== "false";
       applyStatsOpen(!open);
     });
-    if ($("results-close")) {
-      $("results-close").addEventListener("click", function () {
-        var dialog = $("results-dialog");
-        if (dialog && dialog.close) dialog.close();
-      });
+    function clearResultsBody() {
+      var body = $("results-body");
+      if (body) body.innerHTML = "";
+      var sub = $("results-sub");
+      if (sub) {
+        sub.textContent = "";
+        sub.hidden = true;
+      }
     }
+    function closeResultsDialog() {
+      clearResultsBody();
+      var dialog = $("results-dialog");
+      if (dialog && dialog.open && dialog.close) dialog.close();
+    }
+    if ($("results-close")) $("results-close").addEventListener("click", closeResultsDialog);
+    document.querySelectorAll("dialog.bt-dialog").forEach(function (dialog) {
+      if (dialog.getAttribute("data-dismiss") === "1") return;
+      dialog.setAttribute("data-dismiss", "1");
+      dialog.addEventListener("click", function (event) {
+        var sheet = dialog.querySelector(".bt-sheet");
+        if (sheet && sheet.contains(event.target)) return;
+        var outside = event.target === dialog;
+        if (!outside && sheet) {
+          var rect = sheet.getBoundingClientRect();
+          outside = event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+        }
+        if (!outside) return;
+        if (dialog.id === "results-dialog") closeResultsDialog();
+        else if (dialog.id === "rewind-dialog") cancelRewind();
+        else if (dialog.close) dialog.close();
+      });
+    });
+    var resultsDialog = $("results-dialog");
+    if (resultsDialog) resultsDialog.addEventListener("close", clearResultsBody);
     document.querySelectorAll("[data-filter]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         writeHomeFilter(btn.getAttribute("data-filter") || "all");
@@ -12255,6 +12384,7 @@
           noteUndo();
         }, 0);
       },
+      busyChange: busyChange,
       onVisibleRange: function (range) {
         if (!range || !S.bars.length || S.painting) return;
         var edge = chartWindow ? chartWindow.EDGE : 48;
