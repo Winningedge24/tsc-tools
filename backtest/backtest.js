@@ -8262,7 +8262,7 @@
 
   function paintSpend(list) {
     var parts = engine.spendBreakdown(list);
-    var html = spendText(list);
+    var html = document.body.classList.contains("bt-mobile-replay") ? mobileSummaryMarkup(list) : spendText(list);
     var spent = $("acct-spent");
     if (spent) spent.innerHTML = html;
     var results = $("results-spend");
