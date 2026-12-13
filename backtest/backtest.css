@@ -7231,6 +7231,47 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     border-top: 0;
     touch-action: none;
   }
+  body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll > .bt-pane-split:first-child {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--bg);
+  }
+  body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll .bt-pane,
+  body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll .bt-pane canvas {
+    touch-action: pan-y;
+  }
+  body.bt-mobile-replay .bt-m-stage .bt-legend {
+    max-width: calc(100% - 12px);
+    max-height: 46%;
+    overflow: hidden;
+  }
+  body.bt-mobile-replay .bt-m-stage .bt-legend .bt-leg,
+  body.bt-mobile-replay .bt-m-stage .bt-legend .bt-ohlc,
+  body.bt-mobile-replay .bt-m-stage .bt-legend .bt-leg-hit {
+    flex-wrap: nowrap;
+  }
+  body.bt-mobile-replay .bt-m-stage .bt-pane-legend .bt-leg,
+  body.bt-mobile-replay .bt-m-stage .bt-pane-legend .bt-leg-hit {
+    flex-wrap: nowrap;
+    max-width: 100%;
+  }
+  body.bt-mobile-replay .bt-m-stage .bt-floatnav {
+    left: 8px;
+    right: auto;
+    bottom: 46px;
+    transform: none;
+    z-index: 8;
+  }
   body.bt-mobile-replay .bt-m-chart #pane-stack[hidden] { display: none !important; }
   body.bt-mobile-replay .bt-m-chart .bt-pane {
     height: auto;

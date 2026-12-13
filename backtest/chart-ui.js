@@ -1667,6 +1667,7 @@
         stack.style.flex = "";
         stack.style.minHeight = "";
         stack.style.maxHeight = "";
+        stack.classList.remove("is-scroll");
       }
       splitEls.forEach(function (el) {
         if (el.parentNode) el.parentNode.removeChild(el);
@@ -1816,6 +1817,18 @@
         minAbove = floor;
         minBelow = floor;
       }
+      if (document.body.classList.contains("bt-mobile-replay")) {
+        var mobileHost = paneHost();
+        var mobileHostH = mobileHost ? Math.floor(mobileHost.clientHeight) : 0;
+        if (index === 0 && mobileHostH > 0) {
+          var priceFloor = Math.max(1, Math.ceil(mobileHostH * 0.45));
+          if (priceFloor < pair - 8) minAbove = priceFloor;
+          if (minAbove + minBelow > pair - 4) minBelow = Math.max(8, pair - minAbove - 4);
+        } else if (index > 0 && pair >= 48 * 2 + 4) {
+          minAbove = 48;
+          minBelow = 48;
+        }
+      }
       layoutState.dragging = true;
       split.classList.add("is-active");
       document.body.classList.add("bt-pane-resize");
@@ -1884,6 +1897,63 @@
       stack.hidden = !any;
     }
 
+    /* Phone replay keeps the price pane at least 45% of the chart box.
+       Indicator panes share what is left, at least 48px each. When that
+       does not fit, the price pane stays put and the stack scrolls. */
+    function mobilePaneParts(hostH, entries, divider, maxIndex) {
+      var count = entries.length;
+      var mainMin = Math.max(1, Math.ceil(hostH * 0.45));
+      var usable = Math.max(1, hostH - count * divider);
+      var mainPx = Math.round(usable * mainFraction(count));
+      var custom = layoutState.custom;
+      if (custom && custom.main > 0 && !(maxIndex >= 0)) mainPx = Math.round(custom.main * usable);
+      if (maxIndex === 0) {
+        var expanded = usable - count * 48;
+        if (expanded > mainPx) mainPx = expanded;
+      }
+      if (mainPx < mainMin) mainPx = mainMin;
+      var subBudget = usable - mainPx;
+      var scroll = subBudget < count * 48;
+      var subs = [];
+      var i;
+      if (!scroll) {
+        var weights = [];
+        if (maxIndex > 0) {
+          for (i = 0; i < count; i++) weights.push(i === maxIndex - 1 ? 4 : 1);
+        } else if (custom && custom.panes && !(maxIndex >= 0)) {
+          for (i = 0; i < count; i++) {
+            var w = custom.panes[entries[i].kind];
+            weights.push(w > 0 ? w : 1);
+          }
+        } else {
+          for (i = 0; i < count; i++) weights.push(1);
+        }
+        var sum = 0;
+        weights.forEach(function (w) { sum += w; });
+        var raw = weights.map(function (w) { return subBudget * w / (sum || 1); });
+        if (maxIndex < 0 && raw.some(function (n) { return n < 48; })) {
+          raw = [];
+          for (i = 0; i < count; i++) raw.push(subBudget / count);
+        }
+        subs = packTo(Math.max(count, Math.round(subBudget)), raw);
+        if (subs.some(function (n) { return n < 48; })) scroll = true;
+      }
+      if (scroll) {
+        subs = [];
+        var mainFrac = custom && custom.main > 0 ? custom.main : 0;
+        for (i = 0; i < count; i++) {
+          var px = 48;
+          if (maxIndex > 0 && i === maxIndex - 1) px = Math.max(48, Math.round(hostH * 0.35));
+          else if (maxIndex < 0 && custom && custom.panes && mainFrac > 0) {
+            var frac = Number(custom.panes[entries[i].kind]) || 0;
+            if (frac > 0) px = Math.max(48, Math.round(frac / mainFrac * mainPx));
+          }
+          subs.push(px);
+        }
+      }
+      return { parts: [mainPx].concat(subs), scroll: scroll };
+    }
+
     function layoutPanes() {
       if (layoutLock || layoutState.dragging || maximized) return;
       if (!replayLayoutActive()) {
@@ -1905,6 +1975,7 @@
           var emptyKey = "0:" + hostH;
           if (layoutState.applied === emptyKey) return;
           stack.hidden = true;
+          stack.classList.remove("is-scroll");
           clearReplayPaneLayout();
           layoutState.sig = "";
           layoutState.hostH = hostH;
@@ -1922,15 +1993,18 @@
           layoutState.custom = null;
         }
         layoutState.hostH = hostH;
-        var divider = document.body.classList.contains("bt-mobile-replay") ? 16 : PANE_DIVIDER;
-        var minRows = entries.length + 1;
-        if (hostH - entries.length * divider < minRows) {
-          var room = hostH - minRows;
-          divider = room > 0 ? Math.floor(room / entries.length) : 0;
+        var mobile = document.body.classList.contains("bt-mobile-replay");
+        var divider = mobile ? 16 : PANE_DIVIDER;
+        if (!mobile) {
+          var minRows = entries.length + 1;
+          if (hostH - entries.length * divider < minRows) {
+            var room = hostH - minRows;
+            divider = room > 0 ? Math.floor(room / entries.length) : 0;
+          }
         }
         var dividerSum = entries.length * divider;
         var usable = hostH - dividerSum;
-        if (usable < 1) {
+        if (!mobile && usable < 1) {
           divider = 0;
           dividerSum = 0;
           usable = Math.max(1, hostH);
@@ -1944,15 +2018,24 @@
             }
           }
         }
-        var parts = maxIndex >= 0
-          ? maxParts(usable, entries.length, maxIndex)
-          : (layoutState.custom ? customParts(usable, entries) : autoParts(usable, entries.length));
+        var scroll = false;
+        var parts;
+        if (mobile) {
+          var laid = mobilePaneParts(hostH, entries, divider, maxIndex);
+          parts = laid.parts;
+          scroll = laid.scroll;
+        } else {
+          parts = maxIndex >= 0
+            ? maxParts(usable, entries.length, maxIndex)
+            : (layoutState.custom ? customParts(usable, entries) : autoParts(usable, entries.length));
+        }
         var width = plot.clientWidth || host.clientWidth || 0;
-        var key = hostH + ":" + width + ":" + orderSig + ":" + parts.join(",");
+        var key = hostH + ":" + width + ":" + orderSig + ":" + (scroll ? "s" : "f") + ":" + parts.join(",");
         if (key === layoutState.applied) return;
         layoutState.applied = key;
         layoutState.width = width;
         stack.hidden = false;
+        stack.classList.toggle("is-scroll", scroll);
         placeStack(entries, divider);
         setFixedBox(plot, parts[0]);
         setFixedBox(stack, Math.max(1, hostH - parts[0]));
@@ -1960,6 +2043,22 @@
         for (i = 0; i < entries.length; i++) setFixedBox(entries[i].el, parts[i + 1]);
         resizeChartBox(S.chart, $("chart"), false);
         for (i = 0; i < entries.length; i++) resizeChartBox(entries[i].chart, entries[i].el, true);
+        if (mobile) {
+          Object.keys(panes).forEach(function (key) {
+            var pane = panes[key];
+            if (!pane || !pane.chart) return;
+            try {
+              pane.chart.applyOptions({
+                handleScroll: {
+                  mouseWheel: true,
+                  pressedMouseMove: true,
+                  horzTouchDrag: true,
+                  vertTouchDrag: !scroll
+                }
+              });
+            } catch (errTouch) { /* chart gone */ }
+          });
+        }
       } finally {
         layoutLock = false;
       }
