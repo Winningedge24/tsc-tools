@@ -1,0 +1,572 @@
+{
+  "version": 1,
+  "title": "Price Action",
+  "subtitle": "Adam Grimes' The Art and Science of Technical Analysis, in plain pictures.",
+  "channel_name": "🎓│trading-class",
+  "channel_id": "1576743870258094264",
+  "embed_color": 15119440,
+  "start_date": "2027-08-02",
+  "poll_duration_hours": 24,
+  "disclaimer": "Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.",
+  "chapters": [
+    {
+      "id": "gm-guide",
+      "number": 1,
+      "title": "Picture Guide",
+      "summary": "What a pivot, a leg, and a pause look like.",
+      "pages": [
+        {
+          "term": "Pivot",
+          "scene": "gm-pivot",
+          "text": "A pivot is a turning point. A swing high is a peak. A swing low is a valley."
+        },
+        {
+          "term": "Leg",
+          "scene": "gm-leg",
+          "text": "A leg is one move from one pivot to the next. An up leg rises. A down leg falls."
+        },
+        {
+          "term": "Impulse and Pullback",
+          "scene": "gm-impulse",
+          "text": "An impulse is the strong push with the trend. A pullback is the quieter step against it."
+        },
+        {
+          "term": "Simple and Complex",
+          "scene": "gm-simple-complex",
+          "text": "A simple pullback is one leg against the trend. A complex pullback is two legs. People call that A-B-C."
+        },
+        {
+          "term": "Measured Move",
+          "scene": "gm-measured",
+          "text": "A measured move is two pushes the same way, about the same size. The picture is AB = CD."
+        },
+        {
+          "term": "Trading Range",
+          "scene": "gm-range",
+          "text": "A trading range is a sideways zone. Price bounces between a ceiling and a floor."
+        },
+        {
+          "term": "Breakout",
+          "scene": "gm-breakout",
+          "text": "A breakout leaves the range and stays out. A failed breakout leaves, then snaps back inside."
+        },
+        {
+          "term": "Failure Test",
+          "scene": "gm-failure",
+          "text": "A failure test is a quick poke past a floor or ceiling. It traps people who chased the break, then price reverses."
+        },
+        {
+          "term": "Anti",
+          "scene": "gm-anti",
+          "text": "An anti is the first pullback after the trend changes. You go with the new trend, not the old one."
+        },
+        {
+          "term": "Climax",
+          "scene": "gm-climax",
+          "text": "A climax is a huge push that runs far outside the normal legs. The move is tired. A turn often comes next."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "gm-pivot",
+          "question": "A swing high is which turn?",
+          "answers": ["The peak", "The valley", "A flat day"],
+          "correct_index": 0,
+          "explanation": "A swing high is the peak, where price turned down. The valley is a swing low."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Pivot",
+          "definition": "A turning point on the chart. Price came in, stopped, and went the other way.",
+          "example": "The peak and the valley are both pivots.",
+          "category": "Chart words",
+          "icon": "chart"
+        },
+        {
+          "term": "Swing high",
+          "definition": "A peak. Price was rising, then it turned down.",
+          "example": "The high dot on the picture guide.",
+          "category": "Chart words",
+          "icon": "arrow"
+        },
+        {
+          "term": "Swing low",
+          "definition": "A valley. Price was falling, then it turned up.",
+          "example": "The low dot on the picture guide.",
+          "category": "Chart words",
+          "icon": "down"
+        },
+        {
+          "term": "Leg",
+          "definition": "One directional move from one pivot to the next.",
+          "example": "Up leg, then down leg, then up leg again.",
+          "category": "Chart words",
+          "icon": "pulse"
+        },
+        {
+          "term": "Impulse",
+          "definition": "The strong leg that pushes with the trend.",
+          "example": "A long green push in an uptrend.",
+          "category": "Chart words",
+          "icon": "bolt"
+        },
+        {
+          "term": "Pullback",
+          "definition": "The quieter leg against the trend. A pause, not a new trend by itself.",
+          "example": "A short red step inside a rising market.",
+          "category": "Chart words",
+          "icon": "wave"
+        },
+        {
+          "term": "Simple pullback",
+          "definition": "A pause made of one leg against the trend.",
+          "example": "Price dips once, then the trend continues.",
+          "category": "Chart words",
+          "icon": "line"
+        },
+        {
+          "term": "Complex pullback",
+          "definition": "A pause made of two legs against the trend. Often drawn as A-B-C.",
+          "example": "Down, up, down, then the old trend resumes.",
+          "category": "Chart words",
+          "icon": "bars"
+        },
+        {
+          "term": "Measured move",
+          "definition": "Two legs in the same direction that are about the same size. AB = CD.",
+          "example": "The second push travels about as far as the first.",
+          "category": "Chart words",
+          "icon": "scale"
+        },
+        {
+          "term": "Trading range",
+          "definition": "A sideways zone between a ceiling and a floor.",
+          "example": "Price bounces inside the box and does not trend.",
+          "category": "Chart words",
+          "icon": "block"
+        },
+        {
+          "term": "Breakout",
+          "definition": "Price leaves a range and stays outside it.",
+          "example": "The left picture: it leaves the box and keeps going.",
+          "category": "Chart words",
+          "icon": "arrow"
+        },
+        {
+          "term": "Failed breakout",
+          "definition": "Price leaves a range, then snaps back inside.",
+          "example": "The right picture: the poke does not stick.",
+          "category": "Chart words",
+          "icon": "down"
+        },
+        {
+          "term": "Failure test",
+          "definition": "A quick poke past support or resistance that traps traders and reverses.",
+          "example": "Price dips under the floor and immediately comes back.",
+          "category": "Chart words",
+          "icon": "shield"
+        },
+        {
+          "term": "Anti",
+          "definition": "The first pullback after a trend change. You trade with the new trend.",
+          "example": "A downtrend ends, price rises, then the first dip is the anti.",
+          "category": "Chart words",
+          "icon": "check"
+        },
+        {
+          "term": "Climax",
+          "definition": "A huge exhaustion push that runs far outside the normal legs.",
+          "example": "One last spike, then the move is tired.",
+          "category": "Chart words",
+          "icon": "star"
+        }
+      ]
+    },
+    {
+      "id": "gm-cycles",
+      "number": 2,
+      "title": "Market Cycles",
+      "summary": "Why most wiggles are noise, and the four phases.",
+      "pages": [
+        {
+          "term": "Mostly Noise",
+          "scene": "gm-noise",
+          "text": "Most wiggles on a chart are noise. You cannot know the next wiggle. That is normal."
+        },
+        {
+          "term": "An Edge",
+          "scene": "gm-edge",
+          "text": "An edge is a small advantage over many trades. It is not a promise that the next trade wins."
+        },
+        {
+          "term": "Four Phases",
+          "scene": "gm-cycle",
+          "text": "Wyckoff named four phases. Grimes uses them too: quiet, rise, quiet, drop."
+        },
+        {
+          "term": "Accumulation",
+          "scene": "gm-accum",
+          "text": "Accumulation is the quiet sideways time after a long drop. Price rests near the lows."
+        },
+        {
+          "term": "Markup",
+          "scene": "gm-markup",
+          "text": "Markup is the rise. Price makes higher peaks and higher valleys."
+        },
+        {
+          "term": "Distribution",
+          "scene": "gm-distrib",
+          "text": "Distribution is the quiet sideways time after a long rise. Price rests near the highs."
+        },
+        {
+          "term": "Markdown",
+          "scene": "gm-markdown",
+          "text": "Markdown is the drop. Price makes lower peaks and lower valleys."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "gm-edge",
+          "question": "What is an edge?",
+          "answers": [
+            "A small advantage over many trades",
+            "A promise the next trade wins",
+            "A feeling that price is too high"
+          ],
+          "correct_index": 0,
+          "explanation": "An edge is not a sure next trade. One trade can lose. The advantage shows up after many tries."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Edge",
+          "definition": "A small, repeatable advantage over many trades. Not a promise about the next one.",
+          "example": "Six wins and four losses can still come out ahead.",
+          "category": "Cycles",
+          "icon": "coin"
+        },
+        {
+          "term": "Market cycle",
+          "definition": "Four phases: accumulation, markup, distribution, and markdown.",
+          "example": "Quiet, rise, quiet, drop.",
+          "category": "Cycles",
+          "icon": "sun"
+        },
+        {
+          "term": "Accumulation",
+          "definition": "The quiet sideways phase after a long drop.",
+          "example": "Price rests in a box near the lows.",
+          "category": "Cycles",
+          "icon": "floor"
+        },
+        {
+          "term": "Markup",
+          "definition": "The rising phase. Higher peaks and higher valleys.",
+          "example": "The staircase up.",
+          "category": "Cycles",
+          "icon": "arrow"
+        },
+        {
+          "term": "Distribution",
+          "definition": "The quiet sideways phase after a long rise.",
+          "example": "Price rests in a box near the highs.",
+          "category": "Cycles",
+          "icon": "ceiling"
+        },
+        {
+          "term": "Markdown",
+          "definition": "The falling phase. Lower peaks and lower valleys.",
+          "example": "The staircase down.",
+          "category": "Cycles",
+          "icon": "down"
+        }
+      ]
+    },
+    {
+      "id": "gm-structure",
+      "number": 3,
+      "title": "Price Structure",
+      "summary": "How legs build a trend, and when it looks tired.",
+      "pages": [
+        {
+          "term": "Legs Build a Trend",
+          "scene": "gm-trend",
+          "text": "A trend is a stack of legs. An uptrend makes higher peaks and higher valleys."
+        },
+        {
+          "term": "Trend Strength",
+          "scene": "gm-strength",
+          "text": "Strength is how big the pushes are next to the pauses. Big pushes and small pauses are strong."
+        },
+        {
+          "term": "Healthy Trend",
+          "scene": "gm-healthy",
+          "text": "A healthy trend keeps making new pivots the same way. The pauses stay smaller than the pushes."
+        },
+        {
+          "term": "Tired Trend",
+          "scene": "gm-tired",
+          "text": "A tired trend has deeper pauses and smaller pushes. The legs start to overlap."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "gm-healthy",
+          "question": "What does a healthy trend look like?",
+          "answers": [
+            "Pushes bigger than pauses",
+            "Pauses bigger than pushes",
+            "A flat line with no turns"
+          ],
+          "correct_index": 0,
+          "explanation": "Healthy means the trend still makes new turns the same way, and the pauses stay smaller than the pushes."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Uptrend",
+          "definition": "Higher swing highs and higher swing lows, built one leg at a time.",
+          "example": "Each peak is above the last peak.",
+          "category": "Structure",
+          "icon": "arrow"
+        },
+        {
+          "term": "Healthy trend",
+          "definition": "Pushes stay bigger than the pauses, and pivots keep stepping the same way.",
+          "example": "Small dips, then a new high.",
+          "category": "Structure",
+          "icon": "check"
+        },
+        {
+          "term": "Tired trend",
+          "definition": "Pauses get deeper and pushes get smaller. The legs overlap.",
+          "example": "The last push can barely beat the last dip.",
+          "category": "Structure",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "id": "gm-setups",
+      "number": 4,
+      "title": "Four Setups",
+      "summary": "Pullback, breakout, failure test, and anti. Entry and stop.",
+      "pages": [
+        {
+          "term": "Pullback Trade",
+          "scene": "gm-setup-pullback",
+          "text": "Wait for a pause in the trend, then enter when price turns back with it. The stop sits past that pause. Past the stop, the idea is wrong."
+        },
+        {
+          "term": "Breakout Trade",
+          "scene": "gm-setup-breakout",
+          "text": "Enter when price leaves a range. The stop goes back inside the range. If price returns, the idea is wrong."
+        },
+        {
+          "term": "Failure Test Trade",
+          "scene": "gm-setup-failure",
+          "text": "Enter after the poke fails and price comes back through the line. The stop sits just past the poke."
+        },
+        {
+          "term": "Anti Trade",
+          "scene": "gm-setup-anti",
+          "text": "Enter on the first pause after the trend flips. The stop sits past that pause. You are with the new trend."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "gm-setup-pullback",
+          "question": "Where does the stop go?",
+          "answers": [
+            "Where the idea is wrong",
+            "At the entry arrow",
+            "Wherever it feels safe"
+          ],
+          "correct_index": 0,
+          "explanation": "The stop is the price that proves the idea wrong. Past that line, you are out. A feeling is not a stop."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Pullback trade",
+          "definition": "Enter with the trend after a pause, when price turns back the trend's way.",
+          "example": "Stop goes past the pause.",
+          "category": "Setups",
+          "icon": "wave"
+        },
+        {
+          "term": "Breakout trade",
+          "definition": "Enter when price leaves a range. The stop goes back inside.",
+          "example": "If price returns to the box, the idea is wrong.",
+          "category": "Setups",
+          "icon": "arrow"
+        },
+        {
+          "term": "Failure-test trade",
+          "definition": "Enter when a poke past a level fails and price comes back.",
+          "example": "Stop goes just past the poke.",
+          "category": "Setups",
+          "icon": "shield"
+        },
+        {
+          "term": "Anti trade",
+          "definition": "Enter on the first pullback after the trend changes, with the new trend.",
+          "example": "Stop goes past that first pause.",
+          "category": "Setups",
+          "icon": "check"
+        }
+      ]
+    },
+    {
+      "id": "gm-risk",
+      "number": 5,
+      "title": "Risk and Mindset",
+      "summary": "One trade is a coin flip. Size it the same way. Skip the gut fade.",
+      "pages": [
+        {
+          "term": "One Trade",
+          "scene": "gm-coin",
+          "text": "Any one trade can win or lose. It is close to a coin flip. The edge shows up only after many trades."
+        },
+        {
+          "term": "Same Size",
+          "scene": "gm-size",
+          "text": "Risk the same small amount each time. One giant bet can wipe out a real edge."
+        },
+        {
+          "term": "Skip the Gut Fade",
+          "scene": "gm-gut",
+          "text": "A gut feeling is not a setup. If you skip the plan because you feel scared or sure, you no longer have the edge."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "gm-size",
+          "question": "How should you size each trade?",
+          "answers": [
+            "The same small amount",
+            "Bigger when you feel sure",
+            "Everything on one trade"
+          ],
+          "correct_index": 0,
+          "explanation": "Same size keeps one loss small. A giant bet, or a bet based on a feeling, can wipe out the edge."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Same-size risk",
+          "definition": "Risking the same small amount on every trade so one loss cannot erase the edge.",
+          "example": "Three equal bets, not one huge bet.",
+          "category": "Risk",
+          "icon": "gauge"
+        },
+        {
+          "term": "Coin-flip trade",
+          "definition": "Any single trade can win or lose. The edge is the record over many trades.",
+          "example": "This one has a question mark. The row of trades tells the story.",
+          "category": "Risk",
+          "icon": "coin"
+        }
+      ]
+    },
+    {
+      "id": "gm-quiz",
+      "number": 6,
+      "title": "Picture Quiz",
+      "summary": "Name the picture. Ten short questions. Try again any time.",
+      "pages": [
+        {
+          "term": "Picture Quiz",
+          "scene": "gm-q-legs",
+          "text": "Look at the picture. Tap an answer. A short note says why. You can start over and try again."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "gm-q-pivot",
+          "question": "Which dot is the swing high?",
+          "answers": ["B, the bottom turn", "A, the top turn", "Neither dot"],
+          "correct_index": 1,
+          "explanation": "A swing high is the peak, where price turned down. B is the valley, a swing low."
+        },
+        {
+          "scene": "gm-q-legs",
+          "question": "Which part is the pullback leg?",
+          "answers": [
+            "A, the first strong push",
+            "C, the next strong push",
+            "B, the short step against the trend"
+          ],
+          "correct_index": 2,
+          "explanation": "The pullback is the quieter move against the trend. A and C push with the trend. Those are impulses."
+        },
+        {
+          "scene": "gm-q-complex",
+          "question": "This pause steps down, up, and down. What is it?",
+          "answers": ["A simple pullback", "A complex pullback", "A measured move"],
+          "correct_index": 1,
+          "explanation": "A simple pullback is one leg against the trend. Two legs, A-B-C, make a complex pullback."
+        },
+        {
+          "scene": "gm-measured",
+          "question": "The two pushes are about the same size. What is that?",
+          "answers": ["A trading range", "A failure test", "A measured move"],
+          "correct_index": 2,
+          "explanation": "A measured move means the next push may travel about as far as the last one. People write it AB = CD."
+        },
+        {
+          "scene": "gm-failure",
+          "question": "Price pokes under the line and snaps back. What is this?",
+          "answers": ["A breakout that worked", "A failure test", "A climax"],
+          "correct_index": 1,
+          "explanation": "A failure test is a quick poke past a level that traps breakout traders, then reverses."
+        },
+        {
+          "scene": "gm-anti",
+          "question": "The trend just flipped. This is the first pause. What setup is it?",
+          "answers": ["Climax", "Trading range", "Anti"],
+          "correct_index": 2,
+          "explanation": "An anti is the first pullback after a trend change. You trade with the new trend, not the old one."
+        },
+        {
+          "scene": "gm-cycle",
+          "question": "Price falls for a long time, then goes quiet and sideways. Which phase is that?",
+          "answers": ["Distribution", "Markup", "Accumulation"],
+          "correct_index": 2,
+          "explanation": "Accumulation is the quiet sideways phase after a drop. Distribution is the quiet phase after a rise."
+        },
+        {
+          "scene": "gm-edge",
+          "question": "What does an edge mean here?",
+          "answers": [
+            "You win the next trade",
+            "A small advantage over many trades",
+            "A feeling that price looks too high"
+          ],
+          "correct_index": 1,
+          "explanation": "One trade can lose. That is normal. The edge shows up after many tries, if you size the same way each time."
+        },
+        {
+          "scene": "gm-setup-pullback",
+          "question": "On this pullback trade, where is the idea wrong?",
+          "answers": [
+            "At the Enter tag",
+            "Only if you feel nervous",
+            "Past the stop, beyond the pause"
+          ],
+          "correct_index": 2,
+          "explanation": "The stop is where the idea is wrong. If price goes past it, you are out. A feeling is not a stop."
+        },
+        {
+          "scene": "gm-breakout",
+          "question": "The right-hand picture leaves the box and comes back in. What is that?",
+          "answers": ["A measured move", "A failed breakout", "A climax"],
+          "correct_index": 1,
+          "explanation": "A failed breakout leaves a range, then snaps back inside. A breakout that works stays outside."
+        }
+      ],
+      "terms": []
+    }
+  ]
+}

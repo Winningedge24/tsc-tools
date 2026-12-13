@@ -52,6 +52,10 @@ h1 {
   gap: 20px;
 }
 
+@media (min-width: 1100px) {
+  .course-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
 .course-card {
   display: flex;
   flex-direction: column;
@@ -576,3 +580,78 @@ html[data-theme="dark"] .chapter-tile {
   border-color: var(--line);
 }
 html[data-theme="dark"] .btn { color: #fff; }
+
+html[data-theme="dark"] .choice.correct,
+html[data-theme="dark"] .feedback.ok { color: #b7f0d4; }
+
+html[data-theme="dark"] .choice.wrong,
+html[data-theme="dark"] .feedback.no { color: #ffd0d0; }
+
+.quiz-actions { display: flex; gap: 10px; margin-top: 12px; }
+
+.scene-pa {
+  --pa-paper: #f6f3ec;
+  --pa-ink: #1b2230;
+  --pa-muted: #6d6458;
+  --pa-up: #1c7c66;
+  --pa-down: #b94a3c;
+  --pa-gold: #b8862c;
+  --pa-zone: #efe6cf;
+  --pa-line: #d9d0bc;
+  --pa-soft-up: #d7efe8;
+  --pa-soft-down: #f6ddd8;
+  --pa-gold-soft: #f3e2b8;
+}
+
+html[data-theme="dark"] .scene-pa {
+  --pa-paper: #1a2128;
+  --pa-ink: #e7eef4;
+  --pa-muted: #9aabba;
+  --pa-zone: #24303c;
+  --pa-line: #3d4d5c;
+  --pa-soft-up: #14382c;
+  --pa-soft-down: #3a2222;
+  --pa-gold-soft: #3a2e18;
+}
+
+html[data-theme="dark"] .reader .stage:has(.scene-pa),
+html[data-theme="dark"] .sheet .stage:has(.scene-pa),
+html[data-theme="dark"] .thumb:has(.scene-pa) {
+  background: #1a2128;
+}
+
+.scene-pa text { font-family: system-ui, sans-serif; font-weight: 700; }
+.scene-pa .pa-paper { fill: var(--pa-paper); }
+.scene-pa .pa-path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 5; }
+.scene-pa .pa-path.up { stroke: var(--pa-up); }
+.scene-pa .pa-path.down { stroke: var(--pa-down); }
+.scene-pa .pa-path.ink { stroke: var(--pa-ink); }
+.scene-pa .pa-path.muted { stroke: var(--pa-muted); }
+.scene-pa .pa-path.gold { stroke: var(--pa-gold); }
+.scene-pa .pa-path.thin { stroke-width: 3; }
+.scene-pa .pa-path.level { stroke-width: 2.5; }
+.scene-pa .pa-path.dash { stroke-dasharray: 7 5; }
+.scene-pa .pa-head { stroke: none; }
+.scene-pa .pa-head.up { fill: var(--pa-up); }
+.scene-pa .pa-head.down { fill: var(--pa-down); }
+.scene-pa .pa-head.gold { fill: var(--pa-gold); }
+.scene-pa .pa-head.ink { fill: var(--pa-ink); }
+.scene-pa .pa-dot { stroke: var(--pa-paper); stroke-width: 3; }
+.scene-pa .pa-dot.up, .scene-pa .pa-fill.up { fill: var(--pa-up); }
+.scene-pa .pa-dot.down, .scene-pa .pa-fill.down { fill: var(--pa-down); }
+.scene-pa .pa-dot.ink { fill: var(--pa-ink); }
+.scene-pa .pa-dot.gold { fill: var(--pa-gold); }
+.scene-pa .pa-t.ink { fill: var(--pa-ink); }
+.scene-pa .pa-t.muted { fill: var(--pa-muted); }
+.scene-pa .pa-t.up { fill: var(--pa-up); }
+.scene-pa .pa-t.down { fill: var(--pa-down); }
+.scene-pa .pa-t.gold { fill: var(--pa-gold); }
+.scene-pa .pa-t.on { fill: #fff; }
+.scene-pa .pa-tag.up { fill: var(--pa-up); }
+.scene-pa .pa-tag.down { fill: var(--pa-down); }
+.scene-pa .pa-zone { fill: var(--pa-zone); }
+.scene-pa .pa-soft-up { fill: var(--pa-soft-up); }
+.scene-pa .pa-soft-down { fill: var(--pa-soft-down); }
+.scene-pa .pa-gold-soft { fill: var(--pa-gold-soft); }
+.scene-pa .pa-ring { fill: none; stroke: var(--pa-gold); stroke-width: 3; }
+.scene-pa .pa-ring.down { stroke: var(--pa-down); }

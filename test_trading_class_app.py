@@ -129,11 +129,12 @@ class IctCourseTests(unittest.TestCase):
         self.assertIn('"#/tools/read/"', js)
         self.assertIn('"#/ict/glossary"', js)
         self.assertIn('"#/ict/read/"', js)
-        self.assertIn('["words", "tools", "ict"]', js)
+        self.assertIn('["words", "tools", "ict", "grimes"]', js)
         self.assertIn('TOOLS_URL = "indicators.json"', js)
         self.assertIn('ICT_URL = "ict.json"', js)
+        self.assertIn('GRIMES_URL = "grimes.json"', js)
         self.assertEqual(js.count("tsc-trading-academy-v1"), 1)
-        self.assertIn("Three picture books", js)
+        self.assertIn("Four picture books", js)
         css_version = re.search(r"styles\.css\?v=(\d+)", html)
         js_version = re.search(r"app\.js\?v=(\d+)", html)
         self.assertIsNotNone(css_version)
@@ -158,6 +159,48 @@ class IctCourseTests(unittest.TestCase):
                 self.assertNotIn("Slide", item["text"])
             for term in chapter["terms"]:
                 self.assertIn("\n      " + term["icon"] + ":", js)
+
+
+class GrimesCourseTests(unittest.TestCase):
+    def test_price_action_is_on_the_shelf_and_in_the_menu(self) -> None:
+        html = (APP / "index.html").read_text(encoding="utf-8")
+        js = (APP / "app.js").read_text(encoding="utf-8")
+        home = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('href="#/grimes"', html)
+        self.assertIn('data-nav="grimes"', html)
+        self.assertIn(">Price Action<", html)
+        self.assertIn('href="trading-class/#/grimes"', home)
+        self.assertIn('"#/grimes"', js)
+        self.assertIn('"#/grimes/glossary"', js)
+        self.assertIn('"#/grimes/read/"', js)
+        self.assertIn('GRIMES_URL = "grimes.json"', js)
+        self.assertIn("quiz-retry", js)
+        self.assertIn("Try again", js)
+        self.assertIn("Start over", js)
+        book = json.loads((APP / "grimes.json").read_text(encoding="utf-8"))
+        self.assertEqual(book["title"], "Price Action")
+        self.assertGreaterEqual(len(book["chapters"]), 6)
+        quiz = book["chapters"][-1]
+        self.assertGreaterEqual(len(quiz["quiz"]), 8)
+        seen = []
+        for chapter in book["chapters"]:
+            self.assertGreaterEqual(len(chapter["quiz"]), 1)
+            if chapter["id"] != "gm-quiz":
+                self.assertEqual(len(chapter["quiz"]), 1)
+            for item in chapter["pages"]:
+                self.assertIn('"' + item["scene"] + '"', js)
+                self.assertNotIn("Slide", item["text"])
+            for question in chapter["quiz"]:
+                self.assertIn('"' + question["scene"] + '"', js)
+                self.assertIn(question["explanation"], json.dumps(book))
+                self.assertGreaterEqual(len(question["answers"]), 2)
+            for term in chapter["terms"]:
+                self.assertIn("\n      " + term["icon"] + ":", js)
+                seen.append(term["term"].casefold())
+        self.assertEqual(len(seen), len(set(seen)))
+        joined = json.dumps(book)
+        for word in ("Pivot", "Leg", "Pullback", "Failure test", "Anti", "Climax", "Accumulation"):
+            self.assertIn(word, joined)
 
 
 class CatalogMenuTests(unittest.TestCase):
