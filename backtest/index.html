@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=6">
-  <link rel="stylesheet" href="backtest.css?v=75">
+  <link rel="stylesheet" href="backtest.css?v=79">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -1059,6 +1059,8 @@
         <div class="bt-m-paynote" id="bt-m-paynote"></div>
         <div class="bt-m-acct-metrics" id="bt-m-acct-metrics" aria-label="Account metrics"></div>
       </div>
+      <div class="bt-m-body">
+      <div class="bt-m-chartcol">
       <div class="bt-m-tools" id="bt-m-tools" role="toolbar" aria-label="Chart tools">
         <button type="button" class="bt-m-more" id="bt-m-more" aria-expanded="false" aria-controls="bt-m-more-sheet" aria-label="More replay settings">More</button>
         <button type="button" class="bt-m-speed" id="bt-m-speed" hidden aria-label="Playback speed">2x</button>
@@ -1076,40 +1078,47 @@
         <p class="bt-m-attr">Charts by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">Lightweight Charts</a></p>
         <div class="bt-m-stage" id="bt-m-stage"></div>
       </div>
-      <footer class="bt-m-dock" id="bt-m-dock">
-        <div class="bt-m-sheet" id="bt-m-sheet" hidden>
-          <div class="bt-m-sheet-tabs" role="tablist" aria-label="Replay panels">
-            <button type="button" data-m-tab="order" aria-selected="true">Order</button>
-            <button type="button" data-m-tab="bracket" aria-selected="false">Bracket</button>
-            <button type="button" data-m-tab="open" aria-selected="false">Open Positions</button>
-            <button type="button" data-m-tab="closed" aria-selected="false">Closed Positions</button>
-            <button type="button" data-m-tab="trades" aria-selected="false">Trades</button>
-            <button type="button" data-m-tab="results" aria-selected="false">Results</button>
-            <button type="button" data-m-tab="prop" aria-selected="false">Prop Rules</button>
-            <button type="button" data-m-tab="replay" aria-selected="false" hidden>Replay</button>
-          </div>
-          <div class="bt-m-sheet-panes">
-            <div data-m-pane="order" id="bt-m-pane-order"></div>
-            <div data-m-pane="bracket" id="bt-m-pane-bracket" hidden></div>
-            <div data-m-pane="open" id="bt-m-pane-open" hidden></div>
-            <div data-m-pane="closed" id="bt-m-pane-closed" hidden></div>
-            <div data-m-pane="trades" id="bt-m-pane-trades" hidden></div>
-            <div data-m-pane="results" id="bt-m-pane-results" hidden></div>
-            <div data-m-pane="prop" id="bt-m-pane-prop" hidden></div>
-            <div data-m-pane="replay" id="bt-m-pane-replay" hidden>
-              <p class="bt-m-kicker">Step and select</p>
-              <div class="bt-m-replay-extra" id="bt-m-replay-extra"></div>
-              <p class="bt-m-kicker">Timezone</p>
-              <div class="bt-m-tz" role="group" aria-label="Timezone">
-                <button type="button" data-m-tz="ET" aria-pressed="true">ET</button>
-                <button type="button" data-m-tz="CT" aria-pressed="false">CT</button>
-                <button type="button" data-m-tz="PT" aria-pressed="false">PT</button>
-              </div>
+      <div class="bt-m-play" id="bt-m-play" role="group" aria-label="Replay playback"></div>
+      <div class="bt-m-edge-tabs">
+        <button type="button" class="bt-m-panel-tab" id="bt-m-panels-toggle" aria-expanded="false" aria-controls="bt-m-sheet" aria-label="Open panels"><span class="bt-m-panel-chev" aria-hidden="true">‹</span><span class="bt-m-panel-word">PANELS</span></button>
+        <button type="button" class="bt-m-panel-tab" id="bt-m-panel-toggle" aria-expanded="false" aria-controls="bt-m-side" aria-label="Open order panel"><span class="bt-m-panel-chev" aria-hidden="true">‹</span><span class="bt-m-panel-word">ORDER</span></button>
+      </div>
+      </div>
+      <div class="bt-m-sheet" id="bt-m-sheet" hidden>
+        <div class="bt-m-sheet-tabs" role="tablist" aria-label="Replay panels">
+          <button type="button" data-m-tab="order" aria-selected="true">Order</button>
+          <button type="button" data-m-tab="bracket" aria-selected="false">Bracket</button>
+          <button type="button" data-m-tab="open" aria-selected="false">Open Positions</button>
+          <button type="button" data-m-tab="closed" aria-selected="false">Closed Positions</button>
+          <button type="button" data-m-tab="trades" aria-selected="false">Trades</button>
+          <button type="button" data-m-tab="results" aria-selected="false">Results</button>
+          <button type="button" data-m-tab="prop" aria-selected="false">Prop Rules</button>
+          <button type="button" data-m-tab="replay" aria-selected="false" hidden>Replay</button>
+        </div>
+        <div class="bt-m-sheet-panes">
+          <div data-m-pane="order" id="bt-m-pane-order"></div>
+          <div data-m-pane="bracket" id="bt-m-pane-bracket" hidden></div>
+          <div data-m-pane="open" id="bt-m-pane-open" hidden></div>
+          <div data-m-pane="closed" id="bt-m-pane-closed" hidden></div>
+          <div data-m-pane="trades" id="bt-m-pane-trades" hidden></div>
+          <div data-m-pane="results" id="bt-m-pane-results" hidden></div>
+          <div data-m-pane="prop" id="bt-m-pane-prop" hidden></div>
+          <div data-m-pane="replay" id="bt-m-pane-replay" hidden>
+            <p class="bt-m-kicker">Step and select</p>
+            <div class="bt-m-replay-extra" id="bt-m-replay-extra"></div>
+            <p class="bt-m-kicker">Timezone</p>
+            <div class="bt-m-tz" role="group" aria-label="Timezone">
+              <button type="button" data-m-tz="ET" aria-pressed="true">ET</button>
+              <button type="button" data-m-tz="CT" aria-pressed="false">CT</button>
+              <button type="button" data-m-tz="PT" aria-pressed="false">PT</button>
             </div>
           </div>
         </div>
-        <button type="button" class="bt-m-handle" id="bt-m-handle" aria-expanded="false" aria-controls="bt-m-sheet" aria-label="Expand positions and replay controls">^</button>
-        <div class="bt-m-play" id="bt-m-play" role="group" aria-label="Replay playback"></div>
+      </div>
+      <aside class="bt-m-side" id="bt-m-side">
+      <div class="bt-m-side-inner">
+      <footer class="bt-m-dock" id="bt-m-dock">
+        <button type="button" class="bt-m-handle" id="bt-m-handle" aria-expanded="false" aria-controls="bt-m-sheet" aria-label="Expand positions and order ticket" hidden>^</button>
         <div class="bt-m-status" id="bt-m-status">
           <span class="bt-m-sym" id="bt-m-sym">—</span>
           <span class="bt-m-open-slot" id="bt-m-open-slot"></span>
@@ -1127,6 +1136,9 @@
           <span id="bt-m-sell-slot"></span>
         </div>
       </footer>
+      </div>
+      </aside>
+      </div>
     </div>
     </div>
 
@@ -1455,12 +1467,12 @@
   <script defer src="pine.js?v=3"></script>
   <script defer src="chart-window.js?v=1"></script>
   <script defer src="data-jobs.js?v=2"></script>
-  <script defer src="chart-ui.js?v=49"></script>
+  <script defer src="chart-ui.js?v=50"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="../assets/app-chrome.js?v=11"></script>
   <script defer src="../assets/site-nav.js?v=25"></script>
   <script defer src="databento.js?v=5"></script>
   <button type="button" class="bt-jump-backdrop" id="jump-backdrop" hidden aria-label="Close date and time picker"></button>
-  <script defer src="backtest.js?v=63"></script>
+  <script defer src="backtest.js?v=66"></script>
 </body>
 </html>
