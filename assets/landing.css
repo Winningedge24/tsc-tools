@@ -201,3 +201,28 @@ html[data-theme="dark"] .landing-header-signin:focus-visible,
 html[data-theme="dark"] .site-auth-login.is-quiet:focus-visible {
   outline-color: #c8f3ee;
 }
+
+/* Confluence Horizon sits behind the public landing page. The topbar keeps
+   its own stacking level. Signed-in and pending gates hide the field with
+   the landing itself. */
+.confluence-horizon {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  display: block;
+}
+
+html:not(.tsc-signed-in):not([data-gate="pending"]):not([data-gate="in"]) body[data-page="home"] .landing {
+  position: relative;
+  z-index: 1;
+}
+
+html.tsc-signed-in .confluence-horizon,
+html[data-gate="pending"] .confluence-horizon,
+html[data-gate="in"] .confluence-horizon {
+  display: none !important;
+}
