@@ -2201,6 +2201,75 @@ check("dataset deletes tombstone across devices and storage cleanup", function (
   });
 });
 
+check("databento key syncs on the dataset catalog without dropping tombstones", function () {
+  var resolved = require.resolve("./store.js");
+  var previous = require.cache[resolved];
+  var previousStorage = global.localStorage;
+  var mem = {};
+  var storage = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+    setItem: function (k, v) { mem[k] = String(v); },
+    removeItem: function (k) { delete mem[k]; }
+  };
+  delete require.cache[resolved];
+  global.localStorage = storage;
+  try {
+    var store = require("./store.js");
+    var remote = {
+      kind: "dataset-catalog",
+      datasets: [{ id: "ds-a", filename: "a.csv", symbol: "MNQ", savedAt: "2026-01-01T00:00:00.000Z" }],
+      deletedDatasets: { "ds-x": "2026-06-01T00:00:00.000Z" },
+      deletedSessions: { "sess-x": "2026-06-01T00:00:00.000Z" },
+      databentoApiKey: "db-from-cloud"
+    };
+    store.splitCloudRows([{ data: remote }]);
+    assert.strictEqual(store.readDatabentoApiKey(), "db-from-cloud");
+    var book = {
+      version: 1,
+      activeId: "",
+      sessions: [],
+      datasets: remote.datasets,
+      deletedDatasets: { "ds-x": "2026-06-01T00:00:00.000Z" }
+    };
+    var tombs = { "sess-x": "2026-06-01T00:00:00.000Z" };
+    function catalogOf() {
+      var rows = store.cloudRowsForBook(book, "user-1", tombs);
+      return rows.filter(function (row) { return row.data && row.data.kind === "dataset-catalog"; })[0];
+    }
+    var catalog = catalogOf();
+    assert.strictEqual(catalog.data.databentoApiKey, "db-from-cloud");
+    assert.strictEqual(catalog.data.deletedDatasets["ds-x"], "2026-06-01T00:00:00.000Z");
+    assert.strictEqual(catalog.data.deletedSessions["sess-x"], "2026-06-01T00:00:00.000Z");
+    assert.strictEqual(store.saveDatabentoApiKey("nope"), false);
+    assert.strictEqual(store.saveDatabentoApiKey("db-local-key"), true);
+    assert.strictEqual(store.readDatabentoApiKey(), "db-local-key");
+    catalog = catalogOf();
+    assert.strictEqual(catalog.data.databentoApiKey, "db-local-key");
+    assert.strictEqual(catalog.data.deletedDatasets["ds-x"], "2026-06-01T00:00:00.000Z");
+    assert.strictEqual(catalog.data.deletedSessions["sess-x"], "2026-06-01T00:00:00.000Z");
+    assert.strictEqual(store.clearDatabentoApiKey(), true);
+    assert.strictEqual(store.readDatabentoApiKey(), "");
+    catalog = catalogOf();
+    assert.strictEqual(catalog.data.databentoApiKey, "");
+    assert.ok(catalog.data.deletedDatasets["ds-x"]);
+    assert.ok(catalog.data.deletedSessions["sess-x"]);
+    mem["tsc-bt-databento-key"] = "db-keep-local";
+    store.splitCloudRows([{ data: {
+      kind: "dataset-catalog",
+      datasets: [],
+      deletedDatasets: { "ds-x": "2026-06-01T00:00:00.000Z" },
+      deletedSessions: { "sess-x": "2026-06-01T00:00:00.000Z" },
+      databentoApiKey: "db-other"
+    } }]);
+    assert.strictEqual(store.readDatabentoApiKey(), "db-keep-local");
+  } finally {
+    if (previous) require.cache[resolved] = previous;
+    else delete require.cache[resolved];
+    if (previousStorage === undefined) delete global.localStorage;
+    else global.localStorage = previousStorage;
+  }
+});
+
 function finish() {
   if (failures) {
     console.error(failures + " failed");

@@ -17,6 +17,9 @@
    catalog (hash, path, size, symbol, dates) rides along in the synced book.
    Deleted dataset ids are tombstoned on that catalog (deletedDatasets) so
    another device drops them instead of syncing the file back.
+   The same catalog row stores databentoApiKey for the signed-in user.
+   That field is additive: pushes still send deletedDatasets and
+   deletedSessions unchanged.
    Each device downloads a file once and keeps it in IndexedDB. Guests never
    touch storage. */
 (function (root, factory) {
@@ -56,6 +59,8 @@
   var DATASET_QUOTA = 100 * 1024 * 1024;
   var DATASET_FILE_CAP = 50 * 1024 * 1024;
   var CATALOG_KIND = "dataset-catalog";
+  var DB_KEY_STORAGE = "tsc-bt-databento-key";
+  var dbKeySync = { remoteKey: "", dirty: false, cleared: false, loaded: false };
   var CHUNK_BARS = 50000;
   var CHUNK_FIELDS = 6;
   var CHUNK_CACHE_MAX = 8;
@@ -1761,6 +1766,7 @@
       return chain;
     }).then(function (ok) {
       if (!ok) return null;
+      ackDatabentoKeySync();
       return api.from(CLOUD_TABLE).select("id").eq("user_id", owner);
     }).then(function (listed) {
       if (!listed || listed.error) return null;
@@ -2424,13 +2430,110 @@
     return normalizeDeletedSessions(out);
   }
 
+  function browserStorage() {
+    try {
+      var host = hostGlobal();
+      if (host && host.localStorage) return host.localStorage;
+    } catch (err) { return null; }
+    return null;
+  }
+
+  function readStoredDbKey() {
+    try {
+      var storage = browserStorage();
+      if (!storage) return "";
+      var value = String(storage.getItem(DB_KEY_STORAGE) || "");
+      return value.indexOf("db-") === 0 ? value : "";
+    } catch (err) { return ""; }
+  }
+
+  function writeStoredDbKey(key) {
+    try {
+      var storage = browserStorage();
+      if (!storage) return;
+      if (key) storage.setItem(DB_KEY_STORAGE, key);
+      else storage.removeItem(DB_KEY_STORAGE);
+    } catch (err) { /* private mode */ }
+  }
+
+  function notifyDbKey() {
+    var host = hostGlobal();
+    if (!host || typeof host.CustomEvent !== "function" || !host.dispatchEvent) return;
+    try {
+      host.dispatchEvent(new host.CustomEvent("tsc-db-key", { detail: { key: readStoredDbKey() } }));
+    } catch (err2) { /* ignore */ }
+  }
+
+  function absorbDatabentoKey(data) {
+    var obj = asObject(data);
+    if (obj.kind !== CATALOG_KIND) return;
+    dbKeySync.loaded = true;
+    if (!Object.prototype.hasOwnProperty.call(obj, "databentoApiKey")) return;
+    var remote = String(obj.databentoApiKey || "").trim();
+    if (remote.indexOf("db-") !== 0) remote = "";
+    if (dbKeySync.dirty) return;
+    dbKeySync.remoteKey = remote;
+    var local = readStoredDbKey();
+    if (remote && !local) {
+      writeStoredDbKey(remote);
+      dbKeySync.cleared = false;
+      notifyDbKey();
+      return;
+    }
+    if (!remote && obj.databentoApiKey === "" && local) {
+      writeStoredDbKey("");
+      dbKeySync.cleared = true;
+      dbKeySync.remoteKey = "";
+      notifyDbKey();
+    }
+  }
+
+  function catalogApiKeyValue() {
+    if (dbKeySync.cleared) return "";
+    var key = readStoredDbKey();
+    if (!key && dbKeySync.remoteKey && dbKeySync.remoteKey.indexOf("db-") === 0) key = dbKeySync.remoteKey;
+    return key || null;
+  }
+
+  function saveDatabentoApiKey(key) {
+    var next = String(key || "").trim();
+    if (next.indexOf("db-") !== 0) return false;
+    writeStoredDbKey(next);
+    dbKeySync.remoteKey = next;
+    dbKeySync.cleared = false;
+    dbKeySync.dirty = true;
+    if (userId && cloudClient) scheduleCloudSave();
+    return true;
+  }
+
+  function clearDatabentoApiKey() {
+    writeStoredDbKey("");
+    dbKeySync.remoteKey = "";
+    dbKeySync.cleared = true;
+    dbKeySync.dirty = true;
+    if (userId && cloudClient) scheduleCloudSave();
+    return true;
+  }
+
+  function ackDatabentoKeySync() {
+    dbKeySync.dirty = false;
+    if (dbKeySync.cleared) dbKeySync.remoteKey = "";
+    else {
+      var key = readStoredDbKey();
+      if (key) dbKeySync.remoteKey = key;
+    }
+  }
+
   function catalogPayload(datasets, deleted, deletedSessions) {
-    return {
+    var data = {
       kind: CATALOG_KIND,
       datasets: normalizeDatasetList(datasets),
       deletedDatasets: normalizeDeletedDatasets(deleted),
       deletedSessions: normalizeDeletedSessions(deletedSessions != null ? deletedSessions : readTombstones())
     };
+    var apiKey = catalogApiKeyValue();
+    if (apiKey != null) data.databentoApiKey = apiKey;
+    return data;
   }
 
   function catalogSignature(datasets, deleted) {
@@ -2599,6 +2702,7 @@
       var data = asObject(row && row.data);
       if (data.kind === CATALOG_KIND) {
         sawCatalog = true;
+        absorbDatabentoKey(data);
         datasets = datasets.concat(data.datasets || []);
         deletedDatasets = mergeDeletedMaps(deletedDatasets, data.deletedDatasets);
         deletedSessions = mergeDeletedSessionMaps(deletedSessions, data.deletedSessions);
@@ -3617,6 +3721,9 @@
     syncDatasetCatalog: syncDatasetCatalog,
     bindCloud: bindCloud,
     splitCloudRows: splitCloudRows,
+    readDatabentoApiKey: readStoredDbKey,
+    saveDatabentoApiKey: saveDatabentoApiKey,
+    clearDatabentoApiKey: clearDatabentoApiKey,
     publishDataset: publishDataset,
     publishLocal: publishLocal,
     ensureDataset: ensureDataset,
