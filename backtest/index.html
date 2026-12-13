@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=6">
-  <link rel="stylesheet" href="backtest.css?v=75">
+  <link rel="stylesheet" href="backtest.css?v=76">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -1049,7 +1049,6 @@
     </div>
     </div>
     <div id="bt-mobile-terminal" class="bt-m-term" hidden>
-      <button type="button" class="bt-m-panel-tab" id="bt-m-panel-toggle" aria-expanded="false" aria-controls="bt-m-side" aria-label="Show orders">‹</button>
       <div class="bt-m-body">
       <div class="bt-m-chartcol">
       <div class="bt-m-tools" id="bt-m-tools" role="toolbar" aria-label="Chart tools">
@@ -1069,6 +1068,8 @@
         <p class="bt-m-attr">Charts by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">Lightweight Charts</a></p>
         <div class="bt-m-stage" id="bt-m-stage"></div>
       </div>
+      <div class="bt-m-play" id="bt-m-play" role="group" aria-label="Replay playback"></div>
+      <button type="button" class="bt-m-panel-tab" id="bt-m-panel-toggle" aria-expanded="false" aria-controls="bt-m-side" aria-label="Show orders">‹</button>
       </div>
       <aside class="bt-m-side" id="bt-m-side">
       <div class="bt-m-side-inner">
@@ -1114,8 +1115,7 @@
             </div>
           </div>
         </div>
-        <button type="button" class="bt-m-handle" id="bt-m-handle" aria-expanded="false" aria-controls="bt-m-sheet" aria-label="Expand positions and replay controls">^</button>
-        <div class="bt-m-play" id="bt-m-play" role="group" aria-label="Replay playback"></div>
+        <button type="button" class="bt-m-handle" id="bt-m-handle" aria-expanded="false" aria-controls="bt-m-sheet" aria-label="Expand positions and order ticket">^</button>
         <div class="bt-m-status" id="bt-m-status">
           <span class="bt-m-sym" id="bt-m-sym">—</span>
           <span class="bt-m-open-slot" id="bt-m-open-slot"></span>
