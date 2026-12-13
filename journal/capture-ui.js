@@ -612,6 +612,18 @@
     return '<article class="recap-card"><h3>Daily recap</h3><p class="recap-text">' + api.escapeHtml(text) + "</p></article>";
   }
 
+  function paintReflectProgress(bar, stepIndex, total) {
+    var html = "";
+    var i;
+    for (i = 0; i < total; i++) {
+      html += '<span class="tour-seg' + (i <= stepIndex ? " is-on" : "") + '"></span>';
+    }
+    bar.innerHTML = html;
+    bar.setAttribute("aria-valuemin", "1");
+    bar.setAttribute("aria-valuemax", String(total));
+    bar.setAttribute("aria-valuenow", String(stepIndex + 1));
+    bar.setAttribute("aria-valuetext", "Step " + (stepIndex + 1) + " of " + total);
+  }
   function renderReflect() {
     var steps = questions();
     var onSummary = reflectIndex >= steps.length;
@@ -632,7 +644,7 @@
     var next = doc.getElementById("reflect-next");
     next.textContent = onSummary ? "Save" : "Next";
     var bar = doc.getElementById("reflect-progress");
-    if (bar) bar.innerHTML = '<span class="progress-fill" style="width:' + Math.round(((onSummary ? total : reflectIndex + 1) / (total + 1)) * 100) + '%"></span>';
+    if (bar) paintReflectProgress(bar, onSummary ? total : reflectIndex, total + 1);
     showError("reflect-errors", []);
   }
 

@@ -1188,10 +1188,57 @@ html[data-theme="dark"] .segmented button[aria-pressed="true"] {
 }
 
 /* Onboarding and walkthrough cards: coach tour, log-a-trade guide, reflect guide.
-   The footer row stays clear of wrapped body text, including the keyboard focus ring. */
+   Centered over the backdrop, one size for every step, buttons pinned to the bottom. */
+dialog.guide-tour {
+  position: fixed;
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  width: min(480px, calc(100vw - 32px));
+  max-width: min(480px, calc(100vw - 32px));
+  height: auto;
+  max-height: calc(100dvh - 32px);
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  animation: none;
+}
+
+dialog.guide-tour[open] {
+  display: flex;
+  flex-direction: column;
+}
+
 .guide-tour .dialog-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 24px;
   line-height: 1.5;
+}
+
+.tour-progress {
+  display: flex;
+  gap: 8px;
+  height: auto;
+  margin: 0 0 16px;
+  background: none;
+  overflow: visible;
+}
+
+.tour-progress .tour-seg {
+  flex: 1 1 0;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.tour-progress .tour-seg.is-on {
+  background: var(--accent);
 }
 
 .guide-tour .dialog-body > h2,
@@ -1212,8 +1259,10 @@ html[data-theme="dark"] .segmented button[aria-pressed="true"] {
 }
 
 .guide-tour .guide-nav {
-  margin-top: 20px;
+  margin-top: auto;
+  padding-top: 20px;
   gap: 12px;
+  flex: none;
 }
 
 .guide-tour .guide-nav .btn:focus-visible {
@@ -1222,12 +1271,25 @@ html[data-theme="dark"] .segmented button[aria-pressed="true"] {
 }
 
 @media (max-width: 768px) {
-  .guide-tour .dialog-body {
-    padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+  dialog.guide-tour,
+  dialog.guide-tour.guide-dialog {
+    width: min(480px, calc(100vw - 32px));
+    max-width: min(480px, calc(100vw - 32px));
+    height: auto;
+    max-height: calc(100dvh - 32px);
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    animation: none;
   }
 
-  .guide-tour .guide-nav {
-    margin-top: 20px;
-    gap: 12px;
+  dialog.guide-tour::before {
+    content: none;
+    display: none;
+  }
+
+  .guide-tour .dialog-body {
+    max-height: none;
+    padding: 24px;
   }
 }
