@@ -1005,9 +1005,10 @@ check("dataset hash, gzip, quota, and catalog", function () {
     [{ id: "ds-a", filename: "a.csv", symbol: "MNQ", hash: "h1", storagePath: "", compressedBytes: 10, savedAt: "2024-01-01T00:00:00.000Z" }],
     [{ id: "ds-a", filename: "a.csv", symbol: "MNQ", hash: "h1", storagePath: "user-1/ds-a.json.gz", compressedBytes: 40, savedAt: "2024-02-01T00:00:00.000Z" }]
   );
-  assert.strictEqual(merged.length, 1);
-  assert.strictEqual(merged[0].storagePath, "user-1/ds-a.json.gz");
-  assert.strictEqual(merged[0].compressedBytes, 40);
+  assert.strictEqual(merged.datasets.length, 1);
+  assert.strictEqual(merged.datasets[0].storagePath, "user-1/ds-a.json.gz");
+  assert.strictEqual(merged.datasets[0].compressedBytes, 40);
+  assert.deepStrictEqual(merged.deletedDatasets, {});
   var split = store.splitCloudRows([
     { id: "row-1", data: { id: "sess-1", name: "Replay" } },
     { id: "cat", data: { kind: "dataset-catalog", datasets: [{ id: "ds-a", filename: "a.csv" }] } }
@@ -1256,6 +1257,23 @@ check("databento gap plan merges only missing dates", function () {
   assert.deepStrictEqual(merged.map(function (bar) { return bar.t; }), [100, 200, 300]);
   assert.strictEqual(merged[0].o, 2);
   assert.strictEqual(merged.length, 3);
+  var extended = db.mergeBars([
+    [
+      { t: Date.parse("2025-01-02T14:30:00Z"), o: 1 },
+      { t: Date.parse("2025-12-31T21:00:00Z"), o: 1 }
+    ],
+    [
+      { t: Date.parse("2020-01-02T14:30:00Z"), o: 2 },
+      { t: Date.parse("2025-06-01T14:30:00Z"), o: 3 }
+    ]
+  ]);
+  assert.strictEqual(extended[0].t, Date.parse("2020-01-02T14:30:00Z"));
+  assert.strictEqual(
+    db.mergedFilename("MNQ", extended[0].t, extended[extended.length - 1].t),
+    "MNQ 2020-01-02 to 2025-12-31.csv"
+  );
+  assert.strictEqual(db.rootOf("MNQ 2020-01-02 to 2025-12-31.csv"), "MNQ");
+  assert.strictEqual(db.mergedFilename("ES", Date.parse("2024-03-01T00:00:00Z"), Date.parse("2024-03-02T00:00:00Z")), "ES 2024-03-01 to 2024-03-02.csv");
 });
 
 check("pine preset plots EMA 9 and shades a rising environment", function () {
@@ -1969,6 +1987,218 @@ check("home filters, cumulative stats, and per-session results", function () {
   assert.strictEqual(store.sessionMeta({ id: "s", replayMs: 60000, summary: { replayMs: 1 } }).replayMs, 60000);
   assert.strictEqual(store.sessionMeta({ id: "s2", summary: { replayMs: 120000 } }).replayMs, 120000);
   assert.strictEqual(store.sessionMeta({ id: "s3" }).replayMs, 0);
+});
+
+check("dataset deletes tombstone across devices and storage cleanup", function () {
+  var store = require("./store.js");
+  var hidden = store.mergeDatasetCatalogs(
+    [{ id: "ds-b", filename: "2025.csv", symbol: "MNQ", savedAt: "2026-01-01T00:00:00.000Z" }],
+    [{ id: "ds-b", filename: "2025.csv", symbol: "MNQ", savedAt: "2026-01-01T00:00:00.000Z" }],
+    {},
+    { "ds-b": "2026-06-01T00:00:00.000Z" }
+  );
+  assert.strictEqual(hidden.datasets.length, 0);
+  assert.strictEqual(hidden.deletedDatasets["ds-b"], "2026-06-01T00:00:00.000Z");
+  var newest = store.mergeDatasetCatalogs([], [], { "ds-b": "2026-05-01T00:00:00.000Z" }, { "ds-b": "2026-08-01T00:00:00.000Z" });
+  assert.strictEqual(newest.deletedDatasets["ds-b"], "2026-08-01T00:00:00.000Z");
+  var revived = store.mergeDatasetCatalogs(
+    [],
+    [{ id: "ds-b", filename: "MNQ 2020-01-02 to 2025-12-31.csv", symbol: "MNQ", savedAt: "2026-09-01T00:00:00.000Z" }],
+    { "ds-b": "2026-06-01T00:00:00.000Z" },
+    {}
+  );
+  assert.strictEqual(revived.datasets.length, 1);
+  assert.ok(!revived.deletedDatasets["ds-b"]);
+  var tied = store.mergeDatasetCatalogs(
+    [{ id: "ds-b", filename: "2025.csv", symbol: "MNQ", savedAt: "2026-06-01T00:00:00.000Z" }],
+    [],
+    { "ds-b": "2026-06-01T00:00:00.000Z" },
+    {}
+  );
+  assert.strictEqual(tied.datasets.length, 0);
+
+  var removed = [];
+  function storageBucket(mode) {
+    return {
+      remove: function (paths) {
+        removed.push(paths.slice());
+        if (mode === "missing") return Promise.resolve({ data: null, error: { message: "Object not found", statusCode: 404 } });
+        return Promise.resolve({ data: [], error: null });
+      },
+      list: function () { return Promise.resolve({ data: [], error: null }); }
+    };
+  }
+  function cloudApi(mode) {
+    var rows = [];
+    function builder() {
+      var state = { op: "select", values: null, filters: [] };
+      var b = {
+        select: function () { state.op = "select"; return b; },
+        upsert: function (list) { state.op = "upsert"; state.values = list; return b; },
+        delete: function () { state.op = "delete"; return b; },
+        eq: function (col, val) { state.filters.push([col, val]); return b; },
+        in: function (col, vals) { state.filters.push([col, vals, "in"]); return b; },
+        order: function () { return b; },
+        limit: function () { return b; },
+        then: function (ok, fail) {
+          return Promise.resolve().then(function () {
+            if (state.op === "upsert") {
+              (state.values || []).forEach(function (row) {
+                var idx = -1;
+                rows.forEach(function (item, i) { if (item.id === row.id) idx = i; });
+                if (idx >= 0) rows[idx] = row;
+                else rows.push(row);
+              });
+              return { data: state.values, error: null };
+            }
+            if (state.op === "delete") return { data: null, error: null };
+            var data = rows.filter(function (row) {
+              for (var i = 0; i < state.filters.length; i++) {
+                var f = state.filters[i];
+                if (f[2] === "in") {
+                  if (f[1].indexOf(row[f[0]]) === -1) return false;
+                } else if (String(row[f[0]]) !== String(f[1])) return false;
+              }
+              return true;
+            });
+            return { data: data, error: null };
+          }).then(ok, fail);
+        }
+      };
+      return b;
+    }
+    var api = {
+      rows: rows,
+      from: function () { return builder(); },
+      storage: { from: function () { return storageBucket(mode); } }
+    };
+    return api;
+  }
+
+  var client = cloudApi("ok");
+  client.rows.push({
+    id: store.rowIdForSession("dataset-catalog"),
+    user_id: "user-1",
+    name: "Datasets",
+    data: {
+      kind: "dataset-catalog",
+      datasets: [{ id: "ds-push", filename: "2025.csv", symbol: "MNQ", savedAt: "2026-01-01T00:00:00.000Z" }],
+      deletedDatasets: {}
+    }
+  });
+  var bars = [
+    { t: 1, o: 1, h: 1, l: 1, c: 1, v: 1 },
+    { t: 2, o: 1, h: 1, l: 1, c: 1, v: 1 }
+  ];
+  store.bindCloud({ id: "user-1" }, client);
+  store.writeSessions({
+    version: 1,
+    activeId: "",
+    sessions: [],
+    datasets: [{ id: "ds-push", filename: "2025.csv", symbol: "MNQ", storagePath: "", savedAt: "2026-01-01T00:00:00.000Z" }],
+    deletedDatasets: {}
+  });
+  return store.removeStoredDataset("ds-push").then(function () {
+    return new Promise(function (resolve) { setTimeout(resolve, 1200); });
+  }).then(function () {
+    var catalog = null;
+    client.rows.forEach(function (row) {
+      if (row && row.data && row.data.kind === "dataset-catalog") catalog = row;
+    });
+    assert.ok(catalog, "cloud catalog row");
+    assert.strictEqual(catalog.data.datasets.some(function (row) { return row.id === "ds-push"; }), false);
+    assert.ok(catalog.data.deletedDatasets["ds-push"]);
+    var stamp = catalog.data.deletedDatasets["ds-push"];
+    store.bindCloud(null, null);
+    store.writeSessions({
+      version: 1,
+      activeId: "",
+      sessions: [],
+      datasets: [{ id: "ds-push", filename: "2025.csv", symbol: "MNQ", savedAt: "2026-01-01T00:00:00.000Z" }],
+      deletedDatasets: {}
+    });
+    return store.putDataset({ id: "ds-push", name: "2025.csv", symbol: "MNQ", bars: bars }).then(function () {
+      return store.syncDatasetCatalog(
+        [{ id: "ds-push", filename: "2025.csv", symbol: "MNQ", savedAt: "2026-01-01T00:00:00.000Z" }],
+        { "ds-push": stamp }
+      );
+    }).then(function (synced) {
+      assert.strictEqual(synced.datasets.some(function (row) { return row.id === "ds-push"; }), false);
+      assert.strictEqual(synced.deletedDatasets["ds-push"], stamp);
+      return store.getDataset("ds-push");
+    }).then(function (gone) {
+      assert.ok(!gone);
+      return store.publishLocal({
+        id: "ds-push",
+        name: "2025.csv",
+        symbol: "MNQ",
+        source: "csv",
+        bars: bars,
+        savedAt: "2099-01-01T00:00:00.000Z"
+      });
+    });
+  }).then(function (saved) {
+    var again = store.readSessions();
+    assert.ok(!again.deletedDatasets["ds-push"]);
+    assert.strictEqual(again.datasets.some(function (row) { return row.id === "ds-push"; }), true);
+    var early = Date.parse("2020-01-02T14:30:00Z");
+    var late = Date.parse("2025-12-31T21:00:00Z");
+    return store.publishLocal({
+      id: "ds-extend",
+      name: "MNQ 2025-01-02 to 2025-12-31.csv",
+      symbol: "MNQ",
+      source: "databento",
+      barMs: 60000,
+      bars: [
+        { t: late, o: 1, h: 1, l: 1, c: 1, v: 1 },
+        { t: early, o: 1, h: 1, l: 1, c: 1, v: 1 }
+      ],
+      savedAt: "2099-02-01T00:00:00.000Z"
+    }).then(function (extended) {
+      assert.strictEqual(extended.dataset.name, "MNQ 2020-01-02 to 2025-12-31.csv");
+      assert.strictEqual(store.findDatasetMeta("ds-extend").filename, "MNQ 2020-01-02 to 2025-12-31.csv");
+      var pending = [];
+      if (saved && saved.sync) pending.push(saved.sync);
+      if (extended && extended.sync) pending.push(extended.sync);
+      return Promise.all(pending);
+    });
+  }).then(function () {
+    removed.length = 0;
+    store.bindCloud(null, null);
+    store.splitCloudRows([{
+      data: {
+        kind: "dataset-catalog",
+        datasets: [{ id: "ds-remote", filename: "a.csv", symbol: "MNQ", storagePath: "user-1/from-cloud.json.gz", savedAt: "2026-01-01T00:00:00.000Z" }]
+      }
+    }]);
+    store.writeSessions({
+      version: 1,
+      activeId: "",
+      sessions: [],
+      datasets: [
+        { id: "ds-remote", filename: "a.csv", symbol: "MNQ", storagePath: "", savedAt: "2026-01-01T00:00:00.000Z" },
+        { id: "ds-fallback", filename: "b.csv", symbol: "ES", storagePath: "", savedAt: "2026-01-01T00:00:00.000Z" }
+      ],
+      deletedDatasets: {}
+    });
+    store.bindCloud({ id: "user-1" }, cloudApi("ok"));
+    return store.removeStoredDataset("ds-remote");
+  }).then(function (ok) {
+    assert.strictEqual(ok, true);
+    var paths = removed[removed.length - 1];
+    assert.ok(paths.indexOf("user-1/from-cloud.json.gz") !== -1);
+    assert.ok(paths.indexOf("user-1/ds-remote.json.gz") !== -1);
+    removed.length = 0;
+    store.bindCloud({ id: "user-1" }, cloudApi("missing"));
+    return store.removeStoredDataset("ds-fallback");
+  }).then(function (ok) {
+    assert.strictEqual(ok, true);
+    assert.deepStrictEqual(removed[removed.length - 1], ["user-1/ds-fallback.json.gz"]);
+    var book = store.readSessions();
+    assert.ok(book.deletedDatasets["ds-remote"]);
+    assert.ok(book.deletedDatasets["ds-fallback"]);
+    store.bindCloud(null, null);
+  });
 });
 
 function finish() {

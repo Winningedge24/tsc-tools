@@ -51,6 +51,8 @@
 
   function rootOf(symbol) {
     var s = String(symbol || "").trim().toUpperCase();
+    var space = s.indexOf(" ");
+    if (space > 0) s = s.slice(0, space);
     if (!s) return "";
     var dot = s.indexOf(".");
     if (dot > 0) s = s.slice(0, dot);
@@ -219,6 +221,20 @@
     };
   }
 
+  function mergedFilename(symbol, start, end) {
+    var sym = String(symbol || "").trim();
+    if (!sym) return "";
+    var a = utcDay(start);
+    var b = utcDay(end);
+    if (!a || !b) return "";
+    if (a > b) {
+      var swap = a;
+      a = b;
+      b = swap;
+    }
+    return sym + " " + a + " to " + b + ".csv";
+  }
+
   function mergeBars(groups) {
     var seen = Object.create(null);
     var out = [];
@@ -380,6 +396,7 @@
     findCovering: findCovering,
     addUtcDays: addUtcDays,
     coveragePlan: coveragePlan,
+    mergedFilename: mergedFilename,
     mergeBars: mergeBars,
     gapCostNotice: gapCostNotice,
     presetRange: presetRange,
