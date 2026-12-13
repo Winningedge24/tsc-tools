@@ -46,6 +46,70 @@ h1 {
 .crumb a { color: var(--accent-ink); text-decoration: none; font-weight: 600; }
 .crumb a:hover { text-decoration: underline; }
 
+.course-nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 16px;
+}
+
+.back-pill {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.back-pill:hover {
+  filter: brightness(0.9);
+  color: #fff;
+  text-decoration: none;
+}
+
+.nav-side {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.nav-side:hover {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+
+.nav-meta {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .course-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -237,6 +301,7 @@ svg.scene { width: 100%; height: auto; display: block; }
 }
 
 .reader .crumb { text-align: left; }
+.reader .course-nav { margin-bottom: 18px; }
 
 .term-title {
   text-align: center;
@@ -582,6 +647,35 @@ html[data-theme="dark"] .chapter-tile {
   border-color: var(--line);
 }
 html[data-theme="dark"] .btn { color: #fff; }
+
+html[data-theme="dark"] .back-pill {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+html[data-theme="dark"] .back-pill:hover {
+  filter: brightness(1.15);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+html[data-theme="dark"] .nav-side {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+html[data-theme="dark"] .nav-side:hover {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+html[data-theme="dark"] .back-pill:focus-visible,
+html[data-theme="dark"] .nav-side:focus-visible {
+  outline-color: #c8f3ee;
+}
 
 html[data-theme="dark"] .choice.correct,
 html[data-theme="dark"] .feedback.ok { color: #b7f0d4; }
