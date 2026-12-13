@@ -1,0 +1,594 @@
+{
+  "version": 1,
+  "title": "Grimes: Deep Dive",
+  "subtitle": "Intermediate ideas from The Art and Science of Technical Analysis: expectancy, regime shifts, volatility, and trade math.",
+  "channel_name": "🎓│trading-class",
+  "channel_id": "1576743870258094264",
+  "embed_color": 1866854,
+  "start_date": "2027-10-04",
+  "poll_duration_hours": 24,
+  "disclaimer": "Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.",
+  "chapters": [
+    {
+      "id": "gm2-edge",
+      "number": 1,
+      "title": "Statistical Edge",
+      "summary": "Random walk, noise, and the expectancy formula.",
+      "pages": [
+        {
+          "term": "Random Walk",
+          "scene": "gm2-random",
+          "text": "A random walk has no memory. Each step is a coin flip, so the last pattern does not predict the next one."
+        },
+        {
+          "term": "Mostly Noise",
+          "scene": "gm2-pattern-noise",
+          "text": "Most chart patterns are noise. A fair test on a large sample shows they do not beat a random walk."
+        },
+        {
+          "term": "Expectancy",
+          "scene": "gm2-expectancy",
+          "text": "Expectancy is win percent times average win, minus loss percent times average loss. A 40 percent win rate can still pay."
+        },
+        {
+          "term": "Sample Size",
+          "scene": "gm2-sample",
+          "text": "Ten trades can look brilliant by luck. Variance shrinks after a few hundred trades, which is when an edge can show."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "gm2-expectancy",
+          "question": "Which formula is expectancy?",
+          "answers": [
+            "Win% x avg win - loss% x avg loss",
+            "A promise the next trade wins",
+            "The tallest candle on the chart"
+          ],
+          "correct_index": 0,
+          "explanation": "Expectancy is win percent times average win, minus loss percent times average loss. A win rate under 50 percent can still be profitable if the average win is larger than the average loss."
+        },
+        {
+          "scene": "gm2-sample",
+          "question": "Why is a short winning streak weak proof?",
+          "answers": [
+            "The market owes you the next win",
+            "A small sample swings with variance",
+            "Ten trades always prove a pattern"
+          ],
+          "correct_index": 1,
+          "explanation": "Variance is large in a small sample. Ten lucky trades can come from a random walk. A few hundred trades are what let a real edge separate from luck."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Random walk",
+          "definition": "A path where each step is independent. The last pattern does not predict the next step.",
+          "example": "Coin-flip steps with no memory.",
+          "category": "Edge",
+          "icon": "wave"
+        },
+        {
+          "term": "Expectancy",
+          "definition": "Win percent times average win, minus loss percent times average loss. The average result per trade.",
+          "example": "40 percent of $200 minus 60 percent of $100 is +$20.",
+          "category": "Edge",
+          "icon": "coin"
+        },
+        {
+          "term": "Variance",
+          "definition": "How far results jump around a small sample. Luck hides inside it.",
+          "example": "Ten trades can look brilliant and still be noise.",
+          "category": "Edge",
+          "icon": "pulse"
+        },
+        {
+          "term": "Sample size",
+          "definition": "How many trades you have. A large sample is what lets an edge show through variance.",
+          "example": "A few hundred trades, not a lucky week.",
+          "category": "Edge",
+          "icon": "bars"
+        }
+      ]
+    },
+    {
+      "id": "gm2-regimes",
+      "number": 2,
+      "title": "Regime Shifts",
+      "summary": "Springs, upthrusts, and climaxes that mark a turn.",
+      "pages": [
+        {
+          "term": "Four Regimes",
+          "scene": "gm2-regimes",
+          "text": "The four regimes are accumulation, markup, distribution, and markdown. The useful spot is the turn from one into the next."
+        },
+        {
+          "term": "Spring",
+          "scene": "gm2-spring",
+          "text": "A spring is a failed break under support after a long drop. The snap back can start the markup regime."
+        },
+        {
+          "term": "Upthrust",
+          "scene": "gm2-upthrust",
+          "text": "An upthrust is a failed poke above resistance after a long rise. The failure can start the markdown regime."
+        },
+        {
+          "term": "Climax Turns",
+          "scene": "gm2-climax-turn",
+          "text": "A buying climax is a vertical push at the highs that fails. A selling climax is a vertical dump at the lows that fails."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "gm2-spring",
+          "question": "A failed dip under support that snaps back is a what?",
+          "answers": [
+            "An upthrust at the highs",
+            "A measured move up",
+            "A spring"
+          ],
+          "correct_index": 2,
+          "explanation": "A spring breaks under support and fails. After a long drop, that snap back can be accumulation turning into markup."
+        },
+        {
+          "scene": "gm2-upthrust",
+          "question": "An upthrust most often marks which turn?",
+          "answers": [
+            "Distribution turning into markdown",
+            "Markup making another high",
+            "A guaranteed short on any wick"
+          ],
+          "correct_index": 0,
+          "explanation": "An upthrust pokes above resistance and fails. After a rise, that failure can be distribution turning into markdown."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Regime",
+          "definition": "The market's current phase: accumulation, markup, distribution, or markdown. The turn between them is the spot to study.",
+          "example": "Quiet, rise, quiet, drop.",
+          "category": "Regimes",
+          "icon": "grid"
+        },
+        {
+          "term": "Spring",
+          "definition": "A failed break under support after a decline. Price snaps back and can start markup.",
+          "example": "A dip under the floor that does not stay down.",
+          "category": "Regimes",
+          "icon": "bolt"
+        },
+        {
+          "term": "Upthrust",
+          "definition": "A failed poke above resistance after a rise. Price falls back and can start markdown.",
+          "example": "A poke above the ceiling that does not stay up.",
+          "category": "Regimes",
+          "icon": "arrow"
+        },
+        {
+          "term": "Buying climax",
+          "definition": "A vertical push at the highs that fails. Often the turn out of markup.",
+          "example": "One huge up bar, then price cannot hold it.",
+          "category": "Regimes",
+          "icon": "star"
+        },
+        {
+          "term": "Selling climax",
+          "definition": "A vertical dump at the lows that fails. Often the turn out of markdown.",
+          "example": "One huge down bar, then price snaps back.",
+          "category": "Regimes",
+          "icon": "down"
+        }
+      ]
+    },
+    {
+      "id": "gm2-pullbacks",
+      "number": 3,
+      "title": "Pullbacks and the Anti",
+      "summary": "Two-legged pauses that hold, and the first pause after a shift.",
+      "pages": [
+        {
+          "term": "Two-Leg Pullback",
+          "scene": "gm2-abc",
+          "text": "A complex pullback has two legs against the trend. In an uptrend, the second leg should hold above the prior swing low."
+        },
+        {
+          "term": "Broken Pause",
+          "scene": "gm2-abc-fail",
+          "text": "If that second leg breaks the prior swing low, the pullback story is over. Price is no longer pausing in the old trend."
+        },
+        {
+          "term": "After the Shift",
+          "scene": "gm2-anti-shift",
+          "text": "The anti is the first pullback after a momentum shift breaks the old trend. You trade with the new direction."
+        },
+        {
+          "term": "Not the Old Dip",
+          "scene": "gm2-anti-wait",
+          "text": "A dip inside the old trend is not an anti. Wait for the break of structure, then take the first pause of the new move."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "gm2-abc",
+          "question": "In an uptrend, where should the second pullback leg stop?",
+          "answers": [
+            "Above the prior swing low",
+            "Far below every prior low",
+            "Exactly at the old high"
+          ],
+          "correct_index": 0,
+          "explanation": "A two-leg pullback is still a pause only if the second leg holds the prior swing. A break of that swing ends the pullback story."
+        },
+        {
+          "scene": "gm2-anti-shift",
+          "question": "When is a pullback an anti?",
+          "answers": [
+            "Any red bar inside a range",
+            "The strongest leg of the old trend",
+            "The first pause after a momentum shift"
+          ],
+          "correct_index": 2,
+          "explanation": "The anti comes after price breaks the old trend. It is the first pullback of the new direction, not a dip that never left the old trend."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Two-leg pullback",
+          "definition": "Two legs against the trend. The second leg should hold the prior swing. If it breaks that swing, the pause is over.",
+          "example": "Down, up, down, and the last low stays above the swing.",
+          "category": "Pullbacks",
+          "icon": "wave"
+        },
+        {
+          "term": "Prior swing",
+          "definition": "The pivot the pullback is not allowed to break if the old trend is still intact.",
+          "example": "In an uptrend, the swing low before the pause.",
+          "category": "Pullbacks",
+          "icon": "floor"
+        },
+        {
+          "term": "Momentum shift",
+          "definition": "A push that breaks the old trend's last pivot and starts the new direction.",
+          "example": "Price takes out the last lower high, then rises.",
+          "category": "Pullbacks",
+          "icon": "bolt"
+        },
+        {
+          "term": "Anti",
+          "definition": "The first pullback after a momentum shift. You are with the new direction, and the stop sits past that pause.",
+          "example": "Break the old trend, then buy the first dip.",
+          "category": "Pullbacks",
+          "icon": "check"
+        }
+      ]
+    },
+    {
+      "id": "gm2-failures",
+      "number": 4,
+      "title": "Failure Tests",
+      "summary": "Traps at major highs and lows, and how a real break differs.",
+      "pages": [
+        {
+          "term": "Trapped Traders",
+          "scene": "gm2-trapped",
+          "text": "A failed break at a major high traps the traders who bought it. Their exits add fuel to the reversal."
+        },
+        {
+          "term": "Major High or Low",
+          "scene": "gm2-major",
+          "text": "Take this failure at a clear major high or low. A poke in the middle of ordinary noise is not the setup."
+        },
+        {
+          "term": "Real or Trap",
+          "scene": "gm2-real-trap",
+          "text": "A real breakout closes outside and keeps going. A trap pokes out, then closes back inside the range."
+        },
+        {
+          "term": "Wait for the Close",
+          "scene": "gm2-close-back",
+          "text": "A wick through the level is not enough. Call it a failure only after a candle closes back inside the range."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "gm2-trapped",
+          "question": "Who is trapped when a break above a major high fails?",
+          "answers": [
+            "Traders who stayed flat",
+            "Traders who bought the break",
+            "Only traders using a moving average"
+          ],
+          "correct_index": 1,
+          "explanation": "Breakout buyers are the ones caught. When price falls back inside, their exits can fuel the move down."
+        },
+        {
+          "scene": "gm2-real-trap",
+          "question": "What separates a trap from a real breakout?",
+          "answers": [
+            "A trap closes back inside the range",
+            "A trap is any wick, even with no close",
+            "A real breakout always reverses the same day"
+          ],
+          "correct_index": 0,
+          "explanation": "A real breakout closes outside and follow-through keeps it there. A trap returns and closes back inside. A wick alone is not the failure yet."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Trapped trader",
+          "definition": "Someone who entered a breakout that immediately failed, and whose exit can fuel the reversal.",
+          "example": "Buyers of a poke above a major high.",
+          "category": "Failures",
+          "icon": "crowd"
+        },
+        {
+          "term": "Failure test",
+          "definition": "A break of a major high or low that closes back inside. Trapped traders help drive the reverse.",
+          "example": "Price pokes the high, then the candle closes back in the range.",
+          "category": "Failures",
+          "icon": "shield"
+        },
+        {
+          "term": "Follow-through",
+          "definition": "The next bars continue outside the range. That is evidence the breakout is real.",
+          "example": "A close beyond the high, then another push the same way.",
+          "category": "Failures",
+          "icon": "arrow"
+        },
+        {
+          "term": "Major level",
+          "definition": "A clear high or low that many traders can see. Failures matter there, not in the middle of noise.",
+          "example": "The high of a long trading range.",
+          "category": "Failures",
+          "icon": "ceiling"
+        }
+      ]
+    },
+    {
+      "id": "gm2-volatility",
+      "number": 5,
+      "title": "Volatility and Channels",
+      "summary": "Compression, ATR, and why a far Keltner extension is a bad chase.",
+      "pages": [
+        {
+          "term": "Compression",
+          "scene": "gm2-squeeze",
+          "text": "Volatility compresses into unusually small bars, then it expands. The quiet coil often comes just before the large move."
+        },
+        {
+          "term": "ATR",
+          "scene": "gm2-atr",
+          "text": "ATR is the average true range, the typical size of recent bars. A swing smaller than one ATR is ordinary noise."
+        },
+        {
+          "term": "Stop Outside Noise",
+          "scene": "gm2-atr-stop",
+          "text": "Put the stop beyond the setup and beyond about one ATR of noise. Inside that band, a normal wiggle takes you out."
+        },
+        {
+          "term": "Keltner Extension",
+          "scene": "gm2-keltner",
+          "text": "Keltner channels wrap a moving average in ATR bands. Chasing price far outside those bands usually ruins expectancy."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "gm2-squeeze",
+          "question": "What does a tight volatility coil often lead to?",
+          "answers": [
+            "An expansion in the bar range",
+            "A permanently flat market",
+            "A smaller ATR from then on"
+          ],
+          "correct_index": 0,
+          "explanation": "Compression is a coil of small bars. It often resolves into a much larger move. The quiet part is the setup area, not the chase."
+        },
+        {
+          "scene": "gm2-keltner",
+          "question": "Why skip a buy far outside the Keltner channel?",
+          "answers": [
+            "The channel forbids every trade",
+            "Price can never re-enter the band",
+            "The move is already stretched"
+          ],
+          "correct_index": 2,
+          "explanation": "Price extended far outside the ATR bands is a poor chase. The easy part of the move is often gone, and expectancy gets worse."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Compression",
+          "definition": "A run of unusually small bars. Volatility is coiled and often expands next.",
+          "example": "Several tiny candles, then one wide bar.",
+          "category": "Volatility",
+          "icon": "bars"
+        },
+        {
+          "term": "ATR",
+          "definition": "Average true range. The typical size of recent bars, used to tell noise from a real swing.",
+          "example": "A 10-point wiggle when ATR is 12 points is noise.",
+          "category": "Volatility",
+          "icon": "gauge"
+        },
+        {
+          "term": "Keltner channel",
+          "definition": "A moving average wrapped in bands set by ATR. Price far outside the bands is extended.",
+          "example": "The average in the middle, ATR bands above and below.",
+          "category": "Volatility",
+          "icon": "bands"
+        },
+        {
+          "term": "Extension",
+          "definition": "Price stretched far outside its normal band. Chasing there usually hurts expectancy.",
+          "example": "A buy when price is well above the upper Keltner band.",
+          "category": "Volatility",
+          "icon": "line"
+        }
+      ]
+    },
+    {
+      "id": "gm2-sizing",
+      "number": 6,
+      "title": "Size and Management",
+      "summary": "Fixed-fractional risk, ATR stops, scaling, and drawdown math.",
+      "pages": [
+        {
+          "term": "Fixed Fraction",
+          "scene": "gm2-fraction",
+          "text": "Risk the same small percent of equity on each trade. A wider stop means a smaller position so the dollars stay fixed."
+        },
+        {
+          "term": "Stop, Then Size",
+          "scene": "gm2-size-order",
+          "text": "Place the stop outside the setup and outside ATR noise first. Then choose the size so that distance equals your dollar risk."
+        },
+        {
+          "term": "Scale Out",
+          "scene": "gm2-scale",
+          "text": "All-out keeps the full target or the full stop. Scaling out locks part of the win and lowers the average winner."
+        },
+        {
+          "term": "Drawdown Math",
+          "scene": "gm2-drawdown",
+          "text": "A 50 percent drawdown needs a 100 percent gain to get back to even. That is why the risk percent stays small."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "gm2-fraction",
+          "question": "Under fixed-fractional risk, a wider stop means what?",
+          "answers": [
+            "More contracts and more dollars at risk",
+            "The same contracts every time",
+            "A smaller position"
+          ],
+          "correct_index": 2,
+          "explanation": "The dollars at risk stay fixed. A wider stop covers more points, so you trade fewer contracts to keep that dollar amount the same."
+        },
+        {
+          "scene": "gm2-drawdown",
+          "question": "A 50 percent drawdown needs what to recover?",
+          "answers": [
+            "A 100 percent gain",
+            "Another 50 percent gain",
+            "One winning trade of any size"
+          ],
+          "correct_index": 0,
+          "explanation": "Losing half the account leaves you with half. You need to double what remains, a 100 percent gain, to get back to even."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Fixed-fractional risk",
+          "definition": "Risking the same small percent of equity on every trade. A wider stop means a smaller position.",
+          "example": "One percent of $10,000 is $100, whatever the stop distance.",
+          "category": "Sizing",
+          "icon": "scale"
+        },
+        {
+          "term": "Position size",
+          "definition": "How many contracts or shares make the stop distance equal your dollar risk.",
+          "example": "$100 risk and a $2 stop is 50 shares.",
+          "category": "Sizing",
+          "icon": "gauge"
+        },
+        {
+          "term": "Scale out",
+          "definition": "Exiting part of the trade at one target and leaving the rest. It locks a win and cuts the average winner.",
+          "example": "Sell half at 1R and let the rest aim farther.",
+          "category": "Sizing",
+          "icon": "stack"
+        },
+        {
+          "term": "Drawdown",
+          "definition": "The drop from an equity peak. A 50 percent drop needs a 100 percent gain to recover.",
+          "example": "$10,000 falls to $5,000 and must double to return.",
+          "category": "Sizing",
+          "icon": "down"
+        }
+      ]
+    },
+    {
+      "id": "gm2-excursion",
+      "number": 7,
+      "title": "MAE and MFE",
+      "summary": "Use the worst and best open points to refine stops without curve-fitting.",
+      "pages": [
+        {
+          "term": "MAE",
+          "scene": "gm2-mae",
+          "text": "MAE is the maximum adverse excursion: the worst open loss while the trade is on. It shows how far winners actually go against you."
+        },
+        {
+          "term": "MFE",
+          "scene": "gm2-mfe",
+          "text": "MFE is the maximum favorable excursion: the best open profit while the trade is on. It shows where winners usually reach."
+        },
+        {
+          "term": "The Cloud",
+          "scene": "gm2-cloud",
+          "text": "Plot many trades. Winners usually show a small MAE. Trades that run deep against you rarely become the large winners."
+        },
+        {
+          "term": "Many Trades",
+          "scene": "gm2-nofit",
+          "text": "Move a stop or a target only when many trades agree. One perfect old chart is curve-fitting, and the next sample breaks it."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "gm2-mae",
+          "question": "What is MAE?",
+          "answers": [
+            "The best open profit in the trade",
+            "The worst open loss while the trade is on",
+            "The closing price of the session"
+          ],
+          "correct_index": 1,
+          "explanation": "MAE is maximum adverse excursion, the deepest the trade went against you before the exit. Winners that never go far against you tell you where a stop can sit."
+        },
+        {
+          "scene": "gm2-nofit",
+          "question": "Why avoid a stop copied from one perfect trade?",
+          "answers": [
+            "That is curve-fitting a single sample",
+            "Stops should sit inside the noise",
+            "One trade is a complete statistic"
+          ],
+          "correct_index": 0,
+          "explanation": "A stop or target should move when many trades agree. Fitting one beautiful old trade is curve-fitting, and it fails on the next sample."
+        }
+      ],
+      "terms": [
+        {
+          "term": "MAE",
+          "definition": "Maximum adverse excursion. The worst open loss during a trade, measured from the entry.",
+          "example": "Price dips 8 ticks against you, then runs. MAE is 8 ticks.",
+          "category": "Review",
+          "icon": "down"
+        },
+        {
+          "term": "MFE",
+          "definition": "Maximum favorable excursion. The best open profit during a trade, before you exit.",
+          "example": "Price reaches 30 ticks in your favor. MFE is 30 ticks.",
+          "category": "Review",
+          "icon": "arrow"
+        },
+        {
+          "term": "Excursion",
+          "definition": "How far an open trade travels from the entry, against you (MAE) or for you (MFE).",
+          "example": "Track both on every closed trade.",
+          "category": "Review",
+          "icon": "pulse"
+        },
+        {
+          "term": "Curve-fitting",
+          "definition": "Tuning a stop or target to one perfect past sample so the rule fails on the next sample.",
+          "example": "A stop placed on a single chart's exact low.",
+          "category": "Review",
+          "icon": "pencil"
+        }
+      ]
+    }
+  ]
+}
