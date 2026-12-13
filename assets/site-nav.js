@@ -552,7 +552,9 @@
     group.setAttribute("aria-label", "Color theme");
     group.innerHTML = '<button type="button" data-theme-choice="light">Light</button><button type="button" data-theme-choice="dark">Dark</button>';
     var auth = bar.querySelector(".site-auth");
+    var quiet = bar.querySelector(".landing-header-signin");
     if (auth) bar.insertBefore(group, auth);
+    else if (quiet) bar.insertBefore(group, quiet);
     else bar.appendChild(group);
     group.addEventListener("click", function (event) {
       var btn = event.target && event.target.closest ? event.target.closest("[data-theme-choice]") : null;
@@ -744,8 +746,15 @@
 
   var LOGIN_LABEL = "Log in with Discord";
   var ALLOWED_REDIRECTS = [
+    "https://winningedge24.github.io/tsc-tools/",
+    "https://winningedge24.github.io/tsc-tools",
+    "https://winningedge24.github.io/tsc-tools/index.html",
     "https://winningedge24.github.io/tsc-tools/journal/",
     "https://winningedge24.github.io/tsc-tools/journal/index.html",
+    "http://localhost:8000/",
+    "http://localhost:8000/index.html",
+    "http://127.0.0.1:8000/",
+    "http://127.0.0.1:8000/index.html",
     "http://localhost:8000/journal/",
     "http://127.0.0.1:8000/journal/"
   ];
@@ -795,6 +804,30 @@
     var bar = page.querySelector(".topbar-inner");
     if (!bar || bar.querySelector(".site-auth")) return;
     var scope = typeof globalThis !== "undefined" ? globalThis : window;
+    var loginIntent = false;
+
+    function requestDiscordLogin() {
+      var btn = page.querySelector(".site-auth-login");
+      if (btn && !btn.hidden) {
+        btn.click();
+        return;
+      }
+      loginIntent = true;
+      var pending = scope.TSC_CLOUD_CLIENT_PROMISE;
+      if (pending && pending.start) pending.start();
+    }
+
+    var landingCta = page.getElementById("landing-discord");
+    var headerSignIn = page.getElementById("landing-header-signin");
+    if (landingCta) landingCta.addEventListener("click", requestDiscordLogin);
+    if (headerSignIn) headerSignIn.addEventListener("click", requestDiscordLogin);
+    if (page.body && page.body.getAttribute("data-page") === "home" && !page.documentElement.classList.contains("tsc-signed-in") && page.documentElement.getAttribute("data-gate") !== "pending") {
+      var dashNow = page.getElementById("dashboard");
+      if (dashNow) {
+        dashNow.setAttribute("inert", "");
+        dashNow.setAttribute("aria-hidden", "true");
+      }
+    }
 
     function fail() { /* header stays as it was */ }
 
@@ -904,6 +937,12 @@
         "</div>";
       var login = host.querySelector(".site-auth-login");
       login.setAttribute("aria-label", LOGIN_LABEL);
+      if (page.body && page.body.getAttribute("data-page") === "home") {
+        var quietLabel = login.querySelector(".site-auth-label");
+        if (quietLabel) quietLabel.textContent = "Sign in";
+        login.setAttribute("aria-label", "Sign in with Discord");
+        login.classList.add("is-quiet");
+      }
       var signed = host.querySelector(".site-auth-signed");
       var chip = host.querySelector(".site-auth-chip");
       var menu = host.querySelector(".site-auth-menu");
@@ -936,8 +975,50 @@
         syncText.textContent = text || "Journal stays in this browser";
       }
 
+      var hubUser = null;
+
+      function applyHubGate(user) {
+        if (!page.body || page.body.getAttribute("data-page") !== "home") return;
+        var rootEl = page.documentElement;
+        var signedIn = !!(user && (user.id || user.email || user.user_metadata));
+        var wasIn = rootEl.classList.contains("tsc-signed-in");
+        rootEl.classList.toggle("tsc-signed-in", signedIn);
+        rootEl.setAttribute("data-gate", signedIn ? "in" : "out");
+        var dash = page.getElementById("dashboard");
+        var land = page.getElementById("landing");
+        if (dash) {
+          if (signedIn) {
+            dash.removeAttribute("inert");
+            dash.removeAttribute("aria-hidden");
+          } else {
+            dash.setAttribute("inert", "");
+            dash.setAttribute("aria-hidden", "true");
+          }
+        }
+        if (land) {
+          if (signedIn) {
+            land.setAttribute("inert", "");
+            land.setAttribute("aria-hidden", "true");
+          } else {
+            land.removeAttribute("inert");
+            land.removeAttribute("aria-hidden");
+          }
+        }
+        var skip = page.querySelector("a.skip");
+        if (skip) skip.setAttribute("href", signedIn ? "#dashboard" : "#landing");
+        var note = page.getElementById("landing-gate-note");
+        var hash = "";
+        try { hash = String((scope.location && scope.location.hash) || ""); } catch (err) { hash = ""; }
+        if (note) note.hidden = !(!signedIn && (hash === "#dashboard" || hash === "#/dashboard"));
+        if (wasIn && !signedIn) {
+          try { scope.scrollTo(0, 0); } catch (err2) { /* the landing still replaces the dashboard */ }
+        }
+      }
+
       function paint(session) {
         var user = session && session.user ? session.user : null;
+        hubUser = user;
+        applyHubGate(user);
         try {
           page.dispatchEvent(new CustomEvent("tsc-auth", { detail: { user: user, client: client } }));
         } catch (err) { /* the banner can stay on the signed-out profile */ }
@@ -975,6 +1056,7 @@
         if (native) { native.click(); return; }
         Promise.resolve(client.auth.signOut()).then(function () { paint(null); }, fail);
       });
+      scope.addEventListener("hashchange", function () { applyHubGate(hubUser); });
       page.addEventListener("click", function (event) {
         if (!host.contains(event.target)) closeMenu();
       });
@@ -988,6 +1070,10 @@
 
       if (scope.TscSiteAuth) {
         scope.TscSiteAuth.previewAccount = function (user) { paint(user ? { user: user } : null); };
+      }
+      if (loginIntent) {
+        loginIntent = false;
+        login.click();
       }
       if (scope.TSC_SITE_AUTH_SESSION) {
         paint(scope.TSC_SITE_AUTH_SESSION);

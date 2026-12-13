@@ -60,19 +60,22 @@ This redirect is Discord → Supabase. It is not the journal page.
 
    `https://winningedge24.github.io/tsc-tools/journal/`
 
-3. Add these **Redirect URLs** (the page sends `signInWithOAuth` back to whatever URL is actually open):
-
-   - `https://winningedge24.github.io/tsc-tools/journal/`
-   - `https://winningedge24.github.io/tsc-tools/journal/index.html`
-   - `http://localhost:8000/journal/`
-   - `http://127.0.0.1:8000/journal/`
-
-   Add any other local port you use the same way (`http://localhost:<port>/journal/`).
-
-   The hub banner's **Log in with Discord** button returns to the journal URL above, because that URL is already allowed. To land on the hub instead, add:
+3. Add these **Redirect URLs** (the page sends `signInWithOAuth` back to an allow-listed URL):
 
    - `https://winningedge24.github.io/tsc-tools/`
    - `https://winningedge24.github.io/tsc-tools/index.html`
+   - `https://winningedge24.github.io/tsc-tools/journal/`
+   - `https://winningedge24.github.io/tsc-tools/journal/index.html`
+   - `http://localhost:8000/`
+   - `http://localhost:8000/index.html`
+   - `http://127.0.0.1:8000/`
+   - `http://127.0.0.1:8000/index.html`
+   - `http://localhost:8000/journal/`
+   - `http://127.0.0.1:8000/journal/`
+
+   Add any other local port you use the same way (`http://localhost:<port>/` and `http://localhost:<port>/journal/`).
+
+   **Sign in with Discord** on the public landing page (`/`) returns to `https://winningedge24.github.io/tsc-tools/`. The journal button still returns to the journal URL. Any other page falls back to the journal URL, which is already allowed.
 
 ## 6. Paste the public config
 
@@ -91,7 +94,7 @@ return {
 
 ## What sync does
 
-Signing in uses `signInWithOAuth({ provider: "discord", options: { redirectTo } })`. `redirectTo` is the current journal URL, so the return lands on GitHub Pages. The session is stored by supabase-js and restored on the next visit.
+Signing in uses `signInWithOAuth({ provider: "discord", options: { redirectTo } })`. On the public landing page, `redirectTo` is `https://winningedge24.github.io/tsc-tools/`. On the journal, it is the current journal URL. Either way the return lands on GitHub Pages. The session is stored by supabase-js and restored on the next visit.
 
 This browser stays the cache. The first sign-in merges local and cloud rows by id. The newer `updatedAt` wins. A deletion tombstone wins when it is at least as new as the row. After that, edits push a moment later, and the page pulls again when it loads or when the tab is focused.
 

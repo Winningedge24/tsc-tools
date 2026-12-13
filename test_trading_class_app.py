@@ -129,12 +129,12 @@ class IctCourseTests(unittest.TestCase):
         self.assertIn('"#/tools/read/"', js)
         self.assertIn('"#/ict/glossary"', js)
         self.assertIn('"#/ict/read/"', js)
-        self.assertIn('["words", "tools", "ict", "grimes"]', js)
+        self.assertIn('["words", "tools", "ict", "grimes", "deep"]', js)
         self.assertIn('TOOLS_URL = "indicators.json"', js)
         self.assertIn('ICT_URL = "ict.json"', js)
         self.assertIn('GRIMES_URL = "grimes.json"', js)
         self.assertEqual(js.count("tsc-trading-academy-v1"), 1)
-        self.assertIn("Four picture books", js)
+        self.assertIn("Five picture books", js)
         css_version = re.search(r"styles\.css\?v=(\d+)", html)
         js_version = re.search(r"app\.js\?v=(\d+)", html)
         self.assertIsNotNone(css_version)
@@ -200,6 +200,50 @@ class GrimesCourseTests(unittest.TestCase):
         self.assertEqual(len(seen), len(set(seen)))
         joined = json.dumps(book)
         for word in ("Pivot", "Leg", "Pullback", "Failure test", "Anti", "Climax", "Accumulation"):
+            self.assertIn(word, joined)
+        guide = book["chapters"][0]
+        self.assertEqual(guide["pages"][2]["term"], "Impulse and Pullback")
+        self.assertIn("both trend legs", guide["pages"][2]["text"])
+        self.assertEqual(guide["pages"][10]["scene"], "gm-measure")
+        self.assertIn("gm-measure", js)
+
+
+class GrimesDeepCourseTests(unittest.TestCase):
+    def test_deep_dive_is_on_the_shelf_and_in_the_menu(self) -> None:
+        html = (APP / "index.html").read_text(encoding="utf-8")
+        js = (APP / "app.js").read_text(encoding="utf-8")
+        home = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('href="#/deep"', html)
+        self.assertIn('data-nav="deep"', html)
+        self.assertIn(">Grimes: Deep Dive<", html)
+        self.assertIn("Intermediate", html)
+        self.assertIn('href="trading-class/#/deep"', home)
+        self.assertIn('"#/deep"', js)
+        self.assertIn('"#/deep/glossary"', js)
+        self.assertIn('"#/deep/read/"', js)
+        self.assertIn('DEEP_URL = "grimes-deep.json"', js)
+        book = json.loads((APP / "grimes-deep.json").read_text(encoding="utf-8"))
+        self.assertEqual(book["title"], "Grimes: Deep Dive")
+        self.assertGreaterEqual(len(book["chapters"]), 7)
+        self.assertLessEqual(len(book["chapters"]), 8)
+        seen = []
+        for chapter in book["chapters"]:
+            self.assertGreaterEqual(len(chapter["pages"]), 2)
+            self.assertLessEqual(len(chapter["pages"]), 5)
+            self.assertGreaterEqual(len(chapter["quiz"]), 1)
+            self.assertLessEqual(len(chapter["quiz"]), 2)
+            for item in chapter["pages"]:
+                self.assertIn('"' + item["scene"] + '"', js)
+                self.assertNotIn("Slide", item["text"])
+            for question in chapter["quiz"]:
+                self.assertIn('"' + question["scene"] + '"', js)
+                self.assertGreaterEqual(len(question["answers"]), 2)
+            for term in chapter["terms"]:
+                self.assertIn("\n      " + term["icon"] + ":", js)
+                seen.append(term["term"].casefold())
+        self.assertEqual(len(seen), len(set(seen)))
+        joined = json.dumps(book)
+        for word in ("Expectancy", "Spring", "Upthrust", "ATR", "Keltner", "MAE", "MFE"):
             self.assertIn(word, joined)
 
 
@@ -341,7 +385,7 @@ class SharedChromeTests(unittest.TestCase):
                 self.assertIn('aria-controls="site-menu"', html)
                 self.assertIn('id="courses-panel"', html)
                 self.assertIn('id="more-panel"', html)
-                self.assertIn(">Home<", html)
+                self.assertIn(">Dashboard<", html)
                 self.assertIn("Trading Academy", html)
                 self.assertIn("Trading Words", html)
                 self.assertIn("Hype Tape", html)

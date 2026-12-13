@@ -630,7 +630,7 @@
       "id": "simple-setup",
       "number": 9,
       "title": "A Simple Setup",
-      "summary": "One story, with the loss named first.",
+      "summary": "One story. Set the stop and the dollar risk first.",
       "pages": [
         {
           "term": "One Story",
@@ -640,7 +640,7 @@
         {
           "term": "Risk First",
           "scene": "risk-first",
-          "text": "Name the loss before you dream about the win. If you cannot say the loss, skip the trade."
+          "text": "Before you enter, set the stop-loss price and the exact dollars you can lose. If you cannot point to the price that makes the setup wrong, skip the trade."
         },
         {
           "term": "Small Size",
@@ -650,20 +650,20 @@
         {
           "term": "Not a Signal",
           "scene": "old-check",
-          "text": "Backtest the story on old charts. A lesson is not a signal, and nothing here promises profit."
+          "text": "ICT ideas are a framework for reading a chart. Study them and backtest them on historical data. They are not an automatic buy or sell signal."
         }
       ],
       "quiz": [
         {
           "scene": "risk-first",
-          "question": "What should you name before you dream about a win?",
+          "question": "What do you set before you enter a trade?",
           "answers": [
-            "How much you can lose",
-            "A lucky number",
+            "The stop and the exact dollars at risk",
+            "Only the profit target",
             "Tomorrow's closing price"
           ],
           "correct_index": 0,
-          "explanation": "Risk comes first. Name the stop and the money you can lose, then size the trade. Backtest the story. This lesson is not a live signal."
+          "explanation": "Set the stop-loss and the dollars at risk first. Then size the trade and choose a target. If you cannot point to the price that makes the setup wrong, skip it. This lesson is not an automatic buy or sell signal."
         }
       ],
       "terms": [

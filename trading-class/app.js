@@ -2,6 +2,7 @@
    Trading Words stays on #/read/<id>/<page> and #/glossary.
    Indicators stay on #/tools. ICT Concepts stays on #/ict.
    Price Action stays on #/grimes.
+   Grimes: Deep Dive stays on #/deep.
    A #/read/<id> link still opens the chapter wherever it lives.
    My Progress stays on #/progress.
    Progress for every course stays in localStorage on this device. */
@@ -13,15 +14,17 @@
   var TOOLS_URL = "indicators.json";
   var ICT_URL = "ict.json";
   var GRIMES_URL = "grimes.json";
+  var DEEP_URL = "grimes-deep.json";
 
   var state = { books: {}, progress: loadProgress() };
   var glossaryUi = { q: "", category: "all" };
-  var COURSE_ORDER = ["words", "tools", "ict", "grimes"];
+  var COURSE_ORDER = ["words", "tools", "ict", "grimes", "deep"];
   var COURSE_INFO = {
     words: { level: "Beginner", scene: "market", hash: "#/words" },
     tools: { level: "Level 2", scene: "clue-card", hash: "#/tools" },
     ict: { level: "Level 3", scene: "ict-name", hash: "#/ict" },
-    grimes: { level: "Beginner", scene: "gm-pivot", hash: "#/grimes" }
+    grimes: { level: "Beginner", scene: "gm-pivot", hash: "#/grimes" },
+    deep: { level: "Intermediate", scene: "gm2-expectancy", hash: "#/deep" }
   };
 
   function loadProgress() {
@@ -82,6 +85,13 @@
       }
       return { name: "home", course: "grimes" };
     }
+    if (parts[0] === "deep") {
+      if (parts[1] === "glossary") return { name: "glossary", course: "deep" };
+      if (parts[1] === "read" && parts[2]) {
+        return { name: "read", course: "deep", id: decodeURIComponent(parts[2]), page: Number(parts[3] || 0) };
+      }
+      return { name: "home", course: "deep" };
+    }
     if ((location.hash || "#/") === "#/progress" || parts[0] === "progress") return { name: "progress" };
     return { name: "shelf" };
   }
@@ -124,6 +134,7 @@
     if (course === "tools") return "#/tools";
     if (course === "ict") return "#/ict";
     if (course === "grimes") return "#/grimes";
+    if (course === "deep") return "#/deep";
     return "#/words";
   }
 
@@ -131,6 +142,7 @@
     if (course === "tools") return "#/tools/glossary";
     if (course === "ict") return "#/ict/glossary";
     if (course === "grimes") return "#/grimes/glossary";
+    if (course === "deep") return "#/deep/glossary";
     return "#/glossary";
   }
 
@@ -139,6 +151,7 @@
     if (course === "tools") return "#/tools/read/" + slug;
     if (course === "ict") return "#/ict/read/" + slug;
     if (course === "grimes") return "#/grimes/read/" + slug;
+    if (course === "deep") return "#/deep/read/" + slug;
     return "#/read/" + slug;
   }
 
@@ -246,6 +259,90 @@
   function paBand(x, w, label, cls) {
     return '<rect x="' + x + '" y="214" width="' + w + '" height="68" rx="10" class="' + cls + '"/>' +
       paText(x + w / 2, 254, label, "ink", 13);
+  }
+
+  function paCandle(x, high, open, close, low) {
+    var rising = close <= open;
+    var cls = rising ? "up" : "down";
+    var top = Math.min(open, close);
+    var height = Math.max(8, Math.abs(close - open));
+    return '<line x1="' + x + '" y1="' + high + '" x2="' + x + '" y2="' + low + '" class="pa-path pa-wick ' + cls + '"/>' +
+      '<rect x="' + (x - 7) + '" y="' + top + '" width="14" height="' + height + '" rx="2" class="pa-fill ' + cls + '"/>';
+  }
+
+  function paHeadFrom(x1, y1, x2, y2, cls) {
+    var dx = x2 - x1;
+    var dy = y2 - y1;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    return paHead(x2, y2, dx / len, dy / len, cls);
+  }
+
+  function amdRows(rows) {
+    var html = "";
+    for (var i = 0; i < rows.length; i++) {
+      html += candle(rows[i][0], rows[i][1], rows[i][2], rows[i][3], rows[i][4]);
+    }
+    return html;
+  }
+
+  function amdChart(phase) {
+    var ink = "#1b2230";
+    var muted = "#6d6458";
+    var gold = "#8d6a32";
+    var boxX = 32;
+    var boxY = 108;
+    var boxW = 300;
+    var boxH = 98;
+    var boxLow = boxY + boxH;
+    var accum = [
+      [68, 130, 176, 148, 200],
+      [112, 114, 144, 172, 186],
+      [156, 136, 180, 150, 198],
+      [200, 116, 140, 168, 182],
+      [244, 132, 178, 146, 202],
+      [288, 118, 148, 174, 188]
+    ];
+    var sweep = [404, 148, 160, 224, 248];
+    var snap = [476, 134, 220, 144, 228];
+    var dist = [
+      [520, 78, 168, 94, 184],
+      [566, 56, 108, 68, 124],
+      [610, 46, 84, 56, 100]
+    ];
+    var early = phase === "distrib" ? "0.78" : "1";
+    var lineEnd = phase === "accum" ? (boxX + boxW) : 628;
+    var parts = [];
+    parts.push('<rect x="' + boxX + '" y="' + boxY + '" width="' + boxW + '" height="' + boxH + '" rx="12" fill="#efe6cf" stroke="#c4a15a" stroke-width="2.5" opacity="' + early + '"/>');
+    parts.push('<line x1="' + boxX + '" y1="' + boxY + '" x2="' + lineEnd + '" y2="' + boxY + '" stroke="' + gold + '" stroke-width="2" stroke-dasharray="6 5"/>');
+    parts.push('<line x1="' + boxX + '" y1="' + boxLow + '" x2="' + lineEnd + '" y2="' + boxLow + '" stroke="' + gold + '" stroke-width="2" stroke-dasharray="6 5"/>');
+    parts.push('<g opacity="' + early + '">' + amdRows(accum) + "</g>");
+    if (phase === "accum") {
+      parts.push(text(180, 78, "Range high", ink, 16));
+      parts.push(text(180, 240, "Range low", ink, 16));
+      parts.push(text(180, 276, "Liquidity at both edges", muted, 15));
+    } else if (phase === "manip") {
+      parts.push(candle(sweep[0], sweep[1], sweep[2], sweep[3], sweep[4]));
+      parts.push(candle(snap[0], snap[1], snap[2], snap[3], snap[4]));
+      parts.push(text(150, 78, "Range high", ink, 15));
+      parts.push(text(130, 240, "Range low", muted, 14));
+      parts.push(text(500, 46, "Judas swing", "#b94a3c", 16));
+      parts.push(text(404, 284, "Stops", "#b94a3c", 14));
+      parts.push(text(568, 168, "Back inside", "#1c7c66", 14));
+    } else {
+      parts.push('<g opacity="0.78">' + candle(sweep[0], sweep[1], sweep[2], sweep[3], sweep[4]) + candle(snap[0], snap[1], snap[2], snap[3], snap[4]) + "</g>");
+      parts.push(amdRows(dist));
+      parts.push('<circle cx="174" cy="64" r="13" fill="#1b2230"/>');
+      parts.push(text(174, 69, "A", "#fff", 14));
+      parts.push('<circle cx="430" cy="64" r="13" fill="#b8862c"/>');
+      parts.push(text(430, 69, "M", "#fff", 14));
+      parts.push(text(548, 284, "Distribution — the real run", "#1c7c66", 13));
+    }
+    var label = phase === "accum"
+      ? "Alternating green and red candles inside a tight range, with wicks at the high and the low."
+      : (phase === "manip"
+        ? "The same accumulation range, then a sweep below the low that snaps back inside."
+        : "The accumulation range and manipulation sweep, then strong green candles breaking above the range high.");
+    return frame(parts.join(""), label);
   }
 
   var SCENES = {
@@ -1543,36 +1640,13 @@
       );
     },
     "accum-quiet": function () {
-      return frame(
-        '<rect x="100" y="90" width="440" height="120" rx="16" fill="#efe6cf" stroke="#e6b450" stroke-width="4"/>' +
-        candle(190, 120, 140, 155, 180) +
-        candle(280, 116, 138, 160, 186) +
-        candle(370, 122, 142, 158, 182) +
-        candle(460, 118, 140, 162, 184) +
-        text(320, 58, "Builds quietly", "#1b2230", 26),
-        "Small candles resting inside a range."
-      );
+      return amdChart("accum");
     },
     "manip-poke": function () {
-      return frame(
-        '<rect x="120" y="70" width="360" height="100" rx="12" fill="none" stroke="#e6b450" stroke-width="4"/>' +
-        candle(220, 90, 110, 140, 160) +
-        candle(320, 100, 120, 148, 240) +
-        candle(430, 88, 130, 150, 168) +
-        text(320, 276, "A poke, not a promise", "#b94a3c", 22),
-        "A wick pokes below a range and closes back inside."
-      );
+      return amdChart("manip");
     },
     "distrib-run": function () {
-      return frame(
-        candle(120, 180, 200, 170, 230) +
-        candle(210, 150, 190, 140, 210) +
-        candle(310, 110, 170, 120, 190) +
-        candle(410, 70, 140, 90, 170) +
-        candle(510, 40, 110, 64, 140) +
-        text(320, 276, "The real run", "#1c7c66", 26),
-        "Candles climbing hard after a small start."
-      );
+      return amdChart("distrib");
     },
     "daily-guess": function () {
       return frame(
@@ -1600,15 +1674,18 @@
     },
     "risk-first": function () {
       return frame(
-        '<rect x="36" y="56" width="250" height="160" rx="18" fill="#b94a3c"/>' +
-        text(161, 120, "1", "#fff", 36) +
-        text(161, 164, "The loss", "#fff", 28) +
-        '<path d="M310 136 H360" stroke="#1b2230" stroke-width="8"/>' +
-        '<path d="M348 116 L388 136 L348 156" fill="#1b2230"/>' +
-        '<rect x="400" y="78" width="200" height="120" rx="18" fill="#1c7c66"/>' +
-        text(500, 132, "2", "#fff", 28) +
-        text(500, 166, "The win", "#e6b450", 24),
-        "A large card for the loss comes before a smaller card for the win."
+        '<rect x="28" y="36" width="268" height="176" rx="18" fill="#b94a3c"/>' +
+        text(162, 78, "Step 1", "#f6d0cb", 16) +
+        text(162, 118, "Set the stop", "#fff", 26) +
+        text(162, 156, "and dollar risk", "#fff", 22) +
+        '<path d="M308 124 H348" stroke="#1b2230" stroke-width="6"/>' +
+        '<path d="M336 110 L362 124 L336 138" fill="#1b2230"/>' +
+        '<rect x="372" y="52" width="240" height="144" rx="18" fill="#1c7c66"/>' +
+        text(492, 92, "Step 2", "#d7efe8", 16) +
+        text(492, 128, "Then size", "#fff", 24) +
+        text(492, 162, "and target", "#fff", 22) +
+        text(320, 258, "No clear stop? Skip the trade.", "#1b2230", 18),
+        "Step 1 is set the stop and the dollar risk. Step 2 is size the trade and pick a target."
       );
     },
     "stop-small": function () {
@@ -1624,16 +1701,16 @@
     },
     "old-check": function () {
       return frame(
-        '<circle cx="120" cy="70" r="18" fill="#1c7c66"/>' +
-        '<path d="M110 70 L118 80 L134 60" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' +
-        text(250, 78, "Old charts", "#1b2230", 26) +
-        '<circle cx="120" cy="150" r="18" fill="#1c7c66"/>' +
-        '<path d="M110 150 L118 160 L134 140" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' +
-        text(230, 158, "Practice", "#1b2230", 26) +
-        '<circle cx="120" cy="230" r="18" fill="#b94a3c"/>' +
-        '<path d="M110 220 L130 240 M130 220 L110 240" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' +
-        text(240, 238, "A promise", "#b94a3c", 26),
-        "Checks beside old charts and practice, and an X beside a promise."
+        '<circle cx="72" cy="78" r="18" fill="#1c7c66"/>' +
+        '<path d="M62 78 L70 88 L86 66" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' +
+        text(360, 86, "Historical backtesting", "#1b2230", 24) +
+        '<circle cx="72" cy="158" r="18" fill="#1c7c66"/>' +
+        '<path d="M62 158 L70 168 L86 146" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' +
+        text(328, 166, "Deliberate practice", "#1b2230", 24) +
+        '<circle cx="72" cy="238" r="18" fill="#b94a3c"/>' +
+        '<path d="M60 226 L84 250 M84 226 L60 250" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' +
+        text(372, 246, "Automatic buy/sell signal", "#b94a3c", 22),
+        "Checks for historical backtesting and deliberate practice, and an X for an automatic buy or sell signal."
       );
     },
     "gm-pivot": function () {
@@ -1662,19 +1739,20 @@
     },
     "gm-impulse": function () {
       return paFrame(
-        '<rect x="168" y="64" width="112" height="92" rx="12" class="pa-soft-down"/>' +
-        paLeg(48, 220, 176, 68, "up") +
-        paLeg(176, 68, 278, 148, "down") +
-        paLeg(278, 148, 478, 52, "up") +
-        paPath([[478, 52], [575, 104]], "down thin") +
-        paDot(176, 68, "up") +
-        paDot(278, 148, "down") +
-        paDot(478, 52, "up") +
-        paText(108, 196, "Impulse", "up", 16) +
-        paText(228, 82, "Pullback", "down", 15) +
-        paText(390, 140, "Impulse", "up", 16) +
-        paText(320, 278, "Strong push, then a quiet pause", "muted", 15),
-        "Two long up pushes and a shorter down pause between them."
+        '<rect x="168" y="86" width="112" height="72" rx="12" class="pa-soft-down"/>' +
+        paLeg(48, 214, 176, 86, "up") +
+        paLeg(176, 86, 278, 150, "down") +
+        paLeg(278, 150, 470, 72, "up") +
+        paPath([[470, 72], [575, 118]], "down thin") +
+        paDot(176, 86, "up") +
+        paDot(278, 150, "down") +
+        paDot(470, 72, "up") +
+        paText(118, 36, "Impulse leg", "up", 15) +
+        paText(310, 36, "Pullback leg", "down", 15) +
+        paText(500, 36, "Impulse leg", "up", 15) +
+        paText(320, 258, "Both are trend legs", "ink", 16) +
+        paText(320, 284, "Strong with the trend. Shorter and weaker against it.", "muted", 14),
+        "Impulse and pullback are both trend legs. The impulse is the strong leg with the trend. The pullback is the shorter, weaker leg against it."
       );
     },
     "gm-simple-complex": function () {
@@ -1735,35 +1813,35 @@
     },
     "gm-breakout": function () {
       return paFrame(
-        '<path d="M320 24 V248" class="pa-path thin muted"/>' +
+        '<path d="M320 48 V248" class="pa-path thin muted"/>' +
         '<rect x="28" y="108" width="210" height="92" rx="10" class="pa-zone"/>' +
-        '<rect x="352" y="108" width="196" height="92" rx="10" class="pa-zone"/>' +
+        '<rect x="340" y="108" width="276" height="92" rx="10" class="pa-zone"/>' +
         paText(150, 28, "Breakout", "up", 16) +
-        paText(490, 28, "Failed breakout", "down", 16) +
+        paText(478, 28, "Failed breakout", "down", 16) +
         paPath([[44, 168], [90, 122], [136, 182], [182, 128], [214, 160]], "ink") +
         paLeg(214, 160, 292, 58, "up") +
-        paPath([[368, 172], [412, 124], [456, 184], [500, 150]], "ink") +
-        paLeg(500, 150, 528, 64, "down") +
-        paLeg(528, 64, 456, 168, "down") +
+        paPath([[360, 174], [408, 138], [452, 178], [488, 152]], "ink") +
+        paPath([[488, 152], [540, 64]], "up") +
+        paLeg(540, 64, 596, 166, "down") +
         paText(150, 276, "Leaves and stays out", "up", 14) +
         paText(490, 276, "Snaps back inside", "down", 14),
-        "One price path leaves a box and stays out. The other pokes out and returns."
+        "One price path leaves a box and stays out. The other breaks up, then snaps down to the right, back inside the box."
       );
     },
     "gm-failure": function () {
       return paFrame(
-        '<rect x="268" y="156" width="120" height="78" rx="8" class="pa-soft-down"/>' +
-        paH(48, 592, 156, "gold dash") +
+        '<rect x="268" y="164" width="110" height="70" rx="8" class="pa-soft-down"/>' +
+        paH(48, 560, 156, "gold dash") +
         paPath([[52, 118], [140, 78], [220, 132]], "ink") +
         paLeg(220, 132, 340, 222, "down") +
-        paLeg(340, 222, 470, 86, "up") +
-        paPath([[470, 86], [580, 52]], "up thin") +
+        '<path d="M340 222 Q470 130 604 52" class="pa-path up"/>' +
+        paHeadFrom(470, 130, 604, 52, "up") +
         paDot(340, 222, "down") +
         paText(96, 188, "Support", "gold", 15) +
-        paText(392, 236, "Poke", "down", 15) +
-        paText(520, 118, "Snaps back", "up", 15) +
+        paText(400, 256, "Poke", "down", 15) +
+        paText(430, 78, "Snaps back", "up", 15) +
         paText(320, 286, "A quick trap, then a reverse", "muted", 14),
-        "Price pokes below a support line and immediately reverses back above it."
+        "Price pokes below support and reverses in one continuous move, with the arrow at the end."
       );
     },
     "gm-anti": function () {
@@ -1791,11 +1869,32 @@
         paLeg(380, 108, 470, 32, "down") +
         paPath([[470, 32], [548, 96], [608, 148]], "down") +
         '<circle cx="470" cy="32" r="16" class="pa-ring down"/>' +
-        paText(250, 248, "Normal pushes", "muted", 14) +
-        paText(400, 58, "Too far", "down", 15) +
-        paText(548, 58, "Climax", "down", 16) +
-        paText(320, 282, "The last push runs outside", "muted", 14),
-        "A steady climb, then one spike far above the normal band, then a turn down."
+        paText(200, 252, "Normal pushes", "muted", 14) +
+        paText(330, 48, "2× leg", "down", 15) +
+        paText(560, 220, "Climax", "down", 16) +
+        paText(400, 282, "About 2× a normal leg", "muted", 14),
+        "A steady climb, then one spike about twice a normal leg, far above the channel, then a turn down."
+      );
+    },
+    "gm-measure": function () {
+      return paFrame(
+        paH(36, 560, 124, "gold") +
+        paH(36, 560, 206, "gold") +
+        paCandle(78, 156, 188, 164, 198) +
+        paCandle(124, 150, 190, 162, 200) +
+        paCandle(170, 154, 186, 166, 198) +
+        paCandle(220, 148, 192, 160, 202) +
+        paCandle(270, 152, 184, 164, 198) +
+        paCandle(320, 150, 190, 166, 200) +
+        paText(190, 96, "Normal legs", "ink", 15) +
+        paText(190, 242, "1× height", "muted", 14) +
+        paCandle(470, 48, 190, 70, 198) +
+        paCandle(530, 86, 100, 132, 156) +
+        paText(590, 58, "2×+", "down", 16) +
+        paText(120, 274, "Height or ATR", "muted", 13) +
+        paText(292, 274, "Slope", "muted", 13) +
+        paText(470, 274, "Bar range", "muted", 13),
+        "Normal legs stay inside the channel. One push about twice as tall spikes outside."
       );
     },
     "gm-noise": function () {
@@ -2089,6 +2188,414 @@
         "An uptrend with a two-leg pause labeled A, B, and C."
       );
     },
+    "gm2-random": function () {
+      return paFrame(
+        paPath([[36, 148], [78, 96], [118, 176], [162, 88], [206, 168], [250, 112], [294, 184], [338, 104], [382, 160], [426, 124], [470, 178], [514, 108], [558, 156], [600, 132]], "muted") +
+        paText(320, 40, "No memory", "ink", 18) +
+        paText(320, 268, "Each step is a coin flip", "muted", 15),
+        "A jagged random-walk path with no trend."
+      );
+    },
+    "gm2-pattern-noise": function () {
+      var html = "";
+      var names = ["Noise", "Noise", "Noise", "Maybe", "Noise"];
+      var ok = [false, false, false, true, false];
+      for (var i = 0; i < names.length; i++) {
+        var x = 28 + i * 122;
+        html += '<rect x="' + x + '" y="78" width="108" height="72" rx="12" class="' + (ok[i] ? "pa-soft-up" : "pa-zone") + '"/>';
+        html += ok[i]
+          ? '<path d="M' + (x + 40) + ' 118 L' + (x + 52) + ' 132 L' + (x + 74) + ' 100" fill="none" class="pa-path up"/>'
+          : '<path d="M' + (x + 40) + ' 104 L' + (x + 68) + ' 132 M' + (x + 68) + ' 104 L' + (x + 40) + ' 132" class="pa-path down"/>';
+        html += paText(x + 54, 178, names[i], ok[i] ? "up" : "muted", 14);
+      }
+      return paFrame(
+        html + paText(320, 40, "Most shapes fail a fair test", "ink", 16) +
+        paText(320, 268, "One maybe. The rest are noise.", "muted", 15),
+        "Five pattern cards. Four are marked noise and one is only a maybe."
+      );
+    },
+    "gm2-expectancy": function () {
+      return paFrame(
+        paText(320, 72, "40%  ×  $200   =   $80", "up", 22) +
+        paText(320, 124, "60%  ×  $100   =   $60", "down", 22) +
+        paText(320, 190, "Expectancy  +$20", "ink", 26) +
+        paText(320, 228, "per trade", "up", 16) +
+        paText(320, 276, "Win% × avg win  −  loss% × avg loss", "muted", 15),
+        "Expectancy shown as 40 percent of 200 minus 60 percent of 100, a gain of 20."
+      );
+    },
+    "gm2-sample": function () {
+      return paFrame(
+        '<path d="M320 56 V236" class="pa-path thin muted"/>' +
+        paText(160, 40, "10 trades", "down", 16) +
+        paText(480, 40, "300 trades", "up", 16) +
+        paPath([[36, 150], [70, 80], [110, 200], [150, 70], [190, 190], [230, 120], [280, 170]], "down") +
+        paH(350, 610, 140, "gold dash") +
+        paPath([[350, 190], [400, 160], [450, 150], [500, 144], [550, 140], [600, 138]], "up") +
+        paText(160, 258, "Luck still dominates", "down", 14) +
+        paText(480, 258, "Settles near the edge", "up", 14),
+        "A wild short sample beside a long sample that settles on the edge line."
+      );
+    },
+    "gm2-regimes": function () {
+      var names = ["Accumulation", "Markup", "Distribution", "Markdown"];
+      var fills = ["pa-zone", "pa-soft-up", "pa-gold-soft", "pa-soft-down"];
+      var html = "";
+      for (var i = 0; i < names.length; i++) {
+        var x = 16 + i * 156;
+        html += '<rect x="' + x + '" y="108" width="144" height="78" rx="12" class="' + fills[i] + '"/>';
+        html += paText(x + 72, 153, names[i], "ink", 13);
+      }
+      return paFrame(
+        html +
+        paText(168, 86, "Spring", "up", 14) +
+        paText(480, 86, "Upthrust", "down", 14) +
+        paText(320, 40, "Four regimes", "ink", 16) +
+        paText(320, 250, "The trade changes at the turn", "muted", 15),
+        "Four regime cards with spring and upthrust marked on the turns between them."
+      );
+    },
+    "gm2-spring": function () {
+      return paFrame(
+        paH(80, 520, 168, "gold dash") +
+        paPath([[40, 56], [100, 140], [150, 150], [210, 158]], "down") +
+        paLeg(210, 158, 300, 236, "down") +
+        paLeg(300, 236, 600, 70, "up") +
+        paText(140, 40, "After the drop", "muted", 14) +
+        paText(150, 200, "Support", "gold", 14) +
+        paText(250, 272, "Spring", "down", 15) +
+        paText(490, 40, "Markup", "up", 16),
+        "Price pokes under support and snaps back up into markup."
+      );
+    },
+    "gm2-upthrust": function () {
+      return paFrame(
+        paH(80, 500, 108, "gold dash") +
+        paPath([[40, 210], [110, 160], [170, 190], [230, 150], [290, 168]], "ink") +
+        paLeg(290, 168, 370, 48, "up") +
+        paLeg(370, 48, 540, 210, "down") +
+        paText(150, 88, "Resistance", "gold", 14) +
+        paText(210, 40, "Upthrust", "down", 16) +
+        paText(540, 260, "Markdown", "down", 16),
+        "Price pokes above resistance and fails, then markdown begins."
+      );
+    },
+    "gm2-climax-turn": function () {
+      return paFrame(
+        '<path d="M320 52 V240" class="pa-path thin muted"/>' +
+        paText(160, 36, "Buying climax", "down", 15) +
+        paText(480, 36, "Selling climax", "up", 15) +
+        paPath([[36, 200], [90, 160], [140, 172], [190, 140]], "up") +
+        paLeg(190, 140, 250, 72, "down") +
+        paPath([[250, 72], [300, 160]], "down") +
+        paPath([[348, 90], [400, 140], [450, 120], [490, 168]], "down") +
+        paLeg(490, 168, 545, 228, "down") +
+        paPath([[545, 228], [608, 150]], "up") +
+        paText(160, 272, "Fails at the highs", "muted", 13) +
+        paText(480, 272, "Fails at the lows", "muted", 13),
+        "A buying climax fails at the highs. A selling climax fails at the lows."
+      );
+    },
+    "gm2-abc": function () {
+      return paFrame(
+        paH(36, 430, 196, "gold dash") +
+        paLeg(40, 210, 130, 64, "up") +
+        paLeg(130, 64, 210, 150, "down") +
+        paLeg(210, 150, 290, 96, "up") +
+        paLeg(290, 96, 370, 156, "down") +
+        paLeg(370, 156, 500, 48, "up") +
+        paText(168, 176, "A", "down", 14) +
+        paText(250, 78, "B", "up", 14) +
+        paText(400, 180, "C", "down", 14) +
+        paText(80, 228, "Prior low", "gold", 13) +
+        paText(430, 272, "C holds above that low", "ink", 15),
+        "A two-leg pullback whose second leg stays above the prior swing low."
+      );
+    },
+    "gm2-abc-fail": function () {
+      return paFrame(
+        paH(36, 430, 160, "gold dash") +
+        paLeg(40, 200, 130, 60, "up") +
+        paLeg(130, 60, 210, 140, "down") +
+        paLeg(210, 140, 290, 90, "up") +
+        paLeg(290, 90, 390, 230, "down") +
+        paText(175, 200, "A", "down", 14) +
+        paText(250, 74, "B", "up", 14) +
+        paText(360, 250, "C", "down", 14) +
+        paText(78, 236, "Prior low", "gold", 13) +
+        paText(430, 272, "C breaks the swing", "down", 15),
+        "The second pullback leg breaks the prior swing low, so the pause is over."
+      );
+    },
+    "gm2-anti-shift": function () {
+      return paFrame(
+        paPath([[40, 52], [100, 120], [160, 78], [230, 160]], "down") +
+        paH(150, 300, 78, "gold dash") +
+        paLeg(230, 160, 360, 40, "up") +
+        paLeg(360, 40, 450, 112, "gold") +
+        paPath([[450, 112], [590, 40]], "up thin") +
+        paText(110, 230, "Old trend", "down", 14) +
+        paText(500, 150, "Anti", "gold", 16) +
+        paText(250, 40, "Break", "up", 14) +
+        paText(360, 272, "First pause after the break", "muted", 14),
+        "A rally breaks the old trend, and the first pullback is the anti."
+      );
+    },
+    "gm2-anti-wait": function () {
+      return paFrame(
+        '<path d="M320 48 V240" class="pa-path thin muted"/>' +
+        paText(160, 36, "Dip in the old trend", "down", 14) +
+        paText(480, 36, "After the break", "up", 14) +
+        paPath([[40, 70], [90, 120], [140, 90], [190, 140], [230, 110]], "down") +
+        paLeg(230, 110, 290, 180, "down") +
+        '<circle cx="250" cy="150" r="16" class="pa-ring down"/>' +
+        paPath([[350, 170], [410, 90], [470, 150]], "up") +
+        paLeg(470, 150, 530, 100, "gold") +
+        paPath([[530, 100], [610, 56]], "up thin") +
+        paText(160, 270, "Not an anti", "down", 15) +
+        paText(500, 270, "Anti", "gold", 15),
+        "A dip inside the old trend beside the first pause after a real break."
+      );
+    },
+    "gm2-trapped": function () {
+      return paFrame(
+        paH(40, 420, 108, "gold dash") +
+        paPath([[48, 190], [110, 150], [170, 176], [230, 132], [290, 156]], "ink") +
+        paLeg(290, 156, 370, 58, "up") +
+        paLeg(370, 58, 530, 200, "down") +
+        paText(180, 40, "Major high", "gold", 15) +
+        paText(500, 78, "Buyers", "up", 14) +
+        paText(520, 250, "Trapped", "down", 16),
+        "Buyers of a break above a major high get trapped when price falls back."
+      );
+    },
+    "gm2-major": function () {
+      return paFrame(
+        '<path d="M320 48 V240" class="pa-path thin muted"/>' +
+        paText(160, 36, "Major high", "ink", 15) +
+        paText(480, 36, "Middle of noise", "muted", 15) +
+        paH(36, 290, 120, "gold dash") +
+        paPath([[48, 190], [100, 150], [160, 176], [210, 140]], "ink") +
+        paLeg(210, 140, 250, 78, "down") +
+        paLeg(250, 78, 300, 190, "down") +
+        paPath([[350, 150], [390, 120], [430, 170], [470, 110], [510, 160], [550, 100], [600, 150]], "muted") +
+        paText(160, 270, "The failure matters", "up", 14) +
+        paText(480, 270, "Skip the poke", "muted", 14),
+        "A failure at a major high beside a meaningless poke in noise."
+      );
+    },
+    "gm2-real-trap": function () {
+      return paFrame(
+        '<path d="M320 48 V240" class="pa-path thin muted"/>' +
+        '<rect x="28" y="120" width="200" height="80" rx="10" class="pa-zone"/>' +
+        '<rect x="360" y="120" width="200" height="80" rx="10" class="pa-zone"/>' +
+        paText(150, 36, "Real breakout", "up", 15) +
+        paText(490, 36, "Trap", "down", 15) +
+        paCandle(70, 150, 180, 164, 190) +
+        paCandle(120, 146, 176, 158, 188) +
+        paCandle(180, 70, 168, 88, 176) +
+        paCandle(240, 52, 100, 64, 120) +
+        paCandle(400, 150, 178, 162, 190) +
+        paCandle(450, 146, 174, 160, 186) +
+        paCandle(510, 64, 150, 168, 196) +
+        paCandle(560, 150, 150, 172, 188) +
+        paText(150, 270, "Closes out and continues", "up", 13) +
+        paText(490, 270, "Closes back inside", "down", 13),
+        "A breakout that closes outside and continues, beside a poke that closes back inside."
+      );
+    },
+    "gm2-close-back": function () {
+      return paFrame(
+        '<path d="M320 48 V240" class="pa-path thin muted"/>' +
+        paH(36, 290, 120, "gold dash") +
+        paH(350, 610, 120, "gold dash") +
+        paText(160, 36, "Wick only", "muted", 16) +
+        paText(480, 36, "Close back inside", "down", 15) +
+        paCandle(120, 70, 150, 160, 190) +
+        paCandle(200, 100, 148, 168, 186) +
+        paCandle(430, 64, 150, 168, 196) +
+        paCandle(510, 108, 170, 140, 188) +
+        paText(160, 270, "Not a failure yet", "muted", 14) +
+        paText(480, 270, "Now it is a failure", "down", 14),
+        "A wick through a level beside a candle that closes back inside."
+      );
+    },
+    "gm2-squeeze": function () {
+      return paFrame(
+        paCandle(70, 120, 150, 168, 190) +
+        paCandle(120, 128, 156, 170, 186) +
+        paCandle(170, 140, 158, 166, 176) +
+        paCandle(220, 146, 158, 164, 172) +
+        paCandle(270, 150, 158, 164, 170) +
+        paCandle(360, 48, 168, 70, 190) +
+        paCandle(430, 36, 90, 52, 120) +
+        paText(170, 40, "Compression", "muted", 16) +
+        paText(430, 230, "Expansion", "up", 16) +
+        paText(320, 276, "Small bars, then a wide move", "ink", 15),
+        "A coil of shrinking candles, then a wide expansion."
+      );
+    },
+    "gm2-atr": function () {
+      return paFrame(
+        paCandle(120, 70, 120, 150, 200) +
+        paCandle(200, 90, 130, 160, 190) +
+        paCandle(280, 80, 140, 170, 200) +
+        '<path d="M360 80 V200" class="pa-path gold"/>' +
+        '<path d="M348 80 H372 M348 200 H372" class="pa-path gold"/>' +
+        paText(450, 110, "ATR", "gold", 22) +
+        paText(450, 146, "typical bar", "gold", 14) +
+        paText(200, 40, "Recent bars", "ink", 16) +
+        paText(320, 268, "Inside one ATR is ordinary noise", "muted", 15),
+        "Three bars beside a bracket marking average true range."
+      );
+    },
+    "gm2-atr-stop": function () {
+      return paFrame(
+        '<rect x="80" y="108" width="360" height="70" rx="8" class="pa-gold-soft"/>' +
+        paCandle(160, 90, 130, 150, 168) +
+        paCandle(230, 100, 140, 160, 172) +
+        paCandle(300, 86, 136, 156, 170) +
+        paH(60, 500, 210, "down") +
+        paText(250, 78, "Noise, about 1 ATR", "gold", 15) +
+        paText(430, 204, "Stop", "down", 16) +
+        paText(320, 268, "Outside the setup and outside the noise", "muted", 14),
+        "Candles inside a noise band, with the stop line below that band."
+      );
+    },
+    "gm2-keltner": function () {
+      return paFrame(
+        paPath([[40, 90], [600, 90]], "gold thin") +
+        paPath([[40, 150], [600, 150]], "ink thin") +
+        paPath([[40, 210], [600, 210]], "gold thin") +
+        paCandle(100, 120, 160, 140, 190) +
+        paCandle(170, 110, 168, 136, 188) +
+        paCandle(250, 100, 156, 130, 180) +
+        paCandle(360, 28, 120, 48, 150) +
+        paText(120, 40, "Channel", "gold", 15) +
+        paText(500, 48, "Do not chase", "down", 16) +
+        paText(320, 268, "Far outside the band, the edge is gone", "muted", 14),
+        "Candles inside Keltner bands and one candle stretched far above them."
+      );
+    },
+    "gm2-fraction": function () {
+      return paFrame(
+        paText(320, 40, "Risk $100 either way", "ink", 16) +
+        '<rect x="48" y="78" width="250" height="140" rx="14" class="pa-zone"/>' +
+        '<rect x="342" y="78" width="250" height="140" rx="14" class="pa-zone"/>' +
+        paText(173, 118, "Stop $2 away", "ink", 16) +
+        paText(173, 158, "50 shares", "up", 22) +
+        paText(173, 192, "still $100", "muted", 14) +
+        paText(467, 118, "Stop $4 away", "ink", 16) +
+        paText(467, 158, "25 shares", "down", 22) +
+        paText(467, 192, "still $100", "muted", 14) +
+        paText(320, 268, "Wider stop, smaller size", "ink", 16),
+        "The same dollar risk with a tight stop and a wide stop."
+      );
+    },
+    "gm2-size-order": function () {
+      return paFrame(
+        '<rect x="36" y="70" width="250" height="140" rx="16" class="pa-soft-down"/>' +
+        paText(161, 112, "1", "down", 28) +
+        paText(161, 152, "Place the stop", "ink", 18) +
+        paText(161, 180, "outside ATR noise", "muted", 14) +
+        '<path d="M300 140 H340" class="pa-path ink"/>' +
+        paHeadFrom(300, 140, 348, 140, "ink") +
+        '<rect x="360" y="70" width="240" height="140" rx="16" class="pa-soft-up"/>' +
+        paText(480, 112, "2", "up", 28) +
+        paText(480, 152, "Then size it", "ink", 18) +
+        paText(480, 180, "to the dollar risk", "muted", 14) +
+        paText(320, 268, "Stop first. Size second.", "ink", 16),
+        "Step one places the stop outside noise. Step two sizes the trade to the dollar risk."
+      );
+    },
+    "gm2-scale": function () {
+      return paFrame(
+        '<path d="M320 48 V230" class="pa-path thin muted"/>' +
+        paText(160, 40, "All-out", "ink", 16) +
+        paText(480, 40, "Scale out", "ink", 16) +
+        '<rect x="90" y="90" width="48" height="120" rx="6" class="pa-fill up"/>' +
+        paText(114, 230, "+2R or −1R", "up", 14) +
+        '<rect x="400" y="120" width="40" height="70" rx="6" class="pa-fill up"/>' +
+        '<rect x="460" y="70" width="40" height="120" rx="6" class="pa-fill up"/>' +
+        paText(420, 210, "Half", "muted", 13) +
+        paText(575, 110, "Runner", "up", 14) +
+        paText(160, 270, "Full target or full stop", "muted", 13) +
+        paText(480, 270, "Locks part of the win", "muted", 13),
+        "One full exit beside a scale-out that banks half and leaves a runner."
+      );
+    },
+    "gm2-drawdown": function () {
+      return paFrame(
+        paText(120, 70, "$10,000", "ink", 16) +
+        '<rect x="80" y="84" width="80" height="130" rx="8" class="pa-fill up"/>' +
+        paLeg(200, 100, 300, 190, "down") +
+        paText(280, 230, "−50%", "down", 18) +
+        '<rect x="340" y="150" width="70" height="64" rx="8" class="pa-fill down"/>' +
+        paText(375, 140, "$5,000", "down", 14) +
+        paLeg(450, 190, 560, 84, "up") +
+        paText(540, 60, "+100%", "up", 18) +
+        paText(320, 276, "Half off needs a double to recover", "ink", 15),
+        "Equity falls by half, and the climb back is a 100 percent gain."
+      );
+    },
+    "gm2-mae": function () {
+      return paFrame(
+        paPath([[80, 120], [180, 120], [260, 200], [400, 80], [560, 100]], "ink") +
+        paDot(180, 120, "ink") +
+        paDot(260, 200, "down") +
+        paH(180, 260, 200, "down") +
+        paText(120, 100, "Entry", "ink", 14) +
+        paText(300, 230, "MAE", "down", 16) +
+        paText(480, 64, "Exit", "up", 14) +
+        paText(320, 276, "Worst open loss from the entry", "muted", 15),
+        "A trade dips against the entry, marked MAE, then recovers."
+      );
+    },
+    "gm2-mfe": function () {
+      return paFrame(
+        paPath([[80, 180], [180, 180], [340, 60], [480, 120], [580, 110]], "ink") +
+        paDot(180, 180, "ink") +
+        paDot(340, 60, "up") +
+        paH(180, 340, 60, "up") +
+        paText(120, 168, "Entry", "ink", 14) +
+        paText(250, 44, "MFE", "up", 16) +
+        paText(520, 96, "Exit", "muted", 14) +
+        paText(320, 268, "Best open profit before the exit", "muted", 15),
+        "A trade runs in favor, marked MFE, then pulls back to the exit."
+      );
+    },
+    "gm2-cloud": function () {
+      var dots = "";
+      var wins = [[80, 150], [120, 140], [160, 160], [200, 130], [240, 155], [90, 170], [150, 145], [210, 165]];
+      var losses = [[360, 120], [420, 90], [480, 150], [540, 70], [400, 180], [500, 110], [560, 160]];
+      for (var i = 0; i < wins.length; i++) dots += paDot(wins[i][0], wins[i][1], "up");
+      for (var j = 0; j < losses.length; j++) dots += paDot(losses[j][0], losses[j][1], "down");
+      return paFrame(
+        '<path d="M60 220 H600" class="pa-path thin muted"/>' +
+        paText(360, 248, "MAE  →", "muted", 14) +
+        dots +
+        paText(140, 40, "Winners", "up", 16) +
+        paText(500, 40, "Deep losers", "down", 16) +
+        paText(140, 100, "Small MAE", "up", 13),
+        "Winners cluster at a small adverse excursion. Deep adverse trades are the losses."
+      );
+    },
+    "gm2-nofit": function () {
+      return paFrame(
+        paDot(120, 150, "up") +
+        paDot(180, 170, "up") +
+        paDot(150, 130, "up") +
+        paDot(220, 160, "down") +
+        paDot(260, 140, "up") +
+        '<circle cx="430" cy="120" r="22" class="pa-ring down"/>' +
+        paDot(430, 120, "down") +
+        paText(170, 40, "Many trades", "ink", 16) +
+        paText(470, 40, "One perfect low", "down", 15) +
+        paText(170, 250, "Move the rule when these agree", "muted", 13) +
+        paText(470, 250, "Curve-fitting", "down", 15),
+        "A cloud of trades beside one circled point that would overfit a stop."
+      );
+    },
   };
 
   function icon(name) {
@@ -2153,6 +2660,7 @@
     if (key === "tools") return "Indicators & Tools";
     if (key === "ict") return "ICT Concepts";
     if (key === "grimes") return "Price Action";
+    if (key === "deep") return "Grimes: Deep Dive";
     return "Trading Words";
   }
 
@@ -2203,7 +2711,7 @@
     document.title = "Trading Academy";
     document.getElementById("app").innerHTML =
       '<div class="page-intro"><h1>Trading Academy</h1>' +
-      '<p class="lede">Four picture books for someone who has never traded. Pick a course. Look at the picture. Read the line.</p></div>' +
+      '<p class="lede">Five picture books. Pick a course. Look at the picture. Read the line.</p></div>' +
       '<div class="course-grid">' + cards + "</div>";
   }
 
@@ -2212,7 +2720,7 @@
     if (!current) {
       document.title = "Trading Academy";
       document.getElementById("app").innerHTML =
-        '<div class="sheet"><p>That picture book could not be loaded.</p><p><a href="#/">Courses</a></p></div>';
+        '<div class="sheet"><p>That picture book could not be loaded.</p><p><a class="back-pill" href="#/">← Back to Courses</a></p></div>';
       return;
     }
     var info = COURSE_INFO[course];
@@ -2234,7 +2742,10 @@
     }).join("");
     document.getElementById("app").innerHTML =
       '<div class="page-intro">' +
-        '<p class="crumb"><a href="#/">Courses</a> · <a href="' + glossaryHash(course) + '">Picture Dictionary</a></p>' +
+        '<div class="course-nav">' +
+          '<a class="back-pill" href="#/">← Back to Courses</a>' +
+          '<a class="nav-side" href="' + glossaryHash(course) + '">Picture Dictionary</a>' +
+        "</div>" +
         '<span class="level">' + escapeHtml(info.level) + "</span>" +
         "<h1>" + escapeHtml(current.title) + "</h1>" +
         '<p class="lede">' + escapeHtml(current.subtitle) + " Look at the picture. Read the line. Tap Next.</p>" +
@@ -2405,7 +2916,7 @@
     var current = book(course);
     var chapter = chapterById(course, id);
     if (!current || !chapter) {
-      document.getElementById("app").innerHTML = '<div class="sheet"><p>That page is not in this book.</p><p><a href="' + coverHash(course) + '">Cover</a></p></div>';
+      document.getElementById("app").innerHTML = '<div class="sheet"><p>That page is not in this book.</p><p><a class="back-pill" href="' + coverHash(course) + '">← Back to Chapters</a></p></div>';
       return;
     }
     var list = chapters(course);
@@ -2419,11 +2930,14 @@
       dots += '<span class="dot' + (i === page ? " on" : "") + (i === total - 1 ? " quiz-dot" : "") + '"></span>';
     }
     var body = onPractice ? '<div id="practice-mount"></div>' : infoHtml(chapter.pages[page]);
-    var backLabel = page === 0 ? "Cover" : "Back";
+    var backLabel = page === 0 ? "← Back to Chapters" : "Back";
     var nextLabel = onPractice ? (chapter.number === list.length ? "The end" : "Next chapter") : (page === chapter.pages.length - 1 ? "Practice" : "Next");
     document.getElementById("app").innerHTML =
       '<article class="reader">' +
-        '<p class="crumb"><a href="#/">Courses</a> · <a href="' + coverHash(course) + '">Cover</a> · ' + chapter.number + " of " + list.length + "</p>" +
+        '<div class="course-nav">' +
+          '<a class="back-pill" href="' + coverHash(course) + '">← Back to Chapters</a>' +
+          '<span class="nav-meta">' + chapter.number + " of " + list.length + "</span>" +
+        "</div>" +
         body +
         '<div class="dots" aria-hidden="true">' + dots + "</div>" +
         '<div class="turn">' +
@@ -2675,7 +3189,9 @@
       ? "Try RSI, volume, VWAP…"
       : (course === "ict"
         ? "Try FVG, liquidity, order block…"
-        : (course === "grimes" ? "Try pivot, leg, pullback…" : "Try price, bull, tick…"));
+        : (course === "grimes"
+          ? "Try pivot, leg, pullback…"
+          : (course === "deep" ? "Try expectancy, ATR, MAE…" : "Try price, bull, tick…")));
     document.getElementById("app").innerHTML =
       '<div class="page-intro">' +
         '<p class="crumb"><a href="#/">Courses</a> · <a href="' + coverHash(course) + '">' + escapeHtml(current.title) + "</a></p>" +
@@ -2730,6 +3246,7 @@
     if (route.course === "tools") return "tools";
     if (route.course === "ict") return "ict";
     if (route.course === "grimes") return "grimes";
+    if (route.course === "deep") return "deep";
     return "words";
   }
 
@@ -3007,6 +3524,13 @@
     })
     .then(function (grimes) {
       takeBook("grimes", grimes);
+      return fetch(DEEP_URL).then(function (res) {
+        if (!res.ok) throw new Error("missing deep");
+        return res.json();
+      }).catch(function () { return null; });
+    })
+    .then(function (deep) {
+      takeBook("deep", deep);
       render();
       window.addEventListener("hashchange", render);
     })
