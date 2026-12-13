@@ -21,7 +21,7 @@
     { type: "dmi", name: "Directional Movement Index", blurb: "+DI, −DI, and ADX", search: "dmi adx directional movement index di", pane: true }
   ];
 
-  var SINGLE = { vwap: 1, volume: 1, rsi: 1, macd: 1, dmi: 1 };
+  var SINGLE = { volume: 1 };
 
   var ICONS = {
     cursor: '<path d="M5 3.5 11.2 20l1.7-6.1L19 12.2 5 3.5z"/>',
@@ -136,7 +136,8 @@
     var eatMenu = false;
     var flyoutGroup = "";
     var bound = false;
-    var rangeLock = false;
+    var rangeLock = 0;
+    var maximized = null;
     var chromeQueued = false;
     var dragProviders = false;
     var crossLock = false;
@@ -486,7 +487,7 @@
       if (!opts || !opts.stable) {
         var count = 0;
         S.studies.forEach(function (study) { if (study.type === type) count++; });
-        if (type === "ema" || type === "sma" || type === "kc" || type === "bb") {
+        if (type === "ema" || type === "sma" || type === "kc" || type === "bb" || type === "macd" || type === "rsi" || type === "dmi" || type === "vwap") {
           var cycle = ["#9a6b12", "#3d5c73", "#5c4d7a", look.accent];
           color = cycle[count % cycle.length];
         }
@@ -538,6 +539,8 @@
       if (raw.fillOpacity != null && isFinite(Number(raw.fillOpacity))) study.fillOpacity = clampOpacity(Number(raw.fillOpacity), study.fillOpacity);
       study.timeframes = timeframeMap(raw.timeframes);
       study.plots = mergePlots(raw.type, study, raw.plots);
+      var paneHeight = Math.round(Number(raw.paneHeight));
+      if (paneHeight >= 72 && paneHeight <= 480) study.paneHeight = paneHeight;
       syncLegacyColors(study);
       return study;
     }
@@ -592,7 +595,8 @@
           params: params,
           plots: plots,
           fillOpacity: study.fillOpacity,
-          timeframes: timeframes
+          timeframes: timeframes,
+          paneHeight: study.paneHeight >= 72 ? study.paneHeight : 0
         };
       });
     }
@@ -660,61 +664,509 @@
       });
     }
 
-    function ensurePane(kind) {
+    function lockRanges() { rangeLock = (rangeLock || 0) + 1; }
+    function unlockRanges() { rangeLock = Math.max(0, (rangeLock || 0) - 1); }
+
+    function stampChartRange(el, chart) {
+      if (!el || !chart) return;
+      try {
+        var range = chart.timeScale().getVisibleLogicalRange();
+        if (range) el.dataset.logical = Number(range.from).toFixed(3) + ":" + Number(range.to).toFixed(3);
+      } catch (err) { /* scale not ready */ }
+    }
+
+    function syncLogicalRange(source, range) {
+      if (rangeLock || !range) return;
+      lockRanges();
+      var list = [];
+      if (S.chart && S.chart !== source) list.push({ chart: S.chart, el: $("chart") });
+      Object.keys(panes).forEach(function (key) {
+        var pane = panes[key];
+        if (pane.chart && pane.chart !== source && !pane.el.hidden) list.push({ chart: pane.chart, el: pane.el });
+      });
+      list.forEach(function (item) {
+        try { item.chart.timeScale().setVisibleLogicalRange(range); } catch (err) { /* chart gone */ }
+        stampChartRange(item.el, item.chart);
+      });
+      if (source) {
+        var sourceEl = source === S.chart ? $("chart") : null;
+        if (!sourceEl) {
+          Object.keys(panes).forEach(function (key) {
+            if (panes[key].chart === source) sourceEl = panes[key].el;
+          });
+        }
+        stampChartRange(sourceEl, source);
+      }
+      unlockRanges();
+      if (source && source !== S.chart && drawings) drawings.render();
+    }
+
+    function chartMetrics(chart, el) {
+      var rect = el.getBoundingClientRect();
+      var scaleW = 0;
+      var timeH = 0;
+      try { scaleW = chart.priceScale("right").width() || 0; } catch (err) { scaleW = 0; }
+      try { timeH = chart.timeScale().height() || 0; } catch (err2) { timeH = 0; }
+      if (rect.width > 0 && scaleW > rect.width * 0.45) scaleW = Math.min(72, rect.width);
+      if (rect.height > 0 && timeH > rect.height * 0.45) timeH = 28;
+      return { rect: rect, scaleW: scaleW, timeH: timeH };
+    }
+
+    function axisZone(chart, el, event) {
+      var box = chartMetrics(chart, el);
+      var x = event.clientX - box.rect.left;
+      var y = event.clientY - box.rect.top;
+      var onPrice = box.scaleW > 0 && x >= box.rect.width - box.scaleW && x <= box.rect.width + 2 && !(box.timeH > 0 && y >= box.rect.height - box.timeH);
+      var onTime = box.timeH > 0 && y >= box.rect.height - box.timeH && y <= box.rect.height + 2;
+      return { x: x, y: y, onPrice: onPrice, onTime: onTime };
+    }
+
+    function drawingBlocksMaximize() {
+      return !!(drawings && drawings.isPlacing && drawings.isPlacing());
+    }
+
+    function paneSeriesOf(pane) {
+      if (pane && pane.crossSeries) return pane.crossSeries;
+      var match = null;
+      Object.keys(slots).forEach(function (id) {
+        var slot = slots[id];
+        if (slot && pane && slot.chart === pane.chart && slot.series && slot.series[0]) match = slot.series[0];
+      });
+      return match;
+    }
+
+    function releasePaneScale(pane) {
+      if (!pane || !pane.chart) return;
+      pane.priceLock = null;
+      Object.keys(slots).forEach(function (id) {
+        var slot = slots[id];
+        if (!slot || slot.chart !== pane.chart) return;
+        slot.series.forEach(function (series, idx) {
+          var provider = slot.baseProvider && idx === 0 ? slot.baseProvider : function () { return null; };
+          try { series.applyOptions({ autoscaleInfoProvider: provider }); } catch (err) { /* series gone */ }
+        });
+      });
+      if (pane.anchor) {
+        try { pane.anchor.applyOptions({ autoscaleInfoProvider: function () { return null; } }); } catch (err2) { /* ignore */ }
+      }
+      try { pane.chart.priceScale("right").applyOptions({ autoScale: true }); } catch (err3) { /* ignore */ }
+      if (pane.el) pane.el.dataset.scale = "auto";
+    }
+
+    function lockPaneScale(pane, from, to) {
+      if (!pane || !pane.chart || !(to > from)) return;
+      pane.priceLock = { from: from, to: to };
+      var provider = function () {
+        var lock = pane.priceLock;
+        if (lock && lock.to > lock.from) return { priceRange: { minValue: lock.from, maxValue: lock.to } };
+        return null;
+      };
+      Object.keys(slots).forEach(function (id) {
+        var slot = slots[id];
+        if (!slot || slot.chart !== pane.chart) return;
+        slot.series.forEach(function (series) {
+          try { series.applyOptions({ autoscaleInfoProvider: provider }); } catch (err) { /* series gone */ }
+        });
+      });
+      try { pane.chart.priceScale("right").applyOptions({ autoScale: true }); } catch (err2) { /* ignore */ }
+      if (pane.el) pane.el.dataset.scale = from.toFixed(4) + ":" + to.toFixed(4);
+    }
+
+    function relayoutSoon() {
+      var run = function () {
+        fit();
+        syncPaneRanges();
+      };
+      if (window.requestAnimationFrame) requestAnimationFrame(function () { requestAnimationFrame(run); });
+      else setTimeout(run, 30);
+    }
+
+    function clearMaximize() {
+      if (!maximized && !document.querySelector(".is-max-hidden, .is-maximized")) {
+        var idle = $("bt-max-badge");
+        if (idle) idle.hidden = true;
+        return;
+      }
+      maximized = null;
+      document.querySelectorAll(".is-max-hidden").forEach(function (node) { node.classList.remove("is-max-hidden"); });
+      document.querySelectorAll(".is-maximized").forEach(function (node) { node.classList.remove("is-maximized"); });
+      var stack = $("pane-stack");
+      if (stack) stack.classList.remove("is-fill");
+      var stage = $("chart-stage");
+      if (stage) stage.classList.remove("is-chart-max");
+      var badge = $("bt-max-badge");
+      if (badge) badge.hidden = true;
+      restorePaneHeights();
+      relayoutSoon();
+    }
+
+    function placeMaxBadge(host) {
+      var badge = $("bt-max-badge");
+      if (!badge) {
+        badge = document.createElement("button");
+        badge.id = "bt-max-badge";
+        badge.type = "button";
+        badge.className = "bt-max-badge";
+        badge.textContent = "Double-click to restore";
+        badge.addEventListener("click", function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          clearMaximize();
+        });
+        badge.addEventListener("dblclick", function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          clearMaximize();
+        });
+      }
+      if (host && badge.parentNode !== host) host.appendChild(badge);
+      badge.hidden = false;
+    }
+
+    function applyMaximize(spec) {
+      if (maximized && spec && maximized.what === spec.what && maximized.id === spec.id) {
+        clearMaximize();
+        return;
+      }
+      clearMaximize();
+      maximized = spec;
+      var stage = $("chart-stage");
+      if (stage) stage.classList.add("is-chart-max");
+      var stack = $("pane-stack");
+      var plot = $("plot");
+      var paneA = document.querySelector("[data-chart-pane='a']");
+      var paneB = document.querySelector("[data-chart-pane='b']");
+      if (spec.what === "plot") {
+        if (stack) stack.classList.add("is-max-hidden");
+        if (paneB && !paneB.hidden) paneB.classList.add("is-max-hidden");
+        if (paneA) paneA.classList.add("is-maximized");
+        placeMaxBadge(plot || paneA);
+      } else if (spec.what === "pane") {
+        if (plot) plot.classList.add("is-max-hidden");
+        if (paneB && !paneB.hidden) paneB.classList.add("is-max-hidden");
+        Object.keys(panes).forEach(function (key) {
+          if (!panes[key].el) return;
+          if (key !== spec.id) panes[key].el.classList.add("is-max-hidden");
+          else panes[key].el.classList.add("is-maximized");
+        });
+        if (stack) stack.classList.add("is-fill");
+        placeMaxBadge((panes[spec.id] && panes[spec.id].el) || stack);
+      } else if (spec.what === "tile") {
+        document.querySelectorAll("[data-chart-pane]").forEach(function (node) {
+          var on = node.getAttribute("data-chart-pane") === spec.id;
+          if (!on && !node.hidden) node.classList.add("is-max-hidden");
+          node.classList.toggle("is-maximized", on);
+        });
+        placeMaxBadge(document.querySelector("[data-chart-pane='" + spec.id + "']"));
+      }
+      relayoutSoon();
+    }
+
+    function clampPaneHeight(value) {
+      var h = Math.round(Number(value));
+      if (!isFinite(h)) h = 108;
+      if (h < 72) h = 72;
+      if (h > 480) h = 480;
+      return h;
+    }
+
+    function orderedPanes() {
+      var stack = $("pane-stack");
+      if (!stack) return [];
+      var out = [];
+      var kids = stack.children;
+      for (var i = 0; i < kids.length; i++) {
+        var el = kids[i];
+        if (!el.classList || !el.classList.contains("bt-pane")) continue;
+        if (el.hidden || el.classList.contains("is-max-hidden")) continue;
+        Object.keys(panes).forEach(function (key) {
+          if (panes[key].el === el) out.push(panes[key]);
+        });
+      }
+      return out;
+    }
+
+    function paintPaneHeight(pane, value) {
+      if (!pane || !pane.el) return 108;
+      var h = clampPaneHeight(value);
+      pane.height = h;
+      pane.el.style.height = h + "px";
+      pane.el.dataset.height = String(h);
+      var w = pane.el.clientWidth || ($("plot") && $("plot").clientWidth) || 0;
+      if (pane.chart && w > 0) pane.chart.resize(w, h);
+      return h;
+    }
+
+    function rememberPaneHeight(pane) {
+      if (!pane || !pane.studyId) return;
+      var study = findStudy(pane.studyId);
+      if (study) study.paneHeight = pane.height;
+    }
+
+    function restorePaneHeights() {
+      Object.keys(panes).forEach(function (key) {
+        var pane = panes[key];
+        if (!pane || !pane.el) return;
+        var h = pane.height || 108;
+        if (pane.studyId) {
+          var study = findStudy(pane.studyId);
+          if (study && study.paneHeight >= 72) h = study.paneHeight;
+        }
+        paintPaneHeight(pane, h);
+      });
+    }
+
+    function resizeMainChartSoon() {
+      var run = function () {
+        var chartEl = $("chart");
+        if (S.chart && chartEl && chartEl.clientWidth > 0 && chartEl.clientHeight > 0) {
+          S.chart.resize(chartEl.clientWidth, chartEl.clientHeight);
+        }
+        syncPaneRanges();
+      };
+      if (window.requestAnimationFrame) requestAnimationFrame(run);
+      else run();
+    }
+
+    function bindSplitter(pane) {
+      var grip = document.createElement("div");
+      grip.className = "bt-pane-grip";
+      grip.title = "Drag to resize";
+      grip.setAttribute("role", "separator");
+      grip.setAttribute("aria-orientation", "horizontal");
+      grip.setAttribute("aria-label", "Resize indicator pane");
+      pane.el.insertBefore(grip, pane.el.firstChild);
+      var drag = null;
+      grip.addEventListener("pointerdown", function (event) {
+        if (event.button != null && event.button !== 0) return;
+        if (maximized) return;
+        var above = null;
+        var list = orderedPanes();
+        for (var i = 0; i < list.length; i++) {
+          if (list[i] === pane && i > 0) above = list[i - 1];
+        }
+        drag = {
+          id: event.pointerId,
+          y: event.clientY,
+          h: pane.el.getBoundingClientRect().height,
+          above: above,
+          aboveH: above ? above.el.getBoundingClientRect().height : 0
+        };
+        try { grip.setPointerCapture(event.pointerId); } catch (err) { /* ignore */ }
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      grip.addEventListener("pointermove", function (event) {
+        if (!drag || drag.id !== event.pointerId) return;
+        var dy = event.clientY - drag.y;
+        if (drag.above) {
+          var belowH = drag.h - dy;
+          var aboveH = drag.aboveH + dy;
+          if (belowH < 72) { aboveH -= 72 - belowH; belowH = 72; }
+          if (aboveH < 72) { belowH -= 72 - aboveH; aboveH = 72; }
+          if (belowH > 480) { aboveH += belowH - 480; belowH = 480; }
+          if (aboveH > 480) { belowH += aboveH - 480; aboveH = 480; }
+          belowH = clampPaneHeight(belowH);
+          aboveH = clampPaneHeight(aboveH);
+          paintPaneHeight(pane, belowH);
+          paintPaneHeight(drag.above, aboveH);
+        } else {
+          paintPaneHeight(pane, drag.h - dy);
+          resizeMainChartSoon();
+        }
+        event.preventDefault();
+      });
+      function endDrag(event) {
+        if (!drag || !event || drag.id !== event.pointerId) return;
+        var above = drag.above;
+        drag = null;
+        rememberPaneHeight(pane);
+        if (above) rememberPaneHeight(above);
+        resizeMainChartSoon();
+        if (deps.onStudiesChange) deps.onStudiesChange();
+      }
+      grip.addEventListener("pointerup", endDrag);
+      grip.addEventListener("pointercancel", endDrag);
+    }
+
+    function bindSubpane(pane) {
+      var el = pane.el;
+      var chart = pane.chart;
+      var state = { pan: null, scale: null };
+      try { chart.applyOptions(chartGestureOptions()); } catch (err) { /* chart not ready */ }
+      chart.timeScale().subscribeVisibleLogicalRangeChange(function (range) {
+        if (!range) return;
+        syncLogicalRange(chart, range);
+      });
+      chart.subscribeCrosshairMove(function (param) {
+        if (crossLock) return;
+        if (!param || param.time == null) {
+          S.hover = null;
+          renderLegendValues();
+          syncCrosshair(null, chart);
+          return;
+        }
+        S.hover = timeIndex(S.painted, param.time);
+        renderLegendValues();
+        syncCrosshair(param, chart);
+      });
+      el.addEventListener("pointerdown", function (event) {
+        if (event.pointerType && event.pointerType !== "mouse") return;
+        if (!event.target || (event.target.closest && event.target.closest(".bt-pane-legend, .bt-pane-grip, .bt-max-badge, button, a, input, select, textarea"))) return;
+        var zone = axisZone(chart, el, event);
+        if (event.button === 0 && zone.onPrice) {
+          var series = paneSeriesOf(pane);
+          var span = priceSpanNow(el, chart, series, pane.priceLock);
+          if (!span) return;
+          state.scale = { id: event.pointerId, y: event.clientY, span: span };
+          try { el.setPointerCapture(event.pointerId); } catch (err2) { /* ignore */ }
+          el.style.cursor = "ns-resize";
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        if (zone.onPrice || zone.onTime) return;
+        if (event.button != null && event.button !== 0) return;
+        beginChartPan(state, event, el, chart);
+        event.preventDefault();
+        event.stopPropagation();
+      }, true);
+      el.addEventListener("pointermove", function (event) {
+        if (state.scale && state.scale.id === event.pointerId) {
+          var factor = Math.exp((event.clientY - state.scale.y) / 180);
+          factor = Math.max(0.2, Math.min(8, factor));
+          var next = scaleAroundSpan(state.scale.span, factor);
+          lockPaneScale(pane, next.from, next.to);
+          event.preventDefault();
+          return;
+        }
+        if (!state.pan || state.pan.id !== event.pointerId) {
+          if (!state.pan && !state.scale) {
+            var zone = axisZone(chart, el, event);
+            el.style.cursor = zone.onPrice ? "ns-resize" : "";
+          }
+          return;
+        }
+        moveChartPan(state, event, el, chart, paneSeriesOf(pane), function (from, to) {
+          lockPaneScale(pane, from, to);
+        });
+        event.preventDefault();
+      }, true);
+      function endPointer(event) {
+        if (state.scale && event && state.scale.id === event.pointerId) {
+          state.scale = null;
+          if (el.style.cursor === "ns-resize") el.style.cursor = "";
+          return;
+        }
+        if (!state.pan || !event || state.pan.id !== event.pointerId) return;
+        state.pan = null;
+        if (el.style.cursor === "grabbing") el.style.cursor = "";
+      }
+      el.addEventListener("pointerup", endPointer, true);
+      el.addEventListener("pointercancel", endPointer, true);
+      el.addEventListener("wheel", function (event) {
+        var zone = axisZone(chart, el, event);
+        if (zone.onPrice) {
+          var series = paneSeriesOf(pane);
+          var span = priceSpanNow(el, chart, series, pane.priceLock);
+          if (!span) return;
+          event.preventDefault();
+          event.stopPropagation();
+          var steps = (event.deltaY || 0) / 100;
+          if (!steps) return;
+          var factor = Math.max(0.25, Math.min(6, Math.pow(1.15, steps)));
+          var next = scaleAroundSpan(span, factor);
+          lockPaneScale(pane, next.from, next.to);
+          return;
+        }
+        if (zone.onTime) return;
+        var delta = (event.deltaY || 0) / 100;
+        if (!delta) return;
+        event.preventDefault();
+        event.stopPropagation();
+        zoomTime(chart, Math.max(0.25, Math.min(6, Math.pow(1.15, delta))));
+      }, { capture: true, passive: false });
+      el.addEventListener("dblclick", function (event) {
+        if (event.target && event.target.closest && event.target.closest(".bt-pane-legend, .bt-pane-grip, .bt-max-badge, button, a, input, select, textarea")) return;
+        var zone = axisZone(chart, el, event);
+        if (zone.onPrice) {
+          event.preventDefault();
+          event.stopPropagation();
+          releasePaneScale(pane);
+          return;
+        }
+        if (zone.onTime) return;
+        if (drawingBlocksMaximize()) return;
+        var hitId = indicatorAt(chart, el, event);
+        if (hitId) {
+          event.preventDefault();
+          event.stopPropagation();
+          openIndicatorModal(hitId);
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        applyMaximize({ what: "pane", id: pane.kind });
+      });
+    }
+
+    function ensurePane(kind, study) {
       if (panes[kind]) return panes[kind];
       var stack = $("pane-stack");
+      if (!stack) return null;
       var el = document.createElement("div");
       el.className = "bt-pane";
       el.setAttribute("data-pane", kind);
+      if (study && study.type) el.setAttribute("data-study-type", study.type);
       stack.appendChild(el);
       stack.hidden = false;
       var look = theme();
       var width = el.clientWidth || ($("plot") && $("plot").clientWidth) || 640;
-      var chart = LightweightCharts.createChart(el, chartOptions(look, false, { top: 0.22, bottom: 0.08 }));
-      chart.resize(width, 132);
+      var chart = LightweightCharts.createChart(el, chartOptions(look, false, { top: 0.18, bottom: 0.12 }));
+      chart.resize(width, 108);
+      var anchor = null;
+      try {
+        anchor = chart.addLineSeries({
+          priceScaleId: "bt-anchor",
+          color: "rgba(0,0,0,0)",
+          lineWidth: 1,
+          lineVisible: false,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false
+        });
+        chart.priceScale("bt-anchor").applyOptions({ visible: false, scaleMargins: { top: 0.5, bottom: 0.5 } });
+      } catch (err) { anchor = null; }
       var paneLegend = document.createElement("div");
       paneLegend.className = "bt-pane-legend";
       var paneRows = document.createElement("div");
       paneRows.className = "bt-pane-rows";
       paneLegend.appendChild(paneRows);
       el.appendChild(paneLegend);
-      chart.timeScale().subscribeVisibleLogicalRangeChange(function (range) {
-        if (rangeLock || !range || !S.chart) return;
-        rangeLock = true;
-        try { S.chart.timeScale().setVisibleLogicalRange(range); } catch (err) { /* ignore */ }
-        rangeLock = false;
-        if (drawings) drawings.render();
-      });
-      chart.subscribeCrosshairMove(function (param) {
-        if (crossLock || !param || param.time == null) return;
-        var idx = timeIndex(S.painted, param.time);
-        S.hover = idx;
-        renderLegendValues();
-        var row = idx != null ? S.painted[idx] : null;
-        if (!row || !S.candle) return;
-        crossLock = true;
-        try { S.chart.setCrosshairPosition(row.close, param.time, S.candle); } catch (err) { /* ignore */ }
-        crossLock = false;
-      });
       if (window.ResizeObserver) {
         new ResizeObserver(function () {
-          if (el.hidden) return;
+          if (el.hidden || el.classList.contains("is-max-hidden")) return;
           var w = el.clientWidth;
-          var h = el.clientHeight || 132;
+          var h = el.clientHeight || 108;
           if (w > 0 && h > 0) chart.resize(w, h);
+          syncPaneRanges();
         }).observe(el);
       }
-      el.addEventListener("dblclick", function (event) {
-        if (event.target && event.target.closest && event.target.closest(".bt-pane-legend, button, a, input, select, textarea")) return;
-        if (drawings && drawings.isPlacing && drawings.isPlacing()) return;
-        var hitId = indicatorAt(chart, el, event);
-        if (!hitId) return;
-        event.preventDefault();
-        event.stopPropagation();
-        openIndicatorModal(hitId);
-      });
-      panes[kind] = { kind: kind, el: el, chart: chart, crossSeries: null };
-      return panes[kind];
+      var pane = {
+        kind: kind,
+        studyId: study ? study.id : (kind === "pine" ? "" : kind),
+        el: el,
+        chart: chart,
+        crossSeries: null,
+        anchor: anchor,
+        priceLock: null,
+        height: study && study.paneHeight >= 72 ? study.paneHeight : 108
+      };
+      panes[kind] = pane;
+      paintPaneHeight(pane, pane.height);
+      bindSplitter(pane);
+      bindSubpane(pane);
+      return pane;
     }
 
     function cachedDisplay(study, idx) {
@@ -739,36 +1191,58 @@
       return [];
     }
 
+    function segDist(px, py, x1, y1, x2, y2) {
+      var dx = x2 - x1;
+      var dy = y2 - y1;
+      var len2 = dx * dx + dy * dy;
+      if (!(len2 > 0)) return Math.hypot(px - x1, py - y1);
+      var t = ((px - x1) * dx + (py - y1) * dy) / len2;
+      if (t < 0) t = 0;
+      if (t > 1) t = 1;
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    function logicalAtX(chart, x) {
+      var logical = null;
+      try { logical = chart.timeScale().coordinateToLogical(x); } catch (err) { logical = null; }
+      if (logical != null && isFinite(logical)) return logical;
+      if (!S.painted || !S.painted.length) return null;
+      var step = Math.max(1, Math.floor(S.painted.length / 48));
+      var best = null;
+      var bestDx = 1e9;
+      for (var i = 0; i < S.painted.length; i += step) {
+        var cx = null;
+        try { cx = chart.timeScale().logicalToCoordinate(i); } catch (err2) { cx = null; }
+        if (cx == null || !isFinite(cx)) continue;
+        var dist = Math.abs(cx - x);
+        if (dist < bestDx) { bestDx = dist; best = i; }
+      }
+      if (best == null) return null;
+      for (var j = Math.max(0, best - step); j <= Math.min(S.painted.length - 1, best + step); j++) {
+        var xj = null;
+        try { xj = chart.timeScale().logicalToCoordinate(j); } catch (err3) { xj = null; }
+        if (xj == null || !isFinite(xj)) continue;
+        var dj = Math.abs(xj - x);
+        if (dj < bestDx) { bestDx = dj; best = j; }
+      }
+      return best;
+    }
+
     function indicatorAt(chart, el, event) {
       if (!chart || !el || !S.painted || !S.painted.length) return "";
-      var rect = el.getBoundingClientRect();
-      var x = event.clientX - rect.left;
-      var y = event.clientY - rect.top;
-      if (x < 0 || y < 0 || x > rect.width || y > rect.height) return "";
-      var scaleW = 0;
-      var timeH = 0;
-      try { scaleW = chart.priceScale("right").width() || 0; } catch (err) { scaleW = 0; }
-      try { timeH = chart.timeScale().height() || 0; } catch (err2) { timeH = 0; }
-      if (scaleW > 0 && x >= rect.width - scaleW) return "";
-      if (timeH > 0 && y >= rect.height - timeH) return "";
-      var logical = null;
-      try { logical = chart.timeScale().coordinateToLogical(x); } catch (err3) { logical = null; }
+      var zone = axisZone(chart, el, event);
+      if (zone.onPrice || zone.onTime) return "";
+      if (zone.x < 0 || zone.y < 0) return "";
+      var logical = logicalAtX(chart, zone.x);
       if (logical == null || !isFinite(logical)) return "";
       var idx = Math.round(logical);
-      if (idx < 0) idx = 0;
-      if (idx >= S.painted.length) idx = S.painted.length - 1;
-      var bar = S.painted[idx];
-      if (!bar) return "";
-      var tx = null;
-      try { tx = chart.timeScale().timeToCoordinate(bar.time); } catch (err4) { tx = null; }
-      if (tx == null || !isFinite(tx)) return "";
       var bestId = "";
-      var best = 11;
+      var best = 12;
+      var tol = 12;
       S.studies.forEach(function (study) {
         if (!studyShown(study)) return;
         var slot = slots[study.id];
-        if (!slot || slot.chart !== chart) return;
-        var nums = seriesNumbers(study, cachedDisplay(study, idx), idx);
+        if (!slot || slot.chart !== chart || !slot.series) return;
         for (var s = 0; s < slot.series.length; s++) {
           var plot = study.plots ? study.plots[s] : null;
           if (study.type !== "volume" && plot && plot.visible === false) continue;
@@ -777,26 +1251,42 @@
             var downPlot = plotById(study, "down");
             if (upPlot && upPlot.visible === false && downPlot && downPlot.visible === false) continue;
           }
-          var value = nums[s];
-          if (value == null || !isFinite(value)) continue;
-          var py = null;
-          try { py = slot.series[s].priceToCoordinate(value); } catch (err5) { py = null; }
-          if (py == null || !isFinite(py)) continue;
-          var dist = Math.abs(py - y);
           var histogram = (plot && plot.histogram) || study.type === "volume" || (study.type === "macd" && s === 0);
-          if (histogram) {
-            var base = null;
-            try { base = slot.series[s].priceToCoordinate(0); } catch (err6) { base = null; }
-            if (base != null && isFinite(base)) {
-              var top = Math.min(py, base);
-              var bot = Math.max(py, base);
-              if (y >= top && y <= bot) dist = Math.min(dist, 3);
-              else dist = Math.min(dist, y < top ? top - y : y - bot);
+          var xs = [];
+          var ys = [];
+          for (var k = -2; k <= 2; k++) {
+            var i = idx + k;
+            var lx = null;
+            var py = null;
+            if (i >= 0 && i < S.painted.length) {
+              try { lx = chart.timeScale().logicalToCoordinate(i); } catch (err4) { lx = null; }
+              var nums = seriesNumbers(study, cachedDisplay(study, i), i);
+              var value = nums[s];
+              if (value != null && isFinite(value)) {
+                try { py = slot.series[s].priceToCoordinate(value); } catch (err5) { py = null; }
+              }
+              if (histogram && lx != null && py != null && isFinite(lx) && isFinite(py) && k === 0) {
+                var base = null;
+                try { base = slot.series[s].priceToCoordinate(0); } catch (err6) { base = null; }
+                if (base != null && isFinite(base)) {
+                  var half = 8;
+                  var top = Math.min(py, base);
+                  var bot = Math.max(py, base);
+                  if (zone.x >= lx - half && zone.x <= lx + half) {
+                    var hd = zone.y >= top && zone.y <= bot ? 0 : (zone.y < top ? top - zone.y : zone.y - bot);
+                    if (hd <= tol && hd < best) { best = hd; bestId = study.id; }
+                  }
+                }
+              }
             }
+            xs.push(lx);
+            ys.push(py);
           }
-          if (dist <= 10 && dist < best) {
-            best = dist;
-            bestId = study.id;
+          for (var a = 0; a < xs.length - 1; a++) {
+            if (xs[a] == null || xs[a + 1] == null || ys[a] == null || ys[a + 1] == null) continue;
+            if (!isFinite(xs[a]) || !isFinite(xs[a + 1]) || !isFinite(ys[a]) || !isFinite(ys[a + 1])) continue;
+            var dist = segDist(zone.x, zone.y, xs[a], ys[a], xs[a + 1], ys[a + 1]);
+            if (dist <= tol && dist < best) { best = dist; bestId = study.id; }
           }
         }
       });
@@ -806,6 +1296,7 @@
     function dropPane(kind) {
       var pane = panes[kind];
       if (!pane) return;
+      if (maximized && maximized.id === kind) clearMaximize();
       try { pane.chart.remove(); } catch (err) { /* already gone */ }
       if (pane.el.parentNode) pane.el.parentNode.removeChild(pane.el);
       delete panes[kind];
@@ -815,28 +1306,27 @@
       var stack = $("pane-stack");
       if (!stack) return;
       var any = false;
-      ["rsi", "macd", "dmi"].forEach(function (kind) {
-        var pane = panes[kind];
-        if (!pane) return;
-        var exists = S.studies.some(function (study) { return study.type === kind; });
-        pane.el.hidden = !exists;
-        if (exists) {
-          any = true;
-          var w = pane.el.clientWidth || ($("plot") && $("plot").clientWidth) || 0;
-          var h = pane.el.clientHeight || 132;
-          if (w > 0) pane.chart.resize(w, h);
+      Object.keys(panes).forEach(function (key) {
+        var pane = panes[key];
+        if (!pane || !pane.el || !pane.chart) return;
+        var alive = key === "pine" ? pinePaneOn : !!(pane.studyId && findStudy(pane.studyId));
+        pane.el.hidden = !alive;
+        if (!alive || pane.el.classList.contains("is-max-hidden")) return;
+        any = true;
+        var w = pane.el.clientWidth || ($("plot") && $("plot").clientWidth) || 0;
+        var h = pane.el.clientHeight || pane.height || 108;
+        if (w > 0 && h > 0) pane.chart.resize(w, h);
+        var range = null;
+        try { range = S.chart && S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
+        if (range && !rangeLock) {
+          lockRanges();
+          try { pane.chart.timeScale().setVisibleLogicalRange(range); } catch (err2) { /* ignore */ }
+          unlockRanges();
+          stampChartRange(pane.el, pane.chart);
         }
       });
-      if (panes.pine) {
-        panes.pine.el.hidden = !pinePaneOn;
-        if (pinePaneOn) {
-          any = true;
-          var pineW = panes.pine.el.clientWidth || ($("plot") && $("plot").clientWidth) || 0;
-          var pineH = panes.pine.el.clientHeight || 132;
-          if (pineW > 0) panes.pine.chart.resize(pineW, pineH);
-        }
-      }
-      stack.hidden = !any;
+      if (maximized && maximized.what === "plot") stack.hidden = true;
+      else stack.hidden = !any;
     }
 
     function makeSlot(study) {
@@ -846,7 +1336,7 @@
         return;
       }
       if (study.type === "rsi") {
-        var rsiPane = ensurePane("rsi");
+        var rsiPane = ensurePane(study.id, study);
         var rsiLine = createLine(rsiPane.chart, study.color, 2);
         rsiLine.applyOptions({
           autoscaleInfoProvider: function () {
@@ -856,26 +1346,33 @@
         rsiLine.createPriceLine({ price: 70, color: withAlpha(look.down, 0.7), lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: "" });
         rsiLine.createPriceLine({ price: 30, color: withAlpha(look.up, 0.7), lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: "" });
         rsiPane.crossSeries = rsiLine;
-        slots[study.id] = { type: "rsi", chart: rsiPane.chart, series: [rsiLine], owned: true, pane: "rsi" };
+        slots[study.id] = {
+          type: "rsi",
+          chart: rsiPane.chart,
+          series: [rsiLine],
+          owned: true,
+          pane: study.id,
+          baseProvider: function () { return { priceRange: { minValue: 0, maxValue: 100 } }; }
+        };
         return;
       }
       if (study.type === "macd") {
-        var macdPane = ensurePane("macd");
+        var macdPane = ensurePane(study.id, study);
         var hist = macdPane.chart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
         var macdLine = createLine(macdPane.chart, study.color, 2);
         var signal = createLine(macdPane.chart, study.signalColor || "#9a6b12", 2);
         macdLine.createPriceLine({ price: 0, color: look.grid, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Solid, axisLabelVisible: false, title: "" });
         macdPane.crossSeries = macdLine;
-        slots[study.id] = { type: "macd", chart: macdPane.chart, series: [hist, macdLine, signal], owned: true, pane: "macd" };
+        slots[study.id] = { type: "macd", chart: macdPane.chart, series: [hist, macdLine, signal], owned: true, pane: study.id };
         return;
       }
       if (study.type === "dmi") {
-        var dmiPane = ensurePane("dmi");
+        var dmiPane = ensurePane(study.id, study);
         var plus = createLine(dmiPane.chart, study.color, 2);
         var minus = createLine(dmiPane.chart, study.color2 || look.down, 2);
         var adx = createLine(dmiPane.chart, study.color3 || "#9a6b12", 2);
         dmiPane.crossSeries = adx;
-        slots[study.id] = { type: "dmi", chart: dmiPane.chart, series: [plus, minus, adx], owned: true, pane: "dmi" };
+        slots[study.id] = { type: "dmi", chart: dmiPane.chart, series: [plus, minus, adx], owned: true, pane: study.id };
         return;
       }
       if (study.type === "kc" || study.type === "bb") {
@@ -955,9 +1452,9 @@
       Object.keys(slots).forEach(function (id) {
         if (!keep[id]) destroySlot(id);
       });
-      ["rsi", "macd", "dmi"].forEach(function (kind) {
-        var used = S.studies.some(function (study) { return study.type === kind; });
-        if (!used) dropPane(kind);
+      Object.keys(panes).forEach(function (key) {
+        if (key === "pine") return;
+        if (!findStudy(key)) dropPane(key);
       });
       var liveMemo = {};
       S.studies.forEach(function (study) { liveMemo[studyKey(study)] = true; });
@@ -1005,7 +1502,7 @@
       var last = -1;
       for (var i = 0; i < rows.length; i++) {
         var t = rows[i].time;
-        if (t <= last) continue;
+        if (!(t > last)) continue;
         last = t;
         var raw = shiftedRaw(values, i, offset);
         var value = raw == null ? null : (pick ? pick(raw) : raw);
@@ -1013,6 +1510,29 @@
         else data.push({ time: t, value: value });
       }
       return data;
+    }
+
+    function anchorPoints(rows) {
+      var data = [];
+      var last = -1;
+      for (var i = 0; i < rows.length; i++) {
+        var t = rows[i].time;
+        if (!(t > last)) continue;
+        last = t;
+        data.push({ time: t, value: 0 });
+      }
+      return data;
+    }
+
+    function syncPaneAnchors(rows, incremental) {
+      if (!rows || !rows.length) return;
+      var data = anchorPoints(rows);
+      Object.keys(panes).forEach(function (key) {
+        var pane = panes[key];
+        if (!pane.anchor) return;
+        writeSeries(pane.anchor, data, false);
+        if (pane.el) pane.el.dataset.bars = String(data.length);
+      });
     }
 
     function vwapSourcePush(state, bar, mode, price) {
@@ -1225,6 +1745,12 @@
       S.bandFills = [];
       var volumeOn = false;
       var volKey = windowSeriesKey(rows || []);
+      var heldRange = null;
+      try { heldRange = S.chart && S.chart.timeScale().getVisibleLogicalRange(); } catch (errHold) { heldRange = null; }
+      var paintErr = null;
+      lockRanges();
+      try {
+      syncPaneAnchors(rows, incremental);
       S.studies.forEach(function (study) {
         var slot = slots[study.id];
         if (!slot) return;
@@ -1364,6 +1890,10 @@
         var linePlot = plotById(study, "line");
         writeSeries(slot.series[0], show && (!linePlot || linePlot.visible !== false) ? overlayPoints(rows, values, null, off) : [], live);
       });
+      } catch (errPaint) { paintErr = errPaint; }
+      unlockRanges();
+      if (heldRange) syncLogicalRange(S.chart, heldRange);
+      if (paintErr) throw paintErr;
       if (!incremental) {
         try {
           S.chart.priceScale("right").applyOptions({
@@ -1446,7 +1976,7 @@
         clearKey("target");
         if (pending) {
           var kind = pending.orderType === "stop" ? "Stop" : "Limit";
-          put("pending", pending.price, look.ink, kind, true, false);
+          put("pending", pending.price, look.ink, kind, true, true);
         } else clearKey("pending");
       } else {
         clearKey("pending");
@@ -1494,7 +2024,7 @@
       if (host) return host;
       host = document.createElement("div");
       host.className = "bt-pills";
-      ["entry", "target", "stop"].forEach(function (key) {
+      ["entry", "target", "stop", "pending"].forEach(function (key) {
         var pill = document.createElement("div");
         pill.className = "bt-line-pill is-" + key;
         pill.setAttribute("data-pill", key);
@@ -1521,8 +2051,8 @@
           var cancel = document.createElement("button");
           cancel.type = "button";
           cancel.setAttribute("data-pill-act", key);
-          cancel.setAttribute("aria-label", key === "target" ? "Cancel target" : "Cancel stop-loss");
-          cancel.title = key === "target" ? "Cancel target" : "Cancel stop-loss";
+          cancel.setAttribute("aria-label", key === "target" ? "Cancel target" : (key === "pending" ? "Cancel order" : "Cancel stop-loss"));
+          cancel.title = key === "target" ? "Cancel target" : (key === "pending" ? "Cancel order" : "Cancel stop-loss");
           cancel.textContent = "×";
           pill.appendChild(cancel);
         }
@@ -1539,6 +2069,10 @@
           if (deps.onReverse) deps.onReverse();
         } else if (act === "close") {
           if (deps.onClose) deps.onClose();
+        } else if (act === "pending") {
+          if (S.engine) S.engine.pending = null;
+          syncLines();
+          if (deps.onBracketEnd) deps.onBracketEnd();
         } else cancelBracketLeg(act);
       });
       plot.appendChild(host);
@@ -1581,16 +2115,25 @@
       var entry = "";
       var stop = "";
       var target = "";
+      var pendingLabel = "";
+      var pending = !pos && S.engine && S.engine.pending && S.engine.pending.price != null && isFinite(Number(S.engine.pending.price))
+        ? S.engine.pending
+        : null;
       if (pos) {
         entry = entryTitle(pos);
         var qty = pos.contracts || 1;
         if (pos.stop != null) stop = pnlTitle("stop", pos.stop, pos.entry, qty);
         if (pos.target != null) target = pnlTitle("target", pos.target, pos.entry, qty);
+      } else if (pending) {
+        var pendingName = pending.orderType === "stop" ? "Stop" : "Limit";
+        var pendingSide = pending.side === "short" ? "Short" : "Long";
+        pendingLabel = pendingSide + " " + pendingName + " " + (deps.px ? deps.px(pending.price) : pending.price);
       }
       var live = [];
       if (place("target", pos && pos.target, target)) live.push("target");
       if (place("stop", pos && pos.stop, stop)) live.push("stop");
       if (place("entry", pos && pos.entry, entry)) live.push("entry");
+      if (place("pending", pending && pending.price, pendingLabel)) live.push("pending");
       if (plot) {
         plot.dataset.bracketXs = live.filter(function (key) { return key !== "entry"; }).join(",");
         plot.dataset.pills = live.join(",");
@@ -1600,8 +2143,7 @@
 
     function paneKind(study) {
       if (!study) return "";
-      if (study.type === "rsi" || study.type === "macd" || study.type === "dmi") return study.type;
-      if (study.type === "volume" && panes.volume) return "volume";
+      if (study.type === "rsi" || study.type === "macd" || study.type === "dmi") return study.id;
       return "";
     }
 
@@ -2279,8 +2821,10 @@
       CATALOG.forEach(function (item) {
         var hay = (item.name + " " + item.blurb + " " + item.search).toLowerCase();
         if (q && hay.indexOf(q) === -1) return;
-        var on = S.studies.some(function (study) { return study.type === item.type; });
-        html += '<button type="button" class="bt-cat" data-add="' + item.type + '"><span>' + deps.esc(item.name) + (on ? " ✓" : "") + "</span><small>" + deps.esc(item.blurb) + "</small></button>";
+        var count = 0;
+        S.studies.forEach(function (study) { if (study.type === item.type) count++; });
+        var badge = count ? '<em class="bt-cat-count">' + count + "</em>" : "";
+        html += '<button type="button" class="bt-cat" data-add="' + item.type + '"><span class="bt-cat-line"><span>' + deps.esc(item.name) + badge + '</span><b class="bt-cat-add">+ Add</b></span><small>' + deps.esc(item.blurb) + "</small></button>";
       });
       host.innerHTML = html || '<p class="bt-cat-empty">No matching indicator.</p>';
       renderActiveStudies();
@@ -2632,7 +3176,10 @@
 
     function hitLine(event) {
       var pos = S.engine && S.engine.position;
-      if (!pos || !S.candle || !$("chart")) return "";
+      var pending = !pos && S.engine && S.engine.pending && S.engine.pending.price != null && isFinite(Number(S.engine.pending.price))
+        ? S.engine.pending
+        : null;
+      if ((!pos && !pending) || !S.candle || !$("chart")) return "";
       var rect = $("chart").getBoundingClientRect();
       var y = event.clientY - rect.top;
       var x = event.clientX - rect.left;
@@ -2654,8 +3201,10 @@
           bestDist = dist;
         }
       }
-      consider("stop", pos.stop);
-      consider("target", pos.target);
+      if (pos) {
+        consider("stop", pos.stop);
+        consider("target", pos.target);
+      } else if (pending) consider("pending", pending.price);
       return best;
     }
 
@@ -2664,7 +3213,7 @@
       if (!node) return "";
       if (event.target.closest && event.target.closest("[data-pill-act]")) return "button";
       var key = node.getAttribute("data-pill");
-      if (key === "stop" || key === "target") return key;
+      if (key === "stop" || key === "target" || key === "pending") return key;
       return "ignore";
     }
 
@@ -3962,7 +4511,12 @@
         if (price == null || !isFinite(price)) return;
         price = snap(price);
         if (S.drag === "stop") engine.setStop(S.engine, price);
-        else engine.setTarget(S.engine, price);
+        else if (S.drag === "target") engine.setTarget(S.engine, price);
+        else if (S.drag === "pending" && S.engine.pending) {
+          S.engine.pending.price = price;
+          var orderPrice = $("order-price");
+          if (orderPrice && document.activeElement !== orderPrice) orderPrice.value = String(price);
+        }
         syncLines();
         holdChartView();
         publishChartView();
@@ -4034,7 +4588,7 @@
       document.addEventListener("pointerdown", function (event) {
         var pill = pillDragTarget(event);
         if (pill === "button") return;
-        if (pill === "stop" || pill === "target") {
+        if (pill === "stop" || pill === "target" || pill === "pending") {
           if (event.button != null && event.button !== 0) return;
           beginBracketDrag(event, pill);
           return;
@@ -4252,23 +4806,26 @@
       }, true);
       el.addEventListener("dblclick", function (event) {
         if (!S.chart) return;
-        if (onScaleChrome(event)) {
-          var rect = el.getBoundingClientRect();
-          var scaleW = 0;
-          try { scaleW = S.chart.priceScale("right").width() || 0; } catch (err) { scaleW = 0; }
-          if (!(scaleW > 0) || event.clientX - rect.left < rect.width - scaleW) return;
+        if (event.target && event.target.closest && event.target.closest("button, a, input, select, textarea, .bt-legend, .bt-floatnav, .bt-pane-legend, .bt-max-badge")) return;
+        var zone = axisZone(S.chart, el, event);
+        if (zone.onPrice) {
           event.preventDefault();
           event.stopPropagation();
           resetChartView();
           return;
         }
-        if (event.target && event.target.closest && event.target.closest("button, a, input, select, textarea, .bt-legend, .bt-floatnav, .bt-pane-legend")) return;
-        if (drawings && drawings.isPlacing && drawings.isPlacing()) return;
+        if (zone.onTime) return;
+        if (drawingBlocksMaximize()) return;
         var hitId = indicatorAt(S.chart, el, event);
-        if (!hitId) return;
+        if (hitId) {
+          event.preventDefault();
+          event.stopPropagation();
+          openIndicatorModal(hitId);
+          return;
+        }
         event.preventDefault();
         event.stopPropagation();
-        openIndicatorModal(hitId);
+        applyMaximize({ what: "plot", id: "a" });
       });
       function onWheel(event) {
         if (draggingBracketLeg) {
@@ -4321,11 +4878,7 @@
       var range = null;
       try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { return; }
       if (!range) return;
-      rangeLock = true;
-      Object.keys(panes).forEach(function (kind) {
-        try { panes[kind].chart.timeScale().setVisibleLogicalRange(range); } catch (err2) { /* ignore */ }
-      });
-      rangeLock = false;
+      syncLogicalRange(S.chart, range);
     }
 
     function alignScales() {
@@ -4347,28 +4900,40 @@
       });
     }
 
-    function syncCrosshair(param) {
-      crossLock = true;
-      if (!param || param.time == null) {
-        Object.keys(panes).forEach(function (kind) {
-          try { panes[kind].chart.clearCrosshairPosition(); } catch (err) { /* ignore */ }
-        });
-        crossLock = false;
-        return;
+    function crossNumber(study, idx) {
+      if (!study) return 0;
+      var point = idx == null ? null : cachedDisplay(study, idx);
+      if (study.type === "rsi") return typeof point === "number" ? point : 50;
+      if (study.type === "macd") return point && point.macd != null ? point.macd : 0;
+      if (study.type === "dmi") {
+        if (point && point.adx != null) return point.adx;
+        if (point && point.plus != null) return point.plus;
       }
-      Object.keys(panes).forEach(function (kind) {
-        var pane = panes[kind];
-        if (!pane.crossSeries) return;
-        var study = null;
-        for (var i = 0; i < S.studies.length; i++) if (S.studies[i].type === kind) study = S.studies[i];
-        var value = kind === "rsi" ? 50 : 0;
-        var cache = study && S.studyCache ? S.studyCache[study.id] : null;
-        var point = cache && S.hover != null ? cache[S.hover] : null;
-        if (kind === "rsi" && typeof point === "number") value = point;
-        else if (kind === "macd" && point && point.macd != null) value = point.macd;
-        else if (kind === "dmi" && point && point.adx != null) value = point.adx;
-        else if (kind === "dmi" && point && point.plus != null) value = point.plus;
-        try { pane.chart.setCrosshairPosition(value, param.time, pane.crossSeries); } catch (err2) { /* ignore */ }
+      return 0;
+    }
+
+    function syncCrosshair(param, source) {
+      crossLock = true;
+      var time = param && param.time != null ? param.time : null;
+      if (source && source !== S.chart && S.chart && S.candle) {
+        try {
+          if (time == null) S.chart.clearCrosshairPosition();
+          else {
+            var row = S.hover != null && S.painted ? S.painted[S.hover] : null;
+            S.chart.setCrosshairPosition(row ? row.close : 0, time, S.candle);
+          }
+        } catch (err) { /* chart gone */ }
+      }
+      Object.keys(panes).forEach(function (key) {
+        var pane = panes[key];
+        if (!pane.chart || pane.chart === source) return;
+        try {
+          if (time == null || !pane.crossSeries) pane.chart.clearCrosshairPosition();
+          else {
+            var study = pane.studyId ? findStudy(pane.studyId) : null;
+            pane.chart.setCrosshairPosition(crossNumber(study, S.hover), time, pane.crossSeries);
+          }
+        } catch (err2) { /* pane gone */ }
       });
       crossLock = false;
     }
@@ -5293,6 +5858,9 @@
       }
       S.chart.timeScale().subscribeVisibleLogicalRangeChange(function () {
         if (rangeLock) return;
+        var range = null;
+        try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
+        if (range) syncLogicalRange(S.chart, range);
         notifyVisibleRange();
         if (panDrag || scaleDrag) {
           scheduleChartChrome();
@@ -5538,7 +6106,7 @@
           var btn = event.target.closest ? event.target.closest("[data-add]") : null;
           if (!btn || !list || !list.contains(btn)) return;
           addStudy(btn.getAttribute("data-add"));
-          setMenu(false);
+          renderCatalog(search ? search.value : "");
         });
       }
       document.addEventListener("click", function (event) {
@@ -6135,10 +6703,18 @@
         openChartMenu(event.clientX, event.clientY, { price: price, owner: "extra" });
       }, true);
       el.addEventListener("dblclick", function (event) {
-        if (!onPriceAxis(event)) return;
+        if (event.target && event.target.closest && event.target.closest("button, a, input, select, textarea, .bt-floatnav, .bt-max-badge")) return;
+        if (onPriceAxis(event)) {
+          event.preventDefault();
+          event.stopPropagation();
+          resetExtraView();
+          return;
+        }
+        if (onTimeAxis(event)) return;
+        if (drawingBlocksMaximize()) return;
         event.preventDefault();
         event.stopPropagation();
-        resetExtraView();
+        applyMaximize({ what: "tile", id: "b" });
       });
       el.addEventListener("wheel", function (event) {
         closeChartMenu();
