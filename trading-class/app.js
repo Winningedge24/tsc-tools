@@ -13,7 +13,7 @@
   var BOOK_URL = "book.json";
   var TOOLS_URL = "indicators.json";
   var ICT_URL = "ict.json";
-  var GRIMES_URL = "grimes.json";
+  var GRIMES_URL = "grimes.json?v=2";
   var DEEP_URL = "grimes-deep.json";
 
   var state = { books: {}, progress: loadProgress() };
@@ -223,20 +223,110 @@
     return '<path d="' + d + '" class="pa-path ' + cls + '"/>';
   }
 
+  var PA_HEAD = 12;
+
+  function paUnit(x1, y1, x2, y2) {
+    var dx = x2 - x1;
+    var dy = y2 - y1;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    return { ux: dx / len, uy: dy / len, len: len };
+  }
+
   function paHead(x, y, ux, uy, cls) {
-    var ah = 12;
+    var bx = x - ux * PA_HEAD;
+    var by = y - uy * PA_HEAD;
     var aw = 6.5;
+    var points = x + "," + y + " " + (bx - uy * aw) + "," + (by + ux * aw) + " " + (bx + uy * aw) + "," + (by - ux * aw);
+    return '<polygon points="' + points + '" class="pa-head ' + cls + '"/>';
+  }
+
+  function paLeg(x1, y1, x2, y2, cls) {
+    var u = paUnit(x1, y1, x2, y2);
+    var inset = Math.min(PA_HEAD, u.len * 0.45);
+    return paPath([[x1, y1], [x2 - u.ux * inset, y2 - u.uy * inset]], cls) + paHead(x2, y2, u.ux, u.uy, cls);
+  }
+
+  function paSkip(points, cls, gap) {
+    var u = paUnit(points[0][0], points[0][1], points[1][0], points[1][1]);
+    var g = Math.min(gap, Math.max(6, u.len - 8));
+    var next = [[points[0][0] + u.ux * g, points[0][1] + u.uy * g]];
+    for (var i = 1; i < points.length; i++) next.push(points[i]);
+    return paPath(next, cls);
+  }
+
+  function paOpenHead(x, y, ux, uy, cls) {
+    var ah = 11;
+    var aw = 5.5;
+    var bx = x - ux * ah;
+    var by = y - uy * ah;
+    return '<path d="M' + (bx - uy * aw) + " " + (by + ux * aw) + " L" + x + " " + y + " L" + (bx + uy * aw) + " " + (by - ux * aw) + '" class="pa-path thin ' + cls + '"/>';
+  }
+
+  function paNib(x, y, ux, uy, cls) {
+    var ah = 8;
+    var aw = 4;
     var bx = x - ux * ah;
     var by = y - uy * ah;
     var points = x + "," + y + " " + (bx - uy * aw) + "," + (by + ux * aw) + " " + (bx + uy * aw) + "," + (by - ux * aw);
     return '<polygon points="' + points + '" class="pa-head ' + cls + '"/>';
   }
 
-  function paLeg(x1, y1, x2, y2, cls) {
-    var dx = x2 - x1;
-    var dy = y2 - y1;
-    var len = Math.sqrt(dx * dx + dy * dy) || 1;
-    return paPath([[x1, y1], [x2, y2]], cls) + paHead(x2, y2, dx / len, dy / len, cls);
+  function paProjectLabel(x, y, ux, uy, label, tone, fromX, fromY) {
+    var width = 98;
+    var len = Math.sqrt((x - fromX) * (x - fromX) + (y - fromY) * (y - fromY));
+    var ly = Math.min(fromY, y) - 16;
+    if (ly < 16) ly = Math.max(fromY, y) + 18;
+    var lx;
+    var anchor;
+    if (len >= 110 && x - width > fromX + 20) {
+      lx = x - 2;
+      anchor = "end";
+    } else {
+      lx = fromX + 22;
+      anchor = "start";
+      if (lx + width > 634) {
+        lx = 630;
+        anchor = "end";
+      }
+    }
+    if (ly > 248) ly = Math.min(fromY, y) - 14;
+    return paText(lx, ly, label, tone, 12, anchor);
+  }
+
+  function paProject(points, cls, label) {
+    var n = points.length;
+    var from = points[n - 2];
+    var tip = points[n - 1];
+    var u = paUnit(from[0], from[1], tip[0], tip[1]);
+    var head = 11;
+    var su = paUnit(points[0][0], points[0][1], points[1][0], points[1][1]);
+    var gap = Math.min(18, Math.max(8, su.len - head - 10));
+    var pts = [[points[0][0] + su.ux * gap, points[0][1] + su.uy * gap]];
+    for (var i = 1; i < n - 1; i++) pts.push(points[i]);
+    pts.push([tip[0] - u.ux * head, tip[1] - u.uy * head]);
+    var tone = ((cls || "up").split(" ")[0]) || "up";
+    var note = label == null ? "Potential move" : label;
+    var html = paPath(pts, cls + " dash") + paOpenHead(tip[0], tip[1], u.ux, u.uy, tone);
+    if (note) html += paProjectLabel(tip[0], tip[1], u.ux, u.uy, note, tone, from[0], from[1]);
+    return html;
+  }
+
+  function paPointAt(tagX, tagY, tagW, label, tone, tx, ty) {
+    var cx = tagX + tagW / 2;
+    var cy = tagY + 12;
+    var u = paUnit(cx, cy, tx, ty);
+    var halfW = tagW / 2 + 3;
+    var halfH = 14;
+    var edge = Math.min(
+      Math.abs(u.ux) > 0.05 ? halfW / Math.abs(u.ux) : 999,
+      Math.abs(u.uy) > 0.05 ? halfH / Math.abs(u.uy) : 999
+    );
+    var sx = cx + u.ux * edge;
+    var sy = cy + u.uy * edge;
+    var ex = tx - u.ux * 8;
+    var ey = ty - u.uy * 8;
+    var shaft = paPath([[sx, sy], [ex - u.ux * 8, ey - u.uy * 8]], tone + " thin");
+    return paTag(tagX, tagY, tagW, label, tone) + shaft + paNib(ex, ey, u.ux, u.uy, tone);
   }
 
   function paDot(x, y, cls) {
@@ -268,6 +358,19 @@
     var height = Math.max(8, Math.abs(close - open));
     return '<line x1="' + x + '" y1="' + high + '" x2="' + x + '" y2="' + low + '" class="pa-path pa-wick ' + cls + '"/>' +
       '<rect x="' + (x - 7) + '" y="' + top + '" width="14" height="' + height + '" rx="2" class="pa-fill ' + cls + '"/>';
+  }
+
+  function quizLegPicture(caption, size) {
+    return paFrame(
+      paLeg(56, 210, 200, 78, "up") +
+      paLeg(200, 78, 330, 156, "down") +
+      paLeg(330, 156, 560, 52, "up") +
+      paBadge(118, 128, "A", "up") +
+      paBadge(268, 96, "B", "down") +
+      paBadge(460, 150, "C", "up") +
+      paText(320, 276, caption, "muted", size || 15),
+      caption
+    );
   }
 
   function paHeadFrom(x1, y1, x2, y2, cls) {
@@ -440,21 +543,36 @@
     },
     "bull-bear": function () {
       return frame(
-        '<circle cx="170" cy="130" r="70" fill="#1c7c66"/>' +
-        '<circle cx="130" cy="70" r="22" fill="#1c7c66"/><circle cx="210" cy="70" r="22" fill="#1c7c66"/>' +
-        '<path d="M170 40 L190 78 H150 Z" fill="#e6b450"/>' +
-        text(170, 250, "Bull · UP", "#1c7c66", 26) +
-        '<circle cx="470" cy="140" r="70" fill="#b94a3c"/>' +
-        '<circle cx="430" cy="80" r="24" fill="#b94a3c"/><circle cx="510" cy="80" r="24" fill="#b94a3c"/>' +
-        '<path d="M470 250 L490 210 H450 Z" fill="#e6b450"/>' +
-        text(470, 290, "Bear · DOWN", "#b94a3c", 26),
-        "A bull that wants up and a bear that wants down."
+        '<path d="M108 128 C78 118 48 96 42 64 L56 50 C64 82 92 102 124 114 Z" fill="#1c7c66"/>' +
+        '<path d="M192 128 C222 118 252 96 258 64 L244 50 C236 82 208 102 176 114 Z" fill="#1c7c66"/>' +
+        '<path d="M114 120 L98 152 L106 170 L122 174 L122 204 L178 204 L178 174 L194 170 L202 152 L186 120 Q150 104 114 120 Z" fill="#1c7c66"/>' +
+        '<path d="M122 168 H178 L186 182 L174 204 H126 L114 182 Z" fill="#145c4c"/>' +
+        '<circle cx="130" cy="146" r="5.5" fill="#0c3a32"/>' +
+        '<circle cx="170" cy="146" r="5.5" fill="#0c3a32"/>' +
+        '<ellipse cx="138" cy="186" rx="6" ry="4.5" fill="#0c3a32"/>' +
+        '<ellipse cx="162" cy="186" rx="6" ry="4.5" fill="#0c3a32"/>' +
+        '<path d="M292 176 V80" stroke="#e6b450" stroke-width="10"/>' +
+        '<path d="M292 44 L316 92 H268 Z" fill="#e6b450"/>' +
+        text(190, 262, "Bull · UP", "#1c7c66", 24) +
+        '<circle cx="412" cy="64" r="24" fill="#b94a3c"/>' +
+        '<circle cx="498" cy="64" r="24" fill="#b94a3c"/>' +
+        '<circle cx="412" cy="66" r="12" fill="#7a2e28"/>' +
+        '<circle cx="498" cy="66" r="12" fill="#7a2e28"/>' +
+        '<circle cx="455" cy="132" r="64" fill="#b94a3c"/>' +
+        '<ellipse cx="455" cy="154" rx="30" ry="22" fill="#e0897c"/>' +
+        '<ellipse cx="455" cy="146" rx="11" ry="8" fill="#5c221c"/>' +
+        '<circle cx="432" cy="120" r="5.5" fill="#3a1412"/>' +
+        '<circle cx="478" cy="120" r="5.5" fill="#3a1412"/>' +
+        '<path d="M590 40 V156" stroke="#e6b450" stroke-width="10"/>' +
+        '<path d="M590 196 L614 148 H566 Z" fill="#e6b450"/>' +
+        text(470, 262, "Bear · DOWN", "#b94a3c", 24),
+        "A bull head with upward horns beside an up arrow, and a bear head with round ears beside a down arrow."
       );
     },
     "long": function () {
       return frame(
         '<circle cx="220" cy="150" r="60" fill="#1c7c66"/>' +
-        '<path d="M380 200 V70" stroke="#1c7c66" stroke-width="12"/>' +
+        '<path d="M380 200 V96" stroke="#1c7c66" stroke-width="12"/>' +
         '<path d="M380 70 L420 120 H340 Z" fill="#1c7c66"/>' +
         text(380, 250, "Want UP", "#1c7c66", 32),
         "A long trade wants the price to go up."
@@ -463,7 +581,7 @@
     "short": function () {
       return frame(
         '<circle cx="220" cy="130" r="60" fill="#b94a3c"/>' +
-        '<path d="M380 70 V210" stroke="#b94a3c" stroke-width="12"/>' +
+        '<path d="M380 70 V184" stroke="#b94a3c" stroke-width="12"/>' +
         '<path d="M380 210 L420 160 H340 Z" fill="#b94a3c"/>' +
         text(380, 260, "Want DOWN", "#b94a3c", 32),
         "A short trade wants the price to go down."
@@ -674,7 +792,7 @@
     },
     "trend": function () {
       return frame(
-        '<path d="M80 220 L200 160 L300 180 L420 90 L540 50" fill="none" stroke="#1c7c66" stroke-width="10"/>' +
+        '<path d="M80 220 L200 160 L300 180 L420 90 L528 54" fill="none" stroke="#1c7c66" stroke-width="10"/>' +
         '<path d="M510 50 L560 40 V90" fill="#1c7c66"/>' +
         text(320, 270, "Keeps going up", "#1c7c66", 26),
         "A line that keeps climbing."
@@ -1237,10 +1355,10 @@
     },
     "conflict-signs": function () {
       return frame(
-        '<path d="M150 200 V78" stroke="#1c7c66" stroke-width="14" stroke-linecap="round"/>' +
+        '<path d="M150 200 V92" stroke="#1c7c66" stroke-width="14" stroke-linecap="round"/>' +
         '<path d="M150 70 L192 118 H108 Z" fill="#1c7c66"/>' +
         text(150, 246, "Up", "#1c7c66", 26) +
-        '<path d="M490 78 V200" stroke="#b94a3c" stroke-width="14" stroke-linecap="round"/>' +
+        '<path d="M490 78 V186" stroke="#b94a3c" stroke-width="14" stroke-linecap="round"/>' +
         '<path d="M490 214 L532 166 H448 Z" fill="#b94a3c"/>' +
         text(490, 260, "Down", "#b94a3c", 26) +
         '<rect x="246" y="104" width="148" height="84" rx="18" fill="#fff7e8" stroke="#e6b450" stroke-width="5"/>' +
@@ -1475,7 +1593,7 @@
         candle(140, 140, 160, 210, 236) +
         candle(270, 60, 200, 90, 230) +
         candle(380, 40, 110, 70, 150) +
-        '<path d="M200 90 Q250 40 300 70" fill="none" stroke="#b8862c" stroke-width="4"/>' +
+        '<path d="M200 90 Q250 40 292 66" fill="none" stroke="#b8862c" stroke-width="4"/>' +
         '<path d="M286 58 L304 74 L280 80" fill="#b8862c"/>' +
         text(470, 150, "Bullish", "#1c7c66", 26) +
         text(470, 184, "watch a return", "#6d6458", 16),
@@ -1650,7 +1768,7 @@
     },
     "daily-guess": function () {
       return frame(
-        '<path d="M180 210 V70" stroke="#1c7c66" stroke-width="14" stroke-linecap="round"/>' +
+        '<path d="M180 210 V82" stroke="#1c7c66" stroke-width="14" stroke-linecap="round"/>' +
         '<path d="M180 60 L220 110 H140 Z" fill="#1c7c66"/>' +
         text(180, 250, "Guess", "#1c7c66", 26) +
         '<circle cx="430" cy="130" r="58" fill="#fff7e8" stroke="#e6b450" stroke-width="6"/>' +
@@ -1743,7 +1861,7 @@
         paLeg(48, 214, 176, 86, "up") +
         paLeg(176, 86, 278, 150, "down") +
         paLeg(278, 150, 470, 72, "up") +
-        paPath([[470, 72], [575, 118]], "down thin") +
+        paSkip([[470, 72], [575, 118]], "down thin", 8) +
         paDot(176, 86, "up") +
         paDot(278, 150, "down") +
         paDot(470, 72, "up") +
@@ -1834,7 +1952,7 @@
         paH(48, 560, 156, "gold dash") +
         paPath([[52, 118], [140, 78], [220, 132]], "ink") +
         paLeg(220, 132, 340, 222, "down") +
-        '<path d="M340 222 Q470 130 604 52" class="pa-path up"/>' +
+        '<path d="M340 222 Q470 130 594 58" class="pa-path up"/>' +
         paHeadFrom(470, 130, 604, 52, "up") +
         paDot(340, 222, "down") +
         paText(96, 188, "Support", "gold", 15) +
@@ -1850,7 +1968,7 @@
         paLeg(328, 112, 400, 206, "down") +
         paLeg(400, 206, 500, 96, "up") +
         paLeg(500, 96, 562, 150, "gold") +
-        paPath([[562, 150], [612, 112]], "up thin") +
+        paProject([[562, 150], [612, 112]], "up thin") +
         paDot(400, 206, "down") +
         paDot(500, 96, "up") +
         paDot(562, 150, "gold") +
@@ -1867,7 +1985,7 @@
         '<polygon points="40,168 470,78 470,138 40,220" class="pa-zone"/>' +
         paPath([[52, 196], [120, 156], [180, 176], [246, 128], [310, 148], [380, 108]], "up") +
         paLeg(380, 108, 470, 32, "down") +
-        paPath([[470, 32], [548, 96], [608, 148]], "down") +
+        paSkip([[470, 32], [548, 96], [608, 148]], "down", 12) +
         '<circle cx="470" cy="32" r="16" class="pa-ring down"/>' +
         paText(200, 252, "Normal pushes", "muted", 14) +
         paText(330, 48, "2× leg", "down", 15) +
@@ -1930,7 +2048,7 @@
         paBand(482, 138, "Markdown", "pa-soft-down") +
         paPath([[36, 168], [78, 150], [118, 176], [158, 158]], "muted") +
         paLeg(158, 158, 292, 46, "up") +
-        paPath([[292, 46], [346, 70], [398, 48], [446, 68]], "gold") +
+        paSkip([[292, 46], [346, 70], [398, 48], [446, 68]], "gold", 12) +
         paLeg(446, 68, 590, 186, "down"),
         "A market cycle: sideways, a rise, sideways at the highs, then a drop."
       );
@@ -1953,7 +2071,7 @@
         paLeg(230, 186, 340, 96, "up") +
         paLeg(340, 96, 410, 128, "down") +
         paLeg(410, 128, 540, 46, "up") +
-        paPath([[540, 46], [600, 72]], "up thin") +
+        paProject([[540, 46], [600, 72]], "up thin") +
         paText(320, 276, "Markup, the rise", "up", 18),
         "A staircase of higher peaks and higher valleys."
       );
@@ -1976,7 +2094,8 @@
         paLeg(220, 86, 330, 168, "down") +
         paLeg(330, 168, 400, 132, "up") +
         paLeg(400, 132, 530, 220, "down") +
-        paPath([[530, 220], [600, 196]], "down thin") +
+        paProject([[530, 220], [600, 196]], "down thin", "") +
+        paText(620, 248, "Potential move", "down", 12, "end") +
         paText(320, 276, "Markdown, the drop", "down", 18),
         "A staircase of lower peaks and lower valleys."
       );
@@ -2024,7 +2143,7 @@
         paLeg(200, 176, 310, 88, "up") +
         paLeg(310, 88, 370, 116, "down") +
         paLeg(370, 116, 500, 40, "up") +
-        paPath([[500, 40], [590, 64]], "up thin") +
+        paProject([[500, 40], [590, 64]], "up thin") +
         paText(320, 270, "Pauses stay smaller than the pushes", "up", 16),
         "A clean staircase where each dip is shallow."
       );
@@ -2046,11 +2165,11 @@
         paLeg(48, 206, 168, 70, "up") +
         paLeg(168, 70, 276, 158, "down") +
         paLeg(276, 158, 400, 92, "up") +
-        paPath([[400, 92], [575, 44]], "up thin") +
+        paProject([[400, 92], [575, 44]], "up thin") +
         paDot(276, 158, "down") +
         paH(188, 360, 186, "down dash") +
         paTag(196, 198, 64, "Stop", "down") +
-        paTag(430, 112, 70, "Enter", "up") +
+        paPointAt(292, 78, 64, "Enter", "up", 276, 158) +
         paText(320, 276, "Past the stop, the idea is wrong", "muted", 15),
         "An uptrend pauses, then turns up. Enter is on the turn. Stop is under the pause."
       );
@@ -2062,9 +2181,10 @@
         paH(70, 310, 136, "down dash") +
         paPath([[78, 186], [130, 122], [186, 196], [242, 128], [292, 176]], "ink") +
         paLeg(292, 176, 400, 62, "up") +
-        paPath([[400, 62], [560, 40]], "up thin") +
+        paProject([[400, 62], [560, 40]], "up thin") +
         paTag(64, 224, 64, "Stop", "down") +
-        paTag(456, 88, 70, "Enter", "up") +
+        paDot(360, 104, "up") +
+        paPointAt(392, 128, 64, "Enter", "up", 360, 104) +
         paText(150, 84, "Range", "gold", 14) +
         paText(320, 276, "Stop is back inside the box", "muted", 15),
         "Price leaves a range. Enter is on the break. Stop is back inside the box."
@@ -2076,11 +2196,11 @@
         paPath([[48, 108], [130, 74], [210, 128]], "ink") +
         paLeg(210, 128, 318, 214, "down") +
         paLeg(318, 214, 430, 96, "up") +
-        paPath([[430, 96], [575, 48]], "up thin") +
+        paProject([[430, 96], [575, 48]], "up thin") +
         paDot(318, 214, "down") +
         paH(250, 380, 240, "down dash") +
         paTag(250, 250, 64, "Stop", "down") +
-        paTag(468, 118, 70, "Enter", "up") +
+        paPointAt(386, 164, 64, "Enter", "up", 318, 214) +
         paText(86, 178, "Support", "gold", 14) +
         paText(378, 228, "Poke", "down", 14),
         "Price pokes under support and comes back. Enter is on the return. Stop is past the poke."
@@ -2097,7 +2217,7 @@
         paDot(515, 146, "gold") +
         paH(470, 610, 172, "down dash") +
         paTag(500, 180, 64, "Stop", "down") +
-        paTag(548, 58, 70, "Enter", "up") +
+        paPointAt(428, 142, 64, "Enter", "up", 515, 146) +
         paText(160, 40, "Old trend", "down", 14) +
         paText(500, 78, "Anti", "gold", 14) +
         paText(300, 276, "Stop is past the first pause", "muted", 15),
@@ -2162,17 +2282,11 @@
         "A price line with badge A on the peak and badge B on the valley."
       );
     },
+    "gm-quiz-intro": function () {
+      return quizLegPicture("Sample setup: impulse (A), pullback (B), continuation (C)", 14);
+    },
     "gm-q-legs": function () {
-      return paFrame(
-        paLeg(56, 210, 200, 78, "up") +
-        paLeg(200, 78, 330, 156, "down") +
-        paLeg(330, 156, 560, 52, "up") +
-        paBadge(118, 128, "A", "up") +
-        paBadge(268, 96, "B", "down") +
-        paBadge(460, 150, "C", "up") +
-        paText(320, 276, "A and C push up. B steps down.", "muted", 15),
-        "Three legs labeled A, B, and C. B is the short down step."
-      );
+      return quizLegPicture("A and C push up. B steps down.", 15);
     },
     "gm-q-complex": function () {
       return paFrame(
@@ -2287,10 +2401,10 @@
         paText(480, 36, "Selling climax", "up", 15) +
         paPath([[36, 200], [90, 160], [140, 172], [190, 140]], "up") +
         paLeg(190, 140, 250, 72, "down") +
-        paPath([[250, 72], [300, 160]], "down") +
+        paSkip([[250, 72], [300, 160]], "down", 12) +
         paPath([[348, 90], [400, 140], [450, 120], [490, 168]], "down") +
         paLeg(490, 168, 545, 228, "down") +
-        paPath([[545, 228], [608, 150]], "up") +
+        paSkip([[545, 228], [608, 150]], "up", 12) +
         paText(160, 272, "Fails at the highs", "muted", 13) +
         paText(480, 272, "Fails at the lows", "muted", 13),
         "A buying climax fails at the highs. A selling climax fails at the lows."
@@ -2333,7 +2447,7 @@
         paH(150, 300, 78, "gold dash") +
         paLeg(230, 160, 360, 40, "up") +
         paLeg(360, 40, 450, 112, "gold") +
-        paPath([[450, 112], [590, 40]], "up thin") +
+        paProject([[450, 112], [590, 40]], "up thin") +
         paText(110, 230, "Old trend", "down", 14) +
         paText(500, 150, "Anti", "gold", 16) +
         paText(250, 40, "Break", "up", 14) +
@@ -2351,7 +2465,8 @@
         '<circle cx="250" cy="150" r="16" class="pa-ring down"/>' +
         paPath([[350, 170], [410, 90], [470, 150]], "up") +
         paLeg(470, 150, 530, 100, "gold") +
-        paPath([[530, 100], [610, 56]], "up thin") +
+        paProject([[530, 100], [610, 56]], "up thin", "") +
+        paText(630, 136, "Potential move", "up", 12, "end") +
         paText(160, 270, "Not an anti", "down", 15) +
         paText(500, 270, "Anti", "gold", 15),
         "A dip inside the old trend beside the first pause after a real break."
@@ -2498,7 +2613,7 @@
         paText(161, 112, "1", "down", 28) +
         paText(161, 152, "Place the stop", "ink", 18) +
         paText(161, 180, "outside ATR noise", "muted", 14) +
-        '<path d="M300 140 H340" class="pa-path ink"/>' +
+        '<path d="M300 140 H336" class="pa-path ink"/>' +
         paHeadFrom(300, 140, 348, 140, "ink") +
         '<rect x="360" y="70" width="240" height="140" rx="16" class="pa-soft-up"/>' +
         paText(480, 112, "2", "up", 28) +
@@ -2931,7 +3046,12 @@
     }
     var body = onPractice ? '<div id="practice-mount"></div>' : infoHtml(chapter.pages[page]);
     var backLabel = page === 0 ? "← Back to Chapters" : "Back";
-    var nextLabel = onPractice ? (chapter.number === list.length ? "The end" : "Next chapter") : (page === chapter.pages.length - 1 ? "Practice" : "Next");
+    var lastLesson = !onPractice && page === chapter.pages.length - 1;
+    var introItem = lastLesson ? chapter.pages[page] : null;
+    var introName = introItem ? ((introItem.term || "") + " " + (chapter.title || "")) : "";
+    var quizIntro = lastLesson && chapter.quiz && chapter.quiz.length > 1 &&
+      (/quiz/i.test(introName) || chapter.pages.length === 1);
+    var nextLabel = onPractice ? (chapter.number === list.length ? "The end" : "Next chapter") : (quizIntro ? "Start Quiz" : (lastLesson ? "Practice" : "Next"));
     document.getElementById("app").innerHTML =
       '<article class="reader">' +
         '<div class="course-nav">' +
