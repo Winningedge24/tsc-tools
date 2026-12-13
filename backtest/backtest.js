@@ -9619,33 +9619,46 @@
   }
 
   function showMobileSheetTab(id) {
-    if (id === "order" || id === "bracket" || id === "replay") id = "trade";
-    if (id === "open") id = "positions";
-    if (id === "closed" || id === "trades") id = "history";
-    if (id !== "trade" && id !== "positions" && id !== "orders" && id !== "history") id = "trade";
+    if (id === "order" || id === "replay") id = "trade";
+    var replayTab = document.querySelector("#bt-m-trade [data-m-tab='replay']");
+    if (replayTab) replayTab.setAttribute("aria-selected", "false");
     document.querySelectorAll("#bt-m-trade [data-m-tab]").forEach(function (btn) {
+      if (btn.hidden || btn.getAttribute("data-m-tab") === "replay") return;
       btn.setAttribute("aria-selected", btn.getAttribute("data-m-tab") === id ? "true" : "false");
     });
     document.querySelectorAll("#bt-m-trade [data-m-pane]").forEach(function (pane) {
       pane.hidden = pane.getAttribute("data-m-pane") !== id;
     });
     if (id === "trade") {
+      if ($("ticket-pane-order")) $("ticket-pane-order").hidden = false;
+      if ($("orders-table")) $("orders-table").hidden = false;
+      renderOrders();
       renderTicket();
       syncMobileChrome();
     }
-    if (id === "positions") {
+    if (id === "bracket") {
+      if ($("ticket-pane-bracket")) $("ticket-pane-bracket").hidden = false;
+      renderTicket();
+    }
+    if (id === "open") {
       if ($("panel-openpos")) $("panel-openpos").hidden = false;
       renderPositions();
     }
-    if (id === "orders") {
-      if ($("orders-table")) $("orders-table").hidden = false;
-      renderOrders();
-    }
-    if (id === "history") {
+    if (id === "closed") {
       if ($("panel-closed")) $("panel-closed").hidden = false;
+      renderClosed();
+    }
+    if (id === "trades") {
       if ($("panel-trades")) $("panel-trades").hidden = false;
       renderTrades();
-      renderClosed();
+      renderOrders();
+    }
+    if (id === "results") {
+      if ($("panel-results")) $("panel-results").hidden = false;
+      renderStats();
+    }
+    if (id === "prop") {
+      setMobileAccountSheet(true);
     }
   }
 
@@ -9722,12 +9735,12 @@
     takeMobile(document.querySelector("#ticket .bt-qty"), $("bt-m-qty"));
     takeMobile($("btn-buy"), $("bt-m-buy-slot"));
     takeMobile($("btn-sell"), $("bt-m-sell-slot"));
-    takeMobile($("ticket-pane-order"), $("bt-m-pane-order"));
-    takeMobile($("orders-table"), $("bt-m-pane-orders"));
+    takeMobile($("ticket-pane-order"), $("bt-m-pane-trade"));
+    takeMobile($("orders-table"), $("bt-m-pane-trade"));
     takeMobile($("ticket-pane-bracket"), $("bt-m-pane-bracket"));
-    takeMobile($("panel-openpos"), $("bt-m-pane-positions"));
-    takeMobile($("panel-closed"), $("bt-m-pane-history"));
-    takeMobile($("panel-trades"), $("bt-m-pane-history"));
+    takeMobile($("panel-openpos"), $("bt-m-pane-open"));
+    takeMobile($("panel-closed"), $("bt-m-pane-closed"));
+    takeMobile($("panel-trades"), $("bt-m-pane-trades"));
     takeMobile($("panel-results"), $("bt-m-pane-results"));
     takeMobile($("panel-prop"), $("bt-m-prop-slot"));
     takeMobile($("side-scripts"), $("ind-pine"));
@@ -9863,7 +9876,11 @@
     document.querySelectorAll("#bt-m-trade [data-m-tab]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var tabId = btn.getAttribute("data-m-tab");
-        if (!tabId) return;
+        if (!tabId || tabId === "replay" || btn.hidden) return;
+        if (tabId === "prop") {
+          setMobileAccountSheet(true);
+          return;
+        }
         showMobileSheetTab(tabId);
       });
     });

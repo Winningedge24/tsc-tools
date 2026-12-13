@@ -1162,6 +1162,7 @@
       var chart = pane.chart;
       var state = { pan: null, scale: null, pinch: null };
       var touchPts = {};
+      var swipe = null;
       try { chart.applyOptions(chartGestureOptions()); } catch (err) { /* chart not ready */ }
       try {
         chart.applyOptions({
@@ -1215,6 +1216,8 @@
           if (prior >= 1) {
             state.pan = null;
             state.scale = null;
+            cancelChartSwipe(swipe);
+            swipe = null;
             var range = null;
             try { range = chart.timeScale().getVisibleLogicalRange(); } catch (errP) { range = null; }
             var ids = Object.keys(touchPts);
@@ -1244,9 +1247,33 @@
         }
         if (zone.onPrice || zone.onTime) return;
         if (!touch && event.button != null && event.button !== 0) return;
+        if (touch && document.body.classList.contains("bt-mobile-replay")) {
+          cancelChartSwipe(swipe);
+          swipe = armChartSwipe(event, {
+            onHorizontal: function () {
+              beginChartPan(state, {
+                pointerId: event.pointerId,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                button: 0,
+                timeOnly: true
+              }, el, chart);
+            },
+            onFree: function () {
+              beginChartPan(state, {
+                pointerId: event.pointerId,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                button: 0,
+                timeOnly: false
+              }, el, chart);
+            }
+          });
+          return;
+        }
         beginChartPan(state, event, el, chart);
         event.preventDefault();
-        if (!touch) event.stopPropagation();
+        event.stopPropagation();
       }, true);
       el.addEventListener("pointermove", function (event) {
         if (touchPts[event.pointerId]) touchPts[event.pointerId] = { x: event.clientX, y: event.clientY };
@@ -1267,6 +1294,14 @@
           event.preventDefault();
           return;
         }
+        if (swipe && event.pointerType === "touch" && swipe.id === event.pointerId && swipe.mode !== "done") {
+          var swipeMode = stepChartSwipe(swipe, event);
+          if (swipeMode === "pending") return;
+          if (swipeMode === "y") {
+            applySwipeScroll(swipe, event);
+            return;
+          }
+        }
         if (!state.pan || state.pan.id !== event.pointerId) {
           if (!state.pan && !state.scale) {
             var zone = axisZone(chart, el, event);
@@ -1280,6 +1315,10 @@
         event.preventDefault();
       }, true);
       function endPointer(event) {
+        if (event && swipe && swipe.id === event.pointerId) {
+          cancelChartSwipe(swipe);
+          swipe = null;
+        }
         if (event && event.pointerId != null) delete touchPts[event.pointerId];
         if (state.pinch && Object.keys(touchPts).length < 2) state.pinch = null;
         if (state.scale && event && state.scale.id === event.pointerId) {
@@ -1295,13 +1334,35 @@
       el.addEventListener("pointercancel", endPointer, true);
       el.addEventListener("touchstart", function (event) {
         if (event.target && event.target.closest && event.target.closest(".bt-pane-grip, .bt-max-badge, button, a, input, select, textarea, .bt-leg-tools, .bt-settings")) return;
-        if (event.cancelable) event.preventDefault();
-        event.stopPropagation();
+        if (!document.body.classList.contains("bt-mobile-replay")) {
+          if (event.cancelable) event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        if (event.touches && event.touches.length > 1) {
+          if (event.cancelable) event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        var t = event.changedTouches && event.changedTouches[0];
+        if (!t) return;
+        var zone = axisZone(chart, el, t);
+        if (zone.onPrice) {
+          if (event.cancelable) event.preventDefault();
+          event.stopPropagation();
+        }
       }, { capture: true, passive: false });
       el.addEventListener("touchmove", function (event) {
-        if (!(state.pan || state.scale || state.pinch)) return;
-        if (event.cancelable) event.preventDefault();
-        event.stopPropagation();
+        if (!document.body.classList.contains("bt-mobile-replay")) {
+          if (!(state.pan || state.scale || state.pinch)) return;
+          if (event.cancelable) event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        if (state.pinch || state.scale || (swipe && (swipe.mode === "x" || swipe.mode === "free"))) {
+          if (event.cancelable) event.preventDefault();
+          event.stopPropagation();
+        }
       }, { capture: true, passive: false });
       el.addEventListener("wheel", function (event) {
         var zone = axisZone(chart, el, event);
@@ -1728,97 +1789,6 @@
       el.style.maxHeight = h + "px";
     }
 
-    function syncMobilePaneScroll() {
-      var bar = $("bt-m-pane-scroll");
-      if (!document.body.classList.contains("bt-mobile-replay")) {
-        if (bar) bar.hidden = true;
-        return;
-      }
-      var stack = $("pane-stack");
-      var stage = $("bt-m-stage");
-      if (!stack || !stage || !stack.classList.contains("is-scroll")) {
-        if (bar) bar.hidden = true;
-        return;
-      }
-      if (!bar) {
-        bar = document.createElement("div");
-        bar.id = "bt-m-pane-scroll";
-        bar.className = "bt-m-pane-scroll";
-        bar.setAttribute("role", "scrollbar");
-        bar.setAttribute("aria-orientation", "vertical");
-        bar.setAttribute("aria-label", "Indicator panes");
-        var thumb = document.createElement("div");
-        thumb.className = "bt-m-pane-scroll-thumb";
-        bar.appendChild(thumb);
-        bar.addEventListener("pointerdown", onPaneScrollPointer);
-        stage.appendChild(bar);
-        if (stack.getAttribute("data-pane-scroll") !== "1") {
-          stack.setAttribute("data-pane-scroll", "1");
-          stack.addEventListener("scroll", function () { syncMobilePaneScroll(); }, { passive: true });
-        }
-      }
-      var max = stack.scrollHeight - stack.clientHeight;
-      if (!(max > 4) || !(stack.clientHeight > 0)) {
-        bar.hidden = true;
-        return;
-      }
-      bar.hidden = false;
-      bar.style.top = stack.offsetTop + "px";
-      bar.style.height = stack.clientHeight + "px";
-      bar.style.right = "2px";
-      var knob = bar.querySelector(".bt-m-pane-scroll-thumb");
-      if (!knob) return;
-      var track = stack.clientHeight;
-      var thumbH = Math.max(18, Math.round(track * (stack.clientHeight / stack.scrollHeight)));
-      if (thumbH > track) thumbH = track;
-      var travel = Math.max(1, track - thumbH);
-      knob.style.height = thumbH + "px";
-      knob.style.top = Math.round((stack.scrollTop / max) * travel) + "px";
-      bar.setAttribute("aria-valuemin", "0");
-      bar.setAttribute("aria-valuemax", String(Math.round(max)));
-      bar.setAttribute("aria-valuenow", String(Math.round(stack.scrollTop)));
-    }
-
-    function onPaneScrollPointer(event) {
-      var stack = $("pane-stack");
-      var bar = event.currentTarget;
-      if (!stack || !bar) return;
-      event.preventDefault();
-      event.stopPropagation();
-      var thumb = bar.querySelector(".bt-m-pane-scroll-thumb");
-      var trackBox = bar.getBoundingClientRect();
-      var max = stack.scrollHeight - stack.clientHeight;
-      if (!(max > 0) || !thumb) return;
-      var thumbH = thumb.getBoundingClientRect().height || 18;
-      var startY = event.clientY;
-      var startTop = stack.scrollTop;
-      if (event.target !== thumb) {
-        var y = event.clientY - trackBox.top - thumbH / 2;
-        var ratio = y / Math.max(1, trackBox.height - thumbH);
-        stack.scrollTop = Math.max(0, Math.min(max, ratio * max));
-        startTop = stack.scrollTop;
-        syncMobilePaneScroll();
-      }
-      if (bar.setPointerCapture) {
-        try { bar.setPointerCapture(event.pointerId); } catch (err) { /* ignore */ }
-      }
-      function move(ev) {
-        if (ev.cancelable) ev.preventDefault();
-        var dy = ev.clientY - startY;
-        var travel = Math.max(1, trackBox.height - thumbH);
-        stack.scrollTop = Math.max(0, Math.min(max, startTop + (dy / travel) * max));
-        syncMobilePaneScroll();
-      }
-      function end() {
-        bar.removeEventListener("pointermove", move);
-        bar.removeEventListener("pointerup", end);
-        bar.removeEventListener("pointercancel", end);
-      }
-      bar.addEventListener("pointermove", move);
-      bar.addEventListener("pointerup", end);
-      bar.addEventListener("pointercancel", end);
-    }
-
     function clearReplayPaneLayout() {
       var plot = $("plot");
       if (plot) {
@@ -1835,7 +1805,6 @@
         stack.style.maxHeight = "";
         stack.classList.remove("is-scroll");
       }
-      syncMobilePaneScroll();
       splitEls.forEach(function (el) {
         if (el.parentNode) el.parentNode.removeChild(el);
       });
@@ -2304,7 +2273,6 @@
             } catch (errTouch) { /* chart gone */ }
           });
         }
-        syncMobilePaneScroll();
       } finally {
         layoutLock = false;
       }
@@ -5338,6 +5306,69 @@
       if (chart === S.chart) noteUserView();
     }
 
+    var SWIPE_LOCK_PX = 8;
+    var SWIPE_HOLD_MS = 450;
+
+    function touchInIndicatorStack(node) {
+      var stack = $("pane-stack");
+      return !!(stack && node && stack.contains(node) && stack.classList.contains("is-scroll"));
+    }
+
+    function applySwipeScroll(swipe, event) {
+      if (!swipe || !swipe.manual || swipe.scrollStart == null) return;
+      var stack = $("pane-stack");
+      if (!stack) return;
+      var max = stack.scrollHeight - stack.clientHeight;
+      var next = swipe.scrollStart - (event.clientY - swipe.y);
+      if (next < 0) next = 0;
+      if (max > 0 && next > max) next = max;
+      stack.scrollTop = next;
+    }
+
+    function cancelChartSwipe(swipe) {
+      if (!swipe || swipe.mode === "done") return;
+      swipe.mode = "done";
+      if (swipe.timer) clearTimeout(swipe.timer);
+      swipe.timer = 0;
+    }
+
+    function armChartSwipe(event, hooks) {
+      var swipe = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        mode: "pending",
+        manual: false,
+        scrollStart: null,
+        timer: 0
+      };
+      swipe.timer = setTimeout(function () {
+        if (!swipe || swipe.mode !== "pending") return;
+        swipe.mode = "free";
+        if (hooks.onFree) hooks.onFree(swipe);
+      }, SWIPE_HOLD_MS);
+      swipe.hooks = hooks;
+      return swipe;
+    }
+
+    function stepChartSwipe(swipe, event) {
+      if (!swipe || swipe.mode === "done" || swipe.mode === "free" || swipe.mode === "x" || swipe.mode === "y") return swipe && swipe.mode;
+      var dx = event.clientX - swipe.x;
+      var dy = event.clientY - swipe.y;
+      if (dx * dx + dy * dy < SWIPE_LOCK_PX * SWIPE_LOCK_PX) return "pending";
+      if (swipe.timer) { clearTimeout(swipe.timer); swipe.timer = 0; }
+      swipe.mode = Math.abs(dy) > Math.abs(dx) ? "y" : "x";
+      if (swipe.mode === "y") {
+        swipe.manual = !touchInIndicatorStack(event.target);
+        if (swipe.manual) {
+          var stack = $("pane-stack");
+          swipe.scrollStart = stack ? stack.scrollTop : 0;
+        }
+        if (swipe.hooks && swipe.hooks.onVertical) swipe.hooks.onVertical(swipe);
+      } else if (swipe.hooks && swipe.hooks.onHorizontal) swipe.hooks.onHorizontal(swipe);
+      return swipe.mode;
+    }
+
     function beginChartPan(state, event, el, chart) {
       if (draggingBracketLeg || !chart) return;
       var range = null;
@@ -5357,7 +5388,8 @@
         perPx: 0,
         tsW: tsW,
         moved: false,
-        yArmed: false
+        yArmed: false,
+        timeOnly: !!event.timeOnly
       };
       try { el.setPointerCapture(event.pointerId); } catch (err3) { /* ignore */ }
     }
@@ -5384,7 +5416,7 @@
         } catch (err) { /* chart gone */ }
         if (chart === S.chart) noteUserView();
       }
-      if (Math.abs(dy) > 3) {
+      if (!pan.timeOnly && Math.abs(dy) > 3) {
         if (!pan.yArmed) {
           var seeded = innerPriceWindow(el, chart, series);
           if (seeded) {
@@ -5485,6 +5517,7 @@
       var pinch = null;
       var timeZoom = null;
       var priceTap = null;
+      var swipe = null;
 
       function pinchDistance(touches) {
         var dx = touches[0].clientX - touches[1].clientX;
@@ -5507,6 +5540,8 @@
       function beginPinch(event) {
         if (!S.chart || !event.touches || event.touches.length < 2) return;
         finishHold("cancel");
+        cancelChartSwipe(swipe);
+        swipe = null;
         endPan();
         scaleDrag = null;
         timeZoom = null;
@@ -5588,7 +5623,8 @@
           return;
         }
         var onUi = event.target && event.target.closest && event.target.closest("button, a, input, select, textarea, .bt-floatnav, .bt-legend, .bt-bracket-x, .bt-line-pill");
-        if (!onUi) {
+        if (onUi) return;
+        if (!document.body.classList.contains("bt-mobile-replay") || priceAxisHit(t) || timeScaleHit(t)) {
           if (event.cancelable) event.preventDefault();
           event.stopPropagation();
         }
@@ -5608,8 +5644,16 @@
           event.stopPropagation();
           return;
         }
+        if (swipe && swipe.mode === "pending") return;
+        if (swipe && swipe.mode === "y") {
+          if (swipe.manual && event.cancelable) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+          return;
+        }
         if (priceTap) priceTap.moved = true;
-        if (panDrag || scaleDrag || timeZoom) {
+        if (panDrag || scaleDrag || timeZoom || (swipe && (swipe.mode === "x" || swipe.mode === "free"))) {
           if (event.cancelable) event.preventDefault();
           event.stopPropagation();
           return;
@@ -5912,7 +5956,7 @@
 
       document.addEventListener("pointerdown", function (event) {
         var sheetNode = event.target && event.target.closest
-          ? event.target.closest(".bt-m-account-sheet, .bt-m-side, .bt-m-trade, .bt-m-pane-scroll, .bt-m-account-body, .bt-sheet-body, .bt-dialog, .bt-ind-modal, dialog")
+          ? event.target.closest(".bt-m-account-sheet, .bt-m-side, .bt-m-trade, .bt-m-account-body, .bt-sheet-body, .bt-dialog, .bt-ind-modal, dialog")
           : null;
         if (sheetNode) return;
         var pill = pillDragTarget(event);
@@ -5929,6 +5973,8 @@
           pointers[event.pointerId] = true;
           if (priorTouches >= 1) {
             finishHold("cancel");
+            cancelChartSwipe(swipe);
+            swipe = null;
             if (drawings) drawings.cancelGesture();
             endPan();
             scaleDrag = null;
@@ -5993,8 +6039,36 @@
         if (!drawHit && event.pointerType === "touch" && !timeScaleHit(event) && !priceAxisHit(event)) {
           var touchTool = drawings ? drawings.getTool() : "crosshair";
           if ((touchTool === "select" || touchTool === "crosshair") && !hitLine(event)) {
-            beginPan(event);
-            event.preventDefault();
+            if (!document.body.classList.contains("bt-mobile-replay")) {
+              beginPan(event);
+              event.preventDefault();
+              return;
+            }
+            cancelChartSwipe(swipe);
+            swipe = armChartSwipe(event, {
+              onHorizontal: function () {
+                var holder = { pan: null };
+                beginChartPan(holder, {
+                  pointerId: event.pointerId,
+                  clientX: event.clientX,
+                  clientY: event.clientY,
+                  button: 0,
+                  timeOnly: true
+                }, el, S.chart);
+                panDrag = holder.pan;
+              },
+              onFree: function () {
+                var holder = { pan: null };
+                beginChartPan(holder, {
+                  pointerId: event.pointerId,
+                  clientX: event.clientX,
+                  clientY: event.clientY,
+                  button: 0,
+                  timeOnly: false
+                }, el, S.chart);
+                panDrag = holder.pan;
+              }
+            });
             return;
           }
         }
@@ -6031,6 +6105,14 @@
           event.preventDefault();
           event.stopPropagation();
           return;
+        }
+        if (swipe && event.pointerType === "touch" && swipe.id === event.pointerId && swipe.mode !== "done") {
+          var swipeMode = stepChartSwipe(swipe, event);
+          if (swipeMode === "pending") return;
+          if (swipeMode === "y") {
+            applySwipeScroll(swipe, event);
+            return;
+          }
         }
         if (panDrag && panDrag.id === event.pointerId) {
           movePan(event);
@@ -6089,6 +6171,10 @@
       }, true);
       function endPointer(event) {
         if (event && event.pointerId != null) delete pointers[event.pointerId];
+        if (event && swipe && swipe.id === event.pointerId) {
+          cancelChartSwipe(swipe);
+          swipe = null;
+        }
         if (event && event.__btBracket) return;
         if (timeZoom && event && timeZoom.id === event.pointerId) {
           timeZoom = null;
