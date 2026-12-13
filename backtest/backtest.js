@@ -9747,6 +9747,38 @@
         syncMobileChrome();
       });
     }
+    applyMobilePanel(readMobilePanel());
+  }
+
+  var MOBILE_PANEL_KEY = "tsc-bt-m-panel";
+
+  function readMobilePanel() {
+    try { return localStorage.getItem(MOBILE_PANEL_KEY) === "1"; }
+    catch (err) { return false; }
+  }
+
+  function refitMobileChart() {
+    if (chartUi && chartUi.fit) chartUi.fit();
+  }
+
+  function applyMobilePanel(open) {
+    document.body.classList.toggle("is-m-panel", !!open);
+    var btn = $("bt-m-panel-toggle");
+    if (btn) {
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.setAttribute("aria-label", open ? "Hide orders" : "Show orders");
+      btn.textContent = open ? "›" : "‹";
+    }
+    if (window.requestAnimationFrame) {
+      requestAnimationFrame(function () { requestAnimationFrame(refitMobileChart); });
+    }
+    setTimeout(refitMobileChart, 240);
+  }
+
+  function setMobilePanel(open) {
+    try { localStorage.setItem(MOBILE_PANEL_KEY, open ? "1" : "0"); }
+    catch (err) { /* private mode */ }
+    applyMobilePanel(open);
   }
 
   function unmountMobileReplay() {
@@ -9754,6 +9786,7 @@
     var homes = mobileHomes;
     mobileHomes = null;
     document.body.classList.remove("bt-mobile-replay");
+    document.body.classList.remove("is-m-panel");
     for (var i = homes.length - 1; i >= 0; i--) {
       var home = homes[i];
       if (!home.el || !home.parent) continue;
@@ -9819,6 +9852,19 @@
     if ($("bt-m-back")) $("bt-m-back").addEventListener("click", function () {
       if ($("replay-back")) $("replay-back").click();
     });
+    if ($("bt-m-panel-toggle")) $("bt-m-panel-toggle").addEventListener("click", function () {
+      setMobilePanel(!document.body.classList.contains("is-m-panel"));
+    });
+    function syncViewportBox() {
+      var vv = window.visualViewport;
+      var h = vv && vv.height ? vv.height : window.innerHeight;
+      if (h) document.documentElement.style.setProperty("--tsc-vvh", Math.round(h) + "px");
+    }
+    syncViewportBox();
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncViewportBox);
+      window.visualViewport.addEventListener("scroll", syncViewportBox);
+    }
     function setAccountSheet(open) { setMobileAccountSheet(open); }
     if ($("bt-m-account")) $("bt-m-account").addEventListener("click", function () {
       var sheet = $("bt-m-account-sheet");

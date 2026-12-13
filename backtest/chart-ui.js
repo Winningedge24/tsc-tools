@@ -5642,6 +5642,10 @@
       }
 
       document.addEventListener("pointerdown", function (event) {
+        var sheetNode = event.target && event.target.closest
+          ? event.target.closest(".bt-m-account-sheet, .bt-m-side, .bt-m-account-body, .bt-sheet-body, .bt-dialog, .bt-ind-modal, dialog")
+          : null;
+        if (sheetNode) return;
         var pill = pillDragTarget(event);
         if (pill === "button") return;
         if (pill === "stop" || pill === "target" || pill === "pending") {
