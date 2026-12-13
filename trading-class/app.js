@@ -254,8 +254,79 @@
     return paPath(next, cls);
   }
 
-  function paProject(points, cls) {
-    return paSkip(points, cls + " dash", 18);
+  function paOpenHead(x, y, ux, uy, cls) {
+    var ah = 11;
+    var aw = 5.5;
+    var bx = x - ux * ah;
+    var by = y - uy * ah;
+    return '<path d="M' + (bx - uy * aw) + " " + (by + ux * aw) + " L" + x + " " + y + " L" + (bx + uy * aw) + " " + (by - ux * aw) + '" class="pa-path thin ' + cls + '"/>';
+  }
+
+  function paNib(x, y, ux, uy, cls) {
+    var ah = 8;
+    var aw = 4;
+    var bx = x - ux * ah;
+    var by = y - uy * ah;
+    var points = x + "," + y + " " + (bx - uy * aw) + "," + (by + ux * aw) + " " + (bx + uy * aw) + "," + (by - ux * aw);
+    return '<polygon points="' + points + '" class="pa-head ' + cls + '"/>';
+  }
+
+  function paProjectLabel(x, y, ux, uy, label, tone, fromX, fromY) {
+    var width = 98;
+    var len = Math.sqrt((x - fromX) * (x - fromX) + (y - fromY) * (y - fromY));
+    var ly = Math.min(fromY, y) - 16;
+    if (ly < 16) ly = Math.max(fromY, y) + 18;
+    var lx;
+    var anchor;
+    if (len >= 110 && x - width > fromX + 20) {
+      lx = x - 2;
+      anchor = "end";
+    } else {
+      lx = fromX + 22;
+      anchor = "start";
+      if (lx + width > 634) {
+        lx = 630;
+        anchor = "end";
+      }
+    }
+    if (ly > 248) ly = Math.min(fromY, y) - 14;
+    return paText(lx, ly, label, tone, 12, anchor);
+  }
+
+  function paProject(points, cls, label) {
+    var n = points.length;
+    var from = points[n - 2];
+    var tip = points[n - 1];
+    var u = paUnit(from[0], from[1], tip[0], tip[1]);
+    var head = 11;
+    var su = paUnit(points[0][0], points[0][1], points[1][0], points[1][1]);
+    var gap = Math.min(18, Math.max(8, su.len - head - 10));
+    var pts = [[points[0][0] + su.ux * gap, points[0][1] + su.uy * gap]];
+    for (var i = 1; i < n - 1; i++) pts.push(points[i]);
+    pts.push([tip[0] - u.ux * head, tip[1] - u.uy * head]);
+    var tone = ((cls || "up").split(" ")[0]) || "up";
+    var note = label == null ? "Potential move" : label;
+    var html = paPath(pts, cls + " dash") + paOpenHead(tip[0], tip[1], u.ux, u.uy, tone);
+    if (note) html += paProjectLabel(tip[0], tip[1], u.ux, u.uy, note, tone, from[0], from[1]);
+    return html;
+  }
+
+  function paPointAt(tagX, tagY, tagW, label, tone, tx, ty) {
+    var cx = tagX + tagW / 2;
+    var cy = tagY + 12;
+    var u = paUnit(cx, cy, tx, ty);
+    var halfW = tagW / 2 + 3;
+    var halfH = 14;
+    var edge = Math.min(
+      Math.abs(u.ux) > 0.05 ? halfW / Math.abs(u.ux) : 999,
+      Math.abs(u.uy) > 0.05 ? halfH / Math.abs(u.uy) : 999
+    );
+    var sx = cx + u.ux * edge;
+    var sy = cy + u.uy * edge;
+    var ex = tx - u.ux * 8;
+    var ey = ty - u.uy * 8;
+    var shaft = paPath([[sx, sy], [ex - u.ux * 8, ey - u.uy * 8]], tone + " thin");
+    return paTag(tagX, tagY, tagW, label, tone) + shaft + paNib(ex, ey, u.ux, u.uy, tone);
   }
 
   function paDot(x, y, cls) {
@@ -2023,7 +2094,8 @@
         paLeg(220, 86, 330, 168, "down") +
         paLeg(330, 168, 400, 132, "up") +
         paLeg(400, 132, 530, 220, "down") +
-        paProject([[530, 220], [600, 196]], "down thin") +
+        paProject([[530, 220], [600, 196]], "down thin", "") +
+        paText(620, 248, "Potential move", "down", 12, "end") +
         paText(320, 276, "Markdown, the drop", "down", 18),
         "A staircase of lower peaks and lower valleys."
       );
@@ -2097,7 +2169,7 @@
         paDot(276, 158, "down") +
         paH(188, 360, 186, "down dash") +
         paTag(196, 198, 64, "Stop", "down") +
-        paTag(430, 112, 70, "Enter", "up") +
+        paPointAt(292, 78, 64, "Enter", "up", 276, 158) +
         paText(320, 276, "Past the stop, the idea is wrong", "muted", 15),
         "An uptrend pauses, then turns up. Enter is on the turn. Stop is under the pause."
       );
@@ -2111,7 +2183,8 @@
         paLeg(292, 176, 400, 62, "up") +
         paProject([[400, 62], [560, 40]], "up thin") +
         paTag(64, 224, 64, "Stop", "down") +
-        paTag(456, 88, 70, "Enter", "up") +
+        paDot(360, 104, "up") +
+        paPointAt(392, 128, 64, "Enter", "up", 360, 104) +
         paText(150, 84, "Range", "gold", 14) +
         paText(320, 276, "Stop is back inside the box", "muted", 15),
         "Price leaves a range. Enter is on the break. Stop is back inside the box."
@@ -2127,7 +2200,7 @@
         paDot(318, 214, "down") +
         paH(250, 380, 240, "down dash") +
         paTag(250, 250, 64, "Stop", "down") +
-        paTag(468, 118, 70, "Enter", "up") +
+        paPointAt(386, 164, 64, "Enter", "up", 318, 214) +
         paText(86, 178, "Support", "gold", 14) +
         paText(378, 228, "Poke", "down", 14),
         "Price pokes under support and comes back. Enter is on the return. Stop is past the poke."
@@ -2144,7 +2217,7 @@
         paDot(515, 146, "gold") +
         paH(470, 610, 172, "down dash") +
         paTag(500, 180, 64, "Stop", "down") +
-        paTag(548, 58, 70, "Enter", "up") +
+        paPointAt(428, 142, 64, "Enter", "up", 515, 146) +
         paText(160, 40, "Old trend", "down", 14) +
         paText(500, 78, "Anti", "gold", 14) +
         paText(300, 276, "Stop is past the first pause", "muted", 15),
@@ -2392,7 +2465,8 @@
         '<circle cx="250" cy="150" r="16" class="pa-ring down"/>' +
         paPath([[350, 170], [410, 90], [470, 150]], "up") +
         paLeg(470, 150, 530, 100, "gold") +
-        paProject([[530, 100], [610, 56]], "up thin") +
+        paProject([[530, 100], [610, 56]], "up thin", "") +
+        paText(630, 136, "Potential move", "up", 12, "end") +
         paText(160, 270, "Not an anti", "down", 15) +
         paText(500, 270, "Anti", "gold", 15),
         "A dip inside the old trend beside the first pause after a real break."
