@@ -1873,7 +1873,8 @@
       syncToolButtons(tool);
       applyGesture();
       syncDrawActions();
-      if (phone() && tool !== "select" && tool !== "crosshair") setDrawSheet(false);
+      if (document.body.classList.contains("bt-mobile-replay")) setDrawSheet(false);
+      else if (phone() && tool !== "select" && tool !== "crosshair") setDrawSheet(false);
     }
 
     function syncDrawActions() {
@@ -4776,6 +4777,11 @@
       });
       document.addEventListener("keydown", function (event) {
         if (event.key === "Escape") {
+          var drawBar = $("toolbar");
+          if (drawBar && drawBar.classList.contains("is-open")) {
+            setDrawSheet(false);
+            closeFlyout();
+          }
           closeChartMenu();
           var tree = $("object-tree");
           if (tree) tree.hidden = true;
@@ -4933,7 +4939,7 @@
           }
           if (btn.classList.contains("bt-rail-main")) {
             selectTool(btn.getAttribute("data-tool"));
-            openFlyout(btn.getAttribute("data-group"), btn.parentNode || btn);
+            if (!document.body.classList.contains("bt-mobile-replay")) openFlyout(btn.getAttribute("data-group"), btn.parentNode || btn);
             return;
           }
           if (btn.getAttribute("data-tool")) {
@@ -5019,6 +5025,12 @@
         var fly = $("draw-flyout");
         var inFly = !!(fly && !fly.hidden && (fly.contains(target) || (target.closest && target.closest("[data-flyout], .bt-rail-main"))));
         if (fly && !fly.hidden && !inFly) closeFlyout();
+        var drawBar = $("toolbar");
+        var drawToggle = $("draw-toggle");
+        if (document.body.classList.contains("bt-mobile-replay") && drawBar && drawBar.classList.contains("is-open")) {
+          var inDrawSheet = drawBar.contains(target) || (drawToggle && (target === drawToggle || drawToggle.contains(target))) || (fly && !fly.hidden && fly.contains(target));
+          if (!inDrawSheet) setDrawSheet(false);
+        }
         if (inDrawMenu) return;
         if (settingsCloseTarget(target)) {
           event.preventDefault();
