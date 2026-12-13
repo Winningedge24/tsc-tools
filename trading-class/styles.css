@@ -235,6 +235,10 @@ svg.scene { width: 100%; height: auto; display: block; }
   padding: 28px 24px 22px;
 }
 
+@media (max-width: 880px) {
+  .reader { touch-action: pan-y; }
+}
+
 .reader .crumb { text-align: left; }
 
 .term-title {

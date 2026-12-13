@@ -2284,6 +2284,67 @@
     return course;
   }
 
+  function readerSwipeMobile() {
+    try { return window.matchMedia("(max-width: 880px)").matches; }
+    catch (err) { return false; }
+  }
+
+  function swipeStartsInBlocked(node) {
+    var el = node;
+    while (el && el.nodeType === 1) {
+      var tag = el.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+      var ox = window.getComputedStyle(el).overflowX;
+      if ((ox === "auto" || ox === "scroll" || ox === "overlay") && el.scrollWidth > el.clientWidth + 1) return true;
+      if (el.classList && el.classList.contains("reader")) break;
+      el = el.parentElement;
+    }
+    return false;
+  }
+
+  function bindReaderSwipe() {
+    var reader = document.querySelector("#app .reader");
+    if (!reader) return;
+    var start = null;
+
+    function reset() { start = null; }
+
+    reader.addEventListener("touchstart", function (event) {
+      reset();
+      if (!readerSwipeMobile() || !event.touches || event.touches.length !== 1) return;
+      if (swipeStartsInBlocked(event.target)) return;
+      var touch = event.touches[0];
+      start = { x: touch.clientX, y: touch.clientY, id: touch.identifier };
+    }, { passive: true });
+
+    reader.addEventListener("touchmove", function (event) {
+      if (!start || !event.touches || event.touches.length !== 1) {
+        reset();
+        return;
+      }
+      if (event.touches[0].identifier !== start.id) reset();
+    }, { passive: true });
+
+    reader.addEventListener("touchend", function (event) {
+      if (!start) return;
+      var touch = null;
+      var changed = event.changedTouches || [];
+      for (var i = 0; i < changed.length; i++) {
+        if (changed[i].identifier === start.id) touch = changed[i];
+      }
+      var from = start;
+      reset();
+      if (!touch || (event.touches && event.touches.length)) return;
+      var dx = touch.clientX - from.x;
+      var dy = touch.clientY - from.y;
+      if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy) * 1.4) return;
+      var button = document.getElementById(dx < 0 ? "page-next" : "page-back");
+      if (button) button.click();
+    }, { passive: true });
+
+    reader.addEventListener("touchcancel", reset, { passive: true });
+  }
+
   function renderRead(course, id, page) {
     course = resolveRead(course, id);
     var current = book(course);
@@ -2326,6 +2387,7 @@
       var next = list[chapter.number];
       location.hash = next ? readHash(course, next.id, 0) : coverHash(course);
     });
+    bindReaderSwipe();
   }
 
   function infoHtml(item) {
