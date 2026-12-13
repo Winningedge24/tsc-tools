@@ -5600,7 +5600,89 @@
     }).join("");
   }
 
+  function openDbHelp() {
+    var dialog = $("db-help-dialog");
+    if (!dialog || !dialog.showModal) return;
+    showDbHelpTab("key");
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function closeDbHelp() {
+    var dialog = $("db-help-dialog");
+    if (dialog && dialog.open && dialog.close) dialog.close();
+  }
+
+  function showDbHelpTab(name) {
+    var csv = name === "csv";
+    var keyTab = $("db-help-tab-key");
+    var csvTab = $("db-help-tab-csv");
+    var keyPanel = $("db-help-panel-key");
+    var csvPanel = $("db-help-panel-csv");
+    if (keyTab) {
+      keyTab.setAttribute("aria-selected", csv ? "false" : "true");
+      keyTab.tabIndex = csv ? -1 : 0;
+    }
+    if (csvTab) {
+      csvTab.setAttribute("aria-selected", csv ? "true" : "false");
+      csvTab.tabIndex = csv ? 0 : -1;
+    }
+    if (keyPanel) keyPanel.hidden = csv;
+    if (csvPanel) csvPanel.hidden = !csv;
+    var dialog = $("db-help-dialog");
+    var body = dialog ? dialog.querySelector(".bt-sheet-body") : null;
+    if (body) body.scrollTop = 0;
+  }
+
+  function bindDbHelp() {
+    document.querySelectorAll("[data-db-help]").forEach(function (btn) {
+      if (btn.getAttribute("data-db-help-bound") === "1") return;
+      btn.setAttribute("data-db-help-bound", "1");
+      btn.addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        openDbHelp();
+      });
+    });
+    if ($("db-help-close")) {
+      $("db-help-close").addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeDbHelp();
+      });
+    }
+    if ($("db-help-tab-key")) $("db-help-tab-key").addEventListener("click", function () { showDbHelpTab("key"); });
+    if ($("db-help-tab-csv")) $("db-help-tab-csv").addEventListener("click", function () { showDbHelpTab("csv"); });
+    var tabs = $("db-help-tabs");
+    if (tabs) {
+      tabs.addEventListener("keydown", function (event) {
+        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        event.preventDefault();
+        var next = event.key === "ArrowRight" ? "csv" : "key";
+        showDbHelpTab(next);
+        var focus = $(next === "csv" ? "db-help-tab-csv" : "db-help-tab-key");
+        if (focus && focus.focus) focus.focus();
+      });
+    }
+    var dialog = $("db-help-dialog");
+    if (!dialog || dialog.getAttribute("data-db-help-bound") === "1") return;
+    dialog.setAttribute("data-db-help-bound", "1");
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" || !dialog.open) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeDbHelp();
+    }, true);
+    dialog.addEventListener("click", function (event) {
+      var sheet = dialog.querySelector(".bt-sheet");
+      if (sheet && sheet.contains(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeDbHelp();
+    }, true);
+  }
+
   function bind() {
+    bindDbHelp();
     bindHistoricalDates();
     fillSelects();
     applySavedTheme(readSavedTheme());
@@ -6470,6 +6552,9 @@
     });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
+        var helpDialog = $("db-help-dialog");
+        var helpTarget = event.target && event.target.closest && event.target.closest("#db-help-dialog");
+        if (helpDialog && (helpDialog.open || helpTarget)) return;
         var symbolDialog = $("symbol-dialog");
         if (symbolDialog && symbolDialog.open) {
           event.preventDefault();

@@ -10,7 +10,7 @@
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
-  <link rel="stylesheet" href="backtest.css?v=56">
+  <link rel="stylesheet" href="backtest.css?v=57">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -173,6 +173,14 @@
               <button type="button" class="btn primary" id="db-verify">Verify &amp; Save</button>
               <button type="button" class="btn" id="db-clear">Disconnect</button>
             </div>
+            <button type="button" class="btn bt-db-help" id="db-help" data-db-help aria-haspopup="dialog" aria-controls="db-help-dialog">
+              <svg class="bt-db-help-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M9.5 9.5a2.5 2.5 0 1 1 3.2 2.4c-.7.3-1.2.9-1.2 1.6V14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                <circle cx="11.5" cy="16.7" r="1" fill="currentColor"/>
+              </svg>
+              Help &amp; Support
+            </button>
             <p class="bt-db-status" id="db-key-status">Paste your personal db- key, then verify it. Signed in, it also syncs to your other devices.</p>
             <p class="note"><a href="https://databento.com/portal/keys" target="_blank" rel="noopener">Databento API keys</a></p>
 
@@ -1353,6 +1361,14 @@
             <input id="switch-db-key" type="password" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="db-…" aria-describedby="switch-key-status">
           </label>
           <button type="button" class="btn" id="switch-key-save">Save key</button>
+          <button type="button" class="bt-db-help-link" id="switch-db-help" data-db-help aria-haspopup="dialog" aria-controls="db-help-dialog">
+            <svg class="bt-db-help-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M9.5 9.5a2.5 2.5 0 1 1 3.2 2.4c-.7.3-1.2.9-1.2 1.6V14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <circle cx="11.5" cy="16.7" r="1" fill="currentColor"/>
+            </svg>
+            Help &amp; Support
+          </button>
           <p class="bt-db-status" id="switch-key-status"></p>
         </div>
         <p class="bt-db-map" id="switch-map">Type a CME root such as MNQ, ES, or CL.</p>
@@ -1366,6 +1382,330 @@
         </div>
       </div>
     </form>
+  </dialog>
+  <dialog class="bt-dialog" id="db-help-dialog" aria-labelledby="db-help-title">
+    <div class="bt-sheet">
+      <div class="bt-sheet-head bt-db-guide-head">
+        <h2 id="db-help-title">Help &amp; Support</h2>
+        <div class="bt-db-guide-tabs" id="db-help-tabs" role="tablist" aria-label="Help guides">
+          <button type="button" role="tab" id="db-help-tab-key" aria-selected="true" aria-controls="db-help-panel-key" tabindex="0">Databento API Key</button>
+          <button type="button" role="tab" id="db-help-tab-csv" aria-selected="false" aria-controls="db-help-panel-csv" tabindex="-1">CSV Download Guide</button>
+        </div>
+        <button type="button" class="bt-db-guide-x" id="db-help-close" aria-label="Close">
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4 L12 12 M12 4 L4 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="bt-sheet-body">
+        <div class="bt-db-guide-panel" id="db-help-panel-key" role="tabpanel" aria-labelledby="db-help-tab-key">
+          <p class="bt-db-guide-lead">How to get your Databento API key</p>
+          <ol class="bt-db-guide-steps">
+            <li class="bt-db-step">
+              <div class="bt-db-step-copy">
+                <span class="bt-db-step-num">1</span>
+                <div>
+                  <h3>Sign up or log in at Databento</h3>
+                  <p>Open the Databento portal and create an account or sign in. New accounts include free starter credit.</p>
+                  <a class="btn primary bt-db-guide-link" href="https://databento.com/portal/keys" target="_blank" rel="noopener">Open Databento Portal ↗</a>
+                </div>
+              </div>
+              <div class="bt-db-figure" role="img" aria-label="Databento sign-up page with Create free account highlighted and a free starter credit callout">
+                <svg viewBox="0 0 640 236" aria-hidden="true">
+                  <rect class="win" x="8" y="8" width="624" height="220" rx="14"/>
+                  <rect class="bar" x="9" y="9" width="622" height="36" rx="13"/>
+                  <rect class="bar" x="9" y="28" width="622" height="17"/>
+                  <line class="rule" x1="20" y1="45" x2="620" y2="45"/>
+                  <circle class="dot-r" cx="30" cy="27" r="5"/>
+                  <circle class="dot-y" cx="48" cy="27" r="5"/>
+                  <circle class="dot-g" cx="66" cy="27" r="5"/>
+                  <rect class="url" x="86" y="16" width="168" height="22" rx="11"/>
+                  <text class="muted" font-size="12" x="170" y="31" text-anchor="middle">databento.com</text>
+                  <rect class="soft" x="24" y="64" width="172" height="108" rx="12"/>
+                  <text class="on-soft" font-size="14" font-weight="700" x="110" y="104" text-anchor="middle">Free starter</text>
+                  <text class="on-soft" font-size="14" font-weight="700" x="110" y="124" text-anchor="middle">credit</text>
+                  <text class="muted" font-size="12" x="110" y="148" text-anchor="middle">New accounts</text>
+                  <rect class="card" x="216" y="60" width="396" height="152" rx="12"/>
+                  <text font-size="15" font-weight="700" x="236" y="88">Sign up or log in</text>
+                  <rect class="field" x="236" y="100" width="356" height="28" rx="7"/>
+                  <text class="muted" font-size="12" x="248" y="119">you@email.com</text>
+                  <rect class="field" x="236" y="136" width="356" height="28" rx="7"/>
+                  <text class="muted" font-size="12" x="248" y="155">Password</text>
+                  <rect class="accent" x="236" y="172" width="356" height="30" rx="8"/>
+                  <text class="on-accent" font-size="13" font-weight="700" x="414" y="192" text-anchor="middle">Create free account</text>
+                  <rect class="ring" x="230" y="166" width="368" height="42" rx="11"/>
+                  <path class="arrow" d="M196 118 C214 118 214 187 226 187"/>
+                  <path class="arrow" d="M218 181 L228 187 L218 193"/>
+                </svg>
+              </div>
+            </li>
+            <li class="bt-db-step">
+              <div class="bt-db-step-copy">
+                <span class="bt-db-step-num">2</span>
+                <div>
+                  <h3>Open API Keys in the Portal</h3>
+                  <p>In the Databento portal, choose API Keys in the left sidebar.</p>
+                </div>
+              </div>
+              <div class="bt-db-figure" role="img" aria-label="Databento portal sidebar with API Keys highlighted">
+                <svg viewBox="0 0 640 236" aria-hidden="true">
+                  <rect class="win" x="8" y="8" width="624" height="220" rx="14"/>
+                  <rect class="bar" x="9" y="9" width="622" height="36" rx="13"/>
+                  <rect class="bar" x="9" y="28" width="622" height="17"/>
+                  <line class="rule" x1="20" y1="45" x2="620" y2="45"/>
+                  <circle class="dot-r" cx="30" cy="27" r="5"/>
+                  <circle class="dot-y" cx="48" cy="27" r="5"/>
+                  <circle class="dot-g" cx="66" cy="27" r="5"/>
+                  <rect class="url" x="86" y="16" width="220" height="22" rx="11"/>
+                  <text class="muted" font-size="12" x="196" y="31" text-anchor="middle">databento.com/portal</text>
+                  <rect class="card" x="24" y="60" width="188" height="152" rx="12"/>
+                  <text class="muted" font-size="12" font-weight="700" x="40" y="86">Portal</text>
+                  <text font-size="13" x="48" y="114">Catalog</text>
+                  <rect class="hi" x="36" y="124" width="164" height="32" rx="8"/>
+                  <text class="on-soft" font-size="13" font-weight="700" x="48" y="145">API Keys</text>
+                  <rect class="ring" x="30" y="118" width="176" height="44" rx="10"/>
+                  <text font-size="13" x="48" y="180">Billing</text>
+                  <text font-size="13" x="48" y="204">Usage</text>
+                  <rect class="card" x="228" y="60" width="384" height="152" rx="12"/>
+                  <text font-size="15" font-weight="700" x="248" y="92">API Keys</text>
+                  <text class="muted" font-size="12" x="248" y="114">Manage keys for this account</text>
+                  <line class="rule" x1="248" y1="128" x2="588" y2="128"/>
+                  <text class="muted" font-size="12" font-weight="700" x="248" y="152">Name</text>
+                  <text class="muted" font-size="12" font-weight="700" x="430" y="152">Created</text>
+                  <text class="muted" font-size="13" x="248" y="184">No keys yet</text>
+                  <path class="arrow" d="M206 140 H222"/>
+                  <path class="arrow" d="M214 134 L224 140 L214 146"/>
+                </svg>
+              </div>
+            </li>
+            <li class="bt-db-step">
+              <div class="bt-db-step-copy">
+                <span class="bt-db-step-num">3</span>
+                <div>
+                  <h3>Create and copy your key</h3>
+                  <p>Click Create API key, name it (for example TSC Tools), and copy the generated db- secret. Databento shows it only once.</p>
+                </div>
+              </div>
+              <div class="bt-db-figure" role="img" aria-label="Create API key form named TSC Tools with the secret and Copy button highlighted">
+                <svg viewBox="0 0 640 268" aria-hidden="true">
+                  <rect class="win" x="8" y="8" width="624" height="252" rx="14"/>
+                  <rect class="bar" x="9" y="9" width="622" height="36" rx="13"/>
+                  <rect class="bar" x="9" y="28" width="622" height="17"/>
+                  <line class="rule" x1="20" y1="45" x2="620" y2="45"/>
+                  <circle class="dot-r" cx="30" cy="27" r="5"/>
+                  <circle class="dot-y" cx="48" cy="27" r="5"/>
+                  <circle class="dot-g" cx="66" cy="27" r="5"/>
+                  <rect class="url" x="86" y="16" width="268" height="22" rx="11"/>
+                  <text class="muted" font-size="12" x="220" y="31" text-anchor="middle">databento.com/portal/keys</text>
+                  <text font-size="15" font-weight="700" x="28" y="84">API keys</text>
+                  <rect class="accent" x="430" y="62" width="178" height="32" rx="8"/>
+                  <text class="on-accent" font-size="13" font-weight="700" x="519" y="83" text-anchor="middle">Create API key</text>
+                  <rect class="ring" x="424" y="56" width="190" height="44" rx="11"/>
+                  <text class="muted" font-size="12" font-weight="700" x="28" y="114">Name</text>
+                  <rect class="field" x="28" y="130" width="360" height="34" rx="8"/>
+                  <text font-size="14" font-weight="700" x="42" y="152">TSC Tools</text>
+                  <rect class="ring" x="22" y="124" width="372" height="46" rx="11"/>
+                  <rect class="warn" x="28" y="184" width="580" height="64" rx="10"/>
+                  <text class="on-warn" font-size="12" font-weight="700" x="44" y="206">Shown only once</text>
+                  <text class="mono" font-size="14" font-weight="700" x="44" y="230">db-7H3k9pQ2aL8mN4wR6t</text>
+                  <rect class="card" x="468" y="198" width="116" height="32" rx="8"/>
+                  <text font-size="13" font-weight="700" x="526" y="219" text-anchor="middle">Copy</text>
+                  <rect class="ring" x="462" y="192" width="128" height="44" rx="11"/>
+                </svg>
+              </div>
+            </li>
+            <li class="bt-db-step">
+              <div class="bt-db-step-copy">
+                <span class="bt-db-step-num">4</span>
+                <div>
+                  <h3>Paste and verify in TSC Tools</h3>
+                  <p>Paste the db- key into the Backtest field and click Verify &amp; Save. Signed in, your key syncs securely to your account and stays private.</p>
+                </div>
+              </div>
+              <div class="bt-db-figure" role="img" aria-label="TSC Tools Databento API key field with the key pasted and Verify and Save highlighted">
+                <svg viewBox="0 0 640 236" aria-hidden="true">
+                  <rect class="win" x="8" y="8" width="624" height="220" rx="14"/>
+                  <text font-size="15" font-weight="700" x="28" y="40">TSC Tools</text>
+                  <text class="muted" font-size="12" x="128" y="40">Backtesting</text>
+                  <line class="rule" x1="20" y1="54" x2="620" y2="54"/>
+                  <rect class="accent" x="28" y="68" width="112" height="28" rx="14"/>
+                  <text class="on-accent" font-size="12" font-weight="700" x="84" y="87" text-anchor="middle">Databento</text>
+                  <rect class="field" x="148" y="68" width="112" height="28" rx="14"/>
+                  <text font-size="12" x="204" y="87" text-anchor="middle">Upload CSV</text>
+                  <rect class="field" x="268" y="68" width="112" height="28" rx="14"/>
+                  <text font-size="12" x="324" y="87" text-anchor="middle">Saved data</text>
+                  <rect class="soft" x="478" y="84" width="64" height="22" rx="11"/>
+                  <text class="on-soft" font-size="12" font-weight="700" x="510" y="99" text-anchor="middle">Click</text>
+                  <path class="arrow" d="M510 110 V124"/>
+                  <path class="arrow" d="M504 116 L510 126 L516 116"/>
+                  <text class="muted" font-size="12" font-weight="700" x="28" y="116">Databento API key</text>
+                  <rect class="field" x="28" y="134" width="360" height="36" rx="8"/>
+                  <rect class="hi" x="40" y="142" width="228" height="20" rx="4"/>
+                  <text class="mono" font-size="13" font-weight="700" x="48" y="157">db-7H3k9pQ2aL8mN4wR6t</text>
+                  <rect class="ring" x="22" y="128" width="372" height="48" rx="11"/>
+                  <rect class="accent" x="412" y="134" width="196" height="36" rx="8"/>
+                  <text class="on-accent" font-size="13" font-weight="700" x="510" y="157" text-anchor="middle">Verify &amp; Save</text>
+                  <rect class="ring" x="406" y="128" width="208" height="48" rx="11"/>
+                  <text class="muted" font-size="12" x="28" y="204">Saved privately on your signed-in account</text>
+                </svg>
+              </div>
+            </li>
+          </ol>
+          <section class="bt-db-guide-support" aria-label="Troubleshooting and support">
+            <h3>Troubleshooting / Support</h3>
+            <ul>
+              <li>The key must start with <code>db-</code>. A missing prefix is rejected.</li>
+              <li>An expired or revoked key fails verification. Create a new key in the portal.</li>
+              <li>If Verify &amp; Save does not finish, refresh the page and paste the key again.</li>
+              <li>Still stuck? Ask in the Traders Support Collective Discord.</li>
+            </ul>
+          </section>
+        </div>
+        <div class="bt-db-guide-panel" id="db-help-panel-csv" role="tabpanel" aria-labelledby="db-help-tab-csv" hidden>
+          <p class="bt-db-guide-lead">How to export a historical bar CSV</p>
+          <ol class="bt-db-guide-steps">
+            <li class="bt-db-step">
+              <div class="bt-db-step-copy">
+                <span class="bt-db-step-num">1</span>
+                <div>
+                  <h3>Open the export screen</h3>
+                  <p>Open your platform’s Historical Data, Chart Export, or Account History area. TradingView calls this Export chart data. NinjaTrader uses Historical Data → Export. Many brokers and prop firms have a data export too.</p>
+                </div>
+              </div>
+              <div class="bt-db-figure" role="img" aria-label="Platform menu with Historical Data highlighted and examples for TradingView, NinjaTrader, and broker export">
+                <svg viewBox="0 0 640 248" aria-hidden="true">
+                  <rect class="win" x="8" y="8" width="624" height="232" rx="14"/>
+                  <text font-size="15" font-weight="700" x="28" y="40">Your platform</text>
+                  <text class="muted" font-size="12" x="156" y="40">Historical data</text>
+                  <line class="rule" x1="20" y1="54" x2="620" y2="54"/>
+                  <rect class="card" x="24" y="70" width="220" height="154" rx="12"/>
+                  <text font-size="13" x="40" y="98">Chart</text>
+                  <rect class="hi" x="36" y="112" width="196" height="34" rx="8"/>
+                  <text class="on-soft" font-size="13" font-weight="700" x="48" y="134">Historical Data</text>
+                  <rect class="ring" x="30" y="106" width="208" height="46" rx="11"/>
+                  <text font-size="13" x="40" y="176">Account History</text>
+                  <text font-size="13" x="40" y="204">Data export</text>
+                  <rect class="card" x="260" y="70" width="348" height="154" rx="12"/>
+                  <text font-size="12" font-weight="700" x="278" y="100">TradingView</text>
+                  <text class="muted" font-size="12" x="278" y="118">Export chart data</text>
+                  <text font-size="12" font-weight="700" x="278" y="146">NinjaTrader</text>
+                  <text class="muted" font-size="12" x="278" y="164">Historical Data → Export</text>
+                  <text font-size="12" font-weight="700" x="278" y="192">Broker or prop firm</text>
+                  <text class="muted" font-size="12" x="278" y="210">Data export</text>
+                  <path class="arrow" d="M244 129 H256"/>
+                  <path class="arrow" d="M248 123 L258 129 L248 135"/>
+                </svg>
+              </div>
+            </li>
+            <li class="bt-db-step">
+              <div class="bt-db-step-copy">
+                <span class="bt-db-step-num">2</span>
+                <div>
+                  <h3>Choose symbol, timeframe, and dates</h3>
+                  <p>Pick the symbol, a timeframe such as 1m or 15m, and the date range. Export the bars as a .csv file.</p>
+                </div>
+              </div>
+              <div class="bt-db-figure" role="img" aria-label="Export form with symbol MNQ, 1m timeframe highlighted beside 15m, a date range, and Export csv">
+                <svg viewBox="0 0 640 236" aria-hidden="true">
+                  <rect class="win" x="8" y="8" width="624" height="220" rx="14"/>
+                  <text font-size="15" font-weight="700" x="28" y="40">Export bars</text>
+                  <line class="rule" x1="20" y1="54" x2="620" y2="54"/>
+                  <text class="muted" font-size="12" font-weight="700" x="28" y="80">Symbol</text>
+                  <rect class="field" x="28" y="88" width="180" height="32" rx="8"/>
+                  <text font-size="14" font-weight="700" x="42" y="109">MNQ</text>
+                  <text class="muted" font-size="12" font-weight="700" x="232" y="80">Timeframe</text>
+                  <rect class="accent" x="232" y="88" width="72" height="32" rx="8"/>
+                  <text class="on-accent" font-size="13" font-weight="700" x="268" y="109" text-anchor="middle">1m</text>
+                  <rect class="ring" x="226" y="82" width="84" height="44" rx="11"/>
+                  <rect class="field" x="320" y="88" width="72" height="32" rx="8"/>
+                  <text font-size="13" font-weight="700" x="356" y="109" text-anchor="middle">15m</text>
+                  <rect class="field" x="404" y="88" width="64" height="32" rx="8"/>
+                  <text font-size="13" x="436" y="109" text-anchor="middle">1h</text>
+                  <text class="muted" font-size="12" font-weight="700" x="28" y="146">Date range</text>
+                  <rect class="field" x="28" y="154" width="168" height="32" rx="8"/>
+                  <text class="muted" font-size="13" x="42" y="175">2024-01-01</text>
+                  <text class="muted" font-size="13" x="206" y="175">to</text>
+                  <rect class="field" x="228" y="154" width="168" height="32" rx="8"/>
+                  <text class="muted" font-size="13" x="242" y="175">2024-06-01</text>
+                  <rect class="accent" x="420" y="154" width="188" height="32" rx="8"/>
+                  <text class="on-accent" font-size="13" font-weight="700" x="514" y="175" text-anchor="middle">Export .csv</text>
+                  <rect class="ring" x="414" y="148" width="200" height="44" rx="11"/>
+                </svg>
+              </div>
+            </li>
+            <li class="bt-db-step">
+              <div class="bt-db-step-copy">
+                <span class="bt-db-step-num">3</span>
+                <div>
+                  <h3>Check the OHLCV columns</h3>
+                  <p>The CSV needs time or timestamp, open, high, low, and close. Volume is optional.</p>
+                </div>
+              </div>
+              <div class="bt-db-figure" role="img" aria-label="Spreadsheet with time, open, high, low, close, and optional volume columns highlighted">
+                <svg viewBox="0 0 640 220" aria-hidden="true">
+                  <rect class="win" x="8" y="8" width="624" height="204" rx="14"/>
+                  <text font-size="15" font-weight="700" x="28" y="40">bars.csv</text>
+                  <text class="muted" font-size="12" x="108" y="40">OHLCV columns</text>
+                  <line class="rule" x1="20" y1="54" x2="620" y2="54"/>
+                  <rect class="hi" x="24" y="68" width="592" height="36" rx="8"/>
+                  <rect class="ring" x="18" y="62" width="604" height="48" rx="11"/>
+                  <text class="on-soft" font-size="12" font-weight="700" x="36" y="91">time</text>
+                  <text class="on-soft" font-size="12" font-weight="700" x="124" y="91">open</text>
+                  <text class="on-soft" font-size="12" font-weight="700" x="214" y="91">high</text>
+                  <text class="on-soft" font-size="12" font-weight="700" x="304" y="91">low</text>
+                  <text class="on-soft" font-size="12" font-weight="700" x="384" y="91">close</text>
+                  <text class="on-soft" font-size="12" font-weight="700" x="484" y="91">volume</text>
+                  <text class="mono" font-size="12" x="36" y="128">09:30</text>
+                  <text class="mono" font-size="12" x="124" y="128">18420.50</text>
+                  <text class="mono" font-size="12" x="214" y="128">18428.00</text>
+                  <text class="mono" font-size="12" x="304" y="128">18416.25</text>
+                  <text class="mono" font-size="12" x="384" y="128">18425.75</text>
+                  <text class="mono muted" font-size="12" x="484" y="128">12840</text>
+                  <text class="mono muted" font-size="12" x="36" y="156">09:31</text>
+                  <text class="mono muted" font-size="12" x="124" y="156">18425.75</text>
+                  <text class="mono muted" font-size="12" x="214" y="156">18431.50</text>
+                  <text class="mono muted" font-size="12" x="304" y="156">18422.00</text>
+                  <text class="mono muted" font-size="12" x="384" y="156">18430.25</text>
+                  <text class="mono muted" font-size="12" x="484" y="156">9640</text>
+                  <text class="muted" font-size="12" x="28" y="192">time can also be named timestamp · volume is optional</text>
+                </svg>
+              </div>
+            </li>
+            <li class="bt-db-step">
+              <div class="bt-db-step-copy">
+                <span class="bt-db-step-num">4</span>
+                <div>
+                  <h3>Select the CSV in TSC Tools</h3>
+                  <p>In Backtesting Replay, open the Upload CSV tab and select the file with Import CSV / TXT.</p>
+                </div>
+              </div>
+              <div class="bt-db-figure" role="img" aria-label="TSC Tools Upload CSV tab with MNQ_1m.csv and Import CSV / TXT highlighted">
+                <svg viewBox="0 0 640 236" aria-hidden="true">
+                  <rect class="win" x="8" y="8" width="624" height="220" rx="14"/>
+                  <text font-size="15" font-weight="700" x="28" y="40">TSC Tools</text>
+                  <text class="muted" font-size="12" x="124" y="40">Backtesting Replay</text>
+                  <line class="rule" x1="20" y1="54" x2="620" y2="54"/>
+                  <rect class="field" x="28" y="70" width="112" height="28" rx="14"/>
+                  <text font-size="12" font-weight="700" x="84" y="89" text-anchor="middle">Databento</text>
+                  <rect class="accent" x="148" y="70" width="124" height="28" rx="14"/>
+                  <text class="on-accent" font-size="12" font-weight="700" x="210" y="89" text-anchor="middle">Upload CSV</text>
+                  <rect class="field" x="280" y="70" width="112" height="28" rx="14"/>
+                  <text font-size="12" x="336" y="89" text-anchor="middle">Saved data</text>
+                  <rect class="dash" x="28" y="116" width="584" height="92" rx="12"/>
+                  <rect class="soft" x="48" y="146" width="148" height="32" rx="8"/>
+                  <text class="on-soft" font-size="12" font-weight="700" x="122" y="167" text-anchor="middle">MNQ_1m.csv</text>
+                  <path class="arrow" d="M204 162 H232"/>
+                  <path class="arrow" d="M224 156 L234 162 L224 168"/>
+                  <rect class="accent" x="244" y="146" width="196" height="32" rx="8"/>
+                  <text class="on-accent" font-size="13" font-weight="700" x="342" y="167" text-anchor="middle">Import CSV / TXT</text>
+                  <rect class="ring" x="238" y="140" width="208" height="44" rx="11"/>
+                  <text class="muted" font-size="12" x="462" y="167">select the file</text>
+                </svg>
+              </div>
+            </li>
+          </ol>
+          <p class="bt-db-guide-note">If the headers are unusual, this page asks you to map the columns. Times without a timezone are read as US Eastern.</p>
+        </div>
+      </div>
+    </div>
   </dialog>
   <script src="vendor/lightweight-charts.standalone.production.js"></script>
   <script src="../journal/guide.js?v=9"></script>
@@ -1385,6 +1725,6 @@
   <script src="../assets/site-nav.js?v=22"></script>
   <script src="databento.js?v=5"></script>
   <button type="button" class="bt-jump-backdrop" id="jump-backdrop" hidden aria-label="Close date and time picker"></button>
-  <script src="backtest.js?v=55"></script>
+  <script src="backtest.js?v=56"></script>
 </body>
 </html>
