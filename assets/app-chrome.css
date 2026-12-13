@@ -147,31 +147,74 @@ html[data-theme="dark"] #db-help-dialog::backdrop { background: rgba(0, 0, 0, 0.
 
 .bt-db-guide-x svg { width: 16px; height: 16px; display: block; }
 
-.bt-db-guide-tabs {
+/* Segmented pill toggle. Active is a dark-emerald pill with a light inner
+   edge and an emerald outer ring. Inactive stays a bordered pill. */
+#db-help-dialog .bt-db-guide-tabs {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
+  padding: 5px;
+  border-radius: 999px;
+  border: 1px solid #d3e0dc;
+  background: #eef4f2;
 }
 
-.bt-db-guide-tabs button {
+#db-help-dialog .bt-db-guide-tabs button {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 36px;
-  padding: 6px 12px;
+  min-height: 38px;
+  padding: 7px 14px;
   border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--ink);
+  border: 1.5px solid #c3cdd4;
+  background: #fff;
+  color: #1a1f26;
   font: inherit;
   font-weight: 700;
-  font-size: 0.84rem;
+  font-size: 0.86rem;
+  line-height: 1.2;
+  text-align: center;
   cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  box-shadow: none;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
 
-.bt-db-guide-tabs button[aria-selected="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
+#db-help-dialog .bt-db-guide-tabs button:hover:not([aria-selected="true"]) {
+  border-color: #0f5c56;
+  color: #0c4a45;
+}
+
+#db-help-dialog .bt-db-guide-tabs button[aria-selected="true"] {
+  background: #0c4a45;
+  border: 1.5px solid #f4fffd;
   color: #fff;
+  font-weight: 800;
+  box-shadow: 0 0 0 1.5px #0c4a45;
+}
+
+html[data-theme="dark"] #db-help-dialog .bt-db-guide-tabs {
+  border-color: #345851;
+  background: #10171c;
+}
+
+html[data-theme="dark"] #db-help-dialog .bt-db-guide-tabs button {
+  background: #1a242c;
+  border-color: #6a9088;
+  color: #d7ebe6;
+}
+
+html[data-theme="dark"] #db-help-dialog .bt-db-guide-tabs button:hover:not([aria-selected="true"]) {
+  border-color: #8ee0d6;
+  color: #e8fffb;
+  background: #1c2c2a;
+}
+
+html[data-theme="dark"] #db-help-dialog .bt-db-guide-tabs button[aria-selected="true"] {
+  background: #0c4a45;
+  border-color: #e7fffb;
+  color: #fff;
+  box-shadow: 0 0 0 1.5px #4db8ad;
 }
 
 #db-help-dialog .tsc-help-body {
@@ -184,6 +227,15 @@ html[data-theme="dark"] #db-help-dialog::backdrop { background: rgba(0, 0, 0, 0.
 }
 
 .bt-db-guide-panel[hidden] { display: none !important; }
+
+#db-help-dialog .bt-db-guide-panel:not([hidden]) {
+  animation: tsc-help-panel-in 180ms ease;
+}
+
+@keyframes tsc-help-panel-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
 
 .bt-db-guide-lead {
   margin: 0 0 12px;
@@ -208,9 +260,13 @@ html[data-theme="dark"] #db-help-dialog::backdrop { background: rgba(0, 0, 0, 0.
 .tsc-help-callout {
   margin: 0 0 16px;
   padding: 14px;
-  border: 1px solid var(--accent);
+  border: 1.5px dashed #0f5c56;
   border-radius: 14px;
   background: var(--accent-soft);
+}
+
+html[data-theme="dark"] #db-help-dialog .tsc-help-callout {
+  border-color: #9aeee4;
 }
 
 .tsc-help-kicker {
@@ -247,12 +303,16 @@ html[data-theme="dark"] #db-help-dialog::backdrop { background: rgba(0, 0, 0, 0.
 .bt-db-step {
   margin: 0;
   padding: 12px;
-  border: 1px solid var(--line);
+  border: 1.5px dashed #0f5c56;
   border-radius: 14px;
   background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+html[data-theme="dark"] #db-help-dialog .bt-db-step {
+  border-color: #9aeee4;
 }
 
 .bt-db-step-copy { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
@@ -548,6 +608,11 @@ a.tsc-help-btn:focus-visible {
 
 @media (min-width: 881px) and (prefers-reduced-motion: reduce) {
   body { transition: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #db-help-dialog .bt-db-guide-panel:not([hidden]) { animation: none; }
+  #db-help-dialog .bt-db-guide-tabs button { transition: none; }
 }
 
 @media (max-width: 768px) {
