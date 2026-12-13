@@ -7205,6 +7205,14 @@
     return nick ? title + " (" + nick + ")" : title;
   }
 
+  function mobileAccountLabel(acct) {
+    if (!acct) return "No account";
+    if (acct.stage === "funded") return "Funded";
+    var size = sizeLabel(acct.accountSize).replace(/^\$/, "");
+    var nick = String(acct.nickname || "").trim().replace(/^Eval\s*/i, "");
+    return nick ? size + " Eval " + nick : size + " Eval";
+  }
+
   function accountByN(n) {
     var found = null;
     (S.accounts || []).forEach(function (acct) {
@@ -8503,7 +8511,7 @@
     var label = $("acct-label");
     var chips = $("acct-chips");
     var now = $("acct-now");
-    if (label) label.textContent = accountButtonLabel(acct);
+    if (label) label.textContent = document.body.classList.contains("bt-mobile-replay") ? mobileAccountLabel(acct) : accountButtonLabel(acct);
     if (chips) chips.innerHTML = acct ? plChip("RP&L", realizedPnl(acct.n)) + plChip("UP&L", openPnlFor(acct.n)) : "";
     if (now) {
       now.hidden = !acct;
@@ -9748,6 +9756,7 @@
       });
     }
     applyMobilePanel(readMobilePanel());
+    renderAccountSwitcher();
   }
 
   var MOBILE_PANEL_KEY = "tsc-bt-m-panel";
@@ -9766,8 +9775,9 @@
     var btn = $("bt-m-panel-toggle");
     if (btn) {
       btn.setAttribute("aria-expanded", open ? "true" : "false");
-      btn.setAttribute("aria-label", open ? "Hide orders" : "Show orders");
-      btn.textContent = open ? "›" : "‹";
+      btn.setAttribute("aria-label", open ? "Close order panel" : "Open order panel");
+      var chev = btn.querySelector(".bt-m-panel-chev");
+      if (chev) chev.textContent = open ? "›" : "‹";
     }
     if (window.requestAnimationFrame) {
       requestAnimationFrame(function () { requestAnimationFrame(refitMobileChart); });
@@ -9787,6 +9797,7 @@
     mobileHomes = null;
     document.body.classList.remove("bt-mobile-replay");
     document.body.classList.remove("is-m-panel");
+    renderAccountSwitcher();
     for (var i = homes.length - 1; i >= 0; i--) {
       var home = homes[i];
       if (!home.el || !home.parent) continue;

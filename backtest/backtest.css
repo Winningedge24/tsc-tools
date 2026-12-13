@@ -6754,22 +6754,38 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   body.bt-mobile-replay .bt-m-panel-tab {
     position: absolute;
     z-index: 36;
-    right: 84px;
-    bottom: 46px;
-    width: 32px;
-    height: 26px;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    width: 24px;
+    height: 52px;
     margin: 0;
-    padding: 0;
-    border: 1px solid var(--line-strong);
-    border-radius: 8px 8px 0 0;
-    background: var(--surface);
-    color: var(--ink);
+    padding: 3px 0 3px 1px;
+    border: 1px solid #1f8a80;
+    border-right: 0;
+    border-radius: 8px 0 0 8px;
+    background: #101816;
+    color: #3dbe86;
     font: inherit;
-    font-size: 16px;
     font-weight: 800;
     line-height: 1;
-    box-shadow: var(--shadow-sm);
+    box-shadow: none;
     cursor: pointer;
+  }
+  body.bt-mobile-replay .bt-m-panel-word {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    font-size: 8px;
+    letter-spacing: 0.08em;
+    line-height: 1;
+  }
+  body.bt-mobile-replay .bt-m-panel-chev {
+    font-size: 11px;
+    line-height: 1;
   }
   body.bt-mobile-replay .bt-m-body {
     flex: 1 1 auto;
@@ -6797,7 +6813,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     transition: max-height 220ms ease;
   }
   body.bt-mobile-replay.is-m-panel .bt-m-side {
-    max-height: 196px;
+    max-height: 168px;
     overflow: visible;
   }
   body.bt-mobile-replay .bt-m-side-inner {
@@ -6838,16 +6854,17 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   }
 
   body.bt-mobile-replay .bt-m-acct {
-    flex: 0 0 34px;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: 28px 22px;
     align-items: center;
-    gap: 3px;
-    height: 34px;
+    column-gap: 4px;
+    row-gap: 1px;
+    width: 100%;
     min-width: 0;
     max-width: 100%;
-    padding: 0 4px;
+    padding: 2px 4px 3px;
     box-sizing: border-box;
     background: var(--surface);
     color: var(--ink);
@@ -6855,21 +6872,12 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     overflow: hidden;
   }
   body.bt-mobile-replay .bt-m-acct-top { display: contents; }
-  body.bt-mobile-replay .bt-m-back { order: 1; }
-  body.bt-mobile-replay .bt-m-switch { order: 2; flex: 0 1 64px; width: 64px; min-width: 0; max-width: 72px; }
-  body.bt-mobile-replay .bt-m-acct-metrics { order: 3; flex: 1 1 0; min-width: 0; }
-  body.bt-mobile-replay .bt-m-propbtn { order: 4; padding: 0 6px; }
-  body.bt-mobile-replay .bt-m-pay { order: 5; flex: 0 1 68px; max-width: 72px; min-width: 0; overflow: hidden; }
-  body.bt-mobile-replay .bt-m-pay .btn,
-  body.bt-mobile-replay .bt-m-pay .bt-pay-btn,
-  body.bt-mobile-replay .bt-m-pay .bt-fund-btn {
-    max-width: 72px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    padding: 0 6px;
-  }
-  body.bt-mobile-replay .bt-m-paynote { order: 6; }
+  body.bt-mobile-replay .bt-m-back { grid-column: 1; grid-row: 1; }
+  body.bt-mobile-replay .bt-m-switch { grid-column: 2; grid-row: 1; width: auto; min-width: 0; max-width: none; }
+  body.bt-mobile-replay .bt-m-propbtn { grid-column: 3; grid-row: 1; }
+  body.bt-mobile-replay .bt-m-pay { grid-column: 4; grid-row: 1; max-width: none; overflow: visible; }
+  body.bt-mobile-replay .bt-m-paynote { grid-column: 4; grid-row: 1; justify-self: end; }
+  body.bt-mobile-replay .bt-m-acct-metrics { grid-column: 1 / -1; grid-row: 2; }
   body.bt-mobile-replay .bt-m-acct-top:has(#request-payout:not([hidden])) ~ .bt-m-paynote { display: none !important; }
   body.bt-mobile-replay .bt-m-back,
   body.bt-mobile-replay .bt-m-propbtn,
@@ -6877,11 +6885,11 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   body.bt-mobile-replay .bt-m-pay .bt-pay-btn,
   body.bt-mobile-replay .bt-m-pay .bt-fund-btn {
     flex: none;
-    height: 32px;
-    min-height: 32px;
-    padding: 0 8px;
+    height: 26px;
+    min-height: 26px;
+    padding: 0 7px;
     border-radius: 8px;
-    font-size: 0.72rem;
+    font-size: 11px;
     font-weight: 800;
     line-height: 1;
     white-space: nowrap;
@@ -6898,21 +6906,22 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     margin: 0;
   }
   body.bt-mobile-replay .bt-m-switch .bt-acct-btn {
-    width: 100%;
-    min-height: 32px;
-    height: 32px;
-    padding: 0 8px;
+    width: auto;
+    max-width: 100%;
+    min-height: 26px;
+    height: 26px;
+    padding: 0 6px;
     gap: 4px;
     border-radius: 8px;
     box-shadow: none;
   }
   body.bt-mobile-replay .bt-m-switch .bt-acct-label {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
+    text-overflow: clip;
     white-space: nowrap;
-    font-size: 0.68rem;
+    font-size: 12px;
   }
   body.bt-mobile-replay .bt-m-pay {
     display: flex;
@@ -6920,32 +6929,42 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     gap: 4px;
     flex: none;
     min-width: 0;
+    max-width: none;
+    overflow: visible;
+  }
+  body.bt-mobile-replay .bt-m-pay .btn,
+  body.bt-mobile-replay .bt-m-pay .bt-pay-btn,
+  body.bt-mobile-replay .bt-m-pay .bt-fund-btn {
+    max-width: none;
+    overflow: visible;
+    text-overflow: clip;
+    padding: 0 7px;
+    font-size: 11px;
   }
   body.bt-mobile-replay .bt-m-paynote:not(:has(:not([hidden]))) { display: none; }
   body.bt-mobile-replay .bt-m-paynote {
-    flex: 0 1 72px;
     min-width: 0;
-    max-width: 72px;
-    overflow: hidden;
+    max-width: none;
+    overflow: visible;
   }
   body.bt-mobile-replay #request-payout-note[hidden] { display: none !important; }
   body.bt-mobile-replay #request-payout-note:not([hidden]) {
     display: block;
     margin: 0;
     color: var(--muted);
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 750;
     line-height: 1.1;
     text-align: right;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow: visible;
+    text-overflow: clip;
   }
   body.bt-mobile-replay .bt-m-acct-metrics {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 2px;
-    flex: 1 1 auto;
+    gap: 3px;
+    width: 100%;
     min-width: 0;
     max-width: 100%;
     height: 22px;
@@ -6954,27 +6973,29 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   body.bt-mobile-replay .bt-m-acct-metrics .bt-metric {
     display: flex;
     width: 100%;
-    min-width: 0;
     max-width: 100%;
+    min-width: 0;
     box-sizing: border-box;
-    justify-content: flex-start;
-    gap: 1px;
+    justify-content: center;
+    gap: 3px;
     min-height: 18px;
     padding: 0 2px;
-    font-size: 8px;
+    font-size: 10px;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.03em;
+    letter-spacing: 0;
     overflow: hidden;
     white-space: nowrap;
+    text-overflow: clip;
   }
   body.bt-mobile-replay .bt-m-acct-metrics .bt-metric b {
     flex: none;
-    font-size: 8px;
+    font-size: 9px;
+    letter-spacing: 0;
   }
   body.bt-mobile-replay .bt-m-acct-metrics .bt-metric span {
-    min-width: 0;
+    flex: none;
     overflow: hidden;
-    text-overflow: ellipsis;
+    text-overflow: clip;
   }
   body.bt-mobile-replay .bt-m-top {
     flex: 0 0 40px;
@@ -7447,17 +7468,17 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   body.bt-mobile-replay .bt-m-play {
     position: relative;
     z-index: 4;
-    flex: 0 0 40px;
+    flex: 0 0 52px;
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
     justify-content: flex-start;
     gap: 3px;
     width: 100%;
-    height: 40px;
+    height: 52px;
     min-width: 0;
     max-width: 100%;
-    padding: 0 4px;
+    padding: 0 28px 0 4px;
     overflow: hidden;
     background: var(--surface);
     border-top: 1px solid var(--line);
