@@ -6277,10 +6277,19 @@
       var drop = store.removeStoredDataset ? store.removeStoredDataset(id) : store.deleteDataset(id);
       drop.then(function () {
         var book = store.readSessions();
-        book.sessions = book.sessions.filter(function (session) { return session.datasetId !== id; });
-        book.activeId = "";
-        store.writeSessions(book);
-        return refreshDatasets();
+        var ids = [];
+        (book.sessions || []).forEach(function (session) {
+          if (session && session.datasetId === id) ids.push(session.id);
+        });
+        var removed = ids.length && store.removeSessions ? store.removeSessions(ids) : Promise.resolve();
+        return removed.then(function () {
+          var next = store.readSessions();
+          if (next.activeId) {
+            next.activeId = "";
+            store.writeSessions(next);
+          }
+          return refreshDatasets();
+        });
       }).then(function () { return loadDemo(false); }).catch(function () {
         setStatus("That file could not be deleted.");
       });
@@ -6341,6 +6350,16 @@
     if (chartUi) chartUi.bindChrome();
     if (store.onChange) {
       store.onChange(function () {
+        if (S.picked && S.picked.forEach && store.isSessionTombstoned) {
+          var dropPicked = [];
+          S.picked.forEach(function (id) {
+            if (store.isSessionTombstoned(id)) dropPicked.push(id);
+          });
+          dropPicked.forEach(function (id) { S.picked.delete(id); });
+        }
+        if (S.view !== "replay" && S.sessionId && store.isSessionTombstoned && store.isSessionTombstoned(S.sessionId)) {
+          S.sessionId = "";
+        }
         renderSessions();
         if (S.view !== "replay") renderHome();
         if (S.view === "create") renderDatasetLibrary();
