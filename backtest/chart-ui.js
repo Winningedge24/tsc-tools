@@ -152,6 +152,12 @@
     var displayId = "candles";
     var candleKind = "";
     var styleDirty = false;
+    var seriesCache = null;
+    var priceMode = "";
+    var priceKey = "";
+    var volumeStamp = "";
+    var pendingStudyPlan = null;
+    var bandMemo = {};
     var prefQueue = {};
     var prefTimer = 0;
     var profileOn = false;
@@ -614,6 +620,11 @@
         var used = S.studies.some(function (study) { return study.type === kind; });
         if (!used) dropPane(kind);
       });
+      var liveMemo = {};
+      S.studies.forEach(function (study) { liveMemo[studyKey(study)] = true; });
+      Object.keys(studyMemo).forEach(function (key) {
+        if (!liveMemo[key]) delete studyMemo[key];
+      });
       refreshPanes();
       renderLegendStructure();
     }
@@ -822,28 +833,37 @@
       series.setData(points);
     }
 
-    function paintStudies(all, view, rows, incremental) {
+    function paintStudies(all, view, rows, incremental, flags) {
       if (!S.candle) return;
       incremental = !!incremental;
+      flags = flags || {};
+      var plan = flags.plan || pendingStudyPlan;
+      pendingStudyPlan = null;
       var look = theme();
       S.studyCache = {};
       S.bandFills = [];
       var volumeOn = false;
+      var volKey = windowSeriesKey(rows || []);
       S.studies.forEach(function (study) {
         var slot = slots[study.id];
         if (!slot) return;
         var show = study.visible !== false;
         var p = study.params || {};
+        var action = plan ? plan[study.id] : "";
         if (study.type === "volume") {
           volumeOn = show;
           S.studyCache[study.id] = rows;
           if (!show) {
-            S.volume.setData([]);
+            if (volumeStamp !== "off") {
+              S.volume.setData([]);
+              volumeStamp = "off";
+            }
             return;
           }
+          if ((flags.skipVolume || action === "keep") && volumeStamp === volKey) return;
           var up = withAlpha(study.color || look.up, 0.45);
           var down = withAlpha(study.color2 || look.down, 0.45);
-          if (incremental && rows.length) {
+          if (incremental && rows.length && action !== "style") {
             var volRow = rows[rows.length - 1];
             try {
               S.volume.update({
@@ -851,16 +871,31 @@
                 value: volRow.volume,
                 color: volRow.close >= volRow.open ? up : down
               });
+              volumeStamp = volKey;
               return;
             } catch (errVol) { /* series is empty; upload the window */ }
           }
-          writeSeries(S.volume, rows.map(function (row) {
-            return {
-              time: row.time,
-              value: row.volume,
-              color: row.close >= row.open ? up : down
-            };
-          }), incremental);
+          writeSeries(S.volume, volumePoints(rows, up, down), incremental);
+          volumeStamp = volKey;
+          return;
+        }
+        if (action === "keep") {
+          var kept = studyMemo[studyKey(study)];
+          var keptN = all ? all.length : 0;
+          var keptT = keptN ? all[keptN - 1].t : 0;
+          if (kept && kept.n === keptN && kept.t === keptT) {
+            S.studyCache[study.id] = viewOf(kept.values || [], keptN, view.length);
+            if (bandMemo[study.id]) S.bandFills.push(bandMemo[study.id]);
+            return;
+          }
+        } else if (action === "style") {
+          styleStudy(study);
+          var styled = studyMemo[studyKey(study)];
+          if (styled) S.studyCache[study.id] = viewOf(styled.values, all ? all.length : 0, view.length);
+          if (bandMemo[study.id]) {
+            bandMemo[study.id].color = study.color;
+            S.bandFills.push(bandMemo[study.id]);
+          }
           return;
         }
         if (study.type === "vwap") {
@@ -886,7 +921,9 @@
               upper.push(values[i].upper);
               lower.push(values[i].lower);
             }
-            S.bandFills.push({ color: study.color, times: times, upper: upper, lower: lower });
+            var fill = { color: study.color, times: times, upper: upper, lower: lower };
+            bandMemo[study.id] = fill;
+            S.bandFills.push(fill);
           }
           return;
         }
@@ -3842,6 +3879,9 @@
           color: tone.body
         };
       }
+      if (displayId === "candles" || displayId === "hollow" || displayId === "bars") {
+        return { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close };
+      }
       if (kind === "bar") {
         return { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close, color: tone.body };
       }
@@ -3909,11 +3949,13 @@
       var upTone = barTone(true);
       var downTone = barTone(false);
       if (kind === "candle") {
+        var hollow = displayId === "hollow";
         return {
           kind: kind,
           options: Object.assign(common, {
-            upColor: upTone.body,
+            upColor: hollow ? look.bg : upTone.body,
             downColor: downTone.body,
+            borderVisible: true,
             borderUpColor: upTone.border,
             borderDownColor: downTone.border,
             wickUpColor: upTone.wick,
@@ -4004,8 +4046,106 @@
       applyPriceFormat();
     }
 
+    function dataMode(id) {
+      var name = id || displayId;
+      if (name === "heikin") return "heikin";
+      if (name === "line" || name === "line-markers" || name === "step" || name === "columns" || name === "hlc-area" || name === "area" || name === "baseline") return "line";
+      if (name === "candles" || name === "hollow" || name === "bars") return "ohlc";
+      return "custom";
+    }
+
+    /* Keyed by window start, window end, timeframe, and bar count.
+       The last bar is part of the key so a forming candle does not reuse a stale map. */
+    function windowSeriesKey(rows) {
+      var win = S.barWindow || {};
+      var last = rows && rows.length ? rows[rows.length - 1] : null;
+      var tail = last ? last.time + ":" + last.open + ":" + last.high + ":" + last.low + ":" + last.close : "0";
+      return (win.from == null ? "" : win.from) + "|" + (win.to == null ? "" : win.to) + "|" + (S.tf || "") + "|" + (S.bars ? S.bars.length : 0) + "|" + (rows ? rows.length : 0) + "|" + tail;
+    }
+
+    function ensureSeriesCache(rows) {
+      var key = windowSeriesKey(rows);
+      if (!seriesCache || seriesCache.key !== key) seriesCache = { key: key };
+      return seriesCache;
+    }
+
+    function ohlcPoints(rows) {
+      var cache = ensureSeriesCache(rows);
+      if (cache.ohlc) return cache.ohlc;
+      var out = new Array(rows.length);
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        out[i] = { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close };
+      }
+      cache.ohlc = out;
+      return out;
+    }
+
+    function linePoints(rows) {
+      var cache = ensureSeriesCache(rows);
+      if (cache.line) return cache.line;
+      var out = new Array(rows.length);
+      for (var i = 0; i < rows.length; i++) out[i] = { time: rows[i].time, value: rows[i].close };
+      cache.line = out;
+      return out;
+    }
+
+    function heikinPoints(rows) {
+      var cache = ensureSeriesCache(rows);
+      if (cache.heikinPoints) return cache.heikinPoints;
+      var built = heikinRows(rows);
+      var points = new Array(built.length);
+      for (var i = 0; i < built.length; i++) {
+        var row = built[i];
+        points[i] = { time: row.time, open: row.open, high: row.high, low: row.low, close: row.close };
+      }
+      cache.heikinRows = built;
+      cache.heikinPoints = points;
+      return points;
+    }
+
+    function volumePoints(rows, up, down) {
+      var cache = ensureSeriesCache(rows);
+      var colorKey = up + "|" + down;
+      if (cache.volume && cache.volumeKey === colorKey) return cache.volume;
+      var out = new Array(rows.length);
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        out[i] = { time: row.time, value: row.volume, color: row.close >= row.open ? up : down };
+      }
+      cache.volume = out;
+      cache.volumeKey = colorKey;
+      return out;
+    }
+
+    function priceReusable(rows) {
+      var mode = dataMode();
+      if (!S.candle || candleKind !== seriesKind() || mode === "custom" || priceMode !== mode || !priceKey) return false;
+      return priceKey === windowSeriesKey(rows || []);
+    }
+
+    function rememberPrice(rows) {
+      priceMode = dataMode();
+      priceKey = windowSeriesKey(rows || sourceRows || []);
+    }
+
     function seriesPayload(rows) {
       sourceRows = rows || [];
+      var mode = dataMode();
+      if (mode === "ohlc") {
+        displayRows = sourceRows;
+        return ohlcPoints(sourceRows);
+      }
+      if (mode === "line") {
+        displayRows = sourceRows;
+        return linePoints(sourceRows);
+      }
+      if (mode === "heikin") {
+        var cache = ensureSeriesCache(sourceRows);
+        if (!cache.heikinPoints) heikinPoints(sourceRows);
+        displayRows = cache.heikinRows || [];
+        return cache.heikinPoints || [];
+      }
       displayRows = displayOf(sourceRows);
       var rels = displayId === "volume-candles" ? volumeScale(sourceRows) : null;
       return displayRows.map(function (row, index) {
@@ -4017,6 +4157,10 @@
       if (!S.chart) return false;
       ensureMainKind();
       if (!S.candle) return false;
+      if (!incremental && !forceFull && priceReusable(rows)) {
+        try { S.candle.applyOptions(mainSeriesOptions().options); } catch (errOpt) { /* series replaced */ }
+        return true;
+      }
       var heavy = displayId === "heikin" || displayId === "renko" || displayId === "range" || displayId === "volume-candles";
       var prevLast = sourceRows.length ? sourceRows[sourceRows.length - 1] : null;
       var nextLast = rows && rows.length ? rows[rows.length - 1] : null;
@@ -4036,6 +4180,8 @@
           if (displayId === "baseline" && sourceRows.length) {
             S.candle.applyOptions({ baseValue: { type: "price", price: sourceRows[0].close } });
           }
+          seriesCache = null;
+          rememberPrice(sourceRows);
           return true;
         } catch (err) { /* the series needs a full upload */ }
       }
@@ -4048,6 +4194,8 @@
           if (displayId === "baseline" && sourceRows.length) {
             S.candle.applyOptions({ baseValue: { type: "price", price: sourceRows[0].close } });
           }
+          seriesCache = null;
+          rememberPrice(sourceRows);
           return true;
         } catch (err) { full = true; }
       }
@@ -4055,6 +4203,7 @@
       if (displayId === "baseline" && sourceRows.length) {
         try { S.candle.applyOptions({ baseValue: { type: "price", price: sourceRows[0].close } }); } catch (err3) { /* ignore */ }
       }
+      rememberPrice(sourceRows.length ? sourceRows : rows);
       return false;
     }
 
@@ -4379,7 +4528,7 @@
       }
       if (styleDirty) {
         try { S.candle.applyOptions(mainSeriesOptions().options); } catch (err) { /* series replaced */ }
-        forceFull = true;
+        if (dataMode() === "custom" || priceMode !== dataMode()) forceFull = true;
       }
       candleKind = kind;
       styleDirty = false;
@@ -4394,15 +4543,34 @@
       if (!S.chart) return;
       var kept = null;
       try { kept = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { kept = null; }
+      var rows = styleRows();
+      var reuse = priceReusable(rows);
       styleDirty = true;
-      forceFull = true;
-      paintPrice(styleRows(), false);
+      forceFull = !reuse;
+      if (reuse) {
+        try { S.candle.applyOptions(mainSeriesOptions().options); } catch (err2) { /* series replaced */ }
+        styleDirty = false;
+        forceFull = false;
+        applyPriceFormat();
+      } else paintPrice(rows, false);
       if (kept) {
-        try { S.chart.timeScale().setVisibleLogicalRange(kept); } catch (err2) { /* ignore */ }
+        try { S.chart.timeScale().setVisibleLogicalRange(kept); } catch (err3) { /* ignore */ }
       }
       paintOverlay();
       if (drawings) drawings.render();
       if (window.requestAnimationFrame) requestAnimationFrame(paintOverlay);
+    }
+
+    function commitDisplay(id) {
+      var started = (window.performance && performance.now) ? performance.now() : Date.now();
+      displayId = id;
+      queuePref("tsc-bt-chart-type", id);
+      updateTypeButton();
+      if (S.chart) applyChartStyle();
+      if (deps.onChartType) deps.onChartType();
+      var elapsed = ((window.performance && performance.now) ? performance.now() : Date.now()) - started;
+      if (!window.__btPerf) window.__btPerf = {};
+      window.__btPerf.styleMs = Math.round(elapsed * 10) / 10;
     }
 
     function setDisplay(id) {
@@ -4411,16 +4579,9 @@
         setTypeMenu(false);
         return;
       }
-      var started = (window.performance && performance.now) ? performance.now() : Date.now();
-      displayId = id;
-      queuePref("tsc-bt-chart-type", id);
-      updateTypeButton();
       setTypeMenu(false);
-      if (S.chart) applyChartStyle();
-      if (deps.onChartType) deps.onChartType();
-      var elapsed = ((window.performance && performance.now) ? performance.now() : Date.now()) - started;
-      if (!window.__btPerf) window.__btPerf = {};
-      window.__btPerf.styleMs = Math.round(elapsed * 10) / 10;
+      if (deps.busyChange) deps.busyChange(function () { commitDisplay(id); });
+      else commitDisplay(id);
     }
 
     function toggleProfile() {
@@ -5540,18 +5701,58 @@
       }
     }
 
+    function studySig(study) {
+      var p = study.params || {};
+      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || ""].join("|");
+    }
+
+    function sameStudyLook(a, b) {
+      return (a.visible !== false) === (b.visible !== false) && a.color === b.color && a.color2 === b.color2 && a.color3 === b.color3 && a.signalColor === b.signalColor;
+    }
+
     function restoreIndicators(list) {
-      var next = [];
+      var incoming = [];
       (list || []).forEach(function (raw) {
         var study = normalize(raw);
-        if (study) next.push(study);
+        if (study) incoming.push(study);
       });
-      var prev = JSON.stringify(captureIndicators());
+      var prev = S.studies || [];
+      var used = {};
+      var plan = {};
+      var next = incoming.map(function (study) {
+        var sig = studySig(study);
+        var match = null;
+        var i;
+        for (i = 0; i < prev.length; i++) {
+          if (used[prev[i].id]) continue;
+          if (prev[i].id === study.id && studySig(prev[i]) === sig) { match = prev[i]; break; }
+        }
+        if (!match) {
+          for (i = 0; i < prev.length; i++) {
+            if (used[prev[i].id]) continue;
+            if (studySig(prev[i]) === sig) { match = prev[i]; break; }
+          }
+        }
+        if (match) {
+          used[match.id] = true;
+          study.id = match.id;
+          plan[study.id] = sameStudyLook(match, study) ? "keep" : "style";
+          return study;
+        }
+        plan[study.id] = "compute";
+        return study;
+      });
+      var unchanged = next.length === prev.length && Object.keys(used).length === prev.length;
+      if (unchanged) {
+        for (var n = 0; n < next.length; n++) if (plan[next[n].id] !== "keep") unchanged = false;
+      }
+      pendingStudyPlan = plan;
+      if (unchanged) return plan;
       S.studies = next;
-      if (JSON.stringify(captureIndicators()) === prev) return;
       settingsId = "";
       selectedId = "";
       sync();
+      return plan;
     }
 
     function setChartType(id, opts) {
@@ -5567,8 +5768,16 @@
       if (!opts.keepMenu) setTypeMenu(false);
       if (!S.chart) return;
       if (opts.deferPaint) {
-        styleDirty = true;
-        forceFull = true;
+        var rows = styleRows();
+        if (priceReusable(rows)) {
+          try { S.candle.applyOptions(mainSeriesOptions().options); } catch (err) { /* series replaced */ }
+          styleDirty = false;
+          forceFull = false;
+          applyPriceFormat();
+        } else {
+          styleDirty = true;
+          forceFull = true;
+        }
         return;
       }
       applyChartStyle();
@@ -5623,6 +5832,11 @@
         rangeMemo.id = "";
         rangeMemo.size = 0;
         studyMemo = {};
+        seriesCache = null;
+        priceMode = "";
+        priceKey = "";
+        volumeStamp = "";
+        pendingStudyPlan = null;
         extra.candles = null;
         extra.cursor = -1;
         if (drawings) drawings.setDataset(id || "");

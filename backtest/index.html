@@ -10,7 +10,7 @@
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
-  <link rel="stylesheet" href="backtest.css?v=50">
+  <link rel="stylesheet" href="backtest.css?v=51">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -523,6 +523,13 @@
                 <div id="study-settings" class="bt-settings" hidden></div>
               </div>
               <p class="bt-pos" id="pos-badge" hidden></p>
+              <div id="chart-busy" class="bt-chart-busy" hidden>
+                <div class="bt-chart-busy-dim"></div>
+                <div class="bt-chart-busy-pill" role="status" aria-live="polite">
+                  <span class="bt-chart-busy-spin" aria-hidden="true"></span>
+                  <span>Making changes</span>
+                </div>
+              </div>
             </div>
             <div id="pane-stack" class="bt-pane-stack" hidden></div>
           </div>
@@ -1360,11 +1367,11 @@
   <script src="pine.js?v=3"></script>
   <script src="chart-window.js?v=1"></script>
   <script src="data-jobs.js?v=2"></script>
-  <script src="chart-ui.js?v=35"></script>
+  <script src="chart-ui.js?v=36"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=20"></script>
   <script src="databento.js?v=4"></script>
-  <script src="backtest.js?v=49"></script>
+  <script src="backtest.js?v=50"></script>
 </body>
 </html>
