@@ -10,7 +10,7 @@
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
-  <link rel="stylesheet" href="backtest.css?v=55">
+  <link rel="stylesheet" href="backtest.css?v=56">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -1068,7 +1068,6 @@
       <div class="bt-m-chart" id="bt-m-chart">
         <p class="bt-m-attr">Charts by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">Lightweight Charts</a></p>
       </div>
-      <div class="bt-m-play" id="bt-m-play" role="group" aria-label="Replay playback"></div>
       <footer class="bt-m-dock" id="bt-m-dock">
         <div class="bt-m-sheet" id="bt-m-sheet" hidden>
           <div class="bt-m-sheet-tabs" role="tablist" aria-label="Replay panels">
@@ -1079,7 +1078,7 @@
             <button type="button" data-m-tab="trades" aria-selected="false">Trades</button>
             <button type="button" data-m-tab="results" aria-selected="false">Results</button>
             <button type="button" data-m-tab="prop" aria-selected="false">Prop Rules</button>
-            <button type="button" data-m-tab="replay" aria-selected="false">Replay</button>
+            <button type="button" data-m-tab="replay" aria-selected="false" hidden>Replay</button>
           </div>
           <div class="bt-m-sheet-panes">
             <div data-m-pane="order" id="bt-m-pane-order"></div>
@@ -1102,6 +1101,7 @@
           </div>
         </div>
         <button type="button" class="bt-m-handle" id="bt-m-handle" aria-expanded="false" aria-controls="bt-m-sheet" aria-label="Expand positions and replay controls">^</button>
+        <div class="bt-m-play" id="bt-m-play" role="group" aria-label="Replay playback"></div>
         <div class="bt-m-status" id="bt-m-status">
           <span class="bt-m-sym" id="bt-m-sym">—</span>
           <span class="bt-m-open-slot" id="bt-m-open-slot"></span>
@@ -1385,6 +1385,6 @@
   <script src="../assets/site-nav.js?v=22"></script>
   <script src="databento.js?v=5"></script>
   <button type="button" class="bt-jump-backdrop" id="jump-backdrop" hidden aria-label="Close date and time picker"></button>
-  <script src="backtest.js?v=54"></script>
+  <script src="backtest.js?v=55"></script>
 </body>
 </html>
