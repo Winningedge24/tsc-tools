@@ -7318,7 +7318,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     min-height: 0;
     min-width: 0;
     overflow: hidden;
-    touch-action: none;
+    touch-action: pan-y;
   }
   body.bt-mobile-replay .bt-m-stage {
     position: relative;
@@ -7328,7 +7328,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    touch-action: none;
+    touch-action: pan-y;
     overscroll-behavior: none;
   }
   body.bt-mobile-replay .bt-m-chart #plot {
@@ -7340,14 +7340,14 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     min-width: 0;
     min-height: 0;
     max-height: none;
-    touch-action: none;
+    touch-action: pan-y;
     overscroll-behavior: none;
   }
   body.bt-mobile-replay .bt-m-chart .bt-chart,
   body.bt-mobile-replay .bt-m-chart #chart,
   body.bt-mobile-replay .bt-m-chart #chart-pane-b,
   body.bt-mobile-replay .bt-m-chart #plot-b {
-    touch-action: none;
+    touch-action: pan-y;
   }
   body.bt-mobile-replay .bt-m-chart .bt-plot,
   body.bt-mobile-replay .bt-m-chart .bt-chart,
@@ -7355,14 +7355,17 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     width: 100%;
     height: 100%;
     min-height: 0;
-    touch-action: none;
+    touch-action: pan-y;
   }
   body.bt-mobile-replay .bt-m-chart canvas,
   body.bt-mobile-replay .bt-m-chart .bt-chart,
-  body.bt-mobile-replay .bt-m-chart .bt-pane,
+  body.bt-mobile-replay .bt-m-chart .bt-pane {
+    touch-action: pan-y;
+    overscroll-behavior: auto;
+  }
   body.bt-mobile-replay .bt-m-chart .bt-pane-split {
-    touch-action: none;
-    overscroll-behavior: none;
+    touch-action: pan-y;
+    overscroll-behavior: auto;
   }
   body.bt-mobile-replay .bt-m-chart .bt-draw,
   body.bt-mobile-replay .bt-m-chart .bt-style,
@@ -7387,7 +7390,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     max-height: none;
     overflow: hidden;
     border-top: 0;
-    touch-action: none;
+    touch-action: pan-y;
   }
   body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll {
     overflow-x: hidden;
@@ -7402,27 +7405,6 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     height: 0;
     display: none;
   }
-  body.bt-mobile-replay .bt-m-pane-scroll {
-    position: absolute;
-    z-index: 7;
-    width: 4px;
-    border-radius: 999px;
-    background: rgba(8, 12, 16, 0.72);
-    pointer-events: auto;
-    touch-action: none;
-  }
-  body.bt-mobile-replay .bt-m-pane-scroll[hidden] { display: none !important; }
-  body.bt-mobile-replay .bt-m-pane-scroll-thumb {
-    position: absolute;
-    left: 0;
-    width: 100%;
-    min-height: 16px;
-    border-radius: 999px;
-    background: #1f8a80;
-  }
-  body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll > .bt-pane {
-    width: calc(100% - 8px);
-  }
   body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll > .bt-pane-split:first-child {
     position: sticky;
     top: 0;
@@ -7431,7 +7413,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   }
   body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll .bt-pane,
   body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll .bt-pane canvas {
-    touch-action: none;
+    touch-action: pan-y;
   }
   body.bt-mobile-replay .bt-m-stage .bt-legend {
     max-width: calc(100% - 72px);
@@ -7487,7 +7469,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     height: auto;
     min-height: 0;
     overflow: hidden;
-    touch-action: none;
+    touch-action: pan-y;
   }
   body.bt-mobile-replay .bt-m-chart .bt-pane-split {
     touch-action: pan-y;
@@ -7772,9 +7754,19 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     display: flex;
     flex: none;
     gap: 0;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
     overflow-x: auto;
+    overflow-y: hidden;
     border-bottom: 1px solid var(--line);
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  body.bt-mobile-replay .bt-m-sheet-tabs::-webkit-scrollbar {
+    height: 0;
+    display: none;
   }
   body.bt-mobile-replay .bt-m-trade-panes {
     flex: 1 1 auto;
@@ -7786,6 +7778,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     color: var(--ink);
   }
   body.bt-mobile-replay .bt-m-trade-panes > [data-m-pane] {
+    flex: 1 1 auto;
     min-height: 0;
     max-width: 100%;
     overflow: auto;
@@ -7796,8 +7789,12 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     touch-action: pan-y;
   }
   body.bt-mobile-replay .bt-m-trade-panes > [data-m-pane="trade"] {
-    overflow: visible;
+    overflow: auto;
     padding: 0;
+  }
+  body.bt-mobile-replay #bt-m-pane-trade > .bt-m-dock {
+    min-height: 100%;
+    box-sizing: border-box;
   }
   body.bt-mobile-replay .bt-m-trade-panes > [data-m-pane]:not([data-m-pane="trade"]) {
     padding: 6px 8px 8px;
@@ -7824,13 +7821,8 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     color: var(--ink);
     border-color: var(--line-strong);
   }
-  body.bt-mobile-replay #bt-m-pane-history #trades-table,
-  body.bt-mobile-replay #bt-m-pane-history #trades-empty,
-  body.bt-mobile-replay #bt-m-pane-history #orders-table {
-    display: none !important;
-  }
   body.bt-mobile-replay .bt-m-sheet-tabs button {
-    flex: 1 1 0;
+    flex: 0 0 auto;
     min-height: 30px;
     padding: 0 8px;
     border: 0;
@@ -7897,10 +7889,12 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     color: var(--accent-ink);
     border-color: var(--accent);
   }
-  body.bt-mobile-replay #bt-m-pane-positions:not([hidden]) #panel-openpos,
-  body.bt-mobile-replay #bt-m-pane-orders:not([hidden]) #orders-table,
-  body.bt-mobile-replay #bt-m-pane-history:not([hidden]) #panel-closed,
-  body.bt-mobile-replay #bt-m-pane-history:not([hidden]) #panel-trades,
+  body.bt-mobile-replay #bt-m-pane-trade:not([hidden]) #ticket-pane-order,
+  body.bt-mobile-replay #bt-m-pane-trade:not([hidden]) #orders-table,
+  body.bt-mobile-replay #bt-m-pane-bracket:not([hidden]) #ticket-pane-bracket,
+  body.bt-mobile-replay #bt-m-pane-open:not([hidden]) #panel-openpos,
+  body.bt-mobile-replay #bt-m-pane-closed:not([hidden]) #panel-closed,
+  body.bt-mobile-replay #bt-m-pane-trades:not([hidden]) #panel-trades,
   body.bt-mobile-replay #bt-m-pane-results:not([hidden]) #panel-results,
   body.bt-mobile-replay #bt-m-pane-prop:not([hidden]) #panel-prop,
   body.bt-mobile-replay #bt-m-pane-prop:not([hidden]) #prop-panel {
