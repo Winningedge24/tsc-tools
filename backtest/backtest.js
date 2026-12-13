@@ -9145,7 +9145,11 @@
   }
 
   function showMobileSheetTab(id) {
+    if (id === "replay") id = "order";
+    var replayTab = document.querySelector("[data-m-tab='replay']");
+    if (replayTab) replayTab.setAttribute("aria-selected", "false");
     document.querySelectorAll("[data-m-tab]").forEach(function (btn) {
+      if (btn.hidden || btn.getAttribute("data-m-tab") === "replay") return;
       btn.setAttribute("aria-selected", btn.getAttribute("data-m-tab") === id ? "true" : "false");
     });
     document.querySelectorAll("[data-m-pane]").forEach(function (pane) {
@@ -9180,10 +9184,6 @@
     if (id === "prop") {
       if ($("panel-prop")) $("panel-prop").hidden = false;
       renderProp();
-    }
-    if (id === "replay") {
-      if ($("panel-settings")) $("panel-settings").hidden = false;
-      syncMobileTz();
     }
   }
 
@@ -9221,12 +9221,14 @@
     takeMobile($("side-sessions"), more);
     takeMobile($("panel-settings"), more);
     takeMobile($("panel-data"), more);
+    takeMobile(document.querySelector(".bt-speed"), play);
     takeMobile($("step-back"), play);
     takeMobile($("reverse-play"), play);
     takeMobile($("play"), play);
     takeMobile($("step"), play);
-    takeMobile(document.querySelector(".bt-speed"), play);
     takeMobile($("clock-wrap"), play);
+    takeMobile($("step-tf"), play);
+    takeMobile($("select-bar"), play);
     takeMobile($("toolbar"), $("bt-m-chart"));
     takeMobile($("plot"), $("bt-m-chart"));
     takeMobile($("pane-stack"), $("bt-m-chart"));
@@ -9243,8 +9245,6 @@
     takeMobile($("panel-trades"), $("bt-m-pane-trades"));
     takeMobile($("panel-results"), $("bt-m-pane-results"));
     takeMobile($("panel-prop"), $("bt-m-pane-prop"));
-    takeMobile($("select-bar"), $("bt-m-replay-extra"));
-    takeMobile($("step-tf"), $("bt-m-replay-extra"));
     takeMobile($("side-scripts"), $("ind-pine"));
     ["side-sessions", "side-scripts", "panel-settings", "panel-data", "ticket-pane-order", "panel-prop", "panel-results"].forEach(function (id) {
       if ($(id)) $(id).hidden = false;
@@ -9318,7 +9318,9 @@
     });
     document.querySelectorAll("[data-m-tab]").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        showMobileSheetTab(btn.getAttribute("data-m-tab"));
+        var tabId = btn.getAttribute("data-m-tab");
+        if (!tabId || tabId === "replay" || btn.hidden) return;
+        showMobileSheetTab(tabId);
       });
     });
     if ($("bt-m-pos")) $("bt-m-pos").addEventListener("click", function () {
