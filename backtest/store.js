@@ -8,8 +8,10 @@
    object — drawings included — syncs to public.backtest_sessions through the
    public anon key. No service-role key. The row stays under 1MB.
    Listing sessions reads metadata only. The full data column is downloaded
-   for one session when that session is opened. Deleted ids are tombstoned
-   so a later cloud pull cannot restore them.
+   for one session when that session is opened. Deleted session ids are
+   tombstoned in localStorage (tsc-backtest-session-tombstones-v1) and on
+   the Datasets catalog row (deletedSessions) so another device drops them
+   instead of uploading the session back.
    Signed-in uploads also gzip the parsed file into the private
    backtest-datasets bucket at <user.id>/<datasetId>.json.gz. A lightweight
    catalog (hash, path, size, symbol, dates) rides along in the synced book.
@@ -1220,21 +1222,27 @@
   var authSerial = 0;
 
   function readTombstones() {
+    var source = {};
     try {
-      if (typeof localStorage === "undefined") return tombMemory;
-      var raw = localStorage.getItem(TOMBSTONE_KEY);
-      if (!raw) return tombMemory || {};
-      var data = JSON.parse(raw);
-      if (!data || typeof data !== "object" || Array.isArray(data)) return {};
-      tombMemory = data;
-      return data;
+      if (typeof localStorage === "undefined") source = tombMemory || {};
+      else {
+        var raw = localStorage.getItem(TOMBSTONE_KEY);
+        if (!raw) source = tombMemory || {};
+        else {
+          var data = JSON.parse(raw);
+          if (data && typeof data === "object" && !Array.isArray(data)) source = data;
+          else source = tombMemory || {};
+        }
+      }
     } catch (err) {
-      return tombMemory || {};
+      source = tombMemory || {};
     }
+    tombMemory = normalizeDeletedSessions(source);
+    return tombMemory;
   }
 
   function writeTombstones(map) {
-    tombMemory = map && typeof map === "object" ? map : {};
+    tombMemory = normalizeDeletedSessions(map);
     try {
       if (typeof localStorage === "undefined") return;
       localStorage.setItem(TOMBSTONE_KEY, JSON.stringify(tombMemory));
@@ -1314,9 +1322,7 @@
     book.sessions = (book.sessions || []).filter(function (session) {
       return session && !tombs[String(session.id)];
     });
-    if (book.activeId && tombs[String(book.activeId)]) {
-      book.activeId = book.sessions.length ? String(book.sessions[book.sessions.length - 1].id) : "";
-    }
+    if (book.activeId && tombs[String(book.activeId)]) book.activeId = "";
     return book;
   }
 
@@ -1325,9 +1331,7 @@
     var tombs = readTombstones();
     if (Object.keys(tombs).length) {
       copy.sessions = copy.sessions.filter(function (session) { return session && !tombs[String(session.id)]; });
-      if (copy.activeId && tombs[String(copy.activeId)]) {
-        copy.activeId = copy.sessions.length ? String(copy.sessions[copy.sessions.length - 1].id) : "";
-      }
+      if (copy.activeId && tombs[String(copy.activeId)]) copy.activeId = "";
     }
     memory = copy;
     bookGen += 1;
@@ -1341,7 +1345,7 @@
     var sessions = (book && book.sessions) || [];
     if (typeof indexedDB === "undefined") return;
     sessions.forEach(function (session) {
-      if (!session || session.id == null || session.partial) return;
+      if (!session || session.id == null || session.partial || isSessionTombstoned(session.id)) return;
       var meta = sessionMeta(session);
       var payload = cloneBook(session);
       delete payload.bars;
@@ -1370,16 +1374,14 @@
       if (id == null || id === "") return;
       drop[String(id)] = true;
     });
-    var tombs = {};
-    var prev = tombstones || {};
-    Object.keys(prev).forEach(function (key) { tombs[key] = prev[key]; });
+    var tombs = normalizeDeletedSessions(tombstones);
     var stamp = new Date().toISOString();
-    Object.keys(drop).forEach(function (id) { tombs[id] = stamp; });
+    Object.keys(drop).forEach(function (id) {
+      if (!tombs[id] || stamp > tombs[id]) tombs[id] = stamp;
+    });
     var next = normalizeBook(book);
     next.sessions = next.sessions.filter(function (session) { return session && !drop[String(session.id)]; });
-    if (drop[String(next.activeId || "")]) {
-      next.activeId = next.sessions.length ? String(next.sessions[next.sessions.length - 1].id) : "";
-    }
+    if (drop[String(next.activeId || "")]) next.activeId = "";
     return { book: next, tombstones: tombs, ids: Object.keys(drop) };
   }
 
@@ -1405,10 +1407,13 @@
     applyingCloud = true;
     try { writeSessions(applied.book); }
     finally { applyingCloud = false; }
-    if (userId && cloudClient) scheduleCloudSave();
-    var cloud = deleteCloudSessions(applied.ids);
-    return purgeSessionRecords(applied.ids).then(function () { return cloud; }).then(function (result) {
-      return { ok: true, ids: applied.ids, cloud: result, book: readSessions() };
+    var removedIds = applied.ids.slice();
+    var cloud = deleteCloudSessions(removedIds);
+    var pushed = (userId && cloudClient) ? enqueuePush() : Promise.resolve(null);
+    return purgeSessionRecords(removedIds).then(function () {
+      return Promise.all([cloud, pushed]);
+    }).then(function (parts) {
+      return { ok: true, ids: removedIds, cloud: parts[0], book: readSessions() };
     });
   }
 
@@ -1466,7 +1471,7 @@
 
   function mergeSessionBooks(localBook, cloudRows, tombstones) {
     var local = normalizeBook(localBook);
-    var tombs = tombstones || {};
+    var tombs = normalizeDeletedSessions(tombstones);
     var map = {};
     local.sessions.forEach(function (session) {
       if (tombs[String(session.id)]) return;
@@ -1634,10 +1639,10 @@
     return row;
   }
 
-  function cloudRowsForBook(book, ownerId) {
+  function cloudRowsForBook(book, ownerId, tombstones) {
     var owner = ownerId || userId;
     var normalized = normalizeBook(book);
-    var tombs = readTombstones();
+    var tombs = normalizeDeletedSessions(tombstones != null ? tombstones : readTombstones());
     var rows = [];
     normalized.sessions.forEach(function (session) {
       if (!session || !session.id || tombs[String(session.id)]) return;
@@ -1649,7 +1654,7 @@
         id: rowIdForSession("dataset-catalog"),
         user_id: owner,
         name: "Datasets",
-        data: catalogPayload(normalized.datasets, normalized.deletedDatasets),
+        data: catalogPayload(normalized.datasets, normalized.deletedDatasets, tombs),
         updated_at: new Date().toISOString()
       });
     }
@@ -1714,18 +1719,16 @@
     var owner = ownerId || userId;
     var api = client || cloudClient;
     if (!owner || !api) return Promise.resolve(null);
-    var normalized = normalizeBook(book);
     return fetchRemoteCatalog(owner, api).then(function (remote) {
-      var merged = mergeDatasetCatalogs(normalized.datasets, remote.datasets, normalized.deletedDatasets, remote.deletedDatasets);
-      var next = {
-        version: normalized.version,
-        activeId: normalized.activeId,
-        sessions: normalized.sessions,
-        datasets: merged.datasets,
-        deletedDatasets: merged.deletedDatasets
-      };
-      var localApply = (!userId || userId === owner) ? applyMergedCatalog(merged) : Promise.resolve(null);
-      return localApply.then(function () {
+      var base = (!userId || userId === owner) ? readSessions() : normalizeBook(book);
+      var merged = mergeDatasetCatalogs(base.datasets, remote.datasets, base.deletedDatasets, remote.deletedDatasets);
+      var tombs = mergeDeletedSessionMaps(readTombstones(), remote.deletedSessions);
+      var local = !userId || userId === owner;
+      var ready = local
+        ? applySessionTombstoneMap(tombs).then(function () { return applyMergedCatalog(merged); })
+        : Promise.resolve(null);
+      return ready.then(function () {
+        var next = local ? readSessions() : stripTombstonedSessions(base, tombs, merged);
         return pushNormalized(next, owner, api);
       });
     });
@@ -1856,20 +1859,18 @@
   }
 
   function fetchCatalog(serial) {
-    var id = rowIdForSession("dataset-catalog");
-    return Promise.resolve(cloudClient.from(CLOUD_TABLE).select("data").eq("user_id", userId).eq("id", id).limit(1)).then(function (result) {
-      if (serial !== authSerial || !result || result.error) return;
-      var row = (result.data || [])[0];
-      if (!row) return;
-      var split = splitCloudRows([{ data: row.data }]);
-      var deleted = split.deletedDatasets || {};
-      if (!split.datasets.length && !Object.keys(deleted).length) return;
-      if (serial !== authSerial) return;
-      return syncDatasetCatalog(split.datasets, deleted);
-    }).catch(function () {});
+    return fetchRemoteCatalog(userId, cloudClient).then(function (remote) {
+      if (serial !== authSerial) return null;
+      var tombs = mergeDeletedSessionMaps(readTombstones(), remote.deletedSessions);
+      return applySessionTombstoneMap(tombs).then(function () {
+        if (serial !== authSerial || !remote.found) return null;
+        return syncDatasetCatalog(remote.datasets, remote.deletedDatasets);
+      });
+    });
   }
 
   function loadSession(id) {
+    if (isSessionTombstoned(id)) return Promise.resolve(null);
     var local = null;
     readSessions().sessions.forEach(function (session) {
       if (String(session.id) === String(id)) local = session;
@@ -1877,7 +1878,7 @@
     if (local && !local.partial) return Promise.resolve(local);
     if (!userId || !cloudClient) return Promise.resolve(local);
     return fetchSessionRow(rowIdForSession(id)).then(function (full) {
-      if (!full) return local;
+      if (!full || isSessionTombstoned(full.id)) return local && !isSessionTombstoned(local.id) ? local : null;
       rememberFullSession(full);
       var saved = null;
       readSessions().sessions.forEach(function (session) {
@@ -1888,17 +1889,20 @@
   }
 
   function pullAndMerge(serial) {
-    if (!drawingsWereMerged()) {
-      var folded = mergeDrawingsIntoBook(readSessions(), readDrawCache());
-      if (folded.changed) {
-        applyingCloud = true;
-        try { writeSessions(folded.book); }
-        finally { applyingCloud = false; }
-      }
-      markDrawingsMerged();
-    }
-    return fetchCloudIndex().then(function (rows) {
+    return fetchCatalog(serial).then(function () {
       if (serial !== authSerial) return null;
+      if (!drawingsWereMerged()) {
+        var folded = mergeDrawingsIntoBook(readSessions(), readDrawCache());
+        if (folded.changed) {
+          applyingCloud = true;
+          try { writeSessions(folded.book); }
+          finally { applyingCloud = false; }
+        }
+        markDrawingsMerged();
+      }
+      return fetchCloudIndex();
+    }).then(function (rows) {
+      if (serial !== authSerial || rows == null) return null;
       var tombs = readTombstones();
       var local = readSessions();
       var byRow = {};
@@ -1913,7 +1917,13 @@
         var rid = String(row.id || "").toLowerCase();
         if (!rid || rid === catalogId) return;
         var clientId = row.client_id ? String(row.client_id) : "";
+        if (!clientId && row.data && row.data.id != null && row.data.id !== "") clientId = String(row.data.id);
         if (clientId && tombs[clientId]) return;
+        var tombRow = false;
+        Object.keys(tombs).forEach(function (id) {
+          if (rowIdForSession(id) === rid) tombRow = true;
+        });
+        if (tombRow) return;
         var prev = byRow[rid] || null;
         if (!prev && clientId) {
           local.sessions.forEach(function (session) {
@@ -1943,20 +1953,18 @@
         finally { applyingCloud = false; }
         emit({ signedIn: true, hydrated: false });
       }
-      return fetchCatalog(serial).then(function () {
-        var chain = Promise.resolve();
-        need.forEach(function (row) {
-          chain = chain.then(function () {
-            if (serial !== authSerial) return null;
-            return fetchSessionRow(row.id).then(function (full) {
-              if (serial !== authSerial || !full || isSessionTombstoned(full.id)) return null;
-              rememberFullSession(full);
-              return null;
-            });
+      var chain = Promise.resolve();
+      need.forEach(function (row) {
+        chain = chain.then(function () {
+          if (serial !== authSerial) return null;
+          return fetchSessionRow(row.id).then(function (full) {
+            if (serial !== authSerial || !full || isSessionTombstoned(full.id)) return null;
+            rememberFullSession(full);
+            return null;
           });
         });
-        return chain;
       });
+      return chain;
     }).then(function () {
       if (serial !== authSerial) return null;
       return backfillUnsyncedDatasets();
@@ -2007,6 +2015,23 @@
       if (serial !== authSerial) return;
       pulling = false;
       emit({ signedIn: true, hydrated: false });
+    });
+  }
+
+  function pullCloud() {
+    if (!userId || !cloudClient) return Promise.resolve(readSessions());
+    authSerial += 1;
+    var serial = authSerial;
+    pulling = true;
+    return pullAndMerge(serial).then(function () {
+      if (serial !== authSerial) return readSessions();
+      pulling = false;
+      readyInfo = { signedIn: true, hydrated: true };
+      emit(readyInfo);
+      return readSessions();
+    }, function (err) {
+      if (serial === authSerial) pulling = false;
+      throw err;
     });
   }
 
@@ -2360,11 +2385,51 @@
     return normalizeDeletedDatasets(out);
   }
 
-  function catalogPayload(datasets, deleted) {
+  function sessionTombstoneIso(value) {
+    if (value == null || value === false || value === "") return "";
+    if (value === true) return "1970-01-01T00:00:00.000Z";
+    if (typeof value === "number" && isFinite(value)) {
+      var ms = Math.abs(value) < 1e12 ? value * 1000 : value;
+      var dt = new Date(ms);
+      if (!isFinite(dt.getTime())) return "";
+      return dt.toISOString();
+    }
+    var text = String(value).trim();
+    if (/^-?\d+(\.\d+)?$/.test(text)) return sessionTombstoneIso(Number(text));
+    return isoOrEmpty(text);
+  }
+
+  function normalizeDeletedSessions(map) {
+    var raw = {};
+    if (map && typeof map === "object" && !Array.isArray(map)) {
+      Object.keys(map).forEach(function (id) {
+        var key = String(id || "");
+        if (!key) return;
+        var iso = sessionTombstoneIso(map[id]);
+        if (!iso) return;
+        if (!raw[key] || iso > raw[key]) raw[key] = iso;
+      });
+    }
+    var out = {};
+    Object.keys(raw).sort().forEach(function (key) { out[key] = raw[key]; });
+    return out;
+  }
+
+  function mergeDeletedSessionMaps(localMap, remoteMap) {
+    var out = normalizeDeletedSessions(localMap);
+    var extra = normalizeDeletedSessions(remoteMap);
+    Object.keys(extra).forEach(function (id) {
+      if (!out[id] || extra[id] > out[id]) out[id] = extra[id];
+    });
+    return normalizeDeletedSessions(out);
+  }
+
+  function catalogPayload(datasets, deleted, deletedSessions) {
     return {
       kind: CATALOG_KIND,
       datasets: normalizeDatasetList(datasets),
-      deletedDatasets: normalizeDeletedDatasets(deleted)
+      deletedDatasets: normalizeDeletedDatasets(deleted),
+      deletedSessions: normalizeDeletedSessions(deletedSessions != null ? deletedSessions : readTombstones())
     };
   }
 
@@ -2456,9 +2521,58 @@
     return applyMergedCatalog(merged);
   }
 
+  function stripTombstonedSessions(book, tombs, merged) {
+    var normalized = normalizeDeletedSessions(tombs);
+    var sessions = [];
+    (book && book.sessions || []).forEach(function (session) {
+      if (!session || session.id == null || session.id === "") return;
+      if (normalized[String(session.id)]) return;
+      sessions.push(session);
+    });
+    var activeId = book && book.activeId ? String(book.activeId) : "";
+    if (activeId && normalized[activeId]) activeId = "";
+    return {
+      version: 1,
+      activeId: activeId,
+      sessions: sessions,
+      datasets: (merged && merged.datasets) || [],
+      deletedDatasets: normalizeDeletedDatasets(merged && merged.deletedDatasets)
+    };
+  }
+
+  function sessionBookDirty(book, tombs) {
+    var dirty = false;
+    (book && book.sessions || []).forEach(function (session) {
+      if (session && session.id != null && tombs[String(session.id)]) dirty = true;
+    });
+    if (book && book.activeId && tombs[String(book.activeId)]) dirty = true;
+    return dirty;
+  }
+
+  function applySessionTombstoneMap(tombs) {
+    var normalized = normalizeDeletedSessions(tombs);
+    writeTombstones(normalized);
+    if (!memory) memory = readLocal();
+    var dirty = sessionBookDirty(memory, normalized);
+    if (!dirty && typeof localStorage !== "undefined") {
+      try {
+        var raw = localStorage.getItem(SESSION_KEY);
+        if (raw) dirty = sessionBookDirty(JSON.parse(raw), normalized);
+      } catch (err) { /* a bad cache is rewritten below if memory is dirty */ }
+    }
+    if (dirty) {
+      var book = readSessions();
+      applyingCloud = true;
+      try { writeSessions(book); }
+      finally { applyingCloud = false; }
+      emit({ signedIn: !!userId, hydrated: !!(readyInfo && readyInfo.hydrated) });
+    }
+    return purgeSessionRecords(Object.keys(normalized)).then(function () { return readSessions(); });
+  }
+
   function fetchRemoteCatalog(owner, client) {
     var api = client || cloudClient;
-    var empty = { datasets: [], deletedDatasets: {} };
+    var empty = { datasets: [], deletedDatasets: {}, deletedSessions: {}, found: false };
     if (!owner || !api || !api.from) return Promise.resolve(empty);
     var id = rowIdForSession("dataset-catalog");
     return Promise.resolve(api.from(CLOUD_TABLE).select("data").eq("user_id", owner).eq("id", id).limit(1)).then(function (result) {
@@ -2466,7 +2580,12 @@
       var row = (result.data || [])[0];
       if (!row) return empty;
       var split = splitCloudRows([{ data: row.data }]);
-      return { datasets: split.datasets || [], deletedDatasets: split.deletedDatasets || {} };
+      return {
+        datasets: split.datasets || [],
+        deletedDatasets: split.deletedDatasets || {},
+        deletedSessions: split.deletedSessions || {},
+        found: true
+      };
     }).catch(function () { return empty; });
   }
 
@@ -2474,6 +2593,7 @@
     var sessions = [];
     var datasets = [];
     var deletedDatasets = {};
+    var deletedSessions = {};
     var sawCatalog = false;
     (rows || []).forEach(function (row) {
       var data = asObject(row && row.data);
@@ -2481,12 +2601,13 @@
         sawCatalog = true;
         datasets = datasets.concat(data.datasets || []);
         deletedDatasets = mergeDeletedMaps(deletedDatasets, data.deletedDatasets);
+        deletedSessions = mergeDeletedSessionMaps(deletedSessions, data.deletedSessions);
         return;
       }
       sessions.push(row);
     });
     if (sawCatalog) noteRemoteCatalog(datasets);
-    return { sessions: sessions, datasets: datasets, deletedDatasets: deletedDatasets };
+    return { sessions: sessions, datasets: datasets, deletedDatasets: deletedDatasets, deletedSessions: deletedSessions };
   }
 
   function catalogCloudRow(datasets, deleted) {
@@ -2495,7 +2616,7 @@
       id: rowIdForSession("dataset-catalog"),
       user_id: userId,
       name: "Datasets",
-      data: catalogPayload(datasets, deleted),
+      data: catalogPayload(datasets, deleted, readTombstones()),
       updated_at: new Date().toISOString()
     };
   }
@@ -3460,6 +3581,9 @@
     applySessionDeletes: applySessionDeletes,
     isSessionTombstoned: isSessionTombstoned,
     readTombstones: readTombstones,
+    normalizeDeletedSessions: normalizeDeletedSessions,
+    mergeDeletedSessionMaps: mergeDeletedSessionMaps,
+    pullCloud: pullCloud,
     sessionIndexSelect: function () { return SESSION_INDEX_JSON; },
     whenReady: whenReady,
     isSignedIn: function () { return !!userId; },

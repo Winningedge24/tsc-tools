@@ -2209,5 +2209,441 @@ function finish() {
   console.log("all passed");
 }
 
-if (pending.length) Promise.all(pending).then(finish);
-else finish();
+function runSessionDeviceSync() {
+  var uploads = [];
+  function memoryStorage() {
+    var map = {};
+    return {
+      getItem: function (key) {
+        return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : null;
+      },
+      setItem: function (key, value) { map[key] = String(value); },
+      removeItem: function (key) { delete map[key]; }
+    };
+  }
+  function memoryIdb() {
+    var dbs = {};
+    function makeStore(bucket) {
+      return {
+        put: function (value) {
+          var req = {};
+          var key = value && value.id != null ? String(value.id) : "";
+          if (key) bucket[key] = value;
+          setTimeout(function () { req.result = key; if (req.onsuccess) req.onsuccess(); }, 0);
+          return req;
+        },
+        delete: function (key) {
+          var req = {};
+          delete bucket[String(key)];
+          setTimeout(function () { if (req.onsuccess) req.onsuccess(); }, 0);
+          return req;
+        },
+        get: function (key) {
+          var req = {};
+          setTimeout(function () {
+            req.result = bucket[String(key)];
+            if (req.onsuccess) req.onsuccess();
+          }, 0);
+          return req;
+        },
+        getAll: function () {
+          var req = {};
+          setTimeout(function () {
+            req.result = Object.keys(bucket).map(function (key) { return bucket[key]; });
+            if (req.onsuccess) req.onsuccess();
+          }, 0);
+          return req;
+        },
+        openCursor: function () {
+          var req = {};
+          var keys = Object.keys(bucket);
+          var index = 0;
+          function step() {
+            if (index >= keys.length) {
+              req.result = null;
+              if (req.onsuccess) req.onsuccess();
+              return;
+            }
+            var key = keys[index++];
+            req.result = { key: key, value: bucket[key], continue: function () { setTimeout(step, 0); } };
+            if (req.onsuccess) req.onsuccess();
+          }
+          setTimeout(step, 0);
+          return req;
+        }
+      };
+    }
+    return {
+      _dbs: dbs,
+      open: function (name, version) {
+        var req = {};
+        if (!dbs[name]) dbs[name] = { version: 0, buckets: {} };
+        var existing = dbs[name];
+        var needsUpgrade = (existing.version || 0) < version;
+        var db = {
+          objectStoreNames: {
+            contains: function (storeName) { return !!existing.buckets[storeName]; }
+          },
+          createObjectStore: function (storeName) {
+            if (!existing.buckets[storeName]) existing.buckets[storeName] = {};
+            return makeStore(existing.buckets[storeName]);
+          },
+          transaction: function () {
+            var tx = {
+              objectStoreNames: {
+                contains: function (storeName) { return !!existing.buckets[storeName]; }
+              },
+              objectStore: function (storeName) {
+                if (!existing.buckets[storeName]) existing.buckets[storeName] = {};
+                return makeStore(existing.buckets[storeName]);
+              }
+            };
+            setTimeout(function () {
+              if (typeof tx.oncomplete === "function") tx.oncomplete();
+            }, 0);
+            return tx;
+          },
+          close: function () {}
+        };
+        req.result = db;
+        setTimeout(function () {
+          if (needsUpgrade) {
+            existing.version = version;
+            req.transaction = db.transaction();
+            if (typeof req.onupgradeneeded === "function") req.onupgradeneeded();
+          }
+          if (typeof req.onsuccess === "function") req.onsuccess();
+        }, 0);
+        return req;
+      }
+    };
+  }
+  function cloudApi() {
+    var rows = [];
+    function matches(row, filters) {
+      for (var i = 0; i < filters.length; i++) {
+        var f = filters[i];
+        if (f[2] === "in") {
+          if (f[1].indexOf(row[f[0]]) === -1) return false;
+        } else if (String(row[f[0]]) !== String(f[1])) return false;
+      }
+      return true;
+    }
+    function builder() {
+      var state = { op: "select", values: null, filters: [] };
+      var b = {
+        select: function () { state.op = "select"; return b; },
+        upsert: function (list) { state.op = "upsert"; state.values = list; return b; },
+        delete: function () { state.op = "delete"; return b; },
+        eq: function (col, val) { state.filters.push([col, val]); return b; },
+        in: function (col, vals) { state.filters.push([col, vals, "in"]); return b; },
+        order: function () { return b; },
+        limit: function () { return b; },
+        then: function (ok, fail) {
+          return Promise.resolve().then(function () {
+            if (state.op === "upsert") {
+              (state.values || []).forEach(function (row) {
+                if (row && row.data && row.data.id && row.data.kind !== "dataset-catalog") uploads.push(String(row.data.id));
+                var idx = -1;
+                rows.forEach(function (item, i) { if (item.id === row.id) idx = i; });
+                if (idx >= 0) rows[idx] = row;
+                else rows.push(row);
+              });
+              return { data: state.values, error: null };
+            }
+            if (state.op === "delete") {
+              for (var i = rows.length - 1; i >= 0; i--) {
+                if (matches(rows[i], state.filters)) rows.splice(i, 1);
+              }
+              return { data: null, error: null };
+            }
+            return { data: rows.filter(function (row) { return matches(row, state.filters); }), error: null };
+          }).then(ok, fail);
+        }
+      };
+      return b;
+    }
+    return {
+      rows: rows,
+      from: function () { return builder(); },
+      storage: { from: function () { return { remove: function () { return Promise.resolve({ data: [], error: null }); }, list: function () { return Promise.resolve({ data: [], error: null }); } }; } }
+    };
+  }
+  function loadStore() {
+    var resolved = require.resolve("./store.js");
+    delete require.cache[resolved];
+    return require("./store.js");
+  }
+  function use(device) {
+    global.localStorage = device.storage;
+    global.indexedDB = device.idb;
+  }
+  function makeSession(id, updated) {
+    return {
+      id: id,
+      name: id,
+      symbol: "MNQ",
+      status: "active",
+      createdAt: updated,
+      updatedAt: updated,
+      datasetId: "ds-old",
+      trades: [],
+      drawings: [],
+      summary: { symbol: "MNQ", trades: 0 }
+    };
+  }
+  function makeBook(activeId) {
+    return {
+      version: 1,
+      activeId: activeId,
+      sessions: [
+        makeSession("s1", "2026-10-01T00:00:00.000Z"),
+        makeSession("s2", "2026-10-02T00:00:00.000Z"),
+        makeSession("s3", "2027-01-01T00:00:00.000Z"),
+        makeSession("sNum", "2026-10-03T00:00:00.000Z"),
+        makeSession("keep", "2026-10-04T00:00:00.000Z")
+      ],
+      datasets: [{
+        id: "ds-old",
+        filename: "old.csv",
+        symbol: "MNQ",
+        storagePath: "",
+        savedAt: "2026-01-01T00:00:00.000Z"
+      }],
+      deletedDatasets: {}
+    };
+  }
+  function waitUntil(fn) {
+    return new Promise(function (resolve, reject) {
+      var left = 50;
+      function tick() {
+        var ok = false;
+        try { ok = !!fn(); } catch (err) { ok = false; }
+        if (ok) { resolve(); return; }
+        if (--left <= 0) { reject(new Error("timed out waiting for storage")); return; }
+        setTimeout(tick, 10);
+      }
+      tick();
+    });
+  }
+  function buckets(device) {
+    var db = device.idb._dbs["tsc-backtest-v1"];
+    return db ? db.buckets : {};
+  }
+  function stored(device, storeName, id) {
+    var bucket = buckets(device)[storeName] || {};
+    return !!bucket[String(id)];
+  }
+  function bookIds(storage) {
+    var raw = storage.getItem("tsc-backtest-sessions-v1");
+    var book = raw ? JSON.parse(raw) : { sessions: [], activeId: "" };
+    return {
+      activeId: book.activeId || "",
+      ids: (book.sessions || []).map(function (session) { return String(session.id); }).sort(),
+      datasets: (book.datasets || []).map(function (row) { return String(row.id); }).sort(),
+      deletedDatasets: book.deletedDatasets || {}
+    };
+  }
+  function tombMap(storage) {
+    var raw = storage.getItem("tsc-backtest-session-tombstones-v1");
+    return raw ? JSON.parse(raw) : {};
+  }
+  function listedIds(store) {
+    return store.listSessions().map(function (session) { return session.id; }).sort();
+  }
+  function cloudIds(rows) {
+    return rows.filter(function (row) {
+      return row && row.data && row.data.id && row.data.kind !== "dataset-catalog";
+    }).map(function (row) { return String(row.data.id); }).sort();
+  }
+  function catalogRow(rows, store) {
+    var id = store.rowIdForSession("dataset-catalog");
+    var found = null;
+    rows.forEach(function (row) { if (row && row.id === id) found = row; });
+    return found;
+  }
+  function assertAbsent(device, id) {
+    var saved = bookIds(device.storage);
+    assert.ok(saved.ids.indexOf(id) === -1, id + " still in localStorage");
+    assert.notStrictEqual(saved.activeId, id);
+    assert.ok(!stored(device, "sessionMeta", id), id + " still in sessionMeta");
+    assert.ok(!stored(device, "sessionPayload", id), id + " still in sessionPayload");
+    assert.ok(listedIds(device.store).indexOf(id) === -1, id + " still in the session list");
+    assert.ok(device.store.readSessions().sessions.every(function (session) { return String(session.id) !== id; }));
+  }
+  function assertNotUploaded(since, id) {
+    var again = uploads.slice(since);
+    assert.ok(again.indexOf(id) === -1, id + " was re-uploaded: " + again.join(","));
+  }
+
+  var deviceA = { storage: memoryStorage(), idb: memoryIdb(), store: null };
+  var deviceB = { storage: memoryStorage(), idb: memoryIdb(), store: null };
+  var client = cloudApi();
+  use(deviceA);
+  deviceA.store = loadStore();
+  var mergedNums = deviceA.store.mergeDeletedSessionMaps(
+    { s3: Date.parse("2026-12-01T00:00:00.000Z"), legacy: "1600000000000" },
+    { s3: "2026-11-01T00:00:00.000Z", legacy: "2026-08-01T00:00:00.000Z" }
+  );
+  assert.strictEqual(mergedNums.s3, "2026-12-01T00:00:00.000Z");
+  assert.strictEqual(mergedNums.legacy, "2026-08-01T00:00:00.000Z");
+  assert.strictEqual(deviceA.store.normalizeDeletedSessions({ n: 1600000000000 }).n, new Date(1600000000000).toISOString());
+
+  function seed(device, activeId) {
+    use(device);
+    if (!device.store) device.store = loadStore();
+    device.store.writeSessions(makeBook(activeId));
+    return device.store.putDataset({
+      id: "ds-old",
+      name: "old.csv",
+      symbol: "MNQ",
+      bars: [],
+      savedAt: "2026-01-01T00:00:00.000Z"
+    }).then(function () {
+      return waitUntil(function () {
+        return stored(device, "sessionMeta", "s1") && stored(device, "sessionPayload", "s1") &&
+          stored(device, "sessionMeta", "s3") && stored(device, "sessionPayload", "s3") &&
+          stored(device, "datasetMeta", "ds-old");
+      });
+    });
+  }
+
+  return seed(deviceA, "keep").then(function () {
+    return seed(deviceB, "s1");
+  }).then(function () {
+    use(deviceA);
+    deviceA.store.bindCloud({ id: "user-1" }, client);
+    return deviceA.store.pullCloud();
+  }).then(function () {
+    assert.ok(cloudIds(client.rows).indexOf("s1") !== -1);
+    assert.ok(cloudIds(client.rows).indexOf("s3") !== -1);
+    var catalog = catalogRow(client.rows, deviceA.store);
+    assert.ok(catalog && catalog.data && catalog.data.kind === "dataset-catalog");
+    catalog.data.deletedSessions = { s3: "2026-11-01T00:00:00.000Z" };
+    catalog.data.deletedDatasets = { "ds-old": "2026-11-01T00:00:00.000Z" };
+    var since = uploads.length;
+    use(deviceA);
+    return deviceA.store.pullCloud().then(function () {
+      assertAbsent(deviceA, "s3");
+      assertNotUploaded(since, "s3");
+      assert.ok(cloudIds(client.rows).indexOf("s3") === -1, "pre-existing tombstone left s3 in Supabase");
+      var saved = bookIds(deviceA.storage);
+      assert.ok(saved.datasets.indexOf("ds-old") === -1);
+      assert.ok(saved.deletedDatasets["ds-old"]);
+      assert.ok(!stored(deviceA, "datasetMeta", "ds-old"));
+      assert.strictEqual(bookIds(deviceA.storage).activeId, "keep");
+      var remote = catalogRow(client.rows, deviceA.store);
+      assert.strictEqual(remote.data.deletedSessions.s3, "2026-11-01T00:00:00.000Z");
+      assert.ok(remote.data.deletedDatasets["ds-old"]);
+      assert.ok(remote.data.datasets.every(function (row) { return row.id !== "ds-old"; }));
+    });
+  }).then(function () {
+    use(deviceB);
+    deviceB.storage.setItem("tsc-backtest-session-tombstones-v1", JSON.stringify({
+      s3: Date.parse("2026-12-01T00:00:00.000Z"),
+      sNum: 1600000000000
+    }));
+    deviceB.store.bindCloud({ id: "user-1" }, client);
+    var since = uploads.length;
+    return deviceB.store.pullCloud().then(function () {
+      assertAbsent(deviceB, "s3");
+      assertAbsent(deviceB, "sNum");
+      assertNotUploaded(since, "s3");
+      assertNotUploaded(since, "sNum");
+      assert.strictEqual(bookIds(deviceB.storage).activeId, "s1");
+      assert.ok(listedIds(deviceB.store).indexOf("s1") !== -1);
+      var tombs = tombMap(deviceB.storage);
+      assert.strictEqual(tombs.s3, "2026-12-01T00:00:00.000Z");
+      assert.strictEqual(tombs.sNum, new Date(1600000000000).toISOString());
+      var remote = catalogRow(client.rows, deviceB.store);
+      assert.strictEqual(remote.data.deletedSessions.s3, "2026-12-01T00:00:00.000Z");
+      assert.strictEqual(remote.data.deletedSessions.sNum, new Date(1600000000000).toISOString());
+      var saved = bookIds(deviceB.storage);
+      assert.ok(saved.datasets.indexOf("ds-old") === -1);
+      assert.ok(saved.deletedDatasets["ds-old"]);
+      assert.ok(!stored(deviceB, "datasetMeta", "ds-old"));
+    });
+  }).then(function () {
+    use(deviceA);
+    var since = uploads.length;
+    return deviceA.store.removeSessions(["s1"]).then(function () {
+      assertAbsent(deviceA, "s1");
+      assert.ok(stored(deviceA, "sessionMeta", "keep"));
+      assert.ok(stored(deviceA, "sessionPayload", "s2"));
+      var tombs = tombMap(deviceA.storage);
+      assert.ok(/^\d{4}-\d{2}-\d{2}T/.test(tombs.s1));
+      var remote = catalogRow(client.rows, deviceA.store);
+      assert.strictEqual(remote.data.deletedSessions.s1, tombs.s1);
+      assert.ok(cloudIds(client.rows).indexOf("s1") === -1);
+      assertNotUploaded(since, "s1");
+      assert.ok(remote.data.deletedDatasets["ds-old"]);
+    });
+  }).then(function () {
+    use(deviceB);
+    assert.ok(stored(deviceB, "sessionMeta", "s1"));
+    assert.ok(stored(deviceB, "sessionPayload", "s1"));
+    assert.strictEqual(bookIds(deviceB.storage).activeId, "s1");
+    var since = uploads.length;
+    return deviceB.store.pullCloud().then(function () {
+      assertAbsent(deviceB, "s1");
+      assert.strictEqual(bookIds(deviceB.storage).activeId, "");
+      assert.strictEqual(deviceB.store.readSessions().activeId, "");
+      assertNotUploaded(since, "s1");
+      assert.ok(cloudIds(client.rows).indexOf("s1") === -1);
+      assert.ok(listedIds(deviceB.store).indexOf("s2") !== -1);
+      assert.ok(listedIds(deviceB.store).indexOf("keep") !== -1);
+      assert.ok(stored(deviceB, "sessionMeta", "s2"));
+    });
+  }).then(function () {
+    use(deviceB);
+    var since = uploads.length;
+    return deviceB.store.removeSessions(["s2"]).then(function () {
+      assertAbsent(deviceB, "s2");
+      var remote = catalogRow(client.rows, deviceB.store);
+      assert.ok(remote.data.deletedSessions.s2);
+      assert.ok(cloudIds(client.rows).indexOf("s2") === -1);
+      assertNotUploaded(since, "s2");
+    });
+  }).then(function () {
+    use(deviceA);
+    assert.ok(bookIds(deviceA.storage).ids.indexOf("s2") !== -1);
+    assert.ok(stored(deviceA, "sessionMeta", "s2"));
+    assert.ok(stored(deviceA, "sessionPayload", "s2"));
+    var since = uploads.length;
+    return deviceA.store.pullCloud().then(function () {
+      assertAbsent(deviceA, "s2");
+      assertAbsent(deviceA, "s1");
+      assertAbsent(deviceA, "s3");
+      assertAbsent(deviceA, "sNum");
+      assertNotUploaded(since, "s2");
+      assertNotUploaded(since, "s1");
+      assert.ok(cloudIds(client.rows).indexOf("s2") === -1);
+      assert.ok(cloudIds(client.rows).indexOf("keep") !== -1);
+      assert.ok(listedIds(deviceA.store).indexOf("keep") !== -1);
+      assert.strictEqual(bookIds(deviceA.storage).activeId, "keep");
+      var remote = catalogRow(client.rows, deviceA.store);
+      assert.ok(remote.data.deletedSessions.s1);
+      assert.ok(remote.data.deletedSessions.s2);
+      assert.ok(remote.data.deletedSessions.s3);
+      assert.ok(remote.data.deletedDatasets["ds-old"]);
+      assert.ok(remote.data.datasets.every(function (row) { return row.id !== "ds-old"; }));
+      deviceA.store.bindCloud(null, null);
+      deviceB.store.bindCloud(null, null);
+      delete global.localStorage;
+      delete global.indexedDB;
+    });
+  }).then(function () {
+    console.log("ok  session deletes sync both ways across devices");
+  }, function (err) {
+    failures++;
+    console.error("FAIL session deletes sync both ways across devices");
+    console.error(err && err.stack ? err.stack : err);
+    try {
+      delete global.localStorage;
+      delete global.indexedDB;
+    } catch (ignore) { /* already clear */ }
+  });
+}
+
+if (pending.length) Promise.all(pending).then(runSessionDeviceSync).then(finish);
+else runSessionDeviceSync().then(finish);
