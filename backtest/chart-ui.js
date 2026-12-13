@@ -909,6 +909,7 @@
         });
       }
       if (host && badge.parentNode !== host) host.appendChild(badge);
+      badge.textContent = document.body.classList.contains("bt-mobile-replay") ? "Double-tap to restore" : "Double-click to restore";
       badge.hidden = false;
     }
 
@@ -1016,6 +1017,79 @@
       };
       if (window.requestAnimationFrame) requestAnimationFrame(run);
       else run();
+    }
+
+    function bindDoubleTap(el, onTap) {
+      if (!el || el.dataset.doubleTap === "1") return;
+      el.dataset.doubleTap = "1";
+      var tap = null;
+      var prev = null;
+      el.addEventListener("pointerdown", function (event) {
+        if (!event.pointerType || event.pointerType === "mouse") return;
+        tap = { id: event.pointerId, x: event.clientX, y: event.clientY, t: Date.now(), moved: false };
+      }, true);
+      el.addEventListener("pointermove", function (event) {
+        if (!tap || tap.id !== event.pointerId) return;
+        if (Math.abs(event.clientX - tap.x) > 10 || Math.abs(event.clientY - tap.y) > 10) tap.moved = true;
+      }, true);
+      el.addEventListener("pointerup", function (event) {
+        if (!tap || tap.id !== event.pointerId) return;
+        var moved = tap.moved;
+        var duration = Date.now() - tap.t;
+        var x = event.clientX;
+        var y = event.clientY;
+        tap = null;
+        if (moved || duration > 220) { prev = null; return; }
+        if (event.target && event.target.closest && event.target.closest("button, a, input, select, textarea, .bt-leg-tools, .bt-max-badge, .bt-pane-grip, .bt-pane-split, .bt-floatnav, .bt-pane-legend")) {
+          prev = null;
+          return;
+        }
+        if (prev && Date.now() - prev.t < 340 && Math.abs(x - prev.x) < 28 && Math.abs(y - prev.y) < 28) {
+          prev = null;
+          onTap(event);
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        prev = { t: Date.now(), x: x, y: y };
+      }, true);
+    }
+
+    function watchUserGesture(el) {
+      if (!el || el.dataset.userGesture === "1") return;
+      el.dataset.userGesture = "1";
+      var g = null;
+      el.addEventListener("pointerdown", function (event) {
+        if (!event.pointerType || event.pointerType === "mouse") return;
+        var range = null;
+        try { range = S.chart && S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
+        g = {
+          id: event.pointerId,
+          x: event.clientX,
+          y: event.clientY,
+          moved: false,
+          from: range ? range.from : null,
+          to: range ? range.to : null
+        };
+      }, true);
+      el.addEventListener("pointermove", function (event) {
+        if (!g || g.id !== event.pointerId) return;
+        if (Math.abs(event.clientX - g.x) > 6 || Math.abs(event.clientY - g.y) > 6) g.moved = true;
+      }, true);
+      function end(event) {
+        if (!g || !event || g.id !== event.pointerId) return;
+        var start = g;
+        g = null;
+        if (!start.moved || start.from == null) return;
+        var range = null;
+        try { range = S.chart && S.chart.timeScale().getVisibleLogicalRange(); } catch (err2) { range = null; }
+        if (!range) return;
+        if (Math.abs(range.from - start.from) > 0.05 || Math.abs(range.to - start.to) > 0.05) noteUserView();
+      }
+      el.addEventListener("pointerup", end, true);
+      el.addEventListener("pointercancel", function (event) {
+        if (g && event && g.id === event.pointerId) g = null;
+      }, true);
     }
 
     function bindSplitter(pane) {
@@ -1176,7 +1250,7 @@
         event.stopPropagation();
         zoomTime(chart, Math.max(0.25, Math.min(6, Math.pow(1.15, delta))));
       }, { capture: true, passive: false });
-      el.addEventListener("dblclick", function (event) {
+      function onPaneDouble(event) {
         if (event.target && event.target.closest && event.target.closest(".bt-pane-legend, .bt-pane-grip, .bt-max-badge, button, a, input, select, textarea")) return;
         var zone = axisZone(chart, el, event);
         if (zone.onPrice) {
@@ -1197,7 +1271,10 @@
         event.preventDefault();
         event.stopPropagation();
         applyMaximize({ what: "pane", id: pane.kind });
-      }, true);
+      }
+      el.addEventListener("dblclick", onPaneDouble, true);
+      bindDoubleTap(el, onPaneDouble);
+      watchUserGesture(el);
     }
 
     function ensurePane(kind, study) {
@@ -1416,7 +1493,23 @@
     }
 
     function replayLayoutActive() {
-      return document.body.classList.contains("bt-mode-replay") && !document.body.classList.contains("bt-mobile-replay");
+      return document.body.classList.contains("bt-mode-replay");
+    }
+
+    var paneHostWatch = null;
+    var paneHostWatchEl = null;
+    function watchPaneHost() {
+      if (!window.ResizeObserver) return;
+      var host = paneHost();
+      if (!host || host === paneHostWatchEl) return;
+      if (paneHostWatch) paneHostWatch.disconnect();
+      paneHostWatchEl = host;
+      paneHostWatch = new ResizeObserver(function () {
+        if (layoutState.dragging || !replayLayoutActive()) return;
+        if (maximized) resizeMaximizedNow();
+        else layoutPanes();
+      });
+      paneHostWatch.observe(host);
     }
 
     function paneHost() {
@@ -1574,6 +1667,7 @@
         stack.style.flex = "";
         stack.style.minHeight = "";
         stack.style.maxHeight = "";
+        stack.classList.remove("is-scroll");
       }
       splitEls.forEach(function (el) {
         if (el.parentNode) el.parentNode.removeChild(el);
@@ -1723,6 +1817,18 @@
         minAbove = floor;
         minBelow = floor;
       }
+      if (document.body.classList.contains("bt-mobile-replay")) {
+        var mobileHost = paneHost();
+        var mobileHostH = mobileHost ? Math.floor(mobileHost.clientHeight) : 0;
+        if (index === 0 && mobileHostH > 0) {
+          var priceFloor = Math.max(1, Math.ceil(mobileHostH * 0.45));
+          if (priceFloor < pair - 8) minAbove = priceFloor;
+          if (minAbove + minBelow > pair - 4) minBelow = Math.max(8, pair - minAbove - 4);
+        } else if (index > 0 && pair >= 48 * 2 + 4) {
+          minAbove = 48;
+          minBelow = 48;
+        }
+      }
       layoutState.dragging = true;
       split.classList.add("is-active");
       document.body.classList.add("bt-pane-resize");
@@ -1791,6 +1897,63 @@
       stack.hidden = !any;
     }
 
+    /* Phone replay keeps the price pane at least 45% of the chart box.
+       Indicator panes share what is left, at least 48px each. When that
+       does not fit, the price pane stays put and the stack scrolls. */
+    function mobilePaneParts(hostH, entries, divider, maxIndex) {
+      var count = entries.length;
+      var mainMin = Math.max(1, Math.ceil(hostH * 0.45));
+      var usable = Math.max(1, hostH - count * divider);
+      var mainPx = Math.round(usable * mainFraction(count));
+      var custom = layoutState.custom;
+      if (custom && custom.main > 0 && !(maxIndex >= 0)) mainPx = Math.round(custom.main * usable);
+      if (maxIndex === 0) {
+        var expanded = usable - count * 48;
+        if (expanded > mainPx) mainPx = expanded;
+      }
+      if (mainPx < mainMin) mainPx = mainMin;
+      var subBudget = usable - mainPx;
+      var scroll = subBudget < count * 48;
+      var subs = [];
+      var i;
+      if (!scroll) {
+        var weights = [];
+        if (maxIndex > 0) {
+          for (i = 0; i < count; i++) weights.push(i === maxIndex - 1 ? 4 : 1);
+        } else if (custom && custom.panes && !(maxIndex >= 0)) {
+          for (i = 0; i < count; i++) {
+            var w = custom.panes[entries[i].kind];
+            weights.push(w > 0 ? w : 1);
+          }
+        } else {
+          for (i = 0; i < count; i++) weights.push(1);
+        }
+        var sum = 0;
+        weights.forEach(function (w) { sum += w; });
+        var raw = weights.map(function (w) { return subBudget * w / (sum || 1); });
+        if (maxIndex < 0 && raw.some(function (n) { return n < 48; })) {
+          raw = [];
+          for (i = 0; i < count; i++) raw.push(subBudget / count);
+        }
+        subs = packTo(Math.max(count, Math.round(subBudget)), raw);
+        if (subs.some(function (n) { return n < 48; })) scroll = true;
+      }
+      if (scroll) {
+        subs = [];
+        var mainFrac = custom && custom.main > 0 ? custom.main : 0;
+        for (i = 0; i < count; i++) {
+          var px = 48;
+          if (maxIndex > 0 && i === maxIndex - 1) px = Math.max(48, Math.round(hostH * 0.35));
+          else if (maxIndex < 0 && custom && custom.panes && mainFrac > 0) {
+            var frac = Number(custom.panes[entries[i].kind]) || 0;
+            if (frac > 0) px = Math.max(48, Math.round(frac / mainFrac * mainPx));
+          }
+          subs.push(px);
+        }
+      }
+      return { parts: [mainPx].concat(subs), scroll: scroll };
+    }
+
     function layoutPanes() {
       if (layoutLock || layoutState.dragging || maximized) return;
       if (!replayLayoutActive()) {
@@ -1812,6 +1975,7 @@
           var emptyKey = "0:" + hostH;
           if (layoutState.applied === emptyKey) return;
           stack.hidden = true;
+          stack.classList.remove("is-scroll");
           clearReplayPaneLayout();
           layoutState.sig = "";
           layoutState.hostH = hostH;
@@ -1829,15 +1993,18 @@
           layoutState.custom = null;
         }
         layoutState.hostH = hostH;
-        var divider = PANE_DIVIDER;
-        var minRows = entries.length + 1;
-        if (hostH - entries.length * divider < minRows) {
-          var room = hostH - minRows;
-          divider = room > 0 ? Math.floor(room / entries.length) : 0;
+        var mobile = document.body.classList.contains("bt-mobile-replay");
+        var divider = mobile ? 16 : PANE_DIVIDER;
+        if (!mobile) {
+          var minRows = entries.length + 1;
+          if (hostH - entries.length * divider < minRows) {
+            var room = hostH - minRows;
+            divider = room > 0 ? Math.floor(room / entries.length) : 0;
+          }
         }
         var dividerSum = entries.length * divider;
         var usable = hostH - dividerSum;
-        if (usable < 1) {
+        if (!mobile && usable < 1) {
           divider = 0;
           dividerSum = 0;
           usable = Math.max(1, hostH);
@@ -1851,15 +2018,24 @@
             }
           }
         }
-        var parts = maxIndex >= 0
-          ? maxParts(usable, entries.length, maxIndex)
-          : (layoutState.custom ? customParts(usable, entries) : autoParts(usable, entries.length));
+        var scroll = false;
+        var parts;
+        if (mobile) {
+          var laid = mobilePaneParts(hostH, entries, divider, maxIndex);
+          parts = laid.parts;
+          scroll = laid.scroll;
+        } else {
+          parts = maxIndex >= 0
+            ? maxParts(usable, entries.length, maxIndex)
+            : (layoutState.custom ? customParts(usable, entries) : autoParts(usable, entries.length));
+        }
         var width = plot.clientWidth || host.clientWidth || 0;
-        var key = hostH + ":" + width + ":" + orderSig + ":" + parts.join(",");
+        var key = hostH + ":" + width + ":" + orderSig + ":" + (scroll ? "s" : "f") + ":" + parts.join(",");
         if (key === layoutState.applied) return;
         layoutState.applied = key;
         layoutState.width = width;
         stack.hidden = false;
+        stack.classList.toggle("is-scroll", scroll);
         placeStack(entries, divider);
         setFixedBox(plot, parts[0]);
         setFixedBox(stack, Math.max(1, hostH - parts[0]));
@@ -1867,6 +2043,22 @@
         for (i = 0; i < entries.length; i++) setFixedBox(entries[i].el, parts[i + 1]);
         resizeChartBox(S.chart, $("chart"), false);
         for (i = 0; i < entries.length; i++) resizeChartBox(entries[i].chart, entries[i].el, true);
+        if (mobile) {
+          Object.keys(panes).forEach(function (key) {
+            var pane = panes[key];
+            if (!pane || !pane.chart) return;
+            try {
+              pane.chart.applyOptions({
+                handleScroll: {
+                  mouseWheel: true,
+                  pressedMouseMove: true,
+                  horzTouchDrag: true,
+                  vertTouchDrag: !scroll
+                }
+              });
+            } catch (errTouch) { /* chart gone */ }
+          });
+        }
       } finally {
         layoutLock = false;
       }
@@ -5668,7 +5860,7 @@
         else closeDrawMenu();
         openChartMenu(event.clientX, event.clientY, { price: priceAt(event), hit: menuHit });
       }, true);
-      el.addEventListener("dblclick", function (event) {
+      function onMainDouble(event) {
         if (!S.chart) return;
         if (event.target && event.target.closest && event.target.closest("button, a, input, select, textarea, .bt-legend, .bt-floatnav, .bt-pane-legend, .bt-max-badge")) return;
         var zone = axisZone(S.chart, el, event);
@@ -5690,7 +5882,10 @@
         event.preventDefault();
         event.stopPropagation();
         applyMaximize({ what: "plot", id: "a" });
-      }, true);
+      }
+      el.addEventListener("dblclick", onMainDouble, true);
+      bindDoubleTap(el, onMainDouble);
+      watchUserGesture(el);
       function onWheel(event) {
         if (draggingBracketLeg) {
           event.preventDefault();
@@ -6712,14 +6907,7 @@
           alignScales();
           placeBracketMarks();
         }).observe(el);
-        var host = paneHost();
-        if (host && !host.dataset.paneHost) {
-          host.dataset.paneHost = "1";
-          new ResizeObserver(function () {
-            if (layoutState.dragging || !replayLayoutActive()) return;
-            layoutPanes();
-          }).observe(host);
-        }
+        watchPaneHost();
       }
       function notifyVisibleRange() {
         if (!deps.onVisibleRange || rangeNotify) return;
@@ -7027,14 +7215,46 @@
           moveStudyPane(id, act === "pane-up" ? -1 : 1);
         }
       });
-      document.addEventListener("dblclick", function (event) {
+      function legendStudyTarget(event) {
         var row = event.target && event.target.closest ? event.target.closest(".bt-leg[data-study]") : null;
-        if (!row || !inStudyChrome(row)) return;
-        if (event.target.closest && event.target.closest("[data-act='eye'], [data-act='x'], [data-act='gear'], [data-act='pane-up'], [data-act='pane-down']")) return;
+        if (!row || !inStudyChrome(row)) return null;
+        if (event.target.closest && event.target.closest("[data-act='eye'], [data-act='x'], [data-act='gear'], [data-act='pane-up'], [data-act='pane-down']")) return null;
+        return row;
+      }
+      document.addEventListener("dblclick", function (event) {
+        var row = legendStudyTarget(event);
+        if (!row) return;
         event.preventDefault();
         event.stopPropagation();
         openIndicatorModal(row.getAttribute("data-study"));
       });
+      var legTap = null;
+      var legPrev = null;
+      document.addEventListener("pointerdown", function (event) {
+        if (!event.pointerType || event.pointerType === "mouse") return;
+        var row = event.target && event.target.closest ? event.target.closest(".bt-leg[data-study]") : null;
+        if (!row) { legTap = null; return; }
+        legTap = { id: event.pointerId, x: event.clientX, y: event.clientY, t: Date.now(), moved: false, row: row };
+      }, true);
+      document.addEventListener("pointermove", function (event) {
+        if (!legTap || legTap.id !== event.pointerId) return;
+        if (Math.abs(event.clientX - legTap.x) > 10 || Math.abs(event.clientY - legTap.y) > 10) legTap.moved = true;
+      }, true);
+      document.addEventListener("pointerup", function (event) {
+        if (!legTap || legTap.id !== event.pointerId) return;
+        var tap = legTap;
+        legTap = null;
+        if (tap.moved || Date.now() - tap.t > 220) { legPrev = null; return; }
+        if (!legendStudyTarget(event)) { legPrev = null; return; }
+        if (legPrev && legPrev.row === tap.row && Date.now() - legPrev.t < 340 && Math.abs(event.clientX - legPrev.x) < 28 && Math.abs(event.clientY - legPrev.y) < 28) {
+          legPrev = null;
+          event.preventDefault();
+          event.stopPropagation();
+          openIndicatorModal(tap.row.getAttribute("data-study"));
+          return;
+        }
+        legPrev = { t: Date.now(), x: event.clientX, y: event.clientY, row: tap.row };
+      }, true);
       var tools = $("toolbar");
       if (tools) {
         tools.addEventListener("click", function (event) {
@@ -7935,6 +8155,7 @@
       var w = el.clientWidth;
       var h = el.clientHeight;
       if (w > 0 && h > 0) S.chart.resize(w, h);
+      watchPaneHost();
       refreshPanes();
       if (extra.chart) {
         var host = $("chart-b");
