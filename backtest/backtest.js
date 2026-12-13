@@ -4799,22 +4799,14 @@
 
   function paintSwitchFetch() {
     var btn = $("switch-fetch");
-    var api = dbApi();
     if (!btn) return;
     if (S.switchBusy) {
       btn.disabled = true;
       btn.textContent = "Fetching…";
       return;
     }
-    if (S.switchCost == null || !isFinite(Number(S.switchCost))) {
-      btn.disabled = true;
-      btn.textContent = "Fetch & Switch";
-      return;
-    }
-    btn.disabled = false;
-    btn.textContent = Number(S.switchCost) > 0 && api
-      ? "Fetch & Switch · " + api.formatUsd(S.switchCost)
-      : "Switch · $0";
+    btn.textContent = "Fetch";
+    btn.disabled = S.switchCost == null || !isFinite(Number(S.switchCost));
   }
 
   function switchChartDataset(dataset) {
@@ -5062,6 +5054,10 @@
     var api = dbApi();
     var current = api && S.meta ? (api.rootOf(S.meta.symbol) || "") : "";
     if (input && document.activeElement !== input && current) input.value = current;
+    var quickValue = input ? String(input.value || "").trim().toUpperCase() : "";
+    document.querySelectorAll("[data-switch-quick]").forEach(function (btn) {
+      btn.setAttribute("aria-pressed", btn.getAttribute("data-switch-quick") === quickValue ? "true" : "false");
+    });
     setSwitchError("");
     S.switchCost = null;
     S.switchPlan = null;
@@ -5566,20 +5562,37 @@
         S.switchTimer = setTimeout(refreshSwitchQuote, 200);
       });
     });
+    function applySwitchRoot(root) {
+      var input = $("switch-symbol");
+      if (input) input.value = root;
+      var list = $("switch-suggest");
+      if (list) list.hidden = true;
+      if (input) input.setAttribute("aria-expanded", "false");
+      document.querySelectorAll("[data-switch-quick]").forEach(function (btn) {
+        btn.setAttribute("aria-pressed", btn.getAttribute("data-switch-quick") === root ? "true" : "false");
+      });
+      refreshSwitchQuote();
+    }
     if ($("switch-symbol")) {
       $("switch-symbol").addEventListener("input", function () {
+        var typed = String(this.value || "").trim().toUpperCase();
+        document.querySelectorAll("[data-switch-quick]").forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.getAttribute("data-switch-quick") === typed ? "true" : "false");
+        });
         renderSwitchSuggest(this.value);
         clearTimeout(S.switchTimer);
         S.switchTimer = setTimeout(refreshSwitchQuote, 400);
       });
     }
+    document.querySelectorAll("[data-switch-quick]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        applySwitchRoot(btn.getAttribute("data-switch-quick") || "");
+      });
+    });
     if ($("switch-suggest")) $("switch-suggest").addEventListener("click", function (event) {
       var picked = event.target.closest ? event.target.closest("[data-switch-root]") : null;
       if (!picked) return;
-      if ($("switch-symbol")) $("switch-symbol").value = picked.getAttribute("data-switch-root");
-      $("switch-suggest").hidden = true;
-      if ($("switch-symbol")) $("switch-symbol").setAttribute("aria-expanded", "false");
-      refreshSwitchQuote();
+      applySwitchRoot(picked.getAttribute("data-switch-root") || "");
     });
     if ($("switch-saved")) $("switch-saved").addEventListener("click", function (event) {
       var picked = event.target.closest ? event.target.closest("[data-switch-dataset]") : null;
@@ -6359,6 +6372,12 @@
     });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
+        var symbolDialog = $("symbol-dialog");
+        if (symbolDialog && symbolDialog.open) {
+          event.preventDefault();
+          closeSymbolSwitch();
+          return;
+        }
         if (replayDrawerOpen()) {
           event.preventDefault();
           closeReplayDrawer();
@@ -9088,14 +9107,15 @@
     takeMobile($("metric-upl"), more);
     takeMobile($("metric-target"), more);
     takeMobile($("activate-funded"), more);
-    takeMobile(document.querySelector(".bt-symbol-wrap"), tools);
+    takeMobile($("draw-toggle"), tools);
     takeMobile(document.querySelector(".bt-layout-wrap"), tools);
     takeMobile($("tf"), tools);
     takeMobile(document.querySelector(".bt-type-wrap"), tools);
-    takeMobile(document.querySelector("[data-chart-pane='a'] .bt-ind-wrap"), tools);
-    takeMobile($("draw-toggle"), tools);
     takeMobile(document.querySelector("[data-chart-pane='a'] .bt-history"), tools);
-    takeMobile($("bt-m-more"), tools);
+    takeMobile(document.querySelector(".bt-symbol-wrap"), tools);
+    takeMobile(document.querySelector("[data-chart-pane='a'] .bt-ind-wrap"), tools);
+    var indBtn = $("ind-btn");
+    if (indBtn) indBtn.setAttribute("aria-label", "Indicator");
     takeMobile($("chart-tabs"), more);
     takeMobile($("chart-settings-menu"), more);
     takeMobile($("replay-restart"), more);

@@ -10,7 +10,7 @@
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
-  <link rel="stylesheet" href="backtest.css?v=53">
+  <link rel="stylesheet" href="backtest.css?v=54">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -1313,13 +1313,18 @@
     <form id="symbol-form" class="bt-sheet">
       <div class="bt-sheet-head">
         <h2>Switch symbol</h2>
-        <p class="lede">Keeps this eval, account, balance, and timeframe. Change the symbol, the dates, or both.</p>
       </div>
       <div class="bt-sheet-body">
         <div class="bt-db-symbol">
-          <label class="field" for="switch-symbol">CME symbol
-            <input id="switch-symbol" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="switch-suggest" placeholder="Search MNQ, NQ, ES, CL…" autocomplete="off" spellcheck="false">
+          <label class="field" for="switch-symbol">Symbol
+            <input id="switch-symbol" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="switch-suggest" placeholder="MNQ, ES, NQ, CL" autocomplete="off" spellcheck="false">
           </label>
+          <div class="bt-switch-quick" role="group" aria-label="Common symbols">
+            <button type="button" data-switch-quick="MNQ" aria-pressed="false">MNQ</button>
+            <button type="button" data-switch-quick="ES" aria-pressed="false">ES</button>
+            <button type="button" data-switch-quick="NQ" aria-pressed="false">NQ</button>
+            <button type="button" data-switch-quick="CL" aria-pressed="false">CL</button>
+          </div>
           <ul class="bt-db-suggest" id="switch-suggest" role="listbox" hidden></ul>
         </div>
         <div class="bt-db-dates">
@@ -1341,9 +1346,6 @@
           </label>
         </div>
         <p class="bt-switch-range" id="switch-range">Load a replay to switch symbols.</p>
-        <p class="bt-side-kicker">Saved datasets</p>
-        <ul class="bt-library-list" id="switch-saved"></ul>
-        <p class="note" id="switch-saved-empty" hidden>No saved datasets in this browser yet.</p>
         <p class="bt-db-map" id="switch-map">Type a CME root such as MNQ, ES, or CL.</p>
         <p class="bt-db-cost" id="switch-cost" hidden></p>
         <p class="bt-form-error" id="switch-error" role="alert"></p>
@@ -1351,7 +1353,7 @@
       <div class="bt-sheet-foot">
         <div class="bt-actions">
           <button type="button" class="btn" id="switch-cancel">Cancel</button>
-          <button type="button" class="btn primary" id="switch-fetch" disabled>Fetch &amp; Switch</button>
+          <button type="button" class="btn primary" id="switch-fetch" disabled>Fetch</button>
         </div>
       </div>
     </form>
@@ -1368,11 +1370,11 @@
   <script src="pine.js?v=3"></script>
   <script src="chart-window.js?v=1"></script>
   <script src="data-jobs.js?v=2"></script>
-  <script src="chart-ui.js?v=36"></script>
+  <script src="chart-ui.js?v=37"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=21"></script>
   <script src="databento.js?v=5"></script>
-  <script src="backtest.js?v=52"></script>
+  <script src="backtest.js?v=53"></script>
 </body>
 </html>

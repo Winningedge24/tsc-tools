@@ -6639,8 +6639,8 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    gap: 6px;
-    padding: 0 6px;
+    gap: 2px;
+    padding: 0 4px;
     overflow-x: auto;
     overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
@@ -6656,16 +6656,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     margin: 0;
   }
   body.bt-mobile-replay .bt-m-more {
-    height: 32px;
-    min-height: 32px;
-    padding: 0 10px;
-    border: 1px solid var(--line-strong);
-    border-radius: 8px;
-    background: var(--bg);
-    color: var(--ink);
-    font: inherit;
-    font-size: 0.75rem;
-    font-weight: 800;
+    display: none !important;
   }
   body.bt-mobile-replay .bt-m-tools .bt-transport-btn,
   body.bt-mobile-replay .bt-m-tools .bt-transport-toggle,
@@ -6749,14 +6740,21 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     white-space: nowrap;
     font-size: 0.68rem;
   }
-  body.bt-mobile-replay .bt-m-tools #ind-btn { font-size: 0; gap: 0; width: 32px; }
+  body.bt-mobile-replay .bt-m-tools #ind-btn {
+    font-size: 0;
+    gap: 0;
+    width: auto;
+    min-width: 0;
+    padding: 0 5px;
+  }
   body.bt-mobile-replay .bt-m-tools #ind-btn svg { display: none; }
   body.bt-mobile-replay .bt-m-tools #ind-btn::after {
-    content: "fx";
-    font-size: 13px;
+    content: "Indicator";
+    font-size: 11px;
     font-weight: 800;
-    font-style: italic;
+    font-style: normal;
     line-height: 1;
+    letter-spacing: -0.01em;
   }
   body.bt-mobile-replay .bt-m-tools .bt-symbol-wrap,
   body.bt-mobile-replay .bt-m-tools .bt-type-wrap,
@@ -7624,4 +7622,301 @@ html[data-theme="dark"] .bt-menu-btn.is-danger:hover,
 html[data-theme="dark"] #layout-menu button[data-layout-delete]:hover,
 html[data-theme="dark"] .bt-ind-on button[data-ind-act="x"]:hover {
   border-color: #6a3030;
+}
+
+.bt-switch-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+.bt-switch-quick button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.bt-switch-quick button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+#symbol-dialog .bt-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  width: 100%;
+}
+#symbol-dialog .bt-sheet-foot .btn {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  min-height: 40px;
+}
+
+/* Mobile Replay toolbar: Draw, Layout, timeframe, chart type, undo/redo, symbol, Indicator. */
+body.bt-mobile-replay .bt-m-tools > * { order: 8; }
+body.bt-mobile-replay .bt-m-tools #draw-toggle { order: 1; }
+body.bt-mobile-replay .bt-m-tools .bt-layout-wrap { order: 2; }
+body.bt-mobile-replay .bt-m-tools #tf { order: 3; }
+body.bt-mobile-replay .bt-m-tools .bt-type-wrap { order: 4; }
+body.bt-mobile-replay .bt-m-tools .bt-history { order: 5; }
+body.bt-mobile-replay .bt-m-tools .bt-symbol-wrap { order: 6; }
+body.bt-mobile-replay .bt-m-tools .bt-ind-wrap { order: 7; }
+body.bt-mobile-replay .bt-m-tools #draw-toggle,
+body.bt-mobile-replay .bt-m-tools #layout-btn,
+body.bt-mobile-replay .bt-m-tools #chart-type-btn,
+body.bt-mobile-replay .bt-m-tools .bt-symbol {
+  width: auto;
+  max-width: none;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+body.bt-mobile-replay .bt-m-tools #ind-btn {
+  width: auto;
+  max-width: none;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 4px;
+  font-size: 0;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+body.bt-mobile-replay .bt-m-tools .bt-hist-btn {
+  width: 26px;
+  min-width: 26px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+}
+body.bt-mobile-replay .bt-m-tools #tf {
+  height: 30px !important;
+  min-height: 30px;
+  padding: 0 14px 0 6px !important;
+  font-size: 11px;
+  font-weight: 800;
+}
+body.bt-mobile-replay .bt-m-tools .bt-type-icon,
+body.bt-mobile-replay .bt-m-tools .bt-type-caret { display: none; }
+body.bt-mobile-replay .bt-m-tools #chart-type-btn { gap: 0; }
+body.bt-mobile-replay .bt-m-tools #chart-type-label {
+  display: inline;
+  max-width: none;
+  font-size: 11px;
+}
+body.bt-mobile-replay .bt-m-tools .bt-symbol {
+  max-width: 4.4rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.bt-mobile-replay .bt-m-tools #ind-btn::after {
+  content: "Indicator";
+  font-size: 11px;
+  font-weight: 800;
+  font-style: normal;
+}
+
+/* Compact Draw popover. Anchored under the Draw button, clear of the zoom pill. */
+body.bt-mobile-replay .bt-m-chart #toolbar:not(.is-open) {
+  display: none;
+}
+body.bt-mobile-replay .bt-m-chart #toolbar.is-open {
+  display: block;
+  position: absolute;
+  z-index: 30;
+  top: 8px;
+  left: 8px;
+  right: auto;
+  bottom: auto;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  height: auto;
+  max-height: calc(100% - 96px);
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  box-sizing: border-box;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(16, 20, 24, 0.28);
+  align-items: stretch;
+  flex-direction: row;
+}
+html[data-theme="dark"] body.bt-mobile-replay .bt-m-chart #toolbar.is-open {
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+}
+body.bt-mobile-replay .bt-m-chart #toolbar.is-open .bt-rail {
+  display: grid;
+  grid-template-columns: repeat(5, 36px);
+  gap: 4px;
+  width: auto;
+  align-items: center;
+  justify-items: center;
+}
+body.bt-mobile-replay .bt-m-chart #toolbar.is-open .bt-rail-item,
+body.bt-mobile-replay .bt-m-chart #toolbar.is-open .bt-tool {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  flex: none;
+}
+body.bt-mobile-replay .bt-m-chart #toolbar.is-open .bt-tool svg {
+  width: 18px;
+  height: 18px;
+}
+body.bt-mobile-replay .bt-m-chart #toolbar.is-open .bt-rail-arrow {
+  width: 12px;
+  height: 14px;
+  top: 0;
+  bottom: auto;
+  right: 0;
+}
+body.bt-mobile-replay .bt-m-chart #toolbar.is-open .bt-rail-sep {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 1px;
+  margin: 2px 0;
+}
+body.bt-mobile-replay .bt-m-chart #toolbar.is-open .bt-swatch {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+body.bt-mobile-replay .bt-m-chart #toolbar.is-open .bt-swatch::before {
+  content: "Color";
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+}
+body.bt-mobile-replay .bt-m-chart #toolbar.is-open .bt-swatch input[type="color"] {
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+}
+
+@media (max-width: 880px) {
+  #bt-m-more { display: none !important; }
+  #symbol-dialog.bt-dialog {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 12px;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: transparent;
+    border: 0;
+  }
+  #symbol-dialog.bt-dialog[open] { display: flex; }
+  #symbol-dialog .bt-sheet {
+    width: min(22.5rem, 100%);
+    max-width: calc(100vw - 24px);
+    height: auto;
+    max-height: calc(100dvh - 24px);
+    margin: 0;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  #symbol-dialog .bt-sheet-head { padding: 12px 14px 0; }
+  #symbol-dialog .bt-sheet-body {
+    padding: 8px 14px 10px;
+    overflow-x: hidden;
+  }
+  #symbol-dialog .bt-sheet-foot {
+    padding: 10px 14px 12px;
+  }
+  #symbol-dialog h2 {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.2;
+  }
+  #symbol-dialog .field,
+  #symbol-dialog .bt-date,
+  #symbol-dialog .bt-db-dates,
+  #symbol-dialog .bt-db-symbol,
+  #symbol-dialog .bt-sheet-head,
+  #symbol-dialog .bt-sheet-body,
+  #symbol-dialog .bt-sheet-foot {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  #symbol-dialog .field {
+    margin-bottom: 0;
+    font-size: 0.75rem;
+    font-weight: 800;
+  }
+  #symbol-dialog input[type="text"] {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    min-height: 36px;
+    height: 36px;
+    padding: 6px 8px;
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  #symbol-dialog .bt-db-dates {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    margin-top: 8px;
+  }
+  #symbol-dialog .bt-date { width: 100%; min-width: 0; max-width: 100%; }
+  #symbol-dialog .bt-date input { width: 1%; flex: 1 1 auto; }
+  #symbol-dialog .bt-date-open { width: 32px; height: 32px; }
+  #symbol-dialog .bt-db-suggest {
+    position: static;
+    top: auto;
+    left: auto;
+    right: auto;
+    width: 100%;
+    max-width: 100%;
+    max-height: 120px;
+    margin-top: 6px;
+    box-sizing: border-box;
+  }
+  #symbol-dialog .bt-switch-range,
+  #symbol-dialog .bt-db-map,
+  #symbol-dialog .bt-db-cost,
+  #symbol-dialog .bt-form-error {
+    margin: 8px 0 0;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  #symbol-dialog .bt-db-cost { padding: 8px 10px; }
 }
