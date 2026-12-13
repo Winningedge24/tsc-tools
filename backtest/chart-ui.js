@@ -134,7 +134,8 @@
     var PANE_DIVIDER = 6;
     var PANE_MAIN_MIN = 120;
     var PANE_SUB_MIN = 56;
-    var MOBILE_SUB_MIN = 108;
+    var MOBILE_SUB_MIN = 72;
+    var MOBILE_PRICE_FRAC = 0.4;
     var SPLIT_HOLD_MS = 450;
     var SPLIT_HOLD_SLOP = 8;
     var touchAxisResetAt = 0;
@@ -1827,12 +1828,16 @@
       if (!(w > 0) || !(h > 0)) return;
       var opts = { width: w, height: h };
       if (subPane) {
+        var mobileReplay = document.body.classList.contains("bt-mobile-replay");
         var compact = h < 78;
-        opts.layout = { fontSize: compact ? 10 : 12 };
+        var mobileFit = mobileReplay && h < 96;
+        opts.layout = { fontSize: (compact || mobileFit) ? 10 : 12 };
         opts.rightPriceScale = {
-          scaleMargins: compact ? { top: 0.3, bottom: 0.28 } : { top: 0.18, bottom: 0.1 }
+          scaleMargins: mobileFit
+            ? { top: 0.2, bottom: 0.16 }
+            : (compact ? { top: 0.3, bottom: 0.28 } : { top: 0.18, bottom: 0.1 })
         };
-        el.classList.toggle("is-compact", compact);
+        el.classList.toggle("is-compact", compact || mobileFit);
       }
       try { chart.applyOptions(opts); } catch (err) { /* chart gone */ }
       try { chart.resize(w, h); } catch (err2) { /* chart gone */ }
@@ -1959,7 +1964,7 @@
         var mobileHost = paneHost();
         var mobileHostH = mobileHost ? Math.floor(mobileHost.clientHeight) : 0;
         if (index === 0 && mobileHostH > 0) {
-          var priceFloor = Math.max(1, Math.ceil(mobileHostH * 0.45));
+          var priceFloor = Math.max(1, Math.ceil(mobileHostH * MOBILE_PRICE_FRAC));
           if (priceFloor < pair - 8) minAbove = priceFloor;
           if (minAbove + minBelow > pair - 4) minBelow = Math.max(8, pair - minAbove - 4);
         } else if (index > 0 && pair >= MOBILE_SUB_MIN * 2 + 4) {
@@ -2111,47 +2116,47 @@
       stack.hidden = !any;
     }
 
-    /* Phone replay keeps the price pane at least 45% of the chart box.
-       Indicator panes share what is left, at least MOBILE_SUB_MIN each.
-       When that does not fit, the price pane stays put and the stack scrolls. */
+    /* Phone replay keeps the price pane near 40% of the chart box.
+       Up to four indicator panes split what is left and stay on screen.
+       A fifth pane is what turns on vertical swipe scrolling. */
     function mobilePaneParts(hostH, entries, divider, maxIndex) {
       var count = entries.length;
-      var mainMin = Math.max(1, Math.ceil(hostH * 0.45));
       var usable = Math.max(1, hostH - count * divider);
-      var mainPx = Math.round(usable * mainFraction(count));
+      var maxMain = Math.max(1, usable - count);
+      var mainPx = Math.min(maxMain, Math.max(1, Math.round(hostH * MOBILE_PRICE_FRAC)));
       var custom = layoutState.custom;
-      if (custom && custom.main > 0 && !(maxIndex >= 0)) mainPx = Math.round(custom.main * usable);
+      if (custom && custom.main > 0 && !(maxIndex >= 0)) {
+        mainPx = Math.round(custom.main * usable);
+        if (mainPx < 1) mainPx = 1;
+        if (mainPx > maxMain) mainPx = maxMain;
+      }
       if (maxIndex === 0) {
         var expanded = usable - count * MOBILE_SUB_MIN;
-        if (expanded > mainPx) mainPx = expanded;
+        if (expanded > mainPx) mainPx = Math.min(maxMain, expanded);
       }
-      if (mainPx < mainMin) mainPx = mainMin;
       var subBudget = usable - mainPx;
-      var scroll = subBudget < count * MOBILE_SUB_MIN;
+      if (subBudget < count) {
+        mainPx = Math.max(1, usable - count);
+        subBudget = usable - mainPx;
+      }
       var subs = [];
       var i;
-      if (!scroll) {
-        var weights = [];
-        if (maxIndex > 0) {
-          for (i = 0; i < count; i++) weights.push(i === maxIndex - 1 ? 4 : 1);
-        } else if (custom && custom.panes && !(maxIndex >= 0)) {
-          for (i = 0; i < count; i++) {
-            var w = custom.panes[entries[i].kind];
-            weights.push(w > 0 ? w : 1);
-          }
-        } else {
-          for (i = 0; i < count; i++) weights.push(1);
+      var weights = [];
+      if (maxIndex > 0) {
+        for (i = 0; i < count; i++) weights.push(i === maxIndex - 1 ? 4 : 1);
+      } else if (custom && custom.panes && !(maxIndex >= 0)) {
+        for (i = 0; i < count; i++) {
+          var w = custom.panes[entries[i].kind];
+          weights.push(w > 0 ? w : 1);
         }
-        var sum = 0;
-        weights.forEach(function (w) { sum += w; });
-        var raw = weights.map(function (w) { return subBudget * w / (sum || 1); });
-        if (maxIndex < 0 && raw.some(function (n) { return n < MOBILE_SUB_MIN; })) {
-          raw = [];
-          for (i = 0; i < count; i++) raw.push(subBudget / count);
-        }
-        subs = packTo(Math.max(count, Math.round(subBudget)), raw);
-        if (subs.some(function (n) { return n < MOBILE_SUB_MIN; })) scroll = true;
+      } else {
+        for (i = 0; i < count; i++) weights.push(1);
       }
+      var sum = 0;
+      weights.forEach(function (w) { sum += w; });
+      var raw = weights.map(function (w) { return subBudget * w / (sum || 1); });
+      subs = packTo(Math.max(count, Math.round(subBudget)), raw);
+      var scroll = count >= 5 && subs.some(function (n) { return n < MOBILE_SUB_MIN; });
       if (scroll) {
         subs = [];
         var mainFrac = custom && custom.main > 0 ? custom.main : 0;
