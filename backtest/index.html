@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=6">
-  <link rel="stylesheet" href="backtest.css?v=84">
+  <link rel="stylesheet" href="backtest.css?v=86">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -1078,7 +1078,11 @@
         <p class="bt-m-attr">Charts by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">Lightweight Charts</a></p>
         <div class="bt-m-stage" id="bt-m-stage"></div>
       </div>
-      <div class="bt-m-play" id="bt-m-play" role="group" aria-label="Replay playback"></div>
+      <div class="bt-m-play" id="bt-m-play" role="group" aria-label="Replay playback">
+        <button type="button" class="bt-m-draw" id="draw-pencil" aria-expanded="false" aria-pressed="false" aria-controls="draw-sheet" title="Drawings" aria-label="Drawings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 4.6 19.4 9.8 8.6 20.6 3.2 21.8 4.4 16.4z"/><path d="M14.2 4.6 16.8 2.8a1.6 1.6 0 0 1 2.2 0l2.2 2.2a1.6 1.6 0 0 1 0 2.2L19.4 9.8"/><path d="M13.2 6.4 17.6 10.8"/></g></svg>
+        </button>
+      </div>
       <div class="bt-m-edge-tabs">
         <button type="button" class="bt-m-panel-tab" id="bt-m-panel-toggle" aria-expanded="false" aria-controls="bt-m-trade" aria-label="Open trade panel"><span class="bt-m-panel-chev" aria-hidden="true">‹</span><span class="bt-m-panel-word">TRADE</span></button>
       </div>
@@ -1463,12 +1467,12 @@
   <script defer src="pine.js?v=3"></script>
   <script defer src="chart-window.js?v=1"></script>
   <script defer src="data-jobs.js?v=2"></script>
-  <script defer src="chart-ui.js?v=53"></script>
+  <script defer src="chart-ui.js?v=54"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="../assets/app-chrome.js?v=11"></script>
   <script defer src="../assets/site-nav.js?v=25"></script>
   <script defer src="databento.js?v=5"></script>
   <button type="button" class="bt-jump-backdrop" id="jump-backdrop" hidden aria-label="Close date and time picker"></button>
-  <script defer src="backtest.js?v=69"></script>
+  <script defer src="backtest.js?v=70"></script>
 </body>
 </html>
