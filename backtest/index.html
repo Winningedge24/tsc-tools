@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=5">
-  <link rel="stylesheet" href="backtest.css?v=68">
+  <link rel="stylesheet" href="backtest.css?v=69">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -387,6 +387,8 @@
       <span class="bt-metric" id="metric-target" hidden><b>TGT</b> <span id="metric-target-val">—</span></span>
       <span class="bt-metric bt-cons-pill" id="metric-consistency" hidden><b>CON</b> <span id="metric-consistency-val">—</span></span>
       <button type="button" class="btn primary bt-fund-btn" id="activate-funded" hidden>Activate Funded</button>
+      <button type="button" class="btn bt-pay-btn" id="request-payout" hidden>Request Payout</button>
+      <span class="bt-pay-note" id="request-payout-note" hidden>Available once funded</span>
       <p class="bt-adjust" id="eval-adjust" hidden></p>
     </div>
     </div>
@@ -955,6 +957,8 @@
             <input id="results-activation" type="number" min="0" step="0.01" inputmode="decimal" value="149" aria-label="Activation fee">
           </label>
           <button type="button" class="btn primary bt-fund-btn" id="activate-funded-results" hidden>Activate Funded</button>
+          <button type="button" class="btn bt-pay-btn" id="request-payout-results" hidden>Request Payout</button>
+          <span class="bt-pay-note" id="request-payout-results-note" hidden>Available once funded</span>
         </div>
       </div>
       <p class="bt-prop-spend" id="results-spend"><span>Spent on evals: $0.00</span><span>Spent on activations: $0.00</span><span>Total spent on prop firms: $0.00</span></p>
@@ -1127,6 +1131,34 @@
     <button type="button" role="menuitem" id="menu-toggle" data-menu="toggle">Mark complete</button>
     <button type="button" role="menuitem" class="is-danger" data-menu="delete">Delete</button>
   </div>
+  <dialog class="bt-dialog bt-payout-dialog" id="payout-dialog" aria-labelledby="payout-title">
+    <form id="payout-form" class="bt-sheet" novalidate>
+      <div class="bt-sheet-head">
+        <h2 id="payout-title">Request Payout</h2>
+        <p class="note" id="payout-plan"></p>
+      </div>
+      <div class="bt-sheet-body">
+        <div class="bt-pay-stats" id="payout-stats"></div>
+        <div id="payout-roi"></div>
+        <ul class="bt-pay-checks" id="payout-checks"></ul>
+        <label class="field" for="payout-amount">Payout amount
+          <span class="bt-pay-amount">
+            <input id="payout-amount" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Payout amount">
+            <button type="button" class="btn" id="payout-max">Max</button>
+          </span>
+        </label>
+        <div class="bt-pay-impact" id="payout-impact"></div>
+        <p class="bt-pay-block" id="payout-block" role="status"></p>
+        <div id="payout-history"></div>
+      </div>
+      <div class="bt-sheet-foot">
+        <div class="bt-actions">
+          <button type="button" class="btn" id="payout-cancel">Cancel</button>
+          <button type="submit" class="btn primary" id="payout-submit">Submit payout</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
   <dialog class="bt-dialog bt-eval-dialog" id="eval-dialog">
     <form id="eval-form" class="bt-sheet" novalidate>
       <div class="bt-sheet-head">
@@ -1385,8 +1417,8 @@
   <script src="../journal/journal.js?v=10"></script>
   <script src="time.js?v=2"></script>
   <script src="parsers.js?v=2"></script>
-  <script src="engine.js?v=18"></script>
-  <script src="store.js?v=22"></script>
+  <script src="engine.js?v=19"></script>
+  <script src="store.js?v=23"></script>
   <script src="journal-adapter.js?v=1"></script>
   <script src="drawings.js?v=19"></script>
   <script src="pine.js?v=3"></script>
@@ -1398,6 +1430,6 @@
   <script src="../assets/site-nav.js?v=25"></script>
   <script src="databento.js?v=5"></script>
   <button type="button" class="bt-jump-backdrop" id="jump-backdrop" hidden aria-label="Close date and time picker"></button>
-  <script src="backtest.js?v=60"></script>
+  <script src="backtest.js?v=61"></script>
 </body>
 </html>

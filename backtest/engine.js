@@ -1023,6 +1023,21 @@
     }
     if (floor != null && live <= floor) failed = true;
     if (failed && rules.indexOf("Max loss") === -1) rules.push("Max loss");
+    /* Withdrawals are not trading losses. They reduce equity after the
+       trail is computed. A frozen post-payout MLL replaces that trail. */
+    var withdrawnAmt = num(raw.withdrawn);
+    if (withdrawnAmt == null || withdrawnAmt < 0) withdrawnAmt = 0;
+    var lockRaw = raw.mllLock;
+    var hasLock = lockRaw != null && lockRaw !== "" && isFinite(Number(lockRaw));
+    if (withdrawnAmt) {
+      balance = roundMoney(balance - withdrawnAmt);
+      live = roundMoney(live - withdrawnAmt);
+    }
+    if (hasLock) floor = roundMoney(Number(lockRaw));
+    if ((withdrawnAmt || hasLock) && floor != null && live <= floor) {
+      failed = true;
+      if (rules.indexOf("Max loss") === -1) rules.push("Max loss");
+    }
     var todayKey = cursorKey || openKey || (dayOrder.length ? dayOrder[dayOrder.length - 1] : "");
     var today = todayKey && dayPnls[todayKey] != null ? dayPnls[todayKey] : 0;
     if (openPnl && (!openKey || !todayKey || openKey === todayKey)) today = roundMoney(today + openPnl);
@@ -1525,6 +1540,508 @@
     };
   }
 
+  /* Funded-account payouts. Rules live on each plan in prop-firms.json.
+     A withdrawal leaves the account in full. The trader receives the
+     profit split. Winning days and consistency restart the next session
+     after the payout date. */
+
+  function defaultPayoutRaw() {
+    return {
+      minWinningDays: 5,
+      winningDayMin: 150,
+      split: 0.9,
+      minPayout: 125,
+      maxPayoutPct: 0.5,
+      maxPayoutOf: "profit",
+      buffer: "dd",
+      retainBuffer: true,
+      postPayoutMll: "lock-start",
+      cycleProfitMin: 0.01
+    };
+  }
+
+  function payoutDefined(obj, key) {
+    return !!obj && Object.prototype.hasOwnProperty.call(obj, key) && obj[key] != null && obj[key] !== "";
+  }
+
+  function resolveBuffer(value, maxLoss) {
+    if (value == null || value === "" || value === 0 || value === "none") return 0;
+    if (value === "dd") return Math.max(0, Number(maxLoss) || 0);
+    if (value === "dd+100") return Math.max(0, (Number(maxLoss) || 0) + 100);
+    var n = Number(value);
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function copyNumList(list) {
+    if (!Array.isArray(list) || !list.length) return null;
+    var out = [];
+    list.forEach(function (item) {
+      var n = Number(item);
+      if (isFinite(n) && n > 0) out.push(n);
+    });
+    return out.length ? out : null;
+  }
+
+  function copyTiers(list) {
+    if (!Array.isArray(list) || !list.length) return null;
+    var out = [];
+    list.forEach(function (tier) {
+      if (!tier) return;
+      var split = Number(tier.split);
+      if (!isFinite(split) || split < 0) return;
+      if (split > 1) split = 1;
+      var upTo = tier.upTo == null || tier.upTo === "" ? null : Number(tier.upTo);
+      if (upTo != null && (!isFinite(upTo) || upTo <= 0)) upTo = null;
+      out.push({ upTo: upTo, split: split });
+    });
+    return out.length ? out : null;
+  }
+
+  function normalizePayoutRules(raw, account, sizeRaw) {
+    var src = raw && typeof raw === "object" ? raw : defaultPayoutRaw();
+    var acct = account || {};
+    var size = Number(acct.accountSize) || 0;
+    var maxLoss = Number(acct.maxDD);
+    if (!isFinite(maxLoss) || maxLoss < 0) maxLoss = Number(acct.maxLoss) || 0;
+    var by = {};
+    if (src.bySize && size) by = src.bySize[String(size)] || src.bySize[size] || {};
+    var over = sizeRaw && typeof sizeRaw === "object" ? sizeRaw : {};
+    function pick(key, fallback) {
+      if (payoutDefined(over, key)) return over[key];
+      if (payoutDefined(by, key)) return by[key];
+      if (payoutDefined(src, key)) return src[key];
+      return fallback;
+    }
+    var split = Number(pick("split", 0.9));
+    if (!isFinite(split) || split < 0) split = 0;
+    if (split > 1) split = 1;
+    var minWinning = Math.max(0, Math.round(Number(pick("minWinningDays", 0)) || 0));
+    var minTrading = Math.max(0, Math.round(Number(pick("minTradingDays", 0)) || 0));
+    var winMin = Number(pick("winningDayMin", 0));
+    if (!isFinite(winMin) || winMin < 0) winMin = 0;
+    var minPayout = Number(pick("minPayout", 0));
+    if (!isFinite(minPayout) || minPayout < 0) minPayout = 0;
+    var maxPayout = pick("maxPayout", null);
+    maxPayout = maxPayout == null || maxPayout === "" ? null : Number(maxPayout);
+    if (maxPayout != null && (!isFinite(maxPayout) || maxPayout <= 0)) maxPayout = null;
+    var pct = Number(pick("maxPayoutPct", 0));
+    if (!isFinite(pct) || pct <= 0) pct = 0;
+    if (pct > 1) pct = 1;
+    var consistency = pick("consistency", null);
+    consistency = consistency == null || consistency === "" ? null : Number(consistency);
+    if (consistency != null && (!isFinite(consistency) || consistency <= 0)) consistency = null;
+    var cycleMin = Number(pick("cycleProfitMin", 0));
+    if (!isFinite(cycleMin) || cycleMin < 0) cycleMin = 0;
+    var cycleNext = pick("cycleProfitNext", null);
+    cycleNext = cycleNext == null || cycleNext === "" ? null : Number(cycleNext);
+    if (cycleNext != null && (!isFinite(cycleNext) || cycleNext < 0)) cycleNext = null;
+    var cooldown = Math.max(0, Math.round(Number(pick("cooldownDays", 0)) || 0));
+    var maxPayouts = pick("maxPayouts", null);
+    maxPayouts = maxPayouts == null || maxPayouts === "" ? null : Math.round(Number(maxPayouts));
+    if (maxPayouts != null && (!isFinite(maxPayouts) || maxPayouts <= 0)) maxPayouts = null;
+    var perMonth = Math.max(0, Math.round(Number(pick("maxPerMonth", 0)) || 0));
+    var postBuffer = Number(pick("postPayoutBuffer", 0));
+    if (!isFinite(postBuffer) || postBuffer < 0) postBuffer = 0;
+    var mode = pick("postPayoutMll", "lock-start") === "keep" ? "keep" : "lock-start";
+    var dllMul = Number(pick("dllCapMultiplier", 0));
+    if (!isFinite(dllMul) || dllMul < 1) dllMul = 0;
+    var cushion = pick("cushion", 1);
+    cushion = cushion == null || cushion === "" ? 1 : Number(cushion);
+    if (!isFinite(cushion) || cushion < 0) cushion = 1;
+    var caps = copyNumList(payoutDefined(over, "caps") ? over.caps : (payoutDefined(by, "caps") ? by.caps : src.caps));
+    var tiers = copyTiers(payoutDefined(over, "splitTiers") ? over.splitTiers : (payoutDefined(by, "splitTiers") ? by.splitTiers : src.splitTiers));
+    var byPay = copyNumList(payoutDefined(over, "consistencyByPayout") ? over.consistencyByPayout : (payoutDefined(by, "consistencyByPayout") ? by.consistencyByPayout : src.consistencyByPayout));
+    return {
+      minWinningDays: minWinning,
+      winningDayMin: winMin,
+      minTradingDays: minTrading,
+      split: split,
+      splitTiers: tiers,
+      minPayout: roundMoney(minPayout),
+      maxPayout: maxPayout == null ? null : roundMoney(maxPayout),
+      maxPayoutPct: pct,
+      maxPayoutOf: pick("maxPayoutOf", "profit") === "balance" ? "balance" : "profit",
+      caps: caps,
+      uncappedAfter: pick("uncappedAfter", false) === true,
+      pctAfterCaps: pick("pctAfterCaps", false) === true,
+      buffer: resolveBuffer(pick("buffer", 0), maxLoss),
+      retainBuffer: pick("retainBuffer", false) === true,
+      consistency: consistency,
+      consistencyMode: pick("consistencyMode", "at-most") === "below" ? "below" : "at-most",
+      consistencyByPayout: byPay,
+      cycleProfitMin: roundMoney(cycleMin),
+      cycleProfitNext: cycleNext == null ? null : roundMoney(cycleNext),
+      firstProfitExempt: pick("firstProfitExempt", false) === true,
+      cooldownDays: cooldown,
+      maxPayouts: maxPayouts,
+      maxPerMonth: perMonth,
+      postPayoutMll: mode,
+      postPayoutBuffer: roundMoney(postBuffer),
+      dllCapMultiplier: dllMul,
+      mustBeFlat: pick("mustBeFlat", false) === true,
+      cushion: cushion
+    };
+  }
+
+  function payoutDateKey(ms) {
+    if (ms == null || ms === "" || !isFinite(Number(ms))) return "";
+    if (time.dateKey) return time.dateKey(Number(ms));
+    return new Date(Number(ms)).toISOString().slice(0, 10);
+  }
+
+  function payoutDaySpan(fromKey, toKey) {
+    var am = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fromKey || "");
+    var bm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(toKey || "");
+    if (!am || !bm) return 0;
+    var ad = Date.UTC(Number(am[1]), Number(am[2]) - 1, Number(am[3]));
+    var bd = Date.UTC(Number(bm[1]), Number(bm[2]) - 1, Number(bm[3]));
+    return Math.round((bd - ad) / 86400000);
+  }
+
+  function cycleBook(trades, cycleAt, openPnl, cursorTime) {
+    var cycleKey = payoutDateKey(cycleAt);
+    var days = {};
+    var order = [];
+    (trades || []).forEach(function (trade) {
+      if (!trade) return;
+      var key = payoutDateKey(trade.exitTime);
+      if (!key || (cycleKey && key <= cycleKey)) return;
+      if (days[key] == null) {
+        days[key] = 0;
+        order.push(key);
+      }
+      days[key] = roundMoney(days[key] + (Number(trade.pnl) || 0));
+    });
+    var open = Number(openPnl) || 0;
+    if (open) {
+      var cursorKey = payoutDateKey(cursorTime);
+      if (cursorKey && (!cycleKey || cursorKey > cycleKey)) {
+        if (days[cursorKey] == null) {
+          days[cursorKey] = 0;
+          order.push(cursorKey);
+        }
+        days[cursorKey] = roundMoney(days[cursorKey] + open);
+      }
+    }
+    var profit = 0;
+    var best = 0;
+    order.forEach(function (key) {
+      profit = roundMoney(profit + days[key]);
+      if (days[key] > best) best = days[key];
+    });
+    return { days: days, order: order, profit: profit, best: roundMoney(best) };
+  }
+
+  function lifetimeGross(payouts) {
+    var sum = 0;
+    (payouts || []).forEach(function (payout) {
+      var n = Number(payout && payout.gross);
+      if (isFinite(n) && n > 0) sum += n;
+    });
+    return roundMoney(sum);
+  }
+
+  function traderNet(gross, already, rules) {
+    var amount = roundMoney(Number(gross) || 0);
+    if (!(amount > 0)) return 0;
+    var tiers = rules && rules.splitTiers;
+    if (!tiers || !tiers.length) return roundMoney(amount * (Number(rules && rules.split) || 0));
+    var left = amount;
+    var cursor = Math.max(0, Number(already) || 0);
+    var net = 0;
+    for (var i = 0; i < tiers.length && left > 0.001; i++) {
+      var tier = tiers[i];
+      var room = tier.upTo == null ? left : Math.max(0, roundMoney(tier.upTo - cursor));
+      var take = Math.min(left, room);
+      net += take * tier.split;
+      left = roundMoney(left - take);
+      cursor = roundMoney(cursor + take);
+    }
+    if (left > 0.001) net += left * (Number(rules.split) || 0);
+    return roundMoney(net);
+  }
+
+  function splitSchedule(rules) {
+    if (!rules || !rules.splitTiers || !rules.splitTiers.length) {
+      return Math.round((Number(rules && rules.split) || 0) * 100) + "%";
+    }
+    var parts = [];
+    rules.splitTiers.forEach(function (tier, index) {
+      var pct = Math.round(tier.split * 100) + "%";
+      if (tier.upTo != null && index < rules.splitTiers.length - 1) parts.push(pct + " up to " + wholeDollars(tier.upTo));
+      else parts.push(pct);
+    });
+    return parts.join(", then ");
+  }
+
+  function nextPayoutFloor(rules, accountSize, currentFloor) {
+    if (!rules || rules.postPayoutMll === "keep") return currentFloor == null ? null : roundMoney(currentFloor);
+    return roundMoney((Number(accountSize) || 0) + (Number(rules.postPayoutBuffer) || 0));
+  }
+
+  function payoutRoom(rules, balance, accountSize, currentFloor) {
+    var locks = !rules || rules.postPayoutMll !== "keep";
+    var floorAfter = nextPayoutFloor(rules, accountSize, currentFloor);
+    var stop = locks ? floorAfter : currentFloor;
+    var cushion = rules && rules.cushion != null ? Number(rules.cushion) : 1;
+    if (!isFinite(cushion) || cushion < 0) cushion = 1;
+    var floorStop = stop == null ? 0 : roundMoney(Number(stop) + cushion);
+    var retain = 0;
+    if (rules && rules.retainBuffer && rules.buffer > 0) retain = roundMoney((Number(accountSize) || 0) + rules.buffer);
+    var remain = Math.max(floorStop, retain);
+    var room = roundMoney((Number(balance) || 0) - remain);
+    if (room < 0) room = 0;
+    return { room: room, floorAfter: floorAfter, locks: locks };
+  }
+
+  function payoutCap(rules, count, dailyLimit) {
+    var hard = null;
+    var pct = rules.maxPayoutPct > 0 ? rules.maxPayoutPct : 0;
+    var caps = rules.caps;
+    if (caps && caps.length && count < caps.length) {
+      hard = caps[count];
+      if (rules.pctAfterCaps) pct = 0;
+    } else if (caps && caps.length && count >= caps.length && rules.uncappedAfter) {
+      hard = null;
+    } else if (rules.maxPayout != null) {
+      hard = rules.maxPayout;
+    }
+    if (hard != null && rules.dllCapMultiplier > 1 && Number(dailyLimit) > 0) {
+      hard = roundMoney(hard * rules.dllCapMultiplier);
+    }
+    return { hard: hard, pct: pct };
+  }
+
+  function quotePayout(state) {
+    var src = state || {};
+    var rules = normalizePayoutRules(src.rules, src, src.sizePayout);
+    var funded = src.stage === "funded";
+    var blown = src.status === "Blown" || src.failed === true;
+    var balance = roundMoney(Number(src.balance) || 0);
+    var accountSize = roundMoney(Number(src.accountSize) || 0);
+    var profit = roundMoney(balance - accountSize);
+    var payouts = Array.isArray(src.payouts) ? src.payouts : [];
+    var count = payouts.length;
+    var book = cycleBook(src.trades, src.payoutCycleAt, src.openPnl, src.cursorTime);
+    var roomInfo = payoutRoom(rules, balance, accountSize, src.floor);
+    var capInfo = payoutCap(rules, count, src.dailyLimit);
+    var pctBase = rules.maxPayoutOf === "balance" ? Math.max(0, balance) : Math.max(0, profit);
+    var maxAmt = roomInfo.room;
+    if (capInfo.pct > 0) maxAmt = Math.min(maxAmt, roundMoney(pctBase * capInfo.pct));
+    if (capInfo.hard != null) maxAmt = Math.min(maxAmt, capInfo.hard);
+    if (maxAmt < 0) maxAmt = 0;
+    maxAmt = roundMoney(maxAmt);
+    var checks = [];
+    function add(id, label, pass, detail, need) {
+      checks.push({ id: id, label: label, pass: !!pass, detail: detail, need: need || detail });
+    }
+    if (rules.minWinningDays > 0) {
+      var wins = 0;
+      book.order.forEach(function (key) {
+        var day = book.days[key];
+        if (rules.winningDayMin > 0) {
+          if (day + 0.001 >= rules.winningDayMin) wins += 1;
+        } else if (day > 0.001) wins += 1;
+      });
+      var winPass = wins >= rules.minWinningDays;
+      var winWord = rules.winningDayMin > 0 ? " of " + wholeDollars(rules.winningDayMin) + "+" : "";
+      var winLeft = Math.max(0, rules.minWinningDays - wins);
+      add("winning", "Winning days", winPass, wins + "/" + rules.minWinningDays + winWord,
+        winPass ? (wins + "/" + rules.minWinningDays + winWord) : ("Winning days " + wins + "/" + rules.minWinningDays + ". Need " + winLeft + " more day" + (winLeft === 1 ? "" : "s") + winWord + "."));
+    }
+    if (rules.minTradingDays > 0) {
+      var traded = book.order.length;
+      var tradePass = traded >= rules.minTradingDays;
+      var tradeLeft = Math.max(0, rules.minTradingDays - traded);
+      add("trading", "Trading days", tradePass, traded + "/" + rules.minTradingDays,
+        tradePass ? (traded + "/" + rules.minTradingDays) : ("Trading days " + traded + "/" + rules.minTradingDays + ". Need " + tradeLeft + " more."));
+    }
+    if (rules.buffer > 0) {
+      var bufPass = profit + 0.001 >= rules.buffer;
+      var bufLeft = Math.max(0, roundMoney(rules.buffer - Math.max(0, profit)));
+      add("buffer", "Min profit / safety buffer", bufPass,
+        "Profit " + money(Math.max(0, profit)) + " / " + money(rules.buffer),
+        bufPass ? ("Safety buffer " + money(rules.buffer) + " met") : ("Safety buffer " + money(bufLeft) + " left."));
+    }
+    var cycleNeed = rules.cycleProfitMin;
+    if (count > 0 && rules.cycleProfitNext != null) cycleNeed = rules.cycleProfitNext;
+    var cycleExempt = count === 0 && rules.firstProfitExempt;
+    if (cycleNeed > 0 || rules.cooldownDays > 0 || rules.maxPerMonth > 0) {
+      var cyclePass = true;
+      var cycleDetail = [];
+      var cycleNeedText = "";
+      if (cycleNeed > 0 && cycleExempt) cycleDetail.push("First payout");
+      else if (cycleNeed > 0) {
+        var profitPass = book.profit + 0.001 >= cycleNeed;
+        cyclePass = profitPass;
+        cycleDetail.push(money(book.profit) + " / " + money(cycleNeed));
+        if (!profitPass) cycleNeedText = "Cycle profit " + money(book.profit) + ". Need " + money(cycleNeed) + ".";
+      }
+      if (rules.cooldownDays > 0) {
+        if (!count) cycleDetail.push("No wait on the first payout");
+        else {
+          var span = payoutDaySpan(payoutDateKey(src.payoutCycleAt), payoutDateKey(src.cursorTime));
+          if (span < 0) span = 0;
+          var coolPass = span >= rules.cooldownDays;
+          cyclePass = cyclePass && coolPass;
+          cycleDetail.push(span + "/" + rules.cooldownDays + " days");
+          if (!coolPass) cycleNeedText = (rules.cooldownDays - span) + " more day" + (rules.cooldownDays - span === 1 ? "" : "s") + " in the payout cooldown.";
+        }
+      }
+      if (rules.maxPerMonth > 0) {
+        var month = payoutDateKey(src.cursorTime).slice(0, 7);
+        var used = 0;
+        payouts.forEach(function (payout) {
+          if (payoutDateKey(payout && payout.at).slice(0, 7) === month) used += 1;
+        });
+        var monthPass = !month || used < rules.maxPerMonth;
+        cyclePass = cyclePass && monthPass;
+        cycleDetail.push(used + "/" + rules.maxPerMonth + " this month");
+        if (!monthPass) cycleNeedText = "Monthly payout limit is " + rules.maxPerMonth + ".";
+      }
+      add("cycle", "Cooldown / cycle", cyclePass, cycleDetail.join(" · ") || "Ready", cyclePass ? (cycleDetail.join(" · ") || "Ready") : cycleNeedText);
+    }
+    var capPct = rules.consistency;
+    if (rules.consistencyByPayout && rules.consistencyByPayout.length) {
+      capPct = rules.consistencyByPayout[Math.min(count, rules.consistencyByPayout.length - 1)];
+    }
+    if (capPct != null && capPct > 0) {
+      var share = book.profit > 0 && book.best > 0 ? book.best / book.profit : null;
+      var consPass = false;
+      if (book.profit > 0 && share != null) {
+        consPass = rules.consistencyMode === "below" ? share < capPct - 1e-9 : share <= capPct + 1e-9;
+      }
+      var shareLabel = share == null ? "—" : (share * 100).toFixed(0) + "%";
+      var capLabel = Math.round(capPct * 100) + "%";
+      add("consistency", "Consistency rule", consPass,
+        "Best day " + shareLabel + " / " + capLabel,
+        consPass ? ("Best day " + shareLabel + " / " + capLabel) : ("Best day is " + shareLabel + " of this cycle. Consistency limit is " + capLabel + "."));
+    }
+    if (rules.mustBeFlat) {
+      var flat = src.open !== true;
+      add("flat", "Flat", flat, flat ? "No open position" : "Position still open", flat ? "Flat" : "Close the open position before requesting a payout.");
+    }
+    var minPass = maxAmt + 0.001 >= Math.max(rules.minPayout, 0.01);
+    add("min", "Min payout", minPass,
+      money(rules.minPayout) + " min · " + money(maxAmt) + " available",
+      minPass ? (money(rules.minPayout) + " minimum met") : ("Minimum payout is " + money(rules.minPayout) + ". Max withdrawable now is " + money(maxAmt) + "."));
+    if (rules.maxPayouts != null) {
+      var countPass = count < rules.maxPayouts;
+      add("count", "Payout limit", countPass, count + "/" + rules.maxPayouts,
+        countPass ? (count + "/" + rules.maxPayouts) : ("This account allows " + rules.maxPayouts + " payouts."));
+    }
+    var block = "";
+    if (!funded) block = "Available once funded";
+    else if (blown) block = "Drawdown breached.";
+    else {
+      for (var i = 0; i < checks.length; i++) {
+        if (!checks[i].pass) {
+          block = checks[i].need;
+          break;
+        }
+      }
+    }
+    var eligible = funded && !blown && !block;
+    var requested = num(src.amount);
+    if (requested == null || requested < 0) requested = 0;
+    requested = roundMoney(requested);
+    var netToYou = requested > 0 ? traderNet(requested, lifetimeGross(payouts), rules) : 0;
+    var effective = requested > 0 ? roundMoney(netToYou / requested) : rules.split;
+    return {
+      funded: funded,
+      eligible: eligible,
+      block: block,
+      rules: rules,
+      balance: balance,
+      availableProfit: profit,
+      maxWithdrawable: maxAmt,
+      minPayout: rules.minPayout,
+      floorAfter: roomInfo.floorAfter,
+      locksMll: roomInfo.locks,
+      split: rules.split,
+      splitLabel: splitSchedule(rules),
+      effectiveSplit: effective,
+      requested: requested,
+      netToYou: netToYou,
+      balanceAfter: roundMoney(balance - requested),
+      checks: checks,
+      winningDays: book.order.length,
+      cycleProfit: book.profit,
+      payoutCount: count
+    };
+  }
+
+  function payoutAmountIssue(amount, quote) {
+    if (!quote || !quote.funded) return quote && quote.block ? quote.block : "Available once funded";
+    if (quote.block && !quote.eligible) return quote.block;
+    var n = Number(amount);
+    if (!isFinite(n) || n <= 0) return "Enter a payout amount.";
+    n = roundMoney(n);
+    var minPay = Math.max(Number(quote.minPayout) || 0, 0.01);
+    if (n + 0.001 < minPay) return "Minimum payout is " + money(minPay) + ".";
+    if (n > Number(quote.maxWithdrawable) + 0.001) return "Maximum withdrawable now is " + money(quote.maxWithdrawable) + ".";
+    return "";
+  }
+
+  function commitPayout(state) {
+    var quote = quotePayout(state || {});
+    var issue = payoutAmountIssue(state && state.amount, quote);
+    if (issue) return { ok: false, reason: issue, quote: quote };
+    var gross = roundMoney(Number(state.amount));
+    var payouts = Array.isArray(state.payouts) ? state.payouts.slice() : [];
+    var net = traderNet(gross, lifetimeGross(payouts), quote.rules);
+    var balanceAfter = roundMoney(quote.balance - gross);
+    var record = {
+      at: state.cursorTime == null || state.cursorTime === "" || !isFinite(Number(state.cursorTime)) ? null : Number(state.cursorTime),
+      cursor: state.cursor == null || state.cursor === "" || !isFinite(Number(state.cursor)) ? null : Number(state.cursor),
+      gross: gross,
+      split: gross > 0 ? roundMoney(net / gross) : quote.rules.split,
+      net: net,
+      balanceAfter: balanceAfter,
+      floorAfter: quote.floorAfter,
+      locked: quote.locksMll === true
+    };
+    payouts.push(record);
+    var withdrawn = roundMoney((Number(state.withdrawn) || 0) + gross);
+    return {
+      ok: true,
+      reason: "",
+      quote: quote,
+      payout: record,
+      payouts: payouts,
+      withdrawn: withdrawn,
+      payoutCycleAt: record.at,
+      payoutCycleIndex: record.cursor,
+      mllLock: quote.locksMll ? quote.floorAfter : (state.mllLock == null || state.mllLock === "" || !isFinite(Number(state.mllLock)) ? null : roundMoney(Number(state.mllLock))),
+      mllFrozen: quote.locksMll ? true : state.mllFrozen === true,
+      balanceAfter: balanceAfter,
+      floorAfter: quote.floorAfter
+    };
+  }
+
+  function payoutsReceived(accounts) {
+    var sum = 0;
+    (accounts || []).forEach(function (acct) {
+      (acct && acct.payouts || []).forEach(function (payout) {
+        var n = Number(payout && payout.net);
+        if (isFinite(n) && n > 0) sum += n;
+      });
+    });
+    return roundMoney(sum);
+  }
+
+  function roiSummary(accounts) {
+    var spend = spendBreakdown(accounts);
+    var received = payoutsReceived(accounts);
+    return {
+      payouts: received,
+      spending: spend.total,
+      evals: spend.evals,
+      activations: spend.activations,
+      net: roundMoney(received - spend.total)
+    };
+  }
+
   function money(value) {
     if (value == null || !isFinite(value)) return "—";
     var sign = value < 0 ? "-" : "";
@@ -1581,6 +2098,12 @@
     accountSpend: accountSpend,
     spendBreakdown: spendBreakdown,
     spendBreakdownSessions: spendBreakdownSessions,
+    normalizePayoutRules: normalizePayoutRules,
+    quotePayout: quotePayout,
+    payoutAmountIssue: payoutAmountIssue,
+    commitPayout: commitPayout,
+    payoutsReceived: payoutsReceived,
+    roiSummary: roiSummary,
     contractLimit: contractLimit,
     money: money,
     sessionListBucket: sessionListBucket,

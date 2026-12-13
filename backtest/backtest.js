@@ -2281,6 +2281,26 @@
     return pos;
   }
 
+  function trimPayoutsTo(acct, targetIndex) {
+    if (!acct || !Array.isArray(acct.payouts) || !acct.payouts.length) return;
+    var kept = acct.payouts.filter(function (payout) {
+      return payout && !afterTarget(payout.cursor, payout.at, targetIndex);
+    });
+    if (kept.length === acct.payouts.length) return;
+    acct.payouts = kept;
+    acct.withdrawn = payoutWithdrawn(kept, 0);
+    var last = kept.length ? kept[kept.length - 1] : null;
+    acct.payoutCycleAt = last ? last.at : null;
+    acct.payoutCycleIndex = last ? last.cursor : null;
+    if (last && last.locked && last.floorAfter != null) {
+      acct.mllLock = last.floorAfter;
+      acct.mllFrozen = true;
+    } else {
+      acct.mllLock = null;
+      acct.mllFrozen = false;
+    }
+  }
+
   function refreshAccountAfterRewind(acct) {
     if (!acct) return;
     acct.pnl = realizedPnl(acct.n);
@@ -2334,7 +2354,10 @@
       S.engine.position = S.books[S.selectedAccount].position;
       S.engine.pending = S.books[S.selectedAccount].pending;
     }
-    (S.accounts || []).forEach(refreshAccountAfterRewind);
+    (S.accounts || []).forEach(function (acct) {
+      trimPayoutsTo(acct, targetIndex);
+      refreshAccountAfterRewind(acct);
+    });
     syncLines();
     return removed;
   }
@@ -3272,7 +3295,7 @@
     if (!bal) return;
     var acct = accountByN(S.selectedAccount);
     if (acct && acct.firm !== "none") {
-      bal.textContent = engine.money(engine.roundMoney((Number(acct.accountSize) || 0) + realizedPnl(acct.n) + openPnlFor(acct.n)));
+      bal.textContent = engine.money(evalAccount(acct).balance);
       return;
     }
     var net = 0;
@@ -6155,6 +6178,19 @@
     });
     if ($("activate-funded")) $("activate-funded").addEventListener("click", activateFundedPractice);
     if ($("activate-funded-results")) $("activate-funded-results").addEventListener("click", activateFundedPractice);
+    if ($("request-payout")) $("request-payout").addEventListener("click", function () { openPayoutDialog(S.selectedAccount); });
+    if ($("request-payout-results")) $("request-payout-results").addEventListener("click", function () { openPayoutDialog(S.selectedAccount); });
+    if ($("payout-cancel")) $("payout-cancel").addEventListener("click", closePayoutDialog);
+    if ($("payout-max")) $("payout-max").addEventListener("click", function () {
+      var acct = accountByN(S.payoutAccount || S.selectedAccount);
+      var input = $("payout-amount");
+      if (!acct || !input) return;
+      var quote = engine.quotePayout(payoutContext(acct, 0));
+      input.value = quote.maxWithdrawable > 0 ? String(quote.maxWithdrawable) : "";
+      paintPayoutModal();
+    });
+    if ($("payout-amount")) $("payout-amount").addEventListener("input", paintPayoutModal);
+    if ($("payout-form")) $("payout-form").addEventListener("submit", submitPayoutRequest);
     if ($("breakeven")) $("breakeven").addEventListener("click", function () {
       if (!engine.breakeven(S.engine)) return;
       writeDist();
@@ -7239,9 +7275,71 @@
         planId: String(acct.planId || ""),
         sizeIndex: acct.sizeIndex == null || acct.sizeIndex === "" || !isFinite(Number(acct.sizeIndex)) ? null : Number(acct.sizeIndex),
         sourceUrl: String(acct.sourceUrl || ""),
-        charges: normalizeCharges(acct.charges)
+        charges: normalizeCharges(acct.charges),
+        payouts: normalizePayouts(acct.payouts),
+        withdrawn: payoutWithdrawn(acct.payouts, acct.withdrawn),
+        payoutCycleAt: finiteOrNull(acct.payoutCycleAt),
+        payoutCycleIndex: finiteOrNull(acct.payoutCycleIndex),
+        mllLock: finiteOrNull(acct.mllLock),
+        mllFrozen: acct.mllFrozen === true
       };
+    }).map(function (acct) {
+      acct.withdrawn = payoutWithdrawn(acct.payouts, acct.withdrawn);
+      if (acct.mllLock == null && acct.payouts.length && acct.payouts[acct.payouts.length - 1].locked) {
+        acct.mllLock = acct.payouts[acct.payouts.length - 1].floorAfter;
+        acct.mllFrozen = acct.mllLock != null;
+      }
+      if (!acct.payouts.length) {
+        acct.payoutCycleAt = null;
+        acct.payoutCycleIndex = null;
+        if (!acct.mllFrozen) acct.mllLock = null;
+      }
+      return acct;
     });
+  }
+
+  function finiteOrNull(value) {
+    if (value == null || value === "" || !isFinite(Number(value))) return null;
+    return Number(value);
+  }
+
+  function normalizePayouts(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map(function (raw) {
+      if (!raw) return null;
+      var gross = Number(raw.gross);
+      if (!isFinite(gross) || gross <= 0) return null;
+      var split = Number(raw.split);
+      if (!isFinite(split) || split < 0) split = 0;
+      if (split > 1) split = 1;
+      var net = Number(raw.net);
+      if (!isFinite(net) || net < 0) net = engine.roundMoney(gross * split);
+      return {
+        at: finiteOrNull(raw.at),
+        cursor: finiteOrNull(raw.cursor),
+        gross: engine.roundMoney(gross),
+        split: split,
+        net: engine.roundMoney(net),
+        balanceAfter: finiteOrNull(raw.balanceAfter),
+        floorAfter: finiteOrNull(raw.floorAfter),
+        locked: raw.locked === true
+      };
+    }).filter(Boolean);
+  }
+
+  function payoutWithdrawn(list, stored) {
+    var payouts = Array.isArray(list) ? list : [];
+    if (payouts.length) {
+      var sum = 0;
+      payouts.forEach(function (payout) {
+        var n = Number(payout && payout.gross);
+        if (isFinite(n) && n > 0) sum += n;
+      });
+      return engine.roundMoney(sum);
+    }
+    var n = Number(stored);
+    if (!isFinite(n) || n < 0) return 0;
+    return engine.roundMoney(n);
   }
 
   function normalizeCharges(list) {
@@ -7518,7 +7616,24 @@
         planId: acct.planId || "",
         sizeIndex: acct.sizeIndex == null ? null : acct.sizeIndex,
         sourceUrl: acct.sourceUrl || "",
-        charges: acct.charges || null
+        charges: acct.charges || null,
+        payouts: Array.isArray(acct.payouts) ? acct.payouts.map(function (payout) {
+          return payout ? {
+            at: payout.at,
+            cursor: payout.cursor,
+            gross: payout.gross,
+            split: payout.split,
+            net: payout.net,
+            balanceAfter: payout.balanceAfter,
+            floorAfter: payout.floorAfter,
+            locked: payout.locked === true
+          } : payout;
+        }) : [],
+        withdrawn: Math.max(0, Number(acct.withdrawn) || 0),
+        payoutCycleAt: acct.payoutCycleAt == null ? null : acct.payoutCycleAt,
+        payoutCycleIndex: acct.payoutCycleIndex == null ? null : acct.payoutCycleIndex,
+        mllLock: acct.mllLock == null ? null : acct.mllLock,
+        mllFrozen: acct.mllFrozen === true
       };
     });
   }
@@ -7558,6 +7673,8 @@
     opts.openPnl = open;
     opts.openTime = open && S.bars[S.cursor] ? S.bars[S.cursor].t : null;
     opts.cursorTime = S.bars[S.cursor] ? S.bars[S.cursor].t : null;
+    opts.withdrawn = Math.max(0, Number(acct.withdrawn) || 0);
+    if (acct.mllFrozen && acct.mllLock != null && isFinite(Number(acct.mllLock))) opts.mllLock = Number(acct.mllLock);
     return engine.evaluateProp(accountTrades(acct.n), opts);
   }
 
@@ -7629,20 +7746,213 @@
     return !!(view && view.passed && !view.failed);
   }
 
+  function payoutRulesFor(acct) {
+    var firm = acct ? catalogFirm(acct.firm) : null;
+    var plan = null;
+    if (firm) {
+      (firm.plans || []).forEach(function (item) {
+        if (item && item.id === acct.planId) plan = item;
+      });
+    }
+    var size = null;
+    if (plan && acct.sizeIndex != null && plan.sizes && plan.sizes[Number(acct.sizeIndex)]) size = plan.sizes[Number(acct.sizeIndex)];
+    if (!size && plan && plan.sizes) {
+      (plan.sizes || []).forEach(function (item) {
+        if (!size && Number(item.accountSize) === Number(acct.accountSize)) size = item;
+      });
+    }
+    return engine.normalizePayoutRules(plan && plan.payout, acct || {}, size && size.payout);
+  }
+
+  function payoutPlanLabel(acct) {
+    if (!acct) return "";
+    var firm = catalogFirm(acct.firm);
+    var plan = null;
+    if (firm) {
+      (firm.plans || []).forEach(function (item) {
+        if (item && item.id === acct.planId) plan = item;
+      });
+    }
+    var n = Number(acct.accountSize) || 0;
+    var size = "";
+    if (n >= 1000 && n % 1000 === 0) size = (n / 1000) + "K";
+    else if (n) size = n.toLocaleString("en-US");
+    var name = acct.firmName || (firm && firm.name) || "Prop firm";
+    var planName = plan && plan.name ? plan.name : (acct.nickname || "Funded");
+    return name + " · " + planName + (size ? " · " + size : "");
+  }
+
+  function payoutContext(acct, amount) {
+    var view = acct ? evalAccount(acct) : null;
+    var pos = null;
+    if (acct && acct.n === S.selectedAccount && S.engine) pos = S.engine.position;
+    else if (acct && S.books[acct.n]) pos = S.books[acct.n].position;
+    return {
+      stage: acct && acct.stage,
+      status: acct && acct.status,
+      failed: !!(view && view.failed),
+      accountSize: acct ? acct.accountSize : 0,
+      maxDD: acct ? acct.maxDD : 0,
+      dailyLimit: acct ? acct.dailyLimit : 0,
+      balance: view ? view.balance : 0,
+      floor: view ? view.floor : null,
+      trades: acct ? accountTrades(acct.n) : [],
+      openPnl: acct ? openPnlFor(acct.n) : 0,
+      cursorTime: S.bars && S.bars[S.cursor] ? S.bars[S.cursor].t : null,
+      cursor: S.cursor,
+      open: !!pos,
+      payouts: acct && acct.payouts || [],
+      payoutCycleAt: acct ? acct.payoutCycleAt : null,
+      withdrawn: acct ? acct.withdrawn : 0,
+      mllLock: acct ? acct.mllLock : null,
+      mllFrozen: !!(acct && acct.mllFrozen),
+      amount: amount,
+      rules: payoutRulesFor(acct)
+    };
+  }
+
+  function payoutButtonState(acct) {
+    if (!acct || !acct.firm || acct.firm === "none") return { show: false, enabled: false, note: "" };
+    if (acct.stage === "funded") {
+      var blown = acct.status === "Blown";
+      return { show: true, enabled: !blown, note: blown ? "Drawdown breached." : "" };
+    }
+    if (acct.status === "Blown") return { show: false, enabled: false, note: "" };
+    return { show: true, enabled: false, note: "Available once funded" };
+  }
+
   function payoutState(acct, view) {
     if (!acct || acct.stage !== "funded" || !view) return null;
-    var buffer = Math.max(0, Number(acct.maxDD) || 0);
-    var net = Number(view.net) || 0;
-    var start = Number(acct.accountSize) || 0;
-    var locked = view.floor == null || view.floor + 0.001 >= start;
-    var eligible = !view.failed && net + 0.001 >= buffer && (buffer === 0 || locked);
-    var left = Math.max(0, engine.roundMoney(buffer - net));
-    var text = view.failed
-      ? "Drawdown breached."
-      : (eligible
-        ? "Payout eligible. Drawdown is locked at the funded start."
-        : "Payout buffer " + engine.money(left) + " left to lock drawdown at the start.");
-    return { eligible: eligible, text: text };
+    var quote = engine.quotePayout(payoutContext(acct, 0));
+    var text = view.failed ? "Drawdown breached." : (quote.eligible ? "Payout eligible." : (quote.block || ""));
+    return { eligible: !!quote.eligible && !view.failed, text: text, quote: quote };
+  }
+
+  function roiMarkup(list) {
+    var roi = engine.roiSummary(list || []);
+    var cls = roi.net > 0 ? " is-up" : (roi.net < 0 ? " is-down" : "");
+    return "<div class=\"bt-roi\">" +
+      "<p class=\"bt-roi-line\"><span>Total payouts received</span><strong>" + esc(engine.money(roi.payouts)) + "</strong></p>" +
+      "<p class=\"bt-roi-line\"><span>Total prop spending</span><strong>" + esc(engine.money(roi.spending)) + "</strong></p>" +
+      "<p class=\"bt-roi-line bt-roi-net" + cls + "\"><span>Net profit</span><strong>" + esc(engine.money(roi.net)) + "</strong></p>" +
+      "</div>";
+  }
+
+  function paintPayoutButton(id, acct) {
+    var btn = $(id);
+    if (!btn) return;
+    var state = payoutButtonState(acct);
+    btn.hidden = !state.show;
+    btn.disabled = !state.enabled;
+    btn.title = state.note || "";
+    var note = $(id + "-note");
+    if (note) {
+      note.hidden = !state.note;
+      note.textContent = state.note || "";
+    }
+  }
+
+  function payoutCheckHtml(check) {
+    return "<li class=\"bt-pay-check " + (check.pass ? "is-pass" : "is-fail") + "\">" +
+      "<span class=\"bt-pay-mark\" aria-hidden=\"true\">" + (check.pass ? "✓" : "✕") + "</span>" +
+      "<span><b>" + esc(check.label) + "</b> " + esc(check.detail) + "</span></li>";
+  }
+
+  function payoutHistoryHtml(payouts) {
+    if (!payouts || !payouts.length) return "<p class=\"note\">No payouts yet.</p>";
+    var rows = payouts.slice().reverse().map(function (payout) {
+      var when = payout.at != null ? zoneStamp(payout.at) : "—";
+      return "<li><span>" + esc(when) + "</span><span>Withdrawn " + esc(engine.money(payout.gross)) +
+        " · " + esc(Math.round((Number(payout.split) || 0) * 100) + "%") +
+        " · Net " + esc(engine.money(payout.net)) +
+        " · Bal " + esc(engine.money(payout.balanceAfter)) + "</span></li>";
+    }).join("");
+    return "<h3>Payout history</h3><ul class=\"bt-pay-history\">" + rows + "</ul>";
+  }
+
+  function payoutImpactHtml(quote) {
+    var floor = quote.floorAfter == null ? "—" : engine.money(quote.floorAfter);
+    return "<p><span>Requested withdrawal</span><strong>" + esc(engine.money(quote.requested || 0)) + "</strong></p>" +
+      "<p><span>Firm profit split</span><strong>" + esc(quote.splitLabel || "—") + "</strong></p>" +
+      "<p><span>Net payout to you</span><strong>" + esc(engine.money(quote.netToYou || 0)) + "</strong></p>" +
+      "<p><span>New balance after payout</span><strong>" + esc(engine.money(quote.balanceAfter)) + "</strong></p>" +
+      "<p><span>New MLL / drawdown floor</span><strong>" + esc(floor) + "</strong></p>";
+  }
+
+  function paintPayoutModal() {
+    var acct = accountByN(S.payoutAccount);
+    var dialog = $("payout-dialog");
+    if (!dialog || !acct) return;
+    var amount = $("payout-amount") ? $("payout-amount").value : "";
+    var quote = engine.quotePayout(payoutContext(acct, amount));
+    var plan = $("payout-plan");
+    if (plan) plan.textContent = payoutPlanLabel(acct);
+    var stats = $("payout-stats");
+    if (stats) {
+      stats.innerHTML = "<p><span>Balance</span><strong>" + esc(engine.money(quote.balance)) + "</strong></p>" +
+        "<p><span>Available profit</span><strong>" + esc(engine.money(quote.availableProfit)) + "</strong></p>" +
+        "<p><span>Max withdrawable now</span><strong>" + esc(engine.money(quote.maxWithdrawable)) + "</strong></p>";
+    }
+    var checks = $("payout-checks");
+    if (checks) checks.innerHTML = (quote.checks || []).map(payoutCheckHtml).join("");
+    var impact = $("payout-impact");
+    if (impact) impact.innerHTML = payoutImpactHtml(quote);
+    var issue = engine.payoutAmountIssue(amount, quote);
+    var block = $("payout-block");
+    if (block) block.textContent = issue || (quote.eligible ? "Ready to submit." : "");
+    var submit = $("payout-submit");
+    if (submit) submit.disabled = !!issue;
+    var history = $("payout-history");
+    if (history) history.innerHTML = payoutHistoryHtml(acct.payouts);
+    var roi = $("payout-roi");
+    if (roi) roi.innerHTML = "<h3>Net profit vs. spending</h3>" + roiMarkup(S.accounts);
+    S.payoutQuote = quote;
+  }
+
+  function openPayoutDialog(n) {
+    var acct = accountByN(n || S.selectedAccount);
+    if (!acct) return;
+    var state = payoutButtonState(acct);
+    if (!state.show || !state.enabled) return;
+    if (n && n !== S.selectedAccount) selectAccount(n);
+    acct = accountByN(S.selectedAccount);
+    S.payoutAccount = acct ? acct.n : 0;
+    var input = $("payout-amount");
+    if (input) input.value = "";
+    paintPayoutModal();
+    var dialog = $("payout-dialog");
+    if (dialog && dialog.showModal && !dialog.open) dialog.showModal();
+  }
+
+  function closePayoutDialog() {
+    var dialog = $("payout-dialog");
+    if (dialog && dialog.close && dialog.open) dialog.close();
+    S.payoutAccount = 0;
+  }
+
+  function submitPayoutRequest(event) {
+    if (event) event.preventDefault();
+    var acct = accountByN(S.payoutAccount || S.selectedAccount);
+    if (!acct || acct.stage !== "funded") return;
+    var input = $("payout-amount");
+    var result = engine.commitPayout(payoutContext(acct, input ? input.value : ""));
+    if (!result.ok) {
+      paintPayoutModal();
+      var block = $("payout-block");
+      if (block) block.textContent = result.reason || "Payout rules are not met.";
+      return;
+    }
+    acct.payouts = result.payouts;
+    acct.withdrawn = result.withdrawn;
+    acct.payoutCycleAt = result.payoutCycleAt;
+    acct.payoutCycleIndex = result.payoutCycleIndex;
+    acct.mllLock = result.mllLock;
+    acct.mllFrozen = result.mllFrozen === true;
+    closePayoutDialog();
+    renderLive();
+    saveSession();
+    var roi = engine.roiSummary(S.accounts);
+    setStatus("Payout requested. " + engine.money(result.payout.gross) + " left the account. You receive " + engine.money(result.payout.net) + ". Balance " + engine.money(result.balanceAfter) + ". Net profit " + engine.money(roi.net) + ".");
   }
 
   function renderEvalChrome() {
@@ -7671,6 +7981,8 @@
       var btn = $(id);
       if (btn) btn.hidden = !offer;
     });
+    paintPayoutButton("request-payout", acct);
+    paintPayoutButton("request-payout-results", acct);
     var feeLabel = $("results-fee-label");
     var feeInput = $("results-activation");
     if (feeLabel) feeLabel.hidden = !offer;
@@ -7700,6 +8012,8 @@
         ? ("Funded (Practice). Balance reset to " + engine.money(acct.accountSize) + ". " + (pay ? pay.text : "") + " Passed eval kept in history.")
         : "";
     }
+    var payoutDialog = $("payout-dialog");
+    if (payoutDialog && payoutDialog.open && S.payoutAccount) paintPayoutModal();
   }
 
   function catalogActivationFee(acct) {
@@ -7840,7 +8154,13 @@
       planId: acct.planId || "",
       sizeIndex: acct.sizeIndex,
       sourceUrl: acct.sourceUrl || "",
-      charges: []
+      charges: [],
+      payouts: [],
+      withdrawn: 0,
+      payoutCycleAt: null,
+      payoutCycleIndex: null,
+      mllLock: null,
+      mllFrozen: false
     };
     if (funded.prop) {
       funded.prop = engine.copyPlan(funded.prop);
@@ -7903,15 +8223,17 @@
     return engine.spendBreakdown(list).total;
   }
 
-  function spendText(parts) {
-    return "<span>Spent on evals: " + esc(engine.money(parts.evals)) + "</span>" +
+  function spendText(list) {
+    var parts = engine.spendBreakdown(list);
+    return roiMarkup(list) +
+      "<span>Spent on evals: " + esc(engine.money(parts.evals)) + "</span>" +
       "<span>Spent on activations: " + esc(engine.money(parts.activations)) + "</span>" +
       "<span>Total spent on prop firms: " + esc(engine.money(parts.total)) + "</span>";
   }
 
   function paintSpend(list) {
     var parts = engine.spendBreakdown(list);
-    var html = spendText(parts);
+    var html = spendText(list);
     var spent = $("acct-spent");
     if (spent) spent.innerHTML = html;
     var results = $("results-spend");
@@ -8110,7 +8432,16 @@
       var funded = acct.stage === "funded" && acct.status !== "Blown";
       var pill = acct.status === "Passed" || funded ? "ok" : acct.status === "Blown" ? "bad" : "warn";
       var pillText = funded ? "Funded (Practice)" : acct.status;
-      var bal = engine.roundMoney((Number(acct.accountSize) || 0) + realizedPnl(acct.n) + openPnlFor(acct.n));
+      var bal = evalAccount(acct).balance;
+      var payBtn = payoutButtonState(acct);
+      var payout = "";
+      if (payBtn.show) {
+        payout = "<div class=\"bt-fund-row\">" +
+          "<button type=\"button\" class=\"btn bt-pay-btn\" data-request-payout=\"" + acct.n + "\"" + (payBtn.enabled ? "" : " disabled") +
+          (payBtn.note ? " title=\"" + esc(payBtn.note) + "\"" : "") + ">Request Payout</button>" +
+          (payBtn.note ? "<span class=\"bt-pay-note\">" + esc(payBtn.note) + "</span>" : "") +
+          "</div>";
+      }
       var fund = "";
       if (canFund(acct)) {
         var fee = Math.max(0, Number(acct.activationFee) || 0);
@@ -8129,6 +8460,7 @@
         "<p class=\"bt-acct-meta\">ACCT " + esc(acct.id) + "</p>" +
         "<p class=\"bt-acct-meta\">BAL " + esc(engine.money(bal)) + "</p>" +
         fund +
+        payout +
         chargeControlHtml(acct) + "</article>";
     }).join("");
   }
@@ -8192,7 +8524,7 @@
     var acct = accountByN(S.selectedAccount);
     var balance;
     if (acct && acct.firm !== "none") {
-      balance = engine.money(engine.roundMoney((Number(acct.accountSize) || 0) + realizedPnl(acct.n) + openPnlFor(acct.n)));
+      balance = engine.money(evalAccount(acct).balance);
     } else {
       var net = 0;
       var trades = (S.engine && S.engine.trades) || [];
@@ -11678,6 +12010,14 @@
         if (nick) {
           event.stopPropagation();
           editNickname(Number(nick.getAttribute("data-nick")), nick);
+          return;
+        }
+        var payBtn = event.target.closest ? event.target.closest("[data-request-payout]") : null;
+        if (payBtn) {
+          event.stopPropagation();
+          event.preventDefault();
+          if (payBtn.disabled) return;
+          openPayoutDialog(Number(payBtn.getAttribute("data-request-payout")));
           return;
         }
         var fundBtn = event.target.closest ? event.target.closest("[data-activate-funded]") : null;
