@@ -1,7 +1,7 @@
 /* Thin rotating banner and profile header on the hub.
    Ten curated photos live in assets/vision/. Nothing is typed into an
    image service. Sign-in lives in the site header.
-   Display name and bio are stored by hub-hello under tsc-profile-v1.
+   Display name, bio, and the avatar border are stored by hub-hello under tsc-profile-v1.
    tsc-vision-v1 is ignored. public.visions is a goal sentence plus a
    banner seed, so this file does not read or write it. */
 (function (root, factory) {
@@ -18,6 +18,15 @@
 
   var STORAGE_KEY = "tsc-vision-v1";
   var JOURNAL_KEY = "tsc-journal-v1";
+  var REPLAY_KEY = "tsc-replay-active-v1";
+  var BORDER_IDS = ["default", "course-starter", "academy-scholar", "replay-apprentice", "replay-grinder", "journal-disciplined", "consistent-trader"];
+  var ACADEMY_CHAPTERS = [
+    ["buy-sell", "candles", "up-down", "steps", "stall", "safety", "stars", "sky", "piggy", "stocks-index-futures"],
+    ["what-indicators", "chart-tools", "floors-ceilings", "volume-clues", "moving-averages", "vwap", "rsi", "macd", "bollinger", "tool-kit"],
+    ["what-ict", "market-structure", "liquidity", "fair-value-gaps", "order-blocks", "premium-discount", "sessions-killzones", "power-of-three", "simple-setup"],
+    ["gm-guide", "gm-cycles", "gm-structure", "gm-setups", "gm-risk", "gm-quiz"],
+    ["gm2-edge", "gm2-regimes", "gm2-pullbacks", "gm2-failures", "gm2-volatility", "gm2-sizing", "gm2-excursion"]
+  ];
   var ROTATE_MS = 6000;
   var SWIPE_MIN = 40;
   var IMAGE_SIZES = "(max-width: 768px) 100vw, 1080px";
@@ -237,6 +246,87 @@
     };
   }
 
+  function cleanBorder(value) {
+    var id = String(value == null ? "" : value).trim();
+    return BORDER_IDS.indexOf(id) === -1 ? "default" : id;
+  }
+
+  function readReplaySeconds(raw) {
+    if (typeof raw === "number") return isFinite(raw) && raw > 0 ? raw : 0;
+    if (raw == null || raw === "") return 0;
+    try {
+      var data = typeof raw === "string" ? JSON.parse(raw) : raw;
+      var seconds = typeof data === "number" ? data : Number(data && data.seconds);
+      if (!isFinite(seconds) || seconds < 0) return 0;
+      return seconds;
+    } catch (err) { return 0; }
+  }
+
+  function academyStanding(raw) {
+    var data = raw;
+    if (typeof raw === "string") {
+      try { data = JSON.parse(raw); } catch (err) { data = null; }
+    }
+    var list = data && Array.isArray(data.completed) ? data.completed : [];
+    var have = {};
+    list.forEach(function (id) { have[String(id)] = true; });
+    var chapters = 0;
+    var courses = 0;
+    ACADEMY_CHAPTERS.forEach(function (ids) {
+      var done = 0;
+      ids.forEach(function (id) { if (have[id]) done += 1; });
+      chapters += done;
+      if (ids.length && done === ids.length) courses += 1;
+    });
+    return { chapters: chapters, courses: courses, courseTotal: ACADEMY_CHAPTERS.length };
+  }
+
+  function countLabel(value, goal, unit, unlocked) {
+    return value + " / " + goal + " " + unit + (unlocked ? " \u2014 Unlocked" : "");
+  }
+
+  function replayLabel(seconds, goalHours) {
+    var have = Math.round((Number(seconds) / 3600) * 10) / 10;
+    if (!isFinite(have) || have < 0) have = 0;
+    var unlocked = Number(seconds) + 0.001 >= goalHours * 3600;
+    return have.toFixed(1) + " / " + goalHours.toFixed(1) + "h replay" + (unlocked ? " \u2014 Unlocked" : "");
+  }
+
+  function borderStyles(input) {
+    var source = input || {};
+    var academy = academyStanding(source.academy);
+    var seconds = readReplaySeconds(source.replay);
+    var stats = journalStats(source.journal);
+    var trades = stats && stats.trades ? stats.trades : 0;
+    var net = trades ? Number(stats.net) : 0;
+    if (!isFinite(net)) net = 0;
+    var starter = academy.courses >= 1 || academy.chapters >= 5;
+    var scholar = academy.courses >= 3;
+    var apprentice = seconds >= 3600;
+    var grinder = seconds >= 36000;
+    var disciplined = trades >= 50;
+    var allCourses = academy.courseTotal > 0 && academy.courses >= academy.courseTotal;
+    var rich = trades >= 100 && net > 0;
+    var prestige = rich || allCourses;
+    var starterProgress = academy.courses >= 1
+      ? countLabel(academy.courses, 1, "courses", starter)
+      : (academy.chapters > 0 ? countLabel(academy.chapters, 5, "chapters", starter) : "0 / 1 courses");
+    var consistentProgress = rich
+      ? countLabel(trades, 100, "trades", true)
+      : (allCourses
+        ? countLabel(academy.courses, academy.courseTotal, "courses", true)
+        : (trades >= 100 ? trades + " / 100 trades \u00b7 Net P&L not positive" : countLabel(trades, 100, "trades", false)));
+    return [
+      { id: "default", name: "Default", unlocked: true, requirement: "", progress: "Unlocked" },
+      { id: "course-starter", name: "Course Starter", unlocked: starter, requirement: "Complete 1 course or 5 chapters in Trading Academy", progress: starterProgress },
+      { id: "academy-scholar", name: "Academy Scholar", unlocked: scholar, requirement: "Complete 3 courses in Trading Academy", progress: countLabel(academy.courses, 3, "courses", scholar) },
+      { id: "replay-apprentice", name: "Replay Apprentice", unlocked: apprentice, requirement: "Log 1 hour in Backtesting Replay", progress: replayLabel(seconds, 1) },
+      { id: "replay-grinder", name: "Replay Grinder", unlocked: grinder, requirement: "Log 10 hours in Backtesting Replay", progress: replayLabel(seconds, 10) },
+      { id: "journal-disciplined", name: "Journal Disciplined", unlocked: disciplined, requirement: "Log 50 trades in Trade Journal", progress: countLabel(trades, 50, "trades", disciplined) },
+      { id: "consistent-trader", name: "Consistent Trader", unlocked: prestige, requirement: "Log 100+ trades with positive Net P&L, or complete all Academy courses", progress: consistentProgress }
+    ];
+  }
+
   function boot(doc) {
     var page = doc || (typeof document !== "undefined" ? document : null);
     if (!page || typeof page.getElementById !== "function") return;
@@ -317,16 +407,21 @@
     host.appendChild(frame);
 
     var profile = el("div", "vision-profile");
-    var avatarWrap = el("div", "vision-avatar");
+    var slot = el("div", "vision-avatar-slot");
+    var avatarWrap = el("div", "vision-avatar avatar-ring");
+    avatarWrap.setAttribute("data-avatar-border", "default");
+    var face = el("div", "vision-avatar-face avatar-ring-face");
     var avatarImg = el("img", "vision-avatar-img");
     avatarImg.alt = "";
     avatarImg.hidden = true;
     var avatarMark = el("span", "vision-avatar-mark", "T");
     var silhouette = el("span", "vision-silhouette");
     silhouette.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2" fill="currentColor"/><path fill="currentColor" d="M5 19.2c1.2-3.2 3.6-4.7 7-4.7s5.8 1.5 7 4.7"/></svg>';
-    avatarWrap.appendChild(avatarImg);
-    avatarWrap.appendChild(avatarMark);
-    avatarWrap.appendChild(silhouette);
+    face.appendChild(avatarImg);
+    face.appendChild(avatarMark);
+    face.appendChild(silhouette);
+    avatarWrap.appendChild(face);
+    slot.appendChild(avatarWrap);
     var identity = el("div", "vision-identity");
     var idTop = el("div", "vision-id-top");
     var idCopy = el("div", "vision-id-copy");
@@ -371,7 +466,7 @@
     identity.appendChild(handle);
     identity.appendChild(login);
     identity.appendChild(statsLink);
-    profile.appendChild(avatarWrap);
+    profile.appendChild(slot);
     profile.appendChild(identity);
     host.appendChild(profile);
 
@@ -409,16 +504,31 @@
     var count = dialog.querySelector("#profile-bio-count");
     var currentUser = null;
     var lastFocus = null;
+    var borderSection = el("fieldset", "avatar-border-section");
+    var borderLegend = el("legend", "avatar-border-heading", "Avatar Border");
+    var borderGrid = el("div", "avatar-border-grid");
+    borderGrid.id = "avatar-border-grid";
+    borderGrid.setAttribute("role", "radiogroup");
+    borderGrid.setAttribute("aria-label", "Avatar border");
+    borderSection.appendChild(borderLegend);
+    borderSection.appendChild(borderGrid);
+    form.insertBefore(borderSection, form.querySelector(".profile-actions"));
+    var pendingBorder = "default";
+    var discardBorder = true;
 
     function storedProfile() {
       var api = scope.TscHubHello;
-      if (api && typeof api.readStored === "function") return api.readStored();
-      var empty = { name: "", bio: "" };
+      if (api && typeof api.readStored === "function") {
+        var stored = api.readStored() || {};
+        stored.avatarBorder = cleanBorder(stored.avatarBorder);
+        return stored;
+      }
+      var empty = { name: "", bio: "", avatarBorder: "default" };
       if (!storage) return empty;
       try {
         var data = JSON.parse(storage.getItem("tsc-profile-v1") || "null");
         if (!data || typeof data !== "object") return empty;
-        return { name: tidyName(data.name, 32), bio: plainBio(data.bio) };
+        return { name: tidyName(data.name, 32), bio: plainBio(data.bio), avatarBorder: cleanBorder(data.avatarBorder || data.avatar_border) };
       } catch (err) { return empty; }
     }
 
@@ -432,6 +542,101 @@
       if (!storage) return null;
       try { return storage.getItem(JOURNAL_KEY); } catch (err) { return null; }
     }
+
+    function readStorageItem(key) {
+      if (!storage) return null;
+      try { return storage.getItem(key); } catch (err) { return null; }
+    }
+
+    function currentStyles() {
+      return borderStyles({
+        academy: readStorageItem("tsc-trading-academy-v1"),
+        replay: readStorageItem(REPLAY_KEY),
+        journal: readJournal()
+      });
+    }
+
+    function resolvedBorder() {
+      var stored = cleanBorder(storedProfile().avatarBorder);
+      var styles = currentStyles();
+      for (var i = 0; i < styles.length; i++) {
+        if (styles[i].id === stored && styles[i].unlocked) return stored;
+      }
+      return "default";
+    }
+
+    function applyAvatarBorder(id) {
+      avatarWrap.setAttribute("data-avatar-border", cleanBorder(id));
+    }
+
+    function fillRingFace(node) {
+      while (node.firstChild) node.removeChild(node.firstChild);
+      if (!avatarImg.hidden && avatarImg.getAttribute("src")) {
+        var img = page.createElement("img");
+        img.alt = "";
+        img.src = avatarImg.getAttribute("src");
+        node.appendChild(img);
+        return;
+      }
+      if (!avatarMark.hidden) {
+        node.appendChild(el("span", "avatar-ring-initials", avatarMark.textContent || "T"));
+        return;
+      }
+      var copy = silhouette.cloneNode(true);
+      copy.hidden = false;
+      node.appendChild(copy);
+    }
+
+    function paintBorderGrid(selectedId) {
+      var styles = currentStyles();
+      borderGrid.textContent = "";
+      styles.forEach(function (style) {
+        var card = page.createElement("button");
+        card.type = "button";
+        card.className = "avatar-border-card " + (style.unlocked ? "is-unlocked" : "is-locked");
+        card.setAttribute("role", "radio");
+        card.setAttribute("data-border", style.id);
+        card.setAttribute("aria-checked", style.unlocked && style.id === selectedId ? "true" : "false");
+        if (!style.unlocked) {
+          card.disabled = true;
+          card.setAttribute("aria-disabled", "true");
+        }
+        var label = style.name + (style.unlocked ? ", unlocked" : ", locked");
+        if (style.requirement) label += ". " + style.requirement;
+        card.setAttribute("aria-label", label + ". " + style.progress);
+        var swatch = el("span", "avatar-border-swatch avatar-ring");
+        swatch.setAttribute("data-avatar-border", style.id);
+        var swatchFace = el("span", "avatar-ring-face");
+        fillRingFace(swatchFace);
+        swatch.appendChild(swatchFace);
+        var copy = el("span", "avatar-border-copy");
+        copy.appendChild(el("span", "avatar-border-name", style.name));
+        if (!style.unlocked && style.requirement) copy.appendChild(el("span", "avatar-border-req", style.requirement));
+        copy.appendChild(el("span", "avatar-border-progress", style.progress));
+        var mark = el("span", "avatar-border-mark");
+        var check = el("span", "avatar-border-check");
+        check.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.2 6.3 11.2 12.8 4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        var lock = el("span", "avatar-border-lock");
+        lock.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.2" y="7" width="9.6" height="6.2" rx="1.3" fill="currentColor"/><path d="M5.2 7V5.1a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+        mark.appendChild(check);
+        mark.appendChild(lock);
+        card.appendChild(swatch);
+        card.appendChild(copy);
+        card.appendChild(mark);
+        borderGrid.appendChild(card);
+      });
+    }
+
+    borderGrid.addEventListener("click", function (event) {
+      var card = event.target && event.target.closest ? event.target.closest(".avatar-border-card") : null;
+      if (!card || card.disabled) return;
+      pendingBorder = cleanBorder(card.getAttribute("data-border"));
+      applyAvatarBorder(pendingBorder);
+      var cards = borderGrid.querySelectorAll(".avatar-border-card");
+      for (var i = 0; i < cards.length; i++) {
+        cards[i].setAttribute("aria-checked", cards[i].getAttribute("data-border") === pendingBorder ? "true" : "false");
+      }
+    });
 
     function signedInUser(user) {
       return !!(user && (user.id || user.user_metadata || user.email));
@@ -451,31 +656,49 @@
       guest.hidden = signedIn;
     }
 
+    function chosenBorder() {
+      var border = cleanBorder(pendingBorder);
+      var styles = currentStyles();
+      for (var i = 0; i < styles.length; i++) {
+        if (styles[i].id === border && styles[i].unlocked) return border;
+      }
+      return "default";
+    }
+
     function commitProfile(name, bio) {
+      var border = chosenBorder();
       var api = scope.TscHubHello;
       if (api && typeof api.saveProfile === "function") {
-        api.saveProfile(name, bio);
+        api.saveProfile(name, bio, { avatarBorder: border });
         return;
       }
       var nextName = tidyName(name, 32).replace(/[<>&"']/g, "");
       var nextBio = plainBio(bio);
       if (!storage) return;
       try {
-        if (!nextName && !nextBio) storage.removeItem("tsc-profile-v1");
-        else storage.setItem("tsc-profile-v1", JSON.stringify({ name: nextName, bio: nextBio, updatedAt: new Date().toISOString() }));
+        if (!nextName && !nextBio && border === "default") storage.removeItem("tsc-profile-v1");
+        else storage.setItem("tsc-profile-v1", JSON.stringify({ name: nextName, bio: nextBio, avatarBorder: border, updatedAt: new Date().toISOString() }));
       } catch (err) { /* the header still paints from the fields just saved */ }
     }
 
     function closeEditor() {
       if (typeof dialog.close === "function" && dialog.open) dialog.close();
-      else dialog.removeAttribute("open");
-      page.body.classList.remove("profile-sheet-open");
+      else {
+        dialog.removeAttribute("open");
+        page.body.classList.remove("profile-sheet-open");
+        if (discardBorder) applyAvatarBorder(resolvedBorder());
+        discardBorder = true;
+      }
     }
 
     function openEditor(focusBio) {
-      var profile = storedProfile();
-      nameInput.value = profile.name || "";
-      bioInput.value = plainBio(profile.bio);
+      var profileRecord = storedProfile();
+      nameInput.value = profileRecord.name || "";
+      bioInput.value = plainBio(profileRecord.bio);
+      pendingBorder = resolvedBorder();
+      discardBorder = true;
+      paintBorderGrid(pendingBorder);
+      applyAvatarBorder(pendingBorder);
       paintCount();
       paintFormHints();
       lastFocus = page.activeElement;
@@ -495,6 +718,7 @@
     });
     form.addEventListener("submit", function (event) {
       event.preventDefault();
+      discardBorder = false;
       commitProfile(nameInput.value, bioInput.value);
       closeEditor();
       paintProfile(currentUser);
@@ -508,6 +732,8 @@
     });
     dialog.addEventListener("close", function () {
       page.body.classList.remove("profile-sheet-open");
+      if (discardBorder) applyAvatarBorder(resolvedBorder());
+      discardBorder = true;
       if (lastFocus && lastFocus.focus) lastFocus.focus();
     });
     page.addEventListener("keydown", function (event) {
@@ -564,12 +790,25 @@
         silhouette.hidden = false;
         avatarWrap.setAttribute("aria-label", "Trader");
       }
+      if (dialog.open) {
+        var pendingOk = false;
+        var stylesNow = currentStyles();
+        for (var bi = 0; bi < stylesNow.length; bi++) {
+          if (stylesNow[bi].id === pendingBorder && stylesNow[bi].unlocked) pendingOk = true;
+        }
+        if (!pendingOk) pendingBorder = resolvedBorder();
+        paintBorderGrid(pendingBorder);
+        applyAvatarBorder(pendingBorder);
+      } else applyAvatarBorder(resolvedBorder());
     }
 
     page.addEventListener("tsc-auth", function (event) {
       paintProfile(event.detail && event.detail.user);
     });
     page.addEventListener("tsc-profile", function () {
+      paintProfile(currentUser);
+    });
+    page.addEventListener("tsc-replay", function () {
       paintProfile(currentUser);
     });
     paintProfile(null);
@@ -715,6 +954,10 @@
     displayName: displayName,
     profileName: profileName,
     journalStats: journalStats,
+    borderStyles: borderStyles,
+    cleanBorder: cleanBorder,
+    readReplaySeconds: readReplaySeconds,
+    REPLAY_KEY: REPLAY_KEY,
     formatMoney: formatMoney,
     statLine: statLine,
     swipeMove: swipeMove,

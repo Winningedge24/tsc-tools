@@ -1,8 +1,11 @@
 /* Hub greeting, resume chips, and the local profile.
-   Display name and bio live under tsc-profile-v1.
+   Display name, bio, and avatar border live under tsc-profile-v1.
+   Active Backtesting Replay seconds live under tsc-replay-active-v1.
    When a signed-in session is available, the same fields are copied to
-   public.profiles if that table exists. public.visions is a goal sentence
-   plus a banner seed, so it is not used. A missing profiles table is ignored. */
+   public.profiles if that table exists. A missing avatar_border or
+   replay_seconds column is left alone so name and bio still sync.
+   public.visions is a goal sentence plus a banner seed, so it is not used.
+   A missing profiles table is ignored. */
 (function (root, factory) {
   "use strict";
   var api = factory();
@@ -14,9 +17,19 @@
   var PROFILE_KEY = "tsc-profile-v1";
   var JOURNAL_KEY = "tsc-journal-v1";
   var ACADEMY_KEY = "tsc-trading-academy-v1";
+  var REPLAY_KEY = "tsc-replay-active-v1";
   var NAME_LIMIT = 32;
   var BIO_LIMIT = 150;
-  var remote = { client: null, userId: "", off: false, token: 0 };
+  var BORDER_IDS = {
+    "default": 1,
+    "course-starter": 1,
+    "academy-scholar": 1,
+    "replay-apprentice": 1,
+    "replay-grinder": 1,
+    "journal-disciplined": 1,
+    "consistent-trader": 1
+  };
+  var remote = { client: null, userId: "", off: false, token: 0, extrasOff: false, pulled: false, replayFloor: 0 };
 
   function greetingWhen(hour) {
     var h = Number(hour);
@@ -50,8 +63,13 @@
     return text.slice(0, 40);
   }
 
+  function cleanBorder(value) {
+    var id = String(value == null ? "" : value).trim();
+    return BORDER_IDS[id] ? id : "default";
+  }
+
   function emptyProfile() {
-    return { name: "", bio: "", updatedAt: "" };
+    return { name: "", bio: "", updatedAt: "", avatarBorder: "default" };
   }
 
   function escapeHtml(value) {
@@ -70,9 +88,16 @@
     try {
       var data = typeof raw === "string" ? JSON.parse(raw) : raw;
       if (!data || typeof data !== "object") return emptyProfile();
-      return { name: cleanName(data.name), bio: cleanBio(data.bio), updatedAt: cleanStamp(data.updatedAt || data.updated_at) };
+      return {
+        name: cleanName(data.name),
+        bio: cleanBio(data.bio),
+        updatedAt: cleanStamp(data.updatedAt || data.updated_at),
+        avatarBorder: cleanBorder(data.avatarBorder != null ? data.avatarBorder : data.avatar_border)
+      };
     } catch (err) {
-      return { name: cleanName(raw), bio: "", updatedAt: "" };
+      var legacy = emptyProfile();
+      legacy.name = cleanName(raw);
+      return legacy;
     }
   }
 
@@ -92,16 +117,43 @@
     catch (err) { return emptyProfile(); }
   }
 
+  function readReplaySeconds() {
+    var store = storage();
+    if (!store) return 0;
+    try {
+      var raw = store.getItem(REPLAY_KEY);
+      if (!raw) return 0;
+      var data = JSON.parse(raw);
+      var seconds = typeof data === "number" ? data : Number(data && data.seconds);
+      if (!isFinite(seconds) || seconds < 0) return 0;
+      return Math.min(100000000, Math.floor(seconds));
+    } catch (err) { return 0; }
+  }
+
+  function writeReplaySeconds(seconds) {
+    var store = storage();
+    if (!store) return;
+    var safe = Math.max(0, Math.min(100000000, Math.round(Number(seconds) || 0)));
+    try {
+      store.setItem(REPLAY_KEY, JSON.stringify({ seconds: safe, updatedAt: new Date().toISOString() }));
+    } catch (err) { /* the dashboard still reads the previous value */ }
+    if (typeof document !== "undefined") {
+      try { document.dispatchEvent(new CustomEvent("tsc-replay", { detail: { seconds: safe } })); }
+      catch (err2) { /* the profile card repaints the next time it opens */ }
+    }
+  }
+
   function writeStored(record) {
     var next = {
       name: cleanName(record && record.name),
       bio: cleanBio(record && record.bio),
+      avatarBorder: cleanBorder(record && record.avatarBorder),
       updatedAt: cleanStamp(record && record.updatedAt) || new Date().toISOString()
     };
     var store = storage();
     try {
       if (store) {
-        if (!next.name && !next.bio) store.removeItem(PROFILE_KEY);
+        if (!next.name && !next.bio && next.avatarBorder === "default") store.removeItem(PROFILE_KEY);
         else store.setItem(PROFILE_KEY, JSON.stringify(next));
       }
     } catch (err) { /* this browser can still show the saved text */ }
@@ -120,34 +172,103 @@
     return /could not find the table|schema cache|does not exist/i.test(text);
   }
 
+  function optionalColumnMissing(error) {
+    if (!error || typeof error !== "object") return false;
+    if (String(error.code || "") !== "PGRST204") return false;
+    var text = [error.message, error.details, error.hint].filter(Boolean).join(" ");
+    return /avatar_border|replay_seconds/i.test(text);
+  }
+
+  function remoteReplaySeconds(row) {
+    if (!row || row.replay_seconds == null || row.replay_seconds === "") return 0;
+    var seconds = Number(row.replay_seconds);
+    if (!isFinite(seconds) || seconds < 0) return 0;
+    return Math.min(100000000, Math.floor(seconds));
+  }
+
   function chooseProfile(local, remoteRow) {
     var here = local || emptyProfile();
+    var localBorder = cleanBorder(here.avatarBorder);
+    function pack(source, name, bio, updatedAt, border) {
+      return {
+        source: source,
+        name: name,
+        bio: bio,
+        updatedAt: updatedAt,
+        avatarBorder: border == null ? localBorder : cleanBorder(border)
+      };
+    }
     if (!remoteRow || typeof remoteRow !== "object") {
-      return { source: here.name || here.bio ? "local" : "empty", name: here.name, bio: here.bio, updatedAt: here.updatedAt };
+      return pack(here.name || here.bio ? "local" : "empty", here.name, here.bio, here.updatedAt, localBorder);
     }
     var remoteName = cleanName(remoteRow.display_name);
     var remoteBio = cleanBio(remoteRow.bio);
     var remoteAt = cleanStamp(remoteRow.updated_at);
+    var sentBorder = remoteRow.avatar_border != null ? remoteRow.avatar_border : remoteRow.avatarBorder;
+    var remoteBorder = sentBorder == null ? null : sentBorder;
     if (!here.name && !here.bio && !here.updatedAt) {
-      return { source: "remote", name: remoteName, bio: remoteBio, updatedAt: remoteAt };
+      return pack("remote", remoteName, remoteBio, remoteAt, remoteBorder);
     }
     var remoteTime = Date.parse(remoteAt) || 0;
     var localTime = Date.parse(here.updatedAt) || 0;
-    if (remoteTime > localTime) return { source: "remote", name: remoteName, bio: remoteBio, updatedAt: remoteAt };
-    return { source: "local", name: here.name, bio: here.bio, updatedAt: here.updatedAt };
+    if (remoteTime > localTime) return pack("remote", remoteName, remoteBio, remoteAt, remoteBorder);
+    return pack("local", here.name, here.bio, here.updatedAt, localBorder);
   }
 
-  function pushRemote(record) {
-    if (remote.off || !remote.client || !remote.userId || !record) return;
+  function profileRow(record, allowOptional) {
     var row = {
       user_id: remote.userId,
       display_name: cleanName(record.name),
       bio: cleanBio(record.bio),
       updated_at: cleanStamp(record.updatedAt) || new Date().toISOString()
     };
-    Promise.resolve(remote.client.from("profiles").upsert(row, { onConflict: "user_id" })).then(function (result) {
-      if (result && result.error && remoteUnavailable(result.error)) remote.off = true;
-    }).catch(function () { /* the local profile is already saved */ });
+    if (allowOptional && !remote.extrasOff) {
+      row.avatar_border = cleanBorder(record.avatarBorder);
+      if (remote.pulled) row.replay_seconds = Math.max(readReplaySeconds(), remote.replayFloor || 0);
+    }
+    return row;
+  }
+
+  function pushRemote(record) {
+    if (remote.off || !remote.client || !remote.userId || !record) return;
+    function send(allowOptional) {
+      Promise.resolve(remote.client.from("profiles").upsert(profileRow(record, allowOptional), { onConflict: "user_id" })).then(function (result) {
+        if (!(result && result.error)) return;
+        if (allowOptional && optionalColumnMissing(result.error)) {
+          remote.extrasOff = true;
+          send(false);
+          return;
+        }
+        if (remoteUnavailable(result.error)) remote.off = true;
+      }).catch(function () { /* the local profile is already saved */ });
+    }
+    send(true);
+  }
+
+  function adoptReplay(row) {
+    var remoteSeconds = remoteReplaySeconds(row);
+    if (row && row.replay_seconds != null && row.replay_seconds !== "") remote.replayFloor = remoteSeconds;
+    if (remoteSeconds > readReplaySeconds()) writeReplaySeconds(remoteSeconds);
+  }
+
+  function applyPulledProfile(row) {
+    remote.pulled = true;
+    adoptReplay(row);
+    var choice = chooseProfile(readStored(), row);
+    var localSeconds = readReplaySeconds();
+    var cloudSeconds = remoteReplaySeconds(row);
+    if (choice.source === "remote") {
+      writeStored(choice);
+      if (localSeconds > cloudSeconds) pushRemote(readStored());
+      return;
+    }
+    var hasProfile = !!(choice.name || choice.bio || (choice.avatarBorder && choice.avatarBorder !== "default"));
+    if (hasProfile) {
+      var stamped = choice.updatedAt ? choice : writeStored(choice);
+      pushRemote(stamped);
+      return;
+    }
+    if (row && localSeconds > cloudSeconds) pushRemote(readStored());
   }
 
   function pullProfile(user, client) {
@@ -160,28 +281,36 @@
     if (remote.off) return;
     remote.client = client;
     remote.userId = String(user.id);
-    Promise.resolve(client.from("profiles").select("display_name,bio,updated_at").eq("user_id", remote.userId).limit(1)).then(function (result) {
-      if (token !== remote.token) return;
-      if (result && result.error) {
-        if (remoteUnavailable(result.error)) remote.off = true;
-        return;
-      }
-      var rows = result && Array.isArray(result.data) ? result.data : [];
-      var choice = chooseProfile(readStored(), rows[0] || null);
-      if (choice.source === "remote") {
-        writeStored(choice);
-        return;
-      }
-      if (choice.name || choice.bio) {
-        var stamped = choice.updatedAt ? choice : writeStored(choice);
-        pushRemote(stamped);
-      }
-    }).catch(function () { /* keep the copy in this browser */ });
+    function pullSelect(allowOptional) {
+      var columns = allowOptional && !remote.extrasOff
+        ? "display_name,bio,updated_at,avatar_border,replay_seconds"
+        : "display_name,bio,updated_at";
+      Promise.resolve(client.from("profiles").select(columns).eq("user_id", remote.userId).limit(1)).then(function (result) {
+        if (token !== remote.token) return;
+        if (result && result.error) {
+          if (allowOptional && optionalColumnMissing(result.error)) {
+            remote.extrasOff = true;
+            pullSelect(false);
+            return;
+          }
+          if (remoteUnavailable(result.error)) remote.off = true;
+          return;
+        }
+        var rows = result && Array.isArray(result.data) ? result.data : [];
+        applyPulledProfile(rows[0] || null);
+      }).catch(function () { /* keep the copy in this browser */ });
+    }
+    pullSelect(true);
   }
 
-  function saveProfile(name, bio) {
+  function saveProfile(name, bio, extra) {
     remote.token += 1;
-    var saved = writeStored({ name: name, bio: bio, updatedAt: new Date().toISOString() });
+    var previous = readStored();
+    var border = previous.avatarBorder;
+    if (extra && typeof extra === "object" && Object.prototype.hasOwnProperty.call(extra, "avatarBorder")) {
+      border = cleanBorder(extra.avatarBorder);
+    }
+    var saved = writeStored({ name: name, bio: bio, avatarBorder: border, updatedAt: new Date().toISOString() });
     pushRemote(saved);
     return saved;
   }
@@ -341,6 +470,7 @@
     PROFILE_KEY: PROFILE_KEY,
     JOURNAL_KEY: JOURNAL_KEY,
     ACADEMY_KEY: ACADEMY_KEY,
+    REPLAY_KEY: REPLAY_KEY,
     NAME_LIMIT: NAME_LIMIT,
     BIO_LIMIT: BIO_LIMIT,
     greetingWhen: greetingWhen,
