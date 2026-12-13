@@ -490,8 +490,8 @@
       "pages": [
         {
           "term": "Picture Quiz",
-          "scene": "gm-q-legs",
-          "text": "Look at the picture. Tap an answer. A short note says why. You can start over and try again."
+          "scene": "gm-quiz-intro",
+          "text": "Ready to test your eye? This 10-question quiz shows a chart diagram on each slide — pick the best answer for instant feedback, and retake anytime."
         }
       ],
       "quiz": [

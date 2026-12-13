@@ -3,13 +3,17 @@
 .page-intro:has(#my-vision) { max-width: none; }
 
 .vision-banner {
+  --profile-border-image: linear-gradient(var(--line), var(--line));
+  --profile-fill: var(--surface);
   width: 100%;
   margin: 10px 0 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  border: 2px solid transparent;
   border-radius: var(--radius);
+  background:
+    linear-gradient(var(--profile-fill), var(--profile-fill)) padding-box,
+    var(--profile-border-image) border-box;
   box-shadow: var(--shadow-sm);
-  overflow: visible;
+  overflow: hidden;
 }
 
 .vision-frame {
@@ -17,7 +21,7 @@
   aspect-ratio: 5 / 1;
   max-height: 250px;
   background: #12312e;
-  border-radius: var(--radius) var(--radius) 0 0;
+  border-radius: calc(var(--radius) - 2px) calc(var(--radius) - 2px) 0 0;
   overflow: hidden;
   touch-action: pan-y;
 }
@@ -151,6 +155,70 @@ html[data-theme="dark"] .avatar-ring { --ring-lip: #24303a; }
   pointer-events: none;
   background: conic-gradient(from 0deg, #1c1917 0deg, #1c1917 228deg, #a16207 274deg, #f5e6c8 304deg, #c4b5fd 328deg, #1c1917 360deg);
   animation: avatar-ring-spin 14s linear infinite;
+}
+
+/* The same unlock paints the rectangular profile card. Default stays the
+   quiet line. Other tiers use a 2px gradient frame; dark mode adds a glow. */
+.vision-banner[data-avatar-border="course-starter"],
+.profile-border-mini[data-avatar-border="course-starter"] {
+  --profile-border-image: linear-gradient(145deg, #67e8f9 0%, #06b6d4 46%, #0e7490 100%);
+}
+
+.vision-banner[data-avatar-border="academy-scholar"],
+.profile-border-mini[data-avatar-border="academy-scholar"] {
+  --profile-border-image: linear-gradient(145deg, #f6e27a 0%, #e0b44a 22%, #8a5a12 48%, #f8e7a2 64%, #7c5a1e 100%);
+}
+
+.vision-banner[data-avatar-border="replay-apprentice"],
+.profile-border-mini[data-avatar-border="replay-apprentice"] {
+  --profile-border-image: linear-gradient(135deg, #93c5fd 0%, #2563eb 34%, #312e81 78%, #4338ca 100%);
+}
+
+.vision-banner[data-avatar-border="replay-grinder"],
+.profile-border-mini[data-avatar-border="replay-grinder"] {
+  --profile-border-image: linear-gradient(140deg, #047857 0%, #0f766e 46%, #14b8a6 78%, #5eead4 100%);
+}
+
+.vision-banner[data-avatar-border="journal-disciplined"],
+.profile-border-mini[data-avatar-border="journal-disciplined"] {
+  --profile-border-image: linear-gradient(145deg, #ddd6fe 0%, #7c3aed 42%, #4c1d95 100%);
+}
+
+.vision-banner[data-avatar-border="consistent-trader"],
+.profile-border-mini[data-avatar-border="consistent-trader"] {
+  --profile-border-image: conic-gradient(from var(--profile-sheen, 0deg), #9a6b16 0deg, #f8e7a2 28deg, #d4a017 72deg, #7c5a1e 124deg, #f5e6c8 168deg, #c4b5fd 210deg, #f8e7a2 252deg, #a16207 304deg, #fff6cc 342deg, #9a6b16 360deg);
+}
+
+.vision-banner[data-avatar-border="replay-grinder"] {
+  animation: profile-card-glow 2.6s ease-in-out infinite;
+}
+
+.vision-banner[data-avatar-border="consistent-trader"] {
+  animation: profile-sheen-spin 12s linear infinite;
+}
+
+html[data-theme="dark"] .vision-banner[data-avatar-border="course-starter"] {
+  box-shadow: var(--shadow-sm), 0 0 0 1px rgba(34, 211, 238, 0.28), 0 0 20px rgba(6, 182, 212, 0.42);
+}
+
+html[data-theme="dark"] .vision-banner[data-avatar-border="academy-scholar"] {
+  box-shadow: var(--shadow-sm), 0 0 0 1px rgba(232, 197, 106, 0.34), 0 0 20px rgba(180, 130, 30, 0.42);
+}
+
+html[data-theme="dark"] .vision-banner[data-avatar-border="replay-apprentice"] {
+  box-shadow: var(--shadow-sm), 0 0 0 1px rgba(129, 140, 248, 0.36), 0 0 20px rgba(67, 56, 202, 0.46);
+}
+
+html[data-theme="dark"] .vision-banner[data-avatar-border="journal-disciplined"] {
+  box-shadow: var(--shadow-sm), 0 0 0 1px rgba(167, 139, 250, 0.34), 0 0 20px rgba(124, 58, 237, 0.44);
+}
+
+html[data-theme="dark"] .vision-banner[data-avatar-border="consistent-trader"] {
+  box-shadow: var(--shadow-sm), 0 0 0 1px rgba(248, 231, 162, 0.38), 0 0 22px rgba(212, 168, 67, 0.48), 0 0 36px rgba(196, 181, 253, 0.2);
+}
+
+html[data-theme="dark"] .vision-banner[data-avatar-border="replay-grinder"] {
+  animation: profile-card-glow-dark 2.6s ease-in-out infinite;
 }
 
 .vision-avatar-img,
@@ -535,7 +603,12 @@ body.profile-sheet-open { overflow: hidden; }
   .vision-layer.is-cut,
   .profile-dialog,
   .avatar-ring,
-  .avatar-ring::before { transition: none; animation: none; }
+  .avatar-ring::before,
+  .avatar-ring[data-avatar-border="replay-grinder"],
+  .avatar-ring[data-avatar-border="consistent-trader"]::before,
+  .vision-banner,
+  .vision-banner[data-avatar-border="replay-grinder"],
+  .vision-banner[data-avatar-border="consistent-trader"] { transition: none; animation: none; }
 }
 
 html[data-theme="dark"] .profile-dialog,
@@ -601,16 +674,44 @@ html[data-theme="dark"] .vision-card {
   background: var(--accent-soft);
 }
 
-.avatar-border-card[aria-checked="true"] .avatar-border-swatch {
+.avatar-border-card[aria-checked="true"] .avatar-border-swatch .avatar-ring {
   box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
 }
 
-.avatar-border-swatch.avatar-ring {
+.avatar-border-swatch {
+  position: relative;
+  display: block;
   width: 46px;
   height: 46px;
 }
 
-.avatar-border-swatch .vision-silhouette svg { width: 26px; height: 26px; }
+.profile-border-mini {
+  --profile-border-image: linear-gradient(var(--line), var(--line));
+  --profile-fill: var(--surface);
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 30px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background:
+    linear-gradient(var(--profile-fill), var(--profile-fill)) padding-box,
+    var(--profile-border-image) border-box;
+  pointer-events: none;
+}
+
+.avatar-border-swatch .avatar-ring {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 34px;
+  height: 34px;
+}
+
+.avatar-border-swatch .vision-silhouette svg { width: 18px; height: 18px; }
 
 .avatar-ring-initials {
   font-size: 0.72rem;
@@ -705,6 +806,12 @@ dialog.profile-dialog {
   .avatar-border-grid { grid-template-columns: 1fr; }
 }
 
+@property --profile-sheen {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
 @keyframes avatar-ring-spin {
   to { transform: rotate(360deg); }
 }
@@ -712,4 +819,18 @@ dialog.profile-dialog {
 @keyframes avatar-ring-pulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(13, 148, 136, 0.38); }
   50% { box-shadow: 0 0 0 5px rgba(13, 148, 136, 0); }
+}
+
+@keyframes profile-sheen-spin {
+  to { --profile-sheen: 360deg; }
+}
+
+@keyframes profile-card-glow {
+  0%, 100% { box-shadow: var(--shadow-sm), 0 0 0 1px rgba(13, 148, 136, 0.28), 0 0 10px rgba(13, 148, 136, 0.16); }
+  50% { box-shadow: var(--shadow-sm), 0 0 0 1px rgba(45, 212, 191, 0.55), 0 0 16px rgba(13, 148, 136, 0.32); }
+}
+
+@keyframes profile-card-glow-dark {
+  0%, 100% { box-shadow: var(--shadow-sm), 0 0 0 1px rgba(45, 212, 191, 0.34), 0 0 14px rgba(13, 148, 136, 0.4); }
+  50% { box-shadow: var(--shadow-sm), 0 0 0 1px rgba(45, 212, 191, 0.72), 0 0 26px rgba(45, 212, 191, 0.55); }
 }
