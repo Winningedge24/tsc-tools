@@ -4977,7 +4977,8 @@
       if (cost > 0) spendCredits(cost);
       return Promise.resolve(sets[0]);
     }
-    var fileName = root + ".v.0 " + range.start + " to " + range.end + ".csv";
+    var fileName = api.mergedFilename(root, bars[0].t, bars[bars.length - 1].t);
+    if (!fileName) fileName = root + ".v.0 " + range.start + " to " + range.end + ".csv";
     var dataset = {
       id: datasetId(fileName, { bars: bars }, root),
       name: fileName,
@@ -10607,7 +10608,8 @@
     });
     var bars = api.mergeBars(groups);
     if (bars.length < 2) return Promise.reject(new Error("Need at least two bars."));
-    var fileName = form.root + ".v.0 " + form.start + " to " + form.end + ".csv";
+    var fileName = api.mergedFilename(form.root, bars[0].t, bars[bars.length - 1].t);
+    if (!fileName) fileName = form.root + ".v.0 " + form.start + " to " + form.end + ".csv";
     var dataset = {
       id: datasetId(fileName, { bars: bars }, form.root),
       name: fileName,
