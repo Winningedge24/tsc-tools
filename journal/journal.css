@@ -542,7 +542,7 @@ textarea:focus-visible {
   font-size: 1rem;
 }
 .guide-dialog { width: min(640px, calc(100vw - 24px)); }
-.guide-nav { margin-top: 8px; }
+.guide-nav { margin-top: 20px; gap: 12px; }
 .summary-card,
 .recap-card {
   background: var(--bg);
@@ -1185,4 +1185,49 @@ html[data-theme="dark"] .segmented button[aria-pressed="true"] {
 
 @media (max-width: 640px) {
   .stat-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Onboarding and walkthrough cards: coach tour, log-a-trade guide, reflect guide.
+   The footer row stays clear of wrapped body text, including the keyboard focus ring. */
+.guide-tour .dialog-body {
+  padding: 24px;
+  line-height: 1.5;
+}
+
+.guide-tour .dialog-body > h2,
+.guide-tour .section-head h2,
+.guide-tour .dialog-body > p,
+.guide-tour .why-tip,
+.guide-tour .prompt,
+.guide-tour .step-kicker {
+  line-height: 1.5;
+}
+
+.guide-tour .dialog-body > h2 {
+  margin-bottom: 14px;
+}
+
+.guide-tour .section-head {
+  margin-bottom: 16px;
+}
+
+.guide-tour .guide-nav {
+  margin-top: 20px;
+  gap: 12px;
+}
+
+.guide-tour .guide-nav .btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .guide-tour .dialog-body {
+    padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .guide-tour .guide-nav {
+    margin-top: 20px;
+    gap: 12px;
+  }
 }
