@@ -9809,9 +9809,14 @@
     var sheet = $("bt-m-sheet");
     var handle = $("bt-m-handle");
     if (sheet) sheet.hidden = true;
-    if (handle) {
-      handle.setAttribute("aria-expanded", "false");
-      handle.textContent = "^";
+    if (handle) handle.setAttribute("aria-expanded", "false");
+    document.body.classList.remove("is-m-panels");
+    var panelsTab = $("bt-m-panels-toggle");
+    if (panelsTab) {
+      panelsTab.setAttribute("aria-expanded", "false");
+      panelsTab.setAttribute("aria-label", "Open panels");
+      var panelsChev = panelsTab.querySelector(".bt-m-panel-chev");
+      if (panelsChev) panelsChev.textContent = "‹";
     }
     var moreSheet = $("bt-m-more-sheet");
     if (moreSheet) moreSheet.hidden = true;
@@ -9840,14 +9845,30 @@
     var handle = $("bt-m-handle");
     if (!handle || handle.getAttribute("data-bound") === "1") return;
     handle.setAttribute("data-bound", "1");
-    handle.addEventListener("click", function () {
+    function setMobilePanels(open) {
       var sheet = $("bt-m-sheet");
       if (!sheet) return;
-      var open = sheet.hidden;
       sheet.hidden = !open;
       handle.setAttribute("aria-expanded", open ? "true" : "false");
-      handle.textContent = open ? "v" : "^";
+      var tab = $("bt-m-panels-toggle");
+      if (tab) {
+        tab.setAttribute("aria-expanded", open ? "true" : "false");
+        tab.setAttribute("aria-label", open ? "Close panels" : "Open panels");
+        var chev = tab.querySelector(".bt-m-panel-chev");
+        if (chev) chev.textContent = open ? "›" : "‹";
+      }
+      document.body.classList.toggle("is-m-panels", !!open);
       if (open) showMobileSheetTab("order");
+      if (window.requestAnimationFrame) {
+        requestAnimationFrame(function () { requestAnimationFrame(refitMobileChart); });
+      }
+      setTimeout(refitMobileChart, 240);
+    }
+    handle.addEventListener("click", function () {
+      setMobilePanels(!!$("bt-m-sheet") && $("bt-m-sheet").hidden);
+    });
+    if ($("bt-m-panels-toggle")) $("bt-m-panels-toggle").addEventListener("click", function () {
+      setMobilePanels(!!$("bt-m-sheet") && $("bt-m-sheet").hidden);
     });
     document.querySelectorAll("[data-m-tab]").forEach(function (btn) {
       btn.addEventListener("click", function () {

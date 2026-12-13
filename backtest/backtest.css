@@ -6751,11 +6751,18 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   body.bt-mobile-replay.is-keyboard-open #bt-mobile-terminal {
     bottom: 0;
   }
-  body.bt-mobile-replay .bt-m-panel-tab {
+  body.bt-mobile-replay .bt-m-edge-tabs {
     position: absolute;
     z-index: 36;
     right: 0;
     bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+  body.bt-mobile-replay .bt-m-panel-tab {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -6779,8 +6786,8 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   body.bt-mobile-replay .bt-m-panel-word {
     writing-mode: vertical-rl;
     text-orientation: mixed;
-    font-size: 8px;
-    letter-spacing: 0.08em;
+    font-size: 7px;
+    letter-spacing: 0.04em;
     line-height: 1;
   }
   body.bt-mobile-replay .bt-m-panel-chev {
@@ -6834,30 +6841,16 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     border-top: 0;
     overflow: visible;
   }
+  body.bt-mobile-replay .bt-m-handle,
   body.bt-mobile-replay .bt-m-side .bt-m-handle {
-    position: absolute;
-    top: -4px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 5;
-    width: 28px;
-    height: 12px;
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--line-strong);
-    border-bottom: 0;
-    border-radius: 6px 6px 0 0;
-    background: var(--surface);
-    color: var(--ink);
-    font-size: 10px;
-    line-height: 10px;
+    display: none !important;
   }
 
   body.bt-mobile-replay .bt-m-acct {
     flex: 0 0 auto;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-rows: 28px 22px;
+    grid-template-rows: 28px auto;
     align-items: center;
     column-gap: 4px;
     row-gap: 1px;
@@ -6961,25 +6954,27 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     text-overflow: clip;
   }
   body.bt-mobile-replay .bt-m-acct-metrics {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 3px;
+    display: flex;
     width: 100%;
     min-width: 0;
     max-width: 100%;
-    height: 22px;
-    align-self: center;
+    height: auto;
+    align-items: stretch;
+    gap: 4px;
   }
   body.bt-mobile-replay .bt-m-acct-metrics .bt-metric {
     display: flex;
-    width: 100%;
-    max-width: 100%;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    max-width: none;
     min-width: 0;
     box-sizing: border-box;
-    justify-content: center;
-    gap: 3px;
-    min-height: 18px;
-    padding: 0 2px;
+    gap: 1px;
+    min-height: 36px;
+    padding: 4px 6px;
     font-size: 10px;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0;
@@ -6989,13 +6984,20 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   }
   body.bt-mobile-replay .bt-m-acct-metrics .bt-metric b {
     flex: none;
-    font-size: 9px;
-    letter-spacing: 0;
+    color: var(--muted);
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1;
   }
   body.bt-mobile-replay .bt-m-acct-metrics .bt-metric span {
     flex: none;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: clip;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
   }
   body.bt-mobile-replay .bt-m-top {
     flex: 0 0 40px;
@@ -7415,6 +7417,16 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     flex: 0 0 auto;
     white-space: nowrap;
   }
+  body.bt-mobile-replay .bt-m-stage .bt-leg-fold {
+    position: static;
+    display: flex;
+    align-self: flex-start;
+    margin-top: 3px;
+  }
+  body.bt-mobile-replay .bt-m-stage .bt-leg-caret {
+    min-width: 22px;
+    min-height: 22px;
+  }
   body.bt-mobile-replay .bt-m-stage .bt-ohlc-sym { margin-right: 1px; }
   body.bt-mobile-replay .bt-m-stage .bt-ohlc-ch { display: none; }
   body.bt-mobile-replay .bt-m-stage .bt-pane-legend .bt-leg,
@@ -7707,19 +7719,22 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     cursor: pointer;
   }
   body.bt-mobile-replay .bt-m-sheet {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 100%;
-    z-index: 7;
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    z-index: 6;
+    flex: 0 0 auto;
     display: flex;
     flex-direction: column;
-    max-height: min(52dvh, calc(100dvh - 240px));
+    width: 100%;
     max-width: 100%;
+    max-height: 200px;
     overflow: hidden;
     background: var(--surface);
+    color: var(--ink);
     border-top: 1px solid var(--line);
-    box-shadow: 0 -10px 28px rgba(16, 20, 24, 0.18);
+    box-shadow: none;
     overscroll-behavior: contain;
   }
   body.bt-mobile-replay .bt-m-sheet[hidden] { display: none !important; }
