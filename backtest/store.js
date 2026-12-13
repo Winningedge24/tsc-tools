@@ -13,6 +13,8 @@
    Signed-in uploads also gzip the parsed file into the private
    backtest-datasets bucket at <user.id>/<datasetId>.json.gz. A lightweight
    catalog (hash, path, size, symbol, dates) rides along in the synced book.
+   Deleted dataset ids are tombstoned on that catalog (deletedDatasets) so
+   another device drops them instead of syncing the file back.
    Each device downloads a file once and keeps it in IndexedDB. Guests never
    touch storage. */
 (function (root, factory) {
@@ -1135,7 +1137,7 @@
   }
 
   function emptySessions() {
-    return { version: 1, activeId: "", sessions: [], datasets: [] };
+    return { version: 1, activeId: "", sessions: [], datasets: [], deletedDatasets: {} };
   }
 
   function clone(value) {
@@ -1166,11 +1168,20 @@
       if (!session || session.id == null || session.id === "") return;
       sessions.push(session);
     });
+    var deletedDatasets = normalizeDeletedDatasets(data && data.deletedDatasets);
+    var datasets = [];
+    normalizeDatasetList(data && data.datasets).forEach(function (row) {
+      var stamp = deletedDatasets[row.id];
+      if (stamp && String(row.savedAt || "") <= stamp) return;
+      if (stamp) delete deletedDatasets[row.id];
+      datasets.push(row);
+    });
     return {
       version: 1,
       activeId: data && data.activeId ? String(data.activeId) : "",
       sessions: sessions,
-      datasets: normalizeDatasetList(data && data.datasets)
+      datasets: datasets,
+      deletedDatasets: deletedDatasets
     };
   }
 
@@ -1195,6 +1206,7 @@
 
   var memory = null;
   var tombMemory = {};
+  var remoteCatalogRows = [];
   var bookGen = 0;
   var pulling = false;
   var userId = "";
@@ -1493,7 +1505,8 @@
         version: 1,
         activeId: nextActive,
         sessions: sessions,
-        datasets: normalizeDatasetList(local.datasets)
+        datasets: normalizeDatasetList(local.datasets),
+        deletedDatasets: normalizeDeletedDatasets(local.deletedDatasets)
       },
       upload: upload
     };
@@ -1636,7 +1649,7 @@
         id: rowIdForSession("dataset-catalog"),
         user_id: owner,
         name: "Datasets",
-        data: { kind: CATALOG_KIND, datasets: normalizeDatasetList(normalized.datasets) },
+        data: catalogPayload(normalized.datasets, normalized.deletedDatasets),
         updated_at: new Date().toISOString()
       });
     }
@@ -1702,6 +1715,23 @@
     var api = client || cloudClient;
     if (!owner || !api) return Promise.resolve(null);
     var normalized = normalizeBook(book);
+    return fetchRemoteCatalog(owner, api).then(function (remote) {
+      var merged = mergeDatasetCatalogs(normalized.datasets, remote.datasets, normalized.deletedDatasets, remote.deletedDatasets);
+      var next = {
+        version: normalized.version,
+        activeId: normalized.activeId,
+        sessions: normalized.sessions,
+        datasets: merged.datasets,
+        deletedDatasets: merged.deletedDatasets
+      };
+      var localApply = (!userId || userId === owner) ? applyMergedCatalog(merged) : Promise.resolve(null);
+      return localApply.then(function () {
+        return pushNormalized(next, owner, api);
+      });
+    });
+  }
+
+  function pushNormalized(normalized, owner, api) {
     var tombs = readTombstones();
     var keep = {};
     normalized.sessions.forEach(function (session) {
@@ -1832,12 +1862,10 @@
       var row = (result.data || [])[0];
       if (!row) return;
       var split = splitCloudRows([{ data: row.data }]);
-      if (!split.datasets.length) return;
-      var book = readSessions();
-      book.datasets = mergeDatasetCatalogs(book.datasets, split.datasets);
-      applyingCloud = true;
-      try { writeSessions(book); }
-      finally { applyingCloud = false; }
+      var deleted = split.deletedDatasets || {};
+      if (!split.datasets.length && !Object.keys(deleted).length) return;
+      if (serial !== authSerial) return;
+      return syncDatasetCatalog(split.datasets, deleted);
     }).catch(function () {});
   }
 
@@ -2307,13 +2335,62 @@
     return row;
   }
 
+  function normalizeDeletedDatasets(map) {
+    var raw = {};
+    if (map && typeof map === "object" && !Array.isArray(map)) {
+      Object.keys(map).forEach(function (id) {
+        var key = String(id || "");
+        if (!key || key === "demo-btcusdt") return;
+        var iso = isoOrEmpty(map[id]);
+        if (!iso) return;
+        if (!raw[key] || iso > raw[key]) raw[key] = iso;
+      });
+    }
+    var out = {};
+    Object.keys(raw).sort().forEach(function (key) { out[key] = raw[key]; });
+    return out;
+  }
+
+  function mergeDeletedMaps(localMap, remoteMap) {
+    var out = normalizeDeletedDatasets(localMap);
+    var extra = normalizeDeletedDatasets(remoteMap);
+    Object.keys(extra).forEach(function (id) {
+      if (!out[id] || extra[id] > out[id]) out[id] = extra[id];
+    });
+    return normalizeDeletedDatasets(out);
+  }
+
+  function catalogPayload(datasets, deleted) {
+    return {
+      kind: CATALOG_KIND,
+      datasets: normalizeDatasetList(datasets),
+      deletedDatasets: normalizeDeletedDatasets(deleted)
+    };
+  }
+
+  function catalogSignature(datasets, deleted) {
+    var rows = normalizeDatasetList(datasets).slice().sort(function (a, b) {
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+    return JSON.stringify({ datasets: rows, deleted: normalizeDeletedDatasets(deleted) });
+  }
+
+  function noteRemoteCatalog(list) {
+    remoteCatalogRows = normalizeDatasetList(list);
+  }
+
   function forgetDatasetMeta(id) {
+    var key = String(id || "");
+    if (!key || key === "demo-btcusdt") return;
     var book = readSessions();
-    book.datasets = (book.datasets || []).filter(function (item) { return String(item.id) !== String(id); });
+    book.datasets = (book.datasets || []).filter(function (item) { return String(item.id) !== key; });
+    var tombs = normalizeDeletedDatasets(book.deletedDatasets);
+    tombs[key] = new Date().toISOString();
+    book.deletedDatasets = tombs;
     writeSessions(book);
   }
 
-  function mergeDatasetCatalogs(localList, remoteList) {
+  function mergeDatasetCatalogs(localList, remoteList, localDeleted, remoteDeleted) {
     var map = {};
     function add(list) {
       normalizeDatasetList(list).forEach(function (row) {
@@ -2335,32 +2412,135 @@
     }
     add(localList);
     add(remoteList);
-    return Object.keys(map).map(function (id) { return map[id]; });
+    var tombs = mergeDeletedMaps(localDeleted, remoteDeleted);
+    Object.keys(map).forEach(function (id) {
+      var stamp = tombs[id];
+      if (!stamp) return;
+      if (String(map[id].savedAt || "") > stamp) {
+        delete tombs[id];
+        return;
+      }
+      delete map[id];
+    });
+    return {
+      datasets: Object.keys(map).map(function (id) { return map[id]; }),
+      deletedDatasets: normalizeDeletedDatasets(tombs)
+    };
+  }
+
+  function applyMergedCatalog(merged) {
+    var book = readSessions();
+    var nextDeleted = normalizeDeletedDatasets(merged && merged.deletedDatasets);
+    var nextDatasets = (merged && merged.datasets) || [];
+    if (catalogSignature(book.datasets, book.deletedDatasets) !== catalogSignature(nextDatasets, nextDeleted)) {
+      book.datasets = nextDatasets;
+      book.deletedDatasets = nextDeleted;
+      applyingCloud = true;
+      try { writeSessions(book); }
+      finally { applyingCloud = false; }
+    }
+    var ids = Object.keys(nextDeleted);
+    var chain = Promise.resolve();
+    ids.forEach(function (id) {
+      chain = chain.then(function () {
+        return deleteDataset(id).catch(function () { return null; });
+      });
+    });
+    return chain.then(function () { return readSessions(); });
+  }
+
+  function syncDatasetCatalog(remoteList, remoteDeleted) {
+    noteRemoteCatalog(remoteList);
+    var book = readSessions();
+    var merged = mergeDatasetCatalogs(book.datasets, remoteList, book.deletedDatasets, remoteDeleted);
+    return applyMergedCatalog(merged);
+  }
+
+  function fetchRemoteCatalog(owner, client) {
+    var api = client || cloudClient;
+    var empty = { datasets: [], deletedDatasets: {} };
+    if (!owner || !api || !api.from) return Promise.resolve(empty);
+    var id = rowIdForSession("dataset-catalog");
+    return Promise.resolve(api.from(CLOUD_TABLE).select("data").eq("user_id", owner).eq("id", id).limit(1)).then(function (result) {
+      if (!result || result.error) return empty;
+      var row = (result.data || [])[0];
+      if (!row) return empty;
+      var split = splitCloudRows([{ data: row.data }]);
+      return { datasets: split.datasets || [], deletedDatasets: split.deletedDatasets || {} };
+    }).catch(function () { return empty; });
   }
 
   function splitCloudRows(rows) {
     var sessions = [];
     var datasets = [];
+    var deletedDatasets = {};
+    var sawCatalog = false;
     (rows || []).forEach(function (row) {
       var data = asObject(row && row.data);
       if (data.kind === CATALOG_KIND) {
+        sawCatalog = true;
         datasets = datasets.concat(data.datasets || []);
+        deletedDatasets = mergeDeletedMaps(deletedDatasets, data.deletedDatasets);
         return;
       }
       sessions.push(row);
     });
-    return { sessions: sessions, datasets: datasets };
+    if (sawCatalog) noteRemoteCatalog(datasets);
+    return { sessions: sessions, datasets: datasets, deletedDatasets: deletedDatasets };
   }
 
-  function catalogCloudRow(datasets) {
+  function catalogCloudRow(datasets, deleted) {
     if (!userId) return null;
     return {
       id: rowIdForSession("dataset-catalog"),
       user_id: userId,
       name: "Datasets",
-      data: { kind: CATALOG_KIND, datasets: normalizeDatasetList(datasets) },
+      data: catalogPayload(datasets, deleted),
       updated_at: new Date().toISOString()
     };
+  }
+
+  function bindCloud(user, client) {
+    userId = user && user.id ? String(user.id) : "";
+    cloudClient = client || null;
+    if (!userId) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+  }
+
+  function isStorageMissing(error) {
+    if (!error) return false;
+    if (typeof error === "string") {
+      var text = error.toLowerCase();
+      return text.indexOf("not found") !== -1 || text.indexOf("404") !== -1;
+    }
+    var status = error.status != null ? error.status : error.statusCode;
+    if (Number(status) === 404) return true;
+    var msg = String(error.message || error.error_description || error.name || "").toLowerCase();
+    if (msg.indexOf("not found") !== -1 || msg.indexOf("does not exist") !== -1 || msg.indexOf("404") !== -1) return true;
+    if (error.error && typeof error.error === "object" && error.error !== error) return isStorageMissing(error.error);
+    if (typeof error.error === "string" && error.error !== error) return isStorageMissing(error.error);
+    return false;
+  }
+
+  function collectDatasetPaths(id) {
+    var key = String(id || "");
+    var paths = [];
+    function add(path) {
+      var text = String(path || "").trim();
+      if (!text || text.indexOf("..") !== -1) return;
+      if (paths.indexOf(text) !== -1) return;
+      paths.push(text);
+    }
+    if (!userId || !key) return paths;
+    var local = findDatasetMeta(key);
+    if (local) add(local.storagePath);
+    (remoteCatalogRows || []).forEach(function (row) {
+      if (row && String(row.id) === key) add(row.storagePath);
+    });
+    add(datasetStoragePath(userId, key));
+    return paths.filter(function (path) { return path.indexOf(userId + "/") === 0; });
   }
 
   function datasetStoragePath(ownerId, datasetId) {
@@ -2390,6 +2570,8 @@
 
   function normalizeRoot(symbol) {
     var s = String(symbol || "").trim().toUpperCase();
+    var space = s.indexOf(" ");
+    if (space > 0) s = s.slice(0, space);
     if (!s) return "";
     var dot = s.indexOf(".");
     if (dot > 0) s = s.slice(0, dot);
@@ -2720,15 +2902,73 @@
     });
   }
 
+  function utcDayText(ms) {
+    var d = new Date(Number(ms));
+    if (!isFinite(d.getTime())) return "";
+    var month = d.getUTCMonth() + 1;
+    var day = d.getUTCDate();
+    return d.getUTCFullYear() + "-" + (month < 10 ? "0" : "") + month + "-" + (day < 10 ? "0" : "") + day;
+  }
+
+  function mergedDatasetFilename(symbol, start, end) {
+    var sym = String(symbol || "").trim();
+    if (!sym) return "";
+    var a = utcDayText(start);
+    var b = utcDayText(end);
+    if (!a || !b) return "";
+    if (a > b) {
+      var swap = a;
+      a = b;
+      b = swap;
+    }
+    return (sym + " " + a + " to " + b + ".csv").slice(0, 180);
+  }
+
+  function barRange(bars, fallbackStart, fallbackEnd) {
+    var start = null;
+    var end = null;
+    (bars || []).forEach(function (bar) {
+      var t = Number(bar && bar.t);
+      if (!isFinite(t)) return;
+      if (start == null || t < start) start = t;
+      if (end == null || t > end) end = t;
+    });
+    if (start == null && fallbackStart != null && fallbackStart !== "") {
+      var from = Number(fallbackStart);
+      if (isFinite(from)) start = from;
+    }
+    if (end == null && fallbackEnd != null && fallbackEnd !== "") {
+      var to = Number(fallbackEnd);
+      if (isFinite(to)) end = to;
+    }
+    return { start: start, end: end };
+  }
+
+  function stampDatabentoName(dataset) {
+    if (!dataset || dataset.source !== "databento") return dataset;
+    var span = barRange(dataset.bars, dataset.start, dataset.end);
+    var named = mergedDatasetFilename(dataset.symbol || "", span.start, span.end);
+    if (named) dataset.name = named;
+    return dataset;
+  }
+
   function metaFromDataset(dataset, hash, storagePath, compressedBytes) {
     var bars = dataset && dataset.bars ? dataset.bars : [];
+    var span = barRange(bars, dataset && dataset.start, dataset && dataset.end);
+    var start = span.start;
+    var end = span.end;
+    var filename = (dataset && dataset.name) || "Upload";
+    if (dataset && dataset.source === "databento") {
+      var named = mergedDatasetFilename(dataset.symbol || "", start, end);
+      if (named) filename = named;
+    }
     return normalizeDatasetMeta({
       id: dataset.id,
-      filename: dataset.name || "Upload",
+      filename: filename,
       symbol: dataset.symbol || "",
       barCount: bars.length,
-      start: bars.length ? bars[0].t : null,
-      end: bars.length ? bars[bars.length - 1].t : null,
+      start: start,
+      end: end,
       compressedBytes: compressedBytes || 0,
       storagePath: storagePath || "",
       hash: hash || "",
@@ -2882,7 +3122,7 @@
 
   function publishDataset(dataset, fileBytes, options) {
     var opt = options || {};
-    var copy = {
+    var copy = stampDatabentoName({
       id: dataset && dataset.id ? String(dataset.id) : "",
       name: dataset && dataset.name ? String(dataset.name) : "Upload",
       symbol: dataset && dataset.symbol ? String(dataset.symbol) : "",
@@ -2890,8 +3130,10 @@
       barMs: dataset && dataset.barMs ? dataset.barMs : null,
       demo: false,
       savedAt: (dataset && dataset.savedAt) || new Date().toISOString(),
-      bars: (dataset && dataset.bars) || []
-    };
+      bars: (dataset && dataset.bars) || [],
+      start: dataset && dataset.start != null ? dataset.start : null,
+      end: dataset && dataset.end != null ? dataset.end : null
+    });
     return coveringReuse(copy).then(function (covered) {
       if (covered) return covered;
       return publishPrepared(copy, fileBytes, opt);
@@ -3081,7 +3323,7 @@
 
   function publishLocal(dataset, fileBytes, options) {
     var opt = options || {};
-    var copy = {
+    var copy = stampDatabentoName({
       id: dataset && dataset.id ? String(dataset.id) : "",
       name: dataset && dataset.name ? String(dataset.name) : "Upload",
       symbol: dataset && dataset.symbol ? String(dataset.symbol) : "",
@@ -3092,7 +3334,7 @@
       bars: (dataset && dataset.bars) || [],
       start: dataset && dataset.start != null ? dataset.start : null,
       end: dataset && dataset.end != null ? dataset.end : null
-    };
+    });
     return coveringReuse(copy, { skipBars: true }).then(function (covered) {
       if (covered && covered.reused) {
         covered.sync = Promise.resolve(null);
@@ -3112,18 +3354,22 @@
   }
 
   function removeStoredDataset(id) {
-    var meta = findDatasetMeta(id);
-    var path = meta && meta.storagePath;
+    var key = String(id || "");
+    if (!key) return Promise.resolve(false);
+    var paths = collectDatasetPaths(key);
     var remote = Promise.resolve();
-    if (path && userId && cloudClient && cloudClient.storage && String(path).indexOf(userId + "/") === 0) {
-      remote = Promise.resolve(cloudClient.storage.from(DATASET_BUCKET).remove([path])).then(function (res) {
-        if (res && res.error) throw res.error;
+    if (paths.length && userId && cloudClient && cloudClient.storage) {
+      remote = Promise.resolve(cloudClient.storage.from(DATASET_BUCKET).remove(paths)).then(function (res) {
+        if (res && res.error && !isStorageMissing(res.error)) throw res.error;
+      }).catch(function (err) {
+        if (isStorageMissing(err)) return null;
+        throw err;
       });
     }
     return remote.then(function () {
-      return deleteDataset(id).catch(function () { return null; });
+      return deleteDataset(key).catch(function () { return null; });
     }).then(function () {
-      forgetDatasetMeta(id);
+      forgetDatasetMeta(key);
       return true;
     });
   }
@@ -3244,6 +3490,8 @@
     datasetStoragePath: datasetStoragePath,
     normalizeDatasetList: normalizeDatasetList,
     mergeDatasetCatalogs: mergeDatasetCatalogs,
+    syncDatasetCatalog: syncDatasetCatalog,
+    bindCloud: bindCloud,
     splitCloudRows: splitCloudRows,
     publishDataset: publishDataset,
     publishLocal: publishLocal,
