@@ -53,7 +53,7 @@ h1 {
 }
 
 @media (min-width: 1100px) {
-  .course-grid { grid-template-columns: repeat(4, 1fr); }
+  .course-grid { grid-template-columns: repeat(3, 1fr); }
 }
 
 .course-card {
@@ -625,6 +625,7 @@ html[data-theme="dark"] .thumb:has(.scene-pa) {
 .scene-pa text { font-family: system-ui, sans-serif; font-weight: 700; }
 .scene-pa .pa-paper { fill: var(--pa-paper); }
 .scene-pa .pa-path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 5; }
+.scene-pa .pa-wick { stroke-width: 2.5; }
 .scene-pa .pa-path.up { stroke: var(--pa-up); }
 .scene-pa .pa-path.down { stroke: var(--pa-down); }
 .scene-pa .pa-path.ink { stroke: var(--pa-ink); }
