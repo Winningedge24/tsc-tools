@@ -28,7 +28,7 @@
         {
           "term": "Impulse and Pullback",
           "scene": "gm-impulse",
-          "text": "An impulse is the strong push with the trend. A pullback is the quieter step against it."
+          "text": "An impulse and a pullback are both trend legs. The impulse is the strong leg with the trend. The pullback is the shorter, weaker leg against it."
         },
         {
           "term": "Simple and Complex",
@@ -63,7 +63,12 @@
         {
           "term": "Climax",
           "scene": "gm-climax",
-          "text": "A climax is a huge push that runs far outside the normal legs. The move is tired. A turn often comes next."
+          "text": "A climax is a push about twice a normal leg, or a spike far outside the channel. The move is tired. A turn often comes next."
+        },
+        {
+          "term": "Measure the Leg",
+          "scene": "gm-measure",
+          "text": "Compare that push with the prior normal legs: height (price distance or ATR), slope, and bar range. About 2×, or outside the channel, is exhaustion."
         }
       ],
       "quiz": [
@@ -106,14 +111,14 @@
         },
         {
           "term": "Impulse",
-          "definition": "The strong leg that pushes with the trend.",
+          "definition": "A trend leg. The strong one that pushes with the trend.",
           "example": "A long green push in an uptrend.",
           "category": "Chart words",
           "icon": "bolt"
         },
         {
           "term": "Pullback",
-          "definition": "The quieter leg against the trend. A pause, not a new trend by itself.",
+          "definition": "A trend leg. The shorter, weaker one against the trend. A pause, not a new trend.",
           "example": "A short red step inside a rising market.",
           "category": "Chart words",
           "icon": "wave"
@@ -176,10 +181,17 @@
         },
         {
           "term": "Climax",
-          "definition": "A huge exhaustion push that runs far outside the normal legs.",
-          "example": "One last spike, then the move is tired.",
+          "definition": "A push about twice a normal leg, or a spike outside the channel. Exhaustion, not ordinary strength.",
+          "example": "Compare height, slope, and bar range with the prior legs.",
           "category": "Chart words",
           "icon": "star"
+        },
+        {
+          "term": "Abnormal leg",
+          "definition": "A push about twice the height of the normal legs in the channel, or a spike outside that channel. Often exhaustion.",
+          "example": "Check height or ATR, slope, and bar range against the prior legs.",
+          "category": "Chart words",
+          "icon": "gauge"
         }
       ]
     },

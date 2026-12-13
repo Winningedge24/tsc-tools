@@ -798,7 +798,7 @@
     if (!S.bars.length) {
       if (label) label.textContent = "—";
       else el.textContent = "—";
-      el.title = "Jump to a time in this file";
+      syncClockButton("—");
       syncStepPill();
       return;
     }
@@ -806,7 +806,7 @@
     var text = zoneStamp(bar.t);
     if (label) label.textContent = text;
     else el.textContent = text;
-    el.title = "Jump to a time in this file. Bar " + (S.cursor + 1).toLocaleString() + " / " + S.bars.length.toLocaleString();
+    syncClockButton(text);
     syncStepPill();
   }
 
@@ -1934,6 +1934,11 @@
     clampJump();
     var read = $("jump-readout");
     if (read) read.textContent = jumpReadout();
+    var now = $("jump-now");
+    if (now && S.bars.length) {
+      var bar = S.bars[Math.min(S.cursor, S.bars.length - 1)];
+      now.textContent = "Current replay: " + zoneStamp(bar.t);
+    }
     var title = $("jump-month-btn");
     if (title) title.textContent = JUMP_MONTHS[jumpPick.viewMonth - 1] + " " + jumpPick.viewYear;
     var prev = $("jump-prev");
@@ -1973,28 +1978,42 @@
     fillJumpYearMonth();
   }
 
+  function clockIsMobile() {
+    try { return window.matchMedia("(max-width: 768px)").matches; }
+    catch (err) { return false; }
+  }
+
+  function syncClockButton(text) {
+    var el = $("clock");
+    if (!el) return;
+    var shown = text == null ? (($("clock-text") && $("clock-text").textContent) || "") : text;
+    if (clockIsMobile()) {
+      el.setAttribute("aria-label", "Jump to date & time");
+      el.title = shown && shown !== "—" ? shown : "Jump to date & time";
+      return;
+    }
+    el.removeAttribute("aria-label");
+    if (!S.bars.length) el.title = "Jump to a time in this file";
+    else el.title = "Jump to a time in this file. Bar " + (S.cursor + 1).toLocaleString() + " / " + S.bars.length.toLocaleString();
+  }
+
+  function ensureJumpLayer() {
+    var pop = $("jump-pop");
+    var backdrop = $("jump-backdrop");
+    if (backdrop && backdrop.parentNode !== document.body) document.body.appendChild(backdrop);
+    if (pop && pop.parentNode !== document.body) document.body.appendChild(pop);
+    return backdrop;
+  }
+
   function placeJumpPop() {
     var pop = $("jump-pop");
-    var btn = $("clock");
-    if (!pop || pop.hidden || !btn) return;
-    pop.classList.add("is-placed");
-    pop.style.right = "auto";
-    pop.style.bottom = "auto";
-    pop.style.top = "0px";
-    pop.style.left = "0px";
-    var width = pop.offsetWidth;
-    var height = pop.offsetHeight;
-    var rect = btn.getBoundingClientRect();
-    var left = rect.left + (rect.width / 2) - (width / 2);
-    var top = rect.top - height - 8;
-    if (top < 8) top = 8;
-    if (left < 8) left = 8;
-    var maxLeft = window.innerWidth - width - 8;
-    if (left > maxLeft) left = Math.max(8, maxLeft);
-    var maxTop = window.innerHeight - height - 8;
-    if (top > maxTop) top = Math.max(8, maxTop);
-    pop.style.top = Math.round(top) + "px";
-    pop.style.left = Math.round(left) + "px";
+    if (!pop || pop.hidden) return;
+    ensureJumpLayer();
+    pop.classList.add("is-placed", "is-modal");
+    pop.style.top = "";
+    pop.style.left = "";
+    pop.style.right = "";
+    pop.style.bottom = "";
   }
 
   function readJumpHour() {
@@ -2448,12 +2467,15 @@
     var btn = $("clock");
     if (pop) {
       pop.hidden = true;
-      pop.classList.remove("is-placed");
+      pop.classList.remove("is-placed", "is-modal");
+      pop.removeAttribute("aria-modal");
       pop.style.top = "";
       pop.style.left = "";
       pop.style.right = "";
       pop.style.bottom = "";
     }
+    var backdrop = $("jump-backdrop");
+    if (backdrop) backdrop.hidden = true;
     if (btn) btn.setAttribute("aria-expanded", "false");
     var note = $("jump-note");
     if (note) {
@@ -2497,7 +2519,16 @@
     var monthBtn = $("jump-month-btn");
     if (monthBtn) monthBtn.setAttribute("aria-expanded", "false");
     renderJumpCalendar();
+    ensureJumpLayer();
+    pop.classList.add("is-placed", "is-modal");
+    pop.setAttribute("aria-modal", "true");
+    pop.style.top = "";
+    pop.style.left = "";
+    pop.style.right = "";
+    pop.style.bottom = "";
     pop.hidden = false;
+    var backdrop = $("jump-backdrop");
+    if (backdrop) backdrop.hidden = false;
     if (btn) btn.setAttribute("aria-expanded", "true");
     placeJumpPop();
   }
@@ -4797,6 +4828,16 @@
     if (el) el.textContent = text || "";
   }
 
+  function switchFetchReady() {
+    var api = dbApi();
+    var root = api && $("switch-symbol") ? api.rootOf($("switch-symbol").value) : "";
+    var range = switchRange();
+    var plan = S.switchPlan;
+    if (!root || !range || !plan) return false;
+    if (!plan.gaps || !plan.gaps.length) return true;
+    return !!readDbKey();
+  }
+
   function paintSwitchFetch() {
     var btn = $("switch-fetch");
     if (!btn) return;
@@ -4806,7 +4847,7 @@
       return;
     }
     btn.textContent = "Fetch";
-    btn.disabled = S.switchCost == null || !isFinite(Number(S.switchCost));
+    btn.disabled = !switchFetchReady();
   }
 
   function switchChartDataset(dataset) {
@@ -4937,12 +4978,14 @@
         return;
       }
       var key = readDbKey();
+      syncSwitchKeyForm();
       if (!key) {
-        setSwitchCost("Save your Databento API key on the new-session form to preview the cost.", false);
+        setSwitchCost("Enter your Databento API key below to preview the cost.", false);
         paintSwitchFetch();
         return;
       }
       setSwitchCost("Checking cost…", false);
+      paintSwitchFetch();
       return quoteGapCost(root, range.start, range.end, plan, key).then(function (cost) {
         if (gen !== S.switchGen) return;
         S.switchCost = cost;
@@ -4953,8 +4996,12 @@
     }).catch(function (err) {
       if (gen !== S.switchGen) return;
       S.switchCost = null;
+      if (!S.switchPlan && root && range) {
+        S.switchPlan = { gaps: [{ start: range.start, end: range.end }], covers: [] };
+      }
       setSwitchCost("", true);
       setSwitchError(err && err.message ? err.message : "Could not check the Databento cost.");
+      syncSwitchKeyForm();
       paintSwitchFetch();
     });
   }
@@ -5004,32 +5051,43 @@
       setSwitchError("Load a replay and enter a CME symbol first.");
       return;
     }
-    if (S.switchCost == null || !S.switchPlan) {
-      setSwitchError("Wait for the cost preview before fetching.");
+    if (!S.switchPlan) {
+      setSwitchError("Still checking saved data for this symbol.");
+      refreshSwitchQuote();
       return;
     }
     var plan = S.switchPlan;
-    var cost = Number(S.switchCost) || 0;
     var key = readDbKey();
     if (plan.gaps.length && !key) {
-      setSwitchError("Verify and save your Databento API key on the new-session form first.");
+      setSwitchError("Save your Databento API key to fetch this range.");
+      syncSwitchKeyForm();
       return;
     }
     S.switchBusy = true;
     paintSwitchFetch();
     setSwitchError("");
-    var work = !plan.gaps.length
-      ? loadSavedSets(plan.covers).then(function (sets) { return buildSwitchedDataset(sets, [], root, range, 0); })
-      : fetchGapCsvs(root, plan.gaps, key).then(function (csvs) {
+    var priced = !plan.gaps.length
+      ? Promise.resolve(0)
+      : (S.switchCost != null && isFinite(Number(S.switchCost))
+        ? Promise.resolve(Number(S.switchCost))
+        : quoteGapCost(root, range.start, range.end, plan, key));
+    var work = priced.then(function (cost) {
+      S.switchCost = Number(cost) || 0;
+      if (!plan.gaps.length) {
+        return loadSavedSets(plan.covers).then(function (sets) { return buildSwitchedDataset(sets, [], root, range, 0); });
+      }
+      return fetchGapCsvs(root, plan.gaps, key).then(function (csvs) {
         return Promise.all(csvs.map(function (csv) { return parseCsvBars(csv, root); })).then(function (parsed) {
           return loadSavedSets(plan.covers).then(function (sets) {
-            return buildSwitchedDataset(sets, parsed, root, range, cost);
+            return buildSwitchedDataset(sets, parsed, root, range, S.switchCost);
           });
         });
       });
+    });
     work.then(function (dataset) {
       switchChartDataset(dataset);
       S.switchBusy = false;
+      paintSwitchFetch();
       closeSymbolSwitch();
     }).catch(function (err) {
       S.switchBusy = false;
@@ -5062,6 +5120,7 @@
     S.switchCost = null;
     S.switchPlan = null;
     S.switchBusy = false;
+    syncSwitchKeyForm();
     paintSwitchFetch();
     renderSwitchSaved();
     if (dialog.showModal && !dialog.open) dialog.showModal();
@@ -5550,6 +5609,26 @@
     if ($("tv-symbol")) $("tv-symbol").addEventListener("click", openSymbolSwitch);
     if ($("switch-cancel")) $("switch-cancel").addEventListener("click", closeSymbolSwitch);
     if ($("switch-fetch")) $("switch-fetch").addEventListener("click", runSymbolSwitch);
+    if ($("switch-key-save")) $("switch-key-save").addEventListener("click", saveSwitchKey);
+    if ($("switch-db-key")) $("switch-db-key").addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        saveSwitchKey();
+      }
+    });
+    if ($("symbol-form")) $("symbol-form").addEventListener("submit", function (event) { event.preventDefault(); });
+    if ($("jump-backdrop")) $("jump-backdrop").addEventListener("click", function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeJumpPop();
+    });
+    document.addEventListener("tsc-db-key", function () {
+      if ($("db-key") && document.activeElement !== $("db-key")) $("db-key").value = readDbKey();
+      syncSwitchKeyForm();
+      var dialog = $("symbol-dialog");
+      if (dialog && dialog.open) refreshSwitchQuote();
+      if (S.view === "create") scheduleDbQuote();
+    });
     if ($("symbol-dialog")) {
       $("symbol-dialog").addEventListener("click", function (event) {
         if (event.target === this) closeSymbolSwitch();
@@ -6290,10 +6369,19 @@
       var drop = store.removeStoredDataset ? store.removeStoredDataset(id) : store.deleteDataset(id);
       drop.then(function () {
         var book = store.readSessions();
-        book.sessions = book.sessions.filter(function (session) { return session.datasetId !== id; });
-        book.activeId = "";
-        store.writeSessions(book);
-        return refreshDatasets();
+        var ids = [];
+        (book.sessions || []).forEach(function (session) {
+          if (session && session.datasetId === id) ids.push(session.id);
+        });
+        var removed = ids.length && store.removeSessions ? store.removeSessions(ids) : Promise.resolve();
+        return removed.then(function () {
+          var next = store.readSessions();
+          if (next.activeId) {
+            next.activeId = "";
+            store.writeSessions(next);
+          }
+          return refreshDatasets();
+        });
       }).then(function () { return loadDemo(false); }).catch(function () {
         setStatus("That file could not be deleted.");
       });
@@ -6354,6 +6442,16 @@
     if (chartUi) chartUi.bindChrome();
     if (store.onChange) {
       store.onChange(function () {
+        if (S.picked && S.picked.forEach && store.isSessionTombstoned) {
+          var dropPicked = [];
+          S.picked.forEach(function (id) {
+            if (store.isSessionTombstoned(id)) dropPicked.push(id);
+          });
+          dropPicked.forEach(function (id) { S.picked.delete(id); });
+        }
+        if (S.view !== "replay" && S.sessionId && store.isSessionTombstoned && store.isSessionTombstoned(S.sessionId)) {
+          S.sessionId = "";
+        }
         renderSessions();
         if (S.view !== "replay") renderHome();
         if (S.view === "create") renderDatasetLibrary();
@@ -10090,10 +10188,62 @@
   }
 
   function readDbKey() {
+    if (store && store.readDatabentoApiKey) return store.readDatabentoApiKey();
     var api = dbApi();
     if (!api) return "";
-    try { return localStorage.getItem(api.KEY_STORAGE) || ""; }
-    catch (err) { return ""; }
+    try {
+      var value = localStorage.getItem(api.KEY_STORAGE) || "";
+      return value.indexOf("db-") === 0 ? value : "";
+    } catch (err) { return ""; }
+  }
+
+  function persistDbKey(key) {
+    var next = String(key || "").trim();
+    if (next.indexOf("db-") === 0) {
+      if (store && store.saveDatabentoApiKey) store.saveDatabentoApiKey(next);
+      else {
+        try { localStorage.setItem(dbApi().KEY_STORAGE, next); } catch (err) { /* private mode */ }
+      }
+    } else if (store && store.clearDatabentoApiKey) store.clearDatabentoApiKey();
+    else {
+      try { if (dbApi()) localStorage.removeItem(dbApi().KEY_STORAGE); } catch (err2) { /* private mode */ }
+    }
+    if ($("db-key") && document.activeElement !== $("db-key")) $("db-key").value = readDbKey();
+    syncSwitchKeyForm();
+    var dialog = $("symbol-dialog");
+    if (dialog && dialog.open) refreshSwitchQuote();
+    return readDbKey();
+  }
+
+  function syncSwitchKeyForm() {
+    var box = $("switch-key");
+    if (!box) return;
+    box.hidden = !!readDbKey();
+  }
+
+  function saveSwitchKey() {
+    var input = $("switch-db-key");
+    var key = input ? input.value.trim() : "";
+    var status = $("switch-key-status");
+    if (key.indexOf("db-") !== 0) {
+      if (status) status.textContent = "Databento API keys start with db-.";
+      return;
+    }
+    var btn = $("switch-key-save");
+    if (btn) btn.disabled = true;
+    if (status) status.textContent = "Checking key…";
+    dbPost("validate", key).then(function (data) {
+      if (!data || data.valid !== true) throw new Error("That key was not accepted.");
+      if (btn) btn.disabled = false;
+      if (input) input.value = "";
+      if (status) status.textContent = "";
+      persistDbKey(key);
+      setSwitchError("");
+      setKeyStatus(store.isSignedIn && store.isSignedIn() ? "Saved on this device and your account." : "Saved on this device.", false);
+    }).catch(function (err) {
+      if (btn) btn.disabled = false;
+      if (status) status.textContent = err && err.message ? err.message : "Could not verify that key.";
+    });
   }
 
   function activeDbKey() {
@@ -10101,7 +10251,7 @@
     if (!api) return "";
     var typed = $("db-key") ? $("db-key").value.trim() : "";
     if (typed.indexOf("db-") === 0) {
-      try { localStorage.setItem(api.KEY_STORAGE, typed); } catch (err) { /* private mode */ }
+      if (typed !== readDbKey()) persistDbKey(typed);
       return typed;
     }
     var saved = readDbKey();
@@ -11023,9 +11173,9 @@
     setKeyStatus("Checking key…", false);
     dbPost("validate", key).then(function (data) {
       if (!data || data.valid !== true) throw new Error("That key was not accepted.");
-      localStorage.setItem(dbApi().KEY_STORAGE, key);
+      persistDbKey(key);
       if (btn) btn.disabled = false;
-      setKeyStatus("Saved on this device.", false);
+      setKeyStatus(store.isSignedIn && store.isSignedIn() ? "Saved on this device and your account." : "Saved on this device.", false);
       scheduleDbQuote();
     }).catch(function (err) {
       if (btn) btn.disabled = false;
@@ -11034,10 +11184,11 @@
   }
 
   function clearDbKey() {
-    var api = dbApi();
-    try { if (api) localStorage.removeItem(api.KEY_STORAGE); } catch (err) { /* private mode */ }
+    persistDbKey("");
     if ($("db-key")) $("db-key").value = "";
-    setKeyStatus("Disconnected. The key was removed from this browser.", false);
+    setKeyStatus(store.isSignedIn && store.isSignedIn()
+      ? "Disconnected. The key was removed from this browser and your account."
+      : "Disconnected. The key was removed from this browser.", false);
     S.dbCost = null;
     S.dbQuoteKey = "";
     scheduleDbQuote();
@@ -11068,7 +11219,7 @@
     setFetchBusy(false);
     var key = readDbKey();
     if ($("db-key")) $("db-key").value = key;
-    setKeyStatus(key ? "Saved on this device." : "Paste your personal db- key, then verify it. It stays in this browser.", false);
+    setKeyStatus(key ? (store.isSignedIn && store.isSignedIn() ? "Saved on this device and your account." : "Saved on this device.") : "Paste your personal db- key, then verify it. Signed in, it also syncs to your other devices.", false);
     var credits = dbApi().readCredits(localStorage);
     if ($("db-credits")) $("db-credits").value = credits.toFixed(2);
     setReuse(false);
