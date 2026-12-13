@@ -2284,48 +2284,78 @@
     return course;
   }
 
-  function readerSwipeMobile() {
-    try { return window.matchMedia("(max-width: 880px)").matches; }
-    catch (err) { return false; }
-  }
-
   function swipeStartsInBlocked(node) {
     var el = node;
+    var app = document.getElementById("app");
     while (el && el.nodeType === 1) {
       var tag = el.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON" || tag === "A") return true;
       var ox = window.getComputedStyle(el).overflowX;
       if ((ox === "auto" || ox === "scroll" || ox === "overlay") && el.scrollWidth > el.clientWidth + 1) return true;
-      if (el.classList && el.classList.contains("reader")) break;
+      if (el === app) break;
       el = el.parentElement;
     }
     return false;
   }
 
   function bindReaderSwipe() {
-    var reader = document.querySelector("#app .reader");
-    if (!reader) return;
+    var app = document.getElementById("app");
+    if (!app || app.getAttribute("data-reader-swipe") === "1") return;
+    app.setAttribute("data-reader-swipe", "1");
     var start = null;
 
-    function reset() { start = null; }
+    function readerEl() {
+      return app.querySelector(".reader");
+    }
 
-    reader.addEventListener("touchstart", function (event) {
-      reset();
-      if (!readerSwipeMobile() || !event.touches || event.touches.length !== 1) return;
-      if (swipeStartsInBlocked(event.target)) return;
-      var touch = event.touches[0];
-      start = { x: touch.clientX, y: touch.clientY, id: touch.identifier };
-    }, { passive: true });
-
-    reader.addEventListener("touchmove", function (event) {
-      if (!start || !event.touches || event.touches.length !== 1) {
-        reset();
+    function settleReader(reader) {
+      if (!reader) return;
+      var reduce = false;
+      try { reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (err) { reduce = false; }
+      if (reduce) {
+        reader.style.transition = "none";
+        reader.style.transform = "";
         return;
       }
-      if (event.touches[0].identifier !== start.id) reset();
+      reader.style.transition = "transform 180ms ease";
+      reader.style.transform = "translateX(0px)";
+      var done = function () {
+        reader.style.transition = "";
+        reader.style.transform = "";
+        reader.removeEventListener("transitionend", done);
+      };
+      reader.addEventListener("transitionend", done);
+    }
+
+    app.addEventListener("touchstart", function (event) {
+      start = null;
+      if (!readerEl() || !event.touches || event.touches.length !== 1) return;
+      if (swipeStartsInBlocked(event.target)) return;
+      var touch = event.touches[0];
+      start = { x: touch.clientX, y: touch.clientY, id: touch.identifier, locked: false };
     }, { passive: true });
 
-    reader.addEventListener("touchend", function (event) {
+    app.addEventListener("touchmove", function (event) {
+      if (!start || !event.touches || event.touches.length !== 1) return;
+      var touch = event.touches[0];
+      if (touch.identifier !== start.id) return;
+      var dx = touch.clientX - start.x;
+      var dy = touch.clientY - start.y;
+      if (!start.locked) {
+        if (!(Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy))) return;
+        start.locked = true;
+      }
+      if (event.cancelable) event.preventDefault();
+      var reader = readerEl();
+      if (!reader) return;
+      var shift = dx * 0.22;
+      if (shift > 28) shift = 28;
+      if (shift < -28) shift = -28;
+      reader.style.transition = "none";
+      reader.style.transform = "translateX(" + shift.toFixed(1) + "px)";
+    }, { passive: false });
+
+    app.addEventListener("touchend", function (event) {
       if (!start) return;
       var touch = null;
       var changed = event.changedTouches || [];
@@ -2333,16 +2363,34 @@
         if (changed[i].identifier === start.id) touch = changed[i];
       }
       var from = start;
-      reset();
-      if (!touch || (event.touches && event.touches.length)) return;
+      start = null;
+      var reader = readerEl();
+      if (!touch || (event.touches && event.touches.length)) {
+        settleReader(reader);
+        return;
+      }
       var dx = touch.clientX - from.x;
       var dy = touch.clientY - from.y;
-      if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy) * 1.4) return;
-      var button = document.getElementById(dx < 0 ? "page-next" : "page-back");
+      var horizontal = Math.abs(dx) > Math.abs(dy);
+      var goNext = horizontal && dx <= -36;
+      var goBack = horizontal && dx >= 36;
+      if (!goNext && !goBack) {
+        settleReader(reader);
+        return;
+      }
+      if (reader) {
+        reader.style.transition = "";
+        reader.style.transform = "";
+      }
+      var button = document.getElementById(goNext ? "page-next" : "page-back");
       if (button) button.click();
     }, { passive: true });
 
-    reader.addEventListener("touchcancel", reset, { passive: true });
+    app.addEventListener("touchcancel", function () {
+      var reader = readerEl();
+      start = null;
+      settleReader(reader);
+    }, { passive: true });
   }
 
   function renderRead(course, id, page) {

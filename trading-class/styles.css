@@ -233,10 +233,7 @@ svg.scene { width: 100%; height: auto; display: block; }
   border-radius: 16px;
   box-shadow: var(--shadow);
   padding: 28px 24px 22px;
-}
-
-@media (max-width: 880px) {
-  .reader { touch-action: pan-y; }
+  touch-action: pan-y;
 }
 
 .reader .crumb { text-align: left; }
@@ -567,6 +564,7 @@ main:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) {
   .site-menu,
   .nav-toggle-box span,
+  .reader,
   .confetti { transition: none; animation: none; }
 }
 

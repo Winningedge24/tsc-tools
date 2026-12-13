@@ -848,6 +848,36 @@
             chunksTouched: 1
           });
           return dataset;
+        }).then(function (dataset) {
+          if (dataset) return dataset;
+          var key = String(id || "");
+          var cloud = findDatasetMeta(key);
+          if (!cloud || !cloud.storagePath) return null;
+          return ensureDataset(key).then(function (full) {
+            if (!full || !full.bars || !full.bars.length) return null;
+            var n = full.bars.length;
+            var start = Math.max(0, target - before);
+            var end = Math.min(n - 1, target + after);
+            var sliced = sliceStoredBars(full.bars, timeOfStored(full.bars[start]), timeOfStored(full.bars[end]));
+            var info = {
+              id: full.id,
+              name: full.name,
+              symbol: full.symbol,
+              source: full.source,
+              barMs: full.barMs,
+              start: full.bars[0].t,
+              end: full.bars[full.bars.length - 1].t,
+              barCount: n,
+              count: n,
+              savedAt: full.savedAt,
+              demo: full.demo === true
+            };
+            return finishRange(info, sliced.bars, sliced.origin, { cacheHit: false, storageRead: true, parts: [] }, {
+              migrated: true,
+              alignCursor: true,
+              chunksTouched: 1
+            });
+          });
         });
       }
       var count = 0;
