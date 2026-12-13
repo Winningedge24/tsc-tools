@@ -3492,14 +3492,14 @@
     return sessionWindow(session, false).then(function (dataset) {
       hideDatasetLoading();
       if (!dataset || !dataset.bars || !dataset.bars.length) {
-        holdForDataset(session);
+        if (!keepHomeForMissingBars(session)) holdForDataset(session);
         return;
       }
       if (dataset.partial) dataset.alignCursor = true;
       resumeWithDataset(session, dataset);
     }).catch(function () {
       hideDatasetLoading();
-      holdForDataset(session);
+      if (!keepHomeForMissingBars(session)) holdForDataset(session);
     });
   }
 
@@ -8275,6 +8275,41 @@
     return store.DATASET_OTHER_DEVICE || "This file is only saved on the device where it was downloaded. Open Backtest there while signed in to sync it to the cloud.";
   }
 
+  function showHomeNotice(text) {
+    var el = $("home-notice");
+    if (!el) return;
+    var message = text || "";
+    el.textContent = message;
+    el.hidden = !message;
+  }
+
+  function isDemoDatasetSession(session) {
+    if (!session) return false;
+    if (session.datasetId === "demo-btcusdt") return true;
+    var summary = session.summary || {};
+    return summary.datasetName === "Demo data: BTC";
+  }
+
+  function datasetStoragePathFor(id) {
+    var meta = id && store.findDatasetMeta ? store.findDatasetMeta(id) : null;
+    var path = meta && String(meta.storagePath || "").trim();
+    return path || "";
+  }
+
+  function missingBarsMessage(session) {
+    if (!session || !session.datasetId || isDemoDatasetSession(session)) return "";
+    if (!datasetStoragePathFor(session.datasetId)) return otherDeviceMessage();
+    return "Could not load this dataset from the cloud. The saved bars are not on this device.";
+  }
+
+  function keepHomeForMissingBars(session) {
+    var message = missingBarsMessage(session);
+    if (!message) return false;
+    showView("home");
+    showHomeNotice(message);
+    return true;
+  }
+
   function datasetPlace(row) {
     var id = "local";
     if (store.datasetAvailability) id = store.datasetAvailability(row);
@@ -9248,6 +9283,7 @@
     if (S.view === "home") renderHome();
     if (S.view === "create") prepareCreateForm();
     if (S.view === "replay") {
+      showHomeNotice("");
       stopFetchClock();
       fetchUi.mode = "";
       if (!S.openingSession) hideCreatingOverlay(false);
@@ -9537,8 +9573,8 @@
 
   function launchSession(session, atStart) {
     if (!session) return Promise.resolve();
-    showView("replay");
     if (!session.datasetId) {
+      showView("replay");
       S.awaitingData = true;
       holdForDataset(session);
       return Promise.resolve();
@@ -9559,18 +9595,23 @@
     if (!cachedOpen) showDatasetLoading("Loading " + label + "…");
     return sessionWindow(session, atStart).then(function (dataset) {
       hideDatasetLoading();
-      showView("replay");
       if (!dataset || !dataset.bars || dataset.bars.length < 2) {
-        holdForDataset(session);
+        if (!keepHomeForMissingBars(session)) {
+          showView("replay");
+          holdForDataset(session);
+        }
         return;
       }
       if (dataset.partial) dataset.alignCursor = true;
+      showView("replay");
       resumeWithDataset(session, dataset);
       if (atStart) placeCursorAt(Number(session.start));
     }).catch(function () {
       hideDatasetLoading();
-      showView("replay");
-      holdForDataset(session);
+      if (!keepHomeForMissingBars(session)) {
+        showView("replay");
+        holdForDataset(session);
+      }
     });
   }
 
