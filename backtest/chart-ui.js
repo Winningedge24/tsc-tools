@@ -4102,14 +4102,37 @@
       seriesBusy = true;
       lockRanges();
       try { S.chart.timeScale().setVisibleLogicalRange({ from: range.from, to: range.to }); } catch (err) { /* ignore */ }
+      stampChartRange($("chart"), S.chart);
       Object.keys(panes).forEach(function (kind) {
         var pane = panes[kind];
         if (!pane || !pane.chart || (pane.el && pane.el.hidden)) return;
         try { pane.chart.timeScale().setVisibleLogicalRange({ from: range.from, to: range.to }); } catch (err2) { /* ignore */ }
+        stampChartRange(pane.el, pane.chart);
       });
       unlockRanges();
       seriesBusy = prevBusy;
       publishChartView();
+    }
+
+    /* Play / Step forward, after the revealed bar moves from prevLatest to
+       nextLatest. Indexes are logical bar positions in the range captured
+       before the series update. The zoom width stays put: either the window
+       does not move, or both edges shift by the same amount. */
+    function replayViewport(range, prevLatest, nextLatest) {
+      if (!range || !isFinite(range.from) || !isFinite(range.to) || !(range.to > range.from)) return null;
+      if (!isFinite(prevLatest) || !isFinite(nextLatest) || !(nextLatest > prevLatest)) return null;
+      var from = range.from;
+      var to = range.to;
+      var width = to - from;
+      if (prevLatest > to + 1) return { from: from, to: to };
+      var rightBuffer = Math.max(6, Math.round(width * 0.15));
+      if (nextLatest <= to - rightBuffer) return { from: from, to: to };
+      if (prevLatest >= from && prevLatest <= to + 1 && nextLatest > to - rightBuffer) {
+        var shift = nextLatest - (to - rightBuffer);
+        if (shift < 1) shift = 1;
+        return { from: from + shift, to: to + shift };
+      }
+      return { from: from, to: to };
     }
 
     function beginSeriesUpdate() {
@@ -7624,6 +7647,7 @@
       clearUserView: clearUserView,
       captureRange: captureRange,
       restoreRange: restoreRange,
+      replayViewport: replayViewport,
       beginSeriesUpdate: beginSeriesUpdate,
       endSeriesUpdate: endSeriesUpdate,
       afterPaint: afterPaint,

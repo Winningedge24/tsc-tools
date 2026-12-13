@@ -702,6 +702,14 @@
     } finally {
       if (chartUi && chartUi.endSeriesUpdate) chartUi.endSeriesUpdate();
     }
+    var originStable = !!(prevLen && rows.length && prevFirst != null && rows[0].time === prevFirst);
+    var replayTarget = null;
+    if (step && range && originStable && !options.edge && chartUi && chartUi.replayViewport) {
+      var prevLatestIndex = prevLen - 1;
+      var newLatestIndex = rows.length - 1;
+      if (newLatestIndex > prevLatestIndex) replayTarget = chartUi.replayViewport(range, prevLatestIndex, newLatestIndex);
+      else if (newLatestIndex < prevLatestIndex) replayTarget = { from: range.from, to: range.to };
+    }
     if (options.edge && keepRange && range) {
       var added = 0;
       if (prevFirst != null) {
@@ -714,6 +722,16 @@
       try {
         S.chart.timeScale().setVisibleLogicalRange({ from: range.from + added, to: range.to + added });
       } catch (errEdge) { /* ignore */ }
+    } else if (replayTarget) {
+      glideGen += 1;
+      if (S.rangeRaf) {
+        cancelAnimationFrame(S.rangeRaf);
+        S.rangeRaf = 0;
+      }
+      if (chartUi && chartUi.restoreRange) chartUi.restoreRange(replayTarget);
+      else {
+        try { S.chart.timeScale().setVisibleLogicalRange(replayTarget); } catch (errReplay) { /* ignore */ }
+      }
     } else if ((keepRange || heldView) && range) {
       glideGen += 1;
       if (S.rangeRaf) {
