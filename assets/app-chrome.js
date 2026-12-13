@@ -220,3 +220,48 @@
   }
   applyMode();
 })();
+
+/* Active Backtesting Replay time. Counts only while /backtest/ is visible
+   and the trader has interacted in the last minute. Stored locally so the
+   dashboard can unlock avatar borders. Does not touch backtest/app.js. */
+(function () {
+  "use strict";
+  if (window.__tscReplayClock) return;
+  window.__tscReplayClock = true;
+  if (!document.body || document.body.getAttribute("data-page") !== "backtest") return;
+
+  var KEY = "tsc-replay-active-v1";
+  var IDLE_MS = 60000;
+  var MAX_SECONDS = 100000000;
+  var lastInteract = 0;
+
+  function readSeconds() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return 0;
+      var data = JSON.parse(raw);
+      var seconds = typeof data === "number" ? data : Number(data && data.seconds);
+      if (!isFinite(seconds) || seconds < 0) return 0;
+      return Math.min(MAX_SECONDS, Math.floor(seconds));
+    } catch (err) { return 0; }
+  }
+
+  function writeSeconds(seconds) {
+    var safe = Math.max(0, Math.min(MAX_SECONDS, Math.floor(seconds)));
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ seconds: safe, updatedAt: new Date().toISOString() }));
+    } catch (err) { /* private mode still shows the in-memory second */ }
+  }
+
+  function mark() { lastInteract = Date.now(); }
+
+  ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach(function (name) {
+    document.addEventListener(name, mark, { passive: true, capture: true });
+  });
+
+  window.setInterval(function () {
+    if (document.visibilityState !== "visible") return;
+    if (!lastInteract || Date.now() - lastInteract > IDLE_MS) return;
+    writeSeconds(readSeconds() + 1);
+  }, 1000);
+})();
