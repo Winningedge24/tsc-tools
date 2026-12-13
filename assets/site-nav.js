@@ -112,13 +112,20 @@
 
   function applySidebar() {
     var replay = document.body.classList.contains("bt-mode-replay");
+    var enteredReplay = replay && !lastReplay;
+    lastReplay = replay;
     var collapsed = false;
     if (!mobile()) {
       if (!replay) replayChoice = null;
       else if (replayChoice === null) replayChoice = true;
       collapsed = replay ? replayChoice : readCollapsed();
+    } else if (enteredReplay) {
+      /* Phone replay always starts with the drawer shut. The open state is
+         nav-open only, so a leftover home-screen menu cannot stay on the chart. */
+      document.body.classList.remove("nav-open");
+      if (backdrop) backdrop.hidden = true;
+      closeDropdowns();
     }
-    lastReplay = replay;
     if (document.body.classList.contains("sidebar-collapsed") !== collapsed) {
       document.body.classList.toggle("sidebar-collapsed", collapsed);
     }

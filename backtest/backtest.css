@@ -7388,26 +7388,64 @@ html[data-theme="dark"] .bt-create-overlay { background: #101418; color: #d7f3ef
   cursor: pointer;
 }
 
-body.bt-mode-replay:not(.sidebar-collapsed) .site-menu,
-body.bt-mode-replay.nav-open .site-menu {
-  z-index: 130;
-  visibility: visible;
-  pointer-events: auto;
-  transform: none;
-  box-shadow: 12px 0 40px rgba(22, 28, 36, 0.18);
+/* Desktop replay keeps a collapsible 240px sidebar. Phones use the off-canvas
+   drawer (body.nav-open) and must not inherit the desktop "not collapsed" open
+   state, or the menu covers the chart and cannot be dismissed. */
+@media (min-width: 881px) {
+  body.bt-mode-replay:not(.sidebar-collapsed) .site-menu {
+    z-index: 130;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+    box-shadow: 12px 0 40px rgba(22, 28, 36, 0.18);
+  }
+  body.bt-mode-replay:not(.sidebar-collapsed) #nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    background: rgba(16, 20, 24, 0.35);
+    pointer-events: auto;
+  }
+  body.bt-mode-replay.sidebar-collapsed #nav-backdrop {
+    display: none !important;
+    pointer-events: none;
+  }
 }
-body.bt-mode-replay.nav-open .site-menu { transform: none; }
-body.bt-mode-replay:not(.sidebar-collapsed) #nav-backdrop,
-body.bt-mode-replay.nav-open #nav-backdrop {
-  display: block;
-  position: fixed;
-  inset: 0;
-  z-index: 120;
-  background: rgba(16, 20, 24, 0.35);
+
+@media (max-width: 880px) {
+  body.bt-mode-replay .site-menu {
+    transform: translateX(-100%);
+    visibility: hidden;
+    pointer-events: none;
+    transition: none;
+  }
+  body.bt-mode-replay.nav-open .site-menu {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    z-index: 75;
+    box-shadow: 12px 0 40px rgba(22, 28, 36, 0.18);
+  }
+  body.bt-mode-replay.nav-open #nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(16, 20, 24, 0.35);
+    pointer-events: auto;
+  }
+  body.bt-mode-replay:not(.nav-open) #nav-backdrop {
+    display: none !important;
+    pointer-events: none;
+  }
+  /* One drawer. The backtester links sit under the Close header instead of
+     a second Navigate panel stacked at the bottom of the site list. */
+  body.bt-mode-replay .bt-drawer-head { order: -2; margin-top: 0; }
+  body.bt-mode-replay .bt-drawer-apps { order: -1; }
 }
+
 body.bt-mode-replay .nav-toggle { z-index: 170; pointer-events: auto; }
-body.bt-mode-replay .site-menu,
-body.bt-mode-replay #nav-backdrop { pointer-events: auto; }
 
 #chart-type-menu,
 #ind-menu,
