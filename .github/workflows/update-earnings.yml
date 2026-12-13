@@ -1,0 +1,50 @@
+name: Earnings calendar
+
+on:
+  schedule:
+    # 11:00 UTC on weekdays. That is 6:00 AM ET during standard time
+    # and 7:00 AM ET during daylight time.
+    - cron: "0 11 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: earnings-calendar
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run earnings tests
+        run: python -m unittest test_earnings.py
+
+      - name: Refresh earnings calendar
+        run: node scripts/fetch-earnings.mjs --output earnings/data/earnings.json
+
+      - name: Commit if data changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add earnings/data/earnings.json
+          if git diff --quiet --cached; then
+            echo "No data change"
+            exit 0
+          fi
+          git commit -m "Update earnings calendar"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            sleep 4
+          done
+          exit 1

@@ -1,0 +1,1362 @@
+{
+  "updatedAt": "2026-12-13T07:44:26.415Z",
+  "source": "nasdaq",
+  "timezone": "America/New_York",
+  "from": "2026-12-13",
+  "to": "2026-12-26",
+  "days": [
+    {
+      "date": "2026-12-13",
+      "status": "ok",
+      "rows": []
+    },
+    {
+      "date": "2026-12-14",
+      "status": "ok",
+      "rows": [
+        {
+          "symbol": "ORCL",
+          "name": "Oracle Corporation",
+          "timing": "AMC",
+          "marketCap": 292576690000,
+          "epsForecast": 1.56,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": true
+        },
+        {
+          "symbol": "ABVX",
+          "name": "Abivax SA",
+          "timing": "AMC",
+          "marketCap": 6275293200,
+          "epsForecast": -1.27,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "KMTS",
+          "name": "Kestra Medical Technologies, Ltd.",
+          "timing": "AMC",
+          "marketCap": 1583748100,
+          "epsForecast": -0.61,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "HTT",
+          "name": "High Templar Tech Limited",
+          "timing": "TBD",
+          "marketCap": 215844064,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "PLAY",
+          "name": "Dave & Buster's Entertainment, Inc.",
+          "timing": "AMC",
+          "marketCap": 203410960,
+          "epsForecast": -1.5,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "AIV",
+          "name": "Apartment Investment and Management Company",
+          "timing": "TBD",
+          "marketCap": 179421616,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "ELVA",
+          "name": "Electrovaya Inc.",
+          "timing": "AMC",
+          "marketCap": 164480896,
+          "epsForecast": 0,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "GDEV",
+          "name": "GDEV Inc.",
+          "timing": "TBD",
+          "marketCap": 133406096,
+          "epsForecast": 1.33,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "LOT",
+          "name": "Lotus Technology Inc.",
+          "timing": "TBD",
+          "marketCap": 121997072,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "CBAT",
+          "name": "CBAK Energy Technology Limited",
+          "timing": "TBD",
+          "marketCap": 85490048,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "CURR",
+          "name": "Currenc Group Inc.",
+          "timing": "TBD",
+          "marketCap": 84211416,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "CSBR",
+          "name": "Champions Oncology, Inc.",
+          "timing": "AMC",
+          "marketCap": 65626052,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "ZDGE",
+          "name": "Zedge, Inc.",
+          "timing": "BMO",
+          "marketCap": 38341288,
+          "epsForecast": 0.02,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "HYFT",
+          "name": "MindWalk Holdings Corp.",
+          "timing": "AMC",
+          "marketCap": 25813930,
+          "epsForecast": -0.05,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "ARKR",
+          "name": "Ark Restaurants Corp.",
+          "timing": "AMC",
+          "marketCap": 16047399,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "GDC",
+          "name": "GD Culture Group Limited",
+          "timing": "TBD",
+          "marketCap": 2833414,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "IPST",
+          "name": "IP Strategy Holdings, Inc.",
+          "timing": "TBD",
+          "marketCap": 1344510,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        }
+      ]
+    },
+    {
+      "date": "2026-12-15",
+      "status": "ok",
+      "rows": [
+        {
+          "symbol": "BHP",
+          "name": "BHP Group Limited",
+          "timing": "TBD",
+          "marketCap": 190301733000,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": true
+        },
+        {
+          "symbol": "HEI",
+          "name": "Heico Corporation",
+          "timing": "AMC",
+          "marketCap": 49460146000,
+          "epsForecast": 1.62,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "HEI.A",
+          "name": "Heico Corporation",
+          "timing": "AMC",
+          "marketCap": 49460146000,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "NDSN",
+          "name": "Nordson Corporation",
+          "timing": "AMC",
+          "marketCap": 17672851500,
+          "epsForecast": 3.46,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "WOR",
+          "name": "Worthington Enterprises, Inc.",
+          "timing": "AMC",
+          "marketCap": 2772336380,
+          "epsForecast": 0.7,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "DRVN",
+          "name": "Driven Brands Holdings Inc.",
+          "timing": "TBD",
+          "marketCap": 1766933890,
+          "epsForecast": 0.26,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "GENC",
+          "name": "Gencor Industries Inc.",
+          "timing": "TBD",
+          "marketCap": 257389248,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "EH",
+          "name": "EHang Holdings Limited",
+          "timing": "BMO",
+          "marketCap": 207816288,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "ESOA",
+          "name": "Energy Services of America Corporation",
+          "timing": "TBD",
+          "marketCap": 152632096,
+          "epsForecast": 0.21,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "VNCE",
+          "name": "Vince Holding Corp.",
+          "timing": "BMO",
+          "marketCap": 106794176,
+          "epsForecast": 0.36,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "HERE",
+          "name": "Here Group Limited",
+          "timing": "TBD",
+          "marketCap": 85082896,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "OGI",
+          "name": "Organigram Global Inc.",
+          "timing": "BMO",
+          "marketCap": 81287752,
+          "epsForecast": 0.05,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "ZENA",
+          "name": "ZenaTech, Inc.",
+          "timing": "TBD",
+          "marketCap": 78451576,
+          "epsForecast": -0.18,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "CSPI",
+          "name": "CSP Inc.",
+          "timing": "TBD",
+          "marketCap": 77872984,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "DAVA",
+          "name": "Endava plc",
+          "timing": "TBD",
+          "marketCap": 70625888,
+          "epsForecast": 0.03,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "GNSS",
+          "name": "Genasys Inc.",
+          "timing": "AMC",
+          "marketCap": 66035912,
+          "epsForecast": 0,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "AVXL",
+          "name": "Anavex Life Sciences Corp.",
+          "timing": "TBD",
+          "marketCap": 58741988,
+          "epsForecast": -0.11,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "EVTL",
+          "name": "Vertical Aerospace Ltd.",
+          "timing": "TBD",
+          "marketCap": 51053440,
+          "epsForecast": -0.29,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "YRD",
+          "name": "Yiren Digital Ltd.",
+          "timing": "TBD",
+          "marketCap": 27663852,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "NMTC",
+          "name": "NeuroOne Medical Technologies Corporation",
+          "timing": "TBD",
+          "marketCap": 6101772,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "FRGT",
+          "name": "Freight Technologies, Inc.",
+          "timing": "TBD",
+          "marketCap": 628851,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        }
+      ]
+    },
+    {
+      "date": "2026-12-16",
+      "status": "ok",
+      "rows": [
+        {
+          "symbol": "JBL",
+          "name": "Jabil Inc.",
+          "timing": "BMO",
+          "marketCap": 23793281000,
+          "epsForecast": 3.54,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "LEN",
+          "name": "Lennar Corporation",
+          "timing": "AMC",
+          "marketCap": 18042353700,
+          "epsForecast": 1.44,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "LEN.B",
+          "name": "Lennar Corporation",
+          "timing": "AMC",
+          "marketCap": 18042353700,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "TTC",
+          "name": "Toro Company (The)",
+          "timing": "BMO",
+          "marketCap": 9628212200,
+          "epsForecast": 0.97,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "ABM",
+          "name": "ABM Industries Incorporated",
+          "timing": "BMO",
+          "marketCap": 3169291010,
+          "epsForecast": 1.24,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "EPAC",
+          "name": "Enerpac Tool Group Corp.",
+          "timing": "TBD",
+          "marketCap": 1819812610,
+          "epsForecast": 0.34,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "MLKN",
+          "name": "MillerKnoll, Inc.",
+          "timing": "AMC",
+          "marketCap": 1247340290,
+          "epsForecast": 0.45,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "NWCL",
+          "name": "newcleo plc",
+          "timing": "TBD",
+          "marketCap": 610930820,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "YB",
+          "name": "Yuanbao Inc.",
+          "timing": "TBD",
+          "marketCap": 558031230,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "UCFI",
+          "name": "CN Healthy Food Tech Group Corp.",
+          "timing": "TBD",
+          "marketCap": 287814752,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "CAAS",
+          "name": "China Automotive Systems, Inc.",
+          "timing": "TBD",
+          "marketCap": 128527192,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "OPXS",
+          "name": "Optex Systems Holdings, Inc.",
+          "timing": "TBD",
+          "marketCap": 50180684,
+          "epsForecast": 0.25,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "SJ",
+          "name": "Scienjoy Holding Corporation",
+          "timing": "TBD",
+          "marketCap": 45010536,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "AACG",
+          "name": "ATA Creativity Global",
+          "timing": "TBD",
+          "marketCap": 44241448,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "JOB",
+          "name": "GEE Group Inc.",
+          "timing": "TBD",
+          "marketCap": 20179582,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "BRLS",
+          "name": "Borealis Foods Inc.",
+          "timing": "TBD",
+          "marketCap": 17170644,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "OPHI",
+          "name": "OptiPhi Computing Ltd.",
+          "timing": "TBD",
+          "marketCap": 13234769,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "REBN",
+          "name": "Reborn Coffee, Inc.",
+          "timing": "TBD",
+          "marketCap": 5645318,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "ALAR",
+          "name": "Alarum Technologies Ltd.",
+          "timing": "TBD",
+          "marketCap": 4510518,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "EOCN",
+          "name": "Eocene Ltd.",
+          "timing": "TBD",
+          "marketCap": 1989389,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "EDVA",
+          "name": "Endovia Health Sciences, Inc.",
+          "timing": "TBD",
+          "marketCap": 1715254,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "BRTX",
+          "name": "BioRestorative Therapies, Inc.",
+          "timing": "TBD",
+          "marketCap": 1380852,
+          "epsForecast": -2.6,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "AEXA",
+          "name": "American Exceptionalism Acquisition Corp. A",
+          "timing": "TBD",
+          "marketCap": null,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        }
+      ]
+    },
+    {
+      "date": "2026-12-17",
+      "status": "ok",
+      "rows": [
+        {
+          "symbol": "MU",
+          "name": "Micron Technology, Inc.",
+          "timing": "AMC",
+          "marketCap": 803991260000,
+          "epsForecast": 38.01,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": true
+        },
+        {
+          "symbol": "ACN",
+          "name": "Accenture plc",
+          "timing": "BMO",
+          "marketCap": 161047544000,
+          "epsForecast": 3.9,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": true
+        },
+        {
+          "symbol": "CTAS",
+          "name": "Cintas Corporation",
+          "timing": "BMO",
+          "marketCap": 87475642000,
+          "epsForecast": 1.36,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "NKE",
+          "name": "Nike, Inc.",
+          "timing": "AMC",
+          "marketCap": 50634179000,
+          "epsForecast": 0.36,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": true
+        },
+        {
+          "symbol": "GIS",
+          "name": "General Mills, Inc.",
+          "timing": "BMO",
+          "marketCap": 17061866500,
+          "epsForecast": 0.96,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "KEP",
+          "name": "Korea Electric Power Corporation",
+          "timing": "TBD",
+          "marketCap": 12800763900,
+          "epsForecast": 1.17,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "FDS",
+          "name": "FactSet Research Systems Inc.",
+          "timing": "BMO",
+          "marketCap": 11130465300,
+          "epsForecast": 5.03,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "KMX",
+          "name": "CarMax Inc",
+          "timing": "BMO",
+          "marketCap": 7102818300,
+          "epsForecast": 0.4,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "BB",
+          "name": "BlackBerry Limited",
+          "timing": "AMC",
+          "marketCap": 6229399000,
+          "epsForecast": 0.04,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "HUBG",
+          "name": "Hub Group, Inc.",
+          "timing": "TBD",
+          "marketCap": 1301958270,
+          "epsForecast": 0.26,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "AVO",
+          "name": "Mission Produce, Inc.",
+          "timing": "AMC",
+          "marketCap": 960078530,
+          "epsForecast": 0.33,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "FCEL",
+          "name": "FuelCell Energy, Inc.",
+          "timing": "BMO",
+          "marketCap": 678011580,
+          "epsForecast": -0.31,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "SCHL",
+          "name": "Scholastic Corporation",
+          "timing": "AMC",
+          "marketCap": 673969730,
+          "epsForecast": 3.52,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "QUIT",
+          "name": "Achieve Life Sciences, Inc.",
+          "timing": "TBD",
+          "marketCap": 615092610,
+          "epsForecast": -0.18,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "IA",
+          "name": "Innovative Solutions and Support, Inc.",
+          "timing": "BMO",
+          "marketCap": 361384288,
+          "epsForecast": 0.27,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "ARQQ",
+          "name": "Arqit Quantum Inc.",
+          "timing": "BMO",
+          "marketCap": 298277312,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "FWDI",
+          "name": "Forward Industries, Inc.",
+          "timing": "AMC",
+          "marketCap": 233731056,
+          "epsForecast": 0.02,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "UXIN",
+          "name": "Uxin Limited",
+          "timing": "TBD",
+          "marketCap": 169076832,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "HUCK",
+          "name": "Huckleberry.ai, Inc.",
+          "timing": "TBD",
+          "marketCap": 148163904,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "ICG",
+          "name": "Intchains Group Limited",
+          "timing": "TBD",
+          "marketCap": 130445536,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "OCC",
+          "name": "Optical Cable Corporation",
+          "timing": "TBD",
+          "marketCap": 68614104,
+          "epsForecast": 0.22,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "LFS",
+          "name": "LEIFRAS Co., Ltd.",
+          "timing": "TBD",
+          "marketCap": 39309776,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "SHPH",
+          "name": "Shuttle Pharmaceuticals Holdings, Inc.",
+          "timing": "TBD",
+          "marketCap": 18058198,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "BZAI",
+          "name": "Blaize Holdings, Inc.",
+          "timing": "TBD",
+          "marketCap": 17691636,
+          "epsForecast": -0.17,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "DTSS",
+          "name": "Datasea Intelligent Technology Ltd.",
+          "timing": "TBD",
+          "marketCap": 14857627,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "PRT",
+          "name": "PermRock Royalty Trust",
+          "timing": "TBD",
+          "marketCap": 13503963,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "BLIN",
+          "name": "Bridgeline Digital, Inc.",
+          "timing": "TBD",
+          "marketCap": 8215121,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "MTR",
+          "name": "Mesa Royalty Trust",
+          "timing": "TBD",
+          "marketCap": 4938514,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "PMCB",
+          "name": "PharmaCyte Biotech, Inc.",
+          "timing": "TBD",
+          "marketCap": 2371905,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "SEGG",
+          "name": "Sports Entertainment Gaming Global Corporation",
+          "timing": "TBD",
+          "marketCap": 2214736,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "ITP",
+          "name": "IT Tech Packaging, Inc.",
+          "timing": "TBD",
+          "marketCap": 1148112,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        }
+      ]
+    },
+    {
+      "date": "2026-12-18",
+      "status": "ok",
+      "rows": [
+        {
+          "symbol": "CCL",
+          "name": "Carnival Corporation Ltd.",
+          "timing": "BMO",
+          "marketCap": 39141601000,
+          "epsForecast": 0.23,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "DRI",
+          "name": "Darden Restaurants, Inc.",
+          "timing": "BMO",
+          "marketCap": 26377080800,
+          "epsForecast": 2.26,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "WGO",
+          "name": "Winnebago Industries, Inc.",
+          "timing": "BMO",
+          "marketCap": 793348670,
+          "epsForecast": 0.3,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "OTLK",
+          "name": "Outlook Therapeutics, Inc.",
+          "timing": "TBD",
+          "marketCap": 100495152,
+          "epsForecast": -0.08,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "BDL",
+          "name": "Flanigan's Enterprises, Inc.",
+          "timing": "TBD",
+          "marketCap": 72858960,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "BRN",
+          "name": "Barnwell Industries, Inc.",
+          "timing": "TBD",
+          "marketCap": 10916669,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "YCBD",
+          "name": "cbdMD, Inc.",
+          "timing": "TBD",
+          "marketCap": 4902377,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "SGRX",
+          "name": "SANGRIX INC.",
+          "timing": "TBD",
+          "marketCap": 903709,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        }
+      ]
+    },
+    {
+      "date": "2026-12-19",
+      "status": "ok",
+      "rows": []
+    },
+    {
+      "date": "2026-12-20",
+      "status": "ok",
+      "rows": []
+    },
+    {
+      "date": "2026-12-21",
+      "status": "ok",
+      "rows": [
+        {
+          "symbol": "VALU",
+          "name": "Value Line, Inc.",
+          "timing": "TBD",
+          "marketCap": 348544928,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "RFIL",
+          "name": "RF Industries, Ltd.",
+          "timing": "AMC",
+          "marketCap": 77127584,
+          "epsForecast": 0.18,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "IHT",
+          "name": "InnSuites Hospitality Trust",
+          "timing": "TBD",
+          "marketCap": 9653129,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "HSCS",
+          "name": "HeartSciences Inc.",
+          "timing": "TBD",
+          "marketCap": 8899575,
+          "epsForecast": -0.74,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "NCPL",
+          "name": "Netcapital Inc.",
+          "timing": "TBD",
+          "marketCap": 6144548,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "INHD",
+          "name": "Inno Holdings Inc.",
+          "timing": "TBD",
+          "marketCap": 5308834,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "OPTT",
+          "name": "Ocean Power Technologies, Inc.",
+          "timing": "TBD",
+          "marketCap": 1957950,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        }
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "status": "ok",
+      "rows": [
+        {
+          "symbol": "PAYX",
+          "name": "Paychex, Inc.",
+          "timing": "BMO",
+          "marketCap": 40111878000,
+          "epsForecast": 1.29,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "KBH",
+          "name": "KB Home",
+          "timing": "AMC",
+          "marketCap": 2651078140,
+          "epsForecast": 1.19,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Nov 2026",
+          "major": false
+        },
+        {
+          "symbol": "DRUG",
+          "name": "Bright Minds Biosciences Inc.",
+          "timing": "TBD",
+          "marketCap": 333570496,
+          "epsForecast": -0.79,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "LMNR",
+          "name": "Limoneira Co",
+          "timing": "TBD",
+          "marketCap": 175517824,
+          "epsForecast": 0.08,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        },
+        {
+          "symbol": "CTOR",
+          "name": "Citius Oncology, Inc.",
+          "timing": "TBD",
+          "marketCap": 49375664,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "GTIM",
+          "name": "Good Times Restaurants Inc.",
+          "timing": "TBD",
+          "marketCap": 13830844,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "CTXR",
+          "name": "Citius Pharmaceuticals, Inc.",
+          "timing": "TBD",
+          "marketCap": 13748247,
+          "epsForecast": -0.41,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "TRIB",
+          "name": "Trinity Biotech plc",
+          "timing": "TBD",
+          "marketCap": 4106317,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Sep 2026",
+          "major": false
+        },
+        {
+          "symbol": "YYAI",
+          "name": "AiRWA Inc.",
+          "timing": "TBD",
+          "marketCap": 3160148,
+          "epsForecast": null,
+          "epsReported": null,
+          "surprisePct": null,
+          "fiscalQuarter": "Oct 2026",
+          "major": false
+        }
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "status": "ok",
+      "rows": []
+    },
+    {
+      "date": "2026-12-24",
+      "status": "ok",
+      "rows": []
+    },
+    {
+      "date": "2026-12-25",
+      "status": "ok",
+      "rows": []
+    },
+    {
+      "date": "2026-12-26",
+      "status": "ok",
+      "rows": []
+    }
+  ]
+}

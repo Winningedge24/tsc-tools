@@ -1,0 +1,307 @@
+/* Earnings calendar. Shared chrome stays in assets/site.css. */
+
+.earn-cadence { margin-top: 8px; }
+
+.earn-controls { margin: 0 0 16px; }
+
+.earn-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.earn-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.earn-seg button,
+.earn-day {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.earn-seg button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  font-size: 0.9rem;
+}
+
+.earn-seg button[aria-selected="true"],
+.earn-seg button[aria-pressed="true"],
+.earn-day[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.earn-key {
+  margin-left: 6px;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  opacity: 0.8;
+}
+
+.earn-days {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.earn-day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 72px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  text-align: left;
+}
+
+.earn-day-dow {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.earn-day[aria-selected="true"] .earn-day-dow { color: rgba(255, 255, 255, 0.82); }
+
+.earn-day-top {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.earn-day-date { font-size: 0.95rem; }
+
+.earn-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.earn-day[aria-selected="true"] .earn-count {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.earn-search {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.earn-search::placeholder { color: var(--muted); }
+
+.earn-board {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+  padding: 14px 14px 8px;
+}
+
+.earn-board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+}
+
+.earn-board-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+
+.earn-day-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.earn-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+.earn-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.earn-table th,
+.earn-table td {
+  text-align: left;
+  padding: 10px 10px 10px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.earn-table th {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.earn-table th.earn-num,
+.earn-table td.earn-num { text-align: right; padding-right: 0; }
+
+.earn-table tbody tr:last-child td { border-bottom: 0; }
+
+.earn-table tbody tr.is-major { background: var(--accent-soft); }
+
+.earn-ticker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.earn-symbol {
+  font-family: ui-monospace, SFMono-Regular, "Segoe UI Mono", Consolas, monospace;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.earn-major {
+  display: inline-flex;
+  align-items: center;
+  min-height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--accent-ink);
+  font-family: var(--font);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.earn-name {
+  display: block;
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.earn-time {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.earn-time-bmo { background: var(--warn-bg); color: var(--warn-ink); }
+.earn-time-amc { background: var(--accent-soft); color: var(--accent-ink); }
+.earn-time-tbd {
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+tr.is-major .earn-time-amc,
+tr.is-major .earn-major { background: var(--surface); }
+
+.earn-flat { color: var(--muted); font-weight: 700; }
+
+.earn-empty { padding-top: 4px; }
+
+.earn-source {
+  margin: 10px 0 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+@media (max-width: 800px) {
+  .earn-days {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  .earn-day { flex: 0 0 132px; }
+
+  .earn-table thead { display: none; }
+
+  .earn-table,
+  .earn-table tbody,
+  .earn-table tr,
+  .earn-table td { display: block; width: 100%; }
+
+  .earn-table tr {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+  }
+
+  .earn-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    border: 0;
+    padding: 4px 0;
+    text-align: right;
+    white-space: normal;
+  }
+
+  .earn-table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+
+  .earn-table th.earn-num,
+  .earn-table td.earn-num { text-align: right; padding-right: 0; }
+
+  .earn-name { max-width: 18ch; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .earn-days { scroll-behavior: auto; }
+}

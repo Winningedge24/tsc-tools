@@ -25,6 +25,7 @@
     pit: "Meme Pit",
     studies: "Studies",
     news: "News",
+    earnings: "Earnings",
     backtest: "Backtest"
   };
 
@@ -66,7 +67,7 @@
     if (page === "calculator" || page === "tape" || page === "pit" || page === "backtest") return "tools";
     if (page === "studies") return "studies";
     if (page === "home") return "home";
-    if (page === "news") return "more";
+    if (page === "news" || page === "earnings") return "more";
     if ((location.pathname || "").indexOf("trading-class") !== -1) return "more";
     return "home";
   }
@@ -127,6 +128,7 @@
   }
 
   addSheetLink("News", root + "news/");
+  addSheetLink("Earnings", root + "earnings/");
   addSheetLink("Trading Academy", root + "trading-class/");
   addSheetLink("Dictionary", root + "trading-class/#/glossary");
   addSheetLink("My Progress", root + "trading-class/#/progress");
@@ -137,6 +139,10 @@
   if (page === "news") {
     var newsLink = sheetBody.querySelector('a[href$="news/"]');
     if (newsLink) newsLink.setAttribute("aria-current", "page");
+  }
+  if (page === "earnings") {
+    var earningsLink = sheetBody.querySelector('a[href$="earnings/"]');
+    if (earningsLink) earningsLink.setAttribute("aria-current", "page");
   }
   if (page === "backtest") {
     var backtestLink = sheetBody.querySelector('a[href$="backtest/"]');
@@ -264,6 +270,23 @@
     if (!lastInteract || Date.now() - lastInteract > IDLE_MS) return;
     writeSeconds(readSeconds() + 1);
   }, 1000);
+})();
+
+/* Earnings link for the left sidebar. site-nav.js lays Main out and paints
+   the calendar icon. The href uses the same brand root as News and Journal. */
+(function () {
+  "use strict";
+  var menu = document.getElementById("site-menu");
+  if (!menu || menu.querySelector("[data-nav='earnings']")) return;
+  var brand = document.querySelector(".brand");
+  var root = (brand && brand.getAttribute("href")) || "./";
+  if (root.charAt(root.length - 1) !== "/") root += "/";
+  var link = document.createElement("a");
+  link.className = "menu-link";
+  link.href = root + "earnings/";
+  link.setAttribute("data-nav", "earnings");
+  link.textContent = "Earnings";
+  menu.appendChild(link);
 })();
 
 /* Global Help & Support. Inserted before site-nav.js lays out the sidebar,

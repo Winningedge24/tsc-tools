@@ -55,10 +55,7 @@
   var morePanel = document.getElementById("more-panel");
   if (morePanel && !morePanel.querySelector("[data-nav='backtest']")) {
     var backtestLink = document.createElement("a");
-    var brandLink = document.querySelector(".brand");
-    var rootHref = (brandLink && brandLink.getAttribute("href")) || "./";
-    if (rootHref.charAt(rootHref.length - 1) !== "/") rootHref += "/";
-    backtestLink.href = rootHref + "backtest/";
+    backtestLink.href = siteRoot() + "backtest/";
     backtestLink.setAttribute("data-nav", "backtest");
     backtestLink.textContent = "Replay backtest";
     morePanel.appendChild(backtestLink);
@@ -138,6 +135,7 @@
       backtest: '<path d="M4 19h16"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-6"/>',
       studies: '<path d="M7 4.5h7.2L19 9.2V19a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1Z"/><path d="M9 12h6M9 16h4"/>',
       news: '<path d="M5 6.5h11.5A2.5 2.5 0 0 1 19 9v9.2H7.2A2.2 2.2 0 0 0 5 20.4V6.5Z"/><path d="M8 10h7M8 13.5h7"/>',
+      earnings: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M8 3.5v3.2M16 3.5v3.2M3.5 10h17"/><path d="M8 17.2V14M12 17.2v-4.4M16 17.2v-2.2"/>',
       academy: '<path d="M3.5 10 12 6l8.5 4L12 14 3.5 10Z"/><path d="M7 12.2V16c1.6 1.4 3.2 2 5 2s3.4-.6 5-2v-3.8"/>',
       dictionary: '<path d="M6 5.5h9.5A2.5 2.5 0 0 1 18 8v11H8.2A2.2 2.2 0 0 0 6 21.2V5.5Z"/><path d="M6 5.5A2.2 2.2 0 0 1 8.2 4H18"/>',
       progress: '<path d="M4 16.5 9 11l3 3 7-7"/><path d="M14 7h5v5"/>',
@@ -152,6 +150,13 @@
     el.insertAdjacentHTML("afterbegin", navIcon(name));
   }
 
+  function siteRoot() {
+    var brandLink = document.querySelector(".brand");
+    var rootHref = (brandLink && brandLink.getAttribute("href")) || "./";
+    if (rootHref.charAt(rootHref.length - 1) !== "/") rootHref += "/";
+    return rootHref;
+  }
+
   function groupLabel(text) {
     var node = document.createElement("p");
     node.className = "nav-group";
@@ -164,6 +169,14 @@
     nav.setAttribute("data-sidebar", "1");
     var home = nav.querySelector("a.menu-link[data-nav='home'], a.menu-link[data-nav='hub']");
     var news = nav.querySelector("a.menu-link[data-nav='news']");
+    var earnings = nav.querySelector("a.menu-link[data-nav='earnings']");
+    if (!earnings) {
+      earnings = document.createElement("a");
+      earnings.className = "menu-link";
+      earnings.href = siteRoot() + "earnings/";
+      earnings.setAttribute("data-nav", "earnings");
+      earnings.textContent = "Earnings";
+    }
     var studies = nav.querySelector("a.menu-link[data-nav='studies']");
     var academyBtn = document.getElementById("courses-btn");
     var academy = academyBtn ? academyBtn.closest(".menu-item") : null;
@@ -186,6 +199,7 @@
     paintIcon(backtest, "backtest");
     paintIcon(studies, "studies");
     paintIcon(news, "news");
+    paintIcon(earnings, "earnings");
     paintIcon(academyBtn, "academy");
     paintIcon(dictionary, "dictionary");
     paintIcon(progress, "progress");
@@ -193,7 +207,7 @@
     paintIcon(document.getElementById("chapters-btn"), "chapters");
     var frag = document.createDocumentFragment();
     frag.appendChild(groupLabel("Main"));
-    [home, journal, backtest, studies, news].forEach(function (el) { if (el) frag.appendChild(el); });
+    [home, journal, backtest, studies, news, earnings].forEach(function (el) { if (el) frag.appendChild(el); });
     frag.appendChild(groupLabel("Learn"));
     [academy, chapters, dictionary, progress].forEach(function (el) { if (el) frag.appendChild(el); });
     frag.appendChild(groupLabel("Tools"));
