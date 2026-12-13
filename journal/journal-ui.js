@@ -384,9 +384,59 @@
       return Number.isFinite(saved) ? saved : 0;
     } catch (err) { return 0; }
   }
+  function smoothEquityPath(pts) {
+    if (pts.length < 2) return "";
+    if (pts.length === 2) {
+      return "M" + pts[0].x.toFixed(1) + " " + pts[0].y.toFixed(1) + " L" + pts[1].x.toFixed(1) + " " + pts[1].y.toFixed(1);
+    }
+    var n = pts.length;
+    var dx = [];
+    var slope = [];
+    var i;
+    for (i = 0; i < n - 1; i++) {
+      dx.push(pts[i + 1].x - pts[i].x);
+      slope.push(dx[i] === 0 ? 0 : (pts[i + 1].y - pts[i].y) / dx[i]);
+    }
+    var tangent = new Array(n);
+    tangent[0] = slope[0];
+    tangent[n - 1] = slope[n - 2];
+    for (i = 1; i < n - 1; i++) {
+      tangent[i] = slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2;
+    }
+    for (i = 0; i < n - 1; i++) {
+      if (Math.abs(slope[i]) < 1e-6) {
+        tangent[i] = 0;
+        tangent[i + 1] = 0;
+      } else {
+        var a = tangent[i] / slope[i];
+        var b = tangent[i + 1] / slope[i];
+        var hypot = Math.sqrt(a * a + b * b);
+        if (hypot > 3) {
+          var tau = 3 / hypot;
+          tangent[i] = tau * a * slope[i];
+          tangent[i + 1] = tau * b * slope[i];
+        }
+      }
+    }
+    var path = "M" + pts[0].x.toFixed(1) + " " + pts[0].y.toFixed(1);
+    for (i = 0; i < n - 1; i++) {
+      var seg = dx[i] / 3;
+      var c1x = pts[i].x + seg;
+      var c1y = pts[i].y + tangent[i] * seg;
+      var c2x = pts[i + 1].x - seg;
+      var c2y = pts[i + 1].y - tangent[i + 1] * seg;
+      path += " C" + c1x.toFixed(1) + " " + c1y.toFixed(1) + " " + c2x.toFixed(1) + " " + c2y.toFixed(1) + " " + pts[i + 1].x.toFixed(1) + " " + pts[i + 1].y.toFixed(1);
+    }
+    return path;
+  }
+
   function renderEquity(trades, stats) {
     var marks = api.equityMarks(trades, readStartBalance());
     var points = marks.points;
+    if (el.equity._eqObserver) {
+      el.equity._eqObserver.disconnect();
+      el.equity._eqObserver = null;
+    }
     if (points.length < 2) {
       el.equity.innerHTML = '<p class="note">The equity curve shows up after the first trade in this view.</p>';
       return;
@@ -400,66 +450,196 @@
     max += span * 0.18;
     var width = 720;
     var height = 320;
-    var padL = 96;
-    var padR = 28;
-    var padT = 36;
-    var padB = 46;
+    var padL = 108;
+    var padR = 22;
+    var padT = 28;
+    var padB = 42;
     var innerW = width - padL - padR;
     var innerH = height - padT - padB;
     function x(index) { return padL + innerW * (index / (points.length - 1)); }
     function y(value) { return padT + innerH * (1 - (value - min) / (max - min)); }
-    var line = points.map(function (point, index) {
-      return (index ? "L" : "M") + x(index).toFixed(1) + " " + y(point.equity).toFixed(1);
-    }).join(" ");
-    var zero = Math.max(padT, Math.min(height - padB, y(0)));
-    var area = line + " L" + x(points.length - 1).toFixed(1) + " " + (height - padB).toFixed(1) + " L" + x(0).toFixed(1) + " " + (height - padB).toFixed(1) + " Z";
+    var plotPts = points.map(function (point, index) {
+      return { x: x(index), y: y(point.equity) };
+    });
+    var line = smoothEquityPath(plotPts);
+    var zeroY = y(0);
+    var area = line + " L" + plotPts[plotPts.length - 1].x.toFixed(1) + " " + zeroY.toFixed(1) + " L" + plotPts[0].x.toFixed(1) + " " + zeroY.toFixed(1) + " Z";
     var end = points[points.length - 1].equity;
-    var stroke = end > marks.start ? "var(--ok)" : end < marks.start ? "var(--danger)" : "var(--accent)";
     var yTicks = [];
-    for (var i = 0; i < 4; i++) yTicks.push(min + (max - min) * (i / 3));
-    if (0 >= min && 0 <= max) yTicks.push(0);
+    var tick;
+    for (tick = 0; tick < 4; tick++) yTicks.push(min + (max - min) * (tick / 3));
+    if (0 > min && 0 < max) {
+      var nearest = 0;
+      var best = Infinity;
+      yTicks.forEach(function (value, index) {
+        var dist = Math.abs(y(value) - y(0));
+        if (dist < best) { best = dist; nearest = index; }
+      });
+      if (best < 22) yTicks[nearest] = 0;
+      else yTicks.push(0);
+    }
+    yTicks.sort(function (a, b) { return a - b; });
+    var compact = [];
+    yTicks.forEach(function (value) {
+      if (!compact.length) { compact.push(value); return; }
+      var prev = compact[compact.length - 1];
+      if (Math.abs(y(value) - y(prev)) < 16 || formatMoney(value) === formatMoney(prev)) {
+        if (Math.abs(value) < 0.005) compact[compact.length - 1] = 0;
+        return;
+      }
+      compact.push(value);
+    });
+    yTicks = compact;
+    var grid = yTicks.filter(function (value) { return Math.abs(value) >= 0.005; }).map(function (value) {
+      var yy = y(value).toFixed(1);
+      return '<line class="eq-grid" x1="' + padL + '" y1="' + yy + '" x2="' + (width - padR) + '" y2="' + yy + '"></line>';
+    }).join("");
+    var zero = y(0);
+    var zeroLine = zero >= padT && zero <= height - padB
+      ? '<line class="eq-zero" x1="' + padL + '" y1="' + zero.toFixed(1) + '" x2="' + (width - padR) + '" y2="' + zero.toFixed(1) + '"></line>'
+      : "";
     var yLabels = yTicks.map(function (value) {
-      return '<text x="' + (padL - 8) + '" y="' + (y(value) + 4).toFixed(1) + '" text-anchor="end" class="axis-label">' + api.escapeHtml(formatMoney(value)) + "</text>";
+      return '<text x="' + (padL - 10) + '" y="' + y(value).toFixed(1) + '" text-anchor="end" dominant-baseline="middle" class="axis-label">' + api.escapeHtml(formatMoney(value)) + "</text>";
     }).join("");
     var tickIndexes = api.equityTickIndexes(points);
-    var xLabels = tickIndexes.map(function (index) {
-      var point = points[index];
-      return '<text x="' + x(index).toFixed(1) + '" y="' + (height - 14) + '" text-anchor="middle" class="axis-label">' + api.escapeHtml(shortDay(point.tradedAt)) + "</text>";
+    var xKept = [];
+    var lastKeptX = -Infinity;
+    var finalTick = tickIndexes.length ? tickIndexes[tickIndexes.length - 1] : 0;
+    tickIndexes.forEach(function (index, order) {
+      var pos = x(index);
+      var isEdge = order === 0 || order === tickIndexes.length - 1;
+      if (!isEdge && (pos - lastKeptX < 52 || x(finalTick) - pos < 52)) return;
+      xKept.push(index);
+      lastKeptX = pos;
+    });
+    var xLabels = xKept.map(function (index, order) {
+      var pos = x(index);
+      var anchor = "middle";
+      if (order === 0 && pos < padL + 8) anchor = "start";
+      if (order === xKept.length - 1 && pos > width - padR - 4) anchor = "end";
+      return '<text x="' + pos.toFixed(1) + '" y="' + (height - 16) + '" text-anchor="' + anchor + '" class="axis-label">' + api.escapeHtml(shortDay(points[index].tradedAt)) + "</text>";
     }).join("");
-    function markLabel(point, name, dy) {
+    function marker(point, tone) {
       if (!point) return "";
-      var text = name + " " + formatMoney(point.equity) + " · " + shortDay(point.tradedAt);
-      var rawX = x(point.index);
-      var lx = rawX > width * 0.62 ? rawX - 8 : rawX + 8;
-      var anchor = rawX > width * 0.62 ? "end" : "start";
-      return '<circle cx="' + x(point.index).toFixed(1) + '" cy="' + y(point.equity).toFixed(1) + '" r="5" class="mark-' + name.toLowerCase() + '"></circle>' +
-        '<text x="' + lx.toFixed(1) + '" y="' + (y(point.equity) + dy).toFixed(1) + '" text-anchor="' + anchor + '" class="mark-label">' + api.escapeHtml(text) + "</text>";
+      var cx = x(point.index).toFixed(1);
+      var cy = y(point.equity).toFixed(1);
+      return '<circle class="eq-ring eq-ring-' + tone + '" cx="' + cx + '" cy="' + cy + '" r="5"></circle>' +
+        '<circle class="eq-dot eq-dot-' + tone + '" cx="' + cx + '" cy="' + cy + '" r="2.15"></circle>';
     }
+    function callout(point, name) {
+      if (!point) return "";
+      var place = name === "ATL" ? "below" : "above";
+      var text = formatMoney(point.equity) + " · " + shortDay(point.tradedAt);
+      return '<div class="eq-callout eq-callout-' + name.toLowerCase() + '" data-place="' + place + '" data-prefer="' + place + '" style="left:' +
+        ((x(point.index) / width) * 100).toFixed(2) + "%;top:" + ((y(point.equity) / height) * 100).toFixed(2) + '%" aria-hidden="true">' +
+        '<span class="eq-callout-k">' + name + '</span><span class="eq-callout-v">' + api.escapeHtml(text) + "</span></div>";
+    }
+    var endIndex = points.length - 1;
+    var endMarked = (marks.ath && marks.ath.index === endIndex) || (marks.atl && marks.atl.index === endIndex);
+    var endMark = endMarked ? "" :
+      '<circle class="eq-end-ring" cx="' + x(endIndex).toFixed(1) + '" cy="' + y(end).toFixed(1) + '" r="4.25"></circle>' +
+      '<circle class="eq-end-dot" cx="' + x(endIndex).toFixed(1) + '" cy="' + y(end).toFixed(1) + '" r="1.8"></circle>';
     var label = "Equity curve across " + (points.length - 1) + " trades, ending at " + formatMoney(end) + ".";
     var rows = points.slice(1).map(function (point) {
       return "<tr><td>" + api.escapeHtml(formatWhen(point.tradedAt)) + "</td><td>" + api.escapeHtml(formatMoney(point.equity)) + "</td></tr>";
     }).join("");
-    var chips = '<div class="equity-chips">' +
-      '<span class="equity-chip">ATH ' + api.escapeHtml(formatMoney(marks.ath.equity)) + "</span>" +
-      '<span class="equity-chip">ATL ' + api.escapeHtml(formatMoney(marks.atl.equity)) + "</span>" +
-      '<span class="equity-chip">Drawdown ' + api.escapeHtml(formatMoney(marks.drawdown)) + "</span></div>";
+    function chip(tone, name, value) {
+      return '<span class="equity-chip equity-chip-' + tone + '"><span class="equity-chip-k">' + name + '</span><span class="equity-chip-v">' + api.escapeHtml(formatMoney(value)) + "</span></span>";
+    }
+    var chips = '<div class="equity-stats">' +
+      chip("ath", "ATH", marks.ath.equity) +
+      chip("atl", "ATL", marks.atl.equity) +
+      chip("dd", "Drawdown", marks.drawdown) +
+      "</div>";
     el.equity.innerHTML = chips +
-      '<div class="equity-frame"><div class="equity-tip" id="equity-tip" hidden></div><svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + api.escapeHtml(label) + '">' +
+      '<div class="equity-frame"><div class="equity-plot">' +
+      '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + api.escapeHtml(label) + '">' +
       "<title>" + api.escapeHtml(label) + "</title>" +
+      "<defs><linearGradient id=\"eq-fill\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">" +
+      '<stop offset="0%" stop-color="var(--eq-line)" stop-opacity="0.30"/>' +
+      '<stop offset="100%" stop-color="var(--eq-line)" stop-opacity="0"/>' +
+      "</linearGradient></defs>" +
+      grid + zeroLine +
+      '<path class="eq-area" d="' + area + '" fill="url(#eq-fill)"></path>' +
+      '<path class="eq-line" d="' + line + '"></path>' +
+      endMark +
+      marker(marks.atl, "atl") + marker(marks.ath, "ath") +
       yLabels + xLabels +
-      '<line x1="' + padL + '" y1="' + zero.toFixed(1) + '" x2="' + (width - padR) + '" y2="' + zero.toFixed(1) + '" stroke="var(--line-strong)" stroke-dasharray="4 4"></line>' +
-      '<path d="' + area + '" fill="var(--accent-soft)" stroke="none"></path>' +
-      '<path d="' + line + '" fill="none" stroke="' + stroke + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>' +
-      markLabel(marks.ath, "ATH", -10) + markLabel(marks.atl, "ATL", 16) +
-      '<circle cx="' + x(points.length - 1).toFixed(1) + '" cy="' + y(end).toFixed(1) + '" r="4" fill="' + stroke + '"></circle>' +
-      "</svg></div>" +
+      "</svg>" +
+      callout(marks.ath, "ATH") + callout(marks.atl, "ATL") +
+      '<div class="equity-tip" id="equity-tip" hidden></div></div></div>' +
       '<p class="note equity-summary">Ends at ' + api.escapeHtml(formatMoney(end)) + " after " + stats.total + " trade" + (stats.total === 1 ? "" : "s") + ".</p>" +
       '<table class="sr-only"><caption>Cumulative profit and loss after each trade</caption><thead><tr><th>Trade time</th><th>Equity</th></tr></thead><tbody>' + rows + "</tbody></table>";
+    var plot = el.equity.querySelector(".equity-plot");
     var frame = el.equity.querySelector("svg");
     var tip = doc.getElementById("equity-tip");
+    function layoutCallouts() {
+      if (!plot) return;
+      var nodes = Array.prototype.slice.call(plot.querySelectorAll(".eq-callout"));
+      if (!nodes.length) return;
+      var bounds = plot.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      var pad = 4;
+      var leftLimit = bounds.left + (padL / width) * bounds.width + 2;
+      var rightLimit = bounds.right - 6;
+      var topLimit = bounds.top + 3;
+      var bottomLimit = bounds.bottom - (30 / height) * bounds.height;
+      function shift(node, dx, dy) {
+        var below = node.getAttribute("data-place") === "below";
+        var yExpr = below ? "10px" : "-100% - 10px";
+        node.dataset.dx = String(dx);
+        node.dataset.dy = String(dy);
+        node.style.transform = "translate(calc(-50% + " + dx.toFixed(1) + "px), calc(" + yExpr + " + " + dy.toFixed(1) + "px))";
+      }
+      nodes.forEach(function (node) {
+        var prefer = node.getAttribute("data-prefer") || "above";
+        node.setAttribute("data-place", prefer);
+        shift(node, 0, 0);
+        var box = node.getBoundingClientRect();
+        var overflowTop = box.top < topLimit;
+        var overflowBottom = box.bottom > bottomLimit;
+        if ((prefer === "above" && overflowTop) || (prefer === "below" && overflowBottom)) {
+          node.setAttribute("data-place", prefer === "above" ? "below" : "above");
+          shift(node, 0, 0);
+        }
+        box = node.getBoundingClientRect();
+        var dx = 0;
+        var dy = 0;
+        if (box.left < leftLimit) dx = leftLimit - box.left;
+        if (box.right > rightLimit) dx -= box.right - rightLimit;
+        if (box.top < topLimit) dy = topLimit - box.top;
+        if (box.bottom > bottomLimit) dy -= box.bottom - bottomLimit;
+        if (dx || dy) shift(node, dx, dy);
+      });
+      if (nodes.length === 2) {
+        var boxA = nodes[0].getBoundingClientRect();
+        var boxB = nodes[1].getBoundingClientRect();
+        var overlapX = Math.min(boxA.right, boxB.right) - Math.max(boxA.left, boxB.left);
+        var overlapY = Math.min(boxA.bottom, boxB.bottom) - Math.max(boxA.top, boxB.top);
+        if (overlapX > 2 && overlapY > 2) {
+          var lower = boxA.top > boxB.top ? nodes[0] : nodes[1];
+          var upperBox = lower === nodes[0] ? boxB : boxA;
+          var lowerBox = lower.getBoundingClientRect();
+          var push = upperBox.bottom + 6 - lowerBox.top;
+          var dx = Number(lower.dataset.dx || 0);
+          var dy = Number(lower.dataset.dy || 0) + push;
+          shift(lower, dx, dy);
+          var again = lower.getBoundingClientRect();
+          if (again.bottom > bottomLimit) shift(lower, dx, dy - (again.bottom - bottomLimit));
+          if (again.top < topLimit) shift(lower, dx, Number(lower.dataset.dy || 0) + (topLimit - lower.getBoundingClientRect().top));
+        }
+      }
+    }
+    layoutCallouts();
+    if (window.ResizeObserver && plot) {
+      var observer = new ResizeObserver(function () { layoutCallouts(); });
+      observer.observe(plot);
+      el.equity._eqObserver = observer;
+    }
     if (!frame || !tip) return;
     function showTip(clientX, clientY) {
       var rect = frame.getBoundingClientRect();
+      if (!rect.width) return;
       var rel = (clientX - rect.left) / rect.width;
       var index = Math.round(rel * (points.length - 1));
       index = Math.max(0, Math.min(points.length - 1, index));
@@ -468,8 +648,9 @@
       tip.hidden = false;
       tip.textContent = (point.tradedAt ? formatWhen(point.tradedAt) : "Start") + (trade ? " · " + trade.symbol + " " + formatMoney(point.pnl) : "") + " · " + formatMoney(point.equity);
       var left = clientX - rect.left;
+      var top = clientY - rect.top - 8;
       tip.style.left = Math.max(8, Math.min(rect.width - 8, left)) + "px";
-      tip.style.top = Math.max(8, clientY - rect.top - 36) + "px";
+      tip.style.top = Math.max(8, top) + "px";
     }
     frame.addEventListener("pointermove", function (event) { showTip(event.clientX, event.clientY); });
     frame.addEventListener("pointerdown", function (event) { showTip(event.clientX, event.clientY); });
