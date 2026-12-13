@@ -18,7 +18,7 @@
   var lastFocus = null;
 
   var titles = {
-    home: "Home",
+    home: "Dashboard",
     journal: "Journal",
     calculator: "Calculator",
     tape: "Hype Tape",
@@ -86,7 +86,7 @@
     return link;
   }
 
-  addLink("home", "Home", home, "home");
+  addLink("home", "Dashboard", home, "home");
   addLink("journal", "Journal", journal, "journal");
   addLink("log", "Log trade", journal + "#log", "log", "app-tab-log");
   if (studies) addLink("studies", "Studies", studies.getAttribute("href"), "studies");
