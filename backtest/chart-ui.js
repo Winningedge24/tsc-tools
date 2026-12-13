@@ -1363,7 +1363,9 @@
         if (state.pinch || state.scale || (swipe && (swipe.mode === "x" || swipe.mode === "free"))) {
           if (event.cancelable) event.preventDefault();
           event.stopPropagation();
+          return;
         }
+        blockIdleChartScroll(event, swipe);
       }, { capture: true, passive: false });
       el.addEventListener("wheel", function (event) {
         var zone = axisZone(chart, el, event);
@@ -4093,9 +4095,13 @@
     }
 
     function setDrawSheet(open) {
+      open = !!open;
+      if (document.body.classList.contains("bt-mobile-replay")) {
+        setMobileDrawSheet(open);
+        return;
+      }
       var bar = $("toolbar");
       if (!bar) return;
-      open = !!open;
       if (open) {
         closeDrawMenu();
         setMenu(false);
@@ -4147,6 +4153,8 @@
         btn.classList.toggle("is-on", on);
         btn.setAttribute("aria-pressed", on ? "true" : "false");
       });
+      syncPencil();
+      if ($("draw-grid") && $("draw-sheet") && !$("draw-sheet").hidden) paintDrawSheet();
     }
 
     function closeFlyout() {
@@ -4296,6 +4304,231 @@
       host.innerHTML = html;
     }
 
+    var drawSheetGroup = "trend";
+    var drawSheetQuery = "";
+
+    function drawSheetGroups() {
+      function of(id) {
+        for (var i = 0; i < DRAW_GROUPS.length; i++) {
+          if (DRAW_GROUPS[i].id === id) return DRAW_GROUPS[i].tools.slice();
+        }
+        return [];
+      }
+      return [
+        { id: "trend", label: "Trend lines", tools: of("trend") },
+        { id: "fib", label: "Fib", tools: of("fib") },
+        { id: "geo", label: "Patterns", tools: of("geo") },
+        { id: "proj", label: "Positions & ranges", tools: of("proj") },
+        { id: "brush", label: "Brush", tools: of("brush") },
+        { id: "text", label: "Text", tools: of("text") },
+        { id: "tools", label: "Tools", tools: of("cursor").concat([["measure", "measure", "Ruler"], ["zoom", "zoom", "Zoom in"]]) }
+      ];
+    }
+
+    function drawingToolActive() {
+      var tool = drawings ? drawings.getTool() : "crosshair";
+      return tool !== "select" && tool !== "crosshair";
+    }
+
+    function syncPencil() {
+      var btn = $("draw-pencil");
+      if (!btn) return;
+      var open = !!($("draw-sheet") && !$("draw-sheet").hidden);
+      var on = open || drawingToolActive();
+      btn.classList.toggle("is-on", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    function paintDrawToggle(btn, action) {
+      if (!btn || !drawings) return;
+      if (action === "magnet") {
+        var magnet = !!drawings.getMagnet();
+        btn.classList.toggle("is-on", magnet);
+        btn.setAttribute("aria-pressed", magnet ? "true" : "false");
+      } else if (action === "stay" && drawings.getStay) {
+        var stay = !!drawings.getStay();
+        btn.classList.toggle("is-on", stay);
+        btn.setAttribute("aria-pressed", stay ? "true" : "false");
+      } else if (action === "lock" && drawings.getLocked) {
+        var locked = !!drawings.getLocked();
+        btn.classList.toggle("is-on", locked);
+        btn.setAttribute("aria-pressed", locked ? "true" : "false");
+        btn.innerHTML = icon(locked ? "lock" : "unlock");
+        btn.title = locked ? "Unlock all drawings" : "Lock all drawings";
+        btn.setAttribute("aria-label", btn.title);
+      } else if (action === "hide" && drawings.getHidden) {
+        var hidden = !!drawings.getHidden();
+        btn.classList.toggle("is-on", hidden);
+        btn.setAttribute("aria-pressed", hidden ? "true" : "false");
+        btn.title = hidden ? "Show all drawings" : "Hide all drawings";
+        btn.setAttribute("aria-label", btn.title);
+        btn.innerHTML = icon(hidden ? "eyeoff" : "eyebrush");
+      }
+    }
+
+    function syncDrawToggles() {
+      ["magnet", "stay", "lock", "hide"].forEach(function (action) {
+        document.querySelectorAll('[data-action="' + action + '"]').forEach(function (btn) {
+          paintDrawToggle(btn, action);
+        });
+      });
+      var tool = drawings ? drawings.getTool() : "";
+      document.querySelectorAll('[data-tool="eraser"]').forEach(function (btn) {
+        var on = tool === "eraser";
+        btn.classList.toggle("is-on", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    }
+
+    function runDrawAction(action) {
+      if (!drawings || !action) return;
+      if (action === "magnet") drawings.setMagnet(!drawings.getMagnet());
+      else if (action === "stay" && drawings.setStay) drawings.setStay(!drawings.getStay());
+      else if (action === "lock" && drawings.setLocked) drawings.setLocked(!drawings.getLocked());
+      else if (action === "hide" && drawings.setHidden) drawings.setHidden(!drawings.getHidden());
+      else if (action === "delete") {
+        drawings.deleteSelected();
+        closeDrawMenu();
+      } else if (action === "clear" && drawings.clearAll) {
+        if (window.confirm("Remove all drawings?")) {
+          drawings.clearAll();
+          closeDrawMenu();
+        }
+      } else return;
+      syncDrawToggles();
+      syncDrawActions();
+    }
+
+    function paintDrawSheet() {
+      var chips = $("draw-chips");
+      var grid = $("draw-grid");
+      if (!chips || !grid) return;
+      var groups = drawSheetGroups();
+      var q = String(drawSheetQuery || "").trim().toLowerCase();
+      var active = drawings ? drawings.getTool() : "";
+      chips.innerHTML = groups.map(function (group) {
+        var on = group.id === drawSheetGroup;
+        return '<button type="button" class="bt-draw-chip' + (on ? " is-on" : "") + '" role="tab" data-draw-group="' + group.id + '" aria-selected="' + (on ? "true" : "false") + '">' + group.label + "</button>";
+      }).join("");
+      var tools = [];
+      if (q) {
+        groups.forEach(function (group) {
+          group.tools.forEach(function (tool) {
+            if (String(tool[2]).toLowerCase().indexOf(q) !== -1) tools.push(tool);
+          });
+        });
+      } else {
+        for (var i = 0; i < groups.length; i++) if (groups[i].id === drawSheetGroup) tools = groups[i].tools;
+      }
+      if (!tools.length) grid.innerHTML = '<p class="bt-draw-empty">No matching tool.</p>';
+      else {
+        grid.innerHTML = tools.map(function (tool) {
+          var on = tool[0] === active;
+          return '<button type="button" class="bt-draw-tile' + (on ? " is-on" : "") + '" data-tool="' + tool[0] + '" aria-pressed="' + (on ? "true" : "false") + '">' +
+            icon(tool[1]) + "<span>" + tool[2] + "</span></button>";
+        }).join("");
+      }
+    }
+
+    function ensureDrawSheet() {
+      if ($("draw-sheet")) return;
+      var root = document.createElement("div");
+      root.id = "draw-sheet";
+      root.className = "bt-draw-sheet";
+      root.hidden = true;
+      root.innerHTML =
+        '<button type="button" class="bt-draw-sheet-backdrop" data-draw-close aria-label="Close drawings"></button>' +
+        '<div class="bt-draw-sheet-card" role="dialog" aria-modal="true" aria-labelledby="draw-sheet-title">' +
+          '<div class="bt-draw-sheet-grab" aria-hidden="true"></div>' +
+          '<div class="bt-draw-sheet-head">' +
+            '<h2 id="draw-sheet-title">Drawings</h2>' +
+            '<button type="button" class="bt-draw-sheet-x" data-draw-close aria-label="Close">×</button>' +
+          "</div>" +
+          '<input id="draw-search" class="bt-draw-search" type="search" placeholder="Search" aria-label="Search drawings" autocomplete="off">' +
+          '<div class="bt-draw-chips" id="draw-chips" role="tablist" aria-label="Drawing groups"></div>' +
+          '<div class="bt-draw-grid" id="draw-grid"></div>' +
+          '<div class="bt-draw-toggles" role="toolbar" aria-label="Drawing options">' +
+            '<button type="button" class="bt-tool" data-action="magnet" aria-pressed="false" title="Magnet" aria-label="Magnet">' + icon("magnet") + "</button>" +
+            '<button type="button" class="bt-tool" data-action="stay" aria-pressed="false" title="Stay in drawing mode" aria-label="Stay in drawing mode">' + icon("stay") + "</button>" +
+            '<button type="button" class="bt-tool" data-action="lock" aria-pressed="false" title="Lock all drawings" aria-label="Lock all drawings">' + icon("unlock") + "</button>" +
+            '<button type="button" class="bt-tool" data-action="hide" aria-pressed="false" title="Hide all drawings" aria-label="Hide all drawings">' + icon("eyebrush") + "</button>" +
+            '<button type="button" class="bt-tool bt-tool-eraser" data-tool="eraser" aria-pressed="false" title="Eraser" aria-label="Eraser">' + icon("eraser") + "</button>" +
+            '<button type="button" class="bt-tool" data-action="clear" title="Remove drawings" aria-label="Remove drawings">' + icon("trash") + "</button>" +
+            '<label class="bt-swatch" title="Drawing color"><input id="draw-sheet-color" type="color" value="' + theme().accent + '" aria-label="Drawing color"></label>' +
+          "</div>" +
+        "</div>";
+      document.body.appendChild(root);
+      root.addEventListener("click", function (event) {
+        var close = event.target && event.target.closest ? event.target.closest("[data-draw-close]") : null;
+        if (close) {
+          event.preventDefault();
+          setDrawSheet(false);
+          return;
+        }
+        var chip = event.target && event.target.closest ? event.target.closest("[data-draw-group]") : null;
+        if (chip) {
+          drawSheetGroup = chip.getAttribute("data-draw-group") || "trend";
+          drawSheetQuery = "";
+          var search = $("draw-search");
+          if (search) search.value = "";
+          paintDrawSheet();
+          return;
+        }
+        var toolBtn = event.target && event.target.closest ? event.target.closest("[data-tool]") : null;
+        if (toolBtn && root.contains(toolBtn)) {
+          selectTool(toolBtn.getAttribute("data-tool"));
+          return;
+        }
+        var actionBtn = event.target && event.target.closest ? event.target.closest("[data-action]") : null;
+        if (actionBtn && root.contains(actionBtn)) runDrawAction(actionBtn.getAttribute("data-action"));
+      });
+      var search = $("draw-search");
+      if (search) {
+        search.addEventListener("input", function () {
+          drawSheetQuery = search.value || "";
+          paintDrawSheet();
+        });
+        search.addEventListener("keydown", function (event) {
+          event.stopPropagation();
+        });
+      }
+      var sheetColor = $("draw-sheet-color");
+      if (sheetColor) {
+        sheetColor.addEventListener("input", function () {
+          if (drawings) drawings.setColor(sheetColor.value);
+          var main = $("draw-color");
+          if (main) main.value = sheetColor.value;
+        });
+      }
+    }
+
+    function setMobileDrawSheet(open) {
+      ensureDrawSheet();
+      var sheet = $("draw-sheet");
+      var bar = $("toolbar");
+      if (!sheet) return;
+      if (open) {
+        closeDrawMenu();
+        closeFlyout();
+        setMenu(false);
+        closeSettings();
+        if (typeof setTypeMenu === "function") setTypeMenu(false);
+        selectedId = "";
+        paintSelection();
+        if (bar) bar.classList.remove("is-open");
+        paintDrawSheet();
+        syncDrawToggles();
+        syncSwatch();
+      }
+      sheet.hidden = !open;
+      if (bar) bar.classList.remove("is-open");
+      var legacy = $("draw-toggle");
+      if (legacy) legacy.setAttribute("aria-expanded", "false");
+      document.body.classList.toggle("bt-draw-open", open);
+      syncPencil();
+    }
+
     function initDrawings() {
       if (drawings || !window.TscBacktestDraw || !$("draw-layer")) return;
       var look = theme();
@@ -4386,10 +4619,13 @@
     }
 
     function syncSwatch() {
-      var swatch = $("draw-color");
-      if (!swatch || !drawings) return;
+      if (!drawings) return;
       var color = drawings.selectedColor();
-      if (/^#[0-9a-fA-F]{6}$/.test(color)) swatch.value = color;
+      if (!/^#[0-9a-fA-F]{6}$/.test(color)) return;
+      ["draw-color", "draw-sheet-color"].forEach(function (id) {
+        var swatch = $(id);
+        if (swatch) swatch.value = color;
+      });
     }
 
     var drawEditDrag = null;
@@ -5319,6 +5555,57 @@
       return !!(stack && node && stack.contains(node) && stack.classList.contains("is-scroll"));
     }
 
+    function paneStackCanScroll(node, dy) {
+      var stack = $("pane-stack");
+      if (!stack || !node || !stack.contains(node) || !stack.classList.contains("is-scroll")) return false;
+      if (node.closest && node.closest(".bt-pane-split")) return false;
+      var max = stack.scrollHeight - stack.clientHeight;
+      if (max <= 1) return false;
+      if (Math.abs(dy) < 2) return true;
+      if (dy > 0 && stack.scrollTop <= 0) return false;
+      if (dy < 0 && stack.scrollTop >= max - 1) return false;
+      return true;
+    }
+
+    function blockIdleChartScroll(event, swipeState) {
+      if (!document.body.classList.contains("bt-mobile-replay")) return;
+      if (!event.cancelable) return;
+      if (event.touches && event.touches.length > 1) return;
+      var t = event.touches && event.touches[0];
+      if (!t) return;
+      if (event.target && event.target.closest && event.target.closest("input, textarea, select, .bt-settings")) return;
+      var dy = swipeState ? t.clientY - swipeState.y : 0;
+      var dx = swipeState ? t.clientX - swipeState.x : 0;
+      if (swipeState && (swipeState.mode === "x" || swipeState.mode === "free")) {
+        event.preventDefault();
+        return;
+      }
+      if (Math.abs(dx) > Math.abs(dy) && dx * dx + dy * dy > SWIPE_LOCK_PX * SWIPE_LOCK_PX) return;
+      if (paneStackCanScroll(event.target, dy)) return;
+      event.preventDefault();
+    }
+
+    function bindChartPageLock() {
+      var host = $("bt-m-chart");
+      if (!host || host.getAttribute("data-scroll-lock") === "1") return;
+      host.setAttribute("data-scroll-lock", "1");
+      var origin = { x: 0, y: 0 };
+      host.addEventListener("touchstart", function (event) {
+        var t = event.touches && event.touches[0];
+        if (!t) return;
+        origin.x = t.clientX;
+        origin.y = t.clientY;
+      }, { capture: true, passive: true });
+      host.addEventListener("touchmove", function (event) {
+        if (!document.body.classList.contains("bt-mobile-replay")) return;
+        if (event.touches && event.touches.length > 1) return;
+        var t = event.touches && event.touches[0];
+        if (!t || !event.cancelable) return;
+        if (event.target && event.target.closest && event.target.closest("input, textarea, select, .bt-settings, .bt-draw-sheet")) return;
+        blockIdleChartScroll(event, { x: origin.x, y: origin.y, mode: "pending" });
+      }, { capture: true, passive: false });
+    }
+
     function applySwipeScroll(swipe, event) {
       if (!swipe || !swipe.manual || swipe.scrollStart == null) return;
       var stack = $("pane-stack");
@@ -5649,11 +5936,14 @@
           event.stopPropagation();
           return;
         }
+        if (document.body.classList.contains("bt-mobile-replay")) blockIdleChartScroll(event, swipe);
         if (swipe && swipe.mode === "pending") return;
         if (swipe && swipe.mode === "y") {
           if (swipe.manual && event.cancelable) {
             event.preventDefault();
             event.stopPropagation();
+          } else if (event.cancelable && !paneStackCanScroll(event.target, swipe ? (event.touches && event.touches[0] ? event.touches[0].clientY - swipe.y : 0) : 0)) {
+            event.preventDefault();
           }
           return;
         }
@@ -7339,6 +7629,7 @@
         });
       });
       bindPointers(el);
+      bindChartPageLock();
       mountFloatNav($("plot"), "a", {
         out: function () { zoomTime(S.chart, 1.25); },
         in: function () { zoomTime(S.chart, 0.8); },
@@ -7662,42 +7953,8 @@
             return;
           }
           var action = btn.getAttribute("data-action");
-          if (!drawings) return;
-          if (action === "magnet") {
-            var on = !drawings.getMagnet();
-            drawings.setMagnet(on);
-            btn.classList.toggle("is-on", on);
-            btn.setAttribute("aria-pressed", on ? "true" : "false");
-          } else if (action === "stay" && drawings.setStay) {
-            var stay = !drawings.getStay();
-            drawings.setStay(stay);
-            btn.classList.toggle("is-on", stay);
-            btn.setAttribute("aria-pressed", stay ? "true" : "false");
-          } else if (action === "lock" && drawings.setLocked) {
-            var locked = !drawings.getLocked();
-            drawings.setLocked(locked);
-            btn.classList.toggle("is-on", locked);
-            btn.setAttribute("aria-pressed", locked ? "true" : "false");
-            btn.innerHTML = icon(locked ? "lock" : "unlock");
-            btn.title = locked ? "Unlock all drawings" : "Lock all drawings";
-            btn.setAttribute("aria-label", btn.title);
-          } else if (action === "hide" && drawings.setHidden) {
-            var hidden = !drawings.getHidden();
-            drawings.setHidden(hidden);
-            btn.classList.toggle("is-on", hidden);
-            btn.setAttribute("aria-pressed", hidden ? "true" : "false");
-            btn.title = hidden ? "Show all drawings" : "Hide all drawings";
-            btn.setAttribute("aria-label", btn.title);
-            btn.innerHTML = icon(hidden ? "eyeoff" : "eyebrush");
-          } else if (action === "delete") {
-            drawings.deleteSelected();
-            closeDrawMenu();
-          } else if (action === "clear" && drawings.clearAll) {
-            if (window.confirm("Remove all drawings?")) {
-              drawings.clearAll();
-              closeDrawMenu();
-            }
-          }
+          if (!drawings || !action) return;
+          runDrawAction(action);
         });
       }
       var swatch = $("draw-color");
@@ -7709,7 +7966,21 @@
       var toggle = $("draw-toggle");
       if (toggle) {
         toggle.addEventListener("click", function () {
+          if (document.body.classList.contains("bt-mobile-replay")) {
+            var sheet = $("draw-sheet");
+            setDrawSheet(!(sheet && !sheet.hidden));
+            return;
+          }
           setDrawSheet(!$("toolbar").classList.contains("is-open"));
+        });
+      }
+      var pencil = $("draw-pencil");
+      if (pencil) {
+        pencil.addEventListener("click", function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          var sheet = $("draw-sheet");
+          setDrawSheet(!(sheet && !sheet.hidden));
         });
       }
       document.addEventListener("click", function (event) {
@@ -7741,9 +8012,14 @@
         if (fly && !fly.hidden && !inFly) closeFlyout();
         var drawBar = $("toolbar");
         var drawToggle = $("draw-toggle");
-        if (document.body.classList.contains("bt-mobile-replay") && drawBar && drawBar.classList.contains("is-open")) {
-          var inDrawSheet = drawBar.contains(target) || (drawToggle && (target === drawToggle || drawToggle.contains(target))) || (fly && !fly.hidden && fly.contains(target));
+        var drawSheet = $("draw-sheet");
+        var pencilBtn = $("draw-pencil");
+        if (document.body.classList.contains("bt-mobile-replay") && drawSheet && !drawSheet.hidden) {
+          var inDrawSheet = drawSheet.contains(target) || (pencilBtn && (target === pencilBtn || pencilBtn.contains(target))) || (drawToggle && (target === drawToggle || drawToggle.contains(target))) || (fly && !fly.hidden && fly.contains(target));
           if (!inDrawSheet) setDrawSheet(false);
+        } else if (document.body.classList.contains("bt-mobile-replay") && drawBar && drawBar.classList.contains("is-open")) {
+          var inLegacy = drawBar.contains(target) || (drawToggle && (target === drawToggle || drawToggle.contains(target))) || (pencilBtn && (target === pencilBtn || pencilBtn.contains(target))) || (fly && !fly.hidden && fly.contains(target));
+          if (!inLegacy) setDrawSheet(false);
         }
         if (inDrawMenu) return;
         if (settingsCloseTarget(target)) {

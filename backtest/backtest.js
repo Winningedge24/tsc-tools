@@ -9668,9 +9668,26 @@
     }
   }
 
+  function mobileSummaryMarkup(list) {
+    var roi = engine.roiSummary(list || []);
+    var parts = engine.spendBreakdown(list || []);
+    var cls = roi.net < 0 ? " is-down" : " is-up";
+    return "<div class=\"bt-acct-summary bt-acct-summary-compact\">" +
+      "<p class=\"bt-acct-summary-kicker\">SUMMARY</p>" +
+      "<div class=\"bt-acct-summary-stats\">" +
+        "<p><span>Payouts</span><strong>" + esc(engine.money(roi.payouts)) + "</strong></p>" +
+        "<p><span>Spending</span><strong>" + esc(engine.money(roi.spending)) + "</strong></p>" +
+        "<p class=\"bt-roi-net" + cls + "\"><span>Net profit</span><strong>" + esc(engine.money(roi.net)) + "</strong></p>" +
+      "</div>" +
+      "<p class=\"bt-acct-summary-line\">Evals " + esc(engine.money(parts.evals)) +
+        " · Activations " + esc(engine.money(parts.activations)) +
+        " · Total " + esc(engine.money(parts.total)) + "</p>" +
+      "</div>";
+  }
+
   function paintMobileAccountExtras() {
     var roi = $("bt-m-roi");
-    if (roi) roi.innerHTML = spendText(S.accounts);
+    if (roi) roi.innerHTML = mobileSummaryMarkup(S.accounts);
     var hist = $("bt-m-payhist");
     if (!hist) return;
     var acct = accountByN(S.selectedAccount);
@@ -9709,6 +9726,7 @@
     var term = $("bt-mobile-terminal");
     if (!term) return;
     mobileHomes = [];
+    document.documentElement.classList.add("bt-mobile-replay");
     document.body.classList.add("bt-mobile-replay");
     term.hidden = false;
     var tools = $("bt-m-tools");
@@ -9822,9 +9840,13 @@
     if (!mobileHomes) return;
     var homes = mobileHomes;
     mobileHomes = null;
+    document.documentElement.classList.remove("bt-mobile-replay");
     document.body.classList.remove("bt-mobile-replay");
     document.body.classList.remove("is-m-panel");
     document.body.classList.remove("is-m-sheet");
+    document.body.classList.remove("bt-draw-open");
+    if ($("draw-sheet")) $("draw-sheet").hidden = true;
+    if ($("draw-pencil")) $("draw-pencil").setAttribute("aria-expanded", "false");
     renderAccountSwitcher();
     for (var i = homes.length - 1; i >= 0; i--) {
       var home = homes[i];
