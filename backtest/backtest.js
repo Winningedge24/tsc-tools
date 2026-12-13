@@ -3304,6 +3304,25 @@
     S.saveTimer = setTimeout(flushSave, delay);
   }
 
+  var storageQueue = [];
+  var storageQueued = false;
+  function queueStorage(fn) {
+    storageQueue.push(fn);
+    if (storageQueued) return;
+    storageQueued = true;
+    var arm = function () {
+      setTimeout(function () {
+        storageQueued = false;
+        var batch = storageQueue.splice(0, storageQueue.length);
+        for (var i = 0; i < batch.length; i++) {
+          try { batch[i](); } catch (err) { /* storage can be full or private */ }
+        }
+      }, 0);
+    };
+    if (window.requestAnimationFrame) requestAnimationFrame(arm);
+    else arm();
+  }
+
   function applySessionFields(session, dataset) {
     S.settings = normalizeSettings(session.settings || defaultSettings());
     var sameSession = !!(S.sessionId && String(S.sessionId) === String(session.id));
@@ -4298,7 +4317,7 @@
     });
   }
 
-  function applyChartLayout() {
+  function applyChartLayout(opts) {
     if (!workspaceLayout) return;
     var charts = workspaceLayout.charts || defaultCharts();
     workspaceLayout.charts = charts;
@@ -4324,6 +4343,7 @@
     }
     fillChartBControls(charts);
     if (chartUi && chartUi.configureSecondary) chartUi.configureSecondary(charts);
+    if (opts && opts.skipPaint) return;
     if (charts.open && chartUi && chartUi.paintSecondary) chartUi.paintSecondary(S.bars, S.cursor);
     if (chartUi && chartUi.fit) chartUi.fit();
   }
@@ -5325,27 +5345,54 @@
 
   function applySavedLayout(item) {
     if (!item) return;
+    var started = (window.performance && performance.now) ? performance.now() : Date.now();
+    var prevTf = (($("tf") && $("tf").value) || S.tf || "1m");
+    var nextTf = item.tf || prevTf;
+    var tfChanged = String(nextTf) !== String(prevTf);
     if (chartUi && chartUi.restoreIndicators) chartUi.restoreIndicators(item.indicators || []);
     if (chartUi && chartUi.captureIndicators) S.studies = chartUi.captureIndicators();
-    if (item.tf && $("tf")) {
-      $("tf").value = item.tf;
-      S.tf = item.tf;
-      $("tf").dispatchEvent(new Event("change"));
+    S.tf = nextTf;
+    if ($("tf") && $("tf").value !== nextTf) $("tf").value = nextTf;
+    if (chartUi && chartUi.refreshTf) chartUi.refreshTf();
+    if (tfChanged) {
+      S.candleCache = null;
+      if (chartUi && chartUi.invalidateStudies) chartUi.invalidateStudies();
     }
-    if (item.chartType && chartUi && chartUi.setChartType) chartUi.setChartType(item.chartType);
+    if (item.chartType && chartUi && chartUi.setChartType) {
+      chartUi.setChartType(item.chartType, { deferPaint: true, deferStore: true });
+    }
     if (item.vwapMode) S.vwapMode = item.vwapMode;
-    if (Array.isArray(item.pine)) writePineScripts(item.pine);
+    if (Array.isArray(item.pine)) {
+      if (chartUi && chartUi.setPineScripts) chartUi.setPineScripts(item.pine);
+      var pineCopy = item.pine;
+      queueStorage(function () {
+        try { localStorage.setItem(PINE_KEY, JSON.stringify(pineCopy)); } catch (err) { /* private mode */ }
+      });
+    }
     if (item.charts && workspaceLayout) {
       workspaceLayout.charts = sanitizeCharts(item.charts);
-      applyChartLayout();
+      applyChartLayout({ skipPaint: true });
     }
     if (item.tools && workspaceLayout) {
       workspaceLayout.tools = sanitizeTools(item.tools);
       toolLayout = workspaceLayout.tools;
-      saveWorkspace();
       renderToolDock();
     }
-    if (S.view === "replay" && S.bars && S.bars.length) paint(false);
+    if (S.view === "replay" && S.bars && S.bars.length && S.candle) paint(false, { keepRange: true });
+    if ((item.tools || item.charts) && chartUi && chartUi.fit) chartUi.fit();
+    var chartType = item.chartType || "";
+    queueStorage(function () {
+      saveWorkspace();
+      if (chartType) {
+        try { localStorage.setItem("tsc-bt-chart-type", chartType); } catch (err2) { /* private mode */ }
+      }
+    });
+    scheduleSave();
+    noteUndo();
+    var elapsed = ((window.performance && performance.now) ? performance.now() : Date.now()) - started;
+    if (!window.__btPerf) window.__btPerf = {};
+    window.__btPerf.layoutMs = Math.round(elapsed * 10) / 10;
+    window.__btPerf.layoutTfChanged = tfChanged;
   }
 
   function renderLayoutMenu() {
@@ -5725,7 +5772,10 @@
     });
     $("tf").addEventListener("change", function () {
       S.tf = this.value;
-      if (chartUi) chartUi.refreshTf();
+      if (chartUi) {
+        chartUi.refreshTf();
+        if (chartUi.invalidateStudies) chartUi.invalidateStudies();
+      }
       S.candleCache = null;
       S.painted = [];
       paint(false);
@@ -11094,14 +11144,42 @@
       this.textContent = shown ? "Hide" : "Show";
     });
     ["create", "eval", "prop"].forEach(function (prefix) {
+      var wrap = $(prefix + "-size-pick-wrap") || $(prefix + "-size-label");
+      if (wrap && wrap.getAttribute("data-size-guard") !== "1") {
+        wrap.setAttribute("data-size-guard", "1");
+        wrap.addEventListener("mousedown", function (event) {
+          var interactive = event.target.closest && event.target.closest("button, a, input, textarea");
+          if (interactive) return;
+          event.preventDefault();
+        });
+      }
+      var sel = $(prefix + "-size-pick");
+      if (sel && sel.getAttribute("data-size-dead") !== "1") {
+        sel.setAttribute("data-size-dead", "1");
+        sel.tabIndex = -1;
+        sel.setAttribute("aria-hidden", "true");
+        sel.addEventListener("mousedown", function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+        });
+        sel.addEventListener("focus", function () {
+          try { this.blur(); } catch (err) { /* already hidden */ }
+        });
+      }
       var pills = $(prefix + "-size-pills");
       if (!pills || pills.getAttribute("data-bound") === "1") return;
       pills.setAttribute("data-bound", "1");
       pills.addEventListener("click", function (event) {
         var pill = event.target.closest ? event.target.closest("[data-size-index]") : null;
         if (!pill) return;
-        var sel = $(prefix + "-size-pick");
-        if (sel) sel.value = pill.getAttribute("data-size-index");
+        event.preventDefault();
+        var pick = $(prefix + "-size-pick");
+        if (pick) pick.value = pill.getAttribute("data-size-index");
+        pills.querySelectorAll("[data-size-index]").forEach(function (btn) {
+          var on = btn === pill;
+          btn.classList.toggle("is-on", on);
+          btn.setAttribute("aria-pressed", on ? "true" : "false");
+        });
         if (prefix === "prop") applyCatalogToProp();
         else applySelectedSize(prefix);
       });
@@ -11801,58 +11879,164 @@
   var undoTimer = 0;
   var undoGen = 0;
   var UNDO_CAP = 100;
+  var tradeMemo = { stamp: "", copy: [] };
+  var accountMemo = { stamp: "", list: [], json: "[]" };
 
-  function undoClone(value) {
-    if (value == null || typeof value !== "object") return value;
-    if (Array.isArray(value)) {
-      var arr = new Array(value.length);
-      for (var i = 0; i < value.length; i++) arr[i] = undoClone(value[i]);
-      return arr;
-    }
+  function shallowCopy(obj) {
+    if (!obj || typeof obj !== "object") return obj;
     var out = {};
-    var keys = Object.keys(value);
-    for (var k = 0; k < keys.length; k++) {
-      var key = keys[k];
-      if (key === "bars" && Array.isArray(value.bars)) out.bars = value.bars;
-      else out[key] = undoClone(value[key]);
+    var keys = Object.keys(obj);
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i] === "bars") continue;
+      out[keys[i]] = obj[keys[i]];
     }
     return out;
   }
 
+  function copyTrades(list) {
+    var src = list || [];
+    var out = new Array(src.length);
+    for (var i = 0; i < src.length; i++) out[i] = shallowCopy(src[i]);
+    return out;
+  }
+
+  function tradeStamp(trades) {
+    var n = trades.length;
+    var acc = n;
+    var step = n > 24 ? Math.ceil(n / 16) : 1;
+    for (var i = 0; i < n; i += step) {
+      var trade = trades[i];
+      acc = (acc + Math.round((Number(trade && trade.pnl) || 0) * 100) + (Number(trade && trade.exitTime) || 0)) % 1000000007;
+    }
+    var tail = n ? trades[n - 1] : null;
+    return n + ":" + acc + ":" + (tail ? tail.exitTime : "") + ":" + (tail ? tail.pnl : "");
+  }
+
+  function currentTrades() {
+    var trades = (S.engine && S.engine.trades) || [];
+    var stamp = tradeStamp(trades);
+    if (stamp === tradeMemo.stamp) return tradeMemo.copy;
+    tradeMemo = { stamp: stamp, copy: copyTrades(trades) };
+    return tradeMemo.copy;
+  }
+
+  function copyBooks(books) {
+    var out = {};
+    var keys = Object.keys(books || {});
+    for (var i = 0; i < keys.length; i++) {
+      var book = books[keys[i]] || {};
+      out[keys[i]] = {
+        position: book.position ? shallowCopy(book.position) : null,
+        pending: book.pending ? shallowCopy(book.pending) : null
+      };
+    }
+    return out;
+  }
+
+  function accountStamp() {
+    var parts = [S.cursor, S.selectedAccount];
+    var pos = S.engine && S.engine.position;
+    parts.push(pos ? pos.entry : "", pos ? pos.stop : "", pos ? pos.target : "", pos ? pos.side : "");
+    var pending = S.engine && S.engine.pending;
+    parts.push(pending ? pending.price : "", pending ? pending.side : "");
+    (S.accounts || []).forEach(function (acct) {
+      parts.push(acct.n, acct.status, acct.stage, acct.frozen ? 1 : 0, acct.pnl, acct.trades, acct.charges && acct.charges.length || 0);
+    });
+    return parts.join("|");
+  }
+
+  function captureAccounts() {
+    var stamp = accountStamp();
+    if (stamp === accountMemo.stamp) return accountMemo;
+    var list = [];
+    try { list = snapshotAccounts(); } catch (err) { list = []; }
+    var copied = list.map(function (acct) {
+      var row = shallowCopy(acct);
+      row.position = acct.position ? shallowCopy(acct.position) : null;
+      row.pending = acct.pending ? shallowCopy(acct.pending) : null;
+      row.prop = acct.prop ? shallowCopy(acct.prop) : acct.prop;
+      if (Array.isArray(acct.charges)) row.charges = acct.charges.slice();
+      return row;
+    });
+    accountMemo = { stamp: stamp, list: copied, json: JSON.stringify(copied) };
+    return accountMemo;
+  }
+
   function captureUndo() {
-    var accounts = [];
-    try { accounts = snapshotAccounts(); } catch (err) { accounts = []; }
-    var snap = {
+    var studies = chartUi && chartUi.captureIndicators ? chartUi.captureIndicators() : [];
+    var drawings = chartUi && chartUi.exportDrawings ? chartUi.exportDrawings() : [];
+    var trades = currentTrades();
+    var position = S.engine && S.engine.position ? shallowCopy(S.engine.position) : null;
+    var pending = S.engine && S.engine.pending ? shallowCopy(S.engine.pending) : null;
+    var books = copyBooks(S.books);
+    var accounts = captureAccounts();
+    var settings = {
+      stopDist: S.settings ? S.settings.stopDist : null,
+      targetDist: S.settings ? S.settings.targetDist : null,
+      bracketOn: !S.settings || S.settings.bracketOn !== false
+    };
+    var charts = null;
+    if (workspaceLayout && workspaceLayout.charts) {
+      charts = shallowCopy(workspaceLayout.charts);
+      if (Array.isArray(charts.studies)) charts.studies = charts.studies.slice();
+    }
+    var engineJson = tradeMemo.stamp + "|" + JSON.stringify(position) + "|" + JSON.stringify(pending) + "|" +
+      (S.engine ? S.engine.pointValue : "") + "|" + (S.engine ? S.engine.commission : "");
+    return {
       cursor: S.cursor,
       tf: ($("tf") && $("tf").value) || S.tf || "1m",
       rangeStart: S.rangeStart,
       status: S.status,
       progress: S.progress,
-      studies: chartUi && chartUi.captureIndicators ? chartUi.captureIndicators() : [],
+      studies: studies,
+      studiesJson: JSON.stringify(studies),
       chartType: chartUi && chartUi.getChartType ? chartUi.getChartType() : "candles",
-      drawings: chartUi && chartUi.exportDrawings ? chartUi.exportDrawings() : [],
+      drawings: drawings,
+      drawingsJson: JSON.stringify(drawings),
       engine: S.engine ? {
-        trades: S.engine.trades || [],
-        position: S.engine.position || null,
-        pending: S.engine.pending || null,
+        trades: trades,
+        position: position,
+        pending: pending,
         pointValue: S.engine.pointValue,
         commission: S.engine.commission
       } : null,
-      books: S.books || {},
-      accounts: accounts,
-      settings: {
-        stopDist: S.settings ? S.settings.stopDist : null,
-        targetDist: S.settings ? S.settings.targetDist : null,
-        bracketOn: S.settings ? S.settings.bracketOn !== false : true
-      },
-      charts: workspaceLayout && workspaceLayout.charts ? workspaceLayout.charts : null
+      engineJson: engineJson,
+      books: books,
+      booksJson: JSON.stringify(books),
+      accounts: accounts.list,
+      accountsJson: accounts.json,
+      settings: settings,
+      settingsJson: JSON.stringify(settings),
+      charts: charts,
+      chartsJson: JSON.stringify(charts)
     };
-    try { return undoClone(snap); } catch (err2) { return null; }
+  }
+
+  function diffUndo(prev, next) {
+    if (!prev || !next) {
+      return {
+        drawings: true, chartType: true, studies: true, tf: true, cursor: true,
+        engine: true, charts: true, settings: true, accounts: true, books: true
+      };
+    }
+    return {
+      drawings: prev.drawingsJson !== next.drawingsJson,
+      chartType: prev.chartType !== next.chartType,
+      studies: prev.studiesJson !== next.studiesJson,
+      tf: prev.tf !== next.tf,
+      cursor: prev.cursor !== next.cursor || prev.rangeStart !== next.rangeStart || prev.status !== next.status || prev.progress !== next.progress,
+      engine: prev.engineJson !== next.engineJson,
+      charts: prev.chartsJson !== next.chartsJson,
+      settings: prev.settingsJson !== next.settingsJson,
+      accounts: prev.accountsJson !== next.accountsJson,
+      books: prev.booksJson !== next.booksJson
+    };
   }
 
   function sameUndo(a, b) {
-    if (!a || !b) return false;
-    try { return JSON.stringify(a) === JSON.stringify(b); } catch (err) { return false; }
+    var parts = diffUndo(a, b);
+    return !parts.drawings && !parts.chartType && !parts.studies && !parts.tf && !parts.cursor &&
+      !parts.engine && !parts.charts && !parts.settings && !parts.accounts && !parts.books;
   }
 
   function syncUndoButtons() {
@@ -11868,61 +12052,91 @@
       acct.endedAt = saved.endedAt;
       acct.pnl = saved.pnl;
       acct.trades = saved.trades;
-      acct.position = saved.position || null;
-      acct.pending = saved.pending || null;
+      acct.position = saved.position ? shallowCopy(saved.position) : null;
+      acct.pending = saved.pending ? shallowCopy(saved.pending) : null;
       acct.frozen = saved.frozen === true;
       acct.activated = saved.activated === true;
       if (saved.stage === "funded" || saved.stage === "eval") acct.stage = saved.stage;
     });
   }
 
+  function markHist(kind, started) {
+    var elapsed = ((window.performance && performance.now) ? performance.now() : Date.now()) - started;
+    if (!window.__btPerf) window.__btPerf = {};
+    window.__btPerf[kind] = Math.round(elapsed * 10) / 10;
+  }
+
   function applyUndoSnap(snap) {
     if (!snap) return;
+    var prev = undoPresent;
+    var parts = diffUndo(prev, snap);
+    var structural = parts.tf || parts.studies || parts.cursor || parts.engine || parts.charts || parts.settings || parts.accounts || parts.books;
     undoLock++;
     try {
-      pause();
-      S.cursor = Math.max(0, Number(snap.cursor) || 0);
-      S.tf = snap.tf || "1m";
-      S.rangeStart = snap.rangeStart;
-      if (snap.status) S.status = snap.status;
-      if (snap.progress != null) S.progress = snap.progress;
-      if ($("tf")) $("tf").value = S.tf;
-      S.candleCache = null;
-      if (snap.engine && S.engine) {
-        S.engine.trades = snap.engine.trades || [];
-        S.engine.position = snap.engine.position || null;
-        S.engine.pending = snap.engine.pending || null;
-        if (snap.engine.pointValue != null) S.engine.pointValue = snap.engine.pointValue;
-        if (snap.engine.commission != null) S.engine.commission = snap.engine.commission;
+      if (!structural && parts.drawings && !parts.chartType) {
+        if (chartUi && chartUi.importDrawings) chartUi.importDrawings(snap.drawings || [], { silent: true });
+        queueStorage(function () { scheduleSave(); });
+      } else if (!structural && parts.chartType && !parts.drawings) {
+        if (chartUi && chartUi.setChartType) chartUi.setChartType(snap.chartType, { deferStore: true });
+        syncLines();
+        queueStorage(function () { scheduleSave(); });
+      } else {
+        pause();
+        if (parts.cursor || !prev) {
+          S.cursor = Math.max(0, Number(snap.cursor) || 0);
+          S.rangeStart = snap.rangeStart;
+          if (snap.status) S.status = snap.status;
+          if (snap.progress != null) S.progress = snap.progress;
+        }
+        if (parts.tf || !prev) {
+          S.tf = snap.tf || "1m";
+          if ($("tf")) $("tf").value = S.tf;
+          S.candleCache = null;
+          if (chartUi && chartUi.invalidateStudies) chartUi.invalidateStudies();
+          if (chartUi && chartUi.refreshTf) chartUi.refreshTf();
+        }
+        if ((parts.engine || !prev) && snap.engine && S.engine) {
+          S.engine.trades = copyTrades(snap.engine.trades);
+          tradeMemo.stamp = "";
+          S.engine.position = snap.engine.position ? shallowCopy(snap.engine.position) : null;
+          S.engine.pending = snap.engine.pending ? shallowCopy(snap.engine.pending) : null;
+          if (snap.engine.pointValue != null) S.engine.pointValue = snap.engine.pointValue;
+          if (snap.engine.commission != null) S.engine.commission = snap.engine.commission;
+        }
+        if (parts.books || !prev) S.books = copyBooks(snap.books);
+        if (parts.accounts || !prev) {
+          applyAccountSnap(snap.accounts);
+          accountMemo.stamp = "";
+        }
+        if ((parts.settings || !prev) && snap.settings && S.settings) {
+          S.settings.stopDist = snap.settings.stopDist;
+          S.settings.targetDist = snap.settings.targetDist;
+          S.settings.bracketOn = snap.settings.bracketOn !== false;
+        }
+        if ((parts.charts || !prev) && snap.charts && workspaceLayout) {
+          workspaceLayout.charts = sanitizeCharts(snap.charts);
+          applyChartLayout({ skipPaint: true });
+        }
+        if (chartUi) {
+          if ((parts.studies || !prev) && chartUi.restoreIndicators) chartUi.restoreIndicators(snap.studies || []);
+          if ((parts.chartType || !prev) && chartUi.setChartType) chartUi.setChartType(snap.chartType, { deferPaint: true, deferStore: true });
+          if ((parts.drawings || !prev) && chartUi.importDrawings) chartUi.importDrawings(snap.drawings || [], { silent: true });
+        }
+        var needPaint = !prev || parts.tf || parts.studies || parts.cursor || parts.engine || parts.charts || parts.chartType;
+        if (needPaint && S.bars && S.bars.length && S.candle) paint(false, { keepRange: true });
+        else if (parts.chartType && chartUi && chartUi.setChartType) chartUi.setChartType(snap.chartType, { deferStore: true, force: true });
+        if (parts.engine || parts.cursor || parts.settings || !prev) {
+          syncSelectedBook();
+          syncLines();
+          if (S.engine && S.engine.position) writeDist();
+          renderLive();
+        }
+        queueStorage(function () { scheduleSave(); });
       }
-      if (snap.books) S.books = undoClone(snap.books) || {};
-      applyAccountSnap(snap.accounts);
-      if (snap.settings && S.settings) {
-        S.settings.stopDist = snap.settings.stopDist;
-        S.settings.targetDist = snap.settings.targetDist;
-        S.settings.bracketOn = snap.settings.bracketOn !== false;
-      }
-      if (snap.charts && workspaceLayout) {
-        workspaceLayout.charts = undoClone(snap.charts);
-        applyChartLayout();
-      }
-      if (chartUi) {
-        if (chartUi.setChartType) chartUi.setChartType(snap.chartType);
-        if (chartUi.restoreIndicators) chartUi.restoreIndicators(snap.studies || []);
-        if (chartUi.importDrawings) chartUi.importDrawings(snap.drawings || []);
-        if (chartUi.refreshTf) chartUi.refreshTf();
-      }
-      syncSelectedBook();
-      S.painted = [];
-      paint(false, { keepRange: true });
-      syncLines();
-      if (S.engine && S.engine.position) writeDist();
-      renderLive();
-      scheduleSave();
     } finally {
       undoLock--;
     }
-    undoPresent = captureUndo();
+    undoPresent = snap;
     syncUndoButtons();
   }
 
@@ -11973,22 +12187,26 @@
 
   function undoAction() {
     if (undoLock) return;
+    var started = (window.performance && performance.now) ? performance.now() : Date.now();
     flushUndo();
     if (!undoPast.length) return;
     undoFuture.push(undoPresent || captureUndo());
     if (undoFuture.length > UNDO_CAP) undoFuture.shift();
     applyUndoSnap(undoPast.pop());
     setStatus("Undone.");
+    markHist("undoMs", started);
   }
 
   function redoAction() {
     if (undoLock) return;
+    var started = (window.performance && performance.now) ? performance.now() : Date.now();
     flushUndo();
     if (!undoFuture.length) return;
     undoPast.push(undoPresent || captureUndo());
     if (undoPast.length > UNDO_CAP) undoPast.shift();
     applyUndoSnap(undoFuture.pop());
     setStatus("Redone.");
+    markHist("redoMs", started);
   }
 
   function boot() {
@@ -12030,7 +12248,13 @@
       onStudiesChange: function () { scheduleSave(); noteUndo(); },
       onIndicatorsOpen: function () {},
       onDrawingsChange: function () { scheduleSave(); noteUndo(); },
-      onChartType: function () { paint(false, { keepRange: true }); noteUndo(); },
+      onChartType: function () {
+        syncLines();
+        setTimeout(function () {
+          scheduleSave();
+          noteUndo();
+        }, 0);
+      },
       onVisibleRange: function (range) {
         if (!range || !S.bars.length || S.painting) return;
         var edge = chartWindow ? chartWindow.EDGE : 48;

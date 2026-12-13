@@ -1367,7 +1367,8 @@ button.bt-tool.bt-tool-eraser { display: none; }
   gap: 8px;
   margin-top: 10px;
 }
-.bt-prop-grid label, .tool .bt-prop-grid label {
+.bt-prop-grid label, .tool .bt-prop-grid label,
+.bt-prop-grid .bt-size-field, .tool .bt-prop-grid .bt-size-field {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -7230,7 +7231,14 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
 .bt-mask.is-shown { -webkit-text-security: none; }
 .bt-key-toggle { flex: none; min-height: 40px; }
 
-.bt-size-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.bt-size-field { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; }
+.bt-size-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.bt-prop-grid .bt-size-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.bt-size-pills { display: flex; flex-wrap: wrap; gap: 6px; align-self: flex-start; max-width: 100%; }
 .bt-size-pills:empty { display: none; }
 .bt-size-pills button {
   min-height: 32px;
@@ -7250,14 +7258,19 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   border-color: var(--accent);
 }
 .bt-size-native {
-  position: absolute;
-  width: 1px;
-  height: 1px;
+  display: none !important;
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
   padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
   border: 0;
+  opacity: 0;
+  pointer-events: none;
+  appearance: none;
+  clip: rect(0, 0, 0, 0);
 }
 
 input.is-unoffered:disabled,

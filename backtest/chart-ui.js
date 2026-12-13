@@ -150,6 +150,10 @@
     var LONG_PRESS_SLOP = 10;
     try { legendCollapsed = window.localStorage.getItem("tsc-bt-legend-collapsed") === "1"; } catch (err) { legendCollapsed = false; }
     var displayId = "candles";
+    var candleKind = "";
+    var styleDirty = false;
+    var prefQueue = {};
+    var prefTimer = 0;
     var profileOn = false;
     var pineScripts = [];
     var pineSlots = [];
@@ -596,7 +600,6 @@
     }
 
     function sync() {
-      studyMemo = {};
       if (!S.chart) return;
       var keep = {};
       S.studies.forEach(function (study) {
@@ -3979,6 +3982,7 @@
       else if (spec.kind === "area") S.candle = S.chart.addAreaSeries(options);
       else if (spec.kind === "baseline") S.candle = S.chart.addBaselineSeries(options);
       else S.candle = S.chart.addLineSeries(options);
+      candleKind = spec.kind;
     }
 
     function clearPriceLines() {
@@ -4011,7 +4015,8 @@
 
     function paintPrice(rows, incremental) {
       if (!S.chart) return false;
-      if (!S.candle) mountMain();
+      ensureMainKind();
+      if (!S.candle) return false;
       var heavy = displayId === "heikin" || displayId === "renko" || displayId === "range" || displayId === "volume-candles";
       var prevLast = sourceRows.length ? sourceRows[sourceRows.length - 1] : null;
       var nextLast = rows && rows.length ? rows[rows.length - 1] : null;
@@ -4337,29 +4342,85 @@
       }
     }
 
+    function queuePref(key, value) {
+      prefQueue[key] = value == null ? "" : String(value);
+      if (prefTimer) return;
+      var arm = function () {
+        prefTimer = setTimeout(flushPrefs, 0);
+      };
+      if (window.requestAnimationFrame) window.requestAnimationFrame(arm);
+      else arm();
+    }
+
+    function flushPrefs() {
+      if (prefTimer) {
+        clearTimeout(prefTimer);
+        prefTimer = 0;
+      }
+      var keys = Object.keys(prefQueue);
+      if (!keys.length) return;
+      keys.forEach(function (key) {
+        try { window.localStorage.setItem(key, prefQueue[key]); } catch (err) { /* ignore */ }
+        delete prefQueue[key];
+      });
+    }
+
+    if (window.addEventListener) window.addEventListener("pagehide", flushPrefs);
+
+    function ensureMainKind() {
+      if (!S.chart) return;
+      var kind = seriesKind();
+      if (!S.candle || candleKind !== kind) {
+        mountMain();
+        candleKind = kind;
+        forceFull = true;
+        styleDirty = false;
+        return;
+      }
+      if (styleDirty) {
+        try { S.candle.applyOptions(mainSeriesOptions().options); } catch (err) { /* series replaced */ }
+        forceFull = true;
+      }
+      candleKind = kind;
+      styleDirty = false;
+    }
+
+    function styleRows() {
+      if (S.painted && S.painted.length) return S.painted;
+      return sourceRows || [];
+    }
+
+    function applyChartStyle() {
+      if (!S.chart) return;
+      var kept = null;
+      try { kept = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { kept = null; }
+      styleDirty = true;
+      forceFull = true;
+      paintPrice(styleRows(), false);
+      if (kept) {
+        try { S.chart.timeScale().setVisibleLogicalRange(kept); } catch (err2) { /* ignore */ }
+      }
+      paintOverlay();
+      if (drawings) drawings.render();
+      if (window.requestAnimationFrame) requestAnimationFrame(paintOverlay);
+    }
+
     function setDisplay(id) {
       if (!chartTypeById(id) || !CHART_TYPES.some(function (item) { return item.id === id; })) return;
       if (id === displayId) {
         setTypeMenu(false);
         return;
       }
+      var started = (window.performance && performance.now) ? performance.now() : Date.now();
       displayId = id;
-      try { window.localStorage.setItem("tsc-bt-chart-type", id); } catch (err) { /* ignore */ }
+      queuePref("tsc-bt-chart-type", id);
       updateTypeButton();
       setTypeMenu(false);
-      if (!S.chart) return;
-      var kept = null;
-      try { kept = S.chart.timeScale().getVisibleLogicalRange(); } catch (err2) { kept = null; }
-      mountMain();
-      forceFull = true;
+      if (S.chart) applyChartStyle();
       if (deps.onChartType) deps.onChartType();
-      else if (deps.repaint) deps.repaint();
-      if (kept) {
-        try { S.chart.timeScale().setVisibleLogicalRange(kept); } catch (err3) { /* ignore */ }
-      }
-      paintOverlay();
-      if (drawings) drawings.render();
-      if (window.requestAnimationFrame) requestAnimationFrame(paintOverlay);
+      var elapsed = ((window.performance && performance.now) ? performance.now() : Date.now()) - started;
+      if (!window.__btPerf) window.__btPerf = {};
+      window.__btPerf.styleMs = Math.round(elapsed * 10) / 10;
     }
 
     function toggleProfile() {
@@ -5485,25 +5546,32 @@
         var study = normalize(raw);
         if (study) next.push(study);
       });
+      var prev = JSON.stringify(captureIndicators());
       S.studies = next;
+      if (JSON.stringify(captureIndicators()) === prev) return;
       settingsId = "";
       selectedId = "";
       sync();
     }
 
-    function setChartType(id) {
+    function setChartType(id, opts) {
+      opts = opts || {};
       if (!id || !chartTypeById(id) || !CHART_TYPES.some(function (item) { return item.id === id; })) return;
-      if (id === displayId) {
+      if (id === displayId && !opts.force) {
         updateTypeButton();
         return;
       }
       displayId = id;
-      try { window.localStorage.setItem("tsc-bt-chart-type", id); } catch (err) { /* ignore */ }
+      queuePref("tsc-bt-chart-type", id);
       updateTypeButton();
-      setTypeMenu(false);
+      if (!opts.keepMenu) setTypeMenu(false);
       if (!S.chart) return;
-      mountMain();
-      forceFull = true;
+      if (opts.deferPaint) {
+        styleDirty = true;
+        forceFull = true;
+        return;
+      }
+      applyChartStyle();
     }
 
     function fit() {
@@ -5539,10 +5607,11 @@
       studiesFromSession: studiesFromSession,
       captureIndicators: captureIndicators,
       restoreIndicators: restoreIndicators,
+      invalidateStudies: function () { studyMemo = {}; },
       getChartType: function () { return displayId; },
       setChartType: setChartType,
       exportDrawings: function () { return drawings && drawings.exportItems ? drawings.exportItems() : []; },
-      importDrawings: function (items) { if (drawings && drawings.importItems) drawings.importItems(items || []); },
+      importDrawings: function (items, opts) { if (drawings && drawings.importItems) drawings.importItems(items || [], opts); },
       syncHistory: syncHistory,
       vwapOn: vwapOn,
       refreshTf: refreshTf,
@@ -5590,7 +5659,7 @@
         return removed;
       },
       exportDrawings: function () { return drawings ? drawings.exportItems() : []; },
-      importDrawings: function (items) { if (drawings) drawings.importItems(items || []); }
+      importDrawings: function (items, opts) { if (drawings) drawings.importItems(items || [], opts); }
     };
   }
 

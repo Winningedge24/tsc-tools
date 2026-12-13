@@ -274,16 +274,45 @@
       return true;
     }
 
-    function persist() {
-      if (!state.datasetId) return;
+    var persistTimer = 0;
+    var persistPending = null;
+
+    function writePersistNow() {
+      var pending = persistPending;
+      persistPending = null;
+      persistTimer = 0;
+      if (!pending || !pending.datasetId) return;
       try {
         var all = {};
         try { all = JSON.parse(localStorage.getItem(STORAGE) || "{}") || {}; } catch (err) { all = {}; }
-        all[state.datasetId] = state.items;
+        all[pending.datasetId] = pending.items;
         localStorage.setItem(STORAGE, JSON.stringify(all));
       } catch (err2) { /* private mode or a full disk */ }
+    }
+
+    function schedulePersistWrite() {
+      if (!state.datasetId) return;
+      persistPending = { datasetId: state.datasetId, items: state.items };
+      if (persistTimer) return;
+      var arm = function () {
+        persistTimer = setTimeout(writePersistNow, 0);
+      };
+      if (typeof window !== "undefined" && window.requestAnimationFrame) window.requestAnimationFrame(arm);
+      else arm();
+    }
+
+    function flushPersist() {
+      if (!persistPending && !persistTimer) return;
+      clearTimeout(persistTimer);
+      writePersistNow();
+    }
+
+    function persist() {
+      schedulePersistWrite();
       if (opts.onChange) opts.onChange();
     }
+
+    if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("pagehide", flushPersist);
 
     var undoStack = [];
     var redoStack = [];
@@ -368,10 +397,11 @@
       state.draft = null;
       state.gesture = null;
       if (state.selected && !find(state.selected)) setSelected("");
-      persist();
       render();
+      schedulePersistWrite();
       historyLock = false;
       notifyHistory();
+      if (opts.onChange) opts.onChange();
       if (opts.onSelect) opts.onSelect(state.selected);
     }
 
@@ -395,7 +425,10 @@
 
     function load(id) {
       var next = id || "";
-      if (state.datasetId && state.datasetId !== next) persist();
+      if (state.datasetId && state.datasetId !== next) {
+        flushPersist();
+        if (opts.onChange) opts.onChange();
+      }
       dropArm();
       state.datasetId = next;
       state.items = [];
@@ -2062,18 +2095,20 @@
         return !!state.selected;
       },
       exportItems: function () { return clone(state.items); },
-      importItems: function (items) {
+      importItems: function (items, opts) {
         historyLock = true;
         dropArm();
         state.items = clone(items || []);
         state.draft = null;
         state.gesture = null;
         setSelected("");
-        persist();
         render();
         historyLock = false;
         resetHistory();
+        if (opts && opts.silent) schedulePersistWrite();
+        else persist();
       },
+      flushPersist: flushPersist,
       undo: undo,
       redo: redo,
       canUndo: function () { return undoStack.length > 0; },

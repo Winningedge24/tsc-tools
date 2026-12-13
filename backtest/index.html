@@ -10,7 +10,7 @@
   <link rel="icon" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
-  <link rel="stylesheet" href="backtest.css?v=49">
+  <link rel="stylesheet" href="backtest.css?v=50">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -275,10 +275,11 @@
             <label class="field" for="create-nick">Nickname
               <input id="create-nick" maxlength="40" autocomplete="off" placeholder="Eval 1">
             </label>
-            <label class="field" for="create-size-pick" id="create-size-pick-wrap">Account size*
+            <div class="field bt-size-field" id="create-size-pick-wrap">
+              <span class="bt-size-label">Account size*</span>
               <span class="bt-size-pills" id="create-size-pills" role="group" aria-label="Account size"></span>
-              <select id="create-size-pick" class="bt-size-native"></select>
-            </label>
+              <select id="create-size-pick" class="bt-size-native" tabindex="-1" aria-hidden="true"></select>
+            </div>
             <label class="field" for="create-size" id="create-size-custom" hidden>Account size*
               <span class="bt-money">
                 <span aria-hidden="true">$</span>
@@ -458,7 +459,7 @@
           </div>
           <span class="bt-bar-sep" aria-hidden="true"></span>
           <div class="bt-layout-wrap">
-            <button type="button" class="bt-tvbtn" id="layout-btn" aria-expanded="false" aria-controls="layout-menu" aria-haspopup="menu">Save Layout</button>
+            <button type="button" class="bt-tvbtn" id="layout-btn" aria-expanded="false" aria-controls="layout-menu" aria-haspopup="menu" title="Layouts">Layout</button>
             <div class="bt-menu bt-layout-menu" id="layout-menu" role="menu" aria-label="Saved layouts" hidden></div>
           </div>
           <span class="bt-bar-sep" aria-hidden="true"></span>
@@ -840,10 +841,11 @@
       <div class="bt-prop-grid">
         <label>Firm<select id="prop-firm" aria-label="Prop firm"></select></label>
         <label id="prop-plan-label">Plan / option<select id="prop-plan" aria-label="Plan or option"></select></label>
-        <label id="prop-size-label">Account size
+        <div class="bt-size-field" id="prop-size-label">
+          <span class="bt-size-label">Account size</span>
           <span class="bt-size-pills" id="prop-size-pills" role="group" aria-label="Account size"></span>
-          <select id="prop-size-pick" class="bt-size-native" aria-label="Account size"></select>
-        </label>
+          <select id="prop-size-pick" class="bt-size-native" tabindex="-1" aria-hidden="true"></select>
+        </div>
         <label>Account size ($)<input id="prop-account" type="number" min="0" step="1" inputmode="decimal"></label>
         <label>Profit target ($)<input id="prop-target" type="number" min="0" step="1" inputmode="decimal"></label>
         <label>Max loss ($)<input id="prop-loss" type="number" min="0" step="1" inputmode="decimal"></label>
@@ -1050,7 +1052,7 @@
           <button type="button" class="btn" id="bt-m-more-close">Close</button>
         </div>
         <div id="bt-m-more-body">
-          <button type="button" class="btn" id="layout-more">Save Layout</button>
+          <button type="button" class="btn" id="layout-more">Layout</button>
         </div>
       </div>
       <div class="bt-m-chart" id="bt-m-chart">
@@ -1154,10 +1156,11 @@
       <label class="field" for="eval-nick">Nickname
         <input id="eval-nick" maxlength="40" autocomplete="off">
       </label>
-      <label class="field" for="eval-size-pick" id="eval-size-pick-wrap">Account size*
+      <div class="field bt-size-field" id="eval-size-pick-wrap">
+        <span class="bt-size-label">Account size*</span>
         <span class="bt-size-pills" id="eval-size-pills" role="group" aria-label="Account size"></span>
-        <select id="eval-size-pick" class="bt-size-native"></select>
-      </label>
+        <select id="eval-size-pick" class="bt-size-native" tabindex="-1" aria-hidden="true"></select>
+      </div>
       <label class="field" for="eval-size" id="eval-size-custom" hidden>Account size*
         <input id="eval-size" type="number" inputmode="decimal" min="1" step="1">
       </label>
@@ -1353,15 +1356,15 @@
   <script src="engine.js?v=18"></script>
   <script src="store.js?v=18"></script>
   <script src="journal-adapter.js?v=1"></script>
-  <script src="drawings.js?v=16"></script>
+  <script src="drawings.js?v=17"></script>
   <script src="pine.js?v=3"></script>
   <script src="chart-window.js?v=1"></script>
   <script src="data-jobs.js?v=2"></script>
-  <script src="chart-ui.js?v=34"></script>
+  <script src="chart-ui.js?v=35"></script>
   <script src="../assets/journal-badge.js?v=3"></script>
   <script src="../assets/app-chrome.js?v=3"></script>
   <script src="../assets/site-nav.js?v=20"></script>
   <script src="databento.js?v=4"></script>
-  <script src="backtest.js?v=48"></script>
+  <script src="backtest.js?v=49"></script>
 </body>
 </html>
