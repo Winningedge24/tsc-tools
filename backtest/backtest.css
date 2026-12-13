@@ -6771,7 +6771,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     width: 24px;
     height: auto;
     margin: 0;
-    padding: 1px 0;
+    padding: 2px 0 6px;
     border: 1px solid #1f8a80;
     border-right: 0;
     border-radius: 8px 0 0 8px;
@@ -6787,14 +6787,20 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   body.bt-mobile-replay .bt-m-panel-word {
     writing-mode: vertical-rl;
     text-orientation: mixed;
+    display: block;
     font-size: 7px;
     letter-spacing: 0;
     line-height: 8px;
+    margin: 0;
+    padding: 0;
     white-space: nowrap;
   }
   body.bt-mobile-replay .bt-m-panel-chev {
+    display: block;
     font-size: 11px;
-    line-height: 13px;
+    line-height: 1;
+    margin: 0;
+    padding: 0;
   }
   body.bt-mobile-replay .bt-m-body {
     flex: 1 1 auto;
