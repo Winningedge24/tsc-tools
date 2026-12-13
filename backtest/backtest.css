@@ -7248,7 +7248,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   }
   body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll .bt-pane,
   body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll .bt-pane canvas {
-    touch-action: pan-y;
+    touch-action: none;
   }
   body.bt-mobile-replay .bt-m-stage .bt-legend {
     max-width: calc(100% - 72px);
@@ -7297,7 +7297,35 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     touch-action: none;
   }
   body.bt-mobile-replay .bt-m-chart .bt-pane-split {
+    touch-action: pan-y;
+    overscroll-behavior: auto;
+  }
+  body.bt-mobile-replay .bt-m-chart .bt-pane-split.is-grip {
     touch-action: none;
+    background: color-mix(in srgb, var(--accent) 28%, var(--surface));
+  }
+  body.bt-mobile-replay .bt-m-chart .bt-pane-split.is-grip::before {
+    top: 0;
+    height: 100%;
+    background: color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  body.bt-mobile-replay .bt-m-chart .bt-pane-split.is-grip::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    top: 50%;
+    width: 46px;
+    height: 12px;
+    transform: translate(-50%, -50%);
+    border-radius: 999px;
+    border: 1px solid var(--accent);
+    background-color: var(--surface);
+    background-image: radial-gradient(circle, var(--accent) 1.5px, transparent 1.7px);
+    background-size: 12px 12px;
+    background-position: center;
+    background-repeat: repeat-x;
+    box-shadow: 0 1px 4px color-mix(in srgb, var(--bg) 75%, transparent);
   }
   body.bt-mobile-replay .bt-m-chart #chart-pane-b {
     flex: 0 0 40%;
