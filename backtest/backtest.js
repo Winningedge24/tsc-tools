@@ -5682,12 +5682,15 @@
   }
 
   function bind() {
+    document.addEventListener("click", function (event) {
+      var btn = event.target && event.target.closest ? event.target.closest("#theme-light, #theme-dark") : null;
+      if (!btn) return;
+      applySavedTheme(btn.id === "theme-dark" ? "dark" : "light");
+    }, true);
     bindDbHelp();
     bindHistoricalDates();
     fillSelects();
     applySavedTheme(readSavedTheme());
-    if ($("theme-light")) $("theme-light").addEventListener("click", function () { applySavedTheme("light"); });
-    if ($("theme-dark")) $("theme-dark").addEventListener("click", function () { applySavedTheme("dark"); });
     if ($("tv-symbol")) $("tv-symbol").addEventListener("click", openSymbolSwitch);
     if ($("switch-cancel")) $("switch-cancel").addEventListener("click", closeSymbolSwitch);
     if ($("switch-fetch")) $("switch-fetch").addEventListener("click", runSymbolSwitch);

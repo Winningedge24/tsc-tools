@@ -59,6 +59,7 @@
     measure: '<g transform="rotate(-45 12 12)"><rect x="3.2" y="9" width="17.6" height="6" rx="0.9"/><path d="M7 9v2.15M10.3 9v3.15M13.6 9v2.15M16.9 9v3.15"/></g>',
     zoom: '<circle cx="10.2" cy="10.2" r="5.6"/><path d="M14.4 14.4 20.2 20.2M10.2 7.7v5M7.7 10.2h5"/>',
     lock: '<rect x="6" y="11" width="12" height="8.4" rx="1.4"/><path d="M8.6 11V8.1a3.4 3.4 0 0 1 6.8 0V11"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3.2v2.3M12 18.5v2.3M3.2 12h2.3M18.5 12h2.3M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>',
     unlock: '<rect x="6" y="11" width="12" height="8.4" rx="1.4"/><path d="M8.6 11V8.1a3.4 3.4 0 0 1 6.6-1"/>',
     eye: '<path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.2"/>',
     eyebrush: '<path d="M2.2 12.2S5.8 7.6 11.2 7.6 20.2 12.2 20.2 12.2 16.6 16.8 11.2 16.8 2.2 12.2 2.2 12.2z"/><circle cx="11.2" cy="12.2" r="2"/><path d="M16.2 16.4c.7-.8 1.9-.7 2.5.1l.5.7-2.3 2.2-.6-.6c-.7-.8-.8-1.7-.1-2.4z"/>',
@@ -141,6 +142,7 @@
     var crossLock = false;
     var settingsId = "";
     var selectedId = "";
+    var modalState = { id: "", tab: "inputs", snap: null, vwapMode: "", bound: false };
     var legendCollapsed = false;
     var swallowClick = false;
     var pointers = {};
@@ -263,17 +265,205 @@
       return window.matchMedia("(max-width: 1023px)").matches;
     }
 
-    function baseParams(type) {
-      if (type === "ema" || type === "sma") return { length: 20 };
-      if (type === "kc") return { length: 20, mult: 2, atr: 10 };
-      if (type === "bb") return { length: 20, mult: 2 };
-      if (type === "rsi") return { length: 14 };
-      if (type === "macd") return { fast: 12, slow: 26, signal: 9 };
-      if (type === "dmi") return { length: 14, smooth: 14 };
-      return {};
+    var SOURCE_IDS = ["close", "open", "high", "low", "hl2", "hlc3", "ohlc4"];
+    var SOURCE_LABELS = { close: "Close", open: "Open", high: "High", low: "Low", hl2: "HL2", hlc3: "HLC3", ohlc4: "OHLC4" };
+    var SHORT_NAMES = { ema: "EMA", sma: "SMA", vwap: "VWAP", kc: "KC", bb: "BB", volume: "Volume", rsi: "RSI", macd: "MACD", dmi: "DMI" };
+
+    function usesSource(type) {
+      return type === "ema" || type === "sma" || type === "bb" || type === "rsi" || type === "macd" || type === "kc" || type === "vwap";
     }
 
-    function defaultStudy(type) {
+    function defaultSource(type) {
+      return type === "vwap" ? "hlc3" : "close";
+    }
+
+    function sourceOk(value) {
+      return SOURCE_IDS.indexOf(value) !== -1;
+    }
+
+    function timeframeMap(raw) {
+      var map = {};
+      var list = engine && engine.TIMEFRAMES ? engine.TIMEFRAMES : [];
+      for (var i = 0; i < list.length; i++) {
+        var id = list[i].id;
+        map[id] = !(raw && raw[id] === false);
+      }
+      return map;
+    }
+
+    function clampOffset(value) {
+      var n = Math.round(Number(value));
+      if (!isFinite(n)) return 0;
+      if (n > 500) return 500;
+      if (n < -500) return -500;
+      return n;
+    }
+
+    function clampWidth(value) {
+      var n = Math.round(Number(value));
+      if (!isFinite(n) || n < 1) return 1;
+      if (n > 4) return 4;
+      return n;
+    }
+
+    function clampOpacity(value, fallback) {
+      var n = Number(value);
+      if (!isFinite(n)) return fallback;
+      if (n < 0) return 0;
+      if (n > 1) return 1;
+      return n;
+    }
+
+    function lineStyleName(value) {
+      if (value === "dashed" || value === "dotted") return value;
+      return "solid";
+    }
+
+    function lineStyleValue(name) {
+      var styles = window.LightweightCharts && LightweightCharts.LineStyle;
+      if (!styles) return 0;
+      if (name === "dashed") return styles.Dashed;
+      if (name === "dotted") return styles.Dotted;
+      return styles.Solid;
+    }
+
+    function baseParams(type) {
+      var params = {};
+      if (type === "ema" || type === "sma") params = { length: 20 };
+      else if (type === "kc") params = { length: 20, mult: 2, atr: 10 };
+      else if (type === "bb") params = { length: 20, mult: 2 };
+      else if (type === "rsi") params = { length: 14 };
+      else if (type === "macd") params = { fast: 12, slow: 26, signal: 9 };
+      else if (type === "dmi") params = { length: 14, smooth: 14 };
+      if (usesSource(type)) params.source = defaultSource(type);
+      params.offset = 0;
+      return params;
+    }
+
+    function makePlot(id, label, color, width, histogram) {
+      return {
+        id: id,
+        label: label,
+        visible: true,
+        color: color,
+        width: width || (histogram ? 1 : 2),
+        style: "solid",
+        priceLine: false,
+        lastValue: !histogram,
+        histogram: !!histogram
+      };
+    }
+
+    function defaultPlots(type, study) {
+      var color = study.color;
+      var color2 = study.color2;
+      var color3 = study.color3;
+      var signal = study.signalColor || "#9a6b12";
+      if (type === "bb" || type === "kc") {
+        return [makePlot("upper", "Upper", color, 1), makePlot("basis", "Basis", color, 2), makePlot("lower", "Lower", color, 1)];
+      }
+      if (type === "macd") {
+        var look = theme();
+        var hist = makePlot("hist", "Histogram", look.up, 1, true);
+        hist.colorDown = look.down;
+        return [hist, makePlot("macd", "MACD", color, 2), makePlot("signal", "Signal", signal, 2)];
+      }
+      if (type === "dmi") {
+        return [makePlot("plus", "+DI", color, 2), makePlot("minus", "−DI", color2, 2), makePlot("adx", "ADX", color3, 2)];
+      }
+      if (type === "volume") return [makePlot("up", "Up", color, 1, true), makePlot("down", "Down", color2, 1, true)];
+      return [makePlot("line", SHORT_NAMES[type] || "Line", color, 2)];
+    }
+
+    function plotById(study, id) {
+      var plots = study && study.plots ? study.plots : [];
+      for (var i = 0; i < plots.length; i++) if (plots[i].id === id) return plots[i];
+      return null;
+    }
+
+    function mergePlots(type, study, rawPlots) {
+      var plots = defaultPlots(type, study);
+      if (!rawPlots || !rawPlots.length) return plots;
+      plots.forEach(function (plot) {
+        var raw = null;
+        for (var i = 0; i < rawPlots.length; i++) if (rawPlots[i] && rawPlots[i].id === plot.id) raw = rawPlots[i];
+        if (!raw) return;
+        if (raw.visible === false) plot.visible = false;
+        var color = safeColor(raw.color, "");
+        if (color) plot.color = color;
+        if (raw.width != null) plot.width = clampWidth(raw.width);
+        plot.style = lineStyleName(raw.style);
+        plot.priceLine = raw.priceLine === true;
+        if (raw.lastValue === false) plot.lastValue = false;
+        if (plot.histogram) {
+          var down = safeColor(raw.colorDown, "");
+          if (down) plot.colorDown = down;
+        }
+      });
+      return plots;
+    }
+
+    function syncLegacyColors(study) {
+      if (!study) return;
+      function color(id, fallback) {
+        var plot = plotById(study, id);
+        return plot && plot.color ? plot.color : fallback;
+      }
+      if (study.type === "dmi") {
+        study.color = color("plus", study.color);
+        study.color2 = color("minus", study.color2);
+        study.color3 = color("adx", study.color3);
+      } else if (study.type === "macd") {
+        study.color = color("macd", study.color);
+        study.signalColor = color("signal", study.signalColor);
+      } else if (study.type === "volume") {
+        study.color = color("up", study.color);
+        study.color2 = color("down", study.color2);
+      } else if (study.type === "bb" || study.type === "kc") {
+        study.color = color("basis", study.color);
+      } else if (study.plots && study.plots[0]) study.color = study.plots[0].color;
+    }
+
+    function barPrice(bar, name) {
+      if (!bar) return null;
+      var open = bar.o != null ? bar.o : bar.open;
+      var high = bar.h != null ? bar.h : bar.high;
+      var low = bar.l != null ? bar.l : bar.low;
+      var close = bar.c != null ? bar.c : bar.close;
+      if (name === "open") return open;
+      if (name === "high") return high;
+      if (name === "low") return low;
+      if (name === "hl2") return (Number(high) + Number(low)) / 2;
+      if (name === "hlc3") return (Number(high) + Number(low) + Number(close)) / 3;
+      if (name === "ohlc4") return (Number(open) + Number(high) + Number(low) + Number(close)) / 4;
+      return close;
+    }
+
+    function priceSeries(candles, name) {
+      var out = new Array(candles.length);
+      for (var i = 0; i < candles.length; i++) out[i] = barPrice(candles[i], name);
+      return out;
+    }
+
+    function timeframeAllows(study) {
+      if (!study) return false;
+      var tf = S.tf || "1m";
+      var map = study.timeframes;
+      if (map && map[tf] === false) return false;
+      return true;
+    }
+
+    function studyShown(study) {
+      return !!(study && study.visible !== false && timeframeAllows(study));
+    }
+
+    function defaultFill(type) {
+      if (type === "volume") return 0.45;
+      if (type === "macd") return 0.75;
+      return 0.12;
+    }
+
+    function defaultStudy(type, opts) {
       var look = theme();
       var color = look.accent;
       var color2 = look.down;
@@ -293,13 +483,15 @@
         color2 = look.down;
         color3 = "#9a6b12";
       }
-      var count = 0;
-      S.studies.forEach(function (study) { if (study.type === type) count++; });
-      if (type === "ema" || type === "sma" || type === "kc" || type === "bb") {
-        var cycle = ["#9a6b12", "#3d5c73", "#5c4d7a", look.accent];
-        color = cycle[count % cycle.length];
+      if (!opts || !opts.stable) {
+        var count = 0;
+        S.studies.forEach(function (study) { if (study.type === type) count++; });
+        if (type === "ema" || type === "sma" || type === "kc" || type === "bb") {
+          var cycle = ["#9a6b12", "#3d5c73", "#5c4d7a", look.accent];
+          color = cycle[count % cycle.length];
+        }
       }
-      return {
+      var study = {
         id: deps.uid("ind"),
         type: type,
         visible: true,
@@ -307,8 +499,12 @@
         color2: color2,
         color3: color3,
         signalColor: signalColor,
-        params: baseParams(type)
+        params: baseParams(type),
+        fillOpacity: defaultFill(type),
+        timeframes: timeframeMap(null)
       };
+      study.plots = defaultPlots(type, study);
+      return study;
     }
 
     function defaultStudies() {
@@ -334,9 +530,15 @@
       study.color3 = safeColor(raw.color3, study.color3);
       study.signalColor = safeColor(raw.signalColor, study.signalColor);
       Object.keys(study.params).forEach(function (key) {
+        if (key === "source") return;
         var n = Number(raw.params && raw.params[key]);
-        if (isFinite(n)) study.params[key] = n;
+        if (isFinite(n)) study.params[key] = key === "offset" ? clampOffset(n) : n;
       });
+      if (raw.params && sourceOk(raw.params.source)) study.params.source = raw.params.source;
+      if (raw.fillOpacity != null && isFinite(Number(raw.fillOpacity))) study.fillOpacity = clampOpacity(Number(raw.fillOpacity), study.fillOpacity);
+      study.timeframes = timeframeMap(raw.timeframes);
+      study.plots = mergePlots(raw.type, study, raw.plots);
+      syncLegacyColors(study);
       return study;
     }
 
@@ -361,8 +563,24 @@
 
     function captureIndicators() {
       return S.studies.map(function (study) {
+        syncLegacyColors(study);
         var params = {};
         Object.keys(study.params || {}).forEach(function (key) { params[key] = study.params[key]; });
+        var plots = (study.plots || []).map(function (plot) {
+          var copy = {
+            id: plot.id,
+            visible: plot.visible !== false,
+            color: plot.color,
+            width: clampWidth(plot.width),
+            style: lineStyleName(plot.style),
+            priceLine: !!plot.priceLine,
+            lastValue: plot.lastValue !== false
+          };
+          if (plot.colorDown) copy.colorDown = plot.colorDown;
+          return copy;
+        });
+        var timeframes = {};
+        Object.keys(study.timeframes || {}).forEach(function (key) { timeframes[key] = study.timeframes[key] !== false; });
         return {
           id: study.id,
           type: study.type,
@@ -371,7 +589,10 @@
           color2: study.color2,
           color3: study.color3,
           signalColor: study.signalColor,
-          params: params
+          params: params,
+          plots: plots,
+          fillOpacity: study.fillOpacity,
+          timeframes: timeframes
         };
       });
     }
@@ -483,8 +704,103 @@
           if (w > 0 && h > 0) chart.resize(w, h);
         }).observe(el);
       }
+      el.addEventListener("dblclick", function (event) {
+        if (event.target && event.target.closest && event.target.closest(".bt-pane-legend, button, a, input, select, textarea")) return;
+        if (drawings && drawings.isPlacing && drawings.isPlacing()) return;
+        var hitId = indicatorAt(chart, el, event);
+        if (!hitId) return;
+        event.preventDefault();
+        event.stopPropagation();
+        openIndicatorModal(hitId);
+      });
       panes[kind] = { kind: kind, el: el, chart: chart, crossSeries: null };
       return panes[kind];
+    }
+
+    function cachedDisplay(study, idx) {
+      var cache = S.studyCache && S.studyCache[study.id];
+      if (!cache) return null;
+      var off = (study.params && study.params.offset) || 0;
+      var src = idx - off;
+      if (src < 0 || src >= cache.length) return null;
+      return cache[src];
+    }
+
+    function seriesNumbers(study, point, idx) {
+      if (study.type === "volume") {
+        var row = S.painted && S.painted[idx];
+        return [row ? row.volume : null];
+      }
+      if (point == null) return [];
+      if (study.type === "kc" || study.type === "bb") return [point.upper, point.mid, point.lower];
+      if (study.type === "macd") return [point.hist, point.macd, point.signal];
+      if (study.type === "dmi") return [point.plus, point.minus, point.adx];
+      if (typeof point === "number") return [point];
+      return [];
+    }
+
+    function indicatorAt(chart, el, event) {
+      if (!chart || !el || !S.painted || !S.painted.length) return "";
+      var rect = el.getBoundingClientRect();
+      var x = event.clientX - rect.left;
+      var y = event.clientY - rect.top;
+      if (x < 0 || y < 0 || x > rect.width || y > rect.height) return "";
+      var scaleW = 0;
+      var timeH = 0;
+      try { scaleW = chart.priceScale("right").width() || 0; } catch (err) { scaleW = 0; }
+      try { timeH = chart.timeScale().height() || 0; } catch (err2) { timeH = 0; }
+      if (scaleW > 0 && x >= rect.width - scaleW) return "";
+      if (timeH > 0 && y >= rect.height - timeH) return "";
+      var logical = null;
+      try { logical = chart.timeScale().coordinateToLogical(x); } catch (err3) { logical = null; }
+      if (logical == null || !isFinite(logical)) return "";
+      var idx = Math.round(logical);
+      if (idx < 0) idx = 0;
+      if (idx >= S.painted.length) idx = S.painted.length - 1;
+      var bar = S.painted[idx];
+      if (!bar) return "";
+      var tx = null;
+      try { tx = chart.timeScale().timeToCoordinate(bar.time); } catch (err4) { tx = null; }
+      if (tx == null || !isFinite(tx)) return "";
+      var bestId = "";
+      var best = 11;
+      S.studies.forEach(function (study) {
+        if (!studyShown(study)) return;
+        var slot = slots[study.id];
+        if (!slot || slot.chart !== chart) return;
+        var nums = seriesNumbers(study, cachedDisplay(study, idx), idx);
+        for (var s = 0; s < slot.series.length; s++) {
+          var plot = study.plots ? study.plots[s] : null;
+          if (study.type !== "volume" && plot && plot.visible === false) continue;
+          if (study.type === "volume") {
+            var upPlot = plotById(study, "up");
+            var downPlot = plotById(study, "down");
+            if (upPlot && upPlot.visible === false && downPlot && downPlot.visible === false) continue;
+          }
+          var value = nums[s];
+          if (value == null || !isFinite(value)) continue;
+          var py = null;
+          try { py = slot.series[s].priceToCoordinate(value); } catch (err5) { py = null; }
+          if (py == null || !isFinite(py)) continue;
+          var dist = Math.abs(py - y);
+          var histogram = (plot && plot.histogram) || study.type === "volume" || (study.type === "macd" && s === 0);
+          if (histogram) {
+            var base = null;
+            try { base = slot.series[s].priceToCoordinate(0); } catch (err6) { base = null; }
+            if (base != null && isFinite(base)) {
+              var top = Math.min(py, base);
+              var bot = Math.max(py, base);
+              if (y >= top && y <= bot) dist = Math.min(dist, 3);
+              else dist = Math.min(dist, y < top ? top - y : y - bot);
+            }
+          }
+          if (dist <= 10 && dist < best) {
+            best = dist;
+            bestId = study.id;
+          }
+        }
+      });
+      return bestId;
     }
 
     function dropPane(kind) {
@@ -585,24 +901,47 @@
       delete slots[id];
     }
 
+    function plotOptions(plot, show) {
+      var on = !!(show && (!plot || plot.visible !== false));
+      var width = plot ? clampWidth(plot.width) : 2;
+      var style = lineStyleValue(plot ? plot.style : "solid");
+      return {
+        color: plot && plot.color ? plot.color : "#0f5c56",
+        lineWidth: width,
+        lineStyle: style,
+        lineVisible: on,
+        visible: on,
+        priceLineVisible: on && !!(plot && plot.priceLine),
+        lastValueVisible: on && (!plot || plot.lastValue !== false),
+        crosshairMarkerVisible: false
+      };
+    }
+
     function styleStudy(study) {
       var slot = slots[study.id];
       if (!slot) return;
-      var show = study.visible !== false;
-      if (study.type === "ema" || study.type === "sma" || study.type === "vwap" || study.type === "rsi") {
-        slot.series[0].applyOptions({ color: study.color, lineVisible: show, lastValueVisible: show });
-      } else if (study.type === "kc" || study.type === "bb") {
-        slot.series.forEach(function (series, idx) {
-          series.applyOptions({ color: study.color, lineWidth: idx === 1 ? 2 : 1, lineVisible: show, lastValueVisible: show });
-        });
-      } else if (study.type === "macd") {
-        slot.series[1].applyOptions({ color: study.color, lineVisible: show, lastValueVisible: show });
-        slot.series[2].applyOptions({ color: study.signalColor || "#9a6b12", lineVisible: show, lastValueVisible: show });
-      } else if (study.type === "dmi") {
-        slot.series[0].applyOptions({ color: study.color, lineVisible: show, lastValueVisible: show });
-        slot.series[1].applyOptions({ color: study.color2 || theme().down, lineVisible: show, lastValueVisible: show });
-        slot.series[2].applyOptions({ color: study.color3 || "#9a6b12", lineVisible: show, lastValueVisible: show });
+      var show = studyShown(study);
+      if (study.type === "volume") {
+        if (S.volume) {
+          try { S.volume.applyOptions({ visible: show, priceLineVisible: false, lastValueVisible: false }); } catch (err) { /* series gone */ }
+        }
+        return;
       }
+      slot.series.forEach(function (series, idx) {
+        var plot = study.plots ? study.plots[idx] : null;
+        if (plot && plot.histogram) {
+          var histOn = show && plot.visible !== false;
+          try {
+            series.applyOptions({
+              visible: histOn,
+              priceLineVisible: false,
+              lastValueVisible: histOn && plot.lastValue !== false
+            });
+          } catch (err2) { /* series gone */ }
+          return;
+        }
+        try { series.applyOptions(plotOptions(plot, show)); } catch (err3) { /* series gone */ }
+      });
     }
 
     function sync() {
@@ -642,11 +981,17 @@
       return out;
     }
 
-    function overlayPoints(rows, values, pick) {
+    function shiftedRaw(values, index, offset) {
+      var src = index - (offset | 0);
+      if (!values || src < 0 || src >= values.length) return null;
+      return values[src];
+    }
+
+    function overlayPoints(rows, values, pick, offset) {
       var data = [];
       var last = -1;
       for (var i = 0; i < rows.length; i++) {
-        var raw = values ? values[i] : null;
+        var raw = shiftedRaw(values, i, offset);
         var value = raw == null ? null : (pick ? pick(raw) : raw);
         if (value == null || !isFinite(value) || rows[i].time <= last) continue;
         last = rows[i].time;
@@ -655,14 +1000,14 @@
       return data;
     }
 
-    function panePoints(rows, values, pick) {
+    function panePoints(rows, values, pick, offset) {
       var data = [];
       var last = -1;
       for (var i = 0; i < rows.length; i++) {
         var t = rows[i].time;
         if (t <= last) continue;
         last = t;
-        var raw = values ? values[i] : null;
+        var raw = shiftedRaw(values, i, offset);
         var value = raw == null ? null : (pick ? pick(raw) : raw);
         if (value == null || !isFinite(value)) data.push({ time: t });
         else data.push({ time: t, value: value });
@@ -670,7 +1015,21 @@
       return data;
     }
 
-    function computeVwap(candles) {
+    function vwapSourcePush(state, bar, mode, price) {
+      var key = engine.sessionKey(bar.t, mode);
+      if (key !== state.key) {
+        state.key = key;
+        state.pv = 0;
+        state.v = 0;
+      }
+      var weight = bar.v > 0 ? bar.v : 1;
+      var px = price != null && isFinite(price) ? price : (bar.h + bar.l + bar.c) / 3;
+      state.pv += px * weight;
+      state.v += weight;
+      return state.v ? state.pv / state.v : px;
+    }
+
+    function computeVwap(candles, sourceName) {
       var values = new Array(candles.length);
       var acc = { key: null, pv: 0, v: 0, last: null };
       var end = -1;
@@ -679,11 +1038,14 @@
       end = candles[candles.length - 1].to;
       if (start == null || end == null) return { values: values, acc: acc, bar: -1 };
       var mode = S.vwapMode || "globex";
+      var custom = sourceName && sourceName !== "hlc3";
       var key0 = engine.sessionKey(S.bars[start].t, mode);
       while (start > 0 && engine.sessionKey(S.bars[start - 1].t, mode) === key0) start--;
       var ci = 0;
       for (var i = start; i <= end && i < S.bars.length; i++) {
-        var value = engine.vwapPush(acc, S.bars[i], mode);
+        var value = custom
+          ? vwapSourcePush(acc, S.bars[i], mode, barPrice(S.bars[i], sourceName))
+          : engine.vwapPush(acc, S.bars[i], mode);
         acc.last = value;
         while (ci < candles.length && candles[ci].to === i) {
           values[ci] = value;
@@ -704,18 +1066,31 @@
 
     function studyKey(study) {
       var p = study.params || {};
-      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", S.vwapMode || ""].join("|");
+      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.source || "", p.offset || 0, S.vwapMode || ""].join("|");
     }
 
     function fullStudy(study, all) {
       var p = study.params || {};
-      var fullCloses = closes(all);
-      if (study.type === "ema") return engine.ema(fullCloses, p.length || 20);
-      if (study.type === "sma") return engine.sma(fullCloses, p.length || 20);
-      if (study.type === "kc") return engine.keltner(all, p.length || 20, p.atr || 10, p.mult == null ? 2 : p.mult);
-      if (study.type === "bb") return engine.bollinger(fullCloses, p.length || 20, p.mult == null ? 2 : p.mult);
-      if (study.type === "rsi") return engine.rsi(fullCloses, p.length || 14);
-      if (study.type === "macd") return engine.macd(fullCloses, p.fast || 12, p.slow || 26, p.signal || 9);
+      var srcName = p.source || defaultSource(study.type);
+      if (study.type === "ema") return engine.ema(priceSeries(all, srcName), p.length || 20);
+      if (study.type === "sma") return engine.sma(priceSeries(all, srcName), p.length || 20);
+      if (study.type === "kc") {
+        var length = p.length || 20;
+        var atrLen = p.atr || 10;
+        var mult = p.mult == null ? 2 : p.mult;
+        if (srcName === "close") return engine.keltner(all, length, atrLen, mult);
+        var mid = engine.ema(priceSeries(all, srcName), length);
+        var range = engine.atr(all, atrLen);
+        var out = new Array(all.length);
+        for (var i = 0; i < all.length; i++) {
+          if (mid[i] == null || range[i] == null) out[i] = null;
+          else out[i] = { mid: mid[i], upper: mid[i] + mult * range[i], lower: mid[i] - mult * range[i] };
+        }
+        return out;
+      }
+      if (study.type === "bb") return engine.bollinger(priceSeries(all, srcName), p.length || 20, p.mult == null ? 2 : p.mult);
+      if (study.type === "rsi") return engine.rsi(priceSeries(all, srcName), p.length || 14);
+      if (study.type === "macd") return engine.macd(priceSeries(all, srcName), p.fast || 12, p.slow || 26, p.signal || 9);
       if (study.type === "dmi") return engine.dmi(all, p.length || 14, p.smooth || 14);
       return null;
     }
@@ -737,7 +1112,7 @@
     function stepMa(study, hit, all) {
       var p = study.params || {};
       var period = p.length || 20;
-      var close = all[all.length - 1].c;
+      var close = barPrice(all[all.length - 1], p.source || "close");
       if (close == null || !isFinite(close)) return false;
       if (study.type === "ema") {
         if (hit.state == null || !isFinite(hit.state)) return false;
@@ -752,7 +1127,7 @@
       if (study.type === "sma") {
         if (!hit.sum || hit.sum.count !== period) return false;
         var dropped = all.length - 1 - period;
-        var prev = dropped >= 0 ? all[dropped].c : null;
+        var prev = dropped >= 0 ? barPrice(all[dropped], p.source || "close") : null;
         if (prev == null || !isFinite(prev)) return false;
         hit.sum.total += close - prev;
         var avg = hit.sum.total / period;
@@ -789,20 +1164,22 @@
       if (study.type === "sma" && n >= (study.params && study.params.length || 20)) {
         var period = (study.params && study.params.length) || 20;
         var total = 0;
-        for (var i = n - period; i < n; i++) total += all[i].c;
+        var srcName = (study.params && study.params.source) || "close";
+        for (var i = n - period; i < n; i++) total += barPrice(all[i], srcName);
         sum = { count: period, total: total };
       }
       studyMemo[key] = { values: values || [], n: n, t: t, state: state, sum: sum };
       return values || [];
     }
 
-    function takeVwap(view, incremental) {
+    function takeVwap(view, incremental, study) {
       var mode = S.vwapMode || "globex";
-      var key = "vwap|" + mode;
+      var sourceName = (study && study.params && study.params.source) || "hlc3";
+      var key = "vwap|" + mode + "|" + sourceName;
       var hit = studyMemo[key];
       var end = view.length && view[view.length - 1].to != null ? view[view.length - 1].to : -1;
       var lastFrom = view.length ? view[view.length - 1].from : -1;
-      if (incremental && hit && hit.mode === mode && hit.acc && end > hit.bar) {
+      if (sourceName === "hlc3" && incremental && hit && hit.mode === mode && hit.source === sourceName && hit.acc && end > hit.bar) {
         for (var i = hit.bar + 1; i <= end && i < S.bars.length; i++) {
           hit.acc.last = engine.vwapPush(hit.acc, S.bars[i], mode);
         }
@@ -815,20 +1192,24 @@
         hit.lastFrom = lastFrom;
         return hit.values;
       }
-      if (hit && hit.mode === mode && view.length === hit.values.length && end === hit.bar) return hit.values;
-      var built = computeVwap(view);
-      studyMemo[key] = { values: built.values, acc: built.acc, bar: built.bar, mode: mode, lastFrom: lastFrom };
+      if (hit && hit.mode === mode && hit.source === sourceName && view.length === hit.values.length && end === hit.bar) return hit.values;
+      var built = computeVwap(view, sourceName);
+      studyMemo[key] = { values: built.values, acc: built.acc, bar: built.bar, mode: mode, source: sourceName, lastFrom: lastFrom };
       return built.values;
     }
 
     function writeSeries(series, data, incremental) {
       if (!series) return;
       var points = data || [];
-      if (incremental && points.length) {
-        try {
-          series.update(points[points.length - 1]);
-          return;
-        } catch (err) { /* series is empty or the time went backwards */ }
+      if (incremental && points.length > 1) {
+        var existing = 0;
+        try { existing = series.data().length; } catch (err) { existing = 0; }
+        if (existing > 1 && existing >= points.length - 1) {
+          try {
+            series.update(points[points.length - 1]);
+            return;
+          } catch (err2) { /* series is empty or the time went backwards */ }
+        }
       }
       series.setData(points);
     }
@@ -847,8 +1228,10 @@
       S.studies.forEach(function (study) {
         var slot = slots[study.id];
         if (!slot) return;
-        var show = study.visible !== false;
+        var show = studyShown(study);
         var p = study.params || {};
+        var off = p.offset || 0;
+        var live = incremental && !off;
         var action = plan ? plan[study.id] : "";
         if (study.type === "volume") {
           volumeOn = show;
@@ -860,10 +1243,16 @@
             }
             return;
           }
-          if ((flags.skipVolume || action === "keep") && volumeStamp === volKey) return;
-          var up = withAlpha(study.color || look.up, 0.45);
-          var down = withAlpha(study.color2 || look.down, 0.45);
-          if (incremental && rows.length && action !== "style") {
+          var upPlot = plotById(study, "up");
+          var downPlot = plotById(study, "down");
+          var volAlpha = study.fillOpacity == null ? 0.45 : study.fillOpacity;
+          var up = withAlpha((upPlot && upPlot.color) || study.color || look.up, volAlpha);
+          var down = withAlpha((downPlot && downPlot.color) || study.color2 || look.down, volAlpha);
+          var upOn = !upPlot || upPlot.visible !== false;
+          var downOn = !downPlot || downPlot.visible !== false;
+          var volStamp = volKey + "|" + up + "|" + down + "|" + off + "|" + (upOn ? 1 : 0) + (downOn ? 1 : 0);
+          if ((flags.skipVolume || action === "keep") && volumeStamp === volStamp) return;
+          if (live && rows.length && action !== "style" && !off && upOn && downOn) {
             var volRow = rows[rows.length - 1];
             try {
               S.volume.update({
@@ -871,12 +1260,13 @@
                 value: volRow.volume,
                 color: volRow.close >= volRow.open ? up : down
               });
-              volumeStamp = volKey;
+              volumeStamp = volStamp;
               return;
             } catch (errVol) { /* series is empty; upload the window */ }
           }
-          writeSeries(S.volume, volumePoints(rows, up, down), incremental);
-          volumeStamp = volKey;
+          var volPoints = (!off && upOn && downOn) ? volumePoints(rows, up, down) : volumeShifted(rows, up, down, off, upOn, downOn);
+          writeSeries(S.volume, volPoints, live && !off && upOn && downOn);
+          volumeStamp = volStamp;
           return;
         }
         if (action === "keep") {
@@ -885,7 +1275,7 @@
           var keptT = keptN ? all[keptN - 1].t : 0;
           if (kept && kept.n === keptN && kept.t === keptT) {
             S.studyCache[study.id] = viewOf(kept.values || [], keptN, view.length);
-            if (bandMemo[study.id]) S.bandFills.push(bandMemo[study.id]);
+            if (show && bandMemo[study.id]) S.bandFills.push(bandMemo[study.id]);
             return;
           }
         } else if (action === "style") {
@@ -894,77 +1284,99 @@
           if (styled) S.studyCache[study.id] = viewOf(styled.values, all ? all.length : 0, view.length);
           if (bandMemo[study.id]) {
             bandMemo[study.id].color = study.color;
-            S.bandFills.push(bandMemo[study.id]);
+            bandMemo[study.id].opacity = study.fillOpacity;
+            if (show) S.bandFills.push(bandMemo[study.id]);
           }
-          return;
+          if (study.type !== "volume" && study.type !== "macd") return;
         }
         if (study.type === "vwap") {
-          var vwapValues = viewOf(takeVwap(view, incremental), view.length, view.length);
+          var vwapValues = viewOf(takeVwap(view, live, study), view.length, view.length);
           S.studyCache[study.id] = vwapValues;
-          writeSeries(slot.series[0], show ? overlayPoints(rows, vwapValues) : [], incremental);
+          var vwapPlot = plotById(study, "line");
+          writeSeries(slot.series[0], show && (!vwapPlot || vwapPlot.visible !== false) ? overlayPoints(rows, vwapValues, null, off) : [], live);
           return;
         }
-        var values = viewOf(takeStudy(study, all, incremental), all.length, view.length);
+        var values = viewOf(takeStudy(study, all, live), all.length, view.length);
         S.studyCache[study.id] = values || [];
         if (!values) return;
         if (study.type === "kc" || study.type === "bb") {
-          writeSeries(slot.series[0], show ? overlayPoints(rows, values, function (v) { return v && v.upper; }) : [], incremental);
-          writeSeries(slot.series[1], show ? overlayPoints(rows, values, function (v) { return v && v.mid; }) : [], incremental);
-          writeSeries(slot.series[2], show ? overlayPoints(rows, values, function (v) { return v && v.lower; }) : [], incremental);
-          if (show) {
+          var upperPlot = plotById(study, "upper");
+          var basisPlot = plotById(study, "basis");
+          var lowerPlot = plotById(study, "lower");
+          writeSeries(slot.series[0], show && (!upperPlot || upperPlot.visible !== false) ? overlayPoints(rows, values, function (v) { return v && v.upper; }, off) : [], live);
+          writeSeries(slot.series[1], show && (!basisPlot || basisPlot.visible !== false) ? overlayPoints(rows, values, function (v) { return v && v.mid; }, off) : [], live);
+          writeSeries(slot.series[2], show && (!lowerPlot || lowerPlot.visible !== false) ? overlayPoints(rows, values, function (v) { return v && v.lower; }, off) : [], live);
+          if (show && study.fillOpacity > 0) {
             var times = [];
             var upper = [];
             var lower = [];
             for (var i = 0; i < view.length; i++) {
-              if (!values[i]) continue;
+              var band = shiftedRaw(values, i, off);
+              if (!band) continue;
               times.push(view[i].t);
-              upper.push(values[i].upper);
-              lower.push(values[i].lower);
+              upper.push(band.upper);
+              lower.push(band.lower);
             }
-            var fill = { color: study.color, times: times, upper: upper, lower: lower };
+            var fill = { color: (basisPlot && basisPlot.color) || study.color, opacity: study.fillOpacity, times: times, upper: upper, lower: lower };
             bandMemo[study.id] = fill;
             S.bandFills.push(fill);
           }
           return;
         }
         if (study.type === "rsi") {
-          writeSeries(slot.series[0], show ? panePoints(rows, values) : [], incremental);
+          var rsiPlot = plotById(study, "line");
+          writeSeries(slot.series[0], show && (!rsiPlot || rsiPlot.visible !== false) ? panePoints(rows, values, null, off) : [], live);
           return;
         }
         if (study.type === "macd") {
+          var histPlot = plotById(study, "hist");
+          var macdPlot = plotById(study, "macd");
+          var signalPlot = plotById(study, "signal");
+          var histAlpha = study.fillOpacity == null ? 0.75 : study.fillOpacity;
+          var histUp = withAlpha((histPlot && histPlot.color) || look.up, histAlpha);
+          var histDown = withAlpha((histPlot && histPlot.colorDown) || look.down, histAlpha);
           var hist = [];
-          var last = -1;
-          for (var h = 0; h < rows.length; h++) {
-            if (rows[h].time <= last) continue;
-            last = rows[h].time;
-            var point = values[h];
-            if (!point || point.hist == null || !isFinite(point.hist)) hist.push({ time: rows[h].time });
-            else hist.push({
-              time: rows[h].time,
-              value: point.hist,
-              color: point.hist >= 0 ? withAlpha(look.up, 0.75) : withAlpha(look.down, 0.75)
-            });
+          var histOn = show && (!histPlot || histPlot.visible !== false);
+          if (histOn) {
+            var last = -1;
+            for (var h = 0; h < rows.length; h++) {
+              if (rows[h].time <= last) continue;
+              last = rows[h].time;
+              var point = shiftedRaw(values, h, off);
+              if (!point || point.hist == null || !isFinite(point.hist)) hist.push({ time: rows[h].time });
+              else hist.push({ time: rows[h].time, value: point.hist, color: point.hist >= 0 ? histUp : histDown });
+            }
           }
-          writeSeries(slot.series[0], show ? hist : [], incremental);
-          writeSeries(slot.series[1], show ? panePoints(rows, values, function (v) { return v && v.macd; }) : [], incremental);
-          writeSeries(slot.series[2], show ? panePoints(rows, values, function (v) { return v && v.signal; }) : [], incremental);
+          writeSeries(slot.series[0], hist, live);
+          writeSeries(slot.series[1], show && (!macdPlot || macdPlot.visible !== false) ? panePoints(rows, values, function (v) { return v && v.macd; }, off) : [], live);
+          writeSeries(slot.series[2], show && (!signalPlot || signalPlot.visible !== false) ? panePoints(rows, values, function (v) { return v && v.signal; }, off) : [], live);
           return;
         }
         if (study.type === "dmi") {
-          writeSeries(slot.series[0], show ? panePoints(rows, values, function (v) { return v && v.plus; }) : [], incremental);
-          writeSeries(slot.series[1], show ? panePoints(rows, values, function (v) { return v && v.minus; }) : [], incremental);
-          writeSeries(slot.series[2], show ? panePoints(rows, values, function (v) { return v && v.adx; }) : [], incremental);
+          var plusPlot = plotById(study, "plus");
+          var minusPlot = plotById(study, "minus");
+          var adxPlot = plotById(study, "adx");
+          writeSeries(slot.series[0], show && (!plusPlot || plusPlot.visible !== false) ? panePoints(rows, values, function (v) { return v && v.plus; }, off) : [], live);
+          writeSeries(slot.series[1], show && (!minusPlot || minusPlot.visible !== false) ? panePoints(rows, values, function (v) { return v && v.minus; }, off) : [], live);
+          writeSeries(slot.series[2], show && (!adxPlot || adxPlot.visible !== false) ? panePoints(rows, values, function (v) { return v && v.adx; }, off) : [], live);
           return;
         }
-        writeSeries(slot.series[0], show ? overlayPoints(rows, values) : [], incremental);
+        var linePlot = plotById(study, "line");
+        writeSeries(slot.series[0], show && (!linePlot || linePlot.visible !== false) ? overlayPoints(rows, values, null, off) : [], live);
       });
-      if (incremental) return;
-      try {
-        S.chart.priceScale("right").applyOptions({
-          scaleMargins: { top: 0.08, bottom: volumeOn ? 0.22 : 0.08 }
-        });
-      } catch (err) { /* chart not ready */ }
-      refreshPanes();
+      if (!incremental) {
+        try {
+          S.chart.priceScale("right").applyOptions({
+            scaleMargins: { top: 0.08, bottom: volumeOn ? 0.22 : 0.08 }
+          });
+        } catch (err) { /* chart not ready */ }
+        refreshPanes();
+      }
+      var legRows = document.querySelectorAll(".bt-leg[data-study]");
+      for (var leg = 0; leg < legRows.length; leg++) {
+        var legStudy = findStudy(legRows[leg].getAttribute("data-study"));
+        legRows[leg].classList.toggle("is-tf-off", !!(legStudy && legStudy.visible !== false && !timeframeAllows(legStudy)));
+      }
     }
 
     function signedDollars(value) {
@@ -1193,18 +1605,38 @@
       return "";
     }
 
+    function sourceTag(study) {
+      if (!usesSource(study.type) || study.type === "vwap") return "";
+      var src = (study.params && study.params.source) || defaultSource(study.type);
+      return " " + src;
+    }
+
+    function offsetTag(study) {
+      var off = (study.params && study.params.offset) || 0;
+      if (!off) return "";
+      return off > 0 ? " +" + off : " " + off;
+    }
+
+    function titleOf(study) {
+      return SHORT_NAMES[study.type] || study.type;
+    }
+
     function labelOf(study) {
       var p = study.params || {};
-      var src = " close";
-      if (study.type === "ema") return "EMA " + p.length + src;
-      if (study.type === "sma") return "SMA " + p.length + src;
-      if (study.type === "vwap") return "VWAP";
-      if (study.type === "kc") return "KC " + p.length + " " + p.mult + src;
-      if (study.type === "bb") return "BB " + p.length + " " + p.mult + src;
-      if (study.type === "volume") return "Vol";
-      if (study.type === "rsi") return "RSI " + p.length + src;
-      if (study.type === "macd") return "MACD " + p.fast + " " + p.slow + src;
-      if (study.type === "dmi") return "DMI " + p.length + " " + p.smooth;
+      var src = sourceTag(study);
+      var off = offsetTag(study);
+      if (study.type === "ema") return "EMA " + p.length + src + off;
+      if (study.type === "sma") return "SMA " + p.length + src + off;
+      if (study.type === "vwap") {
+        var vwapSrc = (p.source || "hlc3") === "hlc3" ? "" : " " + p.source;
+        return "VWAP" + vwapSrc + off;
+      }
+      if (study.type === "kc") return "KC " + p.length + " " + p.mult + src + off;
+      if (study.type === "bb") return "BB " + p.length + " " + p.mult + src + off;
+      if (study.type === "volume") return "Vol" + off;
+      if (study.type === "rsi") return "RSI " + p.length + src + off;
+      if (study.type === "macd") return "MACD " + p.fast + " " + p.slow + " " + p.signal + src + off;
+      if (study.type === "dmi") return "DMI " + p.length + " " + p.smooth + off;
       return study.type;
     }
 
@@ -1231,27 +1663,36 @@
       var value = cache ? cache[idx] : null;
       if (value == null) return blank;
       if (study.type === "kc" || study.type === "bb") {
+        var upperPlot = plotById(study, "upper");
+        var basisPlot = plotById(study, "basis");
+        var lowerPlot = plotById(study, "lower");
         return [
-          part(deps.px(value.upper), study.color),
-          part(deps.px(value.mid), study.color),
-          part(deps.px(value.lower), study.color)
+          part(deps.px(value.upper), upperPlot ? upperPlot.color : study.color),
+          part(deps.px(value.mid), basisPlot ? basisPlot.color : study.color),
+          part(deps.px(value.lower), lowerPlot ? lowerPlot.color : study.color)
         ];
       }
       if (study.type === "macd") {
         var tone = theme();
-        var histColor = value.hist == null ? study.color : (value.hist >= 0 ? tone.up : tone.down);
+        var histPlot = plotById(study, "hist");
+        var macdPlot = plotById(study, "macd");
+        var signalPlot = plotById(study, "signal");
+        var histColor = value.hist == null ? study.color : (value.hist >= 0 ? ((histPlot && histPlot.color) || tone.up) : ((histPlot && histPlot.colorDown) || tone.down));
         return [
-          part(deps.px(value.macd), study.color),
-          part(value.signal == null ? "—" : deps.px(value.signal), study.signalColor || "#9a6b12"),
+          part(deps.px(value.macd), macdPlot ? macdPlot.color : study.color),
+          part(value.signal == null ? "—" : deps.px(value.signal), signalPlot ? signalPlot.color : (study.signalColor || "#9a6b12")),
           part(value.hist == null ? "—" : deps.px(value.hist), histColor)
         ];
       }
       if (study.type === "dmi") {
         var ink = theme();
+        var plusPlot = plotById(study, "plus");
+        var minusPlot = plotById(study, "minus");
+        var adxPlot = plotById(study, "adx");
         return [
-          part(value.plus == null ? "—" : deps.px(value.plus), study.color),
-          part(value.minus == null ? "—" : deps.px(value.minus), study.color2 || ink.down),
-          part(value.adx == null ? "—" : deps.px(value.adx), study.color3 || "#9a6b12")
+          part(value.plus == null ? "—" : deps.px(value.plus), plusPlot ? plusPlot.color : study.color),
+          part(value.minus == null ? "—" : deps.px(value.minus), minusPlot ? minusPlot.color : (study.color2 || ink.down)),
+          part(value.adx == null ? "—" : deps.px(value.adx), adxPlot ? adxPlot.color : (study.color3 || "#9a6b12"))
         ];
       }
       if (typeof value !== "number") return blank;
@@ -1332,6 +1773,7 @@
 
     function rowHtml(study) {
       var off = study.visible === false ? " is-off" : "";
+      var tfOff = study.visible !== false && !timeframeAllows(study) ? " is-tf-off" : "";
       var selected = study.id === selectedId ? " is-selected" : "";
       var name = deps.esc(labelOf(study));
       var id = deps.esc(study.id);
@@ -1340,15 +1782,15 @@
       for (var i = 0; i < count; i++) {
         parts += '<span class="bt-leg-val" data-leg-val="' + id + '" data-leg-part="' + i + '"></span>';
       }
-      return '<div class="bt-leg' + off + selected + '" data-study="' + id + '">' +
+      return '<div class="bt-leg' + off + tfOff + selected + '" data-study="' + id + '">' +
         '<button type="button" class="bt-leg-hit" data-act="select" data-id="' + id + '">' +
         '<span class="bt-leg-name">' + name + "</span>" +
         '<span class="bt-leg-vals">' + parts + "</span>" +
         "</button>" +
         '<span class="bt-leg-tools">' +
         '<button type="button" class="bt-iconbtn" data-act="eye" data-id="' + id + '" aria-label="' + (study.visible === false ? "Show " : "Hide ") + name + '"></button>' +
-        '<button type="button" class="bt-iconbtn" data-act="gear" data-id="' + id + '" aria-expanded="' + (settingsId === study.id ? "true" : "false") + '" aria-label="Settings for ' + name + '">⚙</button>' +
-        '<button type="button" class="bt-iconbtn" data-act="x" data-id="' + id + '" aria-label="Remove ' + name + '">×</button>' +
+        '<button type="button" class="bt-iconbtn" data-act="gear" data-id="' + id + '" aria-expanded="' + (modalState.id === study.id ? "true" : "false") + '" aria-label="Settings for ' + name + '" title="Settings">' + icon("gear") + "</button>" +
+        '<button type="button" class="bt-iconbtn" data-act="x" data-id="' + id + '" aria-label="Remove ' + name + '" title="Remove">×</button>' +
         "</span></div>";
     }
 
@@ -1438,123 +1880,319 @@
       return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.4"/></svg>';
     }
 
-    function field(study, key, label, step, min, max) {
-      var value = study.params[key];
-      return '<label>' + label + '<input data-param="' + key + '" type="number" min="' + min + '" max="' + max + '" step="' + step + '" value="' + deps.esc(value) + '"></label>';
-    }
-
-    function colorField(key, label, value) {
-      return '<label>' + label + '<input data-color="' + key + '" type="color" value="' + deps.esc(value || "#0f5c56") + '"></label>';
-    }
-
-    function placeSettings(study) {
-      var host = $("study-settings");
-      if (!host) return;
-      var open = document.querySelectorAll(".bt-pane.is-settings");
-      for (var i = 0; i < open.length; i++) open[i].classList.remove("is-settings");
-      var menu = $("ind-menu");
-      var slot = $("ind-settings");
-      if (menu && slot && !menu.hidden && document.body.classList.contains("bt-mobile-replay")) {
-        if (host.parentNode !== slot) slot.appendChild(host);
-        return;
-      }
-      var parent = $("legend");
-      var kind = paneKind(study);
-      if (kind && panes[kind]) {
-        var box = panes[kind].el.querySelector(".bt-pane-legend");
-        if (box) {
-          parent = box;
-          panes[kind].el.classList.add("is-settings");
-        }
-      }
-      if (parent && host.parentNode !== parent) parent.appendChild(host);
+    function numField(key, label, value, step, min, max) {
+      return '<label class="bt-ind-row"><span>' + label + '</span><input data-in="' + key + '" type="number" min="' + min + '" max="' + max + '" step="' + step + '" value="' + deps.esc(value) + '"></label>';
     }
 
     function renderSettings() {
       var host = $("study-settings");
       if (!host) return;
-      var study = settingsId ? findStudy(settingsId) : null;
-      if (!study) {
-        placeSettings(null);
-        host.hidden = true;
-        host.innerHTML = "";
-        markGears();
-        return;
+      host.hidden = true;
+      host.innerHTML = "";
+      var open = document.querySelectorAll(".bt-pane.is-settings");
+      for (var i = 0; i < open.length; i++) open[i].classList.remove("is-settings");
+    }
+
+    function replaceStudy(study, next) {
+      var id = study.id;
+      Object.keys(study).forEach(function (key) { delete study[key]; });
+      Object.keys(next).forEach(function (key) { study[key] = next[key]; });
+      study.id = id;
+    }
+
+    function hideModal() {
+      modalState.id = "";
+      modalState.snap = null;
+      settingsId = "";
+      var host = $("ind-modal");
+      if (host) host.hidden = true;
+      markGears();
+    }
+
+    function previewStudy() {
+      var study = findStudy(modalState.id);
+      if (study) syncLegacyColors(study);
+      sync();
+      if (deps.repaint) deps.repaint();
+      else changed();
+    }
+
+    function cancelModal() {
+      var id = modalState.id;
+      var snap = modalState.snap;
+      var mode = modalState.vwapMode;
+      hideModal();
+      var study = id ? findStudy(id) : null;
+      if (study && snap) {
+        replaceStudy(study, snap);
+        if (study.type === "vwap") S.vwapMode = mode || "globex";
+        sync();
+        if (deps.repaint) deps.repaint();
       }
-      placeSettings(study);
-      var html = '<div class="bt-settings-head"><strong>' + deps.esc(labelOf(study)) + '</strong><button type="button" class="bt-iconbtn" data-act="settings-close" aria-label="Close settings">×</button></div><div class="bt-settings-grid">';
+      paintSelection();
+    }
+
+    function okModal() {
+      var study = findStudy(modalState.id);
+      if (study) syncLegacyColors(study);
+      hideModal();
+      sync();
+      touch();
+      paintSelection();
+    }
+
+    function defaultsModal() {
+      var study = findStudy(modalState.id);
+      if (!study) return;
+      var fresh = defaultStudy(study.type, { stable: true });
+      fresh.id = study.id;
+      replaceStudy(study, fresh);
+      if (study.type === "vwap") S.vwapMode = "globex";
+      paintModal();
+      previewStudy();
+    }
+
+    function sourceSelect(study) {
+      var current = (study.params && study.params.source) || defaultSource(study.type);
+      var html = '<label class="bt-ind-row"><span>Source</span><select data-in="source">';
+      SOURCE_IDS.forEach(function (id) {
+        html += '<option value="' + id + '"' + (id === current ? " selected" : "") + ">" + SOURCE_LABELS[id] + "</option>";
+      });
+      return html + "</select></label>";
+    }
+
+    function inputsHtml(study) {
       var p = study.params || {};
-      if (study.type === "ema" || study.type === "sma" || study.type === "rsi") html += field(study, "length", "Length", "1", "1", "400");
+      var html = "";
+      if (study.type === "ema" || study.type === "sma" || study.type === "rsi") html += numField("length", "Length", p.length, "1", "1", "400");
       if (study.type === "kc") {
-        html += field(study, "length", "EMA length", "1", "1", "400");
-        html += field(study, "atr", "ATR length", "1", "1", "200");
-        html += field(study, "mult", "ATR multiple", "0.1", "0.1", "10");
+        html += numField("length", "Length", p.length, "1", "1", "400");
+        html += numField("mult", "Multiplier", p.mult, "0.1", "0.1", "10");
+        html += numField("atr", "ATR length", p.atr, "1", "1", "200");
       }
       if (study.type === "bb") {
-        html += field(study, "length", "Length", "1", "1", "400");
-        html += field(study, "mult", "StdDev", "0.1", "0.1", "10");
+        html += numField("length", "Length", p.length, "1", "1", "400");
+        html += numField("mult", "StdDev", p.mult, "0.1", "0.1", "10");
       }
       if (study.type === "macd") {
-        html += field(study, "fast", "Fast", "1", "1", "200");
-        html += field(study, "slow", "Slow", "1", "1", "400");
-        html += field(study, "signal", "Signal", "1", "1", "200");
+        html += numField("fast", "Fast", p.fast, "1", "1", "200");
+        html += numField("slow", "Slow", p.slow, "1", "1", "400");
+        html += numField("signal", "Signal", p.signal, "1", "1", "200");
       }
       if (study.type === "dmi") {
-        html += field(study, "length", "DI length", "1", "1", "200");
-        html += field(study, "smooth", "ADX smoothing", "1", "1", "200");
+        html += numField("length", "DI length", p.length, "1", "1", "200");
+        html += numField("smooth", "ADX smoothing", p.smooth, "1", "1", "200");
       }
       if (study.type === "vwap") {
-        html += '<label>Session<select data-vwap-mode><option value="globex"' + (S.vwapMode !== "utc" ? " selected" : "") + '>Globex 18:00 ET</option><option value="utc"' + (S.vwapMode === "utc" ? " selected" : "") + ">UTC day</option></select></label>";
+        html += '<label class="bt-ind-row"><span>Session</span><select data-vwap-mode><option value="globex"' + (S.vwapMode !== "utc" ? " selected" : "") + ">Globex 18:00 ET</option><option value=\"utc\"" + (S.vwapMode === "utc" ? " selected" : "") + ">UTC day</option></select></label>";
       }
-      html += colorField("color", study.type === "dmi" ? "+DI" : study.type === "volume" ? "Up" : study.type === "macd" ? "MACD" : "Color", study.color);
-      if (study.type === "volume") html += colorField("color2", "Down", study.color2);
-      if (study.type === "macd") html += colorField("signalColor", "Signal", study.signalColor);
-      if (study.type === "dmi") {
-        html += colorField("color2", "−DI", study.color2);
-        html += colorField("color3", "ADX", study.color3);
+      if (study.type === "volume" && !usesSource(study.type)) html += '<p class="bt-ind-note">Volume uses each bar\'s volume.</p>';
+      if (usesSource(study.type)) html += sourceSelect(study);
+      html += numField("offset", "Offset", p.offset || 0, "1", "-500", "500");
+      return html;
+    }
+
+    function styleRow(plot) {
+      var html = '<div class="bt-ind-style" data-plot="' + deps.esc(plot.id) + '">';
+      html += '<label class="bt-ind-check"><input type="checkbox" data-style="visible"' + (plot.visible !== false ? " checked" : "") + "><span>" + deps.esc(plot.label) + "</span></label>";
+      html += '<input type="color" data-style="color" value="' + deps.esc(plot.color || "#0f5c56") + '" aria-label="' + deps.esc(plot.label) + ' color">';
+      if (plot.histogram && plot.colorDown) {
+        html += '<input type="color" data-style="colorDown" value="' + deps.esc(plot.colorDown) + '" aria-label="' + deps.esc(plot.label) + ' down color">';
       }
+      if (!plot.histogram) {
+        html += '<select data-style="width" aria-label="' + deps.esc(plot.label) + ' width">';
+        for (var w = 1; w <= 4; w++) html += '<option value="' + w + '"' + (clampWidth(plot.width) === w ? " selected" : "") + ">" + w + "px</option>";
+        html += "</select>";
+        html += '<select data-style="linestyle" aria-label="' + deps.esc(plot.label) + ' style">';
+        [["solid", "Solid"], ["dashed", "Dashed"], ["dotted", "Dotted"]].forEach(function (item) {
+          html += '<option value="' + item[0] + '"' + (lineStyleName(plot.style) === item[0] ? " selected" : "") + ">" + item[1] + "</option>";
+        });
+        html += "</select>";
+        html += '<label class="bt-ind-check"><input type="checkbox" data-style="priceLine"' + (plot.priceLine ? " checked" : "") + "><span>Price line</span></label>";
+      }
+      html += '<label class="bt-ind-check"><input type="checkbox" data-style="lastValue"' + (plot.lastValue !== false ? " checked" : "") + "><span>Last value</span></label>";
       html += "</div>";
-      host.innerHTML = html;
-      host.hidden = false;
-      host.querySelectorAll("[data-param]").forEach(function (input) {
-        input.addEventListener("input", function () {
-          var n = Number(input.value);
-          if (!isFinite(n)) return;
-          var min = Number(input.min);
-          var max = Number(input.max);
-          if (n < min) n = min;
-          if (n > max) n = max;
-          study.params[input.getAttribute("data-param")] = n;
-          changed();
-        });
-      });
-      host.querySelectorAll("[data-color]").forEach(function (input) {
-        input.addEventListener("input", function () {
-          study[input.getAttribute("data-color")] = input.value;
-          styleStudy(study);
-          changed();
-        });
-      });
-      var mode = host.querySelector("[data-vwap-mode]");
-      if (mode) {
-        mode.addEventListener("change", function () {
-          S.vwapMode = mode.value === "utc" ? "utc" : "globex";
-          changed();
-        });
+      return html;
+    }
+
+    function styleHtml(study) {
+      var html = "";
+      (study.plots || []).forEach(function (plot) { html += styleRow(plot); });
+      var opacity = study.fillOpacity == null ? defaultFill(study.type) : study.fillOpacity;
+      var pct = Math.round(opacity * 100);
+      if (study.type === "bb" || study.type === "kc") {
+        html += '<label class="bt-ind-row"><span>Band fill</span><input type="range" min="0" max="100" step="1" data-opacity="1" value="' + pct + '" aria-label="Band fill opacity"><b data-opacity-read>' + pct + "%</b></label>";
+      } else if (study.type === "macd" || study.type === "volume") {
+        html += '<label class="bt-ind-row"><span>Opacity</span><input type="range" min="0" max="100" step="1" data-opacity="1" value="' + pct + '" aria-label="Histogram opacity"><b data-opacity-read>' + pct + "%</b></label>";
       }
+      return html;
+    }
+
+    function visibilityHtml(study) {
+      var list = engine && engine.TIMEFRAMES ? engine.TIMEFRAMES : [];
+      var html = '<p class="bt-ind-note">Choose which chart timeframes display this indicator.</p><div class="bt-ind-tfs">';
+      list.forEach(function (tf) {
+        var on = !study.timeframes || study.timeframes[tf.id] !== false;
+        html += '<label class="bt-ind-check"><input type="checkbox" data-tf="' + deps.esc(tf.id) + '"' + (on ? " checked" : "") + "><span>" + deps.esc(tf.label) + "</span></label>";
+      });
+      return html + "</div>";
+    }
+
+    function paintModal() {
+      var host = $("ind-modal");
+      var study = findStudy(modalState.id);
+      if (!host || !study) return;
+      var title = host.querySelector("#ind-modal-title");
+      if (title) title.textContent = titleOf(study);
+      host.querySelectorAll("[data-ind-tab]").forEach(function (tab) {
+        var on = tab.getAttribute("data-ind-tab") === modalState.tab;
+        tab.setAttribute("aria-selected", on ? "true" : "false");
+        tab.classList.toggle("is-on", on);
+      });
+      var body = host.querySelector("#ind-modal-body");
+      if (!body) return;
+      if (modalState.tab === "style") body.innerHTML = styleHtml(study);
+      else if (modalState.tab === "visibility") body.innerHTML = visibilityHtml(study);
+      else body.innerHTML = inputsHtml(study);
+      host.hidden = false;
+    }
+
+    function applyModalEdit(target) {
+      var study = findStudy(modalState.id);
+      if (!study || !target) return false;
+      if (target.hasAttribute("data-vwap-mode")) {
+        S.vwapMode = target.value === "utc" ? "utc" : "globex";
+        return true;
+      }
+      if (target.hasAttribute("data-in")) {
+        var key = target.getAttribute("data-in");
+        if (key === "source") {
+          if (sourceOk(target.value)) study.params.source = target.value;
+          return true;
+        }
+        var n = Number(target.value);
+        if (!isFinite(n)) return false;
+        if (key === "offset") study.params.offset = clampOffset(n);
+        else if (key === "mult") {
+          if (n < 0.1) n = 0.1;
+          if (n > 10) n = 10;
+          study.params[key] = n;
+        } else {
+          var min = Number(target.min);
+          var max = Number(target.max);
+          n = Math.round(n);
+          if (isFinite(min) && n < min) n = min;
+          if (isFinite(max) && n > max) n = max;
+          study.params[key] = n;
+        }
+        return true;
+      }
+      if (target.hasAttribute("data-style")) {
+        var row = target.closest ? target.closest("[data-plot]") : null;
+        var plot = row ? plotById(study, row.getAttribute("data-plot")) : null;
+        if (!plot) return false;
+        var kind = target.getAttribute("data-style");
+        if (kind === "visible") plot.visible = !!target.checked;
+        else if (kind === "color") plot.color = target.value;
+        else if (kind === "colorDown") plot.colorDown = target.value;
+        else if (kind === "width") plot.width = clampWidth(target.value);
+        else if (kind === "linestyle") plot.style = lineStyleName(target.value);
+        else if (kind === "priceLine") plot.priceLine = !!target.checked;
+        else if (kind === "lastValue") plot.lastValue = !!target.checked;
+        syncLegacyColors(study);
+        return true;
+      }
+      if (target.hasAttribute("data-opacity")) {
+        study.fillOpacity = clampOpacity(Number(target.value) / 100, study.fillOpacity);
+        var read = target.parentNode && target.parentNode.querySelector("[data-opacity-read]");
+        if (read) read.textContent = Math.round(study.fillOpacity * 100) + "%";
+        return true;
+      }
+      if (target.hasAttribute("data-tf")) {
+        if (!study.timeframes) study.timeframes = timeframeMap(null);
+        study.timeframes[target.getAttribute("data-tf")] = !!target.checked;
+        return true;
+      }
+      return false;
+    }
+
+    function ensureModal() {
+      if (modalState.bound) return;
+      var host = $("ind-modal");
+      if (!host) return;
+      modalState.bound = true;
+      host.addEventListener("click", function (event) {
+        var tab = event.target && event.target.closest ? event.target.closest("[data-ind-tab]") : null;
+        if (tab && host.contains(tab)) {
+          modalState.tab = tab.getAttribute("data-ind-tab") || "inputs";
+          paintModal();
+          return;
+        }
+        var act = event.target && event.target.closest ? event.target.closest("[data-ind-modal]") : null;
+        if (!act || !host.contains(act)) return;
+        var kind = act.getAttribute("data-ind-modal");
+        if (kind === "ok") okModal();
+        else if (kind === "defaults") defaultsModal();
+        else cancelModal();
+      });
+      host.addEventListener("input", function (event) {
+        if (!applyModalEdit(event.target)) return;
+        previewStudy();
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key !== "Escape" || !modalState.id) return;
+        event.preventDefault();
+        event.stopPropagation();
+        cancelModal();
+      }, true);
+    }
+
+    function openIndicatorModal(id) {
+      var study = findStudy(id);
+      if (!study) return;
+      if (modalState.id && modalState.id !== id) {
+        var prevId = modalState.id;
+        var snap = modalState.snap;
+        var mode = modalState.vwapMode;
+        modalState.id = "";
+        modalState.snap = null;
+        var prev = findStudy(prevId);
+        if (prev && snap) {
+          replaceStudy(prev, snap);
+          if (prev.type === "vwap") S.vwapMode = mode || "globex";
+        }
+      }
+      if (modalState.id !== id) {
+        modalState.id = id;
+        modalState.tab = "inputs";
+        modalState.snap = JSON.parse(JSON.stringify(study));
+        modalState.vwapMode = S.vwapMode || "globex";
+      }
+      selectedId = id;
+      settingsId = id;
+      closeDrawMenu();
+      setMenu(false);
+      setDrawSheet(false);
+      ensureModal();
+      paintModal();
+      paintSelection();
       markGears();
+      var card = $("ind-modal") && $("ind-modal").querySelector(".bt-ind-modal-card");
+      if (card) {
+        try { card.focus(); } catch (err) { /* ignore */ }
+      }
     }
 
     function markGears() {
       var nodes = document.querySelectorAll("[data-act='gear']");
       for (var i = 0; i < nodes.length; i++) {
-        var on = !!settingsId && nodes[i].getAttribute("data-id") === settingsId;
+        var on = !!modalState.id && nodes[i].getAttribute("data-id") === modalState.id;
         nodes[i].setAttribute("aria-expanded", on ? "true" : "false");
       }
     }
 
     function closeSettings() {
-      if (!settingsId) return;
+      if (modalState.id) cancelModal();
       settingsId = "";
       renderSettings();
     }
@@ -1577,19 +2215,8 @@
       return !!(target.closest("#legend") || target.closest(".bt-pane-legend") || target.closest("#study-settings"));
     }
 
-    function openSettings(id, keepMenu) {
-      selectedId = id;
-      if (settingsId === id) {
-        closeSettings();
-        paintSelection();
-        return;
-      }
-      settingsId = id;
-      closeDrawMenu();
-      if (!keepMenu) setMenu(false);
-      setDrawSheet(false);
-      renderSettings();
-      paintSelection();
+    function openSettings(id) {
+      openIndicatorModal(id);
     }
 
     function touch() {
@@ -1618,6 +2245,7 @@
 
     function removeStudy(id) {
       S.studies = S.studies.filter(function (study) { return study.id !== id; });
+      if (modalState.id === id) hideModal();
       if (settingsId === id) settingsId = "";
       if (selectedId === id) selectedId = "";
       sync();
@@ -3623,14 +4251,24 @@
         openChartMenu(event.clientX, event.clientY, { price: priceAt(event), hit: menuHit });
       }, true);
       el.addEventListener("dblclick", function (event) {
-        if (!S.chart || !onScaleChrome(event)) return;
-        var rect = el.getBoundingClientRect();
-        var scaleW = 0;
-        try { scaleW = S.chart.priceScale("right").width() || 0; } catch (err) { scaleW = 0; }
-        if (!(scaleW > 0) || event.clientX - rect.left < rect.width - scaleW) return;
+        if (!S.chart) return;
+        if (onScaleChrome(event)) {
+          var rect = el.getBoundingClientRect();
+          var scaleW = 0;
+          try { scaleW = S.chart.priceScale("right").width() || 0; } catch (err) { scaleW = 0; }
+          if (!(scaleW > 0) || event.clientX - rect.left < rect.width - scaleW) return;
+          event.preventDefault();
+          event.stopPropagation();
+          resetChartView();
+          return;
+        }
+        if (event.target && event.target.closest && event.target.closest("button, a, input, select, textarea, .bt-legend, .bt-floatnav, .bt-pane-legend")) return;
+        if (drawings && drawings.isPlacing && drawings.isPlacing()) return;
+        var hitId = indicatorAt(S.chart, el, event);
+        if (!hitId) return;
         event.preventDefault();
         event.stopPropagation();
-        resetChartView();
+        openIndicatorModal(hitId);
       });
       function onWheel(event) {
         if (draggingBracketLeg) {
@@ -4103,6 +4741,24 @@
       cache.heikinRows = built;
       cache.heikinPoints = points;
       return points;
+    }
+
+    function volumeShifted(rows, up, down, offset, upOn, downOn) {
+      var out = [];
+      var last = -1;
+      var off = offset | 0;
+      for (var i = 0; i < rows.length; i++) {
+        var src = i - off;
+        if (src < 0 || src >= rows.length) continue;
+        var row = rows[src];
+        if (rows[i].time <= last) continue;
+        last = rows[i].time;
+        var rising = row.close >= row.open;
+        if (rising && !upOn) continue;
+        if (!rising && !downOn) continue;
+        out.push({ time: rows[i].time, value: row.volume, color: rising ? up : down });
+      }
+      return out;
     }
 
     function volumePoints(rows, up, down) {
@@ -4920,7 +5576,15 @@
         }
         if (act === "eye") toggleStudy(id);
         else if (act === "x") removeStudy(id);
-        else if (act === "gear") openSettings(id);
+        else if (act === "gear") openIndicatorModal(id);
+      });
+      document.addEventListener("dblclick", function (event) {
+        var row = event.target && event.target.closest ? event.target.closest(".bt-leg[data-study]") : null;
+        if (!row || !inStudyChrome(row)) return;
+        if (event.target.closest && event.target.closest("[data-act='eye'], [data-act='x'], [data-act='gear']")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        openIndicatorModal(row.getAttribute("data-study"));
       });
       var tools = $("toolbar");
       if (tools) {
@@ -5715,11 +6379,20 @@
 
     function studySig(study) {
       var p = study.params || {};
-      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || ""].join("|");
+      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.source || "", p.offset || 0].join("|");
+    }
+
+    function lookSig(study) {
+      var plots = (study.plots || []).map(function (plot) {
+        return [plot.id, plot.visible === false ? 0 : 1, plot.color, plot.width, plot.style, plot.priceLine ? 1 : 0, plot.lastValue === false ? 0 : 1, plot.colorDown || ""].join(":");
+      }).join(",");
+      var tf = study.timeframes || {};
+      var tfSig = Object.keys(tf).sort().map(function (key) { return key + (tf[key] === false ? "0" : "1"); }).join("");
+      return [(study.visible !== false) ? 1 : 0, study.color, study.color2, study.color3, study.signalColor, study.fillOpacity, plots, tfSig].join("|");
     }
 
     function sameStudyLook(a, b) {
-      return (a.visible !== false) === (b.visible !== false) && a.color === b.color && a.color2 === b.color2 && a.color3 === b.color3 && a.signalColor === b.signalColor;
+      return lookSig(a) === lookSig(b);
     }
 
     function restoreIndicators(list) {

@@ -501,7 +501,7 @@
         for (var k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y1);
         for (var j = pts.length - 1; j >= 0; j--) ctx.lineTo(pts[j].x, pts[j].y2);
         ctx.closePath();
-        ctx.fillStyle = hexAlpha(band.color, 0.12);
+        ctx.fillStyle = hexAlpha(band.color, band.opacity == null ? 0.12 : band.opacity);
         ctx.fill();
       });
     }
@@ -1947,6 +1947,9 @@
       setDataset: load,
       setTool: setTool,
       getTool: function () { return state.tool; },
+      isPlacing: function () {
+        return !!(state.draft || (state.gesture && state.gesture.kind === "draft"));
+      },
       setMagnet: function (on) { state.magnet = !!on; },
       getMagnet: function () { return state.magnet; },
       setColor: function (color) {
