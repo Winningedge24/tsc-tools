@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=5">
-  <link rel="stylesheet" href="backtest.css?v=71">
+  <link rel="stylesheet" href="backtest.css?v=72">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -1049,6 +1049,16 @@
     </div>
     </div>
     <div id="bt-mobile-terminal" class="bt-m-term" hidden>
+      <div class="bt-m-acct" id="bt-m-acct">
+        <div class="bt-m-acct-top">
+          <button type="button" class="btn bt-m-back" id="bt-m-back" aria-label="Back to sessions">Back</button>
+          <div class="bt-m-switch" id="bt-m-switch"></div>
+          <button type="button" class="btn bt-m-propbtn" id="bt-m-account" aria-expanded="false" aria-haspopup="dialog" aria-controls="bt-m-account-sheet">Prop</button>
+          <div class="bt-m-pay" id="bt-m-pay"></div>
+        </div>
+        <div class="bt-m-paynote" id="bt-m-paynote"></div>
+        <div class="bt-m-acct-metrics" id="bt-m-acct-metrics" aria-label="Account metrics"></div>
+      </div>
       <div class="bt-m-tools" id="bt-m-tools" role="toolbar" aria-label="Chart tools">
         <button type="button" class="bt-m-more" id="bt-m-more" aria-expanded="false" aria-controls="bt-m-more-sheet" aria-label="More replay settings">More</button>
         <button type="button" class="bt-m-speed" id="bt-m-speed" hidden aria-label="Playback speed">2x</button>
@@ -1064,6 +1074,7 @@
       </div>
       <div class="bt-m-chart" id="bt-m-chart">
         <p class="bt-m-attr">Charts by <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">Lightweight Charts</a></p>
+        <div class="bt-m-stage" id="bt-m-stage"></div>
       </div>
       <footer class="bt-m-dock" id="bt-m-dock">
         <div class="bt-m-sheet" id="bt-m-sheet" hidden>
@@ -1132,6 +1143,24 @@
     <button type="button" role="menuitem" data-menu="results">View results</button>
     <button type="button" role="menuitem" id="menu-toggle" data-menu="toggle">Mark complete</button>
     <button type="button" role="menuitem" class="is-danger" data-menu="delete">Delete</button>
+  </div>
+  <div id="bt-m-account-sheet" class="bt-m-account-sheet" hidden>
+    <button type="button" class="bt-m-account-backdrop" id="bt-m-account-backdrop" aria-label="Close account"></button>
+    <div class="bt-m-account-card" role="dialog" aria-modal="true" aria-labelledby="bt-m-account-title">
+      <div class="bt-m-account-head">
+        <h2 id="bt-m-account-title">Account</h2>
+        <button type="button" class="btn" id="bt-m-account-close">Close</button>
+      </div>
+      <div class="bt-m-account-body">
+        <div id="bt-m-roi"></div>
+        <div id="bt-m-payhist"></div>
+        <div class="bt-m-account-tools">
+          <button type="button" class="btn" id="bt-m-add">+ Add account</button>
+        </div>
+        <div id="bt-m-acct-list"></div>
+        <div id="bt-m-prop-slot"></div>
+      </div>
+    </div>
   </div>
   <dialog class="bt-dialog bt-payout-dialog" id="payout-dialog" aria-labelledby="payout-title">
     <form id="payout-form" class="bt-sheet" novalidate>
@@ -1426,12 +1455,12 @@
   <script defer src="pine.js?v=3"></script>
   <script defer src="chart-window.js?v=1"></script>
   <script defer src="data-jobs.js?v=2"></script>
-  <script defer src="chart-ui.js?v=46"></script>
+  <script defer src="chart-ui.js?v=47"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="../assets/app-chrome.js?v=10"></script>
   <script defer src="../assets/site-nav.js?v=25"></script>
   <script defer src="databento.js?v=5"></script>
   <button type="button" class="bt-jump-backdrop" id="jump-backdrop" hidden aria-label="Close date and time picker"></button>
-  <script defer src="backtest.js?v=62"></script>
+  <script defer src="backtest.js?v=63"></script>
 </body>
 </html>

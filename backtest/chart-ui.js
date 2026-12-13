@@ -909,6 +909,7 @@
         });
       }
       if (host && badge.parentNode !== host) host.appendChild(badge);
+      badge.textContent = document.body.classList.contains("bt-mobile-replay") ? "Double-tap to restore" : "Double-click to restore";
       badge.hidden = false;
     }
 
@@ -1016,6 +1017,79 @@
       };
       if (window.requestAnimationFrame) requestAnimationFrame(run);
       else run();
+    }
+
+    function bindDoubleTap(el, onTap) {
+      if (!el || el.dataset.doubleTap === "1") return;
+      el.dataset.doubleTap = "1";
+      var tap = null;
+      var prev = null;
+      el.addEventListener("pointerdown", function (event) {
+        if (!event.pointerType || event.pointerType === "mouse") return;
+        tap = { id: event.pointerId, x: event.clientX, y: event.clientY, t: Date.now(), moved: false };
+      }, true);
+      el.addEventListener("pointermove", function (event) {
+        if (!tap || tap.id !== event.pointerId) return;
+        if (Math.abs(event.clientX - tap.x) > 10 || Math.abs(event.clientY - tap.y) > 10) tap.moved = true;
+      }, true);
+      el.addEventListener("pointerup", function (event) {
+        if (!tap || tap.id !== event.pointerId) return;
+        var moved = tap.moved;
+        var duration = Date.now() - tap.t;
+        var x = event.clientX;
+        var y = event.clientY;
+        tap = null;
+        if (moved || duration > 220) { prev = null; return; }
+        if (event.target && event.target.closest && event.target.closest("button, a, input, select, textarea, .bt-leg-tools, .bt-max-badge, .bt-pane-grip, .bt-pane-split, .bt-floatnav, .bt-pane-legend")) {
+          prev = null;
+          return;
+        }
+        if (prev && Date.now() - prev.t < 340 && Math.abs(x - prev.x) < 28 && Math.abs(y - prev.y) < 28) {
+          prev = null;
+          onTap(event);
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        prev = { t: Date.now(), x: x, y: y };
+      }, true);
+    }
+
+    function watchUserGesture(el) {
+      if (!el || el.dataset.userGesture === "1") return;
+      el.dataset.userGesture = "1";
+      var g = null;
+      el.addEventListener("pointerdown", function (event) {
+        if (!event.pointerType || event.pointerType === "mouse") return;
+        var range = null;
+        try { range = S.chart && S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
+        g = {
+          id: event.pointerId,
+          x: event.clientX,
+          y: event.clientY,
+          moved: false,
+          from: range ? range.from : null,
+          to: range ? range.to : null
+        };
+      }, true);
+      el.addEventListener("pointermove", function (event) {
+        if (!g || g.id !== event.pointerId) return;
+        if (Math.abs(event.clientX - g.x) > 6 || Math.abs(event.clientY - g.y) > 6) g.moved = true;
+      }, true);
+      function end(event) {
+        if (!g || !event || g.id !== event.pointerId) return;
+        var start = g;
+        g = null;
+        if (!start.moved || start.from == null) return;
+        var range = null;
+        try { range = S.chart && S.chart.timeScale().getVisibleLogicalRange(); } catch (err2) { range = null; }
+        if (!range) return;
+        if (Math.abs(range.from - start.from) > 0.05 || Math.abs(range.to - start.to) > 0.05) noteUserView();
+      }
+      el.addEventListener("pointerup", end, true);
+      el.addEventListener("pointercancel", function (event) {
+        if (g && event && g.id === event.pointerId) g = null;
+      }, true);
     }
 
     function bindSplitter(pane) {
@@ -1176,7 +1250,7 @@
         event.stopPropagation();
         zoomTime(chart, Math.max(0.25, Math.min(6, Math.pow(1.15, delta))));
       }, { capture: true, passive: false });
-      el.addEventListener("dblclick", function (event) {
+      function onPaneDouble(event) {
         if (event.target && event.target.closest && event.target.closest(".bt-pane-legend, .bt-pane-grip, .bt-max-badge, button, a, input, select, textarea")) return;
         var zone = axisZone(chart, el, event);
         if (zone.onPrice) {
@@ -1197,7 +1271,10 @@
         event.preventDefault();
         event.stopPropagation();
         applyMaximize({ what: "pane", id: pane.kind });
-      }, true);
+      }
+      el.addEventListener("dblclick", onPaneDouble, true);
+      bindDoubleTap(el, onPaneDouble);
+      watchUserGesture(el);
     }
 
     function ensurePane(kind, study) {
@@ -1416,7 +1493,23 @@
     }
 
     function replayLayoutActive() {
-      return document.body.classList.contains("bt-mode-replay") && !document.body.classList.contains("bt-mobile-replay");
+      return document.body.classList.contains("bt-mode-replay");
+    }
+
+    var paneHostWatch = null;
+    var paneHostWatchEl = null;
+    function watchPaneHost() {
+      if (!window.ResizeObserver) return;
+      var host = paneHost();
+      if (!host || host === paneHostWatchEl) return;
+      if (paneHostWatch) paneHostWatch.disconnect();
+      paneHostWatchEl = host;
+      paneHostWatch = new ResizeObserver(function () {
+        if (layoutState.dragging || !replayLayoutActive()) return;
+        if (maximized) resizeMaximizedNow();
+        else layoutPanes();
+      });
+      paneHostWatch.observe(host);
     }
 
     function paneHost() {
@@ -1829,7 +1922,7 @@
           layoutState.custom = null;
         }
         layoutState.hostH = hostH;
-        var divider = PANE_DIVIDER;
+        var divider = document.body.classList.contains("bt-mobile-replay") ? 16 : PANE_DIVIDER;
         var minRows = entries.length + 1;
         if (hostH - entries.length * divider < minRows) {
           var room = hostH - minRows;
@@ -5668,7 +5761,7 @@
         else closeDrawMenu();
         openChartMenu(event.clientX, event.clientY, { price: priceAt(event), hit: menuHit });
       }, true);
-      el.addEventListener("dblclick", function (event) {
+      function onMainDouble(event) {
         if (!S.chart) return;
         if (event.target && event.target.closest && event.target.closest("button, a, input, select, textarea, .bt-legend, .bt-floatnav, .bt-pane-legend, .bt-max-badge")) return;
         var zone = axisZone(S.chart, el, event);
@@ -5690,7 +5783,10 @@
         event.preventDefault();
         event.stopPropagation();
         applyMaximize({ what: "plot", id: "a" });
-      }, true);
+      }
+      el.addEventListener("dblclick", onMainDouble, true);
+      bindDoubleTap(el, onMainDouble);
+      watchUserGesture(el);
       function onWheel(event) {
         if (draggingBracketLeg) {
           event.preventDefault();
@@ -6712,14 +6808,7 @@
           alignScales();
           placeBracketMarks();
         }).observe(el);
-        var host = paneHost();
-        if (host && !host.dataset.paneHost) {
-          host.dataset.paneHost = "1";
-          new ResizeObserver(function () {
-            if (layoutState.dragging || !replayLayoutActive()) return;
-            layoutPanes();
-          }).observe(host);
-        }
+        watchPaneHost();
       }
       function notifyVisibleRange() {
         if (!deps.onVisibleRange || rangeNotify) return;
@@ -7027,14 +7116,46 @@
           moveStudyPane(id, act === "pane-up" ? -1 : 1);
         }
       });
-      document.addEventListener("dblclick", function (event) {
+      function legendStudyTarget(event) {
         var row = event.target && event.target.closest ? event.target.closest(".bt-leg[data-study]") : null;
-        if (!row || !inStudyChrome(row)) return;
-        if (event.target.closest && event.target.closest("[data-act='eye'], [data-act='x'], [data-act='gear'], [data-act='pane-up'], [data-act='pane-down']")) return;
+        if (!row || !inStudyChrome(row)) return null;
+        if (event.target.closest && event.target.closest("[data-act='eye'], [data-act='x'], [data-act='gear'], [data-act='pane-up'], [data-act='pane-down']")) return null;
+        return row;
+      }
+      document.addEventListener("dblclick", function (event) {
+        var row = legendStudyTarget(event);
+        if (!row) return;
         event.preventDefault();
         event.stopPropagation();
         openIndicatorModal(row.getAttribute("data-study"));
       });
+      var legTap = null;
+      var legPrev = null;
+      document.addEventListener("pointerdown", function (event) {
+        if (!event.pointerType || event.pointerType === "mouse") return;
+        var row = event.target && event.target.closest ? event.target.closest(".bt-leg[data-study]") : null;
+        if (!row) { legTap = null; return; }
+        legTap = { id: event.pointerId, x: event.clientX, y: event.clientY, t: Date.now(), moved: false, row: row };
+      }, true);
+      document.addEventListener("pointermove", function (event) {
+        if (!legTap || legTap.id !== event.pointerId) return;
+        if (Math.abs(event.clientX - legTap.x) > 10 || Math.abs(event.clientY - legTap.y) > 10) legTap.moved = true;
+      }, true);
+      document.addEventListener("pointerup", function (event) {
+        if (!legTap || legTap.id !== event.pointerId) return;
+        var tap = legTap;
+        legTap = null;
+        if (tap.moved || Date.now() - tap.t > 220) { legPrev = null; return; }
+        if (!legendStudyTarget(event)) { legPrev = null; return; }
+        if (legPrev && legPrev.row === tap.row && Date.now() - legPrev.t < 340 && Math.abs(event.clientX - legPrev.x) < 28 && Math.abs(event.clientY - legPrev.y) < 28) {
+          legPrev = null;
+          event.preventDefault();
+          event.stopPropagation();
+          openIndicatorModal(tap.row.getAttribute("data-study"));
+          return;
+        }
+        legPrev = { t: Date.now(), x: event.clientX, y: event.clientY, row: tap.row };
+      }, true);
       var tools = $("toolbar");
       if (tools) {
         tools.addEventListener("click", function (event) {
@@ -7935,6 +8056,7 @@
       var w = el.clientWidth;
       var h = el.clientHeight;
       if (w > 0 && h > 0) S.chart.resize(w, h);
+      watchPaneHost();
       refreshPanes();
       if (extra.chart) {
         var host = $("chart-b");

@@ -7876,7 +7876,7 @@
   }
 
   function payoutHistoryHtml(payouts) {
-    if (!payouts || !payouts.length) return "<p class=\"note\">No payouts yet.</p>";
+    if (!payouts || !payouts.length) return "<h3>Payout history</h3><p class=\"note\">No payouts yet.</p>";
     var rows = payouts.slice().reverse().map(function (payout) {
       var when = payout.at != null ? zoneStamp(payout.at) : "—";
       return "<li><span>" + esc(when) + "</span><span>Withdrawn " + esc(engine.money(payout.gross)) +
@@ -8438,13 +8438,16 @@
 
   function renderAccountList() {
     var host = $("acct-list");
-    if (!host) return;
+    var mobileList = $("bt-m-acct-list");
+    if (!host && !mobileList) return;
     var list = (S.accounts || []).slice().sort(function (a, b) { return a.n - b.n; });
     if (!list.length) {
-      host.innerHTML = "<p class=\"note\">No eval accounts yet.</p>";
+      var empty = "<p class=\"note\">No eval accounts yet.</p>";
+      if (host) host.innerHTML = empty;
+      if (mobileList) mobileList.innerHTML = empty;
       return;
     }
-    host.innerHTML = list.map(function (acct) {
+    var cards = list.map(function (acct) {
       var on = acct.n === S.selectedAccount;
       var funded = acct.stage === "funded" && acct.status !== "Blown";
       var pill = acct.status === "Passed" || funded ? "ok" : acct.status === "Blown" ? "bad" : "warn";
@@ -8480,6 +8483,8 @@
         payout +
         chargeControlHtml(acct) + "</article>";
     }).join("");
+    if (host) host.innerHTML = cards;
+    if (mobileList) mobileList.innerHTML = cards;
   }
 
   function renderBlownBanner() {
@@ -8508,11 +8513,14 @@
     if (count) count.textContent = "Accounts (" + (S.accounts || []).length + ")";
     paintSpend(S.accounts);
     var panel = $("acct-panel");
-    if (panel && !panel.hidden) {
+    var sheet = $("bt-m-account-sheet");
+    var sheetOpen = !!(sheet && !sheet.hidden);
+    if ((panel && !panel.hidden) || sheetOpen) {
       var active = document.activeElement;
-      var editing = active && panel.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName || "");
+      var editing = active && ((panel && panel.contains(active)) || (sheet && sheet.contains(active))) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName || "");
       if (!editing) renderAccountList();
     }
+    if (sheetOpen) paintMobileAccountExtras();
     renderPropCharges();
     renderBlownBanner();
     renderDeskMetrics();
@@ -9640,9 +9648,31 @@
       renderStats();
     }
     if (id === "prop") {
-      if ($("panel-prop")) $("panel-prop").hidden = false;
-      renderProp();
+      setMobileAccountSheet(true);
     }
+  }
+
+  function paintMobileAccountExtras() {
+    var roi = $("bt-m-roi");
+    if (roi) roi.innerHTML = "<h3>Net profit vs. spending</h3>" + roiMarkup(S.accounts);
+    var hist = $("bt-m-payhist");
+    if (!hist) return;
+    var acct = accountByN(S.selectedAccount);
+    hist.innerHTML = acct ? payoutHistoryHtml(acct.payouts) : "<h3>Payout history</h3><p class=\"note\">No payouts yet.</p>";
+  }
+
+  function setMobileAccountSheet(open) {
+    var sheet = $("bt-m-account-sheet");
+    if (!sheet) return;
+    sheet.hidden = !open;
+    var btn = $("bt-m-account");
+    if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (!open) return;
+    closeAccountPanel();
+    if ($("panel-prop")) $("panel-prop").hidden = false;
+    renderAccountList();
+    if (typeof renderProp === "function") renderProp();
+    paintMobileAccountExtras();
   }
 
   function mountMobileReplay() {
@@ -9655,14 +9685,14 @@
     var tools = $("bt-m-tools");
     var more = $("bt-m-more-body");
     var play = $("bt-m-play");
-    takeMobile($("replay-back"), more);
-    takeMobile($("acct-switch"), more);
-    takeMobile($("metric-bal"), more);
-    takeMobile($("metric-mll"), more);
-    takeMobile($("metric-rpl"), more);
-    takeMobile($("metric-upl"), more);
-    takeMobile($("metric-target"), more);
-    takeMobile($("activate-funded"), more);
+    takeMobile($("acct-switch"), $("bt-m-switch"));
+    takeMobile($("metric-bal"), $("bt-m-acct-metrics"));
+    takeMobile($("metric-mll"), $("bt-m-acct-metrics"));
+    takeMobile($("metric-rpl"), $("bt-m-acct-metrics"));
+    takeMobile($("metric-upl"), $("bt-m-acct-metrics"));
+    takeMobile($("request-payout"), $("bt-m-pay"));
+    takeMobile($("request-payout-note"), $("bt-m-paynote"));
+    takeMobile($("activate-funded"), $("bt-m-pay"));
     takeMobile($("draw-toggle"), tools);
     takeMobile(document.querySelector(".bt-layout-wrap"), tools);
     takeMobile($("tf"), tools);
@@ -9688,8 +9718,8 @@
     takeMobile($("step-tf"), play);
     takeMobile($("select-bar"), play);
     takeMobile($("toolbar"), $("bt-m-chart"));
-    takeMobile($("plot"), $("bt-m-chart"));
-    takeMobile($("pane-stack"), $("bt-m-chart"));
+    takeMobile($("plot"), $("bt-m-stage"));
+    takeMobile($("pane-stack"), $("bt-m-stage"));
     takeMobile($("chart-pane-b"), $("bt-m-chart"));
     takeMobile($("open-line"), $("bt-m-open-slot"));
     takeMobile(document.querySelector("#ticket .bt-qty"), $("bt-m-qty"));
@@ -9702,7 +9732,7 @@
     takeMobile($("panel-closed"), $("bt-m-pane-closed"));
     takeMobile($("panel-trades"), $("bt-m-pane-trades"));
     takeMobile($("panel-results"), $("bt-m-pane-results"));
-    takeMobile($("panel-prop"), $("bt-m-pane-prop"));
+    takeMobile($("panel-prop"), $("bt-m-prop-slot"));
     takeMobile($("side-scripts"), $("ind-pine"));
     ["side-sessions", "side-scripts", "panel-settings", "panel-data", "ticket-pane-order", "panel-prop", "panel-results"].forEach(function (id) {
       if ($(id)) $(id).hidden = false;
@@ -9743,6 +9773,7 @@
     if (moreSheet) moreSheet.hidden = true;
     if ($("bt-m-more")) $("bt-m-more").setAttribute("aria-expanded", "false");
     if ($("chart-settings-menu")) $("chart-settings-menu").classList.remove("is-open");
+    setMobileAccountSheet(false);
     if ($("side-sessions")) $("side-sessions").hidden = true;
     if ($("side-scripts")) $("side-scripts").hidden = true;
     if ($("ticket-pane-bracket")) $("ticket-pane-bracket").hidden = true;
@@ -9778,8 +9809,26 @@
       btn.addEventListener("click", function () {
         var tabId = btn.getAttribute("data-m-tab");
         if (!tabId || tabId === "replay" || btn.hidden) return;
+        if (tabId === "prop") {
+          setMobileAccountSheet(true);
+          return;
+        }
         showMobileSheetTab(tabId);
       });
+    });
+    if ($("bt-m-back")) $("bt-m-back").addEventListener("click", function () {
+      if ($("replay-back")) $("replay-back").click();
+    });
+    function setAccountSheet(open) { setMobileAccountSheet(open); }
+    if ($("bt-m-account")) $("bt-m-account").addEventListener("click", function () {
+      var sheet = $("bt-m-account-sheet");
+      setAccountSheet(!sheet || sheet.hidden);
+    });
+    if ($("bt-m-account-close")) $("bt-m-account-close").addEventListener("click", function () { setAccountSheet(false); });
+    if ($("bt-m-account-backdrop")) $("bt-m-account-backdrop").addEventListener("click", function () { setAccountSheet(false); });
+    if ($("bt-m-add")) $("bt-m-add").addEventListener("click", function (event) {
+      event.stopPropagation();
+      openAddAccount();
     });
     if ($("bt-m-pos")) $("bt-m-pos").addEventListener("click", function () {
       var sel = $("order-bracket");
@@ -12014,8 +12063,7 @@
         toggleAccountPanel();
       });
     }
-    if ($("acct-list")) {
-      $("acct-list").addEventListener("click", function (event) {
+    function onAccountListClick(event) {
         var remove = event.target.closest ? event.target.closest("[data-acct-delete]") : null;
         if (remove) {
           event.preventDefault();
@@ -12052,7 +12100,7 @@
           event.preventDefault();
           var acctN = Number(chargeBtn.getAttribute("data-acct"));
           var kind = chargeBtn.getAttribute("data-charge");
-          var input = document.querySelector("#acct-list [data-amt-for=\"" + kind + "\"][data-acct=\"" + acctN + "\"]");
+          var input = event.currentTarget.querySelector("[data-amt-for=\"" + kind + "\"][data-acct=\"" + acctN + "\"]");
           pushCharge(accountByN(acctN), kind, input ? input.value : "");
           return;
         }
@@ -12063,8 +12111,9 @@
         var card = event.target.closest ? event.target.closest("[data-acct-pick]") : null;
         if (!card) return;
         selectAccount(Number(card.getAttribute("data-acct-pick")));
-      });
     }
+    if ($("acct-list")) $("acct-list").addEventListener("click", onAccountListClick);
+    if ($("bt-m-acct-list")) $("bt-m-acct-list").addEventListener("click", onAccountListClick);
     ["acct-add", "blown-add", "prop-add"].forEach(function (id) {
       var btn = $(id);
       if (btn) btn.addEventListener("click", function (event) {
@@ -12072,7 +12121,7 @@
         openAddAccount();
       });
     });
-    if ($("acct-list")) $("acct-list").addEventListener("input", function (event) {
+    function onAccountListInput(event) {
       var input = event.target;
       if (!input || !input.getAttribute || !input.getAttribute("data-amt-for")) return;
       var kind = input.getAttribute("data-amt-for");
@@ -12085,7 +12134,9 @@
         if (button) button.textContent = label + " (+" + chargeLabel(input.value === "" ? 0 : amount || Number(input.value) || 0) + ")";
       }
       if (acct && acct.n === S.selectedAccount) renderPropCharges();
-    });
+    }
+    if ($("acct-list")) $("acct-list").addEventListener("input", onAccountListInput);
+    if ($("bt-m-acct-list")) $("bt-m-acct-list").addEventListener("input", onAccountListInput);
     [["prop-add-month", "prop-month-amt", "month"], ["prop-reset", "prop-reset-amt", "reset"], ["prop-activate", "prop-activate-amt", "activation"]].forEach(function (pair) {
       var btn = $(pair[0]);
       var input = $(pair[1]);
