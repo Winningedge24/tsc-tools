@@ -2720,7 +2720,7 @@
     if (!current) {
       document.title = "Trading Academy";
       document.getElementById("app").innerHTML =
-        '<div class="sheet"><p>That picture book could not be loaded.</p><p><a href="#/">Courses</a></p></div>';
+        '<div class="sheet"><p>That picture book could not be loaded.</p><p><a class="back-pill" href="#/">← Back to Courses</a></p></div>';
       return;
     }
     var info = COURSE_INFO[course];
@@ -2742,7 +2742,10 @@
     }).join("");
     document.getElementById("app").innerHTML =
       '<div class="page-intro">' +
-        '<p class="crumb"><a href="#/">Courses</a> · <a href="' + glossaryHash(course) + '">Picture Dictionary</a></p>' +
+        '<div class="course-nav">' +
+          '<a class="back-pill" href="#/">← Back to Courses</a>' +
+          '<a class="nav-side" href="' + glossaryHash(course) + '">Picture Dictionary</a>' +
+        "</div>" +
         '<span class="level">' + escapeHtml(info.level) + "</span>" +
         "<h1>" + escapeHtml(current.title) + "</h1>" +
         '<p class="lede">' + escapeHtml(current.subtitle) + " Look at the picture. Read the line. Tap Next.</p>" +
@@ -2913,7 +2916,7 @@
     var current = book(course);
     var chapter = chapterById(course, id);
     if (!current || !chapter) {
-      document.getElementById("app").innerHTML = '<div class="sheet"><p>That page is not in this book.</p><p><a href="' + coverHash(course) + '">Cover</a></p></div>';
+      document.getElementById("app").innerHTML = '<div class="sheet"><p>That page is not in this book.</p><p><a class="back-pill" href="' + coverHash(course) + '">← Back to Chapters</a></p></div>';
       return;
     }
     var list = chapters(course);
@@ -2927,11 +2930,14 @@
       dots += '<span class="dot' + (i === page ? " on" : "") + (i === total - 1 ? " quiz-dot" : "") + '"></span>';
     }
     var body = onPractice ? '<div id="practice-mount"></div>' : infoHtml(chapter.pages[page]);
-    var backLabel = page === 0 ? "Cover" : "Back";
+    var backLabel = page === 0 ? "← Back to Chapters" : "Back";
     var nextLabel = onPractice ? (chapter.number === list.length ? "The end" : "Next chapter") : (page === chapter.pages.length - 1 ? "Practice" : "Next");
     document.getElementById("app").innerHTML =
       '<article class="reader">' +
-        '<p class="crumb"><a href="#/">Courses</a> · <a href="' + coverHash(course) + '">Cover</a> · ' + chapter.number + " of " + list.length + "</p>" +
+        '<div class="course-nav">' +
+          '<a class="back-pill" href="' + coverHash(course) + '">← Back to Chapters</a>' +
+          '<span class="nav-meta">' + chapter.number + " of " + list.length + "</span>" +
+        "</div>" +
         body +
         '<div class="dots" aria-hidden="true">' + dots + "</div>" +
         '<div class="turn">' +
