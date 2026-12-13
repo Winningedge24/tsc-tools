@@ -382,6 +382,30 @@ a.tsc-help-btn:focus-visible {
   outline-offset: 2px;
 }
 
+/* Open desktop sidebar: the collapse control sits in the panel header,
+   on the same row as the top-bar brand, just inside the divider. */
+@media (min-width: 881px) {
+  body:not(.sidebar-collapsed) .site-menu { padding-top: 0; }
+}
+
+.nav-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: none;
+  box-sizing: border-box;
+  width: calc(100% + 20px);
+  height: calc(var(--bar, 56px) + env(safe-area-inset-top, 0px));
+  margin: 0 -10px 8px;
+  padding: env(safe-area-inset-top, 0px) 8px 0 10px;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+
+html[data-theme="dark"] .nav-side-head { background: #141b22; }
+
+.nav-side-head .nav-toggle { order: 0; }
+
 @media (max-width: 768px) {
   #db-help-dialog {
     width: 100%;
