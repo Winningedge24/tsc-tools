@@ -134,6 +134,9 @@
     var PANE_DIVIDER = 6;
     var PANE_MAIN_MIN = 120;
     var PANE_SUB_MIN = 56;
+    var SPLIT_HOLD_MS = 450;
+    var SPLIT_HOLD_SLOP = 8;
+    var touchAxisResetAt = 0;
     var drawings = null;
     var railTool = {};
     DRAW_GROUPS.forEach(function (group) { railTool[group.id] = group.tools[0][0]; });
@@ -1156,8 +1159,15 @@
     function bindSubpane(pane) {
       var el = pane.el;
       var chart = pane.chart;
-      var state = { pan: null, scale: null };
+      var state = { pan: null, scale: null, pinch: null };
+      var touchPts = {};
       try { chart.applyOptions(chartGestureOptions()); } catch (err) { /* chart not ready */ }
+      try {
+        chart.applyOptions({
+          handleScroll: { horzTouchDrag: false, vertTouchDrag: false },
+          handleScale: { pinch: false }
+        });
+      } catch (errTouch) { /* chart not ready */ }
       chart.timeScale().subscribeVisibleLogicalRangeChange(function (range) {
         if (!range || seriesBusy || rangeLock) return;
         syncLogicalRange(chart, range);
@@ -1174,11 +1184,53 @@
         renderLegendValues();
         syncCrosshair(param, chart);
       });
+      function pinchSpan(from, to, startDist, dist) {
+        var scale = startDist / Math.max(1, dist);
+        if (scale < 0.15) scale = 0.15;
+        if (scale > 8) scale = 8;
+        var mid = (from + to) / 2;
+        var half = (to - from) / 2 * scale;
+        if (half < 2) half = 2;
+        var bars = S.painted && S.painted.length ? S.painted.length : 200;
+        var cap = (bars + 24) / 2;
+        if (half > cap) half = cap;
+        return { from: mid - half, to: mid + half };
+      }
+      function pointDist(a, b) {
+        var dx = a.x - b.x;
+        var dy = a.y - b.y;
+        return Math.sqrt(dx * dx + dy * dy);
+      }
       el.addEventListener("pointerdown", function (event) {
-        if (event.pointerType && event.pointerType !== "mouse") return;
-        if (!event.target || (event.target.closest && event.target.closest(".bt-pane-legend, .bt-pane-grip, .bt-max-badge, button, a, input, select, textarea"))) return;
+        var touch = event.pointerType === "touch";
+        if (event.pointerType && event.pointerType !== "mouse" && !touch) return;
+        var blocked = ".bt-pane-grip, .bt-max-badge, button, a, input, select, textarea";
+        if (!touch) blocked = ".bt-pane-legend, " + blocked;
+        if (!event.target || (event.target.closest && event.target.closest(blocked))) return;
+        if (touch && event.target.closest && event.target.closest(".bt-leg-tools, .bt-settings")) return;
+        if (touch) {
+          var prior = Object.keys(touchPts).length;
+          touchPts[event.pointerId] = { x: event.clientX, y: event.clientY };
+          if (prior >= 1) {
+            state.pan = null;
+            state.scale = null;
+            var range = null;
+            try { range = chart.timeScale().getVisibleLogicalRange(); } catch (errP) { range = null; }
+            var ids = Object.keys(touchPts);
+            if (range && ids.length >= 2) {
+              state.pinch = {
+                dist: Math.max(1, pointDist(touchPts[ids[0]], touchPts[ids[1]])),
+                from: range.from,
+                to: range.to
+              };
+            }
+            try { el.setPointerCapture(event.pointerId); } catch (errC) { /* ignore */ }
+            event.preventDefault();
+            return;
+          }
+        }
         var zone = axisZone(chart, el, event);
-        if (event.button === 0 && zone.onPrice) {
+        if ((touch || event.button === 0) && zone.onPrice) {
           var series = paneSeriesOf(pane);
           var span = priceSpanNow(el, chart, series, pane.priceLock);
           if (!span) return;
@@ -1186,16 +1238,26 @@
           try { el.setPointerCapture(event.pointerId); } catch (err2) { /* ignore */ }
           el.style.cursor = "ns-resize";
           event.preventDefault();
-          event.stopPropagation();
+          if (!touch) event.stopPropagation();
           return;
         }
         if (zone.onPrice || zone.onTime) return;
-        if (event.button != null && event.button !== 0) return;
+        if (!touch && event.button != null && event.button !== 0) return;
         beginChartPan(state, event, el, chart);
         event.preventDefault();
-        event.stopPropagation();
+        if (!touch) event.stopPropagation();
       }, true);
       el.addEventListener("pointermove", function (event) {
+        if (touchPts[event.pointerId]) touchPts[event.pointerId] = { x: event.clientX, y: event.clientY };
+        if (state.pinch) {
+          var ids = Object.keys(touchPts);
+          if (ids.length >= 2) {
+            var next = pinchSpan(state.pinch.from, state.pinch.to, state.pinch.dist, pointDist(touchPts[ids[0]], touchPts[ids[1]]));
+            try { chart.timeScale().setVisibleLogicalRange(next); } catch (errZ) { /* chart gone */ }
+            event.preventDefault();
+            return;
+          }
+        }
         if (state.scale && state.scale.id === event.pointerId) {
           var factor = Math.exp((event.clientY - state.scale.y) / 180);
           factor = Math.max(0.2, Math.min(8, factor));
@@ -1217,6 +1279,8 @@
         event.preventDefault();
       }, true);
       function endPointer(event) {
+        if (event && event.pointerId != null) delete touchPts[event.pointerId];
+        if (state.pinch && Object.keys(touchPts).length < 2) state.pinch = null;
         if (state.scale && event && state.scale.id === event.pointerId) {
           state.scale = null;
           if (el.style.cursor === "ns-resize") el.style.cursor = "";
@@ -1228,6 +1292,16 @@
       }
       el.addEventListener("pointerup", endPointer, true);
       el.addEventListener("pointercancel", endPointer, true);
+      el.addEventListener("touchstart", function (event) {
+        if (event.target && event.target.closest && event.target.closest(".bt-pane-grip, .bt-max-badge, button, a, input, select, textarea, .bt-leg-tools, .bt-settings")) return;
+        if (event.cancelable) event.preventDefault();
+        event.stopPropagation();
+      }, { capture: true, passive: false });
+      el.addEventListener("touchmove", function (event) {
+        if (!(state.pan || state.scale || state.pinch)) return;
+        if (event.cancelable) event.preventDefault();
+        event.stopPropagation();
+      }, { capture: true, passive: false });
       el.addEventListener("wheel", function (event) {
         var zone = axisZone(chart, el, event);
         if (zone.onPrice) {
@@ -1790,18 +1864,20 @@
       togglePaneMaximize(pane.kind);
     }
 
-    function onSplitPointerDown(event) {
-      if (event.button != null && event.button !== 0) return;
-      if (event.detail > 1) return;
-      var split = event.currentTarget;
+    function beginSplitResize(split, event, touchHold, onDone) {
+      function finish() {
+        if (onDone) onDone();
+      }
       var index = Number(split.getAttribute("data-split"));
       var entries = visiblePaneEntries();
-      if (!entries.length || index < 0 || index >= entries.length) return;
+      if (!entries.length || index < 0 || index >= entries.length) { finish(); return; }
       var aboveEl = index === 0 ? $("plot") : entries[index - 1].el;
       var belowEl = entries[index].el;
-      if (!aboveEl || !belowEl) return;
-      event.preventDefault();
-      event.stopPropagation();
+      if (!aboveEl || !belowEl) { finish(); return; }
+      if (!touchHold) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
       var startY = event.clientY;
       var aboveH = aboveEl.getBoundingClientRect().height;
       var belowH = belowEl.getBoundingClientRect().height;
@@ -1831,11 +1907,16 @@
       }
       layoutState.dragging = true;
       split.classList.add("is-active");
+      if (touchHold) {
+        split.classList.add("is-grip");
+        split.style.touchAction = "none";
+      }
       document.body.classList.add("bt-pane-resize");
       if (split.setPointerCapture) {
         try { split.setPointerCapture(event.pointerId); } catch (err) { /* ignore */ }
       }
       function move(ev) {
+        if (ev.cancelable) ev.preventDefault();
         var delta = ev.clientY - startY;
         var nextAbove = aboveH + delta;
         if (nextAbove < minAbove) nextAbove = minAbove;
@@ -1858,7 +1939,10 @@
         split.removeEventListener("pointercancel", end);
         layoutState.dragging = false;
         split.classList.remove("is-active");
+        split.classList.remove("is-grip");
+        split.style.touchAction = "";
         document.body.classList.remove("bt-pane-resize");
+        finish();
         var moved = ev && Math.abs(ev.clientY - startY) >= 3;
         if (moved) {
           layoutState.maximized = null;
@@ -1871,6 +1955,74 @@
       split.addEventListener("pointermove", move);
       split.addEventListener("pointerup", end);
       split.addEventListener("pointercancel", end);
+    }
+
+    function cancelSplitHold(split, hold) {
+      if (!hold || hold.done) return;
+      hold.done = true;
+      clearTimeout(hold.timer);
+      split.removeEventListener("pointermove", hold.onMove);
+      split.removeEventListener("pointerup", hold.onUp);
+      split.removeEventListener("pointercancel", hold.onUp);
+      split.removeEventListener("touchmove", hold.onTouchMove);
+    }
+
+    function armSplitHold(split, event) {
+      var hold = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        done: false,
+        armed: false,
+        timer: 0
+      };
+      hold.onMove = function (ev) {
+        if (hold.done || hold.armed || ev.pointerId !== hold.id) return;
+        var dx = ev.clientX - hold.x;
+        var dy = ev.clientY - hold.y;
+        if (dx * dx + dy * dy > SPLIT_HOLD_SLOP * SPLIT_HOLD_SLOP) cancelSplitHold(split, hold);
+      };
+      hold.onUp = function (ev) {
+        if (hold.done || ev.pointerId !== hold.id) return;
+        if (!hold.armed) cancelSplitHold(split, hold);
+      };
+      hold.onTouchMove = function (ev) {
+        if (!hold.armed) return;
+        if (ev.cancelable) ev.preventDefault();
+      };
+      hold.timer = setTimeout(function () {
+        if (hold.done || hold.armed) return;
+        hold.armed = true;
+        split.removeEventListener("pointermove", hold.onMove);
+        split.removeEventListener("pointerup", hold.onUp);
+        split.removeEventListener("pointercancel", hold.onUp);
+        beginSplitResize(split, {
+          clientX: event.clientX,
+          clientY: event.clientY,
+          pointerId: event.pointerId,
+          button: event.button,
+          pointerType: "touch"
+        }, true, function () {
+          split.removeEventListener("touchmove", hold.onTouchMove);
+          hold.done = true;
+        });
+      }, SPLIT_HOLD_MS);
+      split.addEventListener("pointermove", hold.onMove);
+      split.addEventListener("pointerup", hold.onUp);
+      split.addEventListener("pointercancel", hold.onUp);
+      split.addEventListener("touchmove", hold.onTouchMove, { passive: false });
+    }
+
+    function onSplitPointerDown(event) {
+      if (event.button != null && event.button !== 0) return;
+      if (event.detail > 1) return;
+      var split = event.currentTarget;
+      if (!split) return;
+      if (event.pointerType === "touch") {
+        armSplitHold(split, event);
+        return;
+      }
+      beginSplitResize(split, event, false);
     }
 
     function layoutNaturalPanes() {
@@ -2052,8 +2204,8 @@
                 handleScroll: {
                   mouseWheel: true,
                   pressedMouseMove: true,
-                  horzTouchDrag: true,
-                  vertTouchDrag: !scroll
+                  horzTouchDrag: false,
+                  vertTouchDrag: false
                 }
               });
             } catch (errTouch) { /* chart gone */ }
@@ -4011,8 +4163,8 @@
         handleScroll: {
           mouseWheel: true,
           pressedMouseMove: true,
-          horzTouchDrag: true,
-          vertTouchDrag: true
+          horzTouchDrag: false,
+          vertTouchDrag: false
         },
         handleScale: {
           mouseWheel: true,
@@ -4537,6 +4689,17 @@
       priceLock = null;
       dragProviders = false;
       pushPriceLock(true);
+    }
+
+    function releaseMainScale() {
+      if (!S.chart) return;
+      touchAxisResetAt = Date.now();
+      priceLock = null;
+      dragProviders = false;
+      pushPriceLock();
+      try { S.chart.priceScale("right").applyOptions({ autoScale: true }); } catch (err) { /* ignore */ }
+      var node = $("chart");
+      if (node) node.dataset.priceSpan = "auto";
     }
 
     function noteUserView() {
@@ -5324,10 +5487,17 @@
           event.stopPropagation();
           return;
         }
-        if (!tryArmHold(t.clientX, t.clientY, null)) return;
-        priceTap = null;
-        if (event.cancelable) event.preventDefault();
-        event.stopPropagation();
+        if (tryArmHold(t.clientX, t.clientY, null)) {
+          priceTap = null;
+          if (event.cancelable) event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        var onUi = event.target && event.target.closest && event.target.closest("button, a, input, select, textarea, .bt-floatnav, .bt-legend, .bt-bracket-x, .bt-line-pill");
+        if (!onUi) {
+          if (event.cancelable) event.preventDefault();
+          event.stopPropagation();
+        }
       }, { capture: true, passive: false });
       el.addEventListener("touchmove", function (event) {
         if (event.touches && event.touches.length > 1) {
@@ -5345,6 +5515,11 @@
           return;
         }
         if (priceTap) priceTap.moved = true;
+        if (panDrag || scaleDrag || timeZoom) {
+          if (event.cancelable) event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         if (draggingBracketLeg) return;
         var toolNow = drawings ? drawings.getTool() : "crosshair";
         if (toolNow !== "select" && toolNow !== "crosshair") return;
@@ -5362,7 +5537,7 @@
         var now = Date.now();
         if (priceTap && now - priceTap.t < 320 && Math.abs(t.clientX - priceTap.x) < 28 && Math.abs(t.clientY - priceTap.y) < 28) {
           priceTap = null;
-          resetChartView();
+          releaseMainScale();
           return;
         }
         priceTap = { t: now, x: t.clientX, y: t.clientY, moved: false };
@@ -5655,16 +5830,24 @@
         }
         if (pill === "ignore") return;
         if (!chartSurfaceEvent(event)) return;
+        if (event.pointerType === "touch") {
+          var priorTouches = Object.keys(pointers).length;
+          pointers[event.pointerId] = true;
+          if (priorTouches >= 1) {
+            finishHold("cancel");
+            if (drawings) drawings.cancelGesture();
+            endPan();
+            scaleDrag = null;
+            timeZoom = null;
+            return;
+          }
+        }
         if (event.pointerType !== "touch" && event.ctrlKey) return;
         if (event.button === 0 && priceAxisHit(event)) {
           finishHold("cancel");
-          if (event.pointerType === "touch") {
-            releasePriceScale();
-            return;
-          }
           beginPriceScale(event);
           event.preventDefault();
-          event.stopPropagation();
+          if (event.pointerType !== "touch") event.stopPropagation();
           return;
         }
         if (event.button === 2) {
@@ -5712,6 +5895,14 @@
           event.stopPropagation();
           try { el.setPointerCapture(event.pointerId); } catch (err2) { /* ignore */ }
           return;
+        }
+        if (!drawHit && event.pointerType === "touch" && !timeScaleHit(event) && !priceAxisHit(event)) {
+          var touchTool = drawings ? drawings.getTool() : "crosshair";
+          if ((touchTool === "select" || touchTool === "crosshair") && !hitLine(event)) {
+            beginPan(event);
+            event.preventDefault();
+            return;
+          }
         }
         if (!drawHit && wantsChartPan(event)) {
           beginPan(event);
@@ -5871,7 +6062,8 @@
         if (zone.onPrice) {
           event.preventDefault();
           event.stopPropagation();
-          resetChartView();
+          if (event.pointerType === "touch" || (touchAxisResetAt && Date.now() - touchAxisResetAt < 700)) releaseMainScale();
+          else resetChartView();
           return;
         }
         if (zone.onTime) return;

@@ -7390,7 +7390,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   }
   body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll .bt-pane,
   body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll .bt-pane canvas {
-    touch-action: pan-y;
+    touch-action: none;
   }
   body.bt-mobile-replay .bt-m-stage .bt-legend {
     max-width: calc(100% - 72px);
@@ -7449,7 +7449,36 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     touch-action: none;
   }
   body.bt-mobile-replay .bt-m-chart .bt-pane-split {
+    touch-action: pan-y;
+    overscroll-behavior: auto;
+  }
+  body.bt-mobile-replay .bt-m-chart .bt-pane-split.is-grip {
     touch-action: none;
+    background: transparent;
+  }
+  body.bt-mobile-replay .bt-m-chart .bt-pane-split.is-active.is-grip::before {
+    top: 2px;
+    height: 2px;
+    background: var(--accent);
+  }
+  body.bt-mobile-replay .bt-m-chart .bt-pane-split.is-grip::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    top: 50%;
+    width: 18px;
+    height: 7px;
+    transform: translate(-50%, -50%);
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background-color: var(--surface);
+    background-image:
+      radial-gradient(circle at 4px 50%, var(--accent) 1px, transparent 1.15px),
+      radial-gradient(circle at 9px 50%, var(--accent) 1px, transparent 1.15px),
+      radial-gradient(circle at 14px 50%, var(--accent) 1px, transparent 1.15px);
+    background-repeat: no-repeat;
+    box-shadow: none;
   }
   body.bt-mobile-replay .bt-m-chart #chart-pane-b {
     flex: 0 0 40%;
