@@ -156,12 +156,12 @@ class IctCourseTests(unittest.TestCase):
         self.assertIn('"#/tools/read/"', js)
         self.assertIn('"#/ict/glossary"', js)
         self.assertIn('"#/ict/read/"', js)
-        self.assertIn('["words", "tools", "ict", "grimes", "deep"]', js)
+        self.assertIn('["words", "tools", "ict", "grimes", "deep", "advanced"]', js)
         self.assertIn('TOOLS_URL = "indicators.json"', js)
         self.assertIn('ICT_URL = "ict.json"', js)
         self.assertRegex(js, r'GRIMES_URL = "grimes\.json(?:\?v=\d+)?"')
         self.assertEqual(js.count("tsc-trading-academy-v1"), 1)
-        self.assertIn("Five picture books", js)
+        self.assertIn("Six picture books", js)
         css_version = re.search(r"styles\.css\?v=(\d+)", html)
         js_version = re.search(r"app\.js\?v=(\d+)", html)
         self.assertIsNotNone(css_version)
@@ -272,6 +272,63 @@ class GrimesDeepCourseTests(unittest.TestCase):
         joined = json.dumps(book)
         for word in ("Expectancy", "Spring", "Upthrust", "ATR", "Keltner", "MAE", "MFE"):
             self.assertIn(word, joined)
+
+
+class GrimesAdvancedCourseTests(unittest.TestCase):
+    def test_advanced_course_is_a_part_list(self) -> None:
+        html = (APP / "index.html").read_text(encoding="utf-8")
+        js = (APP / "app.js").read_text(encoding="utf-8")
+        home = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('href="#/advanced"', html)
+        self.assertIn('data-nav="advanced"', html)
+        self.assertIn(">Grimes Advanced<", html)
+        self.assertIn('href="trading-class/#/advanced"', home)
+        self.assertIn('"#/advanced"', js)
+        self.assertIn('"#/advanced/glossary"', js)
+        self.assertIn('"#/advanced/read/"', js)
+        self.assertIn('ADVANCED_URL = "grimes-advanced.json"', js)
+        self.assertIn("Back to Parts", js)
+        self.assertIn("Back to Chapters", js)
+        self.assertIn("Back to Courses", js)
+        book = json.loads((APP / "grimes-advanced.json").read_text(encoding="utf-8"))
+        self.assertEqual(book["title"], "Grimes Advanced")
+        self.assertEqual(book["unit"], "part")
+        self.assertIn("not financial advice", book["disclaimer"].lower())
+        parts = book["parts"]
+        self.assertEqual(
+            [part["title"] for part in parts],
+            [
+                "The Trader's Edge",
+                "The Market Cycle and the Four Trades",
+                "On Trends",
+                "On Trading Ranges",
+                "Interfaces between Trends and Ranges",
+                "Practical Trading Templates",
+                "Tools for Confirmation",
+                "Trade Management",
+                "Risk Management",
+                "Trade Examples",
+                "The Trader's Mind",
+                "Becoming a Trader",
+            ],
+        )
+        seen = []
+        for part in parts:
+            self.assertGreaterEqual(len(part["pages"]), 4)
+            self.assertLessEqual(len(part["pages"]), 6)
+            self.assertGreaterEqual(len(part["quiz"]), 5)
+            self.assertLessEqual(len(part["quiz"]), 8)
+            for item in part["pages"]:
+                self.assertIn('"' + item["scene"] + '"', js)
+                self.assertNotIn("Slide", item["text"])
+            for question in part["quiz"]:
+                self.assertIn('"' + question["scene"] + '"', js)
+                self.assertGreaterEqual(len(question["answers"]), 3)
+                self.assertTrue(question["explanation"].strip())
+            for term in part["terms"]:
+                self.assertIn("\n      " + term["icon"] + ":", js)
+                seen.append(term["term"].casefold())
+        self.assertEqual(len(seen), len(set(seen)))
 
 
 class CatalogMenuTests(unittest.TestCase):

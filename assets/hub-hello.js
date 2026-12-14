@@ -379,7 +379,7 @@
         : "trading-class/";
       chips.push({
         href: hash,
-        label: "Continue: " + (pick.course.short || pick.course.title || "Academy") + " chapter " + pick.chapter.number
+        label: "Continue: " + (pick.course.short || pick.course.title || "Academy") + " " + (pick.course.unitWord || "chapter") + " " + pick.chapter.number
       });
     }
     var trades = data.journal && Array.isArray(data.journal.trades) ? data.journal.trades : [];
@@ -448,11 +448,12 @@
       { file: "trading-class/indicators.json", short: "Indicators", readHash: "trading-class/#/tools/read/{id}/0" },
       { file: "trading-class/ict.json", short: "ICT", readHash: "trading-class/#/ict/read/{id}/0" },
       { file: "trading-class/grimes.json", short: "Price Action", readHash: "trading-class/#/grimes/read/{id}/0" },
-      { file: "trading-class/grimes-deep.json", short: "Grimes Deep", readHash: "trading-class/#/deep/read/{id}/0" }
+      { file: "trading-class/grimes-deep.json", short: "Grimes Deep", readHash: "trading-class/#/deep/read/{id}/0" },
+      { file: "trading-class/grimes-advanced.json", short: "Grimes Advanced", readHash: "trading-class/#/advanced/read/{id}/0", unitWord: "part" }
     ];
     Promise.all(specs.map(function (spec) {
       return fetch(spec.file).then(function (response) { return response.json(); }).then(function (book) {
-        return { short: spec.short, readHash: spec.readHash, chapters: (book.chapters || []).map(function (chapter) {
+        return { short: spec.short, readHash: spec.readHash, unitWord: spec.unitWord || "", chapters: (book.parts || book.chapters || []).map(function (chapter) {
           return { id: chapter.id, number: chapter.number, title: chapter.title };
         }) };
       }).catch(function () { return null; });

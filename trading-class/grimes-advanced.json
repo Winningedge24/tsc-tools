@@ -1,0 +1,1619 @@
+{
+  "version": 1,
+  "title": "Grimes Advanced",
+  "subtitle": "Adam Grimes' The Art and Science of Technical Analysis, one chapter at a time.",
+  "unit": "part",
+  "channel_name": "🎓│trading-class",
+  "channel_id": "1576743870258094264",
+  "embed_color": 2067072,
+  "start_date": "2028-01-10",
+  "poll_duration_hours": 24,
+  "disclaimer": "Educational only, not financial advice. Futures are leveraged; you can lose more than you deposit.",
+  "parts": [
+    {
+      "id": "ga-edge",
+      "number": 1,
+      "title": "The Trader's Edge",
+      "summary": "An edge is expectancy after costs, not a story about the next bar.",
+      "pages": [
+        {
+          "term": "Mostly Noise",
+          "scene": "ga-noise",
+          "text": "A chart is mostly noise. A shape that looks obvious on one swing often fails when you test it on a few hundred swings. You do not need to explain the next bar. You need a rule that wins a little, often."
+        },
+        {
+          "term": "Two Forces",
+          "scene": "ga-forces",
+          "text": "Price is pulled by two forces. Mean reversion draws price back toward a center. Momentum carries an imbalance onward. A trading range is the first force winning. A trend is the second. Name which force your template trades."
+        },
+        {
+          "term": "Indicators Lag",
+          "scene": "ga-lag",
+          "text": "An indicator is price, smoothed or compared with itself. It cannot see a swing you cannot already see, and it turns after that swing does. Use it to confirm a structure. Do not let it overrule a broken pivot."
+        },
+        {
+          "term": "After Costs",
+          "scene": "ga-costs",
+          "text": "Worked example. You win 42 of 100 trades. The average win is 1.7 times risk and the average loss is 1. Expectancy is about plus 0.13R before costs. If costs take 0.15R, that edge is gone. A rule has to clear costs."
+        },
+        {
+          "term": "Write It First",
+          "scene": "ga-rule",
+          "text": "Write the rule before you look at results. Keep a large sample. A rule that only works on the chart you stared at is a story. It has to clear costs again on a second sample you did not use to invent it."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "ga-costs",
+          "question": "What is a trading edge?",
+          "answers": [
+            "A positive expectancy after costs",
+            "A reason the next trade wins",
+            "The tallest indicator spike"
+          ],
+          "correct_index": 0,
+          "explanation": "An edge is the average result per trade after costs, measured on a large sample. It does not make the next bar predictable."
+        },
+        {
+          "scene": "ga-forces",
+          "question": "Which force is in charge inside a trading range?",
+          "answers": [
+            "Momentum that must continue",
+            "Mean reversion toward a center",
+            "An indicator that leads price"
+          ],
+          "correct_index": 1,
+          "explanation": "In a range, pushes fail and return toward a center. That is mean reversion. Momentum is the force that shows up as a trend."
+        },
+        {
+          "scene": "ga-lag",
+          "question": "What can an indicator see that price cannot?",
+          "answers": [
+            "The next swing, early",
+            "Nothing. It is transformed price",
+            "A hidden floor under the chart"
+          ],
+          "correct_index": 1,
+          "explanation": "An indicator smooths or compares price, and it turns after the swing. Use it to confirm structure, not as a new fact."
+        },
+        {
+          "scene": "ga-costs",
+          "question": "Costs of 0.15R meet an edge of about 0.13R. What is left?",
+          "answers": [
+            "A larger edge",
+            "The same edge",
+            "No edge"
+          ],
+          "correct_index": 2,
+          "explanation": "Plus 0.13R before costs, minus 0.15R of costs, is a loss. The rule does not pay until it clears costs."
+        },
+        {
+          "scene": "ga-noise",
+          "question": "Why is one clean chart pattern weak proof?",
+          "answers": [
+            "Most swings are noise",
+            "A clean picture cannot be noise",
+            "Patterns must repeat next"
+          ],
+          "correct_index": 0,
+          "explanation": "A shape that looks obvious on one swing often fails across a few hundred swings. Most of the path is noise."
+        },
+        {
+          "scene": "ga-rule",
+          "question": "When should you write the trading rule?",
+          "answers": [
+            "After the best trades, so it fits",
+            "Before you look at the results",
+            "Once a week of wins appears"
+          ],
+          "correct_index": 1,
+          "explanation": "Write the rule first, then test it. A rule fitted to the chart you stared at is a story until a fresh sample clears costs."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Edge",
+          "definition": "A positive average result per trade after costs, over a large sample.",
+          "example": "42 wins at 1.7R and 58 losses at 1R is about plus 0.13R before costs.",
+          "category": "Edge",
+          "icon": "coin"
+        },
+        {
+          "term": "Mean reversion",
+          "definition": "The pull back toward a center. It is the force that dominates a trading range.",
+          "example": "A poke outside a range that snaps back inside.",
+          "category": "Edge",
+          "icon": "wave"
+        },
+        {
+          "term": "Momentum",
+          "definition": "The carry of an imbalance. It is the force that shows up as a trend.",
+          "example": "A series of higher highs and higher lows.",
+          "category": "Edge",
+          "icon": "arrow"
+        },
+        {
+          "term": "Indicator lag",
+          "definition": "An indicator turns after price, because it is price smoothed or compared with itself.",
+          "example": "The average bends only after the swing has already turned.",
+          "category": "Edge",
+          "icon": "pulse"
+        }
+      ]
+    },
+    {
+      "id": "ga-cycle",
+      "number": 2,
+      "title": "The Market Cycle and the Four Trades",
+      "summary": "Name the phase first. Only then is one of the four trades in season.",
+      "pages": [
+        {
+          "term": "The Cycle",
+          "scene": "ga-cycle",
+          "text": "The cycle is a template, not a clock. After a decline, a quiet range can be accumulation. A rise is markup. A quiet range at the highs can be distribution. A decline is markdown. Study the turn from one phase into the next."
+        },
+        {
+          "term": "Four Trades",
+          "scene": "ga-four",
+          "text": "Every planned trade is one of four. Continuation goes with a trend. Termination fades a trend that is exhausted. Holding fades a support or resistance test that stays inside. Breaking trades the failure of that level."
+        },
+        {
+          "term": "In Season",
+          "scene": "ga-season",
+          "text": "Worked example. Price has printed higher highs and higher lows through a long markup. Shorting a small high because it looks high is termination, and it is out of season. The in-season trade is a pullback with the rise, until structure breaks."
+        },
+        {
+          "term": "The Cycle Can Fail",
+          "scene": "ga-fail-cycle",
+          "text": "A range is not accumulation just because it follows a drop. If the floor breaks and price accepts lower, the markdown never ended. Drop the story. The break is the new information, and the in-season trade changes with it."
+        },
+        {
+          "term": "Name the Phase",
+          "scene": "ga-season-map",
+          "text": "Markup favors continuation. A climax, or a break of the last swing low, opens termination and then the anti with the new trend. A range favors holding at the edges, or breaking when a test fails and stays outside. Name the phase first."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "ga-cycle",
+          "question": "What is the market cycle used as here?",
+          "answers": [
+            "A clock that times the next turn",
+            "A template of four phases",
+            "Four indicators that must agree"
+          ],
+          "correct_index": 1,
+          "explanation": "Accumulation, markup, distribution, and markdown are a template for where you are. They are not a schedule for the next turn."
+        },
+        {
+          "scene": "ga-four",
+          "question": "Which list is the four trades?",
+          "answers": [
+            "Continuation, termination, holding, breaking",
+            "Open, high, low, and close",
+            "Buy, sell, hold, and hope"
+          ],
+          "correct_index": 0,
+          "explanation": "Continuation goes with a trend. Termination fades exhaustion. Holding fades a test that stays inside. Breaking trades the failure of that level."
+        },
+        {
+          "scene": "ga-season",
+          "question": "During a healthy markup, which trade is in season?",
+          "answers": [
+            "Shorting every small high",
+            "A pullback with the rise",
+            "Fading the first higher low"
+          ],
+          "correct_index": 1,
+          "explanation": "Higher highs and higher lows are markup. The in-season trade is continuation. Termination waits for a real climax or a broken swing."
+        },
+        {
+          "scene": "ga-fail-cycle",
+          "question": "A range after a drop breaks and accepts lower. What is it?",
+          "answers": [
+            "Proof of accumulation",
+            "Markdown that never ended",
+            "A reason to double the long"
+          ],
+          "correct_index": 1,
+          "explanation": "The label accumulation dies when the floor fails and price accepts lower. The break is the new information."
+        },
+        {
+          "scene": "ga-season-map",
+          "question": "What should you name before the trade?",
+          "answers": [
+            "The indicator color",
+            "The phase of the cycle",
+            "The profit you want today"
+          ],
+          "correct_index": 1,
+          "explanation": "The phase tells you which of the four trades is in season. Naming the trade first is how you fade a healthy trend."
+        },
+        {
+          "scene": "ga-four",
+          "question": "Holding, as one of the four trades, means what?",
+          "answers": [
+            "Fading a test that stays inside a level",
+            "Refusing to exit a loser",
+            "Buying the middle of a range"
+          ],
+          "correct_index": 0,
+          "explanation": "Holding means support or resistance is tested and price stays inside. It is not a reason to sit in a losing trade."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Market cycle",
+          "definition": "A template of accumulation, markup, distribution, and markdown. It is not a clock.",
+          "example": "Quiet, rise, quiet at the highs, then a decline.",
+          "category": "Cycle",
+          "icon": "bars"
+        },
+        {
+          "term": "Continuation",
+          "definition": "A trade with an existing trend, usually on a pullback that holds structure.",
+          "example": "Buying a dip that stays above the prior swing low in markup.",
+          "category": "Cycle",
+          "icon": "arrow"
+        },
+        {
+          "term": "Termination",
+          "definition": "A trade that fades a trend only after it is exhausted or structure has broken.",
+          "example": "A climax that fails back under the prior high.",
+          "category": "Cycle",
+          "icon": "down"
+        },
+        {
+          "term": "In season",
+          "definition": "The trade that matches the current phase. The others can wait.",
+          "example": "In markup, the pullback is in season and the early short is not.",
+          "category": "Cycle",
+          "icon": "clock"
+        }
+      ]
+    },
+    {
+      "id": "ga-trends",
+      "number": 3,
+      "title": "On Trends",
+      "summary": "Impulses, pullbacks, complex consolidations, and when a trend looks tired.",
+      "pages": [
+        {
+          "term": "Trend Structure",
+          "scene": "ga-hhhl",
+          "text": "An uptrend is higher pivot highs and higher pivot lows. A downtrend is the mirror. The basic pattern is an impulse leg with the trend, then a shorter pullback against it. The impulse should be longer and cleaner than the pause."
+        },
+        {
+          "term": "The Pullback",
+          "scene": "ga-pb-plan",
+          "text": "Worked example. An impulse runs from 100 to 120. The pullback stops at 114, still above the prior swing low at 108. The turn up near 115 is the continuation. The stop is 112.5, under that pullback. Risk is 2.5 points."
+        },
+        {
+          "term": "Complex Consolidation",
+          "scene": "ga-complex",
+          "text": "A complex consolidation is more than one swing against the trend, often contracting, while the prior major swing still holds. On a small chart it looks like a new trend. It is still a pause if 108 holds. Enter the break back with the old trend, not the first dip inside the coil."
+        },
+        {
+          "term": "Healthy or Tired",
+          "scene": "ga-quality",
+          "text": "Judge the legs. A healthy trend has long impulses, short pullbacks, and little overlap. A tired trend has smaller pushes, deeper pullbacks, and bars that overlap. Tired is not an automatic short. Continuation is less clean, and termination is no longer absurd."
+        },
+        {
+          "term": "Measured Move",
+          "scene": "ga-measured",
+          "text": "A measured move projects the last impulse from the pullback. From 114, another 20 points points near 134. The prior high at 120 is the nearer structural target. Plan 120 first. Keep a runner toward 134 only if the new legs stay healthy."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "ga-hhhl",
+          "question": "What defines an uptrend here?",
+          "answers": [
+            "Higher pivot highs and higher pivot lows",
+            "Price above a moving average only",
+            "Three green bars in a row"
+          ],
+          "correct_index": 0,
+          "explanation": "An uptrend is the structure of the pivots: each high and each low is higher than the one before it."
+        },
+        {
+          "scene": "ga-pb-plan",
+          "question": "In the 100 to 120 example, the stop is where?",
+          "answers": [
+            "At 120, the prior high",
+            "At 112.5, under the 114 pullback",
+            "At 100, the start of the move"
+          ],
+          "correct_index": 1,
+          "explanation": "The stop is 112.5, under the pullback low and outside its noise. Risk from a 115 entry is 2.5 points."
+        },
+        {
+          "scene": "ga-pb-plan",
+          "question": "Why does the dip to 114 still count as a pullback?",
+          "answers": [
+            "It broke the swing low at 108",
+            "It held above the swing low at 108",
+            "It was larger than the impulse"
+          ],
+          "correct_index": 1,
+          "explanation": "114 is above 108, so the higher-low structure is intact. A break of 108 would put the uptrend in question."
+        },
+        {
+          "scene": "ga-complex",
+          "question": "A complex consolidation is still a pause when what holds?",
+          "answers": [
+            "The prior major swing, here 108",
+            "Every tiny dip inside the coil",
+            "A moving-average cross"
+          ],
+          "correct_index": 0,
+          "explanation": "Several swings against the trend can still be a pause if they hold above the prior major swing. Here that line is 108."
+        },
+        {
+          "scene": "ga-complex",
+          "question": "Where is the entry in that coil?",
+          "answers": [
+            "On the first dip inside the coil",
+            "On the break back with the old trend",
+            "On a break of 108"
+          ],
+          "correct_index": 1,
+          "explanation": "The first dip inside a complex pause can have another leg. The entry is the break back in the direction of the old trend."
+        },
+        {
+          "scene": "ga-quality",
+          "question": "What does a tired trend look like?",
+          "answers": [
+            "Longer impulses and shorter pauses",
+            "Smaller pushes, deeper pauses, more overlap",
+            "A guarantee the next trade is short"
+          ],
+          "correct_index": 1,
+          "explanation": "Tired means the pushes shrink, the pauses deepen, and bars overlap. That weakens continuation. It does not by itself make a short."
+        },
+        {
+          "scene": "ga-measured",
+          "question": "From 114, after a 20-point impulse, a measured move points near where?",
+          "answers": [
+            "108",
+            "The entry price",
+            "134"
+          ],
+          "correct_index": 2,
+          "explanation": "Project the 20-point impulse from the pullback extreme at 114. That points near 134. 120 is the nearer structural target."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Impulse",
+          "definition": "The stronger leg in the direction of the trend. It should outrun the pullback.",
+          "example": "The push from 100 to 120.",
+          "category": "Trends",
+          "icon": "arrow"
+        },
+        {
+          "term": "Pullback",
+          "definition": "The shorter, weaker leg against the trend. It is still part of the trend if structure holds.",
+          "example": "The dip from 120 to 114, above 108.",
+          "category": "Trends",
+          "icon": "wave"
+        },
+        {
+          "term": "Complex consolidation",
+          "definition": "More than one swing against the trend, often contracting, while the prior major swing holds.",
+          "example": "A coil that stays above 108, then breaks with the old trend.",
+          "category": "Trends",
+          "icon": "bars"
+        },
+        {
+          "term": "Measured move",
+          "definition": "The last impulse projected from the pullback extreme. It is a map, not a promise.",
+          "example": "From 114, another 20 points points near 134.",
+          "category": "Trends",
+          "icon": "scale"
+        }
+      ]
+    },
+    {
+      "id": "ga-ranges",
+      "number": 4,
+      "title": "On Trading Ranges",
+      "summary": "Zones, edges, failure tests, and what repeated tests say about a floor.",
+      "pages": [
+        {
+          "term": "Zones",
+          "scene": "ga-zones",
+          "text": "Support and resistance are zones where price has turned before, not razor lines. A cluster of pivots is stronger than one print. Trade the area. A stop that sits exactly on a single price is sitting where ordinary noise lives."
+        },
+        {
+          "term": "Edges",
+          "scene": "ga-middle",
+          "text": "Inside a range, mean reversion is the force in charge. The trades are at the floor and the ceiling. The middle has a short path either way and no trapped trader. If you cannot point at an edge, skip the bar."
+        },
+        {
+          "term": "Failure Test",
+          "scene": "ga-fail-test",
+          "text": "Worked example. The range is 50 to 58. Price pokes to 49.2 and closes back above 50. That is a failure test of support. Enter on the return, stop at 48.7 under the poke, target near 58. A poke that closes outside and keeps going is a break, not a failure."
+        },
+        {
+          "term": "Retests",
+          "scene": "ga-retests",
+          "text": "Repeated tests are information. Shallower dips that reverse inside the zone say the floor is holding. Deeper pokes and closes near the low say the floor is being eaten. Do not fade the fifth weak test the way you faded the first sharp rejection."
+        },
+        {
+          "term": "Absorption",
+          "scene": "ga-absorb",
+          "text": "A range absorbs the trend that came before it. Buyers and sellers are roughly matched, so pushes fail and come back. That balance is the structure. When a push leaves and stays out, the range is finished and the trade switches from holding to breaking."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "ga-zones",
+          "question": "Support in this part is what?",
+          "answers": [
+            "A zone where price has turned",
+            "One exact price that must hold",
+            "The middle of the latest bar"
+          ],
+          "correct_index": 0,
+          "explanation": "Support is an area of prior turns, stronger when several pivots cluster. A stop exactly on one price sits in the noise."
+        },
+        {
+          "scene": "ga-middle",
+          "question": "Where are the useful range trades?",
+          "answers": [
+            "At the floor and the ceiling",
+            "In the middle, where it is quiet",
+            "On every bar inside the box"
+          ],
+          "correct_index": 0,
+          "explanation": "Mean reversion pays at the edges, where a test can trap the other side. The middle has a short path either way."
+        },
+        {
+          "scene": "ga-fail-test",
+          "question": "Price pokes to 49.2 and closes back above 50. What is that?",
+          "answers": [
+            "A completed breakout",
+            "A failure test of support",
+            "A reason to put the stop at 58"
+          ],
+          "correct_index": 1,
+          "explanation": "A poke through support that cannot stay outside is a failure test. The stop belongs under the poke, at 48.7, not at the target."
+        },
+        {
+          "scene": "ga-fail-test",
+          "question": "Where is the stop on that failure test?",
+          "answers": [
+            "At 58, the target",
+            "At 54, the middle",
+            "At 48.7, under the poke"
+          ],
+          "correct_index": 2,
+          "explanation": "The idea is wrong if price accepts below the poke. 48.7 is beyond 49.2. The other side, near 58, is the target."
+        },
+        {
+          "scene": "ga-retests",
+          "question": "A later test pokes deeper and closes weakly. What changed?",
+          "answers": [
+            "The floor is being eaten",
+            "The floor is stronger than the first test",
+            "The middle is now the trade"
+          ],
+          "correct_index": 0,
+          "explanation": "Deeper pokes and weak closes say the level is being absorbed. Do not fade it the way you faded the first sharp rejection."
+        },
+        {
+          "scene": "ga-absorb",
+          "question": "A push leaves the range and stays out. What switches?",
+          "answers": [
+            "Nothing. Keep fading the old edge",
+            "The trade, from holding to breaking",
+            "You delete the stop"
+          ],
+          "correct_index": 1,
+          "explanation": "A range that can no longer pull price back has finished its job. The trade becomes the break, not another fade of the old edge."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Support zone",
+          "definition": "An area where price has turned before, not a single exact price.",
+          "example": "Several lows clustered just above 50.",
+          "category": "Ranges",
+          "icon": "floor"
+        },
+        {
+          "term": "Range edge",
+          "definition": "The floor or the ceiling. That is where a range trade has room to the other side.",
+          "example": "Buy a test of 50, not a print at 54.",
+          "category": "Ranges",
+          "icon": "line"
+        },
+        {
+          "term": "Failure test",
+          "definition": "A poke through a zone that cannot stay outside, trapping the breakout traders.",
+          "example": "49.2 pokes under 50 and closes back above it.",
+          "category": "Ranges",
+          "icon": "bolt"
+        },
+        {
+          "term": "Absorption",
+          "definition": "A range taking in the prior trend, so pushes fail and return.",
+          "example": "A rise runs into a box and stops making progress.",
+          "category": "Ranges",
+          "icon": "block"
+        }
+      ]
+    },
+    {
+      "id": "ga-interfaces",
+      "number": 5,
+      "title": "Interfaces between Trends and Ranges",
+      "summary": "How a range becomes a trend, a trend becomes a range, and reversals fail.",
+      "pages": [
+        {
+          "term": "Range to Trend",
+          "scene": "ga-r2t",
+          "text": "A breakout is a range becoming a trend. Price leaves the box and holds outside. Chasing the break bar is the expensive version. The first pullback that stays outside is the same idea with a place for a stop. A break that returns at once is not this trade."
+        },
+        {
+          "term": "Trend to Range",
+          "scene": "ga-t2r",
+          "text": "A trend becomes a range when impulses shrink, overlap grows, and price stops making progress. Retire the continuation template until a new impulse shows. Trade the new box at the edges only. The old trend is a memory, not an order."
+        },
+        {
+          "term": "Opposite Trend",
+          "scene": "ga-reverse",
+          "text": "A reversal is a trend into the opposite trend. It usually needs a climax or a real break of the last swing, then a push the other way. The anti is the first pullback of that new trend. Until the swing breaks, a red bar in an uptrend is still a pullback."
+        },
+        {
+          "term": "Failed Reversal",
+          "scene": "ga-failrev",
+          "text": "Sometimes the break of a swing fails and the old trend resumes. Traders who flipped are trapped, and their exit can fuel the original direction. Enter the failure back through the broken level. The stop goes beyond the reversal attempt."
+        },
+        {
+          "term": "One Sequence",
+          "scene": "ga-sequence",
+          "text": "Worked sequence. A box from 80 to 88 breaks and holds. A pullback to 89 continues the new rise. Later, overlap from 104 to 110 retires that rise into a range. A spike to 118 that fails, then a break of 104, is the reversal. If 104 is reclaimed, it was a failed reversal."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "ga-r2t",
+          "question": "Which breakout entry still has a place for a stop?",
+          "answers": [
+            "The first pullback that stays outside",
+            "Any poke that immediately returns",
+            "The middle of the old box"
+          ],
+          "correct_index": 0,
+          "explanation": "The first pullback that holds outside the box is the range-to-trend trade with structure for a stop. A poke that returns at once is not that trade."
+        },
+        {
+          "scene": "ga-t2r",
+          "question": "Impulses shrink and overlap grows. What do you retire?",
+          "answers": [
+            "The continuation template",
+            "Support and resistance",
+            "The stop, so the trade can breathe"
+          ],
+          "correct_index": 0,
+          "explanation": "When a trend stops making progress, continuation is out of season until a new impulse shows. Trade the new box at the edges."
+        },
+        {
+          "scene": "ga-reverse",
+          "question": "A red bar in an uptrend, before the swing low breaks, is what?",
+          "answers": [
+            "Already a reversal",
+            "Still a pullback",
+            "An anti by default"
+          ],
+          "correct_index": 1,
+          "explanation": "Until the last swing actually breaks, a countertrend bar is a pullback. The anti belongs to the new trend, after the break."
+        },
+        {
+          "scene": "ga-failrev",
+          "question": "The break of a swing fails and the old trend resumes. That is what?",
+          "answers": [
+            "Trend to the opposite trend",
+            "Trend back to the same trend",
+            "A fresh accumulation clock"
+          ],
+          "correct_index": 1,
+          "explanation": "A failed reversal is the old trend resuming. Traders who flipped can fuel the move back through the broken level."
+        },
+        {
+          "scene": "ga-sequence",
+          "question": "In the worked sequence, overlap from 104 to 110 does what?",
+          "answers": [
+            "Proves the rise must continue",
+            "Retires the rise into a range",
+            "Is the anti short by itself"
+          ],
+          "correct_index": 1,
+          "explanation": "Overlap without new progress ends the continuation. The rise is a range until a spike fails or a level breaks and holds."
+        },
+        {
+          "scene": "ga-reverse",
+          "question": "The anti is the first pullback of which move?",
+          "answers": [
+            "The new trend, after structure breaks",
+            "The old trend, while it is healthy",
+            "The middle of a range"
+          ],
+          "correct_index": 0,
+          "explanation": "The anti shows up after a real shift. It is the first pullback with the new trend, not a dip inside a trend that never broke."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Breakout",
+          "definition": "A range becoming a trend: price leaves the box and holds outside.",
+          "example": "The first pullback that stays above the 80 to 88 box.",
+          "category": "Interfaces",
+          "icon": "arrow"
+        },
+        {
+          "term": "Trend to range",
+          "definition": "Impulses shrink and overlap until the continuation template is retired.",
+          "example": "A rise stalls between 104 and 110.",
+          "category": "Interfaces",
+          "icon": "bars"
+        },
+        {
+          "term": "Reversal",
+          "definition": "A trend into the opposite trend, after a climax or a real swing break.",
+          "example": "A spike fails, 104 breaks, and the first bounce is the anti.",
+          "category": "Interfaces",
+          "icon": "down"
+        },
+        {
+          "term": "Failed reversal",
+          "definition": "A swing break that cannot continue, so the old trend resumes.",
+          "example": "104 breaks and is reclaimed.",
+          "category": "Interfaces",
+          "icon": "check"
+        }
+      ]
+    },
+    {
+      "id": "ga-templates",
+      "number": 6,
+      "title": "Practical Trading Templates",
+      "summary": "Failure tests, pullbacks, the anti, and three ways to trade a breakout.",
+      "pages": [
+        {
+          "term": "Failure Test",
+          "scene": "ga-tpl-fail",
+          "text": "Template: a poke through a major high or low that cannot stay outside. A wick through a minor tick is not this. Enter after price is back inside. Stop beyond the poke. If the next bars accept outside, you are wrong. Exit. Do not add."
+        },
+        {
+          "term": "Pullback at Support",
+          "scene": "ga-tpl-pb",
+          "text": "Template: with the uptrend intact, buy a pullback into support, often a prior ceiling that should now hold. Short the mirror in a downtrend. Stop under the pullback low, outside the noise. If that low was the major swing, a break of it is a structure break, not a dip."
+        },
+        {
+          "term": "Lower Timeframe",
+          "scene": "ga-tpl-ltf",
+          "text": "Same pullback, smaller chart. Enter when the lower timeframe breaks its own countertrend. A stop under that small structure is tighter, so you get more stop-outs and a better payoff when it holds. A stop under the higher low survives more noise. Know which rule you use."
+        },
+        {
+          "term": "Complex and Anti",
+          "scene": "ga-tpl-anti",
+          "text": "A complex pullback: wait for the coil to break with the old trend, and stop under the coil. The anti is different. The old trend has already broken. Enter the first pullback with the new trend, and stop beyond that pullback. If price reclaims the old swing, the anti failed."
+        },
+        {
+          "term": "Three Breakout Entries",
+          "scene": "ga-tpl-bo",
+          "text": "Entering in the base gets a better price and more failed breaks. Entering the first pullback after the break pays a worse price and asks price to hold outside. A failed breakout is the third template: price returns into the box, you trade toward the other side, and the stop sits beyond the failed extreme."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "ga-tpl-fail",
+          "question": "A failure-test stop belongs where?",
+          "answers": [
+            "Beyond the poke",
+            "At the target, so risk looks like zero",
+            "In the middle of the range"
+          ],
+          "correct_index": 0,
+          "explanation": "The failure is wrong if price accepts beyond the poke. That is where the stop goes. The other side of the range is a target, not a stop."
+        },
+        {
+          "scene": "ga-tpl-fail",
+          "question": "The next bars accept outside the level. What do you do?",
+          "answers": [
+            "Add, because the level should hold",
+            "Exit. The failure did not stick",
+            "Move the target farther away"
+          ],
+          "correct_index": 1,
+          "explanation": "Acceptance outside means the test failed. Exit. Adding because the level should hold turns a small loss into the trade that matters."
+        },
+        {
+          "scene": "ga-tpl-pb",
+          "question": "A with-trend pullback in an uptrend buys into what?",
+          "answers": [
+            "Support, often a prior ceiling",
+            "The high of the impulse",
+            "A break of the major swing low"
+          ],
+          "correct_index": 0,
+          "explanation": "You buy a pullback into support while the uptrend is intact. A prior ceiling that holds is a common location. A break of the major swing is not a dip."
+        },
+        {
+          "scene": "ga-tpl-ltf",
+          "question": "A lower-timeframe stop is tighter. What is the tradeoff?",
+          "answers": [
+            "Fewer stop-outs and a worse payoff",
+            "More stop-outs, better payoff if it holds",
+            "No stop is required"
+          ],
+          "correct_index": 1,
+          "explanation": "The tight stop sits under the small structure. You are stopped more often. When the trade holds, the payoff per unit of risk is better."
+        },
+        {
+          "scene": "ga-tpl-anti",
+          "question": "How is the anti different from a complex pullback?",
+          "answers": [
+            "The old trend has already broken",
+            "The old trend is still intact",
+            "An anti has no stop"
+          ],
+          "correct_index": 0,
+          "explanation": "A complex pullback is a pause inside a trend that still holds. The anti is the first pullback after that trend has broken."
+        },
+        {
+          "scene": "ga-tpl-bo",
+          "question": "Entering inside the base, before the break, tends to mean what?",
+          "answers": [
+            "A better price and more failed breaks",
+            "A guaranteed break in your favor",
+            "No need for a stop"
+          ],
+          "correct_index": 0,
+          "explanation": "You get the better price by being early, and you also take more breaks that fail. The stop still has to sit where that idea is wrong."
+        },
+        {
+          "scene": "ga-tpl-bo",
+          "question": "The first pullback after a break asks price to do what?",
+          "answers": [
+            "Return to the middle first",
+            "Hold outside the old box",
+            "Break the far side before entry"
+          ],
+          "correct_index": 1,
+          "explanation": "Waiting for the first pullback means you pay a worse price so that price has already shown it can hold outside the box."
+        },
+        {
+          "scene": "ga-tpl-bo",
+          "question": "A failed breakout trades which way?",
+          "answers": [
+            "Back toward the other side of the box",
+            "Further outside, with no stop",
+            "Only after MACD has crossed"
+          ],
+          "correct_index": 0,
+          "explanation": "When price returns into the box, the trade is back toward the other side. The stop sits beyond the failed extreme."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Failure-test template",
+          "definition": "Enter after a poke of a major level returns inside. Stop beyond the poke.",
+          "example": "Back above 50, stop under 49.2, and exit if price accepts outside.",
+          "category": "Templates",
+          "icon": "bolt"
+        },
+        {
+          "term": "Lower-timeframe entry",
+          "definition": "Enter when the smaller chart breaks its countertrend. The stop is tighter and is hit more often.",
+          "example": "The higher chart shows the pullback. The smaller chart times the turn.",
+          "category": "Templates",
+          "icon": "chart"
+        },
+        {
+          "term": "Anti",
+          "definition": "The first pullback with a new trend, after the old trend's structure has broken.",
+          "example": "108 breaks, the bounce to 112 fails, and the stop is above 112.",
+          "category": "Templates",
+          "icon": "down"
+        },
+        {
+          "term": "Failed breakout",
+          "definition": "A break that returns into the prior range. Trade back toward the other side.",
+          "example": "Price leaves the box and comes back in. Stop beyond the extreme.",
+          "category": "Templates",
+          "icon": "pulse"
+        }
+      ]
+    },
+    {
+      "id": "ga-confirm",
+      "number": 7,
+      "title": "Tools for Confirmation",
+      "summary": "The average as a center, channel extremes, MACD, and which timeframe leads.",
+      "pages": [
+        {
+          "term": "Still Center",
+          "scene": "ga-ma",
+          "text": "A moving average is a smoothed center of recent price, not an order to buy. In a trend, pullbacks often approach that center and turn. A cross of the average, alone, is late and is not an entry. If pivot structure is broken, the average does not repair it."
+        },
+        {
+          "term": "Channel Extremes",
+          "scene": "ga-channel",
+          "text": "A channel such as a Keltner band marks an extreme versus recent volatility. Touching the far band after a long push is a bad place to chase. It can be a place to look for a climax. It is not a law that every tag must be faded. The cycle still decides."
+        },
+        {
+          "term": "MACD Confirms",
+          "scene": "ga-macd",
+          "text": "MACD is momentum built from averages, so it lags. A pullback that turns while the histogram turns back with the trend confirms a structure you already have. A MACD cross against a valid trend is not a reversal. Do not take the oscillator over a swing that has not broken."
+        },
+        {
+          "term": "Two Timeframes",
+          "scene": "ga-mtf",
+          "text": "The higher timeframe names the regime and the in-season template. The lower timeframe times the entry. If they disagree, direction follows the higher timeframe. A small-chart pattern does not reverse a markup until the higher swing has actually broken."
+        },
+        {
+          "term": "Worked Confirmation",
+          "scene": "ga-confirm-ex",
+          "text": "Worked example. The daily chart is markup and the pullback holds the 20-bar average. On the hourly chart the down legs shorten, and MACD ticks back with the rise, still under the last daily high. That confirms continuation. A broken daily swing low would overrule the hourly uptick."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "ga-ma",
+          "question": "A moving-average cross, by itself, is what?",
+          "answers": [
+            "A complete entry",
+            "Late, and not an entry on its own",
+            "Proof the pivot structure healed"
+          ],
+          "correct_index": 1,
+          "explanation": "The average is a smoothed center. A cross is late. It does not repair a pivot structure that has already broken."
+        },
+        {
+          "scene": "ga-channel",
+          "question": "Price tags the far band after a long push. What is the poor trade?",
+          "answers": [
+            "Chasing that tag",
+            "Checking whether it is a climax",
+            "Waiting for structure"
+          ],
+          "correct_index": 0,
+          "explanation": "The far band is an extreme versus recent volatility. Chasing the tag is the poor trade. A climax is something to recognize, not an automatic fade."
+        },
+        {
+          "scene": "ga-macd",
+          "question": "MACD turns back with the trend during a pullback. That is what?",
+          "answers": [
+            "Confirmation of structure you have",
+            "A reversal against the higher swing",
+            "A reason to ignore a broken pivot"
+          ],
+          "correct_index": 0,
+          "explanation": "MACD lags because it is built from averages. When it turns with a pullback you already see, it confirms. It does not overrule a broken swing."
+        },
+        {
+          "scene": "ga-mtf",
+          "question": "The timeframes disagree. Which one sets direction?",
+          "answers": [
+            "The lower timeframe, because it is faster",
+            "The higher timeframe",
+            "Whichever candle is taller"
+          ],
+          "correct_index": 1,
+          "explanation": "The higher timeframe names the regime. The lower timeframe only times the entry. A small pattern does not reverse a markup until the higher swing breaks."
+        },
+        {
+          "scene": "ga-confirm-ex",
+          "question": "In the worked example, what overrules the hourly MACD uptick?",
+          "answers": [
+            "A broken daily swing low",
+            "The daily average still holding",
+            "Shortening hourly down legs"
+          ],
+          "correct_index": 0,
+          "explanation": "The hourly turn confirms continuation only while the daily structure holds. A broken daily swing low wins."
+        },
+        {
+          "scene": "ga-ma",
+          "question": "The moving average is used here as what?",
+          "answers": [
+            "A smoothed center, not a command",
+            "A leading signal of the next break",
+            "A replacement for swing highs and lows"
+          ],
+          "correct_index": 0,
+          "explanation": "Grimes treats the average as a still center of recent price. Pullbacks may turn there. The average does not give the order by itself."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Still center",
+          "definition": "A moving average as the smoothed middle of recent price, not a buy or sell command.",
+          "example": "A pullback approaches the average and turns, inside an intact trend.",
+          "category": "Confirmation",
+          "icon": "average"
+        },
+        {
+          "term": "Channel extreme",
+          "definition": "The far side of a volatility channel. A bad place to chase, and a place to notice a climax.",
+          "example": "A Keltner tag after a long push.",
+          "category": "Confirmation",
+          "icon": "bands"
+        },
+        {
+          "term": "MACD confirmation",
+          "definition": "A lagging momentum check. It can agree with a turn you already see in price.",
+          "example": "The histogram ticks back with the trend while the pullback holds.",
+          "category": "Confirmation",
+          "icon": "pulse"
+        },
+        {
+          "term": "Higher timeframe",
+          "definition": "The chart that names the regime and which template is in season.",
+          "example": "Daily markup stays in charge until its swing low breaks.",
+          "category": "Confirmation",
+          "icon": "stack"
+        }
+      ]
+    },
+    {
+      "id": "ga-manage",
+      "number": 8,
+      "title": "Trade Management",
+      "summary": "Where the stop and the target come from, and what to do after one R.",
+      "pages": [
+        {
+          "term": "Initial Stop",
+          "scene": "ga-stop",
+          "text": "Put the initial stop where the idea is wrong, past the pivot that defines it, and outside normal noise. If you cannot name that price before you enter, there is no trade. A stop on the pivot gets tagged by ordinary wiggles. A stop miles away is a larger bet."
+        },
+        {
+          "term": "Targets",
+          "scene": "ga-targets",
+          "text": "Targets come from structure. Use a measured move, the other side of a range, or a prior pivot. A number in empty space is a wish. In the 114 pullback, 120 is the first target because it is the prior high. 134 is only a runner if the new legs stay healthy."
+        },
+        {
+          "term": "Active Management",
+          "scene": "ga-active",
+          "text": "After price moves about one times your initial risk, you may take a partial or tighten to a new swing. Do not jump the stop to the entry if that price is still inside the setup noise. You will get tagged and miss the move. Scratch early only when the structure you used has broken."
+        },
+        {
+          "term": "One Bet",
+          "scene": "ga-onebet",
+          "text": "Two longs that move together are one bet. Size the combined dollar risk, not each ticket as if the other did not exist. A gap can skip a stop, so the planned loss is the smallest loss to expect, not a promise. Slippage is part of the trade, especially just beyond a spike."
+        },
+        {
+          "term": "Worked Management",
+          "scene": "ga-manage-ex",
+          "text": "Worked example. Enter at 115, stop 112.5, risk 2.5, targets 120 and 134. At 117.5, one unit of risk in your favor, sell a third. Move the stop under a new higher low if one has printed, not automatically to 115. If price breaks under 114 first, the pullback failed. Exit."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "ga-stop",
+          "question": "Where does the initial stop go?",
+          "answers": [
+            "Where the idea is wrong, past the pivot",
+            "On the pivot, so the loss looks small",
+            "Wherever the last loss felt fair"
+          ],
+          "correct_index": 0,
+          "explanation": "The stop belongs past the pivot that defines the idea, outside normal noise. If you cannot name it before entry, skip the trade."
+        },
+        {
+          "scene": "ga-targets",
+          "question": "Which target is structural in the 114 example?",
+          "answers": [
+            "120, the prior high",
+            "Any round number in empty space",
+            "The entry, moved up by hope"
+          ],
+          "correct_index": 0,
+          "explanation": "120 is the prior high, so it is structure. 134 is the measured runner. A number with nothing around it is a wish."
+        },
+        {
+          "scene": "ga-active",
+          "question": "Why not park the stop at entry while that price is inside the noise?",
+          "answers": [
+            "You get tagged and miss the move",
+            "The plan forbids any profit",
+            "Entry stops are always too far"
+          ],
+          "correct_index": 0,
+          "explanation": "Breakeven is not a virtue if it sits inside the noise of the setup. Ordinary wiggles will take you out of a trade that was still valid."
+        },
+        {
+          "scene": "ga-onebet",
+          "question": "Two longs in markets that move together are what?",
+          "answers": [
+            "Two separate risks",
+            "One bet",
+            "A hedge of each other"
+          ],
+          "correct_index": 1,
+          "explanation": "Correlated positions are the same risk counted twice. Size the combined dollars, not each ticket on its own."
+        },
+        {
+          "scene": "ga-manage-ex",
+          "question": "At 117.5 in the worked plan, what has price done?",
+          "answers": [
+            "Reached the measured move at 134",
+            "Moved one unit of risk in your favor",
+            "Broken the pullback at 114"
+          ],
+          "correct_index": 1,
+          "explanation": "Entry 115 and stop 112.5 is 2.5 points of risk. 117.5 is one times that risk. That is the partial, not the measured target."
+        },
+        {
+          "scene": "ga-manage-ex",
+          "question": "Price breaks back under 114 before the first target. The plan says what?",
+          "answers": [
+            "Hold for 134 anyway",
+            "The pullback failed, so exit",
+            "Add, because 108 is still below"
+          ],
+          "correct_index": 1,
+          "explanation": "114 was the pullback low that defined the entry. Breaking it means the idea failed, even if the original stop at 112.5 has not been hit."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Initial stop",
+          "definition": "The price, chosen before entry, where the trade idea is wrong.",
+          "example": "112.5, under the 114 pullback and outside the noise.",
+          "category": "Management",
+          "icon": "shield"
+        },
+        {
+          "term": "Structural target",
+          "definition": "A target taken from a measured move, the other side of a range, or a prior pivot.",
+          "example": "120 first, because it is the prior high.",
+          "category": "Management",
+          "icon": "star"
+        },
+        {
+          "term": "Partial",
+          "definition": "Selling or covering part of the trade after price has moved about one unit of initial risk.",
+          "example": "At 117.5, sell a third of the 115 entry.",
+          "category": "Management",
+          "icon": "scale"
+        },
+        {
+          "term": "One bet",
+          "definition": "Positions that move together count as a single risk, not as separate tickets.",
+          "example": "Two correlated longs sized on the combined dollars.",
+          "category": "Management",
+          "icon": "stack"
+        }
+      ]
+    },
+    {
+      "id": "ga-risk",
+      "number": 9,
+      "title": "Risk Management",
+      "summary": "Size from a fixed fraction, and do not confuse a tight stop with small risk.",
+      "pages": [
+        {
+          "term": "Risk First",
+          "scene": "ga-fraction",
+          "text": "Decide the dollar risk first, a small fixed fraction of equity. Size is that dollar risk divided by the loss per unit at the stop. A wider structural stop means fewer units. It does not mean you may lose more dollars. Wanting more contracts is not a reason to raise the fraction."
+        },
+        {
+          "term": "Worked Size",
+          "scene": "ga-size-ex",
+          "text": "Worked example. The account is 20,000. You risk one half of one percent, which is 100 dollars. The stop is 2.5 points and each point is 20 dollars a contract, so one contract loses 50 dollars. Size is 100 divided by 50, which is 2 contracts. Five contracts would be a different risk."
+        },
+        {
+          "term": "Streaks",
+          "scene": "ga-ruin",
+          "text": "A positive expectancy does not save a reckless bet. Ten losses at 5 percent each leave about 60 percent of the account. The same ten losses at one half of one percent leave about 95 percent. The edge needs the account intact. Losing streaks that long are normal, not a sign to double."
+        },
+        {
+          "term": "Misread Risk",
+          "scene": "ga-misrisk",
+          "text": "A tight stop is not small risk if you size up and the stop sits in noise. You just book more full losses. Win rate is not risk either. Seventy wins in a hundred, with losses four times the wins, still loses money. Leverage multiplies the expectancy you have, including a negative one."
+        },
+        {
+          "term": "Practical Risks",
+          "scene": "ga-gaps",
+          "text": "Gaps can blow through a stop. Thin markets fill far from the picture. Correlated positions stack into one bet. Raising size after a win, or after a loss you want back, changes the fraction you tested. Overtrading adds costs and more random payoffs. Leave the risk rule boring."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "ga-fraction",
+          "question": "What is decided before position size?",
+          "answers": [
+            "The dollar risk, as a small fraction",
+            "How many contracts feel right",
+            "The profit target in dollars"
+          ],
+          "correct_index": 0,
+          "explanation": "Choose the dollars you can lose, a small fraction of equity. Size is that amount divided by the loss per unit at the stop."
+        },
+        {
+          "scene": "ga-size-ex",
+          "question": "Risk is 100 dollars and each contract loses 50 at the stop. What is the size?",
+          "answers": [
+            "2 contracts",
+            "5 contracts",
+            "20 contracts"
+          ],
+          "correct_index": 0,
+          "explanation": "100 divided by 50 is 2. Five contracts would risk 250 dollars, which is no longer the fraction you chose."
+        },
+        {
+          "scene": "ga-ruin",
+          "question": "Ten losses at 5 percent each leave about how much?",
+          "answers": [
+            "About 60 percent of the account",
+            "The full account, because of the edge",
+            "About 95 percent of the account"
+          ],
+          "correct_index": 0,
+          "explanation": "0.95 to the tenth power is about 0.60. The same ten losses at half a percent leave about 95 percent. The edge needs the account."
+        },
+        {
+          "scene": "ga-misrisk",
+          "question": "Seventy wins in a hundred, losses four times the wins. Expectancy is what?",
+          "answers": [
+            "Positive, because the win rate is high",
+            "Negative",
+            "Whatever leverage you apply"
+          ],
+          "correct_index": 1,
+          "explanation": "0.70 times 1 minus 0.30 times 4 is negative. A high win rate does not fix losses that are much larger than the wins."
+        },
+        {
+          "scene": "ga-gaps",
+          "question": "A gap through the stop means what?",
+          "answers": [
+            "The planned loss was the largest possible",
+            "The loss can be larger than planned",
+            "You are filled at the stop price"
+          ],
+          "correct_index": 1,
+          "explanation": "A gap can skip the stop. The planned loss is the smallest loss to expect, not a cap."
+        },
+        {
+          "scene": "ga-fraction",
+          "question": "The structural stop gets wider. What should change?",
+          "answers": [
+            "Fewer units, same dollar risk",
+            "More units, so the trade still feels large",
+            "A higher fraction, to keep the unit count"
+          ],
+          "correct_index": 0,
+          "explanation": "A wider stop means each unit can lose more, so you hold fewer units. The dollar risk stays the fraction you already chose."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Fixed fraction",
+          "definition": "A small, preset share of equity risked on one trade. Size comes after that number.",
+          "example": "Half of one percent of 20,000 is 100 dollars.",
+          "category": "Risk",
+          "icon": "coin"
+        },
+        {
+          "term": "Position size",
+          "definition": "Dollar risk divided by the loss per unit if the stop is hit.",
+          "example": "100 dollars divided by 50 dollars a contract is 2 contracts.",
+          "category": "Risk",
+          "icon": "scale"
+        },
+        {
+          "term": "Risk of ruin",
+          "definition": "The chance a streak of losses shrinks the account so far the edge cannot matter.",
+          "example": "Ten losses at 5 percent leave about 60 percent of the account.",
+          "category": "Risk",
+          "icon": "gauge"
+        },
+        {
+          "term": "Gap risk",
+          "definition": "Price can open through a stop, so the loss can exceed the plan.",
+          "example": "The bar after the stop opens beyond the line.",
+          "category": "Risk",
+          "icon": "gap"
+        }
+      ]
+    },
+    {
+      "id": "ga-examples",
+      "number": 10,
+      "title": "Trade Examples",
+      "summary": "Continuation, termination, a failure that fails, a parabolic run, and the anti.",
+      "pages": [
+        {
+          "term": "Continuation",
+          "scene": "ga-ex-cont",
+          "text": "Continuation. The uptrend impulses from 100 to 120 and pulls back to 114, above the swing at 108. Buy the turn near 115, stop 112.5, first target 120. A runner toward the measured 134 stays on only while new pullbacks stay shallow. This is the with-trend template, in markup."
+        },
+        {
+          "term": "Termination",
+          "scene": "ga-ex-term",
+          "text": "Termination. Normal impulses were about 20 points. A push to 140 is about twice that and closes outside the channel, then falls back under the prior high. That climax can be faded, with the stop above the spike. This is not a license to short a healthy trend that is still making higher lows."
+        },
+        {
+          "term": "When the Failure Fails",
+          "scene": "ga-ex-fail2",
+          "text": "A failure test can fail. Support at 50 pokes to 49.2 and you buy the snap. The next bar closes back under 49.2 and keeps going. The failure did not stick. Exit. Adding because the level should hold is how a small planned loss becomes the trade that matters."
+        },
+        {
+          "term": "Parabolic",
+          "scene": "ga-ex-para",
+          "text": "A parabolic climax is a near-vertical run with no pullback, far steeper than the prior impulses. There is no structure to buy. Chasing it pays the extreme of the channel. The trade, if any, is the failure after the spike, with a stop beyond the high. Until that failure prints, do nothing."
+        },
+        {
+          "term": "Anti and the Edge",
+          "scene": "ga-ex-anti",
+          "text": "After 108 breaks, the first bounce to 112 that fails is the anti short, with the stop above 112. Separately, the 50 to 58 range still pays the failure test at 49.2, stop 48.7, target near 58. Same templates as earlier parts. Only the location in the cycle has changed."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "ga-ex-cont",
+          "question": "The continuation example buys near 115 because what is true?",
+          "answers": [
+            "114 held above the swing at 108",
+            "Price already reached 134",
+            "Both swing lows have broken"
+          ],
+          "correct_index": 0,
+          "explanation": "The pullback to 114 held above 108, so the uptrend structure is intact. 115 is the turn with that trend, not a chase of 134."
+        },
+        {
+          "scene": "ga-ex-term",
+          "question": "The push to 140 is a termination candidate when it does what?",
+          "answers": [
+            "Fails back under the prior high",
+            "Prints another higher low at once",
+            "Stays the size of a normal leg"
+          ],
+          "correct_index": 0,
+          "explanation": "A leg about twice the normal 20-point impulse, outside the channel, that falls back under the prior high, is exhaustion. A healthy higher low is not."
+        },
+        {
+          "scene": "ga-ex-fail2",
+          "question": "You bought the snap above 50. Price then closes under 49.2. What now?",
+          "answers": [
+            "Add to the long",
+            "Exit. The failure test failed",
+            "Delete the stop and wait"
+          ],
+          "correct_index": 1,
+          "explanation": "The failure test needed price to stay back inside. A close back through the poke means the idea is wrong. Exit. Do not add."
+        },
+        {
+          "scene": "ga-ex-para",
+          "question": "During the vertical run, before any failure, the plan is what?",
+          "answers": [
+            "Do nothing",
+            "Buy the steepest bar",
+            "Short with no stop"
+          ],
+          "correct_index": 0,
+          "explanation": "A parabolic push has no pullback to structure a buy. The trade, if any, is the failure after the spike. Until that prints, there is no entry."
+        },
+        {
+          "scene": "ga-ex-anti",
+          "question": "After 108 breaks, the anti short is which bounce?",
+          "answers": [
+            "The first bounce to 112 that fails",
+            "Any red bar before 108 breaks",
+            "A bounce that reclaims the old high"
+          ],
+          "correct_index": 0,
+          "explanation": "The anti is the first pullback after the break of 108. Here that bounce fails at 112, and the stop is above 112."
+        },
+        {
+          "scene": "ga-ex-anti",
+          "question": "The 50 to 58 failure test targets where?",
+          "answers": [
+            "Near 58, the other side",
+            "49.2, the poke",
+            "The middle, near 54"
+          ],
+          "correct_index": 0,
+          "explanation": "The failure test at the floor targets the other side of the range, near 58. The middle is not the payoff, and the poke is the stop side."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Trend continuation",
+          "definition": "The with-trend template while markup or markdown structure is intact.",
+          "example": "Buy 115, stop 112.5, first target 120.",
+          "category": "Examples",
+          "icon": "arrow"
+        },
+        {
+          "term": "Buying climax",
+          "definition": "A push about twice a normal impulse that fails back under the prior high.",
+          "example": "A run to 140 after 20-point legs, then a failure.",
+          "category": "Examples",
+          "icon": "down"
+        },
+        {
+          "term": "Failure-test failure",
+          "definition": "The snap-back does not stick, so the break is real and the fade is wrong.",
+          "example": "A close back under 49.2 after you bought the return above 50.",
+          "category": "Examples",
+          "icon": "bolt"
+        },
+        {
+          "term": "Parabolic climax",
+          "definition": "A near-vertical run with no pullback. Do not chase it. Wait for a failure, or do nothing.",
+          "example": "Steep bars outside the channel, then a turn with a stop beyond the high.",
+          "category": "Examples",
+          "icon": "eye"
+        }
+      ]
+    },
+    {
+      "id": "ga-mind",
+      "number": 11,
+      "title": "The Trader's Mind",
+      "summary": "Random reinforcement, a few biases, and a review that scores the decision.",
+      "pages": [
+        {
+          "term": "Random Reinforcement",
+          "scene": "ga-reinforce",
+          "text": "The market sometimes pays a bad decision and punishes a good one. That is random reinforcement. A sloppy entry that wins teaches the wrong lesson if you keep the win and forget the rule. Score the decision. A planned loss is a cost. An unplanned win is not a new system."
+        },
+        {
+          "term": "Three Biases",
+          "scene": "ga-bias",
+          "text": "Recency makes the last three trades feel like the true odds. Confirmation makes you see only the swings that fit the story. Outcome bias says a win means the choice was good. They do not announce themselves. They show up as a rule you edit after one result."
+        },
+        {
+          "term": "The Urge",
+          "scene": "ga-urge",
+          "text": "A loss hurts more than an equal win pleases, so traders cut winners, widen losers, and skip the next valid signal. That urge is old wiring, built for a threat, not for a 42 percent win rate. Treat it as a sign you are about to break the plan. It is not a signal to fade or to press."
+        },
+        {
+          "term": "Earned Intuition",
+          "scene": "ga-intuition",
+          "text": "Useful intuition is pattern recognition after many reviewed examples. Before that, a hunch is just a hunch. You do not build it by staring harder at a live bar. You build it by writing the template, taking it the same way, and later checking whether the structure matched."
+        },
+        {
+          "term": "Protect the Sample",
+          "scene": "ga-psych",
+          "text": "Keep a written plan, a pause before the order, and a review that grades the decision rather than the profit. After you break a rule, stop for the session. More trades will not average a broken process into a good one. The mind work protects the sample your edge needs."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "ga-reinforce",
+          "question": "A sloppy entry wins. What is the danger?",
+          "answers": [
+            "You learn the wrong lesson",
+            "The win proves the entry was planned",
+            "Random reinforcement cannot happen"
+          ],
+          "correct_index": 0,
+          "explanation": "A payoff for a bad decision is random reinforcement. If you keep the win and drop the rule, you train the wrong behavior."
+        },
+        {
+          "scene": "ga-bias",
+          "question": "Editing a rule after one result is often which habit?",
+          "answers": [
+            "Recency or outcome bias",
+            "A larger sample",
+            "Scoring the decision, not the profit"
+          ],
+          "correct_index": 0,
+          "explanation": "The last result feels like the base rate, and a win feels like proof the choice was good. That is how a rule gets edited off one trade."
+        },
+        {
+          "scene": "ga-urge",
+          "question": "The urge to widen a loser is what?",
+          "answers": [
+            "A signal to press the trade",
+            "A sign you may break the plan",
+            "Proof the stop was too tight"
+          ],
+          "correct_index": 1,
+          "explanation": "The urge is old wiring, not market information. Treat it as a warning that you are about to abandon the stop you chose for a reason."
+        },
+        {
+          "scene": "ga-intuition",
+          "question": "Useful intuition comes from what?",
+          "answers": [
+            "Many reviewed examples",
+            "Staring harder at the live bar",
+            "The first hunch of the session"
+          ],
+          "correct_index": 0,
+          "explanation": "Pattern recognition that helps is built by taking a template the same way and reviewing whether the structure matched. A live hunch before that is just a hunch."
+        },
+        {
+          "scene": "ga-psych",
+          "question": "After you break a rule, what protects the sample?",
+          "answers": [
+            "More trades, to average it out",
+            "Stopping for the session",
+            "Leaving the trade out of the journal"
+          ],
+          "correct_index": 1,
+          "explanation": "More trades do not repair a broken process. Stop for the session, and keep the trade in the record so the review can see it."
+        },
+        {
+          "scene": "ga-reinforce",
+          "question": "What should a review score?",
+          "answers": [
+            "The decision, against the plan",
+            "Only the profit and loss",
+            "How the win felt"
+          ],
+          "correct_index": 0,
+          "explanation": "Score whether you followed the plan. A planned loss is a cost. An unplanned win is not evidence of a new system."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Random reinforcement",
+          "definition": "A good decision can lose and a bad one can win, so the payoff teaches the wrong lesson.",
+          "example": "A sloppy entry wins, and you keep the win instead of the rule.",
+          "category": "Mind",
+          "icon": "eye"
+        },
+        {
+          "term": "Recency",
+          "definition": "Treating the last few trades as if they were the true odds.",
+          "example": "Three wins make the next trade feel certain.",
+          "category": "Mind",
+          "icon": "clock"
+        },
+        {
+          "term": "Outcome bias",
+          "definition": "Judging a decision by the profit, not by whether it followed the plan.",
+          "example": "A win is called a good entry even when the rule was broken.",
+          "category": "Mind",
+          "icon": "bell"
+        },
+        {
+          "term": "Earned intuition",
+          "definition": "Pattern recognition that shows up only after many reviewed examples of one template.",
+          "example": "You notice a real failure test because you have studied a lot of them.",
+          "category": "Mind",
+          "icon": "check"
+        }
+      ]
+    },
+    {
+      "id": "ga-path",
+      "number": 12,
+      "title": "Becoming a Trader",
+      "summary": "A written loop, a record with numbers, and your own expectancy.",
+      "pages": [
+        {
+          "term": "The Loop",
+          "scene": "ga-process",
+          "text": "Pick a few templates, not all of them. Before the session, write the entry, the stop, the target, and what invalidates the idea. Execute only that. Record it. Review on a schedule. Becoming a trader is repeating this loop until the rules, not the mood, place the orders."
+        },
+        {
+          "term": "What to Write",
+          "scene": "ga-record",
+          "text": "Write the date, market, template name, entry, stop, size, dollar risk, target, and exit. Add the worst open point against you and the best open point for you. Note whether you followed the plan, and one sentence on the structure. A diary of feelings with no numbers cannot be tested."
+        },
+        {
+          "term": "Your Own Expectancy",
+          "scene": "ga-stats",
+          "text": "Worked example. Forty planned trades. Eighteen wins average 160 dollars. Twenty-two losses average 100 dollars. Expectancy is about plus 17 dollars a trade. Fifteen improvised trades made 400 dollars. Follow the planned 17. The improvised luck is not the system, and forty trades is still small."
+        },
+        {
+          "term": "Do Not Mix Them",
+          "scene": "ga-split",
+          "text": "Split the journal into followed-plan and improvised. If only the improvised rows make money, you do not have a process yet. If the planned rows show a positive expectancy on a large sample, after costs, that is the business. Mixing lets a lucky ad-lib hide a rule that does not pay."
+        },
+        {
+          "term": "The Path",
+          "scene": "ga-loop",
+          "text": "The path is one loop. Name the cycle, choose the in-season template, confirm it without letting a tool overrule price, put the stop where the idea is wrong, and size it so a streak cannot end the account. Then review the decision. Educational only. This is not a recommendation to trade."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "ga-process",
+          "question": "What does the loop put in charge of the orders?",
+          "answers": [
+            "The written rules",
+            "The mood of the session",
+            "The last trade's profit"
+          ],
+          "correct_index": 0,
+          "explanation": "The loop is plan, execute, record, review, until the written rules place the order. Mood and the last profit do not get a vote."
+        },
+        {
+          "scene": "ga-record",
+          "question": "Why can't a journal of feelings with no numbers be tested?",
+          "answers": [
+            "It has no results to measure",
+            "Feelings are not allowed in a note",
+            "Numbers replace the need for a plan"
+          ],
+          "correct_index": 0,
+          "explanation": "Expectancy needs entries, exits, and whether the plan was followed. Feelings alone cannot be counted."
+        },
+        {
+          "scene": "ga-stats",
+          "question": "In the worked journal, which result is the system?",
+          "answers": [
+            "About plus 17 dollars on planned trades",
+            "The improvised 400 dollars",
+            "The single largest win"
+          ],
+          "correct_index": 0,
+          "explanation": "Eighteen wins at 160 dollars and twenty-two losses at 100 dollars is about plus 17 dollars a planned trade. The improvised 400 dollars is not the system."
+        },
+        {
+          "scene": "ga-stats",
+          "question": "Forty planned trades is what kind of sample?",
+          "answers": [
+            "Large enough to stop reviewing",
+            "Still small",
+            "Proof the improvised trades should lead"
+          ],
+          "correct_index": 1,
+          "explanation": "Forty trades can still be luck. Keep the review. Do not hand the process to a smaller improvised sample that happened to pay."
+        },
+        {
+          "scene": "ga-split",
+          "question": "Why split planned trades from improvised ones?",
+          "answers": [
+            "So a lucky ad-lib cannot hide a dead rule",
+            "So the profits can be added into one number",
+            "The split does not change the review"
+          ],
+          "correct_index": 0,
+          "explanation": "If you mix them, a lucky improvisation can hide a rule that does not pay. The business is the planned sample, after costs, once it is large."
+        },
+        {
+          "scene": "ga-loop",
+          "question": "This course is which of these?",
+          "answers": [
+            "Educational, not a recommendation to trade",
+            "A signal service for the next session",
+            "A promise that the examples will pay"
+          ],
+          "correct_index": 0,
+          "explanation": "The parts teach a way to study structure, risk, and review. They are educational only. They are not advice to place a trade."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Trade plan",
+          "definition": "The entry, stop, target, and invalidation, written before the session.",
+          "example": "You only execute the templates you wrote down.",
+          "category": "Process",
+          "icon": "list"
+        },
+        {
+          "term": "Trade record",
+          "definition": "The numbers of a trade: template, prices, size, dollar risk, and whether you followed the plan.",
+          "example": "Entry 115, stop 112.5, risk 100 dollars, exit 120.",
+          "category": "Process",
+          "icon": "pencil"
+        },
+        {
+          "term": "Journal expectancy",
+          "definition": "Your own average result per planned trade, from the record, after a real sample.",
+          "example": "About plus 17 dollars across forty planned trades.",
+          "category": "Process",
+          "icon": "coin"
+        },
+        {
+          "term": "Plan versus improvise",
+          "definition": "Keep trades that followed the written plan separate from trades that did not.",
+          "example": "The plus 17 dollars stays. The improvised 400 dollars does not rewrite the rule.",
+          "category": "Process",
+          "icon": "check"
+        }
+      ]
+    }
+  ]
+}
