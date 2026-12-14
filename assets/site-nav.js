@@ -647,7 +647,18 @@
     function scheduleDismiss() {
       if (!root.classList.contains("tsc-nav-on")) return;
       var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
-      raf(function () { raf(dismissNavLoader); });
+      function reveal() { raf(function () { raf(dismissNavLoader); }); }
+      if (!document.getElementById("site-menu") || root.hasAttribute("data-sidebar-ready")) {
+        reveal();
+        return;
+      }
+      var timeout = setTimeout(finish, 4000);
+      document.addEventListener("tsc-sidebar-ready", finish);
+      function finish() {
+        clearTimeout(timeout);
+        document.removeEventListener("tsc-sidebar-ready", finish);
+        reveal();
+      }
     }
 
     function sectionUrl(anchor) {
@@ -938,7 +949,14 @@
       }
     }
 
-    function fail() { /* header stays as it was */ }
+    function finishSidebar() {
+      var root = page.documentElement;
+      if (root.hasAttribute("data-sidebar-ready")) return;
+      root.setAttribute("data-sidebar-ready", "");
+      page.dispatchEvent(new Event("tsc-sidebar-ready"));
+    }
+
+    function fail() { finishSidebar(); }
 
     function assetBase() {
       var link = page.querySelector('link[href*="site.css"]');
@@ -1014,15 +1032,19 @@
     function startCloud() {
       var pending = scope.TSC_CLOUD_CLIENT_PROMISE;
       if (pending && pending.start) pending = pending.start();
-      if (!pending || !pending.then) return;
+      if (!pending || !pending.then) {
+        finishSidebar();
+        return;
+      }
       pending.then(function (ready) {
-        if (!ready || !ready.client) return;
+        if (!ready || !ready.client) {
+          finishSidebar();
+          return;
+        }
         return open(ready.syncApi, ready.config, ready.client, ready.sessionPromise);
       }).catch(fail);
     }
-    var afterPaint = scope.requestIdleCallback || function (fn) { setTimeout(fn, 1); };
-    if (scope.requestAnimationFrame) scope.requestAnimationFrame(function () { afterPaint(startCloud, { timeout: 1200 }); });
-    else afterPaint(startCloud);
+    startCloud();
 
     function open(syncApi, config, existing, sessionPromise) {
       var client = existing || scope.supabase.createClient(config.url, config.anonKey, syncApi.clientOptions());
@@ -1084,11 +1106,15 @@
         try {
           page.dispatchEvent(new CustomEvent("tsc-auth", { detail: { user: user, client: client } }));
         } catch (err) { /* the banner can stay on the signed-out profile */ }
-        if (!login || !signed) return;
+        if (!login || !signed) {
+          finishSidebar();
+          return;
+        }
         if (!user) {
           closeProfilePopover(false);
           signed.hidden = true;
           login.hidden = false;
+          finishSidebar();
           if (loginIntent) {
             loginIntent = false;
             login.click();
@@ -1108,6 +1134,7 @@
           if (image.hidden) image.removeAttribute("src");
           else image.src = profile.avatar;
         });
+        finishSidebar();
       }
 
       logout.addEventListener("click", function () {
