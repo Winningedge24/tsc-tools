@@ -5501,6 +5501,8 @@
   var LAYOUT_ROW_PREFIX = "bt-layout-";
   var LAYOUT_DEFAULT_ROW = LAYOUT_ROW_PREFIX + "default";
   var layoutSync = null;
+  var layoutAuthCheck = null;
+  var layoutAuthRevision = 0;
 
   function readLayoutCache(key) {
     try { return JSON.parse(localStorage.getItem(key) || "null"); }
@@ -5627,8 +5629,7 @@
     });
   }
 
-  document.addEventListener("tsc-auth", function (event) {
-    var auth = event.detail || {};
+  function applyLayoutAuth(auth) {
     var owner = auth.user && auth.user.id;
     if (!owner || !auth.client) {
       layoutSync = null;
@@ -5666,11 +5667,41 @@
     }
     var menu = $("layout-menu");
     if (menu && !menu.hidden) renderLayoutMenu();
+  }
+
+  function refreshLayoutSync() {
+    if (layoutSync) {
+      syncChartLayouts();
+      return;
+    }
+    var ready = window.TSC_CLOUD_CLIENT_PROMISE;
+    if (!ready || layoutAuthCheck) return;
+    var revision = layoutAuthRevision;
+    layoutAuthCheck = Promise.resolve(typeof ready.start === "function" ? ready.start() : ready)
+      .then(function (cloud) {
+        if (!cloud || !cloud.client || revision !== layoutAuthRevision) return null;
+        return Promise.resolve(cloud.client.auth.getSession()).then(function (result) {
+          if (revision !== layoutAuthRevision || !result || result.error) return;
+          var session = result.data && result.data.session;
+          applyLayoutAuth({ user: session && session.user, client: cloud.client });
+        });
+      }).catch(function () { /* the account session can be checked again on demand */ })
+      .finally(function () {
+        layoutAuthCheck = null;
+        var menu = $("layout-menu");
+        if (menu && !menu.hidden) renderLayoutMenu();
+      });
+  }
+
+  document.addEventListener("tsc-auth", function (event) {
+    layoutAuthRevision += 1;
+    applyLayoutAuth(event.detail || {});
   });
-  window.addEventListener("focus", syncChartLayouts);
-  window.addEventListener("online", syncChartLayouts);
+  refreshLayoutSync();
+  window.addEventListener("focus", refreshLayoutSync);
+  window.addEventListener("online", refreshLayoutSync);
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) syncChartLayouts();
+    if (!document.hidden) refreshLayoutSync();
   });
 
   function captureChartLayout(name, id) {
@@ -5763,7 +5794,7 @@
         "<button type=\"button\" class=\"bt-menu-btn" + (star ? " is-on" : "") + "\" data-layout-default=\"" + esc(item.id) + "\">Default</button>" +
         "<button type=\"button\" class=\"bt-menu-btn is-danger\" data-layout-delete=\"" + esc(item.id) + "\">Delete</button></div>";
     });
-    var status = "Saved on this device. Sign in to sync layouts.";
+    var status = layoutAuthCheck ? "Checking your sign-in…" : "Saved on this device. Sign in to sync layouts.";
     if (layoutSync) {
       if (layoutSync.error) status = "Could not sync layouts. Saved changes are on this device. Reopen Layout to retry.";
       else if (!layoutSync.loaded || Object.keys(layoutSync.pending).length) status = "Syncing layouts…";
@@ -5780,7 +5811,7 @@
     if (!menu || !btn) return;
     var next = typeof force === "boolean" ? force : !!menu.hidden;
     if (next) {
-      syncChartLayouts();
+      refreshLayoutSync();
       renderLayoutMenu();
     }
     menu.hidden = !next;
