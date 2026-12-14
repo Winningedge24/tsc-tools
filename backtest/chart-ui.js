@@ -164,6 +164,7 @@
     var chromeQueued = false;
     var dragProviders = false;
     var crossLock = false;
+    var pointerChart = null;
     var settingsId = "";
     var selectedId = "";
     var modalState = { id: "", tab: "inputs", snap: null, vwapMode: "", bound: false };
@@ -1177,8 +1178,10 @@
         if (!range || seriesBusy || rangeLock) return;
         syncLogicalRange(chart, range);
       });
+      el.addEventListener("pointermove", function () { pointerChart = chart; });
       chart.subscribeCrosshairMove(function (param) {
         if (crossLock) return;
+        if (pointerChart && pointerChart !== chart) return;
         if (document.body.classList.contains("bt-mobile-replay")) {
           if (!touchCrossChart && param && param.time != null) {
             crossLock = true;
@@ -1401,18 +1404,14 @@
           return;
         }
         if (zone.onTime) return;
-        var stackWheel = $("pane-stack");
-        if (stackWheel && stackWheel.classList.contains("is-scroll") && !document.body.classList.contains("bt-mobile-replay") && !event.ctrlKey && !event.metaKey) {
+        if (overDesktopScrollbar(event)) {
           event.preventDefault();
           event.stopPropagation();
-          scrollIndicatorStack(stackWheel, event.deltaY || 0, event);
+          var stackWheel = $("pane-stack");
+          if (stackWheel) scrollIndicatorStack(stackWheel, event.deltaY || 0, event);
           return;
         }
-        var delta = (event.deltaY || 0) / 100;
-        if (!delta) return;
-        event.preventDefault();
-        event.stopPropagation();
-        zoomTime(chart, Math.max(0.25, Math.min(6, Math.pow(1.15, delta))));
+        /* Plot area: lightweight-charts zooms this chart. Synced time scales follow. */
       }, { capture: true, passive: false });
       function onPaneDouble(event) {
         if (event.target && event.target.closest && event.target.closest(".bt-pane-legend, .bt-pane-grip, .bt-max-badge, button, a, input, select, textarea")) return;
@@ -5656,6 +5655,15 @@
     }
 
     /* A mouse-wheel notch is a large pixel delta. A trackpad sends a stream of small ones. */
+    function overDesktopScrollbar(event) {
+      if (!event || document.body.classList.contains("bt-mobile-replay")) return false;
+      var bar = document.getElementById("bt-ind-scrollbar");
+      if (!bar || bar.hidden || !bar.classList.contains("is-on")) return false;
+      var rect = bar.getBoundingClientRect();
+      if (event.clientY < rect.top - 1 || event.clientY > rect.bottom + 1) return false;
+      return event.clientX >= rect.right - 14 && event.clientX <= rect.right + 2;
+    }
+
     function wheelIsTrackpad(event) {
       if (!event || event.deltaMode !== 0) return false;
       var dy = Math.abs(event.deltaY || 0);
@@ -5939,7 +5947,7 @@
       }
       bar.style.top = Math.round(top + insetTop) + "px";
       bar.style.height = Math.max(1, stack.clientHeight - insetTop - insetBot) + "px";
-      bar.style.width = "24px";
+      bar.style.width = mobile ? "24px" : "14px";
       bar.style.right = "0px";
       var box = paneScrollMetrics(stack, bar);
       var thumbTop = box.inset;
@@ -7422,30 +7430,88 @@
       return 0;
     }
 
+    function desktopCrosshairStyle(chart, showHorz) {
+      if (!chart || !window.LightweightCharts || document.body.classList.contains("bt-mobile-replay")) return;
+      var dotted = LightweightCharts.LineStyle.Dotted;
+      try {
+        chart.applyOptions({
+          crosshair: {
+            mode: LightweightCharts.CrosshairMode.Normal,
+            vertLine: {
+              color: "#ffffff",
+              width: 1,
+              style: dotted,
+              visible: true,
+              labelVisible: chart === S.chart,
+              labelBackgroundColor: "#14332f"
+            },
+            horzLine: {
+              color: "#ffffff",
+              width: 1,
+              style: dotted,
+              visible: !!showHorz,
+              labelVisible: !!showHorz,
+              labelBackgroundColor: "#14332f"
+            }
+          }
+        });
+      } catch (err) { /* chart gone */ }
+    }
+
+    function stampCrossLine(chart, el, time, showHorz) {
+      if (!el) return;
+      el.dataset.crossHorz = showHorz ? "1" : "0";
+      el.dataset.crossVert = time != null ? "1" : "0";
+      if (time == null || !chart) {
+        delete el.dataset.lineX;
+        return;
+      }
+      var lx = null;
+      try { lx = chart.timeScale().timeToCoordinate(time); } catch (err) { lx = null; }
+      if (lx != null && isFinite(lx)) {
+        var box = el.getBoundingClientRect();
+        el.dataset.lineX = String(Math.round(box.left + lx));
+      }
+    }
+
     function syncCrosshair(param, source) {
       crossLock = true;
       var time = param && param.time != null ? param.time : null;
-      if (source && source !== S.chart && S.chart && S.candle) {
-        try {
-          if (time == null) S.chart.clearCrosshairPosition();
-          else {
-            var row = S.hover != null && S.painted ? S.painted[S.hover] : null;
-            S.chart.setCrosshairPosition(row ? row.close : 0, time, S.candle);
+      var desktop = !document.body.classList.contains("bt-mobile-replay");
+      function paint(chart, el, series, price, active) {
+        if (!chart) return;
+        var showHorz = !!(active && time != null);
+        if (desktop && el) {
+          var styleKey = (showHorz ? "h" : "") + (chart === S.chart ? "t" : "");
+          if (el.dataset.crossStyle !== styleKey) {
+            desktopCrosshairStyle(chart, showHorz);
+            el.dataset.crossStyle = styleKey;
           }
-        } catch (err) { /* chart gone */ }
+        }
+        if (time == null || !series) {
+          try { chart.clearCrosshairPosition(); } catch (err) { /* chart gone */ }
+          if (desktop) stampCrossLine(chart, el, null, false);
+          return;
+        }
+        if (!active) {
+          try { chart.setCrosshairPosition(price, time, series); } catch (err2) { /* chart gone */ }
+        }
+        if (desktop) stampCrossLine(chart, el, time, active);
+      }
+      var row = S.hover != null && S.painted ? S.painted[S.hover] : null;
+      var activeChart = pointerChart || source;
+      if (S.chart && S.candle) {
+        paint(S.chart, $("chart"), S.candle, row ? row.close : 0, activeChart === S.chart);
       }
       Object.keys(panes).forEach(function (key) {
         var pane = panes[key];
-        if (!pane.chart || pane.chart === source) return;
-        try {
-          if (time == null || !pane.crossSeries) pane.chart.clearCrosshairPosition();
-          else {
-            var study = pane.studyId ? findStudy(pane.studyId) : null;
-            pane.chart.setCrosshairPosition(crossNumber(study, S.hover), time, pane.crossSeries);
-          }
-        } catch (err2) { /* pane gone */ }
+        if (!pane || !pane.chart) return;
+        var study = pane.studyId ? findStudy(pane.studyId) : null;
+        paint(pane.chart, pane.el, pane.crossSeries, crossNumber(study, S.hover), activeChart === pane.chart);
       });
-      crossLock = false;
+      var release = function () { crossLock = false; };
+      if (typeof queueMicrotask === "function") queueMicrotask(release);
+      else setTimeout(release, 0);
     }
 
     function chartTypeById(id) {
@@ -8384,8 +8450,10 @@
         closeDrawMenu();
         scheduleChartChrome();
       });
+      el.addEventListener("pointermove", function () { pointerChart = S.chart; });
       S.chart.subscribeCrosshairMove(function (param) {
         if (crossLock) return;
+        if (pointerChart && pointerChart !== S.chart) return;
         if (document.body.classList.contains("bt-mobile-replay")) {
           if (!touchCrossChart && param && param.time != null) {
             crossLock = true;
@@ -8417,7 +8485,7 @@
         hoverQueued = raf(function () {
           hoverQueued = 0;
           renderLegendValues();
-          syncCrosshair(hoverParam);
+          syncCrosshair(hoverParam, S.chart);
         });
       });
       bindPointers(el);
