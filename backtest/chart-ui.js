@@ -1180,13 +1180,10 @@
       chart.subscribeCrosshairMove(function (param) {
         if (crossLock) return;
         if (document.body.classList.contains("bt-mobile-replay")) {
-          if (touchCrossChart !== chart) {
-            if (param && param.time != null) {
-              crossLock = true;
-              try { chart.clearCrosshairPosition(); } catch (errHide) { /* chart gone */ }
-              crossLock = false;
-            }
-            return;
+          if (!touchCrossChart && param && param.time != null) {
+            crossLock = true;
+            try { chart.clearCrosshairPosition(); } catch (errHide) { /* chart gone */ }
+            crossLock = false;
           }
           return;
         }
@@ -1404,6 +1401,17 @@
           return;
         }
         if (zone.onTime) return;
+        var stackWheel = $("pane-stack");
+        if (stackWheel && stackWheel.classList.contains("is-scroll") && !document.body.classList.contains("bt-mobile-replay") && !event.ctrlKey && !event.metaKey) {
+          event.preventDefault();
+          event.stopPropagation();
+          var maxScroll = stackWheel.scrollHeight - stackWheel.clientHeight;
+          var nextScroll = stackWheel.scrollTop + (event.deltaY || 0);
+          if (nextScroll < 0) nextScroll = 0;
+          if (maxScroll > 0 && nextScroll > maxScroll) nextScroll = maxScroll;
+          stackWheel.scrollTop = nextScroll;
+          return;
+        }
         var delta = (event.deltaY || 0) / 100;
         if (!delta) return;
         event.preventDefault();
@@ -1707,6 +1715,39 @@
       if (count === 4) return 0.32;
       if (count === 5) return 0.30;
       return 0.28;
+    }
+
+    var DESKTOP_PRICE_FRAC = 0.52;
+    var DESKTOP_SUB_READABLE = 96;
+    var DESKTOP_SHOW = 4;
+
+    function desktopPaneParts(hostH, entries, divider) {
+      var count = entries.length;
+      var usable = Math.max(1, hostH - count * divider);
+      var i;
+      if (count < 5) {
+        var mainShare = count <= 1 ? 0.62 : DESKTOP_PRICE_FRAC;
+        var mainPx = Math.round(hostH * mainShare);
+        if (mainPx > usable - count) mainPx = Math.max(1, usable - count);
+        var budget = Math.max(count, usable - mainPx);
+        var raw = [];
+        for (i = 0; i < count; i++) raw.push(1);
+        return { parts: [mainPx].concat(packTo(budget, raw)), scroll: false };
+      }
+      var show = Math.min(DESKTOP_SHOW, count);
+      var sub = DESKTOP_SUB_READABLE;
+      var view = show * sub + show * divider;
+      var price = hostH - view;
+      var minMain = Math.round(hostH * 0.50);
+      if (price < minMain) {
+        sub = Math.floor((hostH - minMain - show * divider) / show);
+        if (sub < 72) sub = 72;
+        view = show * sub + show * divider;
+        price = hostH - view;
+      }
+      var subs = [];
+      for (i = 0; i < count; i++) subs.push(sub);
+      return { parts: [price].concat(subs), scroll: true };
     }
 
     function packTo(total, parts) {
@@ -2270,10 +2311,12 @@
           var laid = mobilePaneParts(hostH, entries, divider, maxIndex);
           parts = laid.parts;
           scroll = laid.scroll;
+        } else if (maxIndex >= 0) {
+          parts = maxParts(usable, entries.length, maxIndex);
         } else {
-          parts = maxIndex >= 0
-            ? maxParts(usable, entries.length, maxIndex)
-            : (layoutState.custom ? customParts(usable, entries) : autoParts(usable, entries.length));
+          var desk = desktopPaneParts(hostH, entries, divider);
+          parts = desk.parts;
+          scroll = desk.scroll;
         }
         var width = plot.clientWidth || host.clientWidth || 0;
         var key = hostH + ":" + width + ":" + orderSig + ":" + (scroll ? "s" : "f") + ":" + parts.join(",");
@@ -5658,7 +5701,8 @@
       var stack = $("pane-stack");
       if (!stack) return;
       var mobile = document.body.classList.contains("bt-mobile-replay");
-      if (!mobile) {
+      var desktopReplay = document.body.classList.contains("bt-mode-replay") && !mobile;
+      if (!mobile && !desktopReplay) {
         var idle = document.getElementById("bt-ind-scrollbar");
         if (idle) {
           idle.hidden = true;
@@ -5974,6 +6018,36 @@
       return t0 + (t1 - t0) * frac;
     }
 
+    function crossTimeText(time) {
+      if (typeof time === "number" && isFinite(time)) {
+        var d = new Date(time * 1000);
+        function z(n) { return (n < 10 ? "0" : "") + n; }
+        return z(d.getUTCHours()) + ":" + z(d.getUTCMinutes());
+      }
+      if (time && time.year) return time.month + "/" + time.day;
+      return String(time == null ? "" : time);
+    }
+
+    function placeCrossTimeLabel(el, time, x) {
+      if (!el) return;
+      var tag = el.querySelector(".bt-cross-time");
+      if (!tag) {
+        tag = document.createElement("div");
+        tag.className = "bt-cross-time";
+        el.appendChild(tag);
+      }
+      tag.textContent = crossTimeText(time);
+      tag.style.left = Math.round(x) + "px";
+      tag.hidden = false;
+    }
+
+    function clearCrossTimeLabels() {
+      var labels = document.querySelectorAll(".bt-cross-time");
+      for (var i = 0; i < labels.length; i++) {
+        if (labels[i].parentNode) labels[i].parentNode.removeChild(labels[i]);
+      }
+    }
+
     function moveTouchCrosshair(chart, el, series, clientX, clientY) {
       if (!chart || !el || !series) return null;
       touchCrossChart = chart;
@@ -6007,19 +6081,37 @@
         }
       }
       renderLegendValues();
+      function stampVert(targetChart, targetEl) {
+        if (!targetChart || !targetEl) return;
+        var lx = null;
+        try { lx = targetChart.timeScale().timeToCoordinate(time); } catch (errStamp) { lx = null; }
+        if (lx == null || !isFinite(lx)) return;
+        var box = targetEl.getBoundingClientRect();
+        targetEl.dataset.lineX = String(Math.round(box.left + lx));
+        targetEl.dataset.crossVert = "1";
+        placeCrossTimeLabel(targetEl, time, lx);
+      }
       if (S.chart && S.chart !== chart) {
         paintTouchCrosshair(S.chart, false);
         try { S.chart.setCrosshairPosition(S.candle ? (S.painted[S.hover] ? S.painted[S.hover].close : 0) : 0, time, S.candle); } catch (err9) { /* chart gone */ }
         var mainEl = $("chart");
         if (mainEl) mainEl.dataset.crossHorz = "0";
+        stampVert(S.chart, mainEl);
+      } else if (S.chart === chart) {
+        stampVert(S.chart, el);
       }
       Object.keys(panes).forEach(function (key) {
         var pane = panes[key];
-        if (!pane || !pane.chart || pane.chart === chart || !pane.crossSeries) return;
+        if (!pane || !pane.chart || !pane.crossSeries) return;
+        if (pane.chart === chart) {
+          stampVert(pane.chart, pane.el);
+          return;
+        }
         paintTouchCrosshair(pane.chart, false);
         var study = pane.studyId ? findStudy(pane.studyId) : null;
         try { pane.chart.setCrosshairPosition(crossNumber(study, S.hover), time, pane.crossSeries); } catch (err10) { /* pane gone */ }
         if (pane.el) pane.el.dataset.crossHorz = "0";
+        stampVert(pane.chart, pane.el);
       });
       crossLock = false;
       el.dataset.crosshair = String(time) + ":" + Number(price).toFixed(4);
@@ -6051,6 +6143,7 @@
         }
       });
       crossLock = false;
+      clearCrossTimeLabels();
       suppressMobileCrosshairs();
       S.hover = null;
       renderLegendValues();
@@ -8099,16 +8192,15 @@
       S.chart.subscribeCrosshairMove(function (param) {
         if (crossLock) return;
         if (document.body.classList.contains("bt-mobile-replay")) {
-          if (touchCrossChart !== S.chart) {
-            if (param && param.time != null) {
-              crossLock = true;
-              try { S.chart.clearCrosshairPosition(); } catch (errHide) { /* chart gone */ }
-              crossLock = false;
-            }
-            return;
+          if (!touchCrossChart && param && param.time != null) {
+            crossLock = true;
+            try { S.chart.clearCrosshairPosition(); } catch (errHide) { /* chart gone */ }
+            crossLock = false;
           }
-          S.hover = param && param.time != null ? timeIndex(S.painted, param.time) : S.hover;
-          renderLegendValues();
+          if (touchCrossChart === S.chart && param && param.time != null) {
+            S.hover = timeIndex(S.painted, param.time);
+            renderLegendValues();
+          }
           return;
         }
         if (cursorLock != null && S.candle && param) {
