@@ -7667,13 +7667,31 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     border-color: var(--accent);
     color: #fff;
   }
-  body.bt-mobile-replay .bt-m-play .bt-transport-btn svg,
+  body.bt-mobile-replay .bt-m-play .bt-transport-btn:not(#play) svg,
   body.bt-mobile-replay .bt-m-play .bt-select-bar svg,
-  body.bt-mobile-replay .bt-m-play #draw-pencil svg,
-  body.bt-mobile-replay .bt-m-play #clock svg {
+  body.bt-mobile-replay .bt-m-play #draw-pencil svg {
     width: 18px;
     height: 18px;
     display: block;
+  }
+  body.bt-mobile-replay .bt-m-play #play .bt-icon-play,
+  body.bt-mobile-replay .bt-m-play #play .bt-icon-pause {
+    width: 16px;
+    height: 16px;
+    display: none;
+  }
+  body.bt-mobile-replay .bt-m-play #play:not([aria-pressed="true"]) .bt-icon-play { display: block; }
+  body.bt-mobile-replay .bt-m-play #play[aria-pressed="true"] .bt-icon-pause { display: block; }
+  body.bt-mobile-replay .bt-m-play #clock {
+    overflow: hidden;
+  }
+  body.bt-mobile-replay .bt-m-play #clock .bt-clock-cal {
+    display: block;
+    width: 14px;
+    height: 14px;
+    max-width: 14px;
+    max-height: 14px;
+    flex: none;
   }
   body.bt-mobile-replay .bt-m-play .bt-speed {
     display: flex;
@@ -9717,7 +9735,7 @@ body.bt-mode-replay:not(.bt-mobile-replay) .bt-ind-scrollbar.is-on {
   position: absolute;
   z-index: 80;
   right: 0;
-  width: 24px;
+  width: 14px;
   box-sizing: border-box;
   touch-action: none;
   pointer-events: auto;
