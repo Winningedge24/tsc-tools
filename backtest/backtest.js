@@ -5526,7 +5526,9 @@
   }
 
   function cacheLayoutSync(sync) {
-    writeLayoutCache(sync.key, { book: sync.book, pending: sync.pending });
+    writeLayoutCache(sync.key, {
+      book: sync.book, pending: sync.pending, imported: Array.from(sync.imported)
+    });
   }
 
   function queueLayoutRow(sync, id, payload, deleted, importOnly) {
@@ -5613,6 +5615,7 @@
       });
       cacheLayoutSync(sync);
       sync.error = false;
+      sync.loaded = true;
     }).catch(function () {
       sync.error = true;
     }).finally(function () {
@@ -5633,17 +5636,28 @@
       var key = LAYOUT_KEY + ":" + owner;
       var cached = readLayoutCache(key);
       var legacyOwner = readLayoutCache(LAYOUT_KEY + ":legacy-owner");
-      var legacy = !cached && (!legacyOwner || legacyOwner === owner) && readLayoutCache(LAYOUT_KEY);
+      var legacy = (!legacyOwner || legacyOwner === owner) && readLayoutCache(LAYOUT_KEY);
       var sync = {
         owner: owner, client: auth.client, key: key,
-        book: normalizeChartLayouts(cached ? cached.book : legacy),
-        pending: Object.assign(Object.create(null), cached && cached.pending)
+        book: normalizeChartLayouts(cached && cached.book),
+        pending: Object.assign(Object.create(null), cached && cached.pending),
+        imported: new Set(cached && cached.imported || [])
       };
       if (legacy) {
-        sync.book.items.forEach(function (item) {
-          queueLayoutRow(sync, LAYOUT_ROW_PREFIX + item.id, item, false, true);
+        var older = normalizeChartLayouts(legacy);
+        var existing = new Set(sync.book.items.map(function (item) { return item.id; }));
+        older.items.forEach(function (item) {
+          var rowId = LAYOUT_ROW_PREFIX + item.id;
+          if (!sync.imported.has(item.id) && !existing.has(item.id) && !sync.pending[rowId]) {
+            sync.book.items.push(item);
+            queueLayoutRow(sync, rowId, item, false, true);
+          }
+          sync.imported.add(item.id);
         });
-        if (sync.book.defaultId) queueLayoutRow(sync, LAYOUT_DEFAULT_ROW, { defaultId: sync.book.defaultId }, false, true);
+        if (!cached && older.defaultId) {
+          sync.book.defaultId = older.defaultId;
+          queueLayoutRow(sync, LAYOUT_DEFAULT_ROW, { defaultId: older.defaultId }, false, true);
+        }
         cacheLayoutSync(sync);
         writeLayoutCache(LAYOUT_KEY + ":legacy-owner", owner);
       }
@@ -5655,6 +5669,9 @@
   });
   window.addEventListener("focus", syncChartLayouts);
   window.addEventListener("online", syncChartLayouts);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) syncChartLayouts();
+  });
 
   function captureChartLayout(name, id) {
     return {
@@ -5746,7 +5763,13 @@
         "<button type=\"button\" class=\"bt-menu-btn" + (star ? " is-on" : "") + "\" data-layout-default=\"" + esc(item.id) + "\">Default</button>" +
         "<button type=\"button\" class=\"bt-menu-btn is-danger\" data-layout-delete=\"" + esc(item.id) + "\">Delete</button></div>";
     });
-    if (layoutSync && layoutSync.error) html += "<p class=\"bt-menu-note\">Layout sync is unavailable. Changes are saved on this device and will retry.</p>";
+    var status = "Saved on this device. Sign in to sync layouts.";
+    if (layoutSync) {
+      if (layoutSync.error) status = "Could not sync layouts. Saved changes are on this device. Reopen Layout to retry.";
+      else if (!layoutSync.loaded || Object.keys(layoutSync.pending).length) status = "Syncing layouts…";
+      else status = "Layouts synced to your account.";
+    }
+    html += "<p class=\"bt-menu-note\" role=\"status\">" + esc(status) + "</p>";
     if (!book.items.length) html += "<p class=\"bt-menu-note\">No saved layouts. New sessions stay price bars and volume until you set a default or load one.</p>";
     menu.innerHTML = html;
   }
@@ -5757,8 +5780,8 @@
     if (!menu || !btn) return;
     var next = typeof force === "boolean" ? force : !!menu.hidden;
     if (next) {
-      renderLayoutMenu();
       syncChartLayouts();
+      renderLayoutMenu();
     }
     menu.hidden = !next;
     btn.setAttribute("aria-expanded", next ? "true" : "false");
