@@ -1942,8 +1942,24 @@
 
   function payoutDateKey(ms) {
     if (ms == null || ms === "" || !isFinite(Number(ms))) return "";
+    if (time.sessionDayKey) return time.sessionDayKey(Number(ms));
     if (time.dateKey) return time.dateKey(Number(ms));
     return new Date(Number(ms)).toISOString().slice(0, 10);
+  }
+
+  /* Closed trades in the cursor's CME session, plus the open mark.
+     A missing cursor is a new session with nothing booked yet. */
+  function sessionDayPnl(trades, cursorTime, openPnl) {
+    var key = payoutDateKey(cursorTime);
+    if (!key) return 0;
+    var sum = 0;
+    (trades || []).forEach(function (trade) {
+      if (!trade || payoutDateKey(trade.exitTime) !== key) return;
+      sum += Number(trade.pnl) || 0;
+    });
+    var open = Number(openPnl) || 0;
+    if (open) sum += open;
+    return roundMoney(sum);
   }
 
   function payoutDaySpan(fromKey, toKey) {
@@ -2089,6 +2105,7 @@
     if (maxAmt < 0) maxAmt = 0;
     maxAmt = roundMoney(maxAmt);
     var checks = [];
+    var winningCount = 0;
     function add(id, label, pass, detail, need) {
       checks.push({ id: id, label: label, pass: !!pass, detail: detail, need: need || detail });
     }
@@ -2100,11 +2117,13 @@
           if (day + 0.001 >= rules.winningDayMin) wins += 1;
         } else if (day > 0.001) wins += 1;
       });
+      winningCount = wins;
       var winPass = wins >= rules.minWinningDays;
       var winWord = rules.winningDayMin > 0 ? " of " + wholeDollars(rules.winningDayMin) + "+" : "";
       var winLeft = Math.max(0, rules.minWinningDays - wins);
       add("winning", "Winning days", winPass, wins + "/" + rules.minWinningDays + winWord,
         winPass ? (wins + "/" + rules.minWinningDays + winWord) : ("Winning days " + wins + "/" + rules.minWinningDays + ". Need " + winLeft + " more day" + (winLeft === 1 ? "" : "s") + winWord + "."));
+      checks[checks.length - 1].progress = Math.max(0, Math.min(1, wins / rules.minWinningDays));
     }
     if (rules.minTradingDays > 0) {
       var traded = book.order.length;
@@ -2222,7 +2241,7 @@
       netToYou: netToYou,
       balanceAfter: roundMoney(balance - requested),
       checks: checks,
-      winningDays: book.order.length,
+      winningDays: winningCount,
       cycleProfit: book.profit,
       payoutCount: count
     };
@@ -2357,6 +2376,7 @@
     spendBreakdown: spendBreakdown,
     spendBreakdownSessions: spendBreakdownSessions,
     normalizePayoutRules: normalizePayoutRules,
+    sessionDayPnl: sessionDayPnl,
     quotePayout: quotePayout,
     payoutAmountIssue: payoutAmountIssue,
     commitPayout: commitPayout,
