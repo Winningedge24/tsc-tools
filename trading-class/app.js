@@ -3416,39 +3416,6 @@
     link.setAttribute("href", glossaryHash(route.course || "words"));
   }
 
-  function syncChapterMenu(route) {
-    var item = document.getElementById("chapters-item");
-    var panel = document.getElementById("chapters-panel");
-    var btn = document.getElementById("chapters-btn");
-    if (!item || !panel || !btn) return;
-    var show = route.course && (route.name === "home" || route.name === "read" || route.name === "glossary");
-    var list = show ? chapters(route.course) : [];
-    var menuLabel = document.getElementById("chapters-label");
-    var partCourse = show && isPartCourse(route.course);
-    if (!show || !list.length) {
-      item.hidden = true;
-      panel.hidden = true;
-      btn.setAttribute("aria-expanded", "false");
-      btn.removeAttribute("aria-label");
-      panel.innerHTML = "";
-      if (menuLabel) menuLabel.textContent = "Chapters";
-      return;
-    }
-    item.hidden = false;
-    if (menuLabel) menuLabel.textContent = partCourse ? "Parts" : "Chapters";
-    btn.setAttribute("aria-label", (partCourse ? "Parts" : "Chapters") + " in " + courseTitle(route.course));
-    panel.innerHTML = list.map(function (chapter) {
-      var here = route.name === "read" && route.id === chapter.id;
-      return (
-        '<a href="' + readHash(route.course, chapter.id, 0) + '"' + (here ? ' aria-current="page"' : "") + ">" +
-          '<span class="ch-num">' + chapter.number + "</span>" +
-          "<span>" + escapeHtml(chapter.title) + "</span>" +
-          (isDone(chapter.id) ? '<span class="ch-done">Done</span>' : "") +
-        "</a>"
-      );
-    }).join("");
-  }
-
   function syncCoursesSection(route) {
     var btn = document.getElementById("courses-btn");
     if (!btn) return;
@@ -3462,7 +3429,6 @@
     if (route.name === "read") route.course = resolveRead(route.course, route.id);
     markNav(navName(route));
     syncGlossaryLink(route);
-    syncChapterMenu(route);
     syncCoursesSection(route);
     if (route.name === "shelf") renderShelf();
     else if (route.name === "glossary") renderGlossary(route.course);
@@ -3481,7 +3447,6 @@
     if (!toggle || !menu) return;
     var pairs = [
       ["courses-btn", "courses-panel"],
-      ["chapters-btn", "chapters-panel"],
       ["more-btn", "more-panel"]
     ];
     var mq = window.matchMedia("(max-width: 880px)");
