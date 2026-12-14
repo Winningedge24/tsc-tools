@@ -7606,7 +7606,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     height: 48px;
     min-width: 0;
     max-width: 100%;
-    padding: 0 28px 0 2px;
+    padding: 0 28px 0 0;
     overflow: hidden;
     background: var(--surface);
     border-top: 1px solid var(--line);
@@ -7619,38 +7619,40 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   body.bt-mobile-replay .bt-m-play #play { order: 4; }
   body.bt-mobile-replay .bt-m-play #step { order: 5; }
   body.bt-mobile-replay .bt-m-play #select-bar { order: 6; }
-  body.bt-mobile-replay .bt-m-play #step-tf { order: 7; margin-left: auto; }
-  body.bt-mobile-replay .bt-m-play #draw-pencil { order: 8; margin-left: auto; }
+  body.bt-mobile-replay .bt-m-play #step-tf { order: 7; margin-left: 0; }
+  body.bt-mobile-replay .bt-m-play #draw-pencil { order: 8; margin-left: 0; }
   body.bt-mobile-replay .bt-m-play .bt-clock-wrap {
     order: 9;
     display: contents;
     margin-left: 0;
   }
-  body.bt-mobile-replay .bt-m-play .bt-tz { order: 10; margin-left: auto; }
-  body.bt-mobile-replay .bt-m-play #clock { order: 11; margin-left: auto; }
-  /* Transport buttons stay at least 36px. The speed slider keeps its own track. */
+  body.bt-mobile-replay .bt-m-play .bt-tz { order: 10; margin-left: 0; }
+  body.bt-mobile-replay .bt-m-play #clock { order: 11; margin-left: 0; }
+  /* Play controls stay at least 30px. The speed track stays 60px. */
   body.bt-mobile-replay .bt-m-play #step-back,
   body.bt-mobile-replay .bt-m-play #reverse-play,
   body.bt-mobile-replay .bt-m-play #play,
   body.bt-mobile-replay .bt-m-play #step,
   body.bt-mobile-replay .bt-m-play #select-bar {
-    flex: 0 0 32px;
-    width: 32px;
-    min-width: 32px;
-    max-width: none;
-    height: 36px;
-    min-height: 36px;
+    box-sizing: border-box;
+    flex: 0 0 30px;
+    width: 30px;
+    min-width: 30px;
+    max-width: 30px;
+    height: 30px;
+    min-height: 30px;
   }
   body.bt-mobile-replay .bt-m-play .bt-transport-btn,
   body.bt-mobile-replay .bt-m-play .bt-transport-toggle,
   body.bt-mobile-replay .bt-m-play .bt-select-bar {
     position: relative;
     z-index: 2;
-    flex: 0 0 32px;
-    width: 32px;
-    height: 36px;
-    min-width: 32px;
-    min-height: 36px;
+    box-sizing: border-box;
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
     padding: 0;
     background: var(--surface);
   }
@@ -7673,7 +7675,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     min-width: 0;
     max-width: none;
     height: 36px;
-    gap: 1px;
+    gap: 0;
     margin: 0;
     overflow: visible;
     font-size: 10px;
@@ -7684,14 +7686,14 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     -webkit-appearance: none;
     appearance: none;
     box-sizing: border-box;
-    width: 22px;
-    min-width: 22px;
+    width: 60px;
+    min-width: 60px;
     max-width: none;
-    flex: 0 0 22px;
+    flex: 0 0 60px;
     height: 36px;
     min-height: 36px;
     margin: 0;
-    padding: 0 5px;
+    padding: 0;
     background: transparent;
     accent-color: var(--accent);
     cursor: pointer;
@@ -7738,17 +7740,18 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   body.bt-mobile-replay .bt-m-play .bt-clock-wrap {
     display: contents;
   }
-  body.bt-mobile-replay .bt-m-play .bt-tz { flex: 0 0 auto; margin-left: auto; }
+  body.bt-mobile-replay .bt-m-play .bt-tz { flex: 0 0 auto; margin-left: 0; }
   body.bt-mobile-replay .bt-m-play .bt-clock {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    flex: 0 0 32px;
-    width: 32px;
-    height: 36px;
-    min-width: 32px;
-    min-height: 36px;
-    max-width: 32px;
+    box-sizing: border-box;
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    max-width: 30px;
     padding: 0;
     border-radius: 999px;
     border: 1px solid var(--line-strong);
@@ -7761,17 +7764,17 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     -webkit-appearance: none;
     appearance: none;
     box-sizing: border-box;
-    width: 44px;
-    min-width: 44px;
+    width: 38px;
+    min-width: 38px;
     max-width: none;
-    height: 36px;
-    min-height: 36px;
+    height: 32px;
+    min-height: 32px;
     margin: 0;
-    padding: 0 16px 0 6px;
+    padding: 0 12px 0 4px;
     font-size: 12px;
     font-weight: 800;
-    line-height: 34px;
-    flex: 0 0 44px;
+    line-height: 30px;
+    flex: 0 0 38px;
     text-align: left;
     text-overflow: clip;
     overflow: hidden;
@@ -7779,14 +7782,14 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     background-color: var(--surface);
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'><path d='M1 1l3 3 3-3' fill='none' stroke='%23d5e2ea' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/></svg>");
     background-repeat: no-repeat;
-    background-position: right 5px center;
+    background-position: right 3px center;
     background-size: 8px 5px;
   }
   body.bt-mobile-replay .bt-m-play #step-tf,
   body.bt-mobile-replay .bt-m-play #draw-pencil,
   body.bt-mobile-replay .bt-m-play .bt-tz,
   body.bt-mobile-replay .bt-m-play #clock {
-    margin-left: auto;
+    margin-left: 0;
   }
   body.bt-mobile-replay .bt-m-sheet-tabs [data-m-tab="replay"],
   body.bt-mobile-replay #bt-m-pane-replay {
@@ -9400,11 +9403,12 @@ body.bt-mobile-replay .bt-m-play #draw-pencil {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 36px;
-  min-width: 32px;
-  min-height: 36px;
-  flex: 0 0 32px;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  flex: 0 0 30px;
   padding: 0;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
