@@ -350,20 +350,32 @@
       streakValue = stats.streak.count + (stats.streak.count === 1 ? " loss" : " losses");
       streakTone = "danger";
     }
-    var cards = [
-      ["Total trades", String(stats.total), winDetail, ""],
-      ["Win rate", formatRate(stats.winRate), "Share of trades above $0", ""],
-      ["Net P&L", formatMoney(stats.netPnl), "Sum of trade P&L", toneFor(stats.netPnl)],
-      ["Average win", formatMoney(stats.avgWin), stats.wins ? stats.wins + " winning trades" : "No winning trades", stats.avgWin ? "success" : ""],
-      ["Average loss", formatMoney(stats.avgLoss), stats.losses ? stats.losses + " losing trades" : "No losing trades", stats.avgLoss ? "danger" : ""],
-      ["Profit factor", formatFactor(stats.profitFactor), "Gross wins divided by gross losses", stats.profitFactor === "infinite" || Number(stats.profitFactor) > 1 ? "success" : Number(stats.profitFactor) < 1 && stats.profitFactor != null ? "danger" : ""],
-      ["Best trade", stats.best ? formatMoney(stats.best.pnl) : "—", stats.best ? stats.best.symbol + " · " + formatWhen(stats.best.tradedAt) : "No trades yet", stats.best && stats.best.pnl > 0 ? "success" : ""],
-      ["Worst trade", stats.worst ? formatMoney(stats.worst.pnl) : "—", stats.worst ? stats.worst.symbol + " · " + formatWhen(stats.worst.tradedAt) : "No trades yet", stats.worst && stats.worst.pnl < 0 ? "danger" : ""],
-      ["Current streak", streakValue, "Latest run of wins or losses", streakTone]
-    ];
-    el.stats.innerHTML = cards.map(function (card) {
-      return '<div class="metric ' + card[3] + '"><div class="val">' + api.escapeHtml(card[1]) + '</div><div class="lbl">' + api.escapeHtml(card[0]) + '</div><div class="det">' + api.escapeHtml(card[2]) + '</div></div>';
-    }).join("");
+    if (window.TscJournalDash && window.TscJournalDash.paint) {
+      window.TscJournalDash.paint({
+        trades: filtered,
+        startBalance: readStartBalance(),
+        today: localDay(new Date()),
+        isJournaled: function (trade) { return !!(api.isJournaled && api.isJournaled(trade)); },
+        formatMoney: formatMoney,
+        formatWhen: formatWhen,
+        onSelect: function (id) { revealTrade(id); }
+      });
+    } else {
+      var cards = [
+        ["Total trades", String(stats.total), winDetail, ""],
+        ["Win rate", formatRate(stats.winRate), "Share of trades above $0", ""],
+        ["Net P&L", formatMoney(stats.netPnl), "Sum of trade P&L", toneFor(stats.netPnl)],
+        ["Average win", formatMoney(stats.avgWin), stats.wins ? stats.wins + " winning trades" : "No winning trades", stats.avgWin ? "success" : ""],
+        ["Average loss", formatMoney(stats.avgLoss), stats.losses ? stats.losses + " losing trades" : "No losing trades", stats.avgLoss ? "danger" : ""],
+        ["Profit factor", formatFactor(stats.profitFactor), "Gross wins divided by gross losses", stats.profitFactor === "infinite" || Number(stats.profitFactor) > 1 ? "success" : Number(stats.profitFactor) < 1 && stats.profitFactor != null ? "danger" : ""],
+        ["Best trade", stats.best ? formatMoney(stats.best.pnl) : "—", stats.best ? stats.best.symbol + " · " + formatWhen(stats.best.tradedAt) : "No trades yet", stats.best && stats.best.pnl > 0 ? "success" : ""],
+        ["Worst trade", stats.worst ? formatMoney(stats.worst.pnl) : "—", stats.worst ? stats.worst.symbol + " · " + formatWhen(stats.worst.tradedAt) : "No trades yet", stats.worst && stats.worst.pnl < 0 ? "danger" : ""],
+        ["Current streak", streakValue, "Latest run of wins or losses", streakTone]
+      ];
+      el.stats.innerHTML = cards.map(function (card) {
+        return '<div class="metric ' + card[3] + '"><div class="val">' + api.escapeHtml(card[1]) + '</div><div class="lbl">' + api.escapeHtml(card[0]) + '</div><div class="det">' + api.escapeHtml(card[2]) + '</div></div>';
+      }).join("");
+    }
     renderEquity(filtered, stats);
   }
 
@@ -442,8 +454,15 @@
       return;
     }
     var values = points.map(function (point) { return point.equity; });
-    var min = Math.min.apply(null, values.concat([0]));
-    var max = Math.max.apply(null, values.concat([0]));
+    var dataMin = Math.min.apply(null, values);
+    var dataMax = Math.max.apply(null, values);
+    var min = dataMin;
+    var max = dataMax;
+    var reach = Math.max(dataMax - dataMin, 1);
+    if ((dataMin <= 0 && dataMax >= 0) || Math.min(Math.abs(dataMin), Math.abs(dataMax)) <= reach * 1.5) {
+      min = Math.min(min, 0);
+      max = Math.max(max, 0);
+    }
     if (min === max) { min -= 1; max += 1; }
     var span = max - min;
     min -= span * 0.16;
@@ -2405,19 +2424,30 @@
     var cursor = viewedMonth();
     var model = api.monthCalendar(state.trades, state.notes, cursor.year, cursor.month);
     label.textContent = model.label || "Calendar";
-    var stats = model.summary || { netPnl: 0, winDays: 0, lossDays: 0, winRate: null, tradeCount: 0 };
+    var stats = model.summary || { netPnl: 0, winDays: 0, lossDays: 0, flatDays: 0, winRate: null, tradeCount: 0 };
     var rate = stats.winRate == null ? "—" : Math.round(stats.winRate * 100) + "%";
+    var daysTraded = (stats.winDays || 0) + (stats.lossDays || 0) + (stats.flatDays || 0);
+    var monthMoney = stats.tradeCount ? formatMoney(stats.netPnl) : "—";
     summary.innerHTML =
-      '<p><span>Net P&amp;L</span><strong class="' + moneyClass(stats.netPnl) + '">' + api.escapeHtml(stats.tradeCount ? formatMoney(stats.netPnl) : "—") + "</strong></p>" +
-      '<p><span>Win days</span><strong>' + stats.winDays + "</strong></p>" +
-      '<p><span>Loss days</span><strong>' + stats.lossDays + "</strong></p>" +
-      '<p><span>Day win rate</span><strong>' + api.escapeHtml(rate) + "</strong></p>";
+      '<p class="cal-chip"><span>Monthly stats</span><strong class="' + moneyClass(stats.netPnl) + '">' + api.escapeHtml(monthMoney) + "</strong></p>" +
+      '<p class="cal-chip"><span>Days</span><strong>' + daysTraded + (daysTraded === 1 ? " day" : " days") + "</strong></p>" +
+      '<p class="cal-chip"><span>Win days</span><strong>' + stats.winDays + "</strong></p>" +
+      '<p class="cal-chip"><span>Loss days</span><strong>' + stats.lossDays + "</strong></p>" +
+      '<p class="cal-chip"><span>Day win rate</span><strong>' + api.escapeHtml(rate) + "</strong></p>";
     var today = localDay(new Date());
+    var winsByDay = {};
+    state.trades.forEach(function (trade) {
+      var key = String(trade.tradedAt || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return;
+      if (!winsByDay[key]) winsByDay[key] = { wins: 0, count: 0 };
+      winsByDay[key].count += 1;
+      if (Number(trade.pnl) > 0) winsByDay[key].wins += 1;
+    });
     var dows = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     var html = dows.map(function (name) {
       return '<div class="cal-dow" role="columnheader">' + name + "</div>";
     }).join("") + '<div class="cal-dow cal-week-h" role="columnheader">Week</div>';
-    (model.weeks || []).forEach(function (week) {
+    (model.weeks || []).forEach(function (week, weekIndex) {
       html += week.days.map(function (day) {
         var classes = "cal-day";
         if (!day.inMonth) classes += " is-out";
@@ -2425,23 +2455,29 @@
         if (day.date === today) classes += " is-today";
         if (day.date === dayOpen) classes += " is-open";
         var num = String(Number(day.date.slice(8, 10)));
+        var dayWins = winsByDay[day.date];
+        var winPct = dayWins && dayWins.count ? Math.round(dayWins.wins / dayWins.count * 100) + "%" : "";
         var labelText = longDate(day.date) + ". ";
         if (!day.count) labelText += "No trades.";
-        else labelText += "Net " + formatMoney(day.netPnl) + ". " + day.count + (day.count === 1 ? " trade." : " trades.");
+        else labelText += "Net " + formatMoney(day.netPnl) + ". " + day.count + (day.count === 1 ? " trade." : " trades.") + (winPct ? " Win rate " + winPct + "." : "");
         if (day.hasNote) labelText += " Has a note.";
         var body = '<span class="cal-num">' + num + "</span>";
         if (day.hasNote) body += '<span class="cal-dot" aria-hidden="true"></span>';
         if (day.count) {
           body += '<span class="cal-pnl">' + api.escapeHtml(shortMoney(day.netPnl)) + "</span>";
-          body += '<span class="cal-count">' + day.count + "</span>";
+          body += '<span class="cal-meta">' + day.count + (day.count === 1 ? " trade" : " trades") + (winPct ? " · " + winPct : "") + "</span>";
         }
         return '<button type="button" class="' + classes + '" data-cal-day="' + day.date + '" aria-label="' + api.escapeHtml(labelText) + '"' +
           (day.date === dayOpen ? ' aria-current="date"' : "") + ">" + body + "</button>";
       }).join("");
-      var weekLabel = "Week total " + (week.count ? formatMoney(week.netPnl) + ", " + week.count + (week.count === 1 ? " trade" : " trades") : "no trades");
+      var tradedDays = 0;
+      week.days.forEach(function (day) { if (day.count) tradedDays += 1; });
+      var weekName = "Week " + (weekIndex + 1);
+      var weekLabel = weekName + ". " + (week.count ? formatMoney(week.netPnl) + ", " + tradedDays + (tradedDays === 1 ? " day traded" : " days traded") : "no trades");
       html += '<div class="cal-week' + (week.netPnl > 0 ? " is-win" : week.netPnl < 0 ? " is-loss" : "") + '" role="gridcell" aria-label="' + api.escapeHtml(weekLabel) + '">' +
+        '<span class="cal-week-k">' + weekName + "</span>" +
         '<span class="cal-pnl">' + api.escapeHtml(week.count ? shortMoney(week.netPnl) : "—") + "</span>" +
-        (week.count ? '<span class="cal-count">' + week.count + "</span>" : "") +
+        '<span class="cal-count">' + tradedDays + (tradedDays === 1 ? " day" : " days") + "</span>" +
         "</div>";
     });
     grid.innerHTML = html;

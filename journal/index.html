@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=6">
-  <link rel="stylesheet" href="journal.css?v=15">
+  <link rel="stylesheet" href="journal.css?v=17">
 </head>
 <body data-page="journal">
   <a class="skip" href="#content">Skip to content</a>
@@ -129,7 +129,7 @@
       <button type="button" role="tab" id="phone-tab-more" data-phone-tab="more" aria-pressed="false" aria-selected="false" aria-controls="notes-panel">More</button>
     </div>
 
-    <details class="fold" data-fold="closed" open>
+    <details class="fold dash-filters" data-fold="closed" open>
       <summary>Filters</summary>
       <form id="filters" class="filter-bar" aria-label="Filter the dashboard">
       <div class="field">
@@ -164,37 +164,109 @@
       <p class="note" id="filter-range-note" hidden>The start date is after the end date.</p>
     </details>
 
+    <div class="dash-board" id="journal-dash">
     <section id="stats-panel" aria-labelledby="stats-heading" data-phone-panel="curve">
-      <h2 id="stats-heading">Stats</h2>
+      <h2 id="stats-heading" class="sr-only">Stats</h2>
+      <div class="dash-stats" id="stats"></div>
       <p class="note" id="stats-scope">Stats use the filters above.</p>
-      <div class="stat-grid" id="stats"></div>
     </section>
 
-    <section id="equity-panel" aria-labelledby="equity-heading" data-phone-panel="curve">
+    <section class="dash-row dash-row-3" id="dash-analytics" data-phone-panel="curve" aria-label="Score and progress">
+      <article class="dash-card" id="tsc-card">
+        <div class="dash-card-h">
+          <h2>TSC Score</h2>
+          <button type="button" class="dash-info" aria-expanded="false" aria-label="About TSC Score" title="Average of six scores from 0 to 100: win rate, profit factor (2.5 is 100), average win over average loss (2.5 is 100), recovery factor (net divided by max drawdown, 5 is 100), max drawdown (a smaller hole scores higher), and consistency (how evenly winning days share the gross profit).">i</button>
+          <span class="dash-pop" hidden>Average of six scores from 0 to 100: win rate, profit factor (2.5 is 100), average win over average loss (2.5 is 100), recovery factor (net divided by max drawdown, 5 is 100), max drawdown (a smaller hole scores higher), and consistency (how evenly winning days share the gross profit).</span>
+        </div>
+        <div id="tsc-body"></div>
+      </article>
+      <article class="dash-card" id="progress-card">
+        <div class="dash-card-h">
+          <h2>Progress tracker</h2>
+          <button type="button" class="dash-info" aria-expanded="false" aria-label="About the progress tracker" title="Each cell is a day in the last 18 weeks, Sunday on top. A stronger teal means a larger daily result, win or loss. Today's score is trades journaled today over trades closed today.">i</button>
+          <span class="dash-pop" hidden>Each cell is a day in the last 18 weeks, Sunday on top. A stronger teal means a larger daily result, win or loss. Today's score is trades journaled today over trades closed today.</span>
+        </div>
+        <div id="progress-body"></div>
+      </article>
+      <article class="dash-card" id="cum-card">
+        <div class="dash-card-h">
+          <h2>Daily net cumulative P&amp;L</h2>
+          <button type="button" class="dash-info" aria-expanded="false" aria-label="About cumulative P&amp;L" title="Running total of each day's net P&amp;L. Green is above zero and red is below.">i</button>
+          <span class="dash-pop" hidden>Running total of each day's net P&amp;L. Green is above zero and red is below.</span>
+        </div>
+        <div id="cum-chart"></div>
+      </article>
+    </section>
+
+    <div class="dash-row dash-row-3">
+      <article class="dash-card" id="daily-card" data-phone-panel="curve">
+        <div class="dash-card-h">
+          <h2>Net daily P&amp;L</h2>
+          <button type="button" class="dash-info" aria-expanded="false" aria-label="About net daily P&amp;L" title="Net profit and loss for each day that has a trade in this filter.">i</button>
+          <span class="dash-pop" hidden>Net profit and loss for each day that has a trade in this filter.</span>
+        </div>
+        <div id="daily-chart"></div>
+      </article>
+      <article class="dash-card" id="recent-card" data-phone-panel="trades">
+        <div class="dash-card-h">
+          <div class="dash-tabs" role="tablist" aria-label="Trades">
+            <button type="button" id="tab-recent" role="tab" data-dash-tab="recent" aria-selected="true" aria-controls="recent-panel">Recent trades</button>
+            <button type="button" id="tab-open" role="tab" data-dash-tab="open" aria-selected="false" aria-controls="open-panel" tabindex="-1">Open positions</button>
+          </div>
+          <button type="button" class="dash-info" aria-expanded="false" aria-label="About recent trades" title="Latest closed trades in this filter. Open positions only appear when a trade is marked open. This journal logs a trade when you flatten.">i</button>
+          <span class="dash-pop" hidden>Latest closed trades in this filter. Open positions only appear when a trade is marked open. This journal logs a trade when you flatten.</span>
+        </div>
+        <div id="recent-panel" role="tabpanel" aria-labelledby="tab-recent"></div>
+        <div id="open-panel" role="tabpanel" aria-labelledby="tab-open" hidden></div>
+      </article>
+      <article class="dash-card" id="balance-card" data-phone-panel="curve">
+        <div class="dash-card-h">
+          <h2>Account balance</h2>
+          <button type="button" class="dash-info" aria-expanded="false" aria-label="About account balance" title="Starting balance plus closed-trade P&amp;L. Deposits and withdrawals are drawn only when the journal has them. This journal does not store cash movements.">i</button>
+          <span class="dash-pop" hidden>Starting balance plus closed-trade P&amp;L. Deposits and withdrawals are drawn only when the journal has them. This journal does not store cash movements.</span>
+        </div>
+        <div class="dash-legend" id="balance-legend"></div>
+        <div id="balance-chart"></div>
+        <div class="equity-tools">
+          <label for="start-balance">Starting balance</label>
+          <input id="start-balance" type="number" inputmode="decimal" step="0.01" value="0">
+          <span class="note">Leave at 0 to chart profit and loss. A starting balance charts the account.</span>
+        </div>
+      </article>
+    </div>
+
+    <div class="dash-row dash-row-cal">
+      <section id="calendar" class="calendar" aria-labelledby="cal-label" data-phone-panel="trades">
+        <div class="cal-nav">
+          <button type="button" class="btn" id="cal-prev" aria-label="Previous month">Prev</button>
+          <h2 id="cal-label">Calendar</h2>
+          <button type="button" class="btn" id="cal-next" aria-label="Next month">Next</button>
+          <button type="button" class="btn" id="cal-today">This month</button>
+        </div>
+        <div class="cal-summary" id="cal-summary" aria-live="polite"></div>
+        <div class="cal-grid" id="cal-grid" role="grid" aria-labelledby="cal-label"></div>
+      </section>
+      <article class="dash-card" id="drawdown-card" data-phone-panel="curve">
+        <div class="dash-card-h">
+          <h2>Drawdown</h2>
+          <button type="button" class="dash-info" aria-expanded="false" aria-label="About drawdown" title="How far the daily cumulative P&amp;L sits under its peak. The red fill is that hole, drawn below zero.">i</button>
+          <span class="dash-pop" hidden>How far the daily cumulative P&amp;L sits under its peak. The red fill is that hole, drawn below zero.</span>
+        </div>
+        <div id="drawdown-chart"></div>
+      </article>
+    </div>
+    </div>
+
+    <section id="equity-panel" class="dash-card" aria-labelledby="equity-heading" data-phone-panel="curve">
       <h2 id="equity-heading">Equity curve</h2>
-      <div class="equity-tools">
-        <label for="start-balance">Starting balance</label>
-        <input id="start-balance" type="number" inputmode="decimal" step="0.01" value="0">
-        <span class="note">Leave at 0 to chart profit and loss. A starting balance charts the account.</span>
-      </div>
+      <p class="note">Trade by trade, with the high, the low, and the drawdown from the high. Uses the starting balance above.</p>
       <div id="equity"></div>
     </section>
 
-    <section aria-labelledby="insights-heading" id="insights" data-phone-panel="insights">
+    <section aria-labelledby="insights-heading" id="insights" class="dash-card" data-phone-panel="insights">
       <h2 id="insights-heading">Patterns</h2>
       <div id="insights-weekly"></div>
       <div id="insights-body"></div>
-    </section>
-
-    <section id="calendar" class="calendar" aria-labelledby="cal-label" data-phone-panel="trades">
-      <div class="cal-nav">
-        <button type="button" class="btn" id="cal-prev" aria-label="Previous month">Prev</button>
-        <h2 id="cal-label">Calendar</h2>
-        <button type="button" class="btn" id="cal-next" aria-label="Next month">Next</button>
-        <button type="button" class="btn" id="cal-today">Today</button>
-      </div>
-      <div class="cal-summary" id="cal-summary" aria-live="polite"></div>
-      <div class="cal-grid" id="cal-grid" role="grid" aria-labelledby="cal-label"></div>
     </section>
 
     <section id="trades-panel" aria-labelledby="trades-heading" data-phone-panel="trades">
@@ -695,6 +767,7 @@
     </div>
   </dialog>
 
+  <p id="dash-tip" class="dash-tip" role="status" hidden></p>
   <p id="save-confirm" class="save-confirm" role="status" hidden>Saved</p>
   <p id="live" class="sr-only" role="status" aria-live="polite"></p>
   <script defer src="../assets/supabase-config.js?v=2"></script>
@@ -703,10 +776,11 @@
   <script defer src="../assets/site-nav.js?v=25"></script>
   <script defer src="guide.js?v=9"></script>
   <script defer src="csv-import.js?v=9"></script>
-  <script defer src="journal.js?v=10"></script>
+  <script defer src="journal.js?v=11"></script>
   <script defer src="capture.js?v=9"></script>
   <script defer src="sync.js?v=9"></script>
-  <script defer src="journal-ui.js?v=12"></script>
+  <script defer src="dashboard.js?v=2"></script>
+  <script defer src="journal-ui.js?v=14"></script>
   <script defer src="capture-ui.js?v=10"></script>
   <script defer src="sync-ui.js?v=10"></script>
 </body>

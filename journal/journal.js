@@ -1256,6 +1256,261 @@
     return { year: y, month: m, label: months[m - 1] + " " + y, weeks: weeks, summary: summary };
   }
 
+  /* Dashboard numbers from the same trades the rest of the journal uses.
+     Scores are 0–100. Null means there is nothing to score.
+     Win %: wins / all trades.
+     Profit factor: 2.5 maps to 100. No losses is 100.
+     Avg win/loss: average win ÷ average loss. 2.5 maps to 100. No losses is 100.
+     Recovery factor: net P&L ÷ max daily drawdown. 5 maps to 100. No drawdown and a profit is 100.
+     Max drawdown: 100 when the daily curve never leaves its peak, 0 when the hole is as large as the peak profit (or gross wins).
+     Consistency: how evenly winning days share gross daily profit. One winning day is 0. Equal winning days are 100.
+     TSC Score is the rounded average of the axes that have a score. */
+  function clampScore(value) {
+    if (!Number.isFinite(value)) return null;
+    if (value < 0) return 0;
+    if (value > 100) return 100;
+    return Math.round(value);
+  }
+
+  function utcDayMs(day) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day || "");
+    if (!match) return null;
+    return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  }
+
+  function formatUtcDay(ms) {
+    var date = new Date(ms);
+    return date.getUTCFullYear() + "-" + monthPad(date.getUTCMonth() + 1) + "-" + monthPad(date.getUTCDate());
+  }
+
+  function tradeIsOpen(trade) {
+    return !!(trade && (trade.open === true || trade.status === "open"));
+  }
+
+  function tradeIsJournaled(trade, predicate) {
+    if (typeof predicate === "function") return !!predicate(trade);
+    return !!(trade && trade.journaled === true);
+  }
+
+  function dashboardModel(trades, options) {
+    var list = Array.isArray(trades) ? trades : [];
+    var opts = options || {};
+    var stats = computeStats(list);
+    var start = Number(opts.startBalance);
+    if (!Number.isFinite(start)) start = 0;
+    var today = String(opts.today || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) today = formatUtcDay(Date.now());
+    var grossWin = 0;
+    var grossLoss = 0;
+    var byDay = {};
+    list.forEach(function (trade) {
+      var pnl = pnlOf(trade);
+      if (pnl > 0) grossWin += pnl;
+      else if (pnl < 0) grossLoss += Math.abs(pnl);
+      var day = String(trade && trade.tradedAt || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+      if (!byDay[day]) byDay[day] = { date: day, net: 0, count: 0, wins: 0, losses: 0, scratches: 0, journaled: 0 };
+      var bucket = byDay[day];
+      bucket.net = roundMoney(bucket.net + pnl);
+      bucket.count += 1;
+      if (pnl > 0) bucket.wins += 1;
+      else if (pnl < 0) bucket.losses += 1;
+      else bucket.scratches += 1;
+      if (tradeIsJournaled(trade, opts.isJournaled)) bucket.journaled += 1;
+    });
+    grossWin = roundMoney(grossWin);
+    grossLoss = roundMoney(grossLoss);
+    var daily = Object.keys(byDay).sort().map(function (day) { return byDay[day]; });
+    var cum = 0;
+    var peak = 0;
+    var maxDrawdown = 0;
+    daily.forEach(function (day) {
+      cum = roundMoney(cum + day.net);
+      if (cum > peak) peak = cum;
+      day.cum = cum;
+      day.equity = roundMoney(start + cum);
+      day.drawdown = roundMoney(cum - peak);
+      var hole = roundMoney(peak - cum);
+      if (hole > maxDrawdown) maxDrawdown = hole;
+    });
+    var winDays = 0;
+    var lossDays = 0;
+    var flatDays = 0;
+    daily.forEach(function (day) {
+      if (day.net > 0) winDays += 1;
+      else if (day.net < 0) lossDays += 1;
+      else flatDays += 1;
+    });
+    var daysTraded = winDays + lossDays + flatDays;
+    var dayWinRate = daysTraded ? winDays / daysTraded : null;
+    var recoveryFactor = null;
+    if (stats.total) {
+      if (maxDrawdown > 0) recoveryFactor = stats.netPnl / maxDrawdown;
+      else if (stats.netPnl > 0) recoveryFactor = "infinite";
+      else recoveryFactor = 0;
+    }
+    var avgRatio = null;
+    if (stats.avgWin != null && stats.losses) avgRatio = stats.avgWin / Math.abs(stats.avgLoss);
+    else if (stats.avgWin != null) avgRatio = "infinite";
+    else if (stats.losses) avgRatio = 0;
+    var winAbs = stats.avgWin != null ? stats.avgWin : 0;
+    var lossAbs = stats.avgLoss != null ? Math.abs(stats.avgLoss) : 0;
+    var winShare = winAbs + lossAbs > 0 ? winAbs / (winAbs + lossAbs) : null;
+    var winScore = stats.total ? clampScore(stats.winRate * 100) : null;
+    var pfScore = null;
+    if (stats.profitFactor === "infinite") pfScore = 100;
+    else if (typeof stats.profitFactor === "number") pfScore = clampScore(stats.profitFactor / 2.5 * 100);
+    var avgScore = null;
+    if (avgRatio === "infinite") avgScore = 100;
+    else if (typeof avgRatio === "number") avgScore = clampScore(avgRatio / 2.5 * 100);
+    var recoveryScore = null;
+    if (recoveryFactor === "infinite") recoveryScore = 100;
+    else if (typeof recoveryFactor === "number") recoveryScore = clampScore(Math.max(0, recoveryFactor) / 5 * 100);
+    var drawdownScore = null;
+    if (stats.total) {
+      var reference = Math.max(peak, grossWin, maxDrawdown, 1);
+      drawdownScore = clampScore(100 * (1 - Math.min(1, maxDrawdown / reference)));
+    }
+    var consistencyScore = null;
+    if (stats.total) {
+      var winningDays = daily.filter(function (day) { return day.net > 0; });
+      var sumWins = 0;
+      var bestDay = 0;
+      winningDays.forEach(function (day) {
+        sumWins += day.net;
+        if (day.net > bestDay) bestDay = day.net;
+      });
+      sumWins = roundMoney(sumWins);
+      if (winningDays.length < 2 || sumWins <= 0) consistencyScore = 0;
+      else {
+        var raw = bestDay / sumWins;
+        var even = 1 / winningDays.length;
+        consistencyScore = clampScore((1 - raw) / (1 - even) * 100);
+      }
+    }
+    var axes = [
+      { id: "win", label: "Win %", score: winScore },
+      { id: "profitFactor", label: "Profit factor", score: pfScore },
+      { id: "avg", label: "Avg win/loss", score: avgScore },
+      { id: "recovery", label: "Recovery factor", score: recoveryScore },
+      { id: "drawdown", label: "Max drawdown", score: drawdownScore },
+      { id: "consistency", label: "Consistency", score: consistencyScore }
+    ];
+    var scored = axes.filter(function (axis) { return axis.score != null; });
+    var tscScore = null;
+    if (scored.length) {
+      var totalScore = 0;
+      scored.forEach(function (axis) { totalScore += axis.score; });
+      tscScore = Math.round(totalScore / scored.length);
+    }
+    var todayBucket = byDay[today] || { count: 0, journaled: 0 };
+    var recent = list.filter(function (trade) { return !tradeIsOpen(trade); }).slice().sort(function (a, b) {
+      return compareTradeTime(b, a);
+    }).slice(0, 12).map(function (trade) {
+      return {
+        id: trade.id,
+        tradedAt: trade.tradedAt,
+        symbol: trade.symbol || "",
+        pnl: pnlOf(trade)
+      };
+    });
+    var openPositions = list.filter(tradeIsOpen).map(function (trade) {
+      return { id: trade.id, tradedAt: trade.tradedAt, symbol: trade.symbol || "", pnl: pnlOf(trade) };
+    });
+    return {
+      empty: stats.total === 0,
+      tradeCount: stats.total,
+      netPnl: stats.netPnl,
+      wins: stats.wins,
+      losses: stats.losses,
+      scratches: stats.scratches,
+      winRate: stats.winRate,
+      profitFactor: stats.profitFactor,
+      grossWin: grossWin,
+      grossLoss: grossLoss,
+      avgWin: stats.avgWin,
+      avgLoss: stats.avgLoss,
+      avgRatio: avgRatio,
+      winShare: winShare,
+      dayWinRate: dayWinRate,
+      winDays: winDays,
+      lossDays: lossDays,
+      flatDays: flatDays,
+      daysTraded: daysTraded,
+      best: stats.best,
+      worst: stats.worst,
+      streak: stats.streak,
+      maxDrawdown: maxDrawdown,
+      peakPnl: roundMoney(peak),
+      recoveryFactor: recoveryFactor,
+      axes: axes,
+      tscScore: tscScore,
+      daily: daily,
+      heatmap: dashboardHeatmap(byDay, today),
+      today: {
+        date: today,
+        trades: todayBucket.count,
+        journaled: todayBucket.journaled,
+        label: todayBucket.journaled + "/" + todayBucket.count
+      },
+      recent: recent,
+      openPositions: openPositions,
+      hasCashflows: false,
+      cashflows: [],
+      startBalance: start
+    };
+  }
+
+  function dashboardHeatmap(byDay, today) {
+    var endMs = utcDayMs(today);
+    if (endMs == null) return { weeks: [], monthLabels: [], maxAbs: 0 };
+    var endDow = new Date(endMs).getUTCDay();
+    var startMs = endMs - (endDow + 17 * 7) * 86400000;
+    var weeks = [];
+    var monthLabels = [];
+    var monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    var lastLabel = "";
+    var lastLabelAt = -99;
+    var maxAbs = 0;
+    var cursor = startMs;
+    var weekIndex = 0;
+    while (cursor <= endMs) {
+      var column = [];
+      var dayIndex;
+      for (dayIndex = 0; dayIndex < 7; dayIndex++) {
+        var ms = cursor + dayIndex * 86400000;
+        var date = formatUtcDay(ms);
+        var bucket = byDay[date];
+        var net = bucket ? bucket.net : 0;
+        var count = bucket ? bucket.count : 0;
+        if (count && Math.abs(net) > maxAbs) maxAbs = Math.abs(net);
+        column.push({ date: date, net: net, count: count, level: 0 });
+        if (date.slice(8, 10) === "01") {
+          var label = monthNames[new Date(ms).getUTCMonth()];
+          if (weekIndex - lastLabelAt >= 2 && label !== lastLabel) {
+            monthLabels.push({ index: weekIndex, label: label });
+            lastLabel = label;
+            lastLabelAt = weekIndex;
+          }
+        }
+      }
+      weeks.push(column);
+      cursor += 7 * 86400000;
+      weekIndex += 1;
+    }
+    weeks.forEach(function (column) {
+      column.forEach(function (cell) {
+        if (!cell.count) cell.level = 0;
+        else if (!(maxAbs > 0)) cell.level = 1;
+        else {
+          var span = Math.abs(cell.net) / maxAbs;
+          cell.level = span <= 0 ? 1 : span < 0.25 ? 1 : span < 0.5 ? 2 : span < 0.75 ? 3 : 4;
+        }
+      });
+    });
+    return { weeks: weeks, monthLabels: monthLabels, maxAbs: roundMoney(maxAbs) };
+  }
+
   function serializeJournal(journal, options) {
     var copy = clone(journal);
     copy.app = APP_ID;
@@ -1283,6 +1538,7 @@
     applyImport: applyImport,
     importPlan: importPlan,
     computeStats: computeStats,
+    dashboardModel: dashboardModel,
     equitySeries: equitySeries,
     filterTrades: filterTrades,
     sortTrades: sortTrades,

@@ -90,7 +90,10 @@ class JournalPageTests(unittest.TestCase):
         self.assertIsNotNone(css_version)
         self.assertIsNotNone(logic_version)
         self.assertIsNotNone(ui_version)
-        for name in ("journal.js", "journal-ui.js", "journal.css", "index.html"):
+        self.assertIn('src="dashboard.js?v=', html)
+        self.assertIn("TSC Score", html)
+        self.assertNotIn("TradeZella", html)
+        for name in ("journal.js", "journal-ui.js", "dashboard.js", "journal.css", "index.html"):
             blob = (JOURNAL / name).read_text(encoding="utf-8")
             self.assertEqual(remote_urls(blob), [], name)
         ui = (JOURNAL / "journal-ui.js").read_text(encoding="utf-8")
@@ -539,6 +542,72 @@ class JournalLogicTests(unittest.TestCase):
         )
         self.assertNotEqual(completed.returncode, 0)
         self.assertIn("Unknown import mode", completed.stderr)
+
+
+    def test_dashboard_model_scores_real_trades(self) -> None:
+        data = self.js(
+            """
+            const trades = [
+              trade({ id: "a", tradedAt: "2026-12-01T09:30", createdAt: stamp("2026-12-01"), pnl: 100 }),
+              trade({ id: "b", tradedAt: "2026-12-02T09:30", createdAt: stamp("2026-12-02"), pnl: 50 }),
+              trade({ id: "c", tradedAt: "2026-12-03T09:30", createdAt: stamp("2026-12-03"), pnl: -40 }),
+              trade({ id: "d", tradedAt: "2026-12-04T09:30", createdAt: stamp("2026-12-04"), pnl: -10 }),
+              trade({ id: "e", tradedAt: "2026-12-05T09:30", createdAt: stamp("2026-12-05"), pnl: 0 })
+            ];
+            const open = trade({ id: "o", tradedAt: "2026-12-06T09:30", createdAt: stamp("2026-12-06"), pnl: 5 });
+            open.status = "open";
+            const model = j.dashboardModel(trades.concat([open]), { today: "2026-12-14", startBalance: 1000, isJournaled: () => false });
+            const empty = j.dashboardModel([], { today: "2026-12-14" });
+            const onlyWin = j.dashboardModel([
+              trade({ id: "w", tradedAt: "2026-12-01T09:00", createdAt: stamp("2026-12-01"), pnl: 12 })
+            ], { today: "2026-12-14" });
+            process.stdout.write(JSON.stringify({
+              net: model.netPnl,
+              winRate: model.winRate,
+              pf: model.profitFactor,
+              days: [model.winDays, model.lossDays, model.flatDays, model.dayWinRate],
+              maxDD: model.maxDrawdown,
+              rf: model.recoveryFactor,
+              axes: model.axes.map(axis => axis.label + ":" + axis.score),
+              tsc: model.tscScore,
+              equity: model.daily[0].equity,
+              recent: model.recent.map(row => row.id),
+              open: model.openPositions.map(row => row.id),
+              cash: model.hasCashflows,
+              weeks: model.heatmap.weeks.length,
+              today: model.today.label,
+              emptyScore: empty.tscScore,
+              emptyFlag: empty.empty,
+              inf: onlyWin.profitFactor,
+              infScore: onlyWin.tscScore
+            }));
+            """
+        )
+        self.assertEqual(data["net"], 105)
+        self.assertEqual(data["winRate"], 0.5)
+        self.assertEqual(data["pf"], 3.1)
+        self.assertEqual(data["days"], [3, 2, 1, 0.5])
+        self.assertEqual(data["maxDD"], 50)
+        self.assertEqual(data["rf"], 2.1)
+        self.assertEqual(data["axes"], [
+            "Win %:50",
+            "Profit factor:100",
+            "Avg win/loss:83",
+            "Recovery factor:42",
+            "Max drawdown:68",
+            "Consistency:53",
+        ])
+        self.assertEqual(data["tsc"], 66)
+        self.assertEqual(data["equity"], 1100)
+        self.assertEqual(data["recent"], ["e", "d", "c", "b", "a"])
+        self.assertEqual(data["open"], ["o"])
+        self.assertFalse(data["cash"])
+        self.assertEqual(data["weeks"], 18)
+        self.assertEqual(data["today"], "0/0")
+        self.assertIsNone(data["emptyScore"])
+        self.assertTrue(data["emptyFlag"])
+        self.assertEqual(data["inf"], "infinite")
+        self.assertEqual(data["infScore"], 83)
 
 
 class GuidedJournalTests(unittest.TestCase):
