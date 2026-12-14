@@ -3335,7 +3335,7 @@ table.bt-trades tbody tr[data-focus-trade]:hover td { background: rgba(61, 190, 
   body.bt-mode-replay .brand,
   body.bt-mode-replay .topbar-inner > .journal-nav,
   body.bt-mode-replay .topbar-inner > .site-auth { display: none; }
-  body.bt-mode-replay .site-menu > .journal-nav { display: flex; }
+  body.bt-mode-replay :is(.site-menu, .site-menu-links) > .journal-nav { display: flex; }
   body.bt-mode-replay .nav-toggle {
     position: fixed;
     top: 8px;
@@ -9252,7 +9252,7 @@ body:has(dialog[open]) .bt-floatnav {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-body[data-page="backtest"] .site-menu > .journal-nav { display: flex; }
+body[data-page="backtest"] :is(.site-menu, .site-menu-links) > .journal-nav { display: flex; }
 
 .btn.bt-pay-btn {
   background: #172026;

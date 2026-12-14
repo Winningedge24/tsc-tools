@@ -593,11 +593,11 @@ a.tsc-help-btn:focus-visible {
 
   .site-menu .menu-link,
   .site-menu .menu-btn,
-  .site-menu > .journal-nav {
+  :is(.site-menu, .site-menu-links) > .journal-nav {
     min-height: 36px;
   }
 
-  .site-menu > .nav-group {
+  :is(.site-menu, .site-menu-links) > .nav-group {
     margin-top: 10px;
   }
 

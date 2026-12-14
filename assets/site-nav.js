@@ -933,7 +933,12 @@
     var footer = page.createElement("div");
     footer.className = "nav-account";
     footer.appendChild(host);
+    var links = page.createElement("div");
+    links.className = "site-menu-links";
+    while (menuNav.firstChild) links.appendChild(menuNav.firstChild);
+    menuNav.appendChild(links);
     menuNav.appendChild(footer);
+    menuNav.classList.add("has-account-footer");
     if (page.body) page.body.classList.add("has-site-auth");
 
     function requestDiscordLogin() {

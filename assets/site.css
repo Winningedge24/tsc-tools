@@ -199,14 +199,25 @@ body.nav-open .nav-toggle-box span:nth-child(3) { top: 6px; transform: rotate(-4
 }
 .site-theme ~ .site-auth { margin-left: 8px; }
 
-.site-menu > .nav-account {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  margin-top: auto;
+.site-menu.has-account-footer {
+  overflow: hidden;
 }
 
-.site-menu > .nav-support-block:not([hidden]) + .nav-account { margin-top: 8px; }
+.site-menu-links {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  gap: inherit;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.site-menu.has-account-footer > .nav-account {
+  flex: 0 0 auto;
+  margin-top: 0;
+}
 .site-theme button {
   font: inherit;
   font-size: 0.75rem;

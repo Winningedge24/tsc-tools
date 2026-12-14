@@ -304,9 +304,9 @@
 
   var script = document.currentScript;
   if (!document.querySelector('link[href*="app-chrome.css"]')) {
-    var href = "assets/app-chrome.css?v=6";
+    var href = "assets/app-chrome.css?v=7";
     var src = script && script.getAttribute("src");
-    if (src) href = src.replace(/app-chrome\.js(\?.*)?$/, "app-chrome.css?v=6");
+    if (src) href = src.replace(/app-chrome\.js(\?.*)?$/, "app-chrome.css?v=7");
     var sheet = document.createElement("link");
     sheet.rel = "stylesheet";
     sheet.href = href;
