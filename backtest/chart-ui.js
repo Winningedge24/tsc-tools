@@ -5597,8 +5597,11 @@
       bar.setAttribute("aria-label", "Indicator panes");
       bar.setAttribute("aria-controls", "pane-stack");
       bar.setAttribute("aria-hidden", "true");
+      var track = document.createElement("div");
+      track.className = "bt-ind-scrollbar-track";
       var thumb = document.createElement("div");
       thumb.className = "bt-ind-scrollbar-thumb";
+      bar.appendChild(track);
       bar.appendChild(thumb);
       bindPaneScrollbar(bar);
       if (!stack.dataset.paneScrollWatch) {
@@ -5615,13 +5618,16 @@
       var max = stack ? Math.max(0, stack.scrollHeight - stack.clientHeight) : 0;
       var ratio = stack && stack.scrollHeight > 0 ? stack.clientHeight / stack.scrollHeight : 1;
       var thumbH = Math.round(inner * ratio);
-      if (thumbH < 48) thumbH = 48;
+      if (thumbH < 16) thumbH = 16;
       if (thumbH > inner) thumbH = inner;
       var room = inner - thumbH;
+      var hitH = Math.max(48, thumbH);
+      if (hitH > trackH) hitH = trackH;
       return {
         inset: inset,
         max: max,
         thumbH: thumbH,
+        hitH: hitH,
         travel: room > 0 ? room : 0
       };
     }
@@ -5659,7 +5665,7 @@
       }
       bar.style.top = Math.round(top) + "px";
       bar.style.height = stack.clientHeight + "px";
-      bar.style.width = "26px";
+      bar.style.width = "28px";
       bar.style.right = "0px";
       var box = paneScrollMetrics(stack, bar);
       var thumbTop = box.inset;
@@ -5699,7 +5705,20 @@
         var thumb = barEl.querySelector(".bt-ind-scrollbar-thumb");
         if (!thumb) return false;
         var rect = thumb.getBoundingClientRect();
-        return x >= rect.left - 1 && x <= rect.right + 1 && y >= rect.top - 1 && y <= rect.bottom + 1;
+        var barRect = barEl.getBoundingClientRect();
+        var hitH = Math.max(48, rect.height);
+        var mid = (rect.top + rect.bottom) / 2;
+        var top = mid - hitH / 2;
+        var bot = mid + hitH / 2;
+        if (top < barRect.top) {
+          bot += barRect.top - top;
+          top = barRect.top;
+        }
+        if (bot > barRect.bottom) {
+          top -= bot - barRect.bottom;
+          bot = barRect.bottom;
+        }
+        return x >= barRect.left - 1 && x <= barRect.right + 1 && y >= top - 1 && y <= bot + 1;
       }
       function beginGesture(x, y) {
         if (drag && Date.now() - drag.at < 80) return;

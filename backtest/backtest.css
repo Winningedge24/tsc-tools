@@ -7410,6 +7410,12 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     border-top: 0;
     touch-action: none;
     overscroll-behavior: none;
+    scrollbar-width: none;
+  }
+  body.bt-mobile-replay .bt-m-chart #pane-stack::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
   }
   body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll {
     overflow-x: hidden;
@@ -7430,7 +7436,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     position: absolute;
     z-index: 80;
     right: 0;
-    width: 26px;
+    width: 28px;
     box-sizing: border-box;
     touch-action: none;
     pointer-events: auto;
@@ -7439,19 +7445,27 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     user-select: none;
     -webkit-user-select: none;
   }
+  body.bt-mobile-replay .bt-ind-scrollbar-track {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    right: 2px;
+    width: 8px;
+    border-radius: 999px;
+    background: #3e4a56;
+    pointer-events: none;
+  }
   body.bt-mobile-replay .bt-ind-scrollbar-thumb {
     position: absolute;
-    left: 0;
-    width: 26px;
-    min-height: 48px;
-    border-radius: 8px;
-    background: #8fd4cc;
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4);
-    touch-action: none;
-    pointer-events: auto;
+    right: 2px;
+    left: auto;
+    width: 8px;
+    border-radius: 999px;
+    background: #3ec4ba;
+    pointer-events: none;
   }
   body.bt-mobile-replay .bt-ind-scrollbar.is-drag .bt-ind-scrollbar-thumb {
-    background: #9fe4dc;
+    background: #5ed4cb;
   }
   body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll > .bt-pane-split:first-child {
     position: sticky;
