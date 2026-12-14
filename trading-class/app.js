@@ -3650,6 +3650,8 @@
   }
 
   var routeNow = parseRoute();
+  markNav(navName(routeNow));
+  syncCoursesSection(routeNow);
   var firstBook = routeNow.course && BOOK_FILES[routeNow.course] ? routeNow.course : "words";
   var booksShown = false;
   function showBooks() {

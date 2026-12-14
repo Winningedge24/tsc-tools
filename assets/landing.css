@@ -2,13 +2,14 @@
    dashboard. The gate class is set in the head, before paint, so the
    dashboard and the app chrome do not flash. */
 
-html:not(.tsc-signed-in) body[data-page="home"] #dashboard,
-html:not(.tsc-signed-in) body[data-page="home"] .site-menu,
-html:not(.tsc-signed-in) body[data-page="home"] #nav-toggle,
-html:not(.tsc-signed-in) body[data-page="home"] #nav-backdrop,
-html:not(.tsc-signed-in) body[data-page="home"] .app-tabs,
-html:not(.tsc-signed-in) body[data-page="home"] .app-sheet,
-html:not(.tsc-signed-in) body[data-page="home"] .journal-nav {
+html:not(.tsc-signed-in) body[data-page="home"] #dashboard { display: none !important; }
+
+html:not(.tsc-signed-in):not([data-gate="pending"]) body[data-page="home"] .site-menu,
+html:not(.tsc-signed-in):not([data-gate="pending"]) body[data-page="home"] #nav-toggle,
+html:not(.tsc-signed-in):not([data-gate="pending"]) body[data-page="home"] #nav-backdrop,
+html:not(.tsc-signed-in):not([data-gate="pending"]) body[data-page="home"] .app-tabs,
+html:not(.tsc-signed-in):not([data-gate="pending"]) body[data-page="home"] .app-sheet,
+html:not(.tsc-signed-in):not([data-gate="pending"]) body[data-page="home"] .journal-nav {
   display: none !important;
 }
 
@@ -18,13 +19,13 @@ html[data-gate="pending"] body[data-page="home"] .landing {
 }
 
 @media (min-width: 881px) {
-  html:not(.tsc-signed-in) body[data-page="home"] {
+  html:not(.tsc-signed-in):not([data-gate="pending"]) body[data-page="home"] {
     --sidebar-offset: 0px;
     padding-left: 0 !important;
   }
 }
 
-html:not(.tsc-signed-in) body[data-page="home"].app-phone {
+html:not(.tsc-signed-in):not([data-gate="pending"]) body[data-page="home"].app-phone {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
