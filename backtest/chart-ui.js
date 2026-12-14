@@ -8374,43 +8374,25 @@
       return true;
     }
 
-    function paintTradeArrow(ctx, x, tipY, side, hot, mobile) {
+    function paintTradeArrow(ctx, x, tipY, pointingUp, color, hot, mobile) {
       var s = (mobile ? 12 : 15) + (hot ? 4 : 0);
       ctx.beginPath();
-      if (side === "short") {
-        ctx.moveTo(x, tipY);
-        ctx.lineTo(x - s * 0.62, tipY - s);
-        ctx.lineTo(x + s * 0.62, tipY - s);
-      } else {
+      if (pointingUp) {
         ctx.moveTo(x, tipY);
         ctx.lineTo(x - s * 0.62, tipY + s);
         ctx.lineTo(x + s * 0.62, tipY + s);
+      } else {
+        ctx.moveTo(x, tipY);
+        ctx.lineTo(x - s * 0.62, tipY - s);
+        ctx.lineTo(x + s * 0.62, tipY - s);
       }
       ctx.closePath();
-      ctx.fillStyle = side === "short" ? "#ff4d4d" : "#2fdb8a";
+      ctx.fillStyle = color;
       ctx.fill();
       ctx.lineWidth = hot ? 2 : 1.25;
       ctx.strokeStyle = hot ? "#ffffff" : "rgba(8, 12, 16, 0.9)";
       ctx.stroke();
       return s;
-    }
-
-    function paintTradeExit(ctx, x, y, tone, hot, mobile) {
-      var r = (mobile ? 7 : 8.5) + (hot ? 2.5 : 0);
-      if (hot) {
-        ctx.beginPath();
-        ctx.arc(x, y, r + 4, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
-        ctx.fill();
-      }
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = tone.ink;
-      ctx.fill();
-      ctx.lineWidth = hot ? 2 : 1.25;
-      ctx.strokeStyle = hot ? "#ffffff" : "rgba(8, 12, 16, 0.9)";
-      ctx.stroke();
-      return r;
     }
 
     function paintTradeMarks(ctx, width, height) {
@@ -8477,11 +8459,19 @@
           var base = wick != null ? wick : y1;
           if (base != null) {
             entryTip = long ? base + 6 : base - 6;
-            entrySize = paintTradeArrow(ctx, x1, entryTip, mark.side, hot, mobile);
+            entrySize = paintTradeArrow(ctx, x1, entryTip, long, long ? "#2fdb8a" : "#ff4d4d", hot, mobile);
           }
         }
-        var exitR = 0;
-        if (x2 != null && y2 != null) exitR = paintTradeExit(ctx, x2, y2, tone, hot, mobile);
+        var exitTip = null;
+        var exitSize = 0;
+        if (x2 != null) {
+          var exitWick = exitCandle ? priceY(long ? exitCandle.high : exitCandle.low) : null;
+          var exitBase = exitWick != null ? exitWick : y2;
+          if (exitBase != null) {
+            exitTip = long ? exitBase - 6 : exitBase + 6;
+            exitSize = paintTradeArrow(ctx, x2, exitTip, !long, tone.ink, hot, mobile);
+          }
+        }
         drawn.push({
           mark: mark,
           hot: hot,
@@ -8492,7 +8482,8 @@
           tone: tone,
           entryTip: entryTip,
           entrySize: entrySize,
-          exitR: exitR,
+          exitTip: exitTip,
+          exitSize: exitSize,
           entryCandle: entryCandle,
           exitCandle: exitCandle
         });
@@ -8515,17 +8506,16 @@
             }
             paintTradeChip(ctx, entryText, entryX, entryY, entryColor, entryAnchor, placed, force, bounds);
           }
-          if (item.x2 != null && item.y2 != null && item.mark.exit != null) {
+          if (item.x2 != null && item.exitTip != null && item.mark.exit != null) {
             var exitText = "Exit " + tradeNum(item.mark.exit) + " " + tradeMoney(item.mark.pnl);
-            var exitAnchor = item.x2 + item.exitR + 4 + 110 > bounds.right ? "left" : "right";
-            var exitX = exitAnchor === "left" ? item.x2 - item.exitR - 4 : item.x2 + item.exitR + 4;
-            var marginY = null;
-            var marginCandle = item.exitCandle || item.entryCandle;
-            if (marginCandle) marginY = priceY(item.long ? marginCandle.low : marginCandle.high);
-            var exitY = item.y2;
-            if (marginY != null) exitY = item.long ? Math.max(item.y2 + item.exitR + 8, marginY + 12) : Math.min(item.y2 - item.exitR - 8, marginY - 12);
-            if (item.long && exitY > volumeTop) exitY = item.y2;
-            if (!item.long && exitY < 10) exitY = item.y2;
+            var exitY = item.long ? item.exitTip - item.exitSize - 3 : item.exitTip + item.exitSize + 3;
+            var exitAnchor = item.long ? "above" : "below";
+            var exitX = item.x2;
+            if ((!item.long && exitY > volumeTop) || (item.long && exitY < 8)) {
+              exitAnchor = item.x2 + 120 > bounds.right ? "left" : "right";
+              exitX = exitAnchor === "left" ? item.x2 - 8 : item.x2 + 8;
+              exitY = item.long ? item.exitTip - item.exitSize * 0.45 : item.exitTip + item.exitSize * 0.45;
+            }
             paintTradeChip(ctx, exitText, exitX, exitY, item.tone.ink, exitAnchor, placed, force, bounds);
           }
         }
