@@ -2187,8 +2187,7 @@
     }
 
     /* Phone replay keeps the price pane near 40% of the chart box.
-       Up to four indicator panes split what is left and stay on screen.
-       A fifth pane is what turns on vertical swipe scrolling. */
+       The indicator stack scrolls when its panes need more space. */
     function mobilePaneParts(hostH, entries, divider, maxIndex) {
       var count = entries.length;
       var usable = Math.max(1, hostH - count * divider);
@@ -2226,7 +2225,7 @@
       weights.forEach(function (w) { sum += w; });
       var raw = weights.map(function (w) { return subBudget * w / (sum || 1); });
       subs = packTo(Math.max(count, Math.round(subBudget)), raw);
-      var scroll = count >= 5 && subs.some(function (n) { return n < MOBILE_SUB_MIN; });
+      var scroll = subs.some(function (n) { return n < MOBILE_SUB_MIN; });
       if (scroll) {
         subs = [];
         var mainFrac = custom && custom.main > 0 ? custom.main : 0;
