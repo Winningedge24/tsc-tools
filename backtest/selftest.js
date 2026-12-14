@@ -1942,7 +1942,7 @@ check("prop firm one-click locks and date field calendar", function () {
   var locks = engine.catalogFieldLocks(intraday.sizes[0]);
   assert.strictEqual(locks.dailyLoss.offered, false);
   assert.strictEqual(locks.dailyLoss.locked, true);
-  assert.strictEqual(locks.dailyLoss.label, "Not offered");
+  assert.strictEqual(locks.dailyLoss.label, "No daily loss limit");
   assert.strictEqual(locks.drawdown.locked, true);
   assert.strictEqual(locks.drawdown.value, "intraday");
   assert.strictEqual(locks.drawdown.label, "Trailing intraday");
@@ -1958,7 +1958,7 @@ check("prop firm one-click locks and date field calendar", function () {
   var rapid = null;
   funded.plans.forEach(function (plan) { if (plan.id === "fn_rapid_pro") rapid = plan; });
   var rapidLocks = engine.catalogFieldLocks(rapid.sizes[0]);
-  assert.strictEqual(rapidLocks.dailyLoss.label, "Not offered");
+  assert.strictEqual(rapidLocks.dailyLoss.label, "No daily loss limit");
   assert.strictEqual(rapidLocks.activation.label, "Not offered");
   assert.strictEqual(rapidLocks.profitTarget.value, 1500);
   assert.strictEqual(engine.datePickerOnInput(false, "", "db-start"), "open");
@@ -2986,6 +2986,115 @@ check("funded payout eligibility, balance, and net profit", function () {
   var cloud = store.sessionFromCloudRow({ id: payload.id, name: "Replay", data: payload });
   assert.strictEqual(cloud.session.accounts[0].mllLock, 50000);
   assert.strictEqual(cloud.session.accounts[0].payouts[0].balanceAfter, 52000);
+});
+
+check("spending after a blow counts each new account and each reset once", function () {
+  var blown = {
+    firm: "topstep",
+    status: "Blown",
+    billing: "monthly",
+    cost: 49,
+    activationFee: 149,
+    charges: [
+      { kind: "month", amount: 49, at: 1 },
+      { kind: "activation", amount: 149, at: 1 }
+    ]
+  };
+  var added = {
+    firm: "topstep",
+    status: "Active",
+    billing: "monthly",
+    cost: 49,
+    activationFee: 149,
+    resetFee: 49,
+    startedAt: 2,
+    charges: engine.openingCharges({ billing: "monthly", cost: 49, activationFee: 149, at: 2 })
+  };
+  assert.strictEqual(engine.roiSummary([blown]).spending, 198);
+  assert.strictEqual(engine.roiSummary([blown, added]).spending, 396);
+  added.charges.push({ kind: "reset", amount: 49, at: 3 });
+  assert.strictEqual(engine.roiSummary([blown, added]).spending, 445);
+  engine.ensureAccountCharges(added);
+  engine.ensureAccountCharges(added);
+  assert.strictEqual(added.charges.filter(function (charge) { return charge.kind === "activation"; }).length, 1);
+  assert.strictEqual(added.charges.filter(function (charge) { return charge.kind === "month"; }).length, 1);
+  assert.strictEqual(engine.roiSummary([blown, added]).spending, 445);
+  var bare = { firm: "apex", cost: 197, activationFee: 109, charges: [{ kind: "purchase", amount: 197 }] };
+  assert.strictEqual(engine.roiSummary([bare]).spending, 306);
+  engine.ensureAccountCharges(bare);
+  assert.strictEqual(engine.roiSummary([bare]).spending, 306);
+  var store = require("./store.js");
+  var hit = time.etWallToUtcMs(2024, 1, 3, 10, 0, 0);
+  added.dllLockSession = engine.tradingSessionKey(hit);
+  var payload = store.sessionPayload({
+    id: "sess-spend-lock",
+    name: "Spend",
+    updatedAt: "2026-12-14T12:00:00.000Z",
+    accounts: [blown, added]
+  }, "");
+  assert.ok(payload);
+  assert.strictEqual(payload.accounts[1].charges.filter(function (charge) { return charge.kind === "activation"; })[0].amount, 149);
+  assert.strictEqual(payload.accounts[1].dllLockSession, added.dllLockSession);
+  var cloud = store.sessionFromCloudRow({ id: payload.id, name: "Spend", data: payload });
+  assert.strictEqual(cloud.session.accounts[1].dllLockSession, added.dllLockSession);
+  assert.strictEqual(engine.roiSummary(cloud.session.accounts).spending, 445);
+});
+
+check("soft daily loss locks until 6pm ET, no-DLL never locks, hard DLL fails", function () {
+  var beforeRoll = time.etWallToUtcMs(2024, 1, 3, 17, 59, 0);
+  var hit = time.etWallToUtcMs(2024, 1, 3, 19, 0, 0);
+  var still = time.etWallToUtcMs(2024, 1, 4, 10, 0, 0);
+  var rollover = time.etWallToUtcMs(2024, 1, 4, 18, 0, 0);
+  assert.notStrictEqual(engine.tradingSessionKey(beforeRoll), engine.tradingSessionKey(hit));
+  assert.strictEqual(engine.tradingSessionKey(hit), engine.tradingSessionKey(still));
+  assert.notStrictEqual(engine.tradingSessionKey(still), engine.tradingSessionKey(rollover));
+  function run(extra) {
+    return engine.evaluateProp([{ pnl: -1000, exitTime: hit }], Object.assign({
+      enabled: true,
+      accountSize: 50000,
+      profitTarget: 3000,
+      maxLoss: 5000,
+      drawdownType: "eod",
+      trailLock: "start",
+      dailyLossLimit: 1000,
+      dailyLossMode: "soft",
+      cursorTime: still,
+      openPnl: -200,
+      openTime: still
+    }, extra || {}));
+  }
+  var locked = run();
+  assert.strictEqual(locked.failed, false);
+  assert.strictEqual(locked.status, "Active");
+  assert.strictEqual(locked.dailyLocked, true);
+  assert.strictEqual(locked.dailyHit, true);
+  assert.ok(locked.dailyLossUsed >= 1000);
+  var unlocked = run({ cursorTime: rollover, openPnl: 0, openTime: null });
+  assert.strictEqual(unlocked.dailyLocked, false);
+  assert.strictEqual(unlocked.failed, false);
+  assert.strictEqual(unlocked.dailyHit, false);
+  var noDll = run({ dailyLossLimit: null });
+  assert.strictEqual(noDll.dailyLocked, false);
+  assert.strictEqual(noDll.dailyHit, false);
+  assert.strictEqual(noDll.failed, false);
+  var zero = run({ dailyLossLimit: 0 });
+  assert.strictEqual(zero.dailyLocked, false);
+  var hard = run({ dailyLossMode: "fail" });
+  assert.strictEqual(hard.failed, true);
+  assert.strictEqual(hard.dailyLocked, false);
+  assert.ok(hard.rules.indexOf("Daily loss limit") !== -1);
+  var catalog = require("./data/prop-firms.json");
+  catalog.firms.forEach(function (firm) {
+    firm.plans.forEach(function (plan) {
+      plan.sizes.forEach(function (size) {
+        if (size.dailyLossLimit == null) {
+          assert.strictEqual(engine.catalogFieldLocks(size).dailyLoss.label, "No daily loss limit", plan.id);
+        } else {
+          assert.ok(size.dailyLossMode === "soft" || size.dailyLossMode === "fail" || size.dailyLossMode === "below-start", plan.id);
+        }
+      });
+    });
+  });
 });
 
 check("trade marks stay on the selected account and inside revealed bars", function () {

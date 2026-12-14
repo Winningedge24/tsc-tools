@@ -472,6 +472,13 @@
     return String(stamp);
   }
 
+  /* Same 6:00 PM ET CME session as winning days and UP&L. */
+  function tradingSessionKey(utcMs) {
+    if (utcMs == null || utcMs === "" || !isFinite(Number(utcMs))) return "";
+    if (time.sessionDayKey) return time.sessionDayKey(Number(utcMs));
+    return sessionKey(Number(utcMs), "globex");
+  }
+
   function vwapPush(state, bar, mode) {
     var key = sessionKey(bar.t, mode);
     if (key !== state.key) {
@@ -1298,12 +1305,19 @@
     var todayKey = cursorKey || openKey || (dayOrder.length ? dayOrder[dayOrder.length - 1] : "");
     var today = todayKey && dayPnls[todayKey] != null ? dayPnls[todayKey] : 0;
     if (openPnl && (!openKey || !todayKey || openKey === todayKey)) today = roundMoney(today + openPnl);
-    var dailyHit = prop.dailyLossLimit > 0 && today <= -prop.dailyLossLimit;
+    var sessionAt = raw.cursorTime || raw.openTime;
+    if ((sessionAt == null || sessionAt === "") && list.length) sessionAt = list[list.length - 1].exitTime;
+    var sessionNow = tradingSessionKey(sessionAt);
+    var dailyBasis = sessionNow ? sessionDayPnl(list, sessionAt, openPnl) : today;
+    var dailyHit = prop.dailyLossLimit > 0 && dailyBasis <= -prop.dailyLossLimit;
+    var dailyLocked = false;
     if (dailyHit) {
       var failDaily = prop.dailyLossMode === "fail" || (prop.dailyLossMode === "below-start" && live < account);
       if (failDaily) {
         failed = true;
         rules.push("Daily loss limit");
+      } else if (prop.dailyLossMode === "soft" || prop.dailyLossMode === "below-start") {
+        dailyLocked = true;
       }
     }
     var best = 0;
@@ -1353,6 +1367,10 @@
       detail = bits.length ? bits.join(" · ") : "Still working the objectives.";
     }
     if (targetNote) detail = detail ? (targetNote + " " + detail) : targetNote;
+    if (dailyLocked && !failed) {
+      var lockText = "Locked for today. Open positions are flattened and new orders are blocked until the next session at 6:00 PM ET.";
+      detail = detail ? (lockText + " " + detail) : lockText;
+    }
     var consistencyState = "none";
     var consistencyText = "";
     if (prop.consistency != null && prop.consistency > 0) {
@@ -1387,9 +1405,11 @@
       net: net,
       floor: floor,
       distance: floor == null ? null : roundMoney(live - floor),
-      dailyPnl: roundMoney(today),
-      dailyLossUsed: roundMoney(Math.max(0, -today)),
+      dailyPnl: roundMoney(dailyBasis),
+      dailyLossUsed: roundMoney(Math.max(0, -dailyBasis)),
       dailyHit: dailyHit,
+      dailyLocked: dailyLocked,
+      dailyLockSession: dailyLocked ? sessionNow : "",
       dailyFails: prop.dailyLossMode !== "soft",
       progress: effectiveTarget > 0 ? net / effectiveTarget : null,
       baseTarget: baseTarget,
@@ -1496,6 +1516,15 @@
     return { offered: true, locked: false, label: "", value: n };
   }
 
+  function catalogDailyState(value) {
+    if (value == null || value === "" || value === "none") {
+      return { offered: false, locked: true, label: "No daily loss limit", value: 0 };
+    }
+    var n = Number(value);
+    if (!isFinite(n) || n <= 0) return { offered: false, locked: true, label: "No daily loss limit", value: 0 };
+    return { offered: true, locked: false, label: "", value: n };
+  }
+
   function catalogFieldLocks(size) {
     var src = size || {};
     var dd = mapEvalDrawdown(src.drawdownType);
@@ -1511,7 +1540,7 @@
       activation: catalogMoneyState(src.activationFee),
       maxDrawdown: catalogMoneyState(src.maxDrawdown),
       profitTarget: catalogMoneyState(src.profitTarget),
-      dailyLoss: catalogMoneyState(src.dailyLossLimit),
+      dailyLoss: catalogDailyState(src.dailyLossLimit),
       drawdown: drawdown,
       startBalance: Number(src.accountSize) || 0
     };
@@ -1541,22 +1570,82 @@
     return { consistency: pct, consistencyOf: ofTarget ? "target" : "profit" };
   }
 
-  /* Spend is the sum of logged charges (first month or purchase, later
-     months, resets, activation). Older accounts that only stored cost
-     still count that cost once. */
-  function accountSpend(acct) {
-    if (!acct || !acct.firm || acct.firm === "none") return 0;
+  /* The price of a new account, plus its activation fee when the plan has one.
+     A zero amount is omitted so a later fallback can still see a stored cost. */
+  function openingCharges(fields) {
+    var src = fields || {};
+    var billing = src.billing === "monthly" ? "monthly" : "one_time";
+    var cost = roundMoney(Math.max(0, Number(src.cost) || 0));
+    var fee = roundMoney(Math.max(0, Number(src.activationFee) || 0));
+    var at = src.at == null || src.at === "" || !isFinite(Number(src.at)) ? null : Number(src.at);
+    var charges = [];
+    if (cost > 0) charges.push({ kind: billing === "monthly" ? "month" : "purchase", amount: cost, at: at });
+    if (fee > 0) charges.push({ kind: "activation", amount: fee, at: at });
+    return charges;
+  }
+
+  /* One purchase (or first month) and one activation. Resets stay as their
+     own charges. Calling this again does not add a second copy. */
+  function ensureAccountCharges(acct) {
+    if (!acct || !acct.firm || acct.firm === "none") return acct;
+    if (!Array.isArray(acct.charges)) acct.charges = [];
+    var cost = roundMoney(Math.max(0, Number(acct.cost) || 0));
+    var fee = roundMoney(Math.max(0, Number(acct.activationFee) || 0));
+    var at = acct.startedAt == null || !isFinite(Number(acct.startedAt)) ? null : Number(acct.startedAt);
+    var purchase = null;
+    var sawActivation = false;
+    acct.charges.forEach(function (charge) {
+      if (!charge) return;
+      if (!purchase && (charge.kind === "purchase" || charge.kind === "month")) purchase = charge;
+      if (charge.kind === "activation" && Number(charge.amount) > 0) sawActivation = true;
+    });
+    if (!purchase && cost > 0) {
+      acct.charges.unshift({ kind: acct.billing === "monthly" ? "month" : "purchase", amount: cost, at: at });
+    } else if (purchase && !(Number(purchase.amount) > 0) && cost > 0) {
+      purchase.amount = cost;
+    }
+    if (!sawActivation && fee > 0) {
+      acct.charges.push({ kind: "activation", amount: fee, at: at });
+    }
+    return acct;
+  }
+
+  function chargeTotals(acct) {
+    var evals = 0;
+    var activations = 0;
+    var sawPurchase = false;
+    var sawActivation = false;
     if (Array.isArray(acct.charges) && acct.charges.length) {
-      var sum = 0;
       acct.charges.forEach(function (charge) {
         var n = Number(charge && charge.amount);
-        if (isFinite(n) && n > 0) sum += n;
+        if (!isFinite(n) || !(n > 0)) return;
+        if (charge.kind === "activation") {
+          activations += n;
+          sawActivation = true;
+        } else {
+          evals += n;
+          if (charge.kind === "purchase" || charge.kind === "month" || charge.kind === "eval") sawPurchase = true;
+        }
       });
-      return roundMoney(sum);
     }
-    var cost = Number(acct.cost);
-    if (!isFinite(cost) || cost < 0) cost = 0;
-    return roundMoney(cost);
+    if (!sawPurchase) {
+      var cost = Number(acct.cost);
+      if (isFinite(cost) && cost > 0) evals += cost;
+    }
+    if (!sawActivation) {
+      var fee = Number(acct.activationFee);
+      if (isFinite(fee) && fee > 0) activations += fee;
+    }
+    return { evals: evals, activations: activations };
+  }
+
+  /* Spend is the sum of logged charges (first month or purchase, later
+     months, resets, activation). A stored price or activation fee still
+     counts once when that charge was never written. */
+  function accountSpend(acct) {
+    if (!acct || !acct.firm || acct.firm === "none") return 0;
+    var parts = chargeTotals(acct);
+    return roundMoney(parts.evals + parts.activations);
   }
 
   function summarizeEvals(sessions) {
@@ -1610,17 +1699,9 @@
     var activations = 0;
     (accounts || []).forEach(function (acct) {
       if (!acct || !acct.firm || acct.firm === "none") return;
-      if (Array.isArray(acct.charges) && acct.charges.length) {
-        acct.charges.forEach(function (charge) {
-          var n = Number(charge && charge.amount);
-          if (!isFinite(n) || !(n > 0)) return;
-          if (charge.kind === "activation") activations += n;
-          else evals += n;
-        });
-        return;
-      }
-      var cost = Number(acct.cost);
-      if (isFinite(cost) && cost > 0) evals += cost;
+      var parts = chargeTotals(acct);
+      evals += parts.evals;
+      activations += parts.activations;
     });
     return {
       evals: roundMoney(evals),
@@ -2422,6 +2503,9 @@
     stepCursorBack: stepCursorBack,
     indexAtOrAfter: indexAtOrAfter,
     sessionKey: sessionKey,
+    tradingSessionKey: tradingSessionKey,
+    openingCharges: openingCharges,
+    ensureAccountCharges: ensureAccountCharges,
     vwapPush: vwapPush,
     ema: ema,
     sma: sma,

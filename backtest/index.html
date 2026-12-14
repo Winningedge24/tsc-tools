@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=6">
-  <link rel="stylesheet" href="backtest.css?v=103">
+  <link rel="stylesheet" href="backtest.css?v=104">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -403,6 +403,7 @@
       <p id="blown-text">This account is blown. Order entry is locked.</p>
       <button type="button" class="btn primary" id="blown-add">Add account</button>
     </div>
+    <p class="bt-dll-bar" id="dll-lock-bar" hidden role="status">Locked for today. Trading resumes at the next session, 6:00 PM ET.</p>
     <div class="page-intro">
       <p class="level">Practice</p>
       <h1>Replay backtest</h1>
@@ -708,6 +709,7 @@
               <span class="bt-quote-box is-ask">Ask: <b id="quote-ask">—</b></span>
             </div>
             <p class="bt-open is-flat" id="open-line">No Active Position</p>
+            <p class="bt-dll-note" id="dll-lock-note" hidden>Locked for today. New orders are blocked until the next session at 6:00 PM ET.</p>
             <div class="bt-qty" role="group" aria-label="Contract quantity">
               <button type="button" data-qty="dec" aria-label="Decrease contracts">(−)</button>
               <button type="button" data-qty="1">(1)</button>
@@ -868,7 +870,7 @@
         <label>Buffer ($)<input id="prop-buffer" type="number" min="0" step="1" inputmode="decimal"></label>
         <label>Daily loss limit ($)<input id="prop-dll" type="number" min="0" step="1" inputmode="decimal"></label>
         <label>If the daily loss hits<select id="prop-dll-mode" aria-label="What a daily loss limit does">
-          <option value="soft">Warn only</option>
+          <option value="soft">Lock for today</option>
           <option value="fail">Fail the account</option>
           <option value="below-start">Fail only under the start</option>
         </select></label>
@@ -1467,7 +1469,7 @@
   <script defer src="../journal/journal.js?v=10"></script>
   <script defer src="time.js?v=3"></script>
   <script defer src="parsers.js?v=2"></script>
-  <script defer src="engine.js?v=23"></script>
+  <script defer src="engine.js?v=24"></script>
   <script defer src="store.js?v=24"></script>
   <script defer src="journal-adapter.js?v=1"></script>
   <script defer src="drawings.js?v=19"></script>
@@ -1480,6 +1482,6 @@
   <script defer src="../assets/site-nav.js?v=25"></script>
   <script defer src="databento.js?v=5"></script>
   <button type="button" class="bt-jump-backdrop" id="jump-backdrop" hidden aria-label="Close date and time picker"></button>
-  <script defer src="backtest.js?v=73"></script>
+  <script defer src="backtest.js?v=74"></script>
 </body>
 </html>
