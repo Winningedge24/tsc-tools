@@ -75,7 +75,7 @@ This redirect is Discord → Supabase. It is not the journal page.
 
    Add any other local port you use the same way (`http://localhost:<port>/` and `http://localhost:<port>/journal/`).
 
-   **Sign in with Discord** on the public landing page (`/`) returns to `https://winningedge24.github.io/tsc-tools/`. The journal button still returns to the journal URL. Any other page falls back to the journal URL, which is already allowed.
+   **Sign in with Discord** on the public landing page (`/`) returns to `https://winningedge24.github.io/tsc-tools/`. The journal button still returns to the journal URL. Any other page returns to the public landing URL, which is already allowed.
 
 ## 6. Paste the public config
 
