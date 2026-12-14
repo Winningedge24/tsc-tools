@@ -847,10 +847,11 @@
     if (!menuNav || page.querySelector(".site-auth")) return;
     var scope = typeof globalThis !== "undefined" ? globalThis : window;
     var loginIntent = false;
+    var pageRoot = assetBase().replace(/assets\/$/, "");
     var host = page.createElement("div");
     host.className = "site-auth";
     host.innerHTML =
-      '<button type="button" class="site-auth-login">' +
+      '<button type="button" class="site-auth-login" hidden>' +
         '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.3 5.2A17 17 0 0 0 15 4l-.4.7a15 15 0 0 1 3.6 1.4 16 16 0 0 0-13.4 0A12 12 0 0 1 8.4 4.7L8 4a17 17 0 0 0-4.3 1.2C1.2 8.7.4 12.1.7 15.4A17.4 17.4 0 0 0 6 18l.8-1.1a11.3 11.3 0 0 1-1.7-.8l.4-.3c3.2 1.5 6.7 1.5 9.9 0l.4.3c-.5.3-1.1.6-1.7.8l.8 1.1a17.4 17.4 0 0 0 5.3-2.6c.4-3.8-.6-7.1-2.9-10.2ZM8.7 13.7c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.9.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.9.9 1.8 2-.8 2-1.8 2Z"/></svg>' +
         '<span class="site-auth-label">Log in with Discord</span>' +
       "</button>" +
@@ -859,8 +860,14 @@
           '<img class="site-auth-avatar" alt="" width="28" height="28" hidden>' +
           '<span class="site-auth-name"></span>' +
         "</button>" +
-        '<div class="site-auth-menu" id="site-profile-popover" hidden>' +
-          '<button type="button" class="site-auth-item">Log out</button>' +
+        '<div class="site-auth-menu site-auth-profile" id="site-profile-popover" role="region" aria-label="Account options" hidden>' +
+          '<div class="site-profile-identity">' +
+            '<img class="site-profile-avatar" width="36" height="36" alt="" hidden>' +
+            '<strong class="site-profile-name"></strong>' +
+          '</div>' +
+          '<a class="site-auth-item" data-profile-settings><span class="site-profile-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></svg></span>Settings</a>' +
+          '<a class="site-auth-item" data-profile-help><span class="site-profile-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.6 2.5c-1 .6-1.6 1.1-1.6 2.5m0 3h.01"/></svg></span>Help &amp; support</a>' +
+          '<button type="button" class="site-auth-item" data-profile-logout><span class="site-profile-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5m5-12 4 4-4 4m-6-4h10"/></svg></span>Log out</button>' +
           '<p class="site-auth-sync" role="status" hidden></p>' +
         "</div>" +
       "</div>";
@@ -877,7 +884,12 @@
     var avatar = host.querySelector(".site-auth-avatar");
     var nameEl = host.querySelector(".site-auth-name");
     var profilePopover = host.querySelector("#site-profile-popover");
-    var logout = profilePopover.querySelector("button");
+    var profileName = profilePopover.querySelector(".site-profile-name");
+    var profileAvatar = profilePopover.querySelector(".site-profile-avatar");
+    var settings = profilePopover.querySelector("[data-profile-settings]");
+    settings.href = pageRoot + "settings/";
+    profilePopover.querySelector("[data-profile-help]").href = pageRoot + "help/";
+    var logout = profilePopover.querySelector("[data-profile-logout]");
     var logoutStatus = profilePopover.querySelector("[role='status']");
 
     function placeProfilePopover() {
@@ -887,7 +899,8 @@
       var height = profilePopover.offsetHeight;
       var above = rect.top - height - 6;
       profilePopover.style.left = Math.max(8, Math.min(rect.left, scope.innerWidth - width - 8)) + "px";
-      profilePopover.style.top = (above >= 8 ? above : rect.bottom + 6) + "px";
+      var top = above >= 8 ? above : rect.bottom + 6;
+      profilePopover.style.top = Math.max(8, Math.min(top, scope.innerHeight - height - 8)) + "px";
     }
 
     function closeProfilePopover(restoreFocus) {
@@ -910,7 +923,7 @@
       profilePopover.hidden = false;
       chip.setAttribute("aria-expanded", "true");
       placeProfilePopover();
-      logout.focus();
+      settings.focus();
     });
     page.addEventListener("click", function (event) {
       if (!chip.contains(event.target) && !profilePopover.contains(event.target)) closeProfilePopover(false);
@@ -1103,24 +1116,27 @@
         if (!login || !signed) return;
         if (!user) {
           closeProfilePopover(false);
-          login.hidden = false;
           signed.hidden = true;
+          login.hidden = false;
+          if (loginIntent) {
+            loginIntent = false;
+            login.click();
+          }
           return;
         }
         var profile = syncApi.discordProfile(user);
         var label = accountLabel(user);
         login.hidden = true;
         signed.hidden = false;
-        if (nameEl) nameEl.textContent = label;
-        if (chip) chip.setAttribute("aria-label", label + ". Profile and account");
-        if (!avatar) return;
-        if (profile && profile.avatar) {
-          avatar.hidden = false;
-          avatar.src = profile.avatar;
-        } else {
-          avatar.removeAttribute("src");
-          avatar.hidden = true;
-        }
+        loginIntent = false;
+        nameEl.textContent = label;
+        profileName.textContent = label;
+        chip.setAttribute("aria-label", label + ". Profile and account");
+        [avatar, profileAvatar].forEach(function (image) {
+          image.hidden = !(profile && profile.avatar);
+          if (image.hidden) image.removeAttribute("src");
+          else image.src = profile.avatar;
+        });
       }
 
       logout.addEventListener("click", function () {
@@ -1151,15 +1167,12 @@
         if (!hubUser || !nameEl) return;
         var label = accountLabel(hubUser);
         nameEl.textContent = label;
+        profileName.textContent = label;
         if (chip) chip.setAttribute("aria-label", label + ". Profile and account");
       });
 
       if (scope.TscSiteAuth) {
         scope.TscSiteAuth.previewAccount = function (user) { paint(user ? { user: user } : null); };
-      }
-      if (loginIntent && login) {
-        loginIntent = false;
-        login.click();
       }
       if (scope.TSC_SITE_AUTH_SESSION) {
         paint(scope.TSC_SITE_AUTH_SESSION);

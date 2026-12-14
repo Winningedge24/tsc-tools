@@ -299,6 +299,63 @@ body.nav-open .nav-toggle-box span:nth-child(3) { top: 6px; transform: rotate(-4
 .site-auth-item:hover,
 .site-auth-item:focus { background: #f3f5f7; }
 
+.site-auth-profile {
+  width: min(280px, calc(100vw - 16px));
+  min-width: 0;
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  padding: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.site-profile-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  margin-bottom: 5px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.site-profile-name { overflow-wrap: anywhere; }
+
+.site-profile-avatar {
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.site-auth-profile .site-auth-item {
+  min-height: 44px;
+  gap: 10px;
+}
+
+.site-profile-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.site-auth-profile .site-auth-item:hover,
+.site-auth-profile .site-auth-item:focus,
+.site-auth-profile .site-auth-item:active {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.site-auth-profile .site-auth-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .site-auth-sync {
   margin: 2px 0;
   padding: 8px 10px;
