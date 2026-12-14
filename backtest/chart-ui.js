@@ -5919,7 +5919,10 @@
         if (!document.body.classList.contains("bt-mobile-replay") || priceAxisHit(t) || timeScaleHit(t)) {
           if (event.cancelable) event.preventDefault();
           event.stopPropagation();
+          return;
         }
+        /* Price pane does not scroll the page or the indicator stack. */
+        if (event.cancelable) event.preventDefault();
       }, { capture: true, passive: false });
       el.addEventListener("touchmove", function (event) {
         if (event.touches && event.touches.length > 1) {
@@ -5936,7 +5939,10 @@
           event.stopPropagation();
           return;
         }
-        if (document.body.classList.contains("bt-mobile-replay")) blockIdleChartScroll(event, swipe);
+        if (document.body.classList.contains("bt-mobile-replay")) {
+          if (!(event.touches && event.touches.length > 1) && event.cancelable) event.preventDefault();
+          blockIdleChartScroll(event, swipe);
+        }
         if (swipe && swipe.mode === "pending") return;
         if (swipe && swipe.mode === "y") {
           if (swipe.manual && event.cancelable) {
@@ -6334,36 +6340,13 @@
         if (!drawHit && event.pointerType === "touch" && !timeScaleHit(event) && !priceAxisHit(event)) {
           var touchTool = drawings ? drawings.getTool() : "crosshair";
           if ((touchTool === "select" || touchTool === "crosshair") && !hitLine(event)) {
-            if (!document.body.classList.contains("bt-mobile-replay")) {
-              beginPan(event);
-              event.preventDefault();
-              return;
-            }
+            /* Price pane only: a one-finger drag pans time and price at once.
+               Indicator panes keep the direction lock and the hold-to-free-pan. */
             cancelChartSwipe(swipe);
-            swipe = armChartSwipe(event, {
-              onHorizontal: function () {
-                var holder = { pan: null };
-                beginChartPan(holder, {
-                  pointerId: event.pointerId,
-                  clientX: event.clientX,
-                  clientY: event.clientY,
-                  button: 0,
-                  timeOnly: true
-                }, el, S.chart);
-                panDrag = holder.pan;
-              },
-              onFree: function () {
-                var holder = { pan: null };
-                beginChartPan(holder, {
-                  pointerId: event.pointerId,
-                  clientX: event.clientX,
-                  clientY: event.clientY,
-                  button: 0,
-                  timeOnly: false
-                }, el, S.chart);
-                panDrag = holder.pan;
-              }
-            });
+            swipe = null;
+            beginPan(event);
+            event.preventDefault();
+            event.stopPropagation();
             return;
           }
         }
