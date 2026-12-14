@@ -7424,6 +7424,34 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     height: 0;
     display: none;
   }
+  .bt-ind-scrollbar { display: none; }
+  body.bt-mobile-replay .bt-ind-scrollbar.is-on {
+    display: block;
+    position: absolute;
+    z-index: 40;
+    right: 0;
+    width: 26px;
+    box-sizing: border-box;
+    touch-action: none;
+    pointer-events: auto;
+    background: rgba(8, 12, 16, 0.72);
+    border-left: 1px solid rgba(158, 196, 190, 0.28);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  body.bt-mobile-replay .bt-ind-scrollbar-thumb {
+    position: absolute;
+    left: 4px;
+    width: 18px;
+    min-height: 48px;
+    border-radius: 8px;
+    background: #8fd4cc;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+    touch-action: none;
+  }
+  body.bt-mobile-replay .bt-ind-scrollbar.is-drag .bt-ind-scrollbar-thumb {
+    background: #c6f3ee;
+  }
   body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll > .bt-pane-split:first-child {
     position: sticky;
     top: 0;
