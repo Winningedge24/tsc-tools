@@ -193,10 +193,10 @@
     if (!earnings) {
       earnings = document.createElement("a");
       earnings.className = "menu-link";
-      earnings.href = siteRoot() + "earnings/?nav=34";
       earnings.setAttribute("data-nav", "earnings");
       earnings.textContent = "Earnings";
     }
+    earnings.href = siteRoot() + "earnings/?nav=36";
     var studies = nav.querySelector("a.menu-link[data-nav='studies']");
     var academy = document.getElementById("courses-btn");
     var chapters = document.getElementById("chapters-item");
