@@ -847,7 +847,6 @@
     if (!menuNav || page.querySelector(".site-auth")) return;
     var scope = typeof globalThis !== "undefined" ? globalThis : window;
     var loginIntent = false;
-    var pageRoot = assetBase().replace(/assets\/$/, "");
     var host = page.createElement("div");
     host.className = "site-auth";
     host.innerHTML =
@@ -856,10 +855,14 @@
         '<span class="site-auth-label">Log in with Discord</span>' +
       "</button>" +
       '<div class="site-auth-signed" hidden>' +
-        '<a class="site-auth-chip" href="' + pageRoot + 'settings/#profile">' +
+        '<button type="button" class="site-auth-chip" aria-expanded="false" aria-controls="site-profile-popover">' +
           '<img class="site-auth-avatar" alt="" width="28" height="28" hidden>' +
           '<span class="site-auth-name"></span>' +
-        "</a>" +
+        "</button>" +
+        '<div class="site-auth-menu" id="site-profile-popover" hidden>' +
+          '<button type="button" class="site-auth-item">Log out</button>' +
+          '<p class="site-auth-sync" role="status" hidden></p>' +
+        "</div>" +
       "</div>";
     var login = host.querySelector(".site-auth-login");
     if (login) login.setAttribute("aria-label", LOGIN_LABEL);
@@ -873,6 +876,53 @@
     var chip = host.querySelector(".site-auth-chip");
     var avatar = host.querySelector(".site-auth-avatar");
     var nameEl = host.querySelector(".site-auth-name");
+    var profilePopover = host.querySelector("#site-profile-popover");
+    var logout = profilePopover.querySelector("button");
+    var logoutStatus = profilePopover.querySelector("[role='status']");
+
+    function placeProfilePopover() {
+      if (profilePopover.hidden) return;
+      var rect = chip.getBoundingClientRect();
+      var width = profilePopover.offsetWidth;
+      var height = profilePopover.offsetHeight;
+      var above = rect.top - height - 6;
+      profilePopover.style.left = Math.max(8, Math.min(rect.left, scope.innerWidth - width - 8)) + "px";
+      profilePopover.style.top = (above >= 8 ? above : rect.bottom + 6) + "px";
+    }
+
+    function closeProfilePopover(restoreFocus) {
+      if (profilePopover.hidden) return;
+      profilePopover.hidden = true;
+      chip.setAttribute("aria-expanded", "false");
+      if (restoreFocus) chip.focus();
+    }
+
+    chip.addEventListener("click", function () {
+      if (!profilePopover.hidden) {
+        closeProfilePopover(false);
+        return;
+      }
+      page.body.appendChild(profilePopover);
+      profilePopover.style.position = "fixed";
+      profilePopover.style.right = "auto";
+      profilePopover.style.zIndex = "1000";
+      logoutStatus.hidden = true;
+      profilePopover.hidden = false;
+      chip.setAttribute("aria-expanded", "true");
+      placeProfilePopover();
+      logout.focus();
+    });
+    page.addEventListener("click", function (event) {
+      if (!chip.contains(event.target) && !profilePopover.contains(event.target)) closeProfilePopover(false);
+    });
+    page.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !profilePopover.hidden) {
+        event.preventDefault();
+        closeProfilePopover(true);
+      }
+    });
+    scope.addEventListener("resize", placeProfilePopover);
+    page.addEventListener("scroll", placeProfilePopover, true);
     var footer = page.createElement("div");
     footer.className = "nav-account";
     footer.appendChild(host);
@@ -1052,6 +1102,7 @@
         } catch (err) { /* the banner can stay on the signed-out profile */ }
         if (!login || !signed) return;
         if (!user) {
+          closeProfilePopover(false);
           login.hidden = false;
           signed.hidden = true;
           return;
@@ -1072,6 +1123,25 @@
         }
       }
 
+      logout.addEventListener("click", function () {
+        if (logout.disabled) return;
+        logout.disabled = true;
+        logoutStatus.hidden = true;
+        Promise.resolve().then(function () {
+          return client.auth.signOut();
+        }).then(function (result) {
+          if (result && result.error) throw result.error;
+          if (hubUser) paint(null);
+          if (login && page.activeElement === logout) login.focus();
+        }).catch(function () {
+          logoutStatus.textContent = "Could not log out. Try again.";
+          logoutStatus.hidden = false;
+          placeProfilePopover();
+          if (!profilePopover.hidden) logout.focus();
+        }).finally(function () {
+          logout.disabled = false;
+        });
+      });
       if (login) login.addEventListener("click", function () {
         var redirectTo = loginRedirect(scope.location || {});
         Promise.resolve(client.auth.signInWithOAuth(syncApi.discordSignInOptions(redirectTo))).then(function () {}, fail);

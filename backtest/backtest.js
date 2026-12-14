@@ -5498,22 +5498,163 @@
   }
 
   var LAYOUT_KEY = "tsc-bt-layouts";
+  var LAYOUT_ROW_PREFIX = "bt-layout-";
+  var LAYOUT_DEFAULT_ROW = LAYOUT_ROW_PREFIX + "default";
+  var layoutSync = null;
+
+  function readLayoutCache(key) {
+    try { return JSON.parse(localStorage.getItem(key) || "null"); }
+    catch (err) { return null; }
+  }
+
+  function writeLayoutCache(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); }
+    catch (err) { /* storage is unavailable */ }
+  }
+
+  function normalizeChartLayouts(data) {
+    return {
+      defaultId: String(data && data.defaultId || ""),
+      items: (data && Array.isArray(data.items) ? data.items : []).filter(function (item) {
+        return item && /^[A-Za-z0-9_-]{1,70}$/.test(item.id) && item.id !== "default" && item.name;
+      })
+    };
+  }
 
   function readChartLayouts() {
-    try {
-      var data = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "");
-      if (!data || !Array.isArray(data.items)) return { defaultId: "", items: [] };
-      return {
-        defaultId: String(data.defaultId || ""),
-        items: data.items.filter(function (item) { return item && item.id && item.name; })
-      };
-    } catch (err) { return { defaultId: "", items: [] }; }
+    return normalizeChartLayouts(layoutSync ? layoutSync.book : readLayoutCache(LAYOUT_KEY));
+  }
+
+  function cacheLayoutSync(sync) {
+    writeLayoutCache(sync.key, { book: sync.book, pending: sync.pending });
+  }
+
+  function queueLayoutRow(sync, id, payload, deleted, importOnly) {
+    sync.pending[id] = {
+      importOnly: importOnly === true,
+      row: { user_id: sync.owner, id: id, payload: payload, deleted: deleted, updated_at: new Date().toISOString() }
+    };
   }
 
   function writeChartLayouts(book) {
-    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify({ defaultId: book.defaultId || "", items: book.items || [] })); }
-    catch (err2) { /* private mode */ }
+    var sync = layoutSync;
+    if (!sync) {
+      writeLayoutCache(LAYOUT_KEY, book);
+      return;
+    }
+    var previous = sync.book;
+    var next = normalizeChartLayouts(book);
+    var oldById = new Map(previous.items.map(function (item) { return [item.id, item]; }));
+    next.items.forEach(function (item) {
+      if (oldById.get(item.id) !== item) queueLayoutRow(sync, LAYOUT_ROW_PREFIX + item.id, item, false);
+      oldById.delete(item.id);
+    });
+    oldById.forEach(function (item) {
+      queueLayoutRow(sync, LAYOUT_ROW_PREFIX + item.id, {}, true);
+    });
+    if (next.defaultId !== previous.defaultId) {
+      queueLayoutRow(sync, LAYOUT_DEFAULT_ROW, { defaultId: next.defaultId }, false);
+    }
+    sync.book = next;
+    cacheLayoutSync(sync);
+    syncChartLayouts();
   }
+
+  function fetchLayoutRows(query, offset) {
+    var pageSize = 100;
+    return query().order("id").range(offset, offset + pageSize - 1).then(function (result) {
+      if (result.error) throw result.error;
+      if (result.data.length < pageSize) return result.data;
+      return fetchLayoutRows(query, offset + pageSize).then(function (remaining) {
+        return result.data.concat(remaining);
+      });
+    });
+  }
+
+  function syncChartLayouts() {
+    var sync = layoutSync;
+    if (!sync || sync.running) return;
+    var batch = Object.values(sync.pending);
+    var imports = batch.filter(function (entry) { return entry.importOnly; });
+    var changes = batch.filter(function (entry) { return !entry.importOnly; });
+    function table() { return sync.client.from("user_settings"); }
+    function push(entries, ignoreDuplicates) {
+      if (!entries.length || layoutSync !== sync) return Promise.resolve();
+      return Promise.resolve(table().upsert(entries.map(function (entry) { return entry.row; }), {
+        onConflict: "user_id,id",
+        ignoreDuplicates: ignoreDuplicates
+      })).then(function (result) {
+        if (result.error) throw result.error;
+        entries.forEach(function (entry) {
+          if (sync.pending[entry.row.id] === entry) delete sync.pending[entry.row.id];
+        });
+        cacheLayoutSync(sync);
+      });
+    }
+    sync.running = true;
+    Promise.resolve().then(function () {
+      return push(imports, true);
+    }).then(function () {
+      return push(changes, false);
+    }).then(function () {
+      if (layoutSync !== sync) return null;
+      return fetchLayoutRows(function () {
+        return table().select("id,payload,deleted").eq("user_id", sync.owner).like("id", LAYOUT_ROW_PREFIX + "%");
+      }, 0);
+    }).then(function (rows) {
+      if (layoutSync !== sync || !rows) return;
+      var byId = new Map(rows.map(function (row) { return [row.id, row]; }));
+      Object.values(sync.pending).forEach(function (entry) { byId.set(entry.row.id, entry.row); });
+      var defaultRow = byId.get(LAYOUT_DEFAULT_ROW);
+      byId.delete(LAYOUT_DEFAULT_ROW);
+      sync.book = normalizeChartLayouts({
+        defaultId: defaultRow && !defaultRow.deleted && defaultRow.payload ? defaultRow.payload.defaultId : "",
+        items: Array.from(byId.values()).filter(function (row) { return !row.deleted; }).map(function (row) { return row.payload; })
+      });
+      cacheLayoutSync(sync);
+      sync.error = false;
+    }).catch(function () {
+      sync.error = true;
+    }).finally(function () {
+      sync.running = false;
+      if (layoutSync !== sync) return;
+      var menu = $("layout-menu");
+      if (menu && !menu.hidden) renderLayoutMenu();
+      if (!sync.error && Object.keys(sync.pending).length) syncChartLayouts();
+    });
+  }
+
+  document.addEventListener("tsc-auth", function (event) {
+    var auth = event.detail || {};
+    var owner = auth.user && auth.user.id;
+    if (!owner || !auth.client) {
+      layoutSync = null;
+    } else if (!layoutSync || layoutSync.owner !== owner) {
+      var key = LAYOUT_KEY + ":" + owner;
+      var cached = readLayoutCache(key);
+      var legacyOwner = readLayoutCache(LAYOUT_KEY + ":legacy-owner");
+      var legacy = !cached && (!legacyOwner || legacyOwner === owner) && readLayoutCache(LAYOUT_KEY);
+      var sync = {
+        owner: owner, client: auth.client, key: key,
+        book: normalizeChartLayouts(cached ? cached.book : legacy),
+        pending: Object.assign(Object.create(null), cached && cached.pending)
+      };
+      if (legacy) {
+        sync.book.items.forEach(function (item) {
+          queueLayoutRow(sync, LAYOUT_ROW_PREFIX + item.id, item, false, true);
+        });
+        if (sync.book.defaultId) queueLayoutRow(sync, LAYOUT_DEFAULT_ROW, { defaultId: sync.book.defaultId }, false, true);
+        cacheLayoutSync(sync);
+        writeLayoutCache(LAYOUT_KEY + ":legacy-owner", owner);
+      }
+      layoutSync = sync;
+      syncChartLayouts();
+    }
+    var menu = $("layout-menu");
+    if (menu && !menu.hidden) renderLayoutMenu();
+  });
+  window.addEventListener("focus", syncChartLayouts);
+  window.addEventListener("online", syncChartLayouts);
 
   function captureChartLayout(name, id) {
     return {
@@ -5605,6 +5746,7 @@
         "<button type=\"button\" class=\"bt-menu-btn" + (star ? " is-on" : "") + "\" data-layout-default=\"" + esc(item.id) + "\">Default</button>" +
         "<button type=\"button\" class=\"bt-menu-btn is-danger\" data-layout-delete=\"" + esc(item.id) + "\">Delete</button></div>";
     });
+    if (layoutSync && layoutSync.error) html += "<p class=\"bt-menu-note\">Layout sync is unavailable. Changes are saved on this device and will retry.</p>";
     if (!book.items.length) html += "<p class=\"bt-menu-note\">No saved layouts. New sessions stay price bars and volume until you set a default or load one.</p>";
     menu.innerHTML = html;
   }
@@ -5614,7 +5756,10 @@
     var btn = $("layout-btn");
     if (!menu || !btn) return;
     var next = typeof force === "boolean" ? force : !!menu.hidden;
-    if (next) renderLayoutMenu();
+    if (next) {
+      renderLayoutMenu();
+      syncChartLayouts();
+    }
     menu.hidden = !next;
     btn.setAttribute("aria-expanded", next ? "true" : "false");
     if (!next) return;

@@ -481,7 +481,7 @@
     var rows = data || [];
     var best = null;
     rows.forEach(function (row) {
-      if (!row || row.deleted) return;
+      if (!row || row.deleted || String(row.id || "").indexOf("bt-layout-") === 0) return;
       var stamp = canonicalTimestamp(row.updated_at);
       var payload = row.payload && typeof row.payload === "object" ? clone(row.payload) : {};
       payload.updatedAt = stamp;
@@ -643,7 +643,9 @@
 
   function deleteCloud(client, userId) {
     function remove(table) {
-      return Promise.resolve(client.from(table).delete().eq("user_id", userId)).then(function (result) {
+      var query = client.from(table).delete().eq("user_id", userId);
+      if (table === TABLES.settings) query = query.eq("id", SETTINGS_ID);
+      return Promise.resolve(query).then(function (result) {
         throwIfError(result, "Could not delete " + table + ".");
       });
     }
