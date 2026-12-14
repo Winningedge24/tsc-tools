@@ -3059,6 +3059,111 @@
           "stage": "peak_frenzy"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-14T07:00:42-08:00",
+      "mentions": {
+        "ET": {
+          "mentions": 16,
+          "stage": "heating_up"
+        },
+        "META": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "SNDK": {
+          "mentions": 23,
+          "stage": "heating_up"
+        },
+        "NFLX": {
+          "mentions": 7,
+          "stage": "early_buzz"
+        },
+        "AVGO": {
+          "mentions": 12,
+          "stage": "heating_up"
+        },
+        "MU": {
+          "mentions": 84,
+          "stage": "heating_up"
+        },
+        "AMD": {
+          "mentions": 27,
+          "stage": "heating_up"
+        },
+        "GOOGL": {
+          "mentions": 17,
+          "stage": "heating_up"
+        },
+        "NVDA": {
+          "mentions": 308,
+          "stage": "heating_up"
+        },
+        "MSTR": {
+          "mentions": 21,
+          "stage": "heating_up"
+        },
+        "GRPN": {
+          "mentions": 6,
+          "stage": "early_buzz"
+        },
+        "GLD": {
+          "mentions": 5,
+          "stage": "early_buzz"
+        },
+        "NBIS": {
+          "mentions": 11,
+          "stage": "heating_up"
+        },
+        "IQMX": {
+          "mentions": 5,
+          "stage": "early_buzz"
+        },
+        "PR": {
+          "mentions": 5,
+          "stage": "early_buzz"
+        },
+        "QTUM": {
+          "mentions": 5,
+          "stage": "early_buzz"
+        },
+        "ORCL": {
+          "mentions": 37,
+          "stage": "heating_up"
+        },
+        "GOOG": {
+          "mentions": 17,
+          "stage": "heating_up"
+        },
+        "API": {
+          "mentions": 4,
+          "stage": "early_buzz"
+        },
+        "GL": {
+          "mentions": 4,
+          "stage": "early_buzz"
+        },
+        "GME": {
+          "mentions": 7,
+          "stage": "heating_up"
+        },
+        "ASTS": {
+          "mentions": 11,
+          "stage": "heating_up"
+        },
+        "OPEN": {
+          "mentions": 6,
+          "stage": "early_buzz"
+        },
+        "IQ": {
+          "mentions": 5,
+          "stage": "early_buzz"
+        },
+        "MSFT": {
+          "mentions": 9,
+          "stage": "heating_up"
+        }
+      }
     }
   ]
 }
