@@ -9599,7 +9599,9 @@
   }
 
   function lastEvalAccount() {
-    return latestOf((S.accounts || []).filter(function (acct) { return acct && acct.firm && acct.firm !== "none"; }));
+    return latestOf((S.accounts || []).filter(function (acct) {
+      return acct && acct.stage !== "funded" && acct.firm && acct.firm !== "none";
+    }));
   }
 
   function openAddAccount() {
@@ -9609,6 +9611,11 @@
     if ($("eval-error")) $("eval-error").textContent = "";
     var show = function () {
       restoreEvalForm("eval", last || null);
+      var picked = selectedSize("eval");
+      var cost = $("eval-cost");
+      if (cost && picked && !(Number(rawMoney("eval-cost")) > 0) && Number(picked.size.price) > 0) {
+        cost.value = String(picked.size.price);
+      }
       if ($("eval-nick")) $("eval-nick").value = "Eval " + nextN;
       var dialog = $("eval-dialog");
       if (dialog && dialog.showModal) dialog.showModal();
@@ -9635,7 +9642,9 @@
     if (dialog && dialog.close) dialog.close();
     selectAccount(n);
     saveSession();
-    setStatus(accountButtonLabel(acct) + " starts now. Balance is " + engine.money(acct.accountSize) + ".");
+    var charged = acct.charges[0].amount;
+    setStatus(accountButtonLabel(acct) + " starts now. Balance is " + engine.money(acct.accountSize) +
+      ". Eval cost " + engine.money(charged) + " added. Total spent on prop firms " + engine.money(spentOf(S.accounts)) + ".");
   }
 
   function displayStatus(session) {
