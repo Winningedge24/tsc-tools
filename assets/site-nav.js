@@ -85,7 +85,6 @@
   }
 
   var pairIds = [
-    ["courses-btn", "courses-panel"],
     ["chapters-btn", "chapters-panel"],
     ["more-btn", "more-panel"]
   ];
@@ -199,8 +198,7 @@
       earnings.textContent = "Earnings";
     }
     var studies = nav.querySelector("a.menu-link[data-nav='studies']");
-    var academyBtn = document.getElementById("courses-btn");
-    var academy = academyBtn ? academyBtn.closest(".menu-item") : null;
+    var academy = document.getElementById("courses-btn");
     var chapters = document.getElementById("chapters-item");
     var tools = nav.querySelector(".menu-more");
     var dictionary = nav.querySelector("a.menu-link[href*='glossary']");
@@ -221,7 +219,7 @@
     paintIcon(studies, "studies");
     paintIcon(news, "news");
     paintIcon(earnings, "earnings");
-    paintIcon(academyBtn, "academy");
+    paintIcon(academy, "academy");
     paintIcon(dictionary, "dictionary");
     paintIcon(progress, "progress");
     paintIcon(document.getElementById("more-btn"), "tools");
@@ -238,31 +236,6 @@
       frag.appendChild(el);
     });
     nav.appendChild(frag);
-    ensureSettingsLink(nav);
-  }
-
-  function ensureSettingsLink(nav) {
-    if (!nav || nav.querySelector("[data-nav='settings']")) return;
-    var block = nav.querySelector(".nav-support-block");
-    if (!block) {
-      block = document.createElement("div");
-      block.className = "nav-support-block";
-      block.hidden = true;
-      var label = document.createElement("p");
-      label.className = "nav-group nav-support";
-      label.textContent = "Support";
-      block.appendChild(label);
-      nav.appendChild(block);
-    }
-    var link = document.createElement("a");
-    link.className = "menu-link";
-    link.href = siteRoot() + "settings/";
-    link.setAttribute("data-nav", "settings");
-    link.textContent = "Settings";
-    paintIcon(link, "settings");
-    var help = block.querySelector("#nav-help");
-    if (help) help.insertAdjacentElement("afterend", link);
-    else block.appendChild(link);
   }
 
   function setExpanded(btn, open) {
@@ -1108,8 +1081,6 @@
         var user = session && session.user ? session.user : null;
         hubUser = user;
         applyHubGate(user);
-        var support = menuNav.querySelector(".nav-support-block");
-        if (support) support.hidden = !!user;
         try {
           page.dispatchEvent(new CustomEvent("tsc-auth", { detail: { user: user, client: client } }));
         } catch (err) { /* the banner can stay on the signed-out profile */ }

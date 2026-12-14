@@ -295,7 +295,7 @@
   menu.appendChild(link);
 })();
 
-/* Global Help & Support. Inserted before site-nav.js lays out the sidebar,
+/* Global Help & Support.
    and mounted on every page that loads this file. */
 (function () {
   "use strict";
@@ -311,27 +311,6 @@
     sheet.rel = "stylesheet";
     sheet.href = href;
     document.head.appendChild(sheet);
-  }
-
-  var menu = document.getElementById("site-menu");
-  if (menu && !document.getElementById("nav-help")) {
-    var block = document.createElement("div");
-    block.className = "nav-support-block";
-    block.hidden = true;
-    var label = document.createElement("p");
-    label.className = "nav-group nav-support";
-    label.textContent = "Support";
-    var item = document.createElement("button");
-    item.type = "button";
-    item.className = "menu-link";
-    item.id = "nav-help";
-    item.setAttribute("data-tsc-help", "key");
-    item.setAttribute("aria-haspopup", "dialog");
-    item.setAttribute("aria-controls", "db-help-dialog");
-    item.innerHTML = '<svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M9.6 9.5a2.4 2.4 0 1 1 3.8 1.9c-.8.4-1.4 1.1-1.4 1.9V14.2"/><circle cx="12" cy="17.2" r="0.9" fill="currentColor" stroke="none"/></svg>Help &amp; Support';
-    block.appendChild(label);
-    block.appendChild(item);
-    menu.appendChild(block);
   }
 
   var FORMULA = '"[Your Broker / Platform] export trades to CSV"';
