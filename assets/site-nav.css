@@ -340,3 +340,18 @@ html.tsc-nav-on.tsc-nav-out::after {
   html.tsc-nav-on.tsc-nav-out::before,
   html.tsc-nav-on.tsc-nav-out::after { transition: none; }
 }
+
+/* The workspace owns navigation while the embedded page keeps its app lifecycle. */
+html.tsc-workspace-content { --bar: 0px; }
+html.tsc-workspace-content body {
+  --sidebar-offset: 0px;
+  padding-left: 0;
+  padding-top: 0;
+}
+html.tsc-workspace-content .topbar,
+html.tsc-workspace-content .nav-backdrop,
+html.tsc-workspace-content .app-tabs,
+html.tsc-workspace-content .tsc-chrome-lock { display: none !important; }
+html.tsc-workspace-content .site-menu { visibility: hidden !important; }
+html.tsc-workspace-content::before,
+html.tsc-workspace-content::after { display: none !important; }

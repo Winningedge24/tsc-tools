@@ -9,6 +9,9 @@
      The head script adds site-enter before paint. This never sets opacity to 0
      after the page is already showing, and bfcache restore cancels the fade. */
   var root = document.documentElement;
+  if (window.frameElement && window.frameElement.id === "workspace-content") {
+    root.classList.add("tsc-workspace-content");
+  }
 
   function motionReduced() {
     try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
@@ -628,7 +631,7 @@
   }
 
   function bindSectionLoader() {
-    if (window.__tscNavLoader) return;
+    if (window.__tscNavLoader || document.body?.dataset.page === "workspace" || root.classList.contains("tsc-workspace-content")) return;
     window.__tscNavLoader = true;
     var token = 0;
 

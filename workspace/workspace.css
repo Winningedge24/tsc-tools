@@ -1,0 +1,28 @@
+.workspace-main {
+  position: fixed;
+  inset: calc(var(--bar, 56px) + env(safe-area-inset-top)) 0 0 var(--sidebar-offset, 0px);
+  background: var(--bg);
+}
+
+.workspace-main iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--bg);
+}
+
+.workspace-main[aria-busy="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--accent);
+  z-index: 1;
+}
+
+@media (max-width: 768px) {
+  body.app-phone .workspace-main {
+    bottom: calc(var(--app-tabbar-height, 62px) + env(safe-area-inset-bottom));
+  }
+}
