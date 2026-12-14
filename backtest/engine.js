@@ -472,9 +472,10 @@
     return String(stamp);
   }
 
-  /* CME futures session: rolls at 6:00 PM ET, same boundary as the Globex VWAP. */
+  /* Same 6:00 PM ET CME session as winning days and UP&L. */
   function tradingSessionKey(utcMs) {
     if (utcMs == null || utcMs === "" || !isFinite(Number(utcMs))) return "";
+    if (time.sessionDayKey) return time.sessionDayKey(Number(utcMs));
     return sessionKey(Number(utcMs), "globex");
   }
 
@@ -1304,17 +1305,10 @@
     var todayKey = cursorKey || openKey || (dayOrder.length ? dayOrder[dayOrder.length - 1] : "");
     var today = todayKey && dayPnls[todayKey] != null ? dayPnls[todayKey] : 0;
     if (openPnl && (!openKey || !todayKey || openKey === todayKey)) today = roundMoney(today + openPnl);
-    var sessionNow = tradingSessionKey(raw.cursorTime) || tradingSessionKey(raw.openTime);
-    if (!sessionNow && list.length) sessionNow = tradingSessionKey(list[list.length - 1].exitTime);
-    var sessionPnl = 0;
-    if (sessionNow) {
-      list.forEach(function (trade) {
-        if (tradingSessionKey(trade.exitTime) === sessionNow) sessionPnl = roundMoney(sessionPnl + (Number(trade.pnl) || 0));
-      });
-      var openSession = tradingSessionKey(raw.openTime || raw.cursorTime);
-      if (openPnl && openSession === sessionNow) sessionPnl = roundMoney(sessionPnl + openPnl);
-    }
-    var dailyBasis = sessionNow ? sessionPnl : today;
+    var sessionAt = raw.cursorTime || raw.openTime;
+    if ((sessionAt == null || sessionAt === "") && list.length) sessionAt = list[list.length - 1].exitTime;
+    var sessionNow = tradingSessionKey(sessionAt);
+    var dailyBasis = sessionNow ? sessionDayPnl(list, sessionAt, openPnl) : today;
     var dailyHit = prop.dailyLossLimit > 0 && dailyBasis <= -prop.dailyLossLimit;
     var dailyLocked = false;
     if (dailyHit) {
@@ -2029,8 +2023,24 @@
 
   function payoutDateKey(ms) {
     if (ms == null || ms === "" || !isFinite(Number(ms))) return "";
+    if (time.sessionDayKey) return time.sessionDayKey(Number(ms));
     if (time.dateKey) return time.dateKey(Number(ms));
     return new Date(Number(ms)).toISOString().slice(0, 10);
+  }
+
+  /* Closed trades in the cursor's CME session, plus the open mark.
+     A missing cursor is a new session with nothing booked yet. */
+  function sessionDayPnl(trades, cursorTime, openPnl) {
+    var key = payoutDateKey(cursorTime);
+    if (!key) return 0;
+    var sum = 0;
+    (trades || []).forEach(function (trade) {
+      if (!trade || payoutDateKey(trade.exitTime) !== key) return;
+      sum += Number(trade.pnl) || 0;
+    });
+    var open = Number(openPnl) || 0;
+    if (open) sum += open;
+    return roundMoney(sum);
   }
 
   function payoutDaySpan(fromKey, toKey) {
@@ -2176,6 +2186,7 @@
     if (maxAmt < 0) maxAmt = 0;
     maxAmt = roundMoney(maxAmt);
     var checks = [];
+    var winningCount = 0;
     function add(id, label, pass, detail, need) {
       checks.push({ id: id, label: label, pass: !!pass, detail: detail, need: need || detail });
     }
@@ -2187,11 +2198,13 @@
           if (day + 0.001 >= rules.winningDayMin) wins += 1;
         } else if (day > 0.001) wins += 1;
       });
+      winningCount = wins;
       var winPass = wins >= rules.minWinningDays;
       var winWord = rules.winningDayMin > 0 ? " of " + wholeDollars(rules.winningDayMin) + "+" : "";
       var winLeft = Math.max(0, rules.minWinningDays - wins);
       add("winning", "Winning days", winPass, wins + "/" + rules.minWinningDays + winWord,
         winPass ? (wins + "/" + rules.minWinningDays + winWord) : ("Winning days " + wins + "/" + rules.minWinningDays + ". Need " + winLeft + " more day" + (winLeft === 1 ? "" : "s") + winWord + "."));
+      checks[checks.length - 1].progress = Math.max(0, Math.min(1, wins / rules.minWinningDays));
     }
     if (rules.minTradingDays > 0) {
       var traded = book.order.length;
@@ -2309,7 +2322,7 @@
       netToYou: netToYou,
       balanceAfter: roundMoney(balance - requested),
       checks: checks,
-      winningDays: book.order.length,
+      winningDays: winningCount,
       cycleProfit: book.profit,
       payoutCount: count
     };
@@ -2361,6 +2374,79 @@
       balanceAfter: balanceAfter,
       floorAfter: quote.floorAfter
     };
+  }
+
+  function attemptNumber(trade) {
+    if (!trade || trade.attempt == null || trade.attempt === "") return 0;
+    var n = Number(trade.attempt);
+    return isFinite(n) ? n : 0;
+  }
+
+  /* Trades stored on the session, limited to one account. Account 0 is the
+     single book used before an eval account is selected, so it keeps every
+     trade. A numbered account keeps only trades tagged with that attempt,
+     including attempts that synced back as numeric strings. */
+  function tradesForAccount(trades, account) {
+    var list = Array.isArray(trades) ? trades : [];
+    var n = account == null || account === "" ? 0 : Number(account);
+    if (!isFinite(n) || n === 0) {
+      var all = [];
+      for (var i = 0; i < list.length; i++) if (list[i]) all.push(list[i]);
+      return all;
+    }
+    var out = [];
+    for (var j = 0; j < list.length; j++) {
+      if (list[j] && attemptNumber(list[j]) === n) out.push(list[j]);
+    }
+    return out;
+  }
+
+  function finiteOrNull(value) {
+    if (value == null || value === "") return null;
+    var n = Number(value);
+    return isFinite(n) ? n : null;
+  }
+
+  function markRevealed(index, time, cursor, revealedTime) {
+    if (index != null) return index <= cursor;
+    if (time != null && revealedTime != null && isFinite(Number(time))) return Number(time) <= revealedTime;
+    return false;
+  }
+
+  /* Entry and exit marks for the selected account, built only from trade
+     records. A mark is omitted when its bar is still past the replay cursor. */
+  function tradeMarks(trades, account, cursor, revealedTime) {
+    var owned = tradesForAccount(trades, account);
+    var hasCursor = cursor != null && cursor !== "" && isFinite(Number(cursor));
+    var end = hasCursor ? Number(cursor) : Infinity;
+    var revealedAt = revealedTime != null && isFinite(Number(revealedTime)) ? Number(revealedTime) : null;
+    var marks = [];
+    for (var i = 0; i < owned.length; i++) {
+      var trade = owned[i];
+      var entryIndex = finiteOrNull(trade.entryIndex);
+      var exitIndex = finiteOrNull(trade.exitIndex);
+      var entryOn = markRevealed(entryIndex, trade.entryTime, end, revealedAt);
+      var exitOn = markRevealed(exitIndex, trade.exitTime, end, revealedAt);
+      if (exitIndex == null && (trade.exit == null || trade.exit === "")) exitOn = false;
+      if (!entryOn && !exitOn) continue;
+      var pnl = Number(trade.pnl);
+      var qty = finiteOrNull(trade.contracts);
+      marks.push({
+        id: trade.id == null ? "" : String(trade.id),
+        side: trade.side === "short" ? "short" : "long",
+        contracts: qty != null && qty > 0 ? qty : 1,
+        entry: entryOn ? finiteOrNull(trade.entry) : null,
+        exit: exitOn ? finiteOrNull(trade.exit) : null,
+        entryTime: entryOn && trade.entryTime != null ? trade.entryTime : null,
+        exitTime: exitOn && trade.exitTime != null ? trade.exitTime : null,
+        entryIndex: entryOn ? entryIndex : null,
+        exitIndex: exitOn ? exitIndex : null,
+        pnl: isFinite(pnl) ? pnl : 0,
+        win: pnl > 0,
+        loss: pnl < 0
+      });
+    }
+    return marks;
   }
 
   function payoutsReceived(accounts) {
@@ -2447,10 +2533,13 @@
     spendBreakdown: spendBreakdown,
     spendBreakdownSessions: spendBreakdownSessions,
     normalizePayoutRules: normalizePayoutRules,
+    sessionDayPnl: sessionDayPnl,
     quotePayout: quotePayout,
     payoutAmountIssue: payoutAmountIssue,
     commitPayout: commitPayout,
     payoutsReceived: payoutsReceived,
+    tradesForAccount: tradesForAccount,
+    tradeMarks: tradeMarks,
     roiSummary: roiSummary,
     contractLimit: contractLimit,
     money: money,

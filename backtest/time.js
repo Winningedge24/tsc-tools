@@ -152,6 +152,19 @@
     return p.year + "-" + pad(p.month) + "-" + pad(p.day);
   }
 
+  /* CME equity session. The day rolls at 18:00 ET, not at midnight and not
+     in the chart's display zone. 18:00 starts the next session. The key is
+     the ET date of that session's 18:00 open, so every device shares it. */
+  function sessionDayKey(utcMs) {
+    var ms = Number(utcMs);
+    if (!isFinite(ms)) return "";
+    var p = utcToEtParts(ms);
+    var stamp = Date.UTC(p.year, p.month - 1, p.day);
+    if (p.hour * 60 + p.minute < 18 * 60) stamp -= 86400000;
+    var day = new Date(stamp);
+    return day.getUTCFullYear() + "-" + pad(day.getUTCMonth() + 1) + "-" + pad(day.getUTCDate());
+  }
+
   function rthUtc(year, month, day) {
     return etWallToUtcMs(year, month, day, 9, 30, 0);
   }
@@ -182,6 +195,7 @@
     zoneName: function () { return zoneSpec().name; },
     zoneIana: function () { return zoneSpec().iana; },
     dateKey: dateKey,
+    sessionDayKey: sessionDayKey,
     rthUtc: rthUtc,
     globexUtc: globexUtc
   };

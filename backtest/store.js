@@ -1474,6 +1474,144 @@
     };
   }
 
+  function stampMs(value) {
+    if (value == null || value === "") return 0;
+    if (typeof value === "number" && isFinite(value)) return value;
+    var ms = Date.parse(String(value));
+    return isFinite(ms) ? ms : 0;
+  }
+
+  /* Download when the cloud instant differs. String order is not safe:
+     "2026-03-02T16:00:00+00:00" sorts before "2026-03-02T16:00:00.000Z". */
+  function cloudNeedsFetch(localSession, cloudStamp) {
+    if (!localSession || localSession.partial) return true;
+    var localMs = stampMs(localSession.updatedAt);
+    var cloudMs = stampMs(cloudStamp);
+    if (!localMs || !cloudMs) return true;
+    return cloudMs !== localMs;
+  }
+
+  function tradeMergeKey(trade) {
+    if (!trade) return "";
+    if (trade.id != null && trade.id !== "") return "id:" + trade.id;
+    return "k:" + [trade.attempt, trade.side, trade.entryTime, trade.exitTime, trade.pnl, trade.entry, trade.exit].join("|");
+  }
+
+  function mergeTradeLists(primary, secondary) {
+    var seen = {};
+    var out = [];
+    function add(list) {
+      (list || []).forEach(function (trade) {
+        if (!trade) return;
+        var key = tradeMergeKey(trade);
+        if (!key || seen[key]) return;
+        seen[key] = true;
+        out.push(trade);
+      });
+    }
+    add(primary);
+    add(secondary);
+    out.sort(function (a, b) {
+      var at = Number(a && a.exitTime) || 0;
+      var bt = Number(b && b.exitTime) || 0;
+      if (at !== bt) return at - bt;
+      return String((a && a.id) || "").localeCompare(String((b && b.id) || ""));
+    });
+    return out;
+  }
+
+  function payoutMergeKey(payout) {
+    if (!payout) return "";
+    return [payout.at, payout.gross, payout.net, payout.cursor].join("|");
+  }
+
+  function mergePayoutLists(primary, secondary) {
+    var seen = {};
+    var out = [];
+    function add(list) {
+      (list || []).forEach(function (payout) {
+        if (!payout) return;
+        var key = payoutMergeKey(payout);
+        if (!key || seen[key]) return;
+        seen[key] = true;
+        out.push(payout);
+      });
+    }
+    add(primary);
+    add(secondary);
+    out.sort(function (a, b) { return (Number(a.at) || 0) - (Number(b.at) || 0); });
+    return out;
+  }
+
+  function accountMergeKey(acct) {
+    if (!acct) return "";
+    if (acct.id != null && acct.id !== "") return "id:" + acct.id;
+    return "n:" + acct.n;
+  }
+
+  function mergeAccountPair(primary, secondary) {
+    var src = primary || secondary || {};
+    var base = {};
+    Object.keys(src).forEach(function (key) { base[key] = src[key]; });
+    if (secondary) {
+      Object.keys(secondary).forEach(function (key) {
+        if (base[key] == null || base[key] === "") base[key] = secondary[key];
+      });
+    }
+    var payouts = mergePayoutLists(primary && primary.payouts, secondary && secondary.payouts);
+    base.payouts = payouts;
+    if (payouts.length) {
+      var last = payouts[payouts.length - 1];
+      base.payoutCycleAt = last && last.at != null ? last.at : null;
+      base.payoutCycleIndex = last && last.cursor != null ? last.cursor : null;
+      var gross = 0;
+      payouts.forEach(function (payout) {
+        var n = Number(payout && payout.gross);
+        if (isFinite(n) && n > 0) gross += n;
+      });
+      base.withdrawn = Math.round(gross * 100) / 100;
+      if (last && last.locked && last.floorAfter != null) {
+        base.mllLock = last.floorAfter;
+        base.mllFrozen = true;
+      }
+    }
+    return base;
+  }
+
+  function mergeAccountLists(primary, secondary) {
+    var order = [];
+    var map = {};
+    function touch(acct, which) {
+      if (!acct) return;
+      var key = accountMergeKey(acct);
+      if (!key) return;
+      if (!map[key]) {
+        map[key] = { primary: null, secondary: null };
+        order.push(key);
+      }
+      map[key][which] = acct;
+    }
+    (primary || []).forEach(function (acct) { touch(acct, "primary"); });
+    (secondary || []).forEach(function (acct) { touch(acct, "secondary"); });
+    return order.map(function (key) {
+      return mergeAccountPair(map[key].primary, map[key].secondary);
+    });
+  }
+
+  /* Newer session wins scalars. Trades and payouts are unioned so an offline
+     fill and a payout reset made on the other device both survive. */
+  function mergeSessionPair(primary, secondary) {
+    if (!primary) return secondary ? cloneBook(secondary) : null;
+    if (!secondary) return cloneBook(primary);
+    if (primary.partial && !secondary.partial) return mergeSessionPair(secondary, primary);
+    var base = cloneBook(primary);
+    if (secondary.partial) return base;
+    base.trades = mergeTradeLists(primary.trades, secondary.trades);
+    base.accounts = mergeAccountLists(primary.accounts, secondary.accounts);
+    if (stampMs(secondary.updatedAt) > stampMs(primary.updatedAt)) base.updatedAt = secondary.updatedAt;
+    return base;
+  }
+
   function mergeSessionBooks(localBook, cloudRows, tombstones) {
     var local = normalizeBook(localBook);
     var tombs = normalizeDeletedSessions(tombstones);
@@ -1492,7 +1630,11 @@
       if (tombs[id]) return;
       seen[id] = true;
       var prev = map[id];
-      if (!prev || prev.partial || String(parsed.updatedAt || "") >= String(prev.updatedAt || "")) map[id] = parsed.session;
+      if (!prev || prev.partial) map[id] = parsed.session;
+      else {
+        var cloudFirst = stampMs(parsed.updatedAt) >= stampMs(prev.updatedAt);
+        map[id] = mergeSessionPair(cloudFirst ? parsed.session : prev, cloudFirst ? prev : parsed.session);
+      }
       var stamp = String(parsed.updatedAt || "");
       if (parsed.bookActiveId && stamp >= activeStamp) {
         activeStamp = stamp;
@@ -1845,8 +1987,8 @@
         return;
       }
       replaced = true;
-      if (!item.partial && String(item.updatedAt || "") > String(session.updatedAt || "")) next.push(item);
-      else next.push(session);
+      if (!item.partial && stampMs(item.updatedAt) > stampMs(session.updatedAt)) next.push(mergeSessionPair(item, session));
+      else next.push(mergeSessionPair(session, item));
     });
     if (!replaced) next.push(session);
     book.sessions = next;
@@ -1938,9 +2080,8 @@
             if (String(session.id) === clientId) prev = session;
           });
         }
-        var cloudStamp = String(row.updated_at || "");
-        var localStamp = prev ? String(prev.updatedAt || "") : "";
-        if (prev && !prev.partial && cloudStamp <= localStamp) return;
+        var cloudStamp = row.updated_at || (row.data && row.data.updatedAt) || "";
+        if (prev && !cloudNeedsFetch(prev, cloudStamp)) return;
         if (!prev && clientId) {
           var stub = stubFromIndex(row);
           if (stub && !tombs[stub.id]) stubs.push(stub);
@@ -3697,6 +3838,8 @@
     rowIdForSession: rowIdForSession,
     sessionFromCloudRow: sessionFromCloudRow,
     mergeSessionBooks: mergeSessionBooks,
+    mergeSessionPair: mergeSessionPair,
+    cloudNeedsFetch: cloudNeedsFetch,
     mergeDrawingsIntoBook: mergeDrawingsIntoBook,
     sessionPayload: sessionPayload,
     missingDatasetPrompt: missingDatasetPrompt,

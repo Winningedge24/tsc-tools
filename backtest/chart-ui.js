@@ -193,6 +193,8 @@
     var pineLines = [];
     var pineFrame = null;
     var pineMemoKey = "";
+    var tradeMarks = [];
+    var tradeHighlight = { id: "", until: 0, timer: 0 };
     var legendNodes = null;
     var hoverQueued = 0;
     var hoverParam = null;
@@ -5094,6 +5096,10 @@
       return !!(userView && isFinite(userView.from) && isFinite(userView.to) && userView.to > userView.from);
     }
 
+    function holdView() {
+      noteUserView();
+    }
+
     function captureRange() {
       if (!S.chart) return null;
       try {
@@ -5726,7 +5732,10 @@
       el.style.fontSize = "11px";
       el.style.padding = "0 12px 0 3px";
       el.style.width = w + "px";
+      el.style.minWidth = w + "px";
       el.style.flex = "0 0 " + w + "px";
+      el.style.overflow = "visible";
+      el.style.textOverflow = "clip";
       return w;
     }
 
@@ -5740,9 +5749,18 @@
       el.style.flex = "0 0 " + w + "px";
     }
 
-    /* Phone replay bar: prefer a ~98px speed track and 36px circles, then
-       give up track width down to 60px and circle size down to 32px so the
-       row still clears the Trade tab with even space-between gaps. */
+    function syncPlayHint() {
+      var bar = $("bt-m-play");
+      var scroller = $("bt-m-play-scroll");
+      if (!bar || !scroller) return;
+      var max = scroller.scrollWidth - scroller.clientWidth;
+      bar.classList.toggle("is-play-end", max <= 1 || scroller.scrollLeft >= max - 2);
+    }
+
+    /* Phone replay bar. Circle and pill sizes are the ones that used to fit
+       the whole row, including the timezone and calendar. Those two sit on
+       the next snap page, and the width they free becomes even gaps from
+       the slider through the pencil. The hint sits past the pencil. */
     function fitMobileReplayBar() {
       if (!fitMobileReplayBar.bound) {
         fitMobileReplayBar.bound = true;
@@ -5750,20 +5768,35 @@
       }
       var bar = $("bt-m-play");
       if (!bar || !document.body.classList.contains("bt-mobile-replay")) return;
+      var scroller = $("bt-m-play-scroll");
+      if (scroller && scroller.getAttribute("data-play-scroll") !== "1") {
+        scroller.setAttribute("data-play-scroll", "1");
+        scroller.addEventListener("scroll", function () { syncPlayHint(); }, { passive: true });
+      }
       var tab = document.getElementById("bt-m-panel-toggle");
       var tabW = tab ? Math.ceil(tab.getBoundingClientRect().width) : 24;
       if (!(tabW > 0)) tabW = 24;
+      var hintW = 16;
+      var hintGap = 2;
       bar.style.paddingLeft = "4px";
       bar.style.paddingRight = (tabW + 4) + "px";
+      var hint = $("bt-m-play-hint");
+      if (hint) {
+        hint.style.width = hintW + "px";
+        hint.style.right = (tabW + 4) + "px";
+      }
       var cs = getComputedStyle(bar);
-      var avail = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      if (!(avail > 80)) return;
+      var full = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (!(full > 80)) return;
+      var scrollW = Math.max(80, full - hintW - hintGap);
+      if (scroller) scroller.style.width = scrollW + "px";
       var readout = $("speed-readout");
       var speed = $("speed");
       if (readout) {
         readout.style.width = "auto";
         readout.style.flex = "0 0 auto";
         readout.style.minWidth = "0";
+        readout.style.whiteSpace = "nowrap";
         readout.style.fontFamily = "var(--font)";
         readout.style.fontSize = "14px";
         readout.style.fontWeight = "700";
@@ -5773,9 +5806,9 @@
       if (readW < 12) readW = 12;
       var tfW = fitSelectWidth($("step-tf"));
       var tzW = fitSelectWidth($("tz-select"));
-      var circles = [$("step-back"), $("reverse-play"), $("step"), $("select-bar"), $("draw-pencil"), $("clock")];
+      var circleCount = 6;
       function freeSpace(slider, circle, playD) {
-        return avail - (readW + 4 + slider + circle * circles.length + playD + tfW + tzW);
+        return full - (readW + 4 + slider + circle * circleCount + playD + tfW + tzW);
       }
       var slider = 98;
       var circle = 36;
@@ -5787,7 +5820,7 @@
       }
       if (free < 0) {
         var over = -free;
-        var cut = Math.ceil(over / (circles.length + 1));
+        var cut = Math.ceil(over / (circleCount + 1));
         circle = Math.max(32, circle - cut);
         playD = Math.max(circle, Math.max(32, playD - cut));
         if (playD > circle + 4) playD = circle + 4;
@@ -5800,30 +5833,58 @@
         free = freeSpace(slider, circle, playD);
       }
       if (free < 0) {
-        var room = circles.length + 1;
+        var room = circleCount + 1;
         var cutMore = Math.ceil((-free) / room);
         circle = Math.max(28, 32 - cutMore);
         playD = Math.max(circle, 32 - cutMore);
         free = freeSpace(slider, circle, playD);
       }
-      circles.forEach(function (el) { setBarBox(el, circle, circle); });
+      var packed = [$("step-back"), $("reverse-play"), $("step"), $("select-bar"), $("draw-pencil"), $("clock")];
+      packed.forEach(function (el) { setBarBox(el, circle, circle); });
       setBarBox($("play"), playD, playD);
       if (speed) {
         speed.style.width = slider + "px";
-        speed.style.minWidth = slider + "px";
+        speed.style.minWidth = Math.max(60, slider) + "px";
         speed.style.flex = "0 0 " + slider + "px";
+        speed.style.maxWidth = "none";
         speed.style.padding = "0";
       }
       var speedWrap = speed && speed.parentNode;
       if (speedWrap && speedWrap.classList && speedWrap.classList.contains("bt-speed")) {
-        var cluster = readW + 4 + slider;
         speedWrap.style.flexDirection = "row";
         speedWrap.style.alignItems = "center";
         speedWrap.style.gap = "4px";
-        speedWrap.style.width = cluster + "px";
-        speedWrap.style.minWidth = cluster + "px";
-        speedWrap.style.flex = "0 0 " + cluster + "px";
+        speedWrap.style.width = "auto";
+        speedWrap.style.minWidth = "0";
+        speedWrap.style.flex = "0 0 auto";
       }
+      var cluster = readW + 4 + slider;
+      var visible = cluster + circle * 4 + playD + circle + tfW;
+      var gaps = 7;
+      var spare = scrollW - visible;
+      if (spare < 0 && circle > 26) {
+        var shrink = Math.min(circle - 26, Math.ceil(-spare / 6));
+        circle -= shrink;
+        playD = Math.max(circle, playD - shrink);
+        packed.forEach(function (el) { setBarBox(el, circle, circle); });
+        setBarBox($("play"), playD, playD);
+        visible = cluster + circle * 4 + playD + circle + tfW;
+        spare = scrollW - visible;
+      }
+      var gap = gaps > 0 ? Math.max(0, spare / gaps) : 0;
+      var main = $("bt-m-play-main");
+      var more = $("bt-m-play-more");
+      if (main) {
+        main.style.gap = gap + "px";
+        main.style.justifyContent = "flex-start";
+        main.style.padding = "0";
+      }
+      if (scroller) scroller.style.gap = gap + "px";
+      if (more) {
+        more.style.gap = gap + "px";
+        more.style.padding = "0";
+      }
+      syncPlayHint();
     }
 
     function touchInIndicatorStack(node) {
@@ -6778,6 +6839,7 @@
 
       function chartSurfaceEvent(event) {
         if (!event || !event.target) return false;
+        if (event.target.closest && event.target.closest("#bt-m-play")) return false;
         if (el.contains(event.target)) return true;
         var plot = $("plot");
         if (!plot || !plot.contains(event.target)) return false;
@@ -7047,6 +7109,7 @@
       }
 
       document.addEventListener("pointerdown", function (event) {
+        if (event.target && event.target.closest && event.target.closest("#bt-m-play")) return;
         if (onPaneScrollbar(event.target) || pointInPaneScrollbar(event.clientX, event.clientY)) {
           if (event.cancelable) event.preventDefault();
           event.stopPropagation();
@@ -8215,6 +8278,270 @@
       }
     }
 
+    function tradeCandle(time) {
+      var rows = displayRows;
+      if (!rows || !rows.length || time == null) return null;
+      var lo = 0;
+      var hi = rows.length - 1;
+      while (lo <= hi) {
+        var mid = (lo + hi) >> 1;
+        var t = rows[mid].time;
+        if (t === time) return rows[mid];
+        if (t < time) lo = mid + 1;
+        else hi = mid - 1;
+      }
+      return null;
+    }
+
+    function tradeBarGap() {
+      var rows = displayRows;
+      if (!rows || rows.length < 2 || !S.chart) return 24;
+      var range = null;
+      try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
+      var i0 = 0;
+      if (range && isFinite(range.from)) i0 = Math.max(0, Math.min(rows.length - 2, Math.round(range.from)));
+      var x0 = barX(rows[i0].time);
+      var x1 = barX(rows[i0 + 1].time);
+      if (x0 == null || x1 == null) return 24;
+      return Math.abs(x1 - x0);
+    }
+
+    function tradeNum(value) {
+      if (value == null || !isFinite(Number(value))) return "";
+      return Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function tradeMoney(value) {
+      if (value == null || !isFinite(Number(value))) return "";
+      var n = Number(value);
+      return (n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function tradeTone(mark) {
+      if (mark && mark.loss) return { ink: "#ff5d5d", fill: "rgba(255, 77, 77, 0.16)" };
+      if (mark && mark.win) return { ink: "#3dbe86", fill: "rgba(61, 190, 134, 0.16)" };
+      return { ink: "#d5e2ea", fill: "rgba(213, 226, 234, 0.12)" };
+    }
+
+    function tradeHits(box, placed) {
+      for (var i = 0; i < placed.length; i++) {
+        var other = placed[i];
+        if (box.x < other.x + other.w && box.x + box.w > other.x && box.y < other.y + other.h && box.y + box.h > other.y) return true;
+      }
+      return false;
+    }
+
+    function paintTradeChip(ctx, text, x, y, color, anchor, placed, force, bounds) {
+      var fontPx = bounds.mobile ? 10 : 11;
+      ctx.font = "700 " + fontPx + "px " + (bounds.font || "sans-serif");
+      var tw = Math.ceil(ctx.measureText(text).width);
+      var padX = 4;
+      var w = tw + padX * 2;
+      var h = fontPx + 6;
+      var left = x;
+      var top = y;
+      if (anchor === "below") { left = x - w / 2; top = y; }
+      else if (anchor === "above") { left = x - w / 2; top = y - h; }
+      else if (anchor === "left") { left = x - w; top = y - h / 2; }
+      else { left = x; top = y - h / 2; }
+      if (left < 4) left = 4;
+      if (left + w > bounds.right) left = Math.max(4, bounds.right - w);
+      if (top < 2) top = 2;
+      var volumeLine = bounds.bottom * 0.68;
+      if (top + h > volumeLine) top = Math.max(2, volumeLine - h);
+      if (top + h > bounds.bottom) top = Math.max(2, bounds.bottom - h);
+      var box = { x: left, y: top, w: w, h: h };
+      if (!force && tradeHits(box, placed)) return false;
+      ctx.save();
+      ctx.beginPath();
+      var r = 4;
+      ctx.moveTo(left + r, top);
+      ctx.arcTo(left + w, top, left + w, top + h, r);
+      ctx.arcTo(left + w, top + h, left, top + h, r);
+      ctx.arcTo(left, top + h, left, top, r);
+      ctx.arcTo(left, top, left + w, top, r);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(12, 16, 20, 0.92)";
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, left + padX, top + h / 2 + 0.5);
+      ctx.restore();
+      placed.push(box);
+      return true;
+    }
+
+    function paintTradeArrow(ctx, x, tipY, pointingUp, color, hot, mobile) {
+      var s = (mobile ? 12 : 15) + (hot ? 4 : 0);
+      ctx.beginPath();
+      if (pointingUp) {
+        ctx.moveTo(x, tipY);
+        ctx.lineTo(x - s * 0.62, tipY + s);
+        ctx.lineTo(x + s * 0.62, tipY + s);
+      } else {
+        ctx.moveTo(x, tipY);
+        ctx.lineTo(x - s * 0.62, tipY - s);
+        ctx.lineTo(x + s * 0.62, tipY - s);
+      }
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = hot ? 2 : 1.25;
+      ctx.strokeStyle = hot ? "#ffffff" : "rgba(8, 12, 16, 0.9)";
+      ctx.stroke();
+      return s;
+    }
+
+    function paintTradeMarks(ctx, width, height) {
+      if (!tradeMarks.length || !S.chart || !S.candle) return;
+      var now = Date.now();
+      var hotId = tradeHighlight && tradeHighlight.until > now ? tradeHighlight.id : "";
+      var mobile = document.body.classList.contains("bt-mobile-replay");
+      var showLabels = tradeBarGap() >= (mobile ? 8 : 10);
+      var scaleW = 64;
+      var timeH = 28;
+      try {
+        var measured = S.chart.priceScale("right").width();
+        if (measured > 20 && measured < width * 0.45) scaleW = measured;
+      } catch (err) { scaleW = 64; }
+      try { timeH = S.chart.timeScale().height() || 28; } catch (err2) { timeH = 28; }
+      var bounds = {
+        right: Math.max(40, width - scaleW - 6),
+        bottom: Math.max(20, height - timeH - 4),
+        mobile: mobile,
+        font: theme().font
+      };
+      var placed = [];
+      var drawn = [];
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      for (var i = 0; i < tradeMarks.length; i++) {
+        var mark = tradeMarks[i];
+        var hot = !!(hotId && mark.id === hotId);
+        var long = mark.side !== "short";
+        var x1 = mark.entry != null && mark.entryChart != null ? barX(mark.entryChart) : null;
+        var y1 = mark.entry != null ? priceY(mark.entry) : null;
+        var x2 = mark.exit != null && mark.exitChart != null ? barX(mark.exitChart) : null;
+        var y2 = mark.exit != null ? priceY(mark.exit) : null;
+        var tone = tradeTone(mark);
+        var entryCandle = tradeCandle(mark.entryChart);
+        var exitCandle = tradeCandle(mark.exitChart);
+        if (x1 != null && y1 != null && x2 != null && y2 != null) {
+          var left = Math.min(x1, x2);
+          var right = Math.max(x1, x2);
+          var top = Math.min(y1, y2);
+          var bot = Math.max(y1, y2);
+          if (right - left < 2) right = left + 2;
+          if (bot - top < 2) bot = top + 2;
+          ctx.fillStyle = hot ? (mark.loss ? "rgba(255, 93, 93, 0.28)" : "rgba(61, 190, 134, 0.28)") : tone.fill;
+          ctx.fillRect(left, top, right - left, bot - top);
+          ctx.save();
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = "rgba(8, 12, 16, 0.72)";
+          ctx.stroke();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = tone.ink;
+          ctx.stroke();
+          ctx.restore();
+        }
+        var entryTip = null;
+        var entrySize = 0;
+        if (x1 != null) {
+          var wick = entryCandle ? priceY(long ? entryCandle.low : entryCandle.high) : null;
+          var base = wick != null ? wick : y1;
+          if (base != null) {
+            entryTip = long ? base + 6 : base - 6;
+            entrySize = paintTradeArrow(ctx, x1, entryTip, long, long ? "#2fdb8a" : "#ff4d4d", hot, mobile);
+          }
+        }
+        var exitTip = null;
+        var exitSize = 0;
+        if (x2 != null) {
+          var exitWick = exitCandle ? priceY(long ? exitCandle.high : exitCandle.low) : null;
+          var exitBase = exitWick != null ? exitWick : y2;
+          if (exitBase != null) {
+            exitTip = long ? exitBase - 6 : exitBase + 6;
+            exitSize = paintTradeArrow(ctx, x2, exitTip, !long, tone.ink, hot, mobile);
+          }
+        }
+        drawn.push({
+          mark: mark,
+          hot: hot,
+          long: long,
+          x1: x1,
+          x2: x2,
+          y2: y2,
+          tone: tone,
+          entryTip: entryTip,
+          entrySize: entrySize,
+          exitTip: exitTip,
+          exitSize: exitSize,
+          entryCandle: entryCandle,
+          exitCandle: exitCandle
+        });
+      }
+      if (showLabels) {
+        function tagOne(item, force) {
+          var sideWord = item.long ? "Long" : "Short";
+          var qty = item.mark.contracts > 0 ? item.mark.contracts : 1;
+          var entryColor = item.long ? "#2fdb8a" : "#ff4d4d";
+          var volumeTop = bounds.bottom * 0.74;
+          if (item.x1 != null && item.entryTip != null && item.mark.entry != null) {
+            var entryText = sideWord + " " + qty + " @ " + tradeNum(item.mark.entry);
+            var entryY = item.long ? item.entryTip + item.entrySize + 3 : item.entryTip - item.entrySize - 3;
+            var entryAnchor = item.long ? "below" : "above";
+            var entryX = item.x1;
+            if ((item.long && entryY > volumeTop) || (!item.long && entryY < 8)) {
+              entryAnchor = item.x1 + 120 > bounds.right ? "left" : "right";
+              entryX = entryAnchor === "left" ? item.x1 - 8 : item.x1 + 8;
+              entryY = item.long ? item.entryTip + item.entrySize * 0.45 : item.entryTip - item.entrySize * 0.45;
+            }
+            paintTradeChip(ctx, entryText, entryX, entryY, entryColor, entryAnchor, placed, force, bounds);
+          }
+          if (item.x2 != null && item.exitTip != null && item.mark.exit != null) {
+            var exitText = "Exit " + tradeNum(item.mark.exit) + " " + tradeMoney(item.mark.pnl);
+            var exitY = item.long ? item.exitTip - item.exitSize - 3 : item.exitTip + item.exitSize + 3;
+            var exitAnchor = item.long ? "above" : "below";
+            var exitX = item.x2;
+            if ((!item.long && exitY > volumeTop) || (item.long && exitY < 8)) {
+              exitAnchor = item.x2 + 120 > bounds.right ? "left" : "right";
+              exitX = exitAnchor === "left" ? item.x2 - 8 : item.x2 + 8;
+              exitY = item.long ? item.exitTip - item.exitSize * 0.45 : item.exitTip + item.exitSize * 0.45;
+            }
+            paintTradeChip(ctx, exitText, exitX, exitY, item.tone.ink, exitAnchor, placed, force, bounds);
+          }
+        }
+        for (var h = 0; h < drawn.length; h++) if (drawn[h].hot) tagOne(drawn[h], true);
+        for (var n = 0; n < drawn.length; n++) if (!drawn[n].hot) tagOne(drawn[n], false);
+      }
+      ctx.restore();
+    }
+
+    function setTradeMarks(marks) {
+      tradeMarks = Array.isArray(marks) ? marks : [];
+      if (!seriesBusy && S.chart) paintOverlay();
+    }
+
+    function highlightTrade(id) {
+      if (tradeHighlight.timer) clearTimeout(tradeHighlight.timer);
+      tradeHighlight = { id: id == null ? "" : String(id), until: Date.now() + 1400, timer: 0 };
+      if (S.chart) paintOverlay();
+      var token = tradeHighlight.id;
+      tradeHighlight.timer = setTimeout(function () {
+        if (tradeHighlight.id !== token) return;
+        tradeHighlight = { id: "", until: 0, timer: 0 };
+        if (S.chart) paintOverlay();
+      }, 1450);
+    }
+
     function paintOverlay() {
       var box = overlayContext();
       if (!box || !S.chart) return;
@@ -8222,6 +8549,7 @@
       paintHlc(box.ctx);
       paintColumns(box.ctx, box.h);
       paintProfile(box.ctx, box.w);
+      paintTradeMarks(box.ctx, box.w, box.h);
     }
 
     function updateTypeButton() {
@@ -9687,6 +10015,9 @@
       ensureChart: ensureChart,
       paintPrice: paintPrice,
       paintOverlay: paintOverlay,
+      setTradeMarks: setTradeMarks,
+      highlightTrade: highlightTrade,
+      holdView: holdView,
       paintStudies: paintStudies,
       paintPine: paintPine,
       setPineScripts: setPineScripts,

@@ -535,7 +535,8 @@
       visibleFrom: options.visibleFrom,
       visibleTo: options.visibleTo,
       seriesLength: S.painted ? S.painted.length : 0,
-      follow: !!options.follow
+      follow: !!options.follow,
+      focusIndex: options.focusIndex
     });
   }
 
@@ -691,6 +692,7 @@
       }
     }
     S.painted = rows;
+    refreshTradeMarks();
     if (chartUi) chartUi.paintStudies(all, candles, rows, canUpdate, {
       skipVolume: !!options.skipVolume
     });
@@ -710,7 +712,9 @@
       if (newLatestIndex > prevLatestIndex) replayTarget = chartUi.replayViewport(range, prevLatestIndex, newLatestIndex);
       else if (newLatestIndex < prevLatestIndex) replayTarget = { from: range.from, to: range.to };
     }
-    if (options.edge && keepRange && range) {
+    if (options.focusIndex != null && isFinite(Number(options.focusIndex))) {
+      /* focusTrade sets the range after this paint and does not move the cursor. */
+    } else if (options.edge && keepRange && range) {
       var added = 0;
       if (prevFirst != null) {
         for (var ai = 0; ai < rows.length; ai++) {
@@ -1168,7 +1172,7 @@
       var t = trades[i];
       var cls = t.pnl > 0 ? "good" : t.pnl < 0 ? "bad" : "";
       var dir = t.side === "short" ? "Short" : "Long";
-      html += "<tr><td class=\"bt-id\" title=\"" + esc(t.id || "") + "\">" + esc(t.id || "—") + "</td><td>" + esc(symbol) + "</td><td>" +
+      html += "<tr data-focus-trade=\"" + esc(t.id || "") + "\"><td class=\"bt-id\" title=\"" + esc(t.id || "") + "\">" + esc(t.id || "—") + "</td><td>" + esc(symbol) + "</td><td>" +
         esc(t.contracts) + "</td><td>" + esc(formatEtSec(t.entryTime)) + "</td><td>" + esc(formatEtSec(t.exitTime)) + "</td><td>" +
         esc(formatDuration(t.entryTime, t.exitTime)) + "</td><td>" + esc(px(t.entry)) + "</td><td>" + esc(px(t.exit)) +
         "</td><td class=\"" + cls + "\">" + esc(engine.money(t.pnl)) + "</td><td class=\"" + (t.side === "short" ? "bad" : "good") + "\">" + dir +
@@ -1192,7 +1196,7 @@
       var t = trades[i];
       var cls = t.pnl > 0 ? "good" : t.pnl < 0 ? "bad" : "";
       var dir = t.side === "short" ? "Short" : "Long";
-      html += "<tr><td class=\"bt-id\" title=\"" + esc(t.id || "") + "\">" + esc(t.id || "—") + "</td><td>" + esc(symbol) + "</td><td>" +
+      html += "<tr data-focus-trade=\"" + esc(t.id || "") + "\"><td class=\"bt-id\" title=\"" + esc(t.id || "") + "\">" + esc(t.id || "—") + "</td><td>" + esc(symbol) + "</td><td>" +
         esc(t.contracts) + "</td><td>" + esc(formatEtSec(t.entryTime)) + "</td><td>" + esc(formatEtSec(t.exitTime)) + "</td><td>" +
         esc(formatDuration(t.entryTime, t.exitTime)) + "</td><td>" + esc(px(t.entry)) + "</td><td>" + esc(px(t.exit)) +
         "</td><td class=\"" + cls + "\">" + esc(engine.money(t.pnl)) + "</td><td class=\"" + (t.side === "short" ? "bad" : "good") + "\">" + dir +
@@ -1375,6 +1379,7 @@
     var resultsPanel = $("panel-results");
     if (resultsPanel && !resultsPanel.hidden) renderStats();
     syncLines();
+    refreshTradeMarks();
   }
 
   function writeStart(utc) {
@@ -1688,25 +1693,26 @@
 
   function paintLivePnl() {
     var pos = S.engine && S.engine.position;
-    var upl = pos && S.bars[S.cursor] ? engine.unrealized(S.engine, S.bars[S.cursor]) : 0;
-    paintMetric("metric-upl-val", upl, true);
+    var mark = pos && S.bars[S.cursor] ? engine.unrealized(S.engine, S.bars[S.cursor]) : 0;
     var acct = accountByN(S.selectedAccount);
+    var upl = dayPnlFor(acct ? acct.n : 0);
+    paintMetric("metric-upl-val", upl, true);
     var chips = $("acct-chips");
     if (chips && acct) chips.innerHTML = plChip("RP&L", realizedPnl(acct.n)) + plChip("UP&L", upl);
     var open = $("open-line");
     if (open && pos) {
-      var signed = (upl > 0 ? "+" : "") + engine.money(upl);
+      var signed = (mark > 0 ? "+" : "") + engine.money(mark);
       var text = (pos.side === "long" ? "LONG +" : "SHORT -") + pos.contracts + " @ " + px(pos.entry) + " · " + signed;
       if (document.body.classList.contains("bt-mobile-replay")) {
         text = (pos.side === "long" ? "LONG +" : "SHORT -") + pos.contracts + " (" + signed + ")";
       }
       if (open.textContent !== text) open.textContent = text;
-      open.className = "bt-open is-pill " + (upl > 0 ? "good" : upl < 0 ? "bad" : "");
+      open.className = "bt-open is-pill " + (mark > 0 ? "good" : mark < 0 ? "bad" : "");
       var badge = $("pos-badge");
       if (badge) {
         badge.hidden = false;
         if (badge.textContent !== text) badge.textContent = text;
-        badge.className = "bt-pos " + (upl > 0 ? "good" : upl < 0 ? "bad" : "");
+        badge.className = "bt-pos " + (mark > 0 ? "good" : mark < 0 ? "bad" : "");
       }
     }
     syncLines();
@@ -6273,10 +6279,16 @@
         return;
       }
       var trash = event.target && event.target.closest ? event.target.closest("[data-delete-trade]") : null;
-      if (!trash) return;
-      event.preventDefault();
-      event.stopPropagation();
-      deleteClosedTrade(trash.getAttribute("data-delete-trade"));
+      if (trash) {
+        event.preventDefault();
+        event.stopPropagation();
+        deleteClosedTrade(trash.getAttribute("data-delete-trade"));
+        return;
+      }
+      var tradeRow = event.target && event.target.closest ? event.target.closest("tr[data-focus-trade]") : null;
+      if (!tradeRow) return;
+      if (event.target.closest && event.target.closest("button, a, input, select, textarea")) return;
+      focusTrade(tradeRow.getAttribute("data-focus-trade"));
     });
     if ($("btn-cancel")) $("btn-cancel").addEventListener("click", function () {
       if (!S.engine || !S.engine.pending) {
@@ -7325,7 +7337,9 @@
         payoutCycleAt: finiteOrNull(acct.payoutCycleAt),
         payoutCycleIndex: finiteOrNull(acct.payoutCycleIndex),
         mllLock: finiteOrNull(acct.mllLock),
-        mllFrozen: acct.mllFrozen === true
+        mllFrozen: acct.mllFrozen === true,
+        openPnl: finiteOrNull(acct.openPnl) || 0,
+        cursorTime: finiteOrNull(acct.cursorTime)
       };
     }).map(function (acct) {
       acct.withdrawn = payoutWithdrawn(acct.payouts, acct.withdrawn);
@@ -7688,15 +7702,95 @@
         payoutCycleAt: acct.payoutCycleAt == null ? null : acct.payoutCycleAt,
         payoutCycleIndex: acct.payoutCycleIndex == null ? null : acct.payoutCycleIndex,
         mllLock: acct.mllLock == null ? null : acct.mllLock,
-        mllFrozen: acct.mllFrozen === true
+        mllFrozen: acct.mllFrozen === true,
+        openPnl: openPnlFor(acct.n),
+        cursorTime: S.bars && S.bars[S.cursor] ? S.bars[S.cursor].t : (acct.cursorTime == null ? null : acct.cursorTime)
       };
     });
   }
 
   function accountTrades(n) {
     var trades = (S.engine && S.engine.trades) || [];
+    if (engine.tradesForAccount) return engine.tradesForAccount(trades, n);
     if (!n) return trades.slice();
     return trades.filter(function (trade) { return trade.attempt === n; });
+  }
+
+  function paintedRowForBar(index) {
+    var rows = S.painted || [];
+    var n = Number(index);
+    if (!isFinite(n) || !rows.length) return -1;
+    var lo = 0;
+    var hi = rows.length - 1;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      var row = rows[mid];
+      var from = row && row.from != null ? Number(row.from) : mid;
+      var to = row && row.to != null ? Number(row.to) : from;
+      if (n < from) hi = mid - 1;
+      else if (n > to) lo = mid + 1;
+      else return mid;
+    }
+    return -1;
+  }
+
+  function barChartTime(index) {
+    var row = paintedRowForBar(index);
+    return row < 0 || !S.painted[row] ? null : S.painted[row].time;
+  }
+
+  function refreshTradeMarks() {
+    if (!chartUi || !chartUi.setTradeMarks || !engine.tradeMarks) return;
+    var cursor = S.bars && S.bars.length ? Math.min(Math.max(0, S.cursor | 0), S.bars.length - 1) : -1;
+    var revealedTime = cursor >= 0 && S.bars[cursor] ? S.bars[cursor].t : null;
+    var marks = engine.tradeMarks((S.engine && S.engine.trades) || [], S.selectedAccount || 0, cursor, revealedTime);
+    for (var i = 0; i < marks.length; i++) {
+      marks[i].entryChart = marks[i].entryIndex == null ? null : barChartTime(marks[i].entryIndex);
+      marks[i].exitChart = marks[i].exitIndex == null ? null : barChartTime(marks[i].exitIndex);
+    }
+    chartUi.setTradeMarks(marks);
+  }
+
+  /* Scroll the price chart so this account's trade sits in the middle.
+     Replay time (S.cursor) stays where it is. */
+  function focusTrade(id) {
+    if (!id || !S.chart || !S.bars || !S.bars.length) return;
+    var trades = visibleTrades();
+    var trade = null;
+    for (var i = 0; i < trades.length; i++) {
+      if (trades[i] && String(trades[i].id) === String(id)) { trade = trades[i]; break; }
+    }
+    if (!trade) return;
+    var cursor = Math.min(Math.max(0, S.cursor | 0), S.bars.length - 1);
+    var kept = S.cursor;
+    var entry = Number(trade.entryIndex);
+    if (!isFinite(entry) || entry > cursor) return;
+    var exit = Number(trade.exitIndex);
+    if (!isFinite(exit) || exit > cursor) exit = entry;
+    var win = S.barWindow;
+    if (!win || entry < win.from || exit > win.to) paint(false, { focusIndex: Math.round((entry + exit) / 2) });
+    if (S.cursor !== kept) S.cursor = kept;
+    var a = paintedRowForBar(entry);
+    var b = paintedRowForBar(exit);
+    if (a < 0) return;
+    if (b < 0) b = a;
+    var lo = Math.min(a, b);
+    var hi = Math.max(a, b);
+    var mid = (lo + hi) / 2;
+    var range = null;
+    try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
+    var width = range && range.to > range.from ? (range.to - range.from) : 80;
+    var span = hi - lo;
+    if (span + 16 > width) width = span + 16;
+    S.centering = true;
+    try {
+      S.chart.timeScale().setVisibleLogicalRange({ from: mid - width / 2, to: mid + width / 2 });
+    } catch (err2) { /* chart gone */ }
+    S.centering = false;
+    if (S.cursor !== kept) S.cursor = kept;
+    if (chartUi && chartUi.holdView) chartUi.holdView();
+    refreshTradeMarks();
+    if (chartUi && chartUi.highlightTrade) chartUi.highlightTrade(String(trade.id));
   }
 
   function visibleTrades() {
@@ -7708,6 +7802,24 @@
     var sum = 0;
     accountTrades(n).forEach(function (trade) { sum += Number(trade.pnl) || 0; });
     return engine.roundMoney(sum);
+  }
+
+  function cursorBarTime() {
+    return S.bars && S.bars[S.cursor] ? S.bars[S.cursor].t : null;
+  }
+
+  function dayPnlFor(n) {
+    var cursorTime = cursorBarTime();
+    var trades = n ? accountTrades(n) : ((S.engine && S.engine.trades) || []);
+    var open = 0;
+    if (cursorTime) {
+      if (n) open = openPnlFor(n);
+      else if (S.engine && S.engine.position) open = engine.unrealized(S.engine, S.bars[S.cursor]);
+      return engine.sessionDayPnl(trades, cursorTime, open);
+    }
+    var acct = n ? accountByN(n) : null;
+    if (acct && acct.cursorTime) return engine.sessionDayPnl(trades, acct.cursorTime, acct.openPnl || 0);
+    return 0;
   }
 
   function openPnlFor(n) {
@@ -7909,8 +8021,8 @@
       balance: view ? view.balance : 0,
       floor: view ? view.floor : null,
       trades: acct ? accountTrades(acct.n) : [],
-      openPnl: acct ? openPnlFor(acct.n) : 0,
-      cursorTime: S.bars && S.bars[S.cursor] ? S.bars[S.cursor].t : null,
+      openPnl: cursorBarTime() ? (acct ? openPnlFor(acct.n) : 0) : (acct && acct.openPnl != null ? Number(acct.openPnl) || 0 : 0),
+      cursorTime: cursorBarTime() || (acct ? acct.cursorTime : null),
       cursor: S.cursor,
       open: !!pos,
       payouts: acct && acct.payouts || [],
@@ -7964,14 +8076,28 @@
     }
   }
 
+  function payoutMark(pass) {
+    if (pass) {
+      return "<svg class=\"bt-pay-ico\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M3.2 8.2 6.4 11.4 12.8 4.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>";
+    }
+    return "<svg class=\"bt-pay-ico\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4.2 4.2 11.8 11.8M11.8 4.2 4.2 11.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"/></svg>";
+  }
+
   function payoutCheckHtml(check) {
+    var bar = "";
+    if (check.id === "winning" && check.progress != null) {
+      var pct = Math.round(Math.max(0, Math.min(1, Number(check.progress) || 0)) * 100);
+      bar = "<span class=\"bt-pay-bar\" role=\"progressbar\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"" + pct + "\"><span style=\"width:" + pct + "%\"></span></span>";
+    }
     return "<li class=\"bt-pay-check " + (check.pass ? "is-pass" : "is-fail") + "\">" +
-      "<span class=\"bt-pay-mark\" aria-hidden=\"true\">" + (check.pass ? "✓" : "✕") + "</span>" +
-      "<span><b>" + esc(check.label) + "</b> " + esc(check.detail) + "</span></li>";
+      "<span class=\"bt-pay-mark\" aria-hidden=\"true\">" + payoutMark(check.pass) + "</span>" +
+      "<span class=\"bt-pay-check-main\"><span class=\"bt-pay-check-label\">" + esc(check.label) + "</span>" +
+      "<span class=\"bt-pay-check-detail\">" + esc(check.detail) + "</span></span>" +
+      bar + "</li>";
   }
 
   function payoutHistoryHtml(payouts) {
-    if (!payouts || !payouts.length) return "<h3>Payout history</h3><p class=\"note\">No payouts yet.</p>";
+    if (!payouts || !payouts.length) return "<p class=\"bt-pay-quiet\">No payouts yet.</p>";
     var rows = payouts.slice().reverse().map(function (payout) {
       var when = payout.at != null ? zoneStamp(payout.at) : "—";
       return "<li><span>" + esc(when) + "</span><span>Withdrawn " + esc(engine.money(payout.gross)) +
@@ -7986,7 +8112,7 @@
     var floor = quote.floorAfter == null ? "—" : engine.money(quote.floorAfter);
     return "<p><span>Requested withdrawal</span><strong>" + esc(engine.money(quote.requested || 0)) + "</strong></p>" +
       "<p><span>Firm profit split</span><strong>" + esc(quote.splitLabel || "—") + "</strong></p>" +
-      "<p><span>Net payout to you</span><strong>" + esc(engine.money(quote.netToYou || 0)) + "</strong></p>" +
+      "<p class=\"bt-pay-emph\"><span>Net payout to you</span><strong>" + esc(engine.money(quote.netToYou || 0)) + "</strong></p>" +
       "<p><span>New balance after payout</span><strong>" + esc(engine.money(quote.balanceAfter)) + "</strong></p>" +
       "<p><span>New MLL / drawdown floor</span><strong>" + esc(floor) + "</strong></p>";
   }
@@ -8003,15 +8129,23 @@
     if (stats) {
       stats.innerHTML = "<p><span>Balance</span><strong>" + esc(engine.money(quote.balance)) + "</strong></p>" +
         "<p><span>Available profit</span><strong>" + esc(engine.money(quote.availableProfit)) + "</strong></p>" +
-        "<p><span>Max withdrawable now</span><strong>" + esc(engine.money(quote.maxWithdrawable)) + "</strong></p>";
+        "<p class=\"bt-pay-hero\"><span>Max withdrawable now</span><strong>" + esc(engine.money(quote.maxWithdrawable)) + "</strong></p>";
     }
     var checks = $("payout-checks");
     if (checks) checks.innerHTML = (quote.checks || []).map(payoutCheckHtml).join("");
     var impact = $("payout-impact");
     if (impact) impact.innerHTML = payoutImpactHtml(quote);
     var issue = engine.payoutAmountIssue(amount, quote);
+    var echoed = false;
+    (quote.checks || []).forEach(function (check) {
+      if (issue && (issue === check.need || issue === check.detail)) echoed = true;
+    });
     var block = $("payout-block");
-    if (block) block.textContent = issue || (quote.eligible ? "Ready to submit." : "");
+    if (block) {
+      var showIssue = !!issue && !echoed;
+      block.hidden = !showIssue;
+      block.textContent = showIssue ? issue : "";
+    }
     var submit = $("payout-submit");
     if (submit) submit.disabled = !!issue;
     var history = $("payout-history");
@@ -8624,7 +8758,7 @@
     }
     if (chips) {
       var lockChip = lockedToday ? "<span class=\"bt-pl bt-lock-chip\"><b>Locked for today</b></span>" : "";
-      chips.innerHTML = acct ? lockChip + plChip("RP&L", realizedPnl(acct.n)) + plChip("UP&L", openPnlFor(acct.n)) : "";
+      chips.innerHTML = acct ? lockChip + plChip("RP&L", realizedPnl(acct.n)) + plChip("UP&L", dayPnlFor(acct.n)) : "";
     }
     if (now) {
       now.hidden = !acct;
@@ -8689,15 +8823,13 @@
       mll.parentNode.classList.toggle("is-good", false);
     }
     var rpl = 0;
-    var upl = 0;
+    var upl = dayPnlFor(acct ? acct.n : 0);
     if (acct) {
       rpl = realizedPnl(acct.n);
-      upl = openPnlFor(acct.n);
     } else {
       var book = (S.engine && S.engine.trades) || [];
       for (var j = 0; j < book.length; j++) rpl += Number(book[j].pnl) || 0;
       rpl = engine.roundMoney(rpl);
-      if (S.engine && S.engine.position && S.bars[S.cursor]) upl = engine.unrealized(S.engine, S.bars[S.cursor]);
     }
     paintMetric("metric-rpl-val", rpl, true);
     paintMetric("metric-upl-val", upl, true);
@@ -9867,14 +9999,17 @@
     takeMobile($("side-sessions"), more);
     takeMobile($("panel-settings"), more);
     takeMobile($("panel-data"), more);
-    takeMobile(document.querySelector(".bt-speed"), play);
-    takeMobile($("step-back"), play);
-    takeMobile($("reverse-play"), play);
-    takeMobile($("play"), play);
-    takeMobile($("step"), play);
-    takeMobile($("clock-wrap"), play);
-    takeMobile($("step-tf"), play);
-    takeMobile($("select-bar"), play);
+    var playMain = $("bt-m-play-main") || play;
+    var playMore = $("bt-m-play-more") || play;
+    takeMobile(document.querySelector(".bt-speed"), playMain);
+    takeMobile($("step-back"), playMain);
+    takeMobile($("reverse-play"), playMain);
+    takeMobile($("play"), playMain);
+    takeMobile($("step"), playMain);
+    takeMobile($("select-bar"), playMain);
+    takeMobile($("step-tf"), playMain);
+    if ($("draw-pencil")) playMain.appendChild($("draw-pencil"));
+    takeMobile($("clock-wrap"), playMore);
     takeMobile($("toolbar"), $("bt-m-chart"));
     takeMobile($("plot"), $("bt-m-stage"));
     takeMobile($("pane-stack"), $("bt-m-stage"));
@@ -13331,7 +13466,7 @@
         }
       },
       onVisibleRange: function (range) {
-        if (!range || !S.bars.length || S.painting) return;
+        if (!range || !S.bars.length || S.painting || S.centering) return;
         var edge = chartWindow ? chartWindow.EDGE : 48;
         var nearLeft = range.from < edge;
         var nearRight = S.painted.length && range.to > S.painted.length - edge;

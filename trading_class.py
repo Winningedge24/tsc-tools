@@ -50,7 +50,13 @@ CONTRACT_FACTS = {
 
 def load_book(path: str | Path) -> dict[str, Any]:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or not isinstance(data.get("chapters"), list):
+    if not isinstance(data, dict):
+        raise ValueError("Book file must be an object with a chapters array.")
+    if isinstance(data.get("parts"), list) and data["parts"]:
+        data["unit"] = "part"
+        if not isinstance(data.get("chapters"), list):
+            data["chapters"] = data["parts"]
+    if not isinstance(data.get("chapters"), list):
         raise ValueError("Book file must be an object with a chapters array.")
     return data
 
@@ -83,9 +89,13 @@ def validate_book(book: dict[str, Any]) -> list[str]:
         for field in ("title", "summary"):
             if not str(chapter.get(field) or "").strip():
                 errors.append(f"{label}: {field} is required")
+        part_book = book.get("unit") == "part"
+        page_min, page_max = (4, 6) if part_book else (2, 5)
+        word_min, word_max = (18, 80) if part_book else (5, 45)
+        quiz_min, quiz_max = (5, 8) if part_book else (1, 2)
         pages = chapter.get("pages")
-        if not isinstance(pages, list) or not 2 <= len(pages) <= 5:
-            errors.append(f"{label}: needs 2 to 5 picture pages")
+        if not isinstance(pages, list) or not page_min <= len(pages) <= page_max:
+            errors.append(f"{label}: needs {page_min} to {page_max} picture pages")
             pages = []
         for index, item in enumerate(pages, start=1):
             if not isinstance(item, dict):
@@ -94,11 +104,14 @@ def validate_book(book: dict[str, Any]) -> list[str]:
             if not str(item.get("term") or "").strip() or not str(item.get("scene") or "").strip():
                 errors.append(f"{label} page {index}: needs a term and a scene")
             count = word_count(str(item.get("text") or ""))
-            if not 5 <= count <= 45:
-                errors.append(f"{label} page {index}: {count} words (need 5–45)")
+            if not word_min <= count <= word_max:
+                errors.append(f"{label} page {index}: {count} words (need {word_min}–{word_max})")
         quiz = chapter.get("quiz")
-        if not isinstance(quiz, list) or not 1 <= len(quiz) <= 2:
-            errors.append(f"{label}: practice needs 1 or 2 questions")
+        if not isinstance(quiz, list) or not quiz_min <= len(quiz) <= quiz_max:
+            if part_book:
+                errors.append(f"{label}: practice needs {quiz_min} to {quiz_max} questions")
+            else:
+                errors.append(f"{label}: practice needs 1 or 2 questions")
             quiz = []
         for q_index, question in enumerate(quiz, start=1):
             if not isinstance(question, dict):
