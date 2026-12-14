@@ -980,13 +980,14 @@
     var pos = S.engine && S.engine.position;
     var atEnd = !S.bars.length || S.cursor >= endLimitIndex();
     var locked = selectedBlown();
-    var flatBlocked = !pos && (atEnd || locked || !S.bars.length);
+    var dayLocked = !locked && selectedDllLocked();
+    var flatBlocked = !pos && (atEnd || locked || dayLocked || !S.bars.length);
     var qty = Math.max(0, Math.round(Number(S.settings.contracts) || 0));
     var noSize = !(qty >= 1);
-    if ($("btn-buy")) $("btn-buy").disabled = flatBlocked || noSize;
-    if ($("btn-sell")) $("btn-sell").disabled = flatBlocked || noSize;
-    if ($("join-bid")) $("join-bid").disabled = flatBlocked || noSize;
-    if ($("join-ask")) $("join-ask").disabled = flatBlocked || noSize;
+    if ($("btn-buy")) $("btn-buy").disabled = flatBlocked || noSize || locked || dayLocked;
+    if ($("btn-sell")) $("btn-sell").disabled = flatBlocked || noSize || locked || dayLocked;
+    if ($("join-bid")) $("join-bid").disabled = flatBlocked || noSize || locked || dayLocked;
+    if ($("join-ask")) $("join-ask").disabled = flatBlocked || noSize || locked || dayLocked;
     var orderWord = (($("order-type") && $("order-type").value) || "market").toUpperCase();
     if ($("btn-buy")) $("btn-buy").textContent = "BUY +" + Math.max(qty, 0) + " @ " + orderWord;
     if ($("btn-sell")) $("btn-sell").textContent = "SELL -" + Math.max(qty, 0) + " @ " + orderWord;
@@ -998,15 +999,24 @@
     if ($("readd-bracket")) $("readd-bracket").disabled = !pos;
     if ($("flatten")) $("flatten").disabled = !pos;
     if ($("instrument")) $("instrument").disabled = !!pos;
+    var ticket = $("ticket");
+    if (ticket) ticket.classList.toggle("is-dll-locked", dayLocked);
+    var lockNote = $("dll-lock-note");
+    if (lockNote) {
+      lockNote.hidden = !dayLocked;
+      lockNote.textContent = "Locked for today. New orders are blocked until the next session at 6:00 PM ET.";
+    }
     var open = $("open-line");
     var badge = $("pos-badge");
     if (open) {
       if (!pos) {
         var warn = locked
           ? "This account is blown. Order entry is locked."
+          : (dayLocked
+          ? "Locked for today. New orders are blocked until the next session at 6:00 PM ET."
           : (blockedByEnd()
           ? "Session complete. The replay reached the end date."
-          : (atEnd ? "End of the data. Pick an earlier start to replay again." : ""));
+          : (atEnd ? "End of the data. Pick an earlier start to replay again." : "")));
         open.textContent = warn || "No Active Position";
         open.className = warn ? "bt-open is-warn" : "bt-open is-flat";
         if (badge) badge.hidden = true;
@@ -2768,6 +2778,16 @@
       renderTicket();
       return;
     }
+    if (selectedBlown()) {
+      setStatus("This account is blown. Order entry is locked. Add another account to keep trading.");
+      renderTicket();
+      return;
+    }
+    if (selectedDllLocked()) {
+      setStatus("Locked for today. New orders are blocked until the next session at 6:00 PM ET.");
+      renderTicket();
+      return;
+    }
     if (S.engine.position) {
       adjustOpen(side);
       return;
@@ -2788,11 +2808,6 @@
       flushSave();
       setStatus("Working order reduced to " + S.engine.pending.contracts + ".");
       noteUndo();
-      return;
-    }
-    if (selectedBlown()) {
-      setStatus("This account is blown. Order entry is locked. Add another account to keep trading.");
-      renderTicket();
       return;
     }
     var cap = engine.contractLimit(S.prop, S.settings.instrument, S.settings.contracts);
@@ -3019,6 +3034,7 @@
     base.maxLoss = locks.maxDrawdown.offered ? locks.maxDrawdown.value : 0;
     base.drawdownType = locks.drawdown.value || "eod";
     base.dailyLossLimit = locks.dailyLoss.offered ? locks.dailyLoss.value : 0;
+    base.dailyLossMode = size.dailyLossMode === "fail" || size.dailyLossMode === "below-start" ? size.dailyLossMode : "soft";
     var parsed = engine.parseEvalConsistency(size.consistency);
     base.consistency = parsed.consistency;
     base.consistencyOf = parsed.consistencyOf;
@@ -3129,11 +3145,12 @@
     var status = view.status === "Failed" ? "Blown" : view.status;
     if (acct && (acct.status === "Blown" || acct.status === "Passed")) status = acct.status;
     if (acct && acct.stage === "funded" && status !== "Blown") status = "Funded (Practice)";
+    if (view.dailyLocked && status !== "Blown") status = "Locked for today";
     $("prop-balance").textContent = engine.money(view.balance);
     $("prop-distance").textContent = view.distance == null ? "—" : engine.money(view.distance);
     $("prop-daily").textContent = S.prop && S.prop.enabled && S.prop.dailyLossLimit > 0
       ? engine.money(view.dailyLossUsed) + " / " + engine.money(S.prop.dailyLossLimit)
-      : (S.prop && S.prop.enabled ? "None" : "—");
+      : (S.prop && S.prop.enabled ? "No daily loss limit" : "—");
     var pct = view.progress == null ? "—" : Math.max(0, view.progress * 100).toFixed(0) + "%";
     $("prop-progress").textContent = pct;
     $("prop-consistency-out").textContent = view.consistency == null ? "—" : (view.consistency * 100).toFixed(0) + "%" + (view.consistencyLimit ? " / " + Math.round(view.consistencyLimit * 100) + "%" : "");
@@ -6953,7 +6970,7 @@
     if (el.type === "number") el.setAttribute("data-was-number", "1");
     if (!state.offered) {
       el.type = "text";
-      el.value = "Not offered";
+      el.value = state.label || "Not offered";
       el.disabled = true;
       el.readOnly = true;
       el.classList.add("is-unoffered");
@@ -7281,6 +7298,8 @@
         ddType: acct.ddType === "intraday" || acct.ddType === "static" ? acct.ddType : "eod",
         target: Math.max(0, Number(acct.target) || 0),
         dailyLimit: Math.max(0, Number(acct.dailyLimit) || 0),
+        dailyLossMode: acct.dailyLossMode === "fail" || acct.dailyLossMode === "below-start" || acct.dailyLossMode === "soft" ? acct.dailyLossMode : "",
+        dllLockSession: acct.dllLockSession ? String(acct.dllLockSession) : "",
         startedAt: acct.startedAt == null || acct.startedAt === "" || !isFinite(Number(acct.startedAt)) ? null : Number(acct.startedAt),
         endedAt: acct.endedAt == null || acct.endedAt === "" || !isFinite(Number(acct.endedAt)) ? null : Number(acct.endedAt),
         status: acct.status === "Passed" || acct.status === "Blown" ? acct.status : "Active",
@@ -7319,6 +7338,8 @@
         acct.payoutCycleIndex = null;
         if (!acct.mllFrozen) acct.mllLock = null;
       }
+      if (!acct.dailyLossMode) acct.dailyLossMode = catalogDailyMode(acct) || "soft";
+      if (engine.ensureAccountCharges) engine.ensureAccountCharges(acct);
       return acct;
     });
   }
@@ -7426,7 +7447,9 @@
     base.maxLoss = acct.maxDD;
     base.drawdownType = acct.ddType || "eod";
     base.dailyLossLimit = acct.dailyLimit || 0;
-    if (base.dailyLossLimit > 0 && base.dailyLossMode === "soft") base.dailyLossMode = "fail";
+    var mode = catalogDailyMode(acct);
+    if (!mode && (acct.dailyLossMode === "fail" || acct.dailyLossMode === "below-start" || acct.dailyLossMode === "soft")) mode = acct.dailyLossMode;
+    base.dailyLossMode = mode || "soft";
     return base;
   }
 
@@ -7447,6 +7470,8 @@
       ddType: fields.ddType || "eod",
       target: fields.target || 0,
       dailyLimit: fields.dailyLimit || 0,
+      dailyLossMode: fields.dailyLossMode === "fail" || fields.dailyLossMode === "below-start" ? fields.dailyLossMode : "soft",
+      dllLockSession: "",
       startedAt: at,
       endedAt: null,
       status: "Active",
@@ -7462,12 +7487,14 @@
       planId: fields.planId || "",
       sizeIndex: fields.sizeIndex == null || fields.sizeIndex === "" ? null : Number(fields.sizeIndex),
       sourceUrl: fields.sourceUrl || "",
-      charges: [{
-        kind: billing === "monthly" ? "month" : "purchase",
-        amount: engine.roundMoney(cost),
+      charges: engine.openingCharges({
+        billing: billing,
+        cost: cost,
+        activationFee: fields.activationFee,
         at: at
-      }]
+      })
     };
+    if (engine.ensureAccountCharges) engine.ensureAccountCharges(acct);
     acct.prop = propFromAccount(acct);
     applyPresetRules(acct, fields);
     return acct;
@@ -7562,6 +7589,7 @@
     acct.maxDD = S.prop.maxLoss;
     acct.ddType = S.prop.drawdownType || acct.ddType || "eod";
     acct.dailyLimit = S.prop.dailyLossLimit || 0;
+    acct.dailyLossMode = S.prop.dailyLossMode === "fail" || S.prop.dailyLossMode === "below-start" ? S.prop.dailyLossMode : "soft";
     var nextFirm = S.prop.firm === "custom" ? "other" : S.prop.firm;
     if (!EVAL_LABELS[nextFirm]) nextFirm = "other";
     if (!firmsMatch(acct.firm, nextFirm)) {
@@ -7622,6 +7650,8 @@
         ddType: acct.ddType,
         target: acct.target,
         dailyLimit: acct.dailyLimit,
+        dailyLossMode: acct.dailyLossMode || "",
+        dllLockSession: acct.dllLockSession || "",
         startedAt: acct.startedAt,
         endedAt: acct.endedAt,
         status: acct.status,
@@ -7703,6 +7733,51 @@
     return engine.evaluateProp(accountTrades(acct.n), opts);
   }
 
+  function catalogDailyMode(acct) {
+    if (!acct || !PROP_CATALOG) return "";
+    var firm = catalogFirm(acct.firm);
+    if (!firm) return "";
+    var plan = null;
+    (firm.plans || []).forEach(function (item) {
+      if (item && item.id === acct.planId) plan = item;
+    });
+    if (!plan || !plan.sizes) return "";
+    var size = acct.sizeIndex != null ? plan.sizes[Number(acct.sizeIndex)] : null;
+    if (!size) {
+      (plan.sizes || []).forEach(function (item) {
+        if (!size && Number(item.accountSize) === Number(acct.accountSize) && !item.variant) size = item;
+      });
+    }
+    if (!size) return "";
+    if (size.dailyLossMode === "fail" || size.dailyLossMode === "below-start" || size.dailyLossMode === "soft") return size.dailyLossMode;
+    if (size.dailyLossLimit == null) return "soft";
+    return "";
+  }
+
+  function flattenForDllLock(acct) {
+    if (!acct || !S.engine) return;
+    var bar = S.bars && S.bars[S.cursor];
+    if (acct.n === S.selectedAccount) {
+      if (S.engine.position && bar) engine.closeManual(S.engine, bar, S.cursor);
+      S.engine.pending = null;
+      syncSelectedBook();
+      return;
+    }
+    var book = ensureBook(acct.n);
+    if (book.position && bar) {
+      var state = {
+        pointValue: S.engine.pointValue,
+        commission: S.engine.commission,
+        trades: S.engine.trades,
+        position: book.position,
+        pending: book.pending
+      };
+      engine.closeManual(state, bar, S.cursor);
+      book.position = state.position;
+    }
+    book.pending = null;
+  }
+
   function reviewAccounts() {
     var barT = S.bars[S.cursor] ? S.bars[S.cursor].t : null;
     var changed = false;
@@ -7716,37 +7791,39 @@
         changed = true;
       }
       if (acct.frozen || acct.activated) return;
-      if (acct.stage === "funded") {
-        if (acct.status === "Blown") return;
-        var fundedView = evalAccount(acct);
-        if (fundedView.failed) {
-          acct.status = "Blown";
-          acct.endedAt = barT;
-          var fundedBook = ensureBook(acct.n);
-          fundedBook.pending = null;
-          if (acct.n === S.selectedAccount && S.engine) S.engine.pending = null;
-          syncSelectedBook();
-          changed = true;
-        }
-        return;
-      }
-      if (acct.status === "Blown" || acct.status === "Passed") return;
+      if (acct.status === "Blown") return;
       var view = evalAccount(acct);
       if (view.failed) {
         acct.status = "Blown";
         acct.endedAt = barT;
+        acct.dllLockSession = "";
         var book = ensureBook(acct.n);
         book.pending = null;
         if (acct.n === S.selectedAccount && S.engine) S.engine.pending = null;
         syncSelectedBook();
         changed = true;
-      } else if (view.passed) {
+        return;
+      }
+      if (view.dailyLocked) {
+        var session = view.dailyLockSession || (engine.tradingSessionKey ? engine.tradingSessionKey(barT) : "");
+        if (session && acct.dllLockSession !== session) {
+          flattenForDllLock(acct);
+          acct.dllLockSession = session;
+          changed = true;
+        }
+      } else if (acct.dllLockSession) {
+        acct.dllLockSession = "";
+        changed = true;
+      }
+      if (acct.stage === "funded" || acct.status === "Passed") return;
+      if (view.passed) {
         acct.status = "Passed";
         acct.endedAt = barT;
         if (!(Number(acct.activationFee) > 0)) {
           var due = catalogActivationFee(acct);
           if (due > 0) acct.activationFee = due;
         }
+        if (engine.ensureAccountCharges) engine.ensureAccountCharges(acct);
         changed = true;
       }
     });
@@ -7756,6 +7833,16 @@
   function selectedBlown() {
     var acct = accountByN(S.selectedAccount);
     return !!(acct && acct.status === "Blown");
+  }
+
+  function selectedDllLocked() {
+    var acct = accountByN(S.selectedAccount);
+    if (!acct || acct.status === "Blown" || !acct.firm || acct.firm === "none") return false;
+    var view = evalAccount(acct);
+    if (view && view.dailyLocked) return true;
+    var barT = S.bars && S.bars[S.cursor] ? S.bars[S.cursor].t : null;
+    var session = engine.tradingSessionKey ? engine.tradingSessionKey(barT) : "";
+    return !!(acct.dllLockSession && session && acct.dllLockSession === session);
   }
 
   function wholeDollars(value) {
@@ -8294,7 +8381,7 @@
 
   function chargeFlags(acct) {
     var monthly = acct && acct.billing === "monthly";
-    var reset = !monthly && acct && acct.resetFee != null && isFinite(Number(acct.resetFee)) && Number(acct.resetFee) > 0;
+    var reset = !!(acct && acct.resetFee != null && isFinite(Number(acct.resetFee)) && Number(acct.resetFee) > 0);
     var activate = !!(acct && acct.status === "Passed" && Number(acct.activationFee) > 0 && !hasCharge(acct, "activation"));
     return { month: !!monthly, reset: !!reset, activation: activate, months: monthStats(acct) };
   }
@@ -8328,7 +8415,6 @@
   function pushCharge(acct, kind, raw) {
     if (!acct || !kind) return;
     if (kind === "month" && acct.billing !== "monthly") return;
-    if (kind === "reset" && acct.billing === "monthly") return;
     if (kind === "activation" && (acct.status !== "Passed" || hasCharge(acct, "activation"))) return;
     var amount = rememberChargeAmount(acct, kind, raw);
     if (!(amount > 0)) return;
@@ -8464,9 +8550,11 @@
     var cards = list.map(function (acct) {
       var on = acct.n === S.selectedAccount;
       var funded = acct.stage === "funded" && acct.status !== "Blown";
-      var pill = acct.status === "Passed" || funded ? "ok" : acct.status === "Blown" ? "bad" : "warn";
-      var pillText = funded ? "Funded (Practice)" : acct.status;
-      var bal = evalAccount(acct).balance;
+      var viewCard = evalAccount(acct);
+      var lockedToday = acct.status !== "Blown" && !!(viewCard.dailyLocked);
+      var pill = lockedToday ? "lock" : (acct.status === "Passed" || funded ? "ok" : acct.status === "Blown" ? "bad" : "warn");
+      var pillText = lockedToday ? "Locked for today" : (funded ? "Funded (Practice)" : acct.status);
+      var bal = viewCard.balance;
       var payBtn = payoutButtonState(acct);
       var payout = "";
       if (payBtn.show) {
@@ -8512,13 +8600,32 @@
     $("blown-text").textContent = accountButtonLabel(acct) + " is blown as of " + when + ". Order entry is locked.";
   }
 
+  function renderDllLock() {
+    var acct = accountByN(S.selectedAccount);
+    var locked = selectedDllLocked();
+    var cluster = $("acct-switch");
+    if (cluster) cluster.classList.toggle("is-dll-locked", locked);
+    var note = $("dll-lock-bar");
+    if (note) {
+      note.hidden = !locked;
+      note.textContent = locked ? (accountButtonLabel(acct) + " is locked for today. Trading resumes at the next session, 6:00 PM ET.") : "";
+    }
+  }
+
   function renderAccountSwitcher() {
     var acct = accountByN(S.selectedAccount);
     var label = $("acct-label");
     var chips = $("acct-chips");
     var now = $("acct-now");
-    if (label) label.textContent = document.body.classList.contains("bt-mobile-replay") ? mobileAccountLabel(acct) : accountButtonLabel(acct);
-    if (chips) chips.innerHTML = acct ? plChip("RP&L", realizedPnl(acct.n)) + plChip("UP&L", openPnlFor(acct.n)) : "";
+    var lockedToday = selectedDllLocked();
+    if (label) {
+      var baseLabel = document.body.classList.contains("bt-mobile-replay") ? mobileAccountLabel(acct) : accountButtonLabel(acct);
+      label.textContent = lockedToday ? baseLabel + " · Locked for today" : baseLabel;
+    }
+    if (chips) {
+      var lockChip = lockedToday ? "<span class=\"bt-pl bt-lock-chip\"><b>Locked for today</b></span>" : "";
+      chips.innerHTML = acct ? lockChip + plChip("RP&L", realizedPnl(acct.n)) + plChip("UP&L", openPnlFor(acct.n)) : "";
+    }
     if (now) {
       now.hidden = !acct;
       now.textContent = acct ? ("Eval #" + acct.n + " · Spent so far " + engine.money(engine.spendBreakdown(S.accounts).total)) : "";
@@ -8537,6 +8644,7 @@
     if (sheetOpen) paintMobileAccountExtras();
     renderPropCharges();
     renderBlownBanner();
+    renderDllLock();
     renderDeskMetrics();
   }
 
@@ -8691,6 +8799,7 @@
       ddType: $(prefix + "-dd-type").value || "eod",
       target: target > 0 ? target : 0,
       dailyLimit: daily > 0 ? daily : 0,
+      dailyLossMode: picked && (picked.size.dailyLossMode === "fail" || picked.size.dailyLossMode === "below-start") ? picked.size.dailyLossMode : "soft",
       activationFee: actRaw === "" ? 0 : activation,
       billing: plan && plan.billing === "monthly" ? "monthly" : (plan ? "one_time" : ""),
       listPrice: listPrice,
@@ -9418,6 +9527,8 @@
       if (latest.billing === "monthly") latest.monthPrice = fields.eval.listPrice != null ? Number(fields.eval.listPrice) : latest.cost;
       if (fields.eval.planId) latest.resetFee = fields.eval.resetFee;
       latest.activationFee = Math.max(0, Number(fields.eval.activationFee) || 0);
+      latest.dailyLossMode = fields.eval.dailyLossMode === "fail" || fields.eval.dailyLossMode === "below-start" ? fields.eval.dailyLossMode : "soft";
+      if (engine.ensureAccountCharges) engine.ensureAccountCharges(latest);
       latest.planId = fields.eval.planId || "";
       latest.sizeIndex = fields.eval.sizeIndex == null ? null : Number(fields.eval.sizeIndex);
       if (fields.eval.sourceUrl) latest.sourceUrl = fields.eval.sourceUrl;

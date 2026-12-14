@@ -2098,6 +2098,53 @@ body:not(.bt-mode-replay) .bt-fab { display: none !important; }
   border-radius: 12px;
 }
 .bt-blown p { margin: 0; font-weight: 700; color: var(--danger); }
+.bt-dll-bar,
+.bt-dll-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #141a22;
+  border: 1px solid #3d4c5f;
+  color: #f4f7fb;
+  font-weight: 700;
+}
+.bt-dll-note { margin: 8px 0 0; }
+.bt-lock-chip,
+.bt-pill.lock {
+  background: #141a22;
+  color: #f4f7fb;
+  border: 1px solid #3d4c5f;
+}
+#acct-switch.is-dll-locked .bt-acct-btn {
+  background: #141a22;
+  color: #f4f7fb;
+  border-color: #6d8299;
+}
+#acct-switch.is-dll-locked .bt-acct-label,
+#acct-switch.is-dll-locked .bt-lock-chip { color: #f4f7fb; }
+.bt-ticket.is-dll-locked {
+  background: #10161d;
+  color: #f4f7fb;
+  border-color: #3d4c5f;
+}
+.bt-ticket.is-dll-locked .bt-open,
+.bt-ticket.is-dll-locked .bt-dll-note { color: #f4f7fb; }
+.bt-ticket.is-dll-locked #btn-buy,
+.bt-ticket.is-dll-locked #btn-sell,
+.bt-ticket.is-dll-locked #join-bid,
+.bt-ticket.is-dll-locked #join-ask {
+  opacity: 0.4;
+  pointer-events: none;
+}
+html[data-theme="dark"] .bt-dll-bar,
+html[data-theme="dark"] .bt-dll-note,
+html[data-theme="dark"] #acct-switch.is-dll-locked .bt-acct-btn,
+html[data-theme="dark"] .bt-ticket.is-dll-locked {
+  background: #0c1016;
+  color: #f7fafc;
+  border-color: #8aa0b8;
+}
+html[data-theme="dark"] .bt-ticket.is-dll-locked .bt-open.is-warn { color: #f6d58a; }
 .bt-eval-dialog { width: min(28rem, calc(100vw - 24px)); max-height: 100vh; max-height: 100dvh; overflow: hidden; }
 .bt-eval-dialog form { display: flex; flex-direction: column; min-height: 0; gap: 0; }
 .bt-eval-dialog .field {

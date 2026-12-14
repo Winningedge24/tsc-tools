@@ -403,6 +403,7 @@
       <p id="blown-text">This account is blown. Order entry is locked.</p>
       <button type="button" class="btn primary" id="blown-add">Add account</button>
     </div>
+    <p class="bt-dll-bar" id="dll-lock-bar" hidden role="status">Locked for today. Trading resumes at the next session, 6:00 PM ET.</p>
     <div class="page-intro">
       <p class="level">Practice</p>
       <h1>Replay backtest</h1>
@@ -708,6 +709,7 @@
               <span class="bt-quote-box is-ask">Ask: <b id="quote-ask">—</b></span>
             </div>
             <p class="bt-open is-flat" id="open-line">No Active Position</p>
+            <p class="bt-dll-note" id="dll-lock-note" hidden>Locked for today. New orders are blocked until the next session at 6:00 PM ET.</p>
             <div class="bt-qty" role="group" aria-label="Contract quantity">
               <button type="button" data-qty="dec" aria-label="Decrease contracts">(−)</button>
               <button type="button" data-qty="1">(1)</button>
@@ -868,7 +870,7 @@
         <label>Buffer ($)<input id="prop-buffer" type="number" min="0" step="1" inputmode="decimal"></label>
         <label>Daily loss limit ($)<input id="prop-dll" type="number" min="0" step="1" inputmode="decimal"></label>
         <label>If the daily loss hits<select id="prop-dll-mode" aria-label="What a daily loss limit does">
-          <option value="soft">Warn only</option>
+          <option value="soft">Lock for today</option>
           <option value="fail">Fail the account</option>
           <option value="below-start">Fail only under the start</option>
         </select></label>
