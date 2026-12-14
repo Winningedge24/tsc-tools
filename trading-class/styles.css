@@ -250,6 +250,20 @@ svg.scene { width: 100%; height: auto; display: block; }
   overflow: hidden;
 }
 
+.part-grid .chapter-copy strong,
+.part-grid .chapter-copy span {
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  -webkit-line-clamp: unset;
+  -webkit-box-orient: unset;
+}
+
+.reader.part-reader .page-line {
+  text-align: left;
+  max-width: 40em;
+}
+
 .chapter-copy .tile-kicker {
   display: block;
   -webkit-line-clamp: unset;
@@ -631,6 +645,13 @@ main:focus-visible { outline: none; }
   .nav-toggle-box span,
   .reader,
   .confetti { transition: none; animation: none; }
+}
+
+html[data-theme="dark"] .progress { background: #2c3844; }
+
+html[data-theme="dark"] .course-card {
+  background: var(--surface);
+  color: inherit;
 }
 
 html[data-theme="dark"] .progress-row,

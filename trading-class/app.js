@@ -3,6 +3,7 @@
    Indicators stay on #/tools. ICT Concepts stays on #/ict.
    Price Action stays on #/grimes.
    Grimes: Deep Dive stays on #/deep.
+   Grimes Advanced stays on #/advanced. A book with parts uses a part list.
    A #/read/<id> link still opens the chapter wherever it lives.
    My Progress stays on #/progress.
    Progress for every course stays in localStorage on this device. */
@@ -15,16 +16,18 @@
   var ICT_URL = "ict.json";
   var GRIMES_URL = "grimes.json?v=2";
   var DEEP_URL = "grimes-deep.json";
+  var ADVANCED_URL = "grimes-advanced.json";
 
   var state = { books: {}, progress: loadProgress() };
   var glossaryUi = { q: "", category: "all" };
-  var COURSE_ORDER = ["words", "tools", "ict", "grimes", "deep"];
+  var COURSE_ORDER = ["words", "tools", "ict", "grimes", "deep", "advanced"];
   var COURSE_INFO = {
     words: { level: "Beginner", scene: "market", hash: "#/words" },
     tools: { level: "Level 2", scene: "clue-card", hash: "#/tools" },
     ict: { level: "Level 3", scene: "ict-name", hash: "#/ict" },
     grimes: { level: "Beginner", scene: "gm-pivot", hash: "#/grimes" },
-    deep: { level: "Intermediate", scene: "gm2-expectancy", hash: "#/deep" }
+    deep: { level: "Intermediate", scene: "gm2-expectancy", hash: "#/deep" },
+    advanced: { level: "Advanced", scene: "ga-forces", hash: "#/advanced" }
   };
 
   function loadProgress() {
@@ -92,6 +95,13 @@
       }
       return { name: "home", course: "deep" };
     }
+    if (parts[0] === "advanced") {
+      if (parts[1] === "glossary") return { name: "glossary", course: "advanced" };
+      if (parts[1] === "read" && parts[2]) {
+        return { name: "read", course: "advanced", id: decodeURIComponent(parts[2]), page: Number(parts[3] || 0) };
+      }
+      return { name: "home", course: "advanced" };
+    }
     if ((location.hash || "#/") === "#/progress" || parts[0] === "progress") return { name: "progress" };
     return { name: "shelf" };
   }
@@ -135,6 +145,7 @@
     if (course === "ict") return "#/ict";
     if (course === "grimes") return "#/grimes";
     if (course === "deep") return "#/deep";
+    if (course === "advanced") return "#/advanced";
     return "#/words";
   }
 
@@ -143,6 +154,7 @@
     if (course === "ict") return "#/ict/glossary";
     if (course === "grimes") return "#/grimes/glossary";
     if (course === "deep") return "#/deep/glossary";
+    if (course === "advanced") return "#/advanced/glossary";
     return "#/glossary";
   }
 
@@ -152,6 +164,7 @@
     if (course === "ict") return "#/ict/read/" + slug;
     if (course === "grimes") return "#/grimes/read/" + slug;
     if (course === "deep") return "#/deep/read/" + slug;
+    if (course === "advanced") return "#/advanced/read/" + slug;
     return "#/read/" + slug;
   }
 
@@ -2712,6 +2725,8 @@
       );
     },
   };
+  var advancedScenes = gaScenes();
+  Object.keys(advancedScenes).forEach(function (key) { SCENES[key] = advancedScenes[key]; });
 
   function icon(name) {
     var art = {
@@ -2776,7 +2791,25 @@
     if (key === "ict") return "ICT Concepts";
     if (key === "grimes") return "Price Action";
     if (key === "deep") return "Grimes: Deep Dive";
+    if (key === "advanced") return "Grimes Advanced";
     return "Trading Words";
+  }
+
+  function isPartCourse(course) {
+    var current = book(course);
+    return !!(current && (current.unit === "part" || (Array.isArray(current.parts) && current.parts.length)));
+  }
+
+  function unitPlural(course) {
+    return isPartCourse(course) ? "parts" : "chapters";
+  }
+
+  function unitSingular(course) {
+    return isPartCourse(course) ? "part" : "chapter";
+  }
+
+  function backUnitsLabel(course) {
+    return isPartCourse(course) ? "← Back to Parts" : "← Back to Chapters";
   }
 
   function quizScoreLine(course) {
@@ -2806,7 +2839,7 @@
     var title = courseTitle(key);
     var blurb = current ? current.subtitle : "This picture book could not be loaded.";
     var finished = total > 0 && done === total;
-    var countLabel = total === 1 ? "1 chapter" : total + " chapters";
+    var countLabel = total === 1 ? ("1 " + unitSingular(key)) : (total + " " + unitPlural(key));
     var meta = total ? (countLabel + " · " + done + " of " + total + " done") : "Not loaded";
     return (
       '<a class="course-card' + (finished ? " done" : "") + '" href="' + info.hash + '">' +
@@ -2826,7 +2859,7 @@
     document.title = "Trading Academy";
     document.getElementById("app").innerHTML =
       '<div class="page-intro"><h1>Trading Academy</h1>' +
-      '<p class="lede">Five picture books. Pick a course. Look at the picture. Read the line.</p></div>' +
+      '<p class="lede">Six picture books. Pick a course. Look at the picture. Read the line.</p></div>' +
       '<div class="course-grid">' + cards + "</div>";
   }
 
@@ -2841,10 +2874,11 @@
     var info = COURSE_INFO[course];
     var total = chapters(course).length;
     var done = doneCount(course);
+    var partCourse = isPartCourse(course);
     document.title = current.title + " · Trading Academy";
     var tiles = chapters(course).map(function (chapter) {
       var scene = (chapter.pages[0] && chapter.pages[0].scene) || "market";
-      var stateLabel = isDone(chapter.id) ? "Done" : ("Chapter " + chapter.number);
+      var stateLabel = isDone(chapter.id) ? "Done" : ((partCourse ? "Part " : "Chapter ") + chapter.number);
       return (
         '<a class="chapter-tile' + (isDone(chapter.id) ? " done" : "") + '" href="' + readHash(course, chapter.id, 0) + '">' +
           sceneThumb(scene) +
@@ -2855,6 +2889,9 @@
           "</span></a>"
       );
     }).join("");
+    var ledeTail = partCourse
+      ? " Open a part. Look at the picture. Read the line."
+      : " Look at the picture. Read the line. Tap Next.";
     document.getElementById("app").innerHTML =
       '<div class="page-intro">' +
         '<div class="course-nav">' +
@@ -2863,12 +2900,12 @@
         "</div>" +
         '<span class="level">' + escapeHtml(info.level) + "</span>" +
         "<h1>" + escapeHtml(current.title) + "</h1>" +
-        '<p class="lede">' + escapeHtml(current.subtitle) + " Look at the picture. Read the line. Tap Next.</p>" +
-        '<p class="card-meta">' + escapeHtml(done + " of " + total + " chapters done") + "</p>" +
+        '<p class="lede">' + escapeHtml(current.subtitle) + ledeTail + "</p>" +
+        '<p class="card-meta">' + escapeHtml(done + " of " + total + " " + unitPlural(course) + " done") + "</p>" +
         progressBar(current.title + " progress", done, total) +
         quizScoreLine(course) +
       "</div>" +
-      '<div class="chapter-grid">' + tiles + "</div>";
+      '<div class="' + (partCourse ? "chapter-grid part-grid" : "chapter-grid") + '">' + tiles + "</div>";
   }
 
   function renderProgress() {
@@ -2884,7 +2921,7 @@
       });
       var href = next ? readHash(key, next.id, 0) : info.hash;
       var action = !total ? "Open" : (done === 0 ? "Start" : (done === total ? "Review" : "Continue"));
-      var meta = total ? (done + " of " + total + " chapters") : "Not loaded";
+      var meta = total ? (done + " of " + total + " " + unitPlural(key)) : "Not loaded";
       return (
         '<article class="progress-row">' +
           sceneThumb(info.scene) +
@@ -3031,7 +3068,7 @@
     var current = book(course);
     var chapter = chapterById(course, id);
     if (!current || !chapter) {
-      document.getElementById("app").innerHTML = '<div class="sheet"><p>That page is not in this book.</p><p><a class="back-pill" href="' + coverHash(course) + '">← Back to Chapters</a></p></div>';
+      document.getElementById("app").innerHTML = '<div class="sheet"><p>That page is not in this book.</p><p><a class="back-pill" href="' + coverHash(course) + '">' + backUnitsLabel(course) + "</a></p></div>";
       return;
     }
     var list = chapters(course);
@@ -3045,17 +3082,17 @@
       dots += '<span class="dot' + (i === page ? " on" : "") + (i === total - 1 ? " quiz-dot" : "") + '"></span>';
     }
     var body = onPractice ? '<div id="practice-mount"></div>' : infoHtml(chapter.pages[page]);
-    var backLabel = page === 0 ? "← Back to Chapters" : "Back";
+    var backLabel = page === 0 ? backUnitsLabel(course) : "Back";
     var lastLesson = !onPractice && page === chapter.pages.length - 1;
     var introItem = lastLesson ? chapter.pages[page] : null;
     var introName = introItem ? ((introItem.term || "") + " " + (chapter.title || "")) : "";
     var quizIntro = lastLesson && chapter.quiz && chapter.quiz.length > 1 &&
       (/quiz/i.test(introName) || chapter.pages.length === 1);
-    var nextLabel = onPractice ? (chapter.number === list.length ? "The end" : "Next chapter") : (quizIntro ? "Start Quiz" : (lastLesson ? "Practice" : "Next"));
+    var nextLabel = onPractice ? (chapter.number === list.length ? "The end" : ("Next " + unitSingular(course))) : (quizIntro ? "Start Quiz" : (lastLesson ? "Practice" : "Next"));
     document.getElementById("app").innerHTML =
-      '<article class="reader">' +
+      '<article class="reader' + (isPartCourse(course) ? " part-reader" : "") + '">' +
         '<div class="course-nav">' +
-          '<a class="back-pill" href="' + coverHash(course) + '">← Back to Chapters</a>' +
+          '<a class="back-pill" href="' + coverHash(course) + '">' + backUnitsLabel(course) + "</a>" +
           '<span class="nav-meta">' + chapter.number + " of " + list.length + "</span>" +
         "</div>" +
         body +
@@ -3311,7 +3348,9 @@
         ? "Try FVG, liquidity, order block…"
         : (course === "grimes"
           ? "Try pivot, leg, pullback…"
-          : (course === "deep" ? "Try expectancy, ATR, MAE…" : "Try price, bull, tick…")));
+          : (course === "deep"
+            ? "Try expectancy, ATR, MAE…"
+            : (course === "advanced" ? "Try expectancy, pullback, anti…" : "Try price, bull, tick…"))));
     document.getElementById("app").innerHTML =
       '<div class="page-intro">' +
         '<p class="crumb"><a href="#/">Courses</a> · <a href="' + coverHash(course) + '">' + escapeHtml(current.title) + "</a></p>" +
@@ -3367,6 +3406,7 @@
     if (route.course === "ict") return "ict";
     if (route.course === "grimes") return "grimes";
     if (route.course === "deep") return "deep";
+    if (route.course === "advanced") return "advanced";
     return "words";
   }
 
@@ -3383,16 +3423,20 @@
     if (!item || !panel || !btn) return;
     var show = route.course && (route.name === "home" || route.name === "read" || route.name === "glossary");
     var list = show ? chapters(route.course) : [];
+    var menuLabel = document.getElementById("chapters-label");
+    var partCourse = show && isPartCourse(route.course);
     if (!show || !list.length) {
       item.hidden = true;
       panel.hidden = true;
       btn.setAttribute("aria-expanded", "false");
       btn.removeAttribute("aria-label");
       panel.innerHTML = "";
+      if (menuLabel) menuLabel.textContent = "Chapters";
       return;
     }
     item.hidden = false;
-    btn.setAttribute("aria-label", "Chapters in " + courseTitle(route.course));
+    if (menuLabel) menuLabel.textContent = partCourse ? "Parts" : "Chapters";
+    btn.setAttribute("aria-label", (partCourse ? "Parts" : "Chapters") + " in " + courseTitle(route.course));
     panel.innerHTML = list.map(function (chapter) {
       var here = route.name === "read" && route.id === chapter.id;
       return (
@@ -3611,7 +3655,12 @@
   initMenu();
 
   function takeBook(course, data) {
-    if (!data || !Array.isArray(data.chapters)) return;
+    if (!data) return;
+    if (Array.isArray(data.parts) && data.parts.length) {
+      data.unit = "part";
+      if (!Array.isArray(data.chapters) || !data.chapters.length) data.chapters = data.parts;
+    }
+    if (!Array.isArray(data.chapters)) return;
     data.chapters.sort(function (a, b) { return a.number - b.number; });
     state.books[course] = data;
   }
@@ -3621,7 +3670,8 @@
     tools: TOOLS_URL,
     ict: ICT_URL,
     grimes: GRIMES_URL,
-    deep: DEEP_URL
+    deep: DEEP_URL,
+    advanced: ADVANCED_URL
   };
 
   function loadBook(course) {
@@ -3655,4 +3705,758 @@
   }).catch(function () {
     document.getElementById("app").innerHTML = '<div class="sheet"><p>The picture book could not be loaded.</p></div>';
   });
+  function gaScenes() {
+    function py(price) { return Math.round(236 - (price - 100) * 4); }
+    function ry(price) { return Math.round(236 - (price - 48) * 16); }
+    function cont() {
+      return paPath([[52, py(100)], [128, py(112)], [190, py(108)], [292, py(120)], [368, py(114)]], "ink") +
+        paDot(128, py(112), "up") + paDot(190, py(108), "down") + paDot(292, py(120), "up") + paDot(368, py(114), "down");
+    }
+    function zone(x, y, w, h) {
+      return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="12" class="pa-zone"/>';
+    }
+    function soft(x, y, w, h, cls) {
+      return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="10" class="' + cls + '"/>';
+    }
+
+    return {
+      "ga-noise": function () {
+        return paFrame(
+          paPath([[32, 168], [68, 112], [104, 196], [146, 96], [188, 188], [230, 128], [274, 204], [318, 88], [362, 176], [408, 120], [452, 198], [496, 136], [540, 184], [608, 148]], "muted") +
+          paPath([[40, 196], [600, 156]], "gold thin dash") +
+          paText(320, 42, "Mostly noise", "ink", 18) +
+          paText(320, 274, "A small drift is not a forecast", "muted", 14),
+          "A jagged noise path with only a slight upward drift."
+        );
+      },
+      "ga-forces": function () {
+        return paFrame(
+          paPath([[36, 36], [36, 250], [316, 250]], "thin muted") +
+          paH(52, 280, 156, "gold") +
+          paPath([[70, 210], [120, 168], [168, 78]], "ink") +
+          paLeg(168, 78, 124, 148, "gold") +
+          paText(168, 46, "Mean reversion", "gold", 15) +
+          paText(160, 236, "Range", "muted", 14) +
+          paLeg(360, 214, 560, 78, "up") +
+          paText(470, 52, "Momentum", "up", 16) +
+          paText(470, 246, "Trend", "up", 14),
+          "Mean reversion pulls back to a center line. Momentum carries a push onward."
+        );
+      },
+      "ga-lag": function () {
+        return paFrame(
+          paPath([[48, 196], [140, 86], [230, 170], [340, 78], [470, 160], [590, 96]], "ink") +
+          paPath([[80, 210], [190, 130], [300, 176], [430, 118], [560, 150]], "gold") +
+          paDot(140, 86, "up") +
+          paDot(190, 130, "gold") +
+          paLeg(148, 96, 184, 122, "gold") +
+          paText(120, 58, "Price turns", "ink", 14) +
+          paText(250, 112, "Indicator turns later", "gold", 14) +
+          paText(320, 276, "Confirmation, not a new fact", "muted", 14),
+          "Price turns first. A smoothed line turns later, and the arrow stops on that later turn."
+        );
+      },
+      "ga-costs": function () {
+        return paFrame(
+          paText(200, 78, "Before costs", "muted", 15, "end") +
+          paText(250, 78, "+0.13R", "up", 22, "start") +
+          paText(200, 148, "Costs", "muted", 15, "end") +
+          paText(250, 148, "−0.15R", "down", 22, "start") +
+          paLeg(320, 96, 320, 168, "down") +
+          paText(200, 228, "After costs", "muted", 15, "end") +
+          paText(250, 228, "−0.02R", "down", 22, "start"),
+          "A plus 0.13R edge minus 0.15R of costs ends below zero. The arrow stops at the result."
+        );
+      },
+      "ga-rule": function () {
+        return paFrame(
+          zone(70, 36, 500, 52) + paText(320, 68, "1  Write the rule first", "ink", 16) +
+          zone(70, 108, 500, 52) + paText(320, 140, "2  Large sample", "ink", 16) +
+          zone(70, 180, 500, 52) + paText(320, 212, "3  Second sample, after costs", "ink", 16) +
+          paLeg(320, 88, 320, 104, "ink") +
+          paLeg(320, 160, 320, 176, "ink"),
+          "Three steps stacked, with arrows that stop at the next step."
+        );
+      },
+      "ga-cycle": function () {
+        return paFrame(
+          paBand(16, 146, "Accumulate", "pa-zone") +
+          paBand(170, 146, "Markup", "pa-soft-up") +
+          paBand(324, 146, "Distribute", "pa-gold-soft") +
+          paBand(478, 146, "Markdown", "pa-soft-down") +
+          paPath([[32, 168], [70, 150], [110, 176], [150, 158]], "muted") +
+          paLeg(150, 158, 286, 48, "up") +
+          paPath([[286, 48], [340, 70], [390, 46], [450, 68]], "gold") +
+          paLeg(450, 68, 600, 176, "down") +
+          paText(320, 28, "A template, not a clock", "ink", 15),
+          "Four cycle phases with price moving sideways, up, sideways, then down."
+        );
+      },
+      "ga-four": function () {
+        return paFrame(
+          paPath([[320, 28], [320, 268]], "thin muted") +
+          paPath([[28, 148], [612, 148]], "thin muted") +
+          paLeg(48, 124, 150, 52, "up") + paText(210, 96, "Continue", "up", 14) +
+          paPath([[360, 120], [430, 58]], "up") + paLeg(430, 58, 520, 124, "down") + paText(560, 96, "Terminate", "down", 14) +
+          soft(48, 176, 120, 64, "pa-zone") + paPath([[60, 220], [100, 188], [150, 214]], "ink") + paText(230, 214, "Hold", "gold", 14) +
+          soft(360, 176, 100, 64, "pa-zone") + paLeg(430, 214, 520, 168, "up") + paText(575, 214, "Break", "up", 14),
+          "Four trades: continuation, termination, holding an edge, and breaking an edge."
+        );
+      },
+      "ga-season": function () {
+        return paFrame(
+          paPath([[40, 210], [120, 150], [180, 180], [270, 90], [340, 120], [450, 48]], "up") +
+          paDot(340, 120, "up") +
+          paDot(270, 90, "down") +
+          paText(250, 72, "Out of season", "down", 13) +
+          paText(360, 148, "In season", "up", 14) +
+          paText(320, 270, "Markup: buy the pullback", "muted", 15),
+          "An uptrend. A small high is marked out of season. The pullback is marked in season."
+        );
+      },
+      "ga-fail-cycle": function () {
+        return paFrame(
+          paLeg(40, 48, 150, 150, "down") +
+          zone(150, 132, 250, 78) +
+          paPath([[168, 176], [230, 150], [290, 186], [360, 160]], "ink") +
+          paLeg(360, 160, 520, 236, "down") +
+          paH(150, 400, 210, "gold dash") +
+          paText(250, 112, "Not accumulation", "down", 15) +
+          paText(470, 268, "Markdown continues", "down", 14),
+          "A drop, a range, then a break under the floor. The down arrow stops below the range."
+        );
+      },
+      "ga-season-map": function () {
+        return paFrame(
+          zone(36, 36, 270, 96) + paText(171, 78, "Markup", "ink", 16) + paText(171, 106, "Continuation", "up", 14) +
+          zone(334, 36, 270, 96) + paText(469, 78, "Climax", "ink", 16) + paText(469, 106, "Termination", "down", 14) +
+          zone(36, 160, 270, 96) + paText(171, 202, "Range", "ink", 16) + paText(171, 230, "Hold the edges", "gold", 14) +
+          zone(334, 160, 270, 96) + paText(469, 202, "Break holds", "ink", 16) + paText(469, 230, "New trend", "up", 14),
+          "Four phase cards naming the trade that belongs in each phase."
+        );
+      },
+      "ga-hhhl": function () {
+        return paFrame(
+          cont() +
+          paText(128, py(112) - 14, "High", "up", 13) +
+          paText(292, py(120) - 16, "Higher high", "up", 13) +
+          paText(190, py(108) + 24, "Low", "down", 13) +
+          paText(400, py(114) + 22, "Higher low", "down", 13),
+          "An uptrend path with a higher high and a higher low."
+        );
+      },
+      "ga-pb-plan": function () {
+        return paFrame(
+          cont() +
+          paLeg(368, py(114), 430, py(116), "up") +
+          paH(455, 575, py(112.5), "down") +
+          paText(590, py(112.5) + 4, "112.5", "down", 13, "end") +
+          paH(40, 210, py(108), "muted dash") +
+          paText(48, py(108) + 18, "108", "muted", 13, "start") +
+          paText(430, py(116) - 12, "115", "up", 13) +
+          paText(368, py(114) + 20, "114", "down", 12),
+          "The same uptrend. Entry turns up from 114. The stop line sits at 112.5, above the 108 swing."
+        );
+      },
+      "ga-complex": function () {
+        return paFrame(
+          paPath([[52, py(100)], [128, py(112)], [190, py(108)], [292, py(120)], [350, py(116)], [410, py(119)], [468, py(115)], [520, py(117)], [562, py(114.5)]], "ink") +
+          paLeg(562, py(114.5), 618, py(123), "up") +
+          paH(280, 620, py(108), "gold dash") +
+          paText(470, py(108) + 18, "108 holds", "gold", 13) +
+          paText(520, py(123) - 16, "With trend", "up", 13),
+          "After the impulse, a tightening coil stays above 108, then breaks with the old trend."
+        );
+      },
+      "ga-quality": function () {
+        return paFrame(
+          paPath([[320, 36], [320, 250]], "thin muted") +
+          paLeg(36, 200, 110, 80, "up") + paLeg(110, 80, 150, 112, "down") + paLeg(150, 112, 250, 48, "up") +
+          paText(150, 230, "Healthy", "up", 15) +
+          paPath([[350, 170], [400, 130], [450, 160], [500, 124], [545, 155], [590, 118]], "ink") +
+          paText(480, 230, "Tired", "down", 15) +
+          paText(150, 268, "Long push, short pause", "muted", 12) +
+          paText(480, 268, "Overlap, smaller pushes", "muted", 12),
+          "A clean impulse-and-pause trend beside a choppy, overlapping trend."
+        );
+      },
+      "ga-measured": function () {
+        return paFrame(
+          cont() +
+          paPath([[52, py(100)], [52, py(120)]], "gold thin dash") +
+          paText(36, py(110), "20", "gold", 12, "start") +
+          paProject([[368, py(114)], [560, py(134)]], "up thin", "134") +
+          paH(500, 610, py(120), "gold dash") +
+          paText(590, py(120) + 16, "120", "gold", 13, "end"),
+          "The 100 to 120 impulse is projected from 114 toward 134. A nearer line marks 120."
+        );
+      },
+      "ga-zones": function () {
+        return paFrame(
+          soft(80, ry(50.8), 480, ry(49.4) - ry(50.8), "pa-gold-soft") +
+          paH(80, 560, ry(50), "down thin") +
+          paPath([[70, ry(54)], [160, ry(50.2)], [250, ry(53)], [360, ry(49.8)], [470, ry(52.5)], [560, ry(50.4)]], "ink") +
+          paText(160, ry(50.8) - 16, "Zone", "gold", 16) +
+          paText(400, ry(50) + 22, "Not one price", "down", 13),
+          "Turns cluster in a band. A hairline through the band is marked as too exact."
+        );
+      },
+      "ga-middle": function () {
+        return paFrame(
+          soft(70, 70, 500, 150, "pa-zone") +
+          soft(70, 70, 500, 36, "pa-soft-down") +
+          soft(70, 184, 500, 36, "pa-soft-up") +
+          paText(320, 94, "Ceiling", "down", 14) +
+          paText(320, 208, "Floor", "up", 14) +
+          paText(320, 154, "Skip", "muted", 18) +
+          paPath([[100, 168], [180, 100], [280, 176], [380, 108], [480, 170], [540, 120]], "ink"),
+          "A range with the ceiling and floor marked and the middle labeled skip."
+        );
+      },
+      "ga-fail-test": function () {
+        return paFrame(
+          soft(60, ry(51), 360, ry(49.4) - ry(51), "pa-gold-soft") +
+          paPath([[70, ry(54)], [130, ry(51)], [180, ry(53)], [220, ry(49.2)]], "ink") +
+          paDot(220, ry(49.2), "down") +
+          paLeg(220, ry(49.2), 360, ry(56), "up") +
+          paProject([[360, ry(56)], [520, ry(58)]], "up thin", "58") +
+          paH(250, 360, ry(48.7), "down") +
+          paText(300, ry(48.7) + 16, "Stop 48.7", "down", 12) +
+          paText(150, ry(51) - 14, "50", "gold", 13),
+          "Price pokes to 49.2 under support and snaps back. The stop sits under the poke. A dashed arrow points toward 58."
+        );
+      },
+      "ga-retests": function () {
+        return paFrame(
+          soft(40, 150, 560, 36, "pa-gold-soft") +
+          paPath([[70, 120], [110, 158], [160, 110]], "ink") +
+          paPath([[230, 100], [280, 176], [330, 120]], "ink") +
+          paPath([[400, 90], [470, 210], [530, 150]], "down") +
+          paText(120, 250, "Sharp reject", "up", 13) +
+          paText(280, 250, "Deeper", "gold", 13) +
+          paText(470, 250, "Floor eaten", "down", 13),
+          "Three tests of one zone. Each dip goes deeper than the one before."
+        );
+      },
+      "ga-absorb": function () {
+        return paFrame(
+          paLeg(36, 200, 180, 70, "up") +
+          zone(180, 78, 280, 110) +
+          paPath([[200, 160], [260, 100], [320, 168], [390, 108], [440, 150]], "ink") +
+          paText(320, 64, "Balance", "muted", 14) +
+          paText(120, 250, "Old trend", "up", 13) +
+          paText(480, 250, "Absorbed", "muted", 13),
+          "A rising leg runs into a sideways box and stays inside it."
+        );
+      },
+      "ga-r2t": function () {
+        return paFrame(
+          zone(36, 130, 160, 78) +
+          paPath([[48, 176], [90, 146], [130, 184], [168, 160]], "ink") +
+          paLeg(168, 160, 260, 70, "up") +
+          paPath([[260, 70], [320, 102]], "down") +
+          paLeg(320, 102, 430, 48, "up") +
+          paText(116, 118, "80–88", "gold", 13) +
+          paText(360, 130, "Stays outside", "up", 14),
+          "Price leaves a box and the first pullback holds above the box."
+        );
+      },
+      "ga-t2r": function () {
+        return paFrame(
+          paLeg(36, 210, 140, 120, "up") +
+          paLeg(140, 120, 200, 156, "down") +
+          paLeg(200, 156, 280, 90, "up") +
+          zone(300, 78, 250, 90) +
+          paPath([[320, 140], [380, 100], [440, 148], [510, 112]], "muted") +
+          paText(425, 64, "Overlap", "muted", 14) +
+          paText(140, 260, "Retire continuation", "down", 14),
+          "A trend's pushes shrink into a sideways overlap box."
+        );
+      },
+      "ga-reverse": function () {
+        return paFrame(
+          paPath([[36, 200], [110, 140], [170, 170], [250, 80], [320, 110]], "up") +
+          paLeg(320, 110, 400, 36, "down") +
+          paLeg(400, 36, 500, 170, "down") +
+          paPath([[500, 170], [555, 130]], "gold") +
+          paLeg(555, 130, 610, 176, "down") +
+          paText(430, 28, "Climax", "down", 13) +
+          paText(575, 112, "Anti", "gold", 14) +
+          paH(230, 360, 186, "gold dash") +
+          paText(80, 260, "Swing holds until it breaks", "muted", 13),
+          "An uptrend climaxes, breaks the last swing, and the first bounce is marked Anti."
+        );
+      },
+      "ga-failrev": function () {
+        return paFrame(
+          paPath([[36, 80], [120, 130], [190, 90], [270, 150]], "up") +
+          paLeg(270, 150, 360, 210, "down") +
+          paH(240, 420, 168, "gold dash") +
+          paLeg(360, 210, 520, 70, "up") +
+          paText(300, 156, "Broken", "down", 13) +
+          paText(470, 56, "Reclaimed", "up", 14) +
+          paText(320, 270, "Same trend resumes", "muted", 14),
+          "A break under a dashed level fails, and price reclaims it. The up arrow stops at the new high."
+        );
+      },
+      "ga-sequence": function () {
+        return paFrame(
+          zone(28, 150, 100, 56) + paText(78, 140, "1", "ink", 13) +
+          paLeg(120, 176, 210, 80, "up") + paText(180, 64, "2", "up", 13) +
+          zone(230, 70, 120, 70) + paText(290, 58, "3", "muted", 13) +
+          paLeg(350, 100, 450, 190, "down") + paText(470, 200, "4", "down", 13) +
+          paText(78, 240, "80–88", "gold", 12) +
+          paText(180, 240, "Holds", "up", 12) +
+          paText(290, 240, "104–110", "muted", 12) +
+          paText(450, 240, "Break 104", "down", 12),
+          "One sequence: a box, a break that holds, overlap, then a break the other way."
+        );
+      },
+      "ga-tpl-fail": function () {
+        return paFrame(
+          paH(48, 460, 150, "gold dash") +
+          paPath([[60, 110], [140, 90], [210, 130]], "ink") +
+          paLeg(210, 130, 300, 210, "down") +
+          paLeg(300, 210, 470, 70, "up") +
+          paDot(300, 210, "down") +
+          paH(320, 470, 228, "down") +
+          paText(400, 248, "Stop beyond poke", "down", 13) +
+          paText(120, 176, "Major level", "gold", 13) +
+          paText(430, 56, "Back inside", "up", 14),
+          "A poke through a major level snaps back. The stop line is beyond the poke, and the up arrow ends on the return."
+        );
+      },
+      "ga-tpl-pb": function () {
+        return paFrame(
+          paH(40, 420, 168, "gold") +
+          paText(80, 156, "Old ceiling", "gold", 13) +
+          paPath([[48, 210], [130, 120], [200, 150], [280, 70]], "up") +
+          paLeg(280, 70, 360, 160, "down") +
+          paLeg(360, 160, 500, 64, "up") +
+          paDot(360, 160, "up") +
+          paH(380, 520, 186, "down") +
+          paText(470, 206, "Stop", "down", 13) +
+          paText(200, 260, "Now support", "up", 14),
+          "An uptrend pulls back to a former ceiling. The buy arrow starts at that test and the stop is underneath."
+        );
+      },
+      "ga-tpl-ltf": function () {
+        return paFrame(
+          paPath([[320, 28], [320, 250]], "thin muted") +
+          paPath([[36, 190], [100, 120], [150, 160], [230, 80]], "up") +
+          paText(140, 48, "Higher", "ink", 14) +
+          paPath([[350, 80], [400, 140], [450, 110], [490, 160]], "down") +
+          paLeg(490, 160, 590, 90, "up") +
+          paText(480, 48, "Lower break", "up", 14) +
+          paH(500, 600, 176, "down") +
+          paText(150, 260, "Wide stop", "muted", 13) +
+          paText(500, 260, "Tight stop", "down", 13),
+          "The same pullback. The right panel is the lower timeframe break, with a tighter stop."
+        );
+      },
+      "ga-tpl-anti": function () {
+        return paFrame(
+          paPath([[320, 28], [320, 250]], "thin muted") +
+          paPath([[40, 180], [90, 100], [140, 140], [180, 120], [210, 150], [250, 110]], "ink") +
+          paLeg(250, 110, 300, 70, "up") +
+          paText(150, 48, "Complex pause", "ink", 14) +
+          paText(150, 260, "Old trend intact", "up", 12) +
+          paPath([[350, 70], [420, 150], [480, 100]], "down") +
+          paLeg(480, 100, 560, 160, "gold") +
+          paLeg(560, 160, 610, 110, "down") +
+          paText(480, 48, "Anti", "gold", 14) +
+          paText(490, 260, "Old trend broken", "down", 12),
+          "Left: a coil still inside the old trend. Right: the first pullback after the trend has broken."
+        );
+      },
+      "ga-tpl-bo": function () {
+        return paFrame(
+          zone(28, 70, 150, 80) + paLeg(150, 120, 210, 48, "up") + paText(110, 180, "In the base", "ink", 13) +
+          zone(230, 90, 120, 70) + paPath([[250, 140], [300, 110]], "up") + paPath([[300, 110], [340, 130]], "down") + paLeg(340, 130, 400, 60, "up") + paText(320, 190, "First pullback", "up", 13) +
+          zone(430, 100, 120, 70) + paPath([[450, 140], [510, 70]], "up") + paLeg(510, 70, 590, 150, "down") + paText(530, 200, "Failed break", "down", 13),
+          "Three breakout templates: enter in the base, on the first pullback, or on the failed break back into the box."
+        );
+      },
+      "ga-ma": function () {
+        return paFrame(
+          paPath([[40, 200], [120, 150], [180, 176], [260, 110], [330, 140], [420, 70], [500, 100], [580, 48]], "up") +
+          paPath([[40, 188], [140, 160], [240, 132], [360, 108], [480, 86], [590, 70]], "gold") +
+          paDot(330, 140, "gold") +
+          paText(300, 40, "Still center", "gold", 16) +
+          paText(360, 168, "Pullback meets it", "ink", 13) +
+          paText(320, 270, "A cross alone is not an entry", "muted", 14),
+          "A rising average through the middle of a trend. A pullback touches it and turns."
+        );
+      },
+      "ga-channel": function () {
+        return paFrame(
+          paPath([[40, 200], [600, 90]], "gold thin") +
+          paPath([[40, 150], [600, 40]], "gold thin") +
+          paPath([[48, 188], [140, 160], [220, 170], [320, 120], [420, 128], [520, 52]], "up") +
+          paDot(520, 52, "down") +
+          paText(500, 36, "Don't chase", "down", 14) +
+          paText(200, 250, "Far band after a long push", "muted", 14),
+          "Price tags the upper channel after a long rise. That tag is marked do not chase."
+        );
+      },
+      "ga-macd": function () {
+        return paFrame(
+          paPath([[40, 70], [140, 46], [220, 90], [300, 70], [380, 100]], "ink") +
+          paLeg(380, 100, 470, 64, "up") +
+          paText(160, 36, "Pullback turns", "ink", 13) +
+          paH(40, 600, 210, "muted thin") +
+          '<rect x="80" y="210" width="22" height="40" rx="2" class="pa-fill down"/>' +
+          '<rect x="140" y="210" width="22" height="28" rx="2" class="pa-fill down"/>' +
+          '<rect x="200" y="210" width="22" height="16" rx="2" class="pa-fill down"/>' +
+          '<rect x="280" y="196" width="22" height="14" rx="2" class="pa-fill up"/>' +
+          '<rect x="340" y="182" width="22" height="28" rx="2" class="pa-fill up"/>' +
+          '<rect x="400" y="168" width="22" height="42" rx="2" class="pa-fill up"/>' +
+          paText(360, 270, "Histogram turns with the trend", "muted", 13),
+          "Price turns up from a pullback while the histogram bars flip from down to up."
+        );
+      },
+      "ga-mtf": function () {
+        return paFrame(
+          paPath([[320, 36], [320, 250]], "thin muted") +
+          paLeg(70, 210, 230, 60, "up") +
+          paText(150, 44, "Higher", "up", 16) +
+          paPath([[360, 80], [420, 150], [470, 120]], "down") +
+          paLeg(470, 120, 580, 80, "up") +
+          paText(490, 210, "Times the entry", "ink", 14) +
+          paText(150, 260, "Names the direction", "muted", 13),
+          "A large higher-timeframe rise beside a small pullback entry. The big arrow stops inside its panel."
+        );
+      },
+      "ga-confirm-ex": function () {
+        return paFrame(
+          paPath([[320, 40], [320, 230]], "thin muted") +
+          paPath([[40, 180], [100, 120], [150, 150], [230, 80]], "up") +
+          paPath([[50, 170], [140, 140], [230, 110]], "gold") +
+          paText(140, 48, "Daily holds", "up", 15) +
+          '<circle cx="150" cy="210" r="16" class="pa-dot up"/>' +
+          paText(150, 216, "OK", "on", 12) +
+          paPath([[360, 90], [430, 150], [520, 70]], "down") +
+          paH(350, 560, 160, "down") +
+          paText(460, 48, "Swing broken", "down", 15) +
+          paText(460, 250, "Hourly uptick loses", "muted", 13),
+          "Left: a pullback holds the average. Right: a broken swing overrules a lower-timeframe uptick."
+        );
+      },
+      "ga-stop": function () {
+        return paFrame(
+          paPath([[60, 80], [180, 150], [300, 90]], "up") +
+          paDot(180, 150, "down") +
+          paH(150, 280, 150, "muted dash") +
+          paText(300, 146, "On the pivot", "muted", 13, "start") +
+          paH(160, 340, 186, "down") +
+          paText(360, 190, "Beyond noise", "down", 14, "start") +
+          paText(320, 260, "The idea is wrong past this line", "muted", 14),
+          "A pivot with a tight line on it and the real stop beyond the noise."
+        );
+      },
+      "ga-targets": function () {
+        return paFrame(
+          paDot(80, 200, "up") +
+          paLeg(80, 200, 220, 150, "up") +
+          paH(200, 600, 150, "gold") +
+          paText(520, 140, "120 prior high", "gold", 14, "end") +
+          paProject([[220, 150], [420, 70]], "up thin", "134") +
+          paText(80, 230, "Entry", "up", 13) +
+          paText(320, 270, "Structure first, empty space never", "muted", 14),
+          "A solid arrow reaches the prior high. A dashed arrow continues toward the measured move and stops there."
+        );
+      },
+      "ga-active": function () {
+        return paFrame(
+          soft(60, 150, 420, 48, "pa-soft-down") +
+          paH(60, 520, 174, "muted dash") +
+          paText(560, 178, "Entry", "muted", 13, "end") +
+          paH(60, 520, 96, "up") +
+          paText(80, 86, "1R", "up", 14, "start") +
+          paDot(300, 96, "up") +
+          paText(300, 230, "Entry is still inside the noise", "down", 14) +
+          paText(300, 258, "Do not park the stop there yet", "muted", 13),
+          "The entry sits inside a noise band. The 1R line is above that band."
+        );
+      },
+      "ga-onebet": function () {
+        return paFrame(
+          paLeg(50, 180, 180, 70, "up") +
+          paLeg(250, 180, 380, 70, "up") +
+          paPath([[40, 200], [200, 200], [200, 50], [40, 50], [40, 200]], "gold thin") +
+          paPath([[230, 200], [400, 200], [400, 50], [230, 50], [230, 200]], "gold thin") +
+          paPath([[200, 120], [230, 120]], "gold") +
+          paText(480, 110, "One bet", "gold", 18) +
+          paText(320, 260, "They move together", "muted", 14),
+          "Two rising markets bracketed together and labeled as one bet."
+        );
+      },
+      "ga-manage-ex": function () {
+        return paFrame(
+          cont() +
+          paLeg(368, py(114), 460, py(117.5), "up") +
+          paH(470, 600, py(112.5), "down") +
+          paText(590, py(112.5) + 4, "Stop", "down", 12, "end") +
+          paH(470, 600, py(117.5), "up") +
+          paText(590, py(117.5) - 6, "117.5", "up", 12, "end") +
+          paH(500, 620, py(120), "gold dash") +
+          paText(610, py(120) + 14, "120", "gold", 12, "end") +
+          paText(200, 270, "Sell a third at 1R", "muted", 14),
+          "The continuation path with the stop, the 117.5 partial, and the 120 target."
+        );
+      },
+      "ga-fraction": function () {
+        return paFrame(
+          zone(50, 90, 540, 48) +
+          soft(50, 90, 54, 48, "pa-soft-up") +
+          paText(77, 120, "0.5%", "up", 12) +
+          paText(360, 120, "The rest stays out of this trade", "ink", 15) +
+          paLeg(320, 160, 320, 200, "ink") +
+          paText(320, 236, "Then divide by the stop", "muted", 15),
+          "A thin slice of a bar is the fraction at risk. An arrow points from that choice down to sizing."
+        );
+      },
+      "ga-size-ex": function () {
+        return paFrame(
+          zone(28, 100, 160, 78) + paText(108, 134, "Risk", "muted", 13) + paText(108, 158, "$100", "ink", 18) +
+          paLeg(188, 140, 230, 140, "ink") +
+          zone(238, 100, 160, 78) + paText(318, 134, "Per unit", "muted", 13) + paText(318, 158, "$50", "ink", 18) +
+          paLeg(398, 140, 440, 140, "ink") +
+          zone(448, 100, 160, 78) + paText(528, 134, "Size", "muted", 13) + paText(528, 158, "2", "up", 22) +
+          paText(320, 250, "100 divided by 50", "muted", 15),
+          "Three cards: 100 dollars of risk, 50 dollars per contract, size 2. Arrows stop at the next card."
+        );
+      },
+      "ga-ruin": function () {
+        return paFrame(
+          paPath([[320, 36], [320, 240]], "thin muted") +
+          paPath([[50, 160], [110, 150], [170, 158], [230, 146]], "up") +
+          paText(140, 70, "Risk 0.5%", "up", 15) +
+          paText(140, 100, "About 95% left", "up", 13) +
+          paLeg(360, 70, 560, 210, "down") +
+          paText(470, 56, "Risk 5%", "down", 15) +
+          paText(480, 248, "About 60% left", "down", 14),
+          "Ten small losses barely dent a curve. Ten large losses drop it. The down arrow ends at the lower curve."
+        );
+      },
+      "ga-misrisk": function () {
+        return paFrame(
+          paPath([[40, 80], [90, 140], [130, 100], [170, 150], [210, 110]], "ink") +
+          paH(50, 230, 132, "down") +
+          paText(140, 180, "Inside noise", "down", 14) +
+          paText(140, 210, "Same $100", "muted", 13) +
+          paPath([[360, 70], [430, 130], [500, 90], [580, 140]], "up") +
+          paH(370, 590, 168, "up") +
+          paText(470, 200, "Past structure", "up", 14) +
+          paText(470, 230, "Same $100", "muted", 13) +
+          paText(320, 270, "Tight is not small if you size up", "muted", 14),
+          "Both stops risk the same dollars. The left stop sits in the wicks. The right stop sits beyond structure."
+        );
+      },
+      "ga-gaps": function () {
+        return paFrame(
+          paH(40, 360, 150, "down") +
+          paText(120, 138, "Stop", "down", 14) +
+          paCandle(250, 120, 130, 148, 160) +
+          paCandle(430, 60, 70, 100, 200) +
+          paLeg(300, 140, 400, 90, "down") +
+          paText(470, 48, "Opens through", "down", 14) +
+          paText(320, 260, "The planned loss was the minimum", "muted", 14),
+          "A stop line, then a later bar that opens beyond it. The arrow stops on that bar."
+        );
+      },
+      "ga-ex-cont": function () {
+        return paFrame(
+          cont() +
+          paLeg(368, py(114), 450, py(118), "up") +
+          paH(470, 610, py(112.5), "down") +
+          paText(600, py(112.5) + 5, "112.5", "down", 12, "end") +
+          paH(500, 620, py(120), "gold") +
+          paText(610, py(120) - 8, "120", "gold", 12, "end") +
+          paProject([[450, py(118)], [600, py(134)]], "up thin", "") +
+          paText(80, 40, "Markup", "up", 14, "start") +
+          paText(200, 270, "In-season continuation", "muted", 14),
+          "The full continuation plan: entry off 114, stop 112.5, target 120, dashed runner toward 134."
+        );
+      },
+      "ga-ex-term": function () {
+        return paFrame(
+          paPath([[40, 190], [600, 150]], "gold thin") +
+          paPath([[40, 210], [600, 170]], "gold thin") +
+          paPath([[50, 200], [140, 176], [210, 190], [290, 168], [360, 180]], "up") +
+          paLeg(360, 180, 470, 48, "down") +
+          paLeg(470, 48, 580, 160, "down") +
+          paText(430, 36, "About 2×", "down", 14) +
+          paText(540, 190, "Back under", "down", 13) +
+          paText(200, 260, "Normal legs stayed in the channel", "muted", 13),
+          "Normal pushes stay inside a channel. One spike about twice as tall fails back under the prior high."
+        );
+      },
+      "ga-ex-fail2": function () {
+        return paFrame(
+          paH(40, 400, ry(50), "gold dash") +
+          paPath([[60, ry(54)], [140, ry(51)], [200, ry(49.2)]], "ink") +
+          paDot(200, ry(49.2), "down") +
+          paPath([[200, ry(49.2)], [280, ry(51)]], "up") +
+          paLeg(280, ry(51), 430, ry(46.5), "down") +
+          paText(300, ry(51) - 16, "Bought", "up", 13) +
+          paText(460, ry(46.5) + 20, "Exit", "down", 16) +
+          paText(140, 40, "50", "gold", 14),
+          "A snap back above 50 fails. The next push closes through the poke and the down arrow ends at the exit."
+        );
+      },
+      "ga-ex-para": function () {
+        return paFrame(
+          paCandle(80, 170, 190, 176, 200) +
+          paCandle(140, 150, 176, 160, 190) +
+          paCandle(210, 90, 160, 110, 170) +
+          paCandle(280, 40, 100, 55, 120) +
+          paText(250, 28, "No entry", "down", 14) +
+          paLeg(320, 70, 430, 150, "down") +
+          paH(400, 520, 46, "down") +
+          paText(530, 50, "Stop", "down", 13, "start") +
+          paText(460, 190, "Only after it fails", "muted", 14),
+          "Bars go vertical. No buy is marked. A later failure arrow stops above a stop line at the high."
+        );
+      },
+      "ga-ex-anti": function () {
+        return paFrame(
+          paPath([[36, 70], [120, 120], [190, 90], [260, 160]], "down") +
+          paH(40, 300, py(108), "gold dash") +
+          paText(70, py(108) - 10, "108", "gold", 13, "start") +
+          paLeg(260, 160, 360, py(108) + 8, "down") +
+          paPath([[360, py(108) + 8], [450, py(112)]], "gold") +
+          paLeg(450, py(112), 560, py(104), "down") +
+          paH(470, 590, py(112) - 14, "down") +
+          paText(580, py(112) - 20, "Stop", "down", 12, "end") +
+          paText(470, py(112) + 22, "112", "gold", 13),
+          "108 breaks, price bounces to 112, and the short arrow leaves that failure. The stop is above 112."
+        );
+      },
+      "ga-reinforce": function () {
+        return paFrame(
+          zone(40, 70, 240, 130) +
+          paText(160, 120, "Bad entry", "down", 16) +
+          paText(160, 156, "Gets paid", "up", 16) +
+          zone(360, 70, 240, 130) +
+          paText(480, 120, "Good entry", "up", 16) +
+          paText(480, 156, "Takes a loss", "down", 16) +
+          paText(320, 250, "Score the decision", "muted", 15),
+          "A bad entry is paid and a good entry loses. The payoff and the quality do not match."
+        );
+      },
+      "ga-bias": function () {
+        return paFrame(
+          paDot(80, 150, "up") + paDot(140, 150, "up") + paDot(200, 150, "up") +
+          paText(140, 110, "Last three", "up", 16) +
+          paDot(320, 170, "muted") + paDot(360, 180, "down") + paDot(400, 166, "up") + paDot(440, 176, "down") + paDot(480, 168, "up") + paDot(520, 182, "down") + paDot(560, 172, "up") +
+          paText(450, 130, "The real sample", "muted", 14) +
+          paText(320, 250, "Recent wins feel like the odds", "muted", 14),
+          "Three large recent wins beside a longer, mixed row of results."
+        );
+      },
+      "ga-urge": function () {
+        return paFrame(
+          zone(36, 90, 180, 80) + paText(126, 136, "Plan", "ink", 18) +
+          paLeg(220, 130, 360, 130, "down") +
+          paPath([[360, 70], [360, 190]], "down") +
+          paText(400, 126, "Pause", "down", 16, "start") +
+          paText(470, 160, "Chase stays here", "muted", 13, "start") +
+          paText(320, 250, "The urge stops at the pause", "muted", 14),
+          "An arrow leaves the plan and stops at a pause line. It does not cross into the chase."
+        );
+      },
+      "ga-intuition": function () {
+        return paFrame(
+          paPath([[40, 170], [80, 140], [110, 180], [150, 130], [190, 176], [230, 120], [270, 168]], "muted") +
+          paText(150, 80, "Reviewed", "ink", 16) +
+          paText(470, 120, "?", "down", 36) +
+          paText(470, 170, "Live hunch", "down", 14) +
+          paText(320, 250, "Intuition is earned after review", "muted", 14),
+          "A row of reviewed swings beside a single question mark labeled live hunch."
+        );
+      },
+      "ga-psych": function () {
+        return paFrame(
+          zone(36, 100, 160, 70) + paText(116, 142, "Plan", "ink", 16) +
+          paLeg(196, 135, 236, 135, "ink") +
+          zone(244, 100, 160, 70) + paText(324, 142, "Pause", "ink", 16) +
+          paLeg(404, 135, 444, 135, "ink") +
+          zone(452, 100, 150, 70) + paText(527, 142, "Review", "ink", 16) +
+          paText(320, 230, "Grade the decision, then stop if you broke a rule", "muted", 14),
+          "Plan, pause, and review, with arrows that stop at the next card."
+        );
+      },
+      "ga-process": function () {
+        return paFrame(
+          zone(24, 110, 120, 64) + paText(84, 148, "Plan", "ink", 15) +
+          paLeg(144, 142, 176, 142, "ink") +
+          zone(184, 110, 120, 64) + paText(244, 148, "Execute", "ink", 14) +
+          paLeg(304, 142, 336, 142, "ink") +
+          zone(344, 110, 120, 64) + paText(404, 148, "Record", "ink", 15) +
+          paLeg(464, 142, 496, 142, "ink") +
+          zone(504, 110, 112, 64) + paText(560, 148, "Review", "ink", 15) +
+          paText(320, 230, "The rules place the order", "muted", 15),
+          "Four steps in a loop's order. Each arrow stops at the next card."
+        );
+      },
+      "ga-record": function () {
+        return paFrame(
+          zone(36, 70, 568, 130) +
+          paText(80, 110, "Template", "muted", 13, "start") +
+          paText(230, 110, "Stop", "muted", 13, "start") +
+          paText(360, 110, "Risk", "muted", 13, "start") +
+          paText(490, 110, "Exit", "muted", 13, "start") +
+          paText(80, 150, "Pullback", "ink", 16, "start") +
+          paText(230, 150, "112.5", "ink", 16, "start") +
+          paText(360, 150, "$100", "ink", 16, "start") +
+          paText(490, 150, "120", "ink", 16, "start") +
+          paText(320, 250, "Numbers you can test", "muted", 14),
+          "One record row: template, stop, dollar risk, and exit."
+        );
+      },
+      "ga-stats": function () {
+        return paFrame(
+          zone(40, 70, 250, 120) +
+          paText(165, 120, "Planned", "muted", 14) +
+          paText(165, 156, "+$17", "up", 28) +
+          zone(350, 70, 250, 120) +
+          paText(475, 114, "Improvised", "muted", 14) +
+          paText(475, 150, "+$400", "down", 26) +
+          paText(475, 174, "Small sample", "down", 12) +
+          paText(320, 240, "Follow the seventeen", "muted", 15),
+          "Planned trades show plus 17 dollars. A larger improvised total is marked as a small sample."
+        );
+      },
+      "ga-split": function () {
+        return paFrame(
+          paPath([[320, 40], [320, 230]], "thin muted") +
+          paDot(120, 100, "up") + paDot(180, 140, "down") + paDot(150, 170, "up") +
+          paText(150, 60, "Followed plan", "up", 15) +
+          paDot(430, 90, "up") + paDot(500, 120, "up") + paDot(460, 160, "down") +
+          paText(470, 60, "Improvised", "down", 15) +
+          paText(150, 230, "This is the business", "up", 13) +
+          paText(470, 230, "Do not mix", "down", 13),
+          "Two separate clouds of trades. Planned results stay apart from improvised ones."
+        );
+      },
+      "ga-loop": function () {
+        return paFrame(
+          paText(70, 70, "Cycle", "ink", 15, "start") +
+          paLeg(150, 64, 200, 64, "ink") +
+          paText(210, 70, "Template", "ink", 15, "start") +
+          paLeg(320, 64, 370, 64, "ink") +
+          paText(380, 70, "Confirm", "ink", 15, "start") +
+          paText(70, 150, "Stop", "ink", 15, "start") +
+          paLeg(140, 144, 190, 144, "ink") +
+          paText(200, 150, "Size", "ink", 15, "start") +
+          paLeg(270, 144, 320, 144, "ink") +
+          paText(330, 150, "Review", "ink", 15, "start") +
+          paText(70, 230, "Educational only", "muted", 16, "start"),
+          "The course loop: cycle, template, confirm, stop, size, and review."
+        );
+      }
+    };
+  }
+
 })();

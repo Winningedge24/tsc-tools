@@ -16,7 +16,9 @@ Open the shelf and pick a course.
 
 **Grimes: Deep Dive** is the intermediate Adam Grimes book. Same cards. It picks up where Price Action leaves off: expectancy, regime turns (springs, upthrusts, climaxes), two-leg pullbacks and the anti, failure tests at major highs and lows, ATR and Keltner channels, position-size math, and MAE / MFE.
 
-The app is static: `index.html`, `styles.css`, `app.js`, [`book.json`](book.json), [`indicators.json`](indicators.json), [`ict.json`](ict.json), [`grimes.json`](grimes.json), and [`grimes-deep.json`](grimes-deep.json). The sticky menu and page colors come from the shared site sheet at `../assets/site.css`. There is no account. Progress for all five courses stays in `localStorage` on your device. Nothing calls an AI model or a live data API.
+**Grimes Advanced** walks *The Art and Science of Technical Analysis* one chapter at a time. The course home is a part list. Each part is one book chapter, with its own pictures, a worked example, and a short quiz. Progress is saved per part.
+
+The app is static: `index.html`, `styles.css`, `app.js`, [`book.json`](book.json), [`indicators.json`](indicators.json), [`ict.json`](ict.json), [`grimes.json`](grimes.json), [`grimes-deep.json`](grimes-deep.json), and [`grimes-advanced.json`](grimes-advanced.json). The sticky menu and page colors come from the shared site sheet at `../assets/site.css`. There is no account. Progress for all six courses stays in `localStorage` on your device. Nothing calls an AI model or a live data API.
 
 [`trading_class.py`](../trading_class.py) can post one Trading Words chapter to Discord. The action is `workflow_dispatch` only until a sample is approved. Pass `--book` to preview another course instead.
 
@@ -26,4 +28,5 @@ python trading_class.py --book trading-class/indicators.json --lesson 1 --render
 python trading_class.py --book trading-class/ict.json --lesson 1 --render /tmp/ict1.md
 python trading_class.py --book trading-class/grimes.json --lesson 1 --render /tmp/grimes1.md
 python trading_class.py --book trading-class/grimes-deep.json --lesson 1 --render /tmp/grimes-deep1.md
+python trading_class.py --book trading-class/grimes-advanced.json --lesson 1 --render /tmp/grimes-advanced1.md
 ```
