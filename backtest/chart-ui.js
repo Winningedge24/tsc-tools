@@ -1165,6 +1165,7 @@
       var state = { pan: null, scale: null, pinch: null };
       var touchPts = {};
       var swipe = null;
+      var touchGesture = null;
       try { chart.applyOptions(chartGestureOptions()); } catch (err) { /* chart not ready */ }
       try {
         chart.applyOptions({
@@ -1219,6 +1220,9 @@
           if (prior >= 1) {
             state.pan = null;
             state.scale = null;
+            if (touchGesture && touchGesture.mode === "cross") clearTouchCrosshair(chart, el);
+            endTouchGesture(touchGesture);
+            touchGesture = null;
             cancelChartSwipe(swipe);
             swipe = null;
             var range = null;
@@ -1251,27 +1255,12 @@
         if (zone.onPrice || zone.onTime) return;
         if (!touch && event.button != null && event.button !== 0) return;
         if (touch && document.body.classList.contains("bt-mobile-replay")) {
-          cancelChartSwipe(swipe);
-          swipe = armChartSwipe(event, {
-            onHorizontal: function () {
-              beginChartPan(state, {
-                pointerId: event.pointerId,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                button: 0,
-                timeOnly: true
-              }, el, chart);
-            },
-            onFree: function () {
-              beginChartPan(state, {
-                pointerId: event.pointerId,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                button: 0,
-                timeOnly: false
-              }, el, chart);
-            }
+          endTouchGesture(touchGesture);
+          touchGesture = armTouchGesture(event.pointerId, event.clientX, event.clientY, function (gesture) {
+            moveTouchCrosshair(chart, el, paneSeriesOf(pane), gesture.x, gesture.y);
           });
+          try { el.setPointerCapture(event.pointerId); } catch (errG) { /* ignore */ }
+          event.preventDefault();
           return;
         }
         beginChartPan(state, event, el, chart);
@@ -1297,12 +1286,22 @@
           event.preventDefault();
           return;
         }
-        if (swipe && event.pointerType === "touch" && swipe.id === event.pointerId && swipe.mode !== "done") {
-          var swipeMode = stepChartSwipe(swipe, event);
-          if (swipeMode === "pending") return;
-          if (swipeMode === "y") {
-            applySwipeScroll(swipe, event);
+        if (touchGesture && event.pointerType === "touch" && touchGesture.id === event.pointerId && touchGesture.mode !== "done") {
+          var touchMode = stepTouchGesture(touchGesture, event);
+          if (touchMode === "pending") return;
+          if (touchMode === "cross") {
+            moveTouchCrosshair(chart, el, paneSeriesOf(pane), event.clientX, event.clientY);
+            event.preventDefault();
             return;
+          }
+          if (touchMode === "pan" && (!state.pan || state.pan.id !== event.pointerId)) {
+            beginChartPan(state, {
+              pointerId: event.pointerId,
+              clientX: touchGesture.x,
+              clientY: touchGesture.y,
+              button: 0,
+              timeOnly: false
+            }, el, chart);
           }
         }
         if (!state.pan || state.pan.id !== event.pointerId) {
@@ -1318,6 +1317,11 @@
         event.preventDefault();
       }, true);
       function endPointer(event) {
+        if (event && touchGesture && touchGesture.id === event.pointerId) {
+          if (touchGesture.mode === "cross") clearTouchCrosshair(chart, el);
+          endTouchGesture(touchGesture);
+          touchGesture = null;
+        }
         if (event && swipe && swipe.id === event.pointerId) {
           cancelChartSwipe(swipe);
           swipe = null;
@@ -1363,12 +1367,15 @@
           event.stopPropagation();
           return;
         }
-        if (state.pinch || state.scale || (swipe && (swipe.mode === "x" || swipe.mode === "free"))) {
+        if (event.touches && event.touches.length > 1) {
           if (event.cancelable) event.preventDefault();
           event.stopPropagation();
           return;
         }
-        blockIdleChartScroll(event, swipe);
+        if (event.cancelable) event.preventDefault();
+        if (state.pinch || state.scale || (touchGesture && touchGesture.mode !== "done")) {
+          event.stopPropagation();
+        }
       }, { capture: true, passive: false });
       el.addEventListener("wheel", function (event) {
         var zone = axisZone(chart, el, event);
@@ -2034,6 +2041,7 @@
     function cancelSplitHold(split, hold) {
       if (!hold || hold.done) return;
       hold.done = true;
+      try { split.releasePointerCapture(hold.id); } catch (err) { /* capture already released */ }
       clearTimeout(hold.timer);
       split.removeEventListener("pointermove", hold.onMove);
       split.removeEventListener("pointerup", hold.onUp);
@@ -2042,6 +2050,7 @@
     }
 
     function armSplitHold(split, event) {
+      try { split.setPointerCapture(event.pointerId); } catch (err) { /* the pointer may already be captured */ }
       var hold = {
         id: event.pointerId,
         x: event.clientX,
@@ -5833,14 +5842,10 @@
       var t = event.touches && event.touches[0];
       if (!t) return;
       if (event.target && event.target.closest && event.target.closest("input, textarea, select, .bt-settings")) return;
-      var dy = swipeState ? t.clientY - swipeState.y : 0;
-      var dx = swipeState ? t.clientX - swipeState.x : 0;
       if (swipeState && (swipeState.mode === "x" || swipeState.mode === "free")) {
         event.preventDefault();
         return;
       }
-      if (Math.abs(dx) > Math.abs(dy) && dx * dx + dy * dy > SWIPE_LOCK_PX * SWIPE_LOCK_PX) return;
-      if (paneStackCanScroll(event.target, dy)) return;
       event.preventDefault();
     }
 
@@ -5881,6 +5886,113 @@
       swipe.mode = "done";
       if (swipe.timer) clearTimeout(swipe.timer);
       swipe.timer = 0;
+    }
+
+    var CROSS_HOLD_MS = 400;
+    var CROSS_SLOP = 8;
+
+    function paintTouchCrosshair(chart) {
+      if (!chart || !window.LightweightCharts) return;
+      var dotted = LightweightCharts.LineStyle.Dotted;
+      try {
+        chart.applyOptions({
+          crosshair: {
+            mode: LightweightCharts.CrosshairMode.Normal,
+            vertLine: {
+              color: "#ffffff",
+              width: 1,
+              style: dotted,
+              visible: true,
+              labelVisible: true,
+              labelBackgroundColor: "#14332f"
+            },
+            horzLine: {
+              color: "#ffffff",
+              width: 1,
+              style: dotted,
+              visible: true,
+              labelVisible: true,
+              labelBackgroundColor: "#14332f"
+            }
+          }
+        });
+      } catch (err) { /* chart gone */ }
+    }
+
+    function moveTouchCrosshair(chart, el, series, clientX, clientY) {
+      if (!chart || !el || !series) return null;
+      paintTouchCrosshair(chart);
+      var rect = el.getBoundingClientRect();
+      var x = clientX - rect.left;
+      var y = clientY - rect.top;
+      var time = null;
+      try { time = chart.timeScale().coordinateToTime(x); } catch (err) { time = null; }
+      if (time == null && S.painted && S.painted.length) {
+        var logical = null;
+        try { logical = chart.timeScale().coordinateToLogical(x); } catch (err2) { logical = null; }
+        if (logical != null && isFinite(logical)) {
+          var idx = Math.round(logical);
+          if (idx < 0) idx = 0;
+          if (idx >= S.painted.length) idx = S.painted.length - 1;
+          if (S.painted[idx]) time = S.painted[idx].time;
+        }
+      }
+      var price = null;
+      try { price = series.coordinateToPrice(y); } catch (err3) { price = null; }
+      if ((price == null || !isFinite(price)) && rect.height > 16) {
+        var clamped = Math.max(8, Math.min(rect.height - 8, y));
+        try { price = series.coordinateToPrice(clamped); } catch (err4) { price = null; }
+      }
+      if (time == null || price == null || !isFinite(price)) return null;
+      try { chart.setCrosshairPosition(price, time, series); } catch (err5) { return null; }
+      S.hover = timeIndex(S.painted, time);
+      renderLegendValues();
+      syncCrosshair({ time: time }, chart);
+      el.dataset.crosshair = String(time) + ":" + Number(price).toFixed(4);
+      el.dataset.crossX = String(Math.round(clientX));
+      el.dataset.crossY = String(Math.round(clientY));
+      return { time: time, price: price };
+    }
+
+    function clearTouchCrosshair(chart, el) {
+      if (chart) {
+        try { chart.clearCrosshairPosition(); } catch (err) { /* chart gone */ }
+      }
+      syncCrosshair(null, chart);
+      S.hover = null;
+      renderLegendValues();
+      if (el && el.dataset) {
+        delete el.dataset.crosshair;
+        delete el.dataset.crossX;
+        delete el.dataset.crossY;
+      }
+    }
+
+    function armTouchGesture(pointerId, x, y, onCross) {
+      var gesture = { id: pointerId, x: x, y: y, mode: "pending", timer: 0 };
+      gesture.timer = setTimeout(function () {
+        if (!gesture || gesture.mode !== "pending") return;
+        gesture.mode = "cross";
+        if (onCross) onCross(gesture);
+      }, CROSS_HOLD_MS);
+      return gesture;
+    }
+
+    function stepTouchGesture(gesture, event) {
+      if (!gesture || gesture.mode === "done" || gesture.mode === "cross" || gesture.mode === "pan") return gesture && gesture.mode;
+      var dx = event.clientX - gesture.x;
+      var dy = event.clientY - gesture.y;
+      if (dx * dx + dy * dy < CROSS_SLOP * CROSS_SLOP) return "pending";
+      if (gesture.timer) { clearTimeout(gesture.timer); gesture.timer = 0; }
+      gesture.mode = "pan";
+      return "pan";
+    }
+
+    function endTouchGesture(gesture) {
+      if (!gesture || gesture.mode === "done") return;
+      if (gesture.timer) clearTimeout(gesture.timer);
+      gesture.timer = 0;
+      gesture.mode = "done";
     }
 
     function armChartSwipe(event, hooks) {
@@ -6069,6 +6181,7 @@
       var timeZoom = null;
       var priceTap = null;
       var swipe = null;
+      var touchGesture = null;
 
       function pinchDistance(touches) {
         var dx = touches[0].clientX - touches[1].clientX;
@@ -6093,6 +6206,9 @@
         finishHold("cancel");
         cancelChartSwipe(swipe);
         swipe = null;
+        if (touchGesture && touchGesture.mode === "cross") clearTouchCrosshair(S.chart, el);
+        endTouchGesture(touchGesture);
+        touchGesture = null;
         endPan();
         scaleDrag = null;
         timeZoom = null;
@@ -6417,6 +6533,28 @@
         return moved;
       }
 
+      function advancePriceTouch(event) {
+        if (!touchGesture || event.pointerType !== "touch" || touchGesture.id !== event.pointerId || touchGesture.mode === "done") return false;
+        var mode = stepTouchGesture(touchGesture, event);
+        if (mode === "pending") return true;
+        if (mode === "cross") {
+          moveTouchCrosshair(S.chart, el, S.candle, event.clientX, event.clientY);
+          if (event.cancelable) event.preventDefault();
+          event.stopPropagation();
+          return true;
+        }
+        if (!panDrag || panDrag.id !== event.pointerId) {
+          beginPan({
+            pointerId: event.pointerId,
+            clientX: touchGesture.x,
+            clientY: touchGesture.y,
+            button: 0,
+            timeOnly: false
+          });
+        }
+        return false;
+      }
+
       function wantsChartPan(event) {
         if (draggingBracketLeg) return false;
         if (!mousePan(event) || onScaleChrome(event) || hitLine(event)) return false;
@@ -6540,6 +6678,9 @@
             finishHold("cancel");
             cancelChartSwipe(swipe);
             swipe = null;
+            if (touchGesture && touchGesture.mode === "cross") clearTouchCrosshair(S.chart, el);
+            endTouchGesture(touchGesture);
+            touchGesture = null;
             if (drawings) drawings.cancelGesture();
             endPan();
             scaleDrag = null;
@@ -6604,11 +6745,10 @@
         if (!drawHit && event.pointerType === "touch" && !timeScaleHit(event) && !priceAxisHit(event)) {
           var touchTool = drawings ? drawings.getTool() : "crosshair";
           if ((touchTool === "select" || touchTool === "crosshair") && !hitLine(event)) {
-            /* Price pane only: a one-finger drag pans time and price at once.
-               Indicator panes keep the direction lock and the hold-to-free-pan. */
-            cancelChartSwipe(swipe);
-            swipe = null;
-            beginPan(event);
+            endTouchGesture(touchGesture);
+            touchGesture = armTouchGesture(event.pointerId, event.clientX, event.clientY, function (gesture) {
+              moveTouchCrosshair(S.chart, el, S.candle, gesture.x, gesture.y);
+            });
             event.preventDefault();
             event.stopPropagation();
             return;
@@ -6648,6 +6788,7 @@
           event.stopPropagation();
           return;
         }
+        if (advancePriceTouch(event)) return;
         if (swipe && event.pointerType === "touch" && swipe.id === event.pointerId && swipe.mode !== "done") {
           var swipeMode = stepChartSwipe(swipe, event);
           if (swipeMode === "pending") return;
@@ -6708,11 +6849,17 @@
           movePriceScale(event);
           return;
         }
+        if (advancePriceTouch(event)) return;
         if (!panDrag || panDrag.id !== event.pointerId) return;
         movePan(event);
       }, true);
       function endPointer(event) {
         if (event && event.pointerId != null) delete pointers[event.pointerId];
+        if (event && touchGesture && touchGesture.id === event.pointerId) {
+          if (touchGesture.mode === "cross") clearTouchCrosshair(S.chart, el);
+          endTouchGesture(touchGesture);
+          touchGesture = null;
+        }
         if (event && swipe && swipe.id === event.pointerId) {
           cancelChartSwipe(swipe);
           swipe = null;

@@ -7422,7 +7422,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     overflow-y: auto;
     overscroll-behavior: none;
     -webkit-overflow-scrolling: touch;
-    touch-action: pan-y;
+    touch-action: none;
     scrollbar-width: none;
   }
   body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll::-webkit-scrollbar {
@@ -7475,7 +7475,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   }
   body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll .bt-pane,
   body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll .bt-pane canvas {
-    touch-action: pan-y;
+    touch-action: none;
     overscroll-behavior: none;
   }
   body.bt-mobile-replay .bt-m-stage .bt-legend {
