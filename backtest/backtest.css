@@ -7616,7 +7616,8 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     display: flex;
     flex-wrap: nowrap;
     align-items: stretch;
-    width: 100%;
+    width: auto;
+    max-width: 100%;
     height: 52px;
     overflow-x: auto;
     overflow-y: hidden;
@@ -7643,13 +7644,13 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    justify-content: space-evenly;
+    justify-content: flex-start;
     gap: 0;
-    padding: 0 2px;
+    padding: 0;
     box-sizing: border-box;
     scroll-snap-align: start;
     scroll-snap-stop: always;
-    overflow: hidden;
+    overflow: visible;
   }
   body.bt-mobile-replay .bt-m-play-main > * {
     flex: 0 0 auto;
@@ -7662,9 +7663,9 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     flex-wrap: nowrap;
     align-items: center;
     justify-content: flex-start;
-    gap: 10px;
+    gap: 0;
     height: 52px;
-    padding: 0 12px 0 10px;
+    padding: 0;
     box-sizing: border-box;
     scroll-snap-align: end;
     scroll-snap-stop: always;
@@ -7674,7 +7675,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     top: 0;
     bottom: 0;
     right: 28px;
-    width: 14px;
+    width: 16px;
     z-index: 5;
     pointer-events: none;
     background: linear-gradient(90deg, rgba(16, 20, 24, 0), rgba(16, 20, 24, 0.35) 45%, #101418);

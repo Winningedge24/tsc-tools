@@ -5725,18 +5725,28 @@
       var cs = getComputedStyle(el);
       var canvas = fitSelectWidth.canvas || (fitSelectWidth.canvas = document.createElement("canvas"));
       var ctx = canvas.getContext("2d");
-      ctx.font = "800 12px " + (cs.fontFamily || "sans-serif");
+      ctx.font = "800 11px " + (cs.fontFamily || "sans-serif");
       var text = Math.ceil(ctx.measureText(label || "15m").width);
-      var w = Math.max(42, text + 8 + 16 + 2);
+      var w = Math.max(32, text + 3 + 12 + 2);
       el.style.boxSizing = "border-box";
-      el.style.fontSize = "12px";
-      el.style.padding = "0 16px 0 8px";
+      el.style.fontSize = "11px";
+      el.style.padding = "0 12px 0 3px";
       el.style.width = w + "px";
       el.style.minWidth = w + "px";
       el.style.flex = "0 0 " + w + "px";
       el.style.overflow = "visible";
       el.style.textOverflow = "clip";
       return w;
+    }
+
+    function setBarBox(el, w, h) {
+      if (!el) return;
+      el.style.boxSizing = "border-box";
+      el.style.width = w + "px";
+      el.style.height = h + "px";
+      el.style.minWidth = w + "px";
+      el.style.minHeight = h + "px";
+      el.style.flex = "0 0 " + w + "px";
     }
 
     function syncPlayHint() {
@@ -5747,9 +5757,10 @@
       bar.classList.toggle("is-play-end", max <= 1 || scroller.scrollLeft >= max - 2);
     }
 
-    /* Phone replay bar: the visible page is the speed slider through the
-       pencil. Circle size stays 32px and the track stays at least 60px.
-       Timezone and the calendar sit on the next snap page. */
+    /* Phone replay bar. Circle and pill sizes are the ones that used to fit
+       the whole row, including the timezone and calendar. Those two sit on
+       the next snap page, and the width they free becomes even gaps from
+       the slider through the pencil. The hint sits past the pencil. */
     function fitMobileReplayBar() {
       if (!fitMobileReplayBar.bound) {
         fitMobileReplayBar.bound = true;
@@ -5765,10 +5776,20 @@
       var tab = document.getElementById("bt-m-panel-toggle");
       var tabW = tab ? Math.ceil(tab.getBoundingClientRect().width) : 24;
       if (!(tabW > 0)) tabW = 24;
+      var hintW = 16;
+      var hintGap = 2;
       bar.style.paddingLeft = "4px";
       bar.style.paddingRight = (tabW + 4) + "px";
       var hint = $("bt-m-play-hint");
-      if (hint) hint.style.right = (tabW + 2) + "px";
+      if (hint) {
+        hint.style.width = hintW + "px";
+        hint.style.right = (tabW + 4) + "px";
+      }
+      var cs = getComputedStyle(bar);
+      var full = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (!(full > 80)) return;
+      var scrollW = Math.max(80, full - hintW - hintGap);
+      if (scroller) scroller.style.width = scrollW + "px";
       var readout = $("speed-readout");
       var speed = $("speed");
       if (readout) {
@@ -5776,15 +5797,55 @@
         readout.style.flex = "0 0 auto";
         readout.style.minWidth = "0";
         readout.style.whiteSpace = "nowrap";
+        readout.style.fontFamily = "var(--font)";
         readout.style.fontSize = "14px";
         readout.style.fontWeight = "700";
+        readout.style.letterSpacing = "0";
       }
-      fitSelectWidth($("step-tf"));
-      fitSelectWidth($("tz-select"));
+      var readW = readout ? Math.ceil(readout.getBoundingClientRect().width) : 18;
+      if (readW < 12) readW = 12;
+      var tfW = fitSelectWidth($("step-tf"));
+      var tzW = fitSelectWidth($("tz-select"));
+      var circleCount = 6;
+      function freeSpace(slider, circle, playD) {
+        return full - (readW + 4 + slider + circle * circleCount + playD + tfW + tzW);
+      }
+      var slider = 98;
+      var circle = 36;
+      var playD = 40;
+      var free = freeSpace(slider, circle, playD);
+      if (free < 0) {
+        slider = Math.max(60, slider + free);
+        free = freeSpace(slider, circle, playD);
+      }
+      if (free < 0) {
+        var over = -free;
+        var cut = Math.ceil(over / (circleCount + 1));
+        circle = Math.max(32, circle - cut);
+        playD = Math.max(circle, Math.max(32, playD - cut));
+        if (playD > circle + 4) playD = circle + 4;
+        free = freeSpace(slider, circle, playD);
+      }
+      if (free < 0) {
+        slider = 60;
+        circle = 32;
+        playD = 32;
+        free = freeSpace(slider, circle, playD);
+      }
+      if (free < 0) {
+        var room = circleCount + 1;
+        var cutMore = Math.ceil((-free) / room);
+        circle = Math.max(28, 32 - cutMore);
+        playD = Math.max(circle, 32 - cutMore);
+        free = freeSpace(slider, circle, playD);
+      }
+      var packed = [$("step-back"), $("reverse-play"), $("step"), $("select-bar"), $("draw-pencil"), $("clock")];
+      packed.forEach(function (el) { setBarBox(el, circle, circle); });
+      setBarBox($("play"), playD, playD);
       if (speed) {
-        speed.style.width = "60px";
-        speed.style.minWidth = "60px";
-        speed.style.flex = "0 0 60px";
+        speed.style.width = slider + "px";
+        speed.style.minWidth = Math.max(60, slider) + "px";
+        speed.style.flex = "0 0 " + slider + "px";
         speed.style.maxWidth = "none";
         speed.style.padding = "0";
       }
@@ -5796,6 +5857,32 @@
         speedWrap.style.width = "auto";
         speedWrap.style.minWidth = "0";
         speedWrap.style.flex = "0 0 auto";
+      }
+      var cluster = readW + 4 + slider;
+      var visible = cluster + circle * 4 + playD + circle + tfW;
+      var gaps = 7;
+      var spare = scrollW - visible;
+      if (spare < 0 && circle > 26) {
+        var shrink = Math.min(circle - 26, Math.ceil(-spare / 6));
+        circle -= shrink;
+        playD = Math.max(circle, playD - shrink);
+        packed.forEach(function (el) { setBarBox(el, circle, circle); });
+        setBarBox($("play"), playD, playD);
+        visible = cluster + circle * 4 + playD + circle + tfW;
+        spare = scrollW - visible;
+      }
+      var gap = gaps > 0 ? Math.max(0, spare / gaps) : 0;
+      var main = $("bt-m-play-main");
+      var more = $("bt-m-play-more");
+      if (main) {
+        main.style.gap = gap + "px";
+        main.style.justifyContent = "flex-start";
+        main.style.padding = "0";
+      }
+      if (scroller) scroller.style.gap = gap + "px";
+      if (more) {
+        more.style.gap = gap + "px";
+        more.style.padding = "0";
       }
       syncPlayHint();
     }
