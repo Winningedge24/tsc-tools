@@ -199,7 +199,14 @@ body.nav-open .nav-toggle-box span:nth-child(3) { top: 6px; transform: rotate(-4
 }
 .site-theme ~ .site-auth { margin-left: 8px; }
 
-.nav-support-block[hidden] + .nav-account { margin-top: auto; }
+.site-menu > .nav-account {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: auto;
+}
+
+.site-menu > .nav-support-block:not([hidden]) + .nav-account { margin-top: 8px; }
 .site-theme button {
   font: inherit;
   font-size: 0.75rem;

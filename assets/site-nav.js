@@ -933,9 +933,7 @@
     var footer = page.createElement("div");
     footer.className = "nav-account";
     footer.appendChild(host);
-    var supportBlock = menuNav.querySelector(".nav-support-block");
-    if (supportBlock) supportBlock.insertAdjacentElement("afterend", footer);
-    else menuNav.appendChild(footer);
+    menuNav.appendChild(footer);
     if (page.body) page.body.classList.add("has-site-auth");
 
     function requestDiscordLogin() {
