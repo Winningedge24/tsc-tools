@@ -1629,6 +1629,26 @@ check("windowed chart keeps a cursor slice and expands at the left edge", functi
   assert.strictEqual(jumped.mode, "rebuild");
   assert.strictEqual(jumped.to, 1500);
   assert.strictEqual(jumped.from, 0);
+  var focused = win.planWindow({
+    barCount: bars.length,
+    cursor: 90000,
+    barsPerCandle: 1,
+    prev: { from: 68000, to: 90000, barsPerCandle: 1 },
+    focusIndex: 1000
+  });
+  assert.ok(focused.from <= 1000);
+  assert.ok(focused.to >= 1000);
+  assert.ok(focused.to < 90000);
+  assert.strictEqual(focused.cursor, 90000);
+  var near = win.planWindow({
+    barCount: bars.length,
+    cursor: 90000,
+    barsPerCandle: 1,
+    focusIndex: 89000
+  });
+  assert.strictEqual(near.to, 90000);
+  assert.ok(near.from <= 89000);
+  assert.strictEqual(near.cursor, 90000);
   var offset = win.plottedOffset([
     { to: 10 },
     { to: 20 },
@@ -2966,6 +2986,46 @@ check("funded payout eligibility, balance, and net profit", function () {
   var cloud = store.sessionFromCloudRow({ id: payload.id, name: "Replay", data: payload });
   assert.strictEqual(cloud.session.accounts[0].mllLock, 50000);
   assert.strictEqual(cloud.session.accounts[0].payouts[0].balanceAfter, 52000);
+});
+
+check("trade marks stay on the selected account and inside revealed bars", function () {
+  var trades = [
+    { id: "long-win", attempt: 1, side: "long", entry: 100, exit: 110, entryIndex: 2, exitIndex: 5, entryTime: 2000, exitTime: 5000, pnl: 10 },
+    { id: "short-loss", attempt: 2, side: "short", entry: 110, exit: 120, entryIndex: 3, exitIndex: 8, entryTime: 3000, exitTime: 8000, pnl: -5 },
+    { id: "later", attempt: "1", side: "long", entry: 90, exit: 80, entryIndex: 20, exitIndex: 30, entryTime: 20000, exitTime: 30000, pnl: -4 },
+    { id: "open-exit", attempt: 1, side: "short", entry: 50, exit: 40, entryIndex: 4, exitIndex: 15, entryTime: 4000, exitTime: 15000, pnl: 8 }
+  ];
+  var acct1 = engine.tradeMarks(trades, 1, 10, 10000);
+  var ids1 = acct1.map(function (mark) { return mark.id; });
+  assert.deepStrictEqual(ids1, ["long-win", "open-exit"]);
+  assert.strictEqual(acct1[0].side, "long");
+  assert.strictEqual(acct1[0].entry, 100);
+  assert.strictEqual(acct1[0].exit, 110);
+  assert.strictEqual(acct1[0].win, true);
+  assert.strictEqual(acct1[0].pnl, 10);
+  assert.strictEqual(acct1[0].contracts, 1);
+  assert.strictEqual(acct1[0].entryIndex, 2);
+  assert.strictEqual(acct1[0].exitIndex, 5);
+  assert.strictEqual(acct1[1].exit, null);
+  assert.strictEqual(acct1[1].exitIndex, null);
+  assert.strictEqual(acct1[1].entry, 50);
+  assert.strictEqual(acct1[1].win, true);
+  var acct2 = engine.tradeMarks(trades, 2, 10, 10000);
+  assert.strictEqual(acct2.length, 1);
+  assert.strictEqual(acct2[0].id, "short-loss");
+  assert.strictEqual(acct2[0].side, "short");
+  assert.strictEqual(acct2[0].loss, true);
+  assert.ok(ids1.indexOf("short-loss") === -1);
+  assert.ok(acct2.map(function (mark) { return mark.id; }).indexOf("long-win") === -1);
+  var hidden = engine.tradeMarks(trades, 1, 1, 1000);
+  assert.strictEqual(hidden.length, 0);
+  var swapped = engine.tradeMarks(trades, 2, 30, 40000);
+  assert.strictEqual(swapped.length, 1);
+  assert.strictEqual(swapped[0].id, "short-loss");
+  var all = engine.tradesForAccount(trades, 0);
+  assert.strictEqual(all.length, 4);
+  assert.strictEqual(engine.tradesForAccount(trades, 1).length, 3);
+  assert.strictEqual(engine.tradesForAccount(trades, 2).length, 1);
 });
 
 check("winning days and UP&L share the 6pm ET session and ignore device zone", function () {

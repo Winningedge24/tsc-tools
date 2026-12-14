@@ -77,6 +77,31 @@
     var active = TARGET * bpc;
     var maxSpan = MAX * bpc;
     var chunk = CHUNK * bpc;
+    /* Center a past trade in the loaded slice without moving the replay cursor.
+       Bars after the cursor stay hidden. A trade near the cursor keeps the
+       live end of the window; an older trade slides the slice back. */
+    if (input.focusIndex != null && input.focusIndex !== "" && isFinite(Number(input.focusIndex))) {
+      var focus = clamp(Math.round(Number(input.focusIndex)), 0, cursor);
+      var span = active;
+      var focusTo;
+      var focusFrom;
+      if (cursor - focus + 1 <= span) {
+        focusTo = cursor;
+        focusFrom = Math.max(0, cursor - span + 1);
+      } else {
+        focusTo = Math.min(cursor, focus + Math.floor(span / 2));
+        focusFrom = focusTo - span + 1;
+        if (focusFrom < 0) {
+          focusFrom = 0;
+          focusTo = Math.min(cursor, span - 1);
+        }
+        if (focus < focusFrom) focusFrom = focus;
+        if (focusTo < focus) focusTo = Math.min(cursor, focus);
+      }
+      if (focusTo - focusFrom + 1 > maxSpan) focusFrom = Math.max(0, focusTo - maxSpan + 1);
+      var sameFocus = prev && prev.from === focusFrom && prev.to === focusTo && prev.barsPerCandle === bpc;
+      return pack(focusFrom, focusTo, sameFocus ? "hold" : "slide", bpc, barCount, cursor);
+    }
     if (!prev || input.rebuild || input.jump || prev.barsPerCandle !== bpc || prev.to == null || prev.to < 0) {
       return pack(cursor - active + 1, cursor, "rebuild", bpc, barCount, cursor);
     }

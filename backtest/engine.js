@@ -2295,6 +2295,79 @@
     };
   }
 
+  function attemptNumber(trade) {
+    if (!trade || trade.attempt == null || trade.attempt === "") return 0;
+    var n = Number(trade.attempt);
+    return isFinite(n) ? n : 0;
+  }
+
+  /* Trades stored on the session, limited to one account. Account 0 is the
+     single book used before an eval account is selected, so it keeps every
+     trade. A numbered account keeps only trades tagged with that attempt,
+     including attempts that synced back as numeric strings. */
+  function tradesForAccount(trades, account) {
+    var list = Array.isArray(trades) ? trades : [];
+    var n = account == null || account === "" ? 0 : Number(account);
+    if (!isFinite(n) || n === 0) {
+      var all = [];
+      for (var i = 0; i < list.length; i++) if (list[i]) all.push(list[i]);
+      return all;
+    }
+    var out = [];
+    for (var j = 0; j < list.length; j++) {
+      if (list[j] && attemptNumber(list[j]) === n) out.push(list[j]);
+    }
+    return out;
+  }
+
+  function finiteOrNull(value) {
+    if (value == null || value === "") return null;
+    var n = Number(value);
+    return isFinite(n) ? n : null;
+  }
+
+  function markRevealed(index, time, cursor, revealedTime) {
+    if (index != null) return index <= cursor;
+    if (time != null && revealedTime != null && isFinite(Number(time))) return Number(time) <= revealedTime;
+    return false;
+  }
+
+  /* Entry and exit marks for the selected account, built only from trade
+     records. A mark is omitted when its bar is still past the replay cursor. */
+  function tradeMarks(trades, account, cursor, revealedTime) {
+    var owned = tradesForAccount(trades, account);
+    var hasCursor = cursor != null && cursor !== "" && isFinite(Number(cursor));
+    var end = hasCursor ? Number(cursor) : Infinity;
+    var revealedAt = revealedTime != null && isFinite(Number(revealedTime)) ? Number(revealedTime) : null;
+    var marks = [];
+    for (var i = 0; i < owned.length; i++) {
+      var trade = owned[i];
+      var entryIndex = finiteOrNull(trade.entryIndex);
+      var exitIndex = finiteOrNull(trade.exitIndex);
+      var entryOn = markRevealed(entryIndex, trade.entryTime, end, revealedAt);
+      var exitOn = markRevealed(exitIndex, trade.exitTime, end, revealedAt);
+      if (exitIndex == null && (trade.exit == null || trade.exit === "")) exitOn = false;
+      if (!entryOn && !exitOn) continue;
+      var pnl = Number(trade.pnl);
+      var qty = finiteOrNull(trade.contracts);
+      marks.push({
+        id: trade.id == null ? "" : String(trade.id),
+        side: trade.side === "short" ? "short" : "long",
+        contracts: qty != null && qty > 0 ? qty : 1,
+        entry: entryOn ? finiteOrNull(trade.entry) : null,
+        exit: exitOn ? finiteOrNull(trade.exit) : null,
+        entryTime: entryOn && trade.entryTime != null ? trade.entryTime : null,
+        exitTime: exitOn && trade.exitTime != null ? trade.exitTime : null,
+        entryIndex: entryOn ? entryIndex : null,
+        exitIndex: exitOn ? exitIndex : null,
+        pnl: isFinite(pnl) ? pnl : 0,
+        win: pnl > 0,
+        loss: pnl < 0
+      });
+    }
+    return marks;
+  }
+
   function payoutsReceived(accounts) {
     var sum = 0;
     (accounts || []).forEach(function (acct) {
@@ -2381,6 +2454,8 @@
     payoutAmountIssue: payoutAmountIssue,
     commitPayout: commitPayout,
     payoutsReceived: payoutsReceived,
+    tradesForAccount: tradesForAccount,
+    tradeMarks: tradeMarks,
     roiSummary: roiSummary,
     contractLimit: contractLimit,
     money: money,
