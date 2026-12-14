@@ -247,6 +247,7 @@
     if (!block) {
       block = document.createElement("div");
       block.className = "nav-support-block";
+      block.hidden = true;
       var label = document.createElement("p");
       label.className = "nav-group nav-support";
       label.textContent = "Support";
