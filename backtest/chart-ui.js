@@ -1405,11 +1405,7 @@
         if (stackWheel && stackWheel.classList.contains("is-scroll") && !document.body.classList.contains("bt-mobile-replay") && !event.ctrlKey && !event.metaKey) {
           event.preventDefault();
           event.stopPropagation();
-          var maxScroll = stackWheel.scrollHeight - stackWheel.clientHeight;
-          var nextScroll = stackWheel.scrollTop + (event.deltaY || 0);
-          if (nextScroll < 0) nextScroll = 0;
-          if (maxScroll > 0 && nextScroll > maxScroll) nextScroll = maxScroll;
-          stackWheel.scrollTop = nextScroll;
+          scrollIndicatorStack(stackWheel, event.deltaY || 0, event);
           return;
         }
         var delta = (event.deltaY || 0) / 100;
@@ -1481,9 +1477,14 @@
       if (window.ResizeObserver) {
         new ResizeObserver(function () {
           if (el.hidden || el.classList.contains("is-max-hidden")) return;
+          if (paneScrollRecent()) return;
           var w = el.clientWidth;
           var h = el.clientHeight || 108;
-          if (w > 0 && h > 0) chart.resize(w, h);
+          if (!(w > 0 && h > 0)) return;
+          if (el.dataset.boxW === String(w) && el.dataset.boxH === String(h)) return;
+          el.dataset.boxW = String(w);
+          el.dataset.boxH = String(h);
+          chart.resize(w, h);
           syncPaneRanges();
         }).observe(el);
       }
@@ -2242,6 +2243,7 @@
     }
 
     function layoutPanes() {
+      fitMobileReplayBar();
       if (layoutLock || layoutState.dragging || maximized) return;
       if (!replayLayoutActive()) {
         layoutNaturalPanes();
@@ -5621,6 +5623,201 @@
     var SWIPE_LOCK_PX = 8;
     var SWIPE_HOLD_MS = 450;
 
+    var stackGlide = null;
+    var stackScrollAt = 0;
+    var scrollSyncRaf = 0;
+
+    function notePaneScroll() {
+      stackScrollAt = performance.now();
+    }
+
+    function paneScrollRecent() {
+      return performance.now() - stackScrollAt < 200;
+    }
+
+    function schedulePaneScrollbar() {
+      if (scrollSyncRaf) return;
+      scrollSyncRaf = requestAnimationFrame(function () {
+        scrollSyncRaf = 0;
+        syncPaneScrollbar();
+      });
+    }
+
+    function clampStackScroll(stack, value) {
+      var max = Math.max(0, stack.scrollHeight - stack.clientHeight);
+      if (value < 0) return 0;
+      if (value > max) return max;
+      return value;
+    }
+
+    function cancelStackGlide() {
+      if (stackGlide && stackGlide.raf) cancelAnimationFrame(stackGlide.raf);
+      stackGlide = null;
+    }
+
+    /* A mouse-wheel notch is a large pixel delta. A trackpad sends a stream of small ones. */
+    function wheelIsTrackpad(event) {
+      if (!event || event.deltaMode !== 0) return false;
+      var dy = Math.abs(event.deltaY || 0);
+      var dx = Math.abs(event.deltaX || 0);
+      if (dy >= 40 && (Math.round(dy) % 40 === 0 || Math.round(dy) % 100 === 0 || Math.round(dy) % 120 === 0)) return false;
+      return dy < 50 && dx < 50;
+    }
+
+    function glideStackScroll(stack, target) {
+      target = clampStackScroll(stack, target);
+      var from = stack.scrollTop;
+      if (Math.abs(target - from) < 0.5) {
+        stack.scrollTop = target;
+        cancelStackGlide();
+        return;
+      }
+      cancelStackGlide();
+      var start = performance.now();
+      var dur = 160;
+      stackGlide = { target: target, raf: 0 };
+      function step(now) {
+        if (!stackGlide || stackGlide.target !== target) return;
+        notePaneScroll();
+        var t = (now - start) / dur;
+        if (t >= 1) {
+          stack.scrollTop = target;
+          stackGlide = null;
+          return;
+        }
+        var e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        stack.scrollTop = from + (target - from) * e;
+        stackGlide.raf = requestAnimationFrame(step);
+      }
+      stackGlide.raf = requestAnimationFrame(step);
+    }
+
+    function scrollIndicatorStack(stack, deltaY, event) {
+      if (!stack || !deltaY) return;
+      notePaneScroll();
+      var mobile = document.body.classList.contains("bt-mobile-replay");
+      if (mobile || wheelIsTrackpad(event)) {
+        cancelStackGlide();
+        stack.scrollTop = clampStackScroll(stack, stack.scrollTop + deltaY);
+        return;
+      }
+      var base = stackGlide ? stackGlide.target : stack.scrollTop;
+      glideStackScroll(stack, base + deltaY);
+    }
+
+    function fitSelectWidth(el) {
+      if (!el) return 0;
+      var label = el.options && el.options[el.selectedIndex] ? el.options[el.selectedIndex].text : "";
+      var cs = getComputedStyle(el);
+      var canvas = fitSelectWidth.canvas || (fitSelectWidth.canvas = document.createElement("canvas"));
+      var ctx = canvas.getContext("2d");
+      ctx.font = "800 11px " + (cs.fontFamily || "sans-serif");
+      var text = Math.ceil(ctx.measureText(label || "15m").width);
+      var w = Math.max(32, text + 3 + 12 + 2);
+      el.style.boxSizing = "border-box";
+      el.style.fontSize = "11px";
+      el.style.padding = "0 12px 0 3px";
+      el.style.width = w + "px";
+      el.style.flex = "0 0 " + w + "px";
+      return w;
+    }
+
+    function setBarBox(el, w, h) {
+      if (!el) return;
+      el.style.boxSizing = "border-box";
+      el.style.width = w + "px";
+      el.style.height = h + "px";
+      el.style.minWidth = w + "px";
+      el.style.minHeight = h + "px";
+      el.style.flex = "0 0 " + w + "px";
+    }
+
+    /* Phone replay bar: prefer a ~98px speed track and 36px circles, then
+       give up track width down to 60px and circle size down to 32px so the
+       row still clears the Trade tab with even space-between gaps. */
+    function fitMobileReplayBar() {
+      if (!fitMobileReplayBar.bound) {
+        fitMobileReplayBar.bound = true;
+        window.addEventListener("resize", function () { fitMobileReplayBar(); });
+      }
+      var bar = $("bt-m-play");
+      if (!bar || !document.body.classList.contains("bt-mobile-replay")) return;
+      var tab = document.getElementById("bt-m-panel-toggle");
+      var tabW = tab ? Math.ceil(tab.getBoundingClientRect().width) : 24;
+      if (!(tabW > 0)) tabW = 24;
+      bar.style.paddingLeft = "4px";
+      bar.style.paddingRight = (tabW + 4) + "px";
+      var cs = getComputedStyle(bar);
+      var avail = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (!(avail > 80)) return;
+      var readout = $("speed-readout");
+      var speed = $("speed");
+      if (readout) {
+        readout.style.width = "auto";
+        readout.style.flex = "0 0 auto";
+        readout.style.minWidth = "0";
+        readout.style.fontFamily = "var(--font)";
+        readout.style.fontSize = "14px";
+        readout.style.fontWeight = "700";
+        readout.style.letterSpacing = "0";
+      }
+      var readW = readout ? Math.ceil(readout.getBoundingClientRect().width) : 18;
+      if (readW < 12) readW = 12;
+      var tfW = fitSelectWidth($("step-tf"));
+      var tzW = fitSelectWidth($("tz-select"));
+      var circles = [$("step-back"), $("reverse-play"), $("step"), $("select-bar"), $("draw-pencil"), $("clock")];
+      function freeSpace(slider, circle, playD) {
+        return avail - (readW + 4 + slider + circle * circles.length + playD + tfW + tzW);
+      }
+      var slider = 98;
+      var circle = 36;
+      var playD = 40;
+      var free = freeSpace(slider, circle, playD);
+      if (free < 0) {
+        slider = Math.max(60, slider + free);
+        free = freeSpace(slider, circle, playD);
+      }
+      if (free < 0) {
+        var over = -free;
+        var cut = Math.ceil(over / (circles.length + 1));
+        circle = Math.max(32, circle - cut);
+        playD = Math.max(circle, Math.max(32, playD - cut));
+        if (playD > circle + 4) playD = circle + 4;
+        free = freeSpace(slider, circle, playD);
+      }
+      if (free < 0) {
+        slider = 60;
+        circle = 32;
+        playD = 32;
+        free = freeSpace(slider, circle, playD);
+      }
+      if (free < 0) {
+        var room = circles.length + 1;
+        var cutMore = Math.ceil((-free) / room);
+        circle = Math.max(28, 32 - cutMore);
+        playD = Math.max(circle, 32 - cutMore);
+        free = freeSpace(slider, circle, playD);
+      }
+      circles.forEach(function (el) { setBarBox(el, circle, circle); });
+      setBarBox($("play"), playD, playD);
+      if (speed) {
+        speed.style.width = slider + "px";
+        speed.style.minWidth = slider + "px";
+        speed.style.flex = "0 0 " + slider + "px";
+        speed.style.padding = "0";
+      }
+      var speedWrap = speed && speed.parentNode;
+      if (speedWrap && speedWrap.classList && speedWrap.classList.contains("bt-speed")) {
+        var cluster = readW + 4 + slider;
+        speedWrap.style.flexDirection = "row";
+        speedWrap.style.alignItems = "center";
+        speedWrap.style.gap = "4px";
+        speedWrap.style.width = cluster + "px";
+        speedWrap.style.minWidth = cluster + "px";
+        speedWrap.style.flex = "0 0 " + cluster + "px";
+      }
+    }
+
     function touchInIndicatorStack(node) {
       var stack = $("pane-stack");
       return !!(stack && node && stack.contains(node) && stack.classList.contains("is-scroll"));
@@ -5671,7 +5868,10 @@
       bindPaneScrollbar(bar);
       if (!stack.dataset.paneScrollWatch) {
         stack.dataset.paneScrollWatch = "1";
-        stack.addEventListener("scroll", function () { syncPaneScrollbar(); }, { passive: true });
+        stack.addEventListener("scroll", function () {
+          notePaneScroll();
+          schedulePaneScrollbar();
+        }, { passive: true });
       }
       return bar;
     }
@@ -5763,8 +5963,9 @@
       var y = clientY - rect.top - box.inset - box.thumbH / 2;
       if (y < 0) y = 0;
       if (y > box.travel) y = box.travel;
+      cancelStackGlide();
       stack.scrollTop = (y / box.travel) * box.max;
-      syncPaneScrollbar();
+      schedulePaneScrollbar();
     }
 
     function bindPaneScrollbar(bar) {
@@ -5819,11 +6020,12 @@
         if (!drag || drag.mode !== "drag") return;
         var stack = $("pane-stack");
         if (!stack || !(drag.travel > 0) || !(drag.max > 0)) return;
+        cancelStackGlide();
         var next = drag.scroll + (y - drag.y) * (drag.max / drag.travel);
         if (next < 0) next = 0;
         if (next > drag.max) next = drag.max;
         stack.scrollTop = next;
-        syncPaneScrollbar();
+        schedulePaneScrollbar();
       }
       function endGesture() {
         if (!drag) return;
@@ -5872,13 +6074,7 @@
       bar.addEventListener("touchcancel", claimUp, { capture: true, passive: false });
       bar.addEventListener("wheel", function (event) {
         var stack = $("pane-stack");
-        if (stack) {
-          var max = stack.scrollHeight - stack.clientHeight;
-          var next = stack.scrollTop + (event.deltaY || 0);
-          if (next < 0) next = 0;
-          if (max > 0 && next > max) next = max;
-          stack.scrollTop = next;
-        }
+        if (stack) scrollIndicatorStack(stack, event.deltaY || 0, event);
         halt(event);
       }, { capture: true, passive: false });
       bar.addEventListener("contextmenu", halt, true);
