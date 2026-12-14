@@ -969,6 +969,7 @@
         placeMaxBadge((panes[spec.id] && panes[spec.id].el) || stack);
       }
       scheduleMaximizeResize();
+      syncPaneScrollbar();
     }
 
     function clampPaneHeight(value) {
@@ -1205,6 +1206,7 @@
         return Math.sqrt(dx * dx + dy * dy);
       }
       el.addEventListener("pointerdown", function (event) {
+        if (onPaneScrollbar(event.target)) return;
         var touch = event.pointerType === "touch";
         if (event.pointerType && event.pointerType !== "mouse" && !touch) return;
         var blocked = ".bt-pane-grip, .bt-max-badge, button, a, input, select, textarea";
@@ -1334,6 +1336,7 @@
       el.addEventListener("pointerup", endPointer, true);
       el.addEventListener("pointercancel", endPointer, true);
       el.addEventListener("touchstart", function (event) {
+        if (onPaneScrollbar(event.target)) return;
         if (event.target && event.target.closest && event.target.closest(".bt-pane-grip, .bt-max-badge, button, a, input, select, textarea, .bt-leg-tools, .bt-settings")) return;
         if (!document.body.classList.contains("bt-mobile-replay")) {
           if (event.cancelable) event.preventDefault();
@@ -1807,6 +1810,7 @@
         stack.style.minHeight = "";
         stack.style.maxHeight = "";
         stack.classList.remove("is-scroll");
+        syncPaneScrollbar();
       }
       splitEls.forEach(function (el) {
         if (el.parentNode) el.parentNode.removeChild(el);
@@ -2001,6 +2005,7 @@
         if (index === 0) resizeChartBox(S.chart, $("chart"), false);
         else resizeChartBox(entries[index - 1].chart, entries[index - 1].el, true);
         resizeChartBox(entries[index].chart, entries[index].el, true);
+        syncPaneScrollbar();
       }
       function end(ev) {
         split.removeEventListener("pointermove", move);
@@ -2282,6 +2287,7 @@
         }
       } finally {
         layoutLock = false;
+        syncPaneScrollbar();
       }
     }
 
@@ -5555,6 +5561,255 @@
       return !!(stack && node && stack.contains(node) && stack.classList.contains("is-scroll"));
     }
 
+    function onPaneScrollbar(node) {
+      return !!(node && node.closest && node.closest(".bt-ind-scrollbar"));
+    }
+
+    function pointInPaneScrollbar(x, y) {
+      var bar = document.getElementById("bt-ind-scrollbar");
+      if (!bar || bar.hidden || !bar.classList.contains("is-on")) return false;
+      if (x == null || y == null) return false;
+      var rect = bar.getBoundingClientRect();
+      return x >= rect.left - 1 && x <= rect.right + 1 && y >= rect.top - 1 && y <= rect.bottom + 1;
+    }
+
+    function eventClient(event) {
+      var t = event.touches && event.touches[0];
+      if (t) return { x: t.clientX, y: t.clientY };
+      var c = event.changedTouches && event.changedTouches[0];
+      if (c) return { x: c.clientX, y: c.clientY };
+      return { x: event.clientX, y: event.clientY };
+    }
+
+    /* Overlay scrollbar for the phone indicator stack. The thumb stays under
+       the finger: pointer travel maps through the thumb's track range. */
+    function ensurePaneScrollbar() {
+      var stack = $("pane-stack");
+      if (!stack) return null;
+      var bar = document.getElementById("bt-ind-scrollbar");
+      if (bar) return bar;
+      bar = document.createElement("div");
+      bar.id = "bt-ind-scrollbar";
+      bar.className = "bt-ind-scrollbar";
+      bar.hidden = true;
+      bar.setAttribute("role", "scrollbar");
+      bar.setAttribute("aria-orientation", "vertical");
+      bar.setAttribute("aria-label", "Indicator panes");
+      bar.setAttribute("aria-controls", "pane-stack");
+      bar.setAttribute("aria-hidden", "true");
+      var track = document.createElement("div");
+      track.className = "bt-ind-scrollbar-track";
+      var thumb = document.createElement("div");
+      thumb.className = "bt-ind-scrollbar-thumb";
+      bar.appendChild(track);
+      bar.appendChild(thumb);
+      bindPaneScrollbar(bar);
+      if (!stack.dataset.paneScrollWatch) {
+        stack.dataset.paneScrollWatch = "1";
+        stack.addEventListener("scroll", function () { syncPaneScrollbar(); }, { passive: true });
+      }
+      return bar;
+    }
+
+    function paneScrollMetrics(stack, bar) {
+      var trackH = bar ? bar.clientHeight : (stack ? stack.clientHeight : 0);
+      var inset = 3;
+      var inner = Math.max(1, trackH - inset * 2);
+      var max = stack ? Math.max(0, stack.scrollHeight - stack.clientHeight) : 0;
+      var ratio = stack && stack.scrollHeight > 0 ? stack.clientHeight / stack.scrollHeight : 1;
+      var thumbH = Math.round(inner * ratio);
+      if (thumbH < 16) thumbH = 16;
+      if (thumbH > inner) thumbH = inner;
+      var room = inner - thumbH;
+      var hitH = Math.max(48, thumbH);
+      if (hitH > trackH) hitH = trackH;
+      return {
+        inset: inset,
+        max: max,
+        thumbH: thumbH,
+        hitH: hitH,
+        travel: room > 0 ? room : 0
+      };
+    }
+
+    function syncPaneScrollbar() {
+      var stack = $("pane-stack");
+      if (!stack) return;
+      var mobile = document.body.classList.contains("bt-mobile-replay");
+      if (!mobile) {
+        var idle = document.getElementById("bt-ind-scrollbar");
+        if (idle) {
+          idle.hidden = true;
+          idle.classList.remove("is-on");
+          idle.setAttribute("aria-hidden", "true");
+        }
+        return;
+      }
+      var bar = ensurePaneScrollbar();
+      if (!bar) return;
+      var host = stack.parentNode;
+      if (host && bar.parentNode !== host) host.appendChild(bar);
+      var max = stack.scrollHeight - stack.clientHeight;
+      var show = !stack.hidden &&
+        !stack.classList.contains("is-max-hidden") &&
+        !stack.classList.contains("is-fill") &&
+        stack.classList.contains("is-scroll") &&
+        max > 1;
+      bar.classList.toggle("is-on", show);
+      bar.hidden = !show;
+      bar.setAttribute("aria-hidden", show ? "false" : "true");
+      if (!show) return;
+      var top = stack.offsetTop;
+      if (host && host.getBoundingClientRect && bar.offsetParent !== host) {
+        top = stack.getBoundingClientRect().top - host.getBoundingClientRect().top;
+      }
+      bar.style.top = Math.round(top) + "px";
+      bar.style.height = stack.clientHeight + "px";
+      bar.style.width = "28px";
+      bar.style.right = "0px";
+      var box = paneScrollMetrics(stack, bar);
+      var thumbTop = box.inset;
+      if (box.max > 0 && box.travel > 0) thumbTop += (stack.scrollTop / box.max) * box.travel;
+      var thumb = bar.querySelector(".bt-ind-scrollbar-thumb");
+      if (thumb) {
+        thumb.style.height = box.thumbH + "px";
+        thumb.style.top = Math.round(thumbTop) + "px";
+      }
+      bar.setAttribute("aria-valuemin", "0");
+      bar.setAttribute("aria-valuemax", String(Math.round(box.max)));
+      bar.setAttribute("aria-valuenow", String(Math.round(stack.scrollTop)));
+    }
+
+    function jumpPaneScrollbar(bar, clientY) {
+      var stack = $("pane-stack");
+      if (!stack || !bar) return;
+      var box = paneScrollMetrics(stack, bar);
+      if (!(box.max > 0) || !(box.travel > 0)) return;
+      var rect = bar.getBoundingClientRect();
+      var y = clientY - rect.top - box.inset - box.thumbH / 2;
+      if (y < 0) y = 0;
+      if (y > box.travel) y = box.travel;
+      stack.scrollTop = (y / box.travel) * box.max;
+      syncPaneScrollbar();
+    }
+
+    function bindPaneScrollbar(bar) {
+      if (!bar || bar.dataset.bound === "1") return;
+      bar.dataset.bound = "1";
+      var drag = null;
+      function halt(event) {
+        if (event.cancelable) event.preventDefault();
+        event.stopPropagation();
+      }
+      function thumbHit(barEl, x, y) {
+        var thumb = barEl.querySelector(".bt-ind-scrollbar-thumb");
+        if (!thumb) return false;
+        var rect = thumb.getBoundingClientRect();
+        var barRect = barEl.getBoundingClientRect();
+        var hitH = Math.max(48, rect.height);
+        var mid = (rect.top + rect.bottom) / 2;
+        var top = mid - hitH / 2;
+        var bot = mid + hitH / 2;
+        if (top < barRect.top) {
+          bot += barRect.top - top;
+          top = barRect.top;
+        }
+        if (bot > barRect.bottom) {
+          top -= bot - barRect.bottom;
+          bot = barRect.bottom;
+        }
+        return x >= barRect.left - 1 && x <= barRect.right + 1 && y >= top - 1 && y <= bot + 1;
+      }
+      function beginGesture(x, y) {
+        if (drag && Date.now() - drag.at < 80) return;
+        var stack = $("pane-stack");
+        if (!stack || !pointInPaneScrollbar(x, y)) return;
+        if (!thumbHit(bar, x, y)) {
+          drag = { at: Date.now(), mode: "jump", id: null };
+          jumpPaneScrollbar(bar, y);
+          return;
+        }
+        var box = paneScrollMetrics(stack, bar);
+        drag = {
+          at: Date.now(),
+          mode: "drag",
+          id: null,
+          y: y,
+          scroll: stack.scrollTop,
+          max: box.max,
+          travel: box.travel
+        };
+        bar.classList.add("is-drag");
+      }
+      function moveGesture(y) {
+        if (!drag || drag.mode !== "drag") return;
+        var stack = $("pane-stack");
+        if (!stack || !(drag.travel > 0) || !(drag.max > 0)) return;
+        var next = drag.scroll + (y - drag.y) * (drag.max / drag.travel);
+        if (next < 0) next = 0;
+        if (next > drag.max) next = drag.max;
+        stack.scrollTop = next;
+        syncPaneScrollbar();
+      }
+      function endGesture() {
+        if (!drag) return;
+        drag = null;
+        bar.classList.remove("is-drag");
+        syncPaneScrollbar();
+      }
+      function claimDown(event) {
+        var pt = eventClient(event);
+        if (!pointInPaneScrollbar(pt.x, pt.y) && !onPaneScrollbar(event.target)) return;
+        halt(event);
+        beginGesture(pt.x, pt.y);
+        if (event.pointerId != null && drag) drag.id = event.pointerId;
+        try { bar.setPointerCapture(event.pointerId); } catch (err) { /* touch may not expose a pointer id yet */ }
+      }
+      function claimMove(event) {
+        if (!drag || drag.mode !== "drag") return;
+        if (event.pointerId != null && drag.id != null && event.pointerId !== drag.id && !event.touches) return;
+        halt(event);
+        var pt = eventClient(event);
+        moveGesture(pt.y);
+      }
+      function claimUp(event) {
+        if (!drag) return;
+        if (event.pointerId != null && drag.id != null && event.pointerId !== drag.id && !event.changedTouches) return;
+        halt(event);
+        endGesture();
+      }
+      /* Document capture runs before pane and canvas listeners, so a chart
+         canvas under the thumb cannot start a pan or a scale drag. */
+      document.addEventListener("pointerdown", claimDown, true);
+      document.addEventListener("pointermove", claimMove, true);
+      document.addEventListener("pointerup", claimUp, true);
+      document.addEventListener("pointercancel", claimUp, true);
+      document.addEventListener("touchstart", claimDown, { capture: true, passive: false });
+      document.addEventListener("touchmove", claimMove, { capture: true, passive: false });
+      document.addEventListener("touchend", claimUp, { capture: true, passive: false });
+      document.addEventListener("touchcancel", claimUp, { capture: true, passive: false });
+      bar.addEventListener("pointerdown", claimDown, true);
+      bar.addEventListener("pointermove", claimMove, true);
+      bar.addEventListener("pointerup", claimUp, true);
+      bar.addEventListener("pointercancel", claimUp, true);
+      bar.addEventListener("touchstart", claimDown, { capture: true, passive: false });
+      bar.addEventListener("touchmove", claimMove, { capture: true, passive: false });
+      bar.addEventListener("touchend", claimUp, { capture: true, passive: false });
+      bar.addEventListener("touchcancel", claimUp, { capture: true, passive: false });
+      bar.addEventListener("wheel", function (event) {
+        var stack = $("pane-stack");
+        if (stack) {
+          var max = stack.scrollHeight - stack.clientHeight;
+          var next = stack.scrollTop + (event.deltaY || 0);
+          if (next < 0) next = 0;
+          if (max > 0 && next > max) next = max;
+          stack.scrollTop = next;
+        }
+        halt(event);
+      }, { capture: true, passive: false });
+      bar.addEventListener("contextmenu", halt, true);
+    }
+
     function paneStackCanScroll(node, dy) {
       var stack = $("pane-stack");
       if (!stack || !node || !stack.contains(node) || !stack.classList.contains("is-scroll")) return false;
@@ -5570,6 +5825,10 @@
     function blockIdleChartScroll(event, swipeState) {
       if (!document.body.classList.contains("bt-mobile-replay")) return;
       if (!event.cancelable) return;
+      if (onPaneScrollbar(event.target)) {
+        event.preventDefault();
+        return;
+      }
       if (event.touches && event.touches.length > 1) return;
       var t = event.touches && event.touches[0];
       if (!t) return;
@@ -6256,6 +6515,11 @@
       }
 
       document.addEventListener("pointerdown", function (event) {
+        if (onPaneScrollbar(event.target) || pointInPaneScrollbar(event.clientX, event.clientY)) {
+          if (event.cancelable) event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         var sheetNode = event.target && event.target.closest
           ? event.target.closest(".bt-m-account-sheet, .bt-m-side, .bt-m-trade, .bt-m-account-body, .bt-sheet-body, .bt-dialog, .bt-ind-modal, dialog")
           : null;
