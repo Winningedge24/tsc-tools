@@ -2349,15 +2349,18 @@
       if (exitIndex == null && (trade.exit == null || trade.exit === "")) exitOn = false;
       if (!entryOn && !exitOn) continue;
       var pnl = Number(trade.pnl);
+      var qty = finiteOrNull(trade.contracts);
       marks.push({
         id: trade.id == null ? "" : String(trade.id),
         side: trade.side === "short" ? "short" : "long",
+        contracts: qty != null && qty > 0 ? qty : 1,
         entry: entryOn ? finiteOrNull(trade.entry) : null,
         exit: exitOn ? finiteOrNull(trade.exit) : null,
         entryTime: entryOn && trade.entryTime != null ? trade.entryTime : null,
         exitTime: exitOn && trade.exitTime != null ? trade.exitTime : null,
         entryIndex: entryOn ? entryIndex : null,
         exitIndex: exitOn ? exitIndex : null,
+        pnl: isFinite(pnl) ? pnl : 0,
         win: pnl > 0,
         loss: pnl < 0
       });

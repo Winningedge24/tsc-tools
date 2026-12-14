@@ -3002,6 +3002,8 @@ check("trade marks stay on the selected account and inside revealed bars", funct
   assert.strictEqual(acct1[0].entry, 100);
   assert.strictEqual(acct1[0].exit, 110);
   assert.strictEqual(acct1[0].win, true);
+  assert.strictEqual(acct1[0].pnl, 10);
+  assert.strictEqual(acct1[0].contracts, 1);
   assert.strictEqual(acct1[0].entryIndex, 2);
   assert.strictEqual(acct1[0].exitIndex, 5);
   assert.strictEqual(acct1[1].exit, null);

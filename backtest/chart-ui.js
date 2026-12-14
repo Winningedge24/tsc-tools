@@ -8278,64 +8278,259 @@
       }
     }
 
-    function paintTradeArrow(ctx, x, y, side, hot) {
-      var s = hot ? 10 : 7;
+    function tradeCandle(time) {
+      var rows = displayRows;
+      if (!rows || !rows.length || time == null) return null;
+      var lo = 0;
+      var hi = rows.length - 1;
+      while (lo <= hi) {
+        var mid = (lo + hi) >> 1;
+        var t = rows[mid].time;
+        if (t === time) return rows[mid];
+        if (t < time) lo = mid + 1;
+        else hi = mid - 1;
+      }
+      return null;
+    }
+
+    function tradeBarGap() {
+      var rows = displayRows;
+      if (!rows || rows.length < 2 || !S.chart) return 24;
+      var range = null;
+      try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
+      var i0 = 0;
+      if (range && isFinite(range.from)) i0 = Math.max(0, Math.min(rows.length - 2, Math.round(range.from)));
+      var x0 = barX(rows[i0].time);
+      var x1 = barX(rows[i0 + 1].time);
+      if (x0 == null || x1 == null) return 24;
+      return Math.abs(x1 - x0);
+    }
+
+    function tradeNum(value) {
+      if (value == null || !isFinite(Number(value))) return "";
+      return Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function tradeMoney(value) {
+      if (value == null || !isFinite(Number(value))) return "";
+      var n = Number(value);
+      return (n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function tradeTone(mark) {
+      if (mark && mark.loss) return { ink: "#ff5d5d", fill: "rgba(255, 77, 77, 0.16)" };
+      if (mark && mark.win) return { ink: "#3dbe86", fill: "rgba(61, 190, 134, 0.16)" };
+      return { ink: "#d5e2ea", fill: "rgba(213, 226, 234, 0.12)" };
+    }
+
+    function tradeHits(box, placed) {
+      for (var i = 0; i < placed.length; i++) {
+        var other = placed[i];
+        if (box.x < other.x + other.w && box.x + box.w > other.x && box.y < other.y + other.h && box.y + box.h > other.y) return true;
+      }
+      return false;
+    }
+
+    function paintTradeChip(ctx, text, x, y, color, anchor, placed, force, bounds) {
+      var fontPx = bounds.mobile ? 10 : 11;
+      ctx.font = "700 " + fontPx + "px " + (bounds.font || "sans-serif");
+      var tw = Math.ceil(ctx.measureText(text).width);
+      var padX = 4;
+      var w = tw + padX * 2;
+      var h = fontPx + 6;
+      var left = x;
+      var top = y;
+      if (anchor === "below") { left = x - w / 2; top = y; }
+      else if (anchor === "above") { left = x - w / 2; top = y - h; }
+      else if (anchor === "left") { left = x - w; top = y - h / 2; }
+      else { left = x; top = y - h / 2; }
+      if (left < 4) left = 4;
+      if (left + w > bounds.right) left = Math.max(4, bounds.right - w);
+      if (top < 2) top = 2;
+      var volumeLine = bounds.bottom * 0.68;
+      if (top + h > volumeLine) top = Math.max(2, volumeLine - h);
+      if (top + h > bounds.bottom) top = Math.max(2, bounds.bottom - h);
+      var box = { x: left, y: top, w: w, h: h };
+      if (!force && tradeHits(box, placed)) return false;
+      ctx.save();
+      ctx.beginPath();
+      var r = 4;
+      ctx.moveTo(left + r, top);
+      ctx.arcTo(left + w, top, left + w, top + h, r);
+      ctx.arcTo(left + w, top + h, left, top + h, r);
+      ctx.arcTo(left, top + h, left, top, r);
+      ctx.arcTo(left, top, left + w, top, r);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(12, 16, 20, 0.92)";
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, left + padX, top + h / 2 + 0.5);
+      ctx.restore();
+      placed.push(box);
+      return true;
+    }
+
+    function paintTradeArrow(ctx, x, tipY, side, hot, mobile) {
+      var s = (mobile ? 12 : 15) + (hot ? 4 : 0);
       ctx.beginPath();
       if (side === "short") {
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - s * 0.72, y - s);
-        ctx.lineTo(x + s * 0.72, y - s);
+        ctx.moveTo(x, tipY);
+        ctx.lineTo(x - s * 0.62, tipY - s);
+        ctx.lineTo(x + s * 0.62, tipY - s);
       } else {
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - s * 0.72, y + s);
-        ctx.lineTo(x + s * 0.72, y + s);
+        ctx.moveTo(x, tipY);
+        ctx.lineTo(x - s * 0.62, tipY + s);
+        ctx.lineTo(x + s * 0.62, tipY + s);
       }
       ctx.closePath();
-      ctx.fillStyle = side === "short" ? "#f3c2c2" : "#b7f0df";
+      ctx.fillStyle = side === "short" ? "#ff4d4d" : "#2fdb8a";
       ctx.fill();
-      ctx.lineWidth = hot ? 1.6 : 1;
-      ctx.strokeStyle = hot ? "#ffffff" : "#101418";
+      ctx.lineWidth = hot ? 2 : 1.25;
+      ctx.strokeStyle = hot ? "#ffffff" : "rgba(8, 12, 16, 0.9)";
       ctx.stroke();
+      return s;
     }
 
-    function paintTradeExit(ctx, x, y, mark, hot) {
-      var r = hot ? 5.5 : 3.8;
+    function paintTradeExit(ctx, x, y, tone, hot, mobile) {
+      var r = (mobile ? 7 : 8.5) + (hot ? 2.5 : 0);
+      if (hot) {
+        ctx.beginPath();
+        ctx.arc(x, y, r + 4, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+        ctx.fill();
+      }
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = mark.win ? "#3dbe86" : (mark.loss ? "#ff6b6b" : "#d5e2ea");
+      ctx.fillStyle = tone.ink;
       ctx.fill();
-      ctx.lineWidth = hot ? 1.8 : 1;
-      ctx.strokeStyle = hot ? "#ffffff" : "#101418";
+      ctx.lineWidth = hot ? 2 : 1.25;
+      ctx.strokeStyle = hot ? "#ffffff" : "rgba(8, 12, 16, 0.9)";
       ctx.stroke();
+      return r;
     }
 
-    function paintTradeMarks(ctx) {
+    function paintTradeMarks(ctx, width, height) {
       if (!tradeMarks.length || !S.chart || !S.candle) return;
       var now = Date.now();
       var hotId = tradeHighlight && tradeHighlight.until > now ? tradeHighlight.id : "";
+      var mobile = document.body.classList.contains("bt-mobile-replay");
+      var showLabels = tradeBarGap() >= (mobile ? 8 : 10);
+      var scaleW = 64;
+      var timeH = 28;
+      try {
+        var measured = S.chart.priceScale("right").width();
+        if (measured > 20 && measured < width * 0.45) scaleW = measured;
+      } catch (err) { scaleW = 64; }
+      try { timeH = S.chart.timeScale().height() || 28; } catch (err2) { timeH = 28; }
+      var bounds = {
+        right: Math.max(40, width - scaleW - 6),
+        bottom: Math.max(20, height - timeH - 4),
+        mobile: mobile,
+        font: theme().font
+      };
+      var placed = [];
+      var drawn = [];
       ctx.save();
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
       for (var i = 0; i < tradeMarks.length; i++) {
         var mark = tradeMarks[i];
         var hot = !!(hotId && mark.id === hotId);
+        var long = mark.side !== "short";
         var x1 = mark.entry != null && mark.entryChart != null ? barX(mark.entryChart) : null;
         var y1 = mark.entry != null ? priceY(mark.entry) : null;
         var x2 = mark.exit != null && mark.exitChart != null ? barX(mark.exitChart) : null;
         var y2 = mark.exit != null ? priceY(mark.exit) : null;
+        var tone = tradeTone(mark);
+        var entryCandle = tradeCandle(mark.entryChart);
+        var exitCandle = tradeCandle(mark.exitChart);
         if (x1 != null && y1 != null && x2 != null && y2 != null) {
+          var left = Math.min(x1, x2);
+          var right = Math.max(x1, x2);
+          var top = Math.min(y1, y2);
+          var bot = Math.max(y1, y2);
+          if (right - left < 2) right = left + 2;
+          if (bot - top < 2) bot = top + 2;
+          ctx.fillStyle = hot ? (mark.loss ? "rgba(255, 93, 93, 0.28)" : "rgba(61, 190, 134, 0.28)") : tone.fill;
+          ctx.fillRect(left, top, right - left, bot - top);
           ctx.save();
-          ctx.strokeStyle = hot ? "rgba(255,255,255,0.95)" : "rgba(213,226,234,0.82)";
-          ctx.lineWidth = 1;
-          ctx.setLineDash([2, 3]);
+          ctx.setLineDash([6, 4]);
           ctx.beginPath();
           ctx.moveTo(x1, y1);
           ctx.lineTo(x2, y2);
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = "rgba(8, 12, 16, 0.72)";
+          ctx.stroke();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = tone.ink;
           ctx.stroke();
           ctx.restore();
         }
-        if (x2 != null && y2 != null) paintTradeExit(ctx, x2, y2, mark, hot);
-        if (x1 != null && y1 != null) paintTradeArrow(ctx, x1, y1, mark.side, hot);
+        var entryTip = null;
+        var entrySize = 0;
+        if (x1 != null) {
+          var wick = entryCandle ? priceY(long ? entryCandle.low : entryCandle.high) : null;
+          var base = wick != null ? wick : y1;
+          if (base != null) {
+            entryTip = long ? base + 6 : base - 6;
+            entrySize = paintTradeArrow(ctx, x1, entryTip, mark.side, hot, mobile);
+          }
+        }
+        var exitR = 0;
+        if (x2 != null && y2 != null) exitR = paintTradeExit(ctx, x2, y2, tone, hot, mobile);
+        drawn.push({
+          mark: mark,
+          hot: hot,
+          long: long,
+          x1: x1,
+          x2: x2,
+          y2: y2,
+          tone: tone,
+          entryTip: entryTip,
+          entrySize: entrySize,
+          exitR: exitR,
+          entryCandle: entryCandle,
+          exitCandle: exitCandle
+        });
+      }
+      if (showLabels) {
+        function tagOne(item, force) {
+          var sideWord = item.long ? "Long" : "Short";
+          var qty = item.mark.contracts > 0 ? item.mark.contracts : 1;
+          var entryColor = item.long ? "#2fdb8a" : "#ff4d4d";
+          var volumeTop = bounds.bottom * 0.74;
+          if (item.x1 != null && item.entryTip != null && item.mark.entry != null) {
+            var entryText = sideWord + " " + qty + " @ " + tradeNum(item.mark.entry);
+            var entryY = item.long ? item.entryTip + item.entrySize + 3 : item.entryTip - item.entrySize - 3;
+            var entryAnchor = item.long ? "below" : "above";
+            var entryX = item.x1;
+            if ((item.long && entryY > volumeTop) || (!item.long && entryY < 8)) {
+              entryAnchor = item.x1 + 120 > bounds.right ? "left" : "right";
+              entryX = entryAnchor === "left" ? item.x1 - 8 : item.x1 + 8;
+              entryY = item.long ? item.entryTip + item.entrySize * 0.45 : item.entryTip - item.entrySize * 0.45;
+            }
+            paintTradeChip(ctx, entryText, entryX, entryY, entryColor, entryAnchor, placed, force, bounds);
+          }
+          if (item.x2 != null && item.y2 != null && item.mark.exit != null) {
+            var exitText = "Exit " + tradeNum(item.mark.exit) + " " + tradeMoney(item.mark.pnl);
+            var exitAnchor = item.x2 + item.exitR + 4 + 110 > bounds.right ? "left" : "right";
+            var exitX = exitAnchor === "left" ? item.x2 - item.exitR - 4 : item.x2 + item.exitR + 4;
+            var marginY = null;
+            var marginCandle = item.exitCandle || item.entryCandle;
+            if (marginCandle) marginY = priceY(item.long ? marginCandle.low : marginCandle.high);
+            var exitY = item.y2;
+            if (marginY != null) exitY = item.long ? Math.max(item.y2 + item.exitR + 8, marginY + 12) : Math.min(item.y2 - item.exitR - 8, marginY - 12);
+            if (item.long && exitY > volumeTop) exitY = item.y2;
+            if (!item.long && exitY < 10) exitY = item.y2;
+            paintTradeChip(ctx, exitText, exitX, exitY, item.tone.ink, exitAnchor, placed, force, bounds);
+          }
+        }
+        for (var h = 0; h < drawn.length; h++) if (drawn[h].hot) tagOne(drawn[h], true);
+        for (var n = 0; n < drawn.length; n++) if (!drawn[n].hot) tagOne(drawn[n], false);
       }
       ctx.restore();
     }
@@ -8364,7 +8559,7 @@
       paintHlc(box.ctx);
       paintColumns(box.ctx, box.h);
       paintProfile(box.ctx, box.w);
-      paintTradeMarks(box.ctx);
+      paintTradeMarks(box.ctx, box.w, box.h);
     }
 
     function updateTypeButton() {
