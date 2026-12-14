@@ -193,7 +193,7 @@
     if (!earnings) {
       earnings = document.createElement("a");
       earnings.className = "menu-link";
-      earnings.href = siteRoot() + "earnings/";
+      earnings.href = siteRoot() + "earnings/?nav=34";
       earnings.setAttribute("data-nav", "earnings");
       earnings.textContent = "Earnings";
     }
