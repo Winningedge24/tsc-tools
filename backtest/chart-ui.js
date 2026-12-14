@@ -5565,6 +5565,22 @@
       return !!(node && node.closest && node.closest(".bt-ind-scrollbar"));
     }
 
+    function pointInPaneScrollbar(x, y) {
+      var bar = document.getElementById("bt-ind-scrollbar");
+      if (!bar || bar.hidden || !bar.classList.contains("is-on")) return false;
+      if (x == null || y == null) return false;
+      var rect = bar.getBoundingClientRect();
+      return x >= rect.left - 1 && x <= rect.right + 1 && y >= rect.top - 1 && y <= rect.bottom + 1;
+    }
+
+    function eventClient(event) {
+      var t = event.touches && event.touches[0];
+      if (t) return { x: t.clientX, y: t.clientY };
+      var c = event.changedTouches && event.changedTouches[0];
+      if (c) return { x: c.clientX, y: c.clientY };
+      return { x: event.clientX, y: event.clientY };
+    }
+
     /* Overlay scrollbar for the phone indicator stack. The thumb stays under
        the finger: pointer travel maps through the thumb's track range. */
     function ensurePaneScrollbar() {
@@ -5679,52 +5695,88 @@
         if (event.cancelable) event.preventDefault();
         event.stopPropagation();
       }
-      bar.addEventListener("pointerdown", function (event) {
-        if (event.button != null && event.button !== 0) return;
-        halt(event);
+      function thumbHit(barEl, x, y) {
+        var thumb = barEl.querySelector(".bt-ind-scrollbar-thumb");
+        if (!thumb) return false;
+        var rect = thumb.getBoundingClientRect();
+        return x >= rect.left - 1 && x <= rect.right + 1 && y >= rect.top - 1 && y <= rect.bottom + 1;
+      }
+      function beginGesture(x, y) {
+        if (drag && Date.now() - drag.at < 80) return;
         var stack = $("pane-stack");
-        if (!stack) return;
-        var thumb = bar.querySelector(".bt-ind-scrollbar-thumb");
-        var onThumb = !!(thumb && (event.target === thumb || thumb.contains(event.target)));
-        if (!onThumb) {
-          jumpPaneScrollbar(bar, event.clientY);
+        if (!stack || !pointInPaneScrollbar(x, y)) return;
+        if (!thumbHit(bar, x, y)) {
+          drag = { at: Date.now(), mode: "jump", id: null };
+          jumpPaneScrollbar(bar, y);
           return;
         }
         var box = paneScrollMetrics(stack, bar);
         drag = {
-          id: event.pointerId,
-          y: event.clientY,
+          at: Date.now(),
+          mode: "drag",
+          id: null,
+          y: y,
           scroll: stack.scrollTop,
           max: box.max,
           travel: box.travel
         };
         bar.classList.add("is-drag");
-        try { bar.setPointerCapture(event.pointerId); } catch (err) { /* synthetic pointers */ }
-      }, true);
-      bar.addEventListener("pointermove", function (event) {
-        if (!drag || drag.id !== event.pointerId) return;
-        halt(event);
+      }
+      function moveGesture(y) {
+        if (!drag || drag.mode !== "drag") return;
         var stack = $("pane-stack");
         if (!stack || !(drag.travel > 0) || !(drag.max > 0)) return;
-        var next = drag.scroll + (event.clientY - drag.y) * (drag.max / drag.travel);
+        var next = drag.scroll + (y - drag.y) * (drag.max / drag.travel);
         if (next < 0) next = 0;
         if (next > drag.max) next = drag.max;
         stack.scrollTop = next;
         syncPaneScrollbar();
-      }, true);
-      function endDrag(event) {
-        if (!drag || !event || drag.id !== event.pointerId) return;
+      }
+      function endGesture() {
+        if (!drag) return;
         drag = null;
         bar.classList.remove("is-drag");
-        halt(event);
         syncPaneScrollbar();
       }
-      bar.addEventListener("pointerup", endDrag, true);
-      bar.addEventListener("pointercancel", endDrag, true);
-      bar.addEventListener("touchstart", halt, { capture: true, passive: false });
-      bar.addEventListener("touchmove", halt, { capture: true, passive: false });
-      bar.addEventListener("touchend", halt, { capture: true, passive: false });
-      bar.addEventListener("touchcancel", halt, { capture: true, passive: false });
+      function claimDown(event) {
+        var pt = eventClient(event);
+        if (!pointInPaneScrollbar(pt.x, pt.y) && !onPaneScrollbar(event.target)) return;
+        halt(event);
+        beginGesture(pt.x, pt.y);
+        if (event.pointerId != null && drag) drag.id = event.pointerId;
+        try { bar.setPointerCapture(event.pointerId); } catch (err) { /* touch may not expose a pointer id yet */ }
+      }
+      function claimMove(event) {
+        if (!drag || drag.mode !== "drag") return;
+        if (event.pointerId != null && drag.id != null && event.pointerId !== drag.id && !event.touches) return;
+        halt(event);
+        var pt = eventClient(event);
+        moveGesture(pt.y);
+      }
+      function claimUp(event) {
+        if (!drag) return;
+        if (event.pointerId != null && drag.id != null && event.pointerId !== drag.id && !event.changedTouches) return;
+        halt(event);
+        endGesture();
+      }
+      /* Document capture runs before pane and canvas listeners, so a chart
+         canvas under the thumb cannot start a pan or a scale drag. */
+      document.addEventListener("pointerdown", claimDown, true);
+      document.addEventListener("pointermove", claimMove, true);
+      document.addEventListener("pointerup", claimUp, true);
+      document.addEventListener("pointercancel", claimUp, true);
+      document.addEventListener("touchstart", claimDown, { capture: true, passive: false });
+      document.addEventListener("touchmove", claimMove, { capture: true, passive: false });
+      document.addEventListener("touchend", claimUp, { capture: true, passive: false });
+      document.addEventListener("touchcancel", claimUp, { capture: true, passive: false });
+      bar.addEventListener("pointerdown", claimDown, true);
+      bar.addEventListener("pointermove", claimMove, true);
+      bar.addEventListener("pointerup", claimUp, true);
+      bar.addEventListener("pointercancel", claimUp, true);
+      bar.addEventListener("touchstart", claimDown, { capture: true, passive: false });
+      bar.addEventListener("touchmove", claimMove, { capture: true, passive: false });
+      bar.addEventListener("touchend", claimUp, { capture: true, passive: false });
+      bar.addEventListener("touchcancel", claimUp, { capture: true, passive: false });
       bar.addEventListener("wheel", function (event) {
         var stack = $("pane-stack");
         if (stack) {
@@ -6444,7 +6496,11 @@
       }
 
       document.addEventListener("pointerdown", function (event) {
-        if (onPaneScrollbar(event.target)) return;
+        if (onPaneScrollbar(event.target) || pointInPaneScrollbar(event.clientX, event.clientY)) {
+          if (event.cancelable) event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         var sheetNode = event.target && event.target.closest
           ? event.target.closest(".bt-m-account-sheet, .bt-m-side, .bt-m-trade, .bt-m-account-body, .bt-sheet-body, .bt-dialog, .bt-ind-modal, dialog")
           : null;

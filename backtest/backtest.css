@@ -7428,29 +7428,30 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   body.bt-mobile-replay .bt-ind-scrollbar.is-on {
     display: block;
     position: absolute;
-    z-index: 40;
+    z-index: 80;
     right: 0;
     width: 26px;
     box-sizing: border-box;
     touch-action: none;
     pointer-events: auto;
-    background: rgba(8, 12, 16, 0.72);
-    border-left: 1px solid rgba(158, 196, 190, 0.28);
+    background: transparent;
+    transform: translateZ(0);
     user-select: none;
     -webkit-user-select: none;
   }
   body.bt-mobile-replay .bt-ind-scrollbar-thumb {
     position: absolute;
-    left: 4px;
-    width: 18px;
+    left: 0;
+    width: 26px;
     min-height: 48px;
     border-radius: 8px;
     background: #8fd4cc;
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4);
     touch-action: none;
+    pointer-events: auto;
   }
   body.bt-mobile-replay .bt-ind-scrollbar.is-drag .bt-ind-scrollbar-thumb {
-    background: #c6f3ee;
+    background: #9fe4dc;
   }
   body.bt-mobile-replay .bt-m-chart #pane-stack.is-scroll > .bt-pane-split:first-child {
     position: sticky;
