@@ -809,25 +809,19 @@
     return origin + path;
   }
 
-  function journalFallback(locationLike) {
-    var loc = locationLike || {};
-    var origin = String(loc.origin || "");
-    var path = String(loc.pathname || "/");
-    if (!/^https?:\/\//i.test(origin)) return "";
-    var base = path.replace(/index\.html$/, "");
-    if (base.charAt(base.length - 1) !== "/") {
-      var slash = base.lastIndexOf("/");
-      base = slash >= 0 ? base.slice(0, slash + 1) : "/";
-    }
-    if (/\/journal\/$/.test(base)) return origin + base;
-    return origin + base + "journal/";
-  }
-
-  function loginRedirect(locationLike) {
+  function landingUrl(locationLike, sitePath) {
     var current = pageUrl(locationLike);
     if (!current) return "";
+    var origin = new URL(current).origin;
+    if (origin === "https://winningedge24.github.io") return origin + "/tsc-tools/";
+    var candidate = new URL(sitePath || "/", current);
+    return candidate.origin === origin ? candidate.href : origin + "/";
+  }
+
+  function loginRedirect(locationLike, sitePath) {
+    var current = pageUrl(locationLike);
     if (ALLOWED_REDIRECTS.indexOf(current) !== -1) return current;
-    return journalFallback(locationLike);
+    return landingUrl(locationLike, sitePath);
   }
 
   function present(input) {
@@ -1148,7 +1142,7 @@
         }).then(function (result) {
           if (result && result.error) throw result.error;
           if (hubUser) paint(null);
-          if (login && page.activeElement === logout) login.focus();
+          scope.location.assign(landingUrl(scope.location, pageRoot));
         }).catch(function () {
           logoutStatus.textContent = "Could not log out. Try again.";
           logoutStatus.hidden = false;
@@ -1159,7 +1153,7 @@
         });
       });
       if (login) login.addEventListener("click", function () {
-        var redirectTo = loginRedirect(scope.location || {});
+        var redirectTo = loginRedirect(scope.location || {}, pageRoot);
         Promise.resolve(client.auth.signInWithOAuth(syncApi.discordSignInOptions(redirectTo))).then(function () {}, fail);
       });
       scope.addEventListener("hashchange", function () { applyHubGate(hubUser); });
@@ -1192,7 +1186,7 @@
     LOGIN_LABEL: LOGIN_LABEL,
     ALLOWED_REDIRECTS: ALLOWED_REDIRECTS,
     loginRedirect: loginRedirect,
-    journalFallback: journalFallback,
+    landingUrl: landingUrl,
     present: present,
     mount: mount
   };
