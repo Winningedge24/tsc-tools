@@ -2968,5 +2968,142 @@ check("funded payout eligibility, balance, and net profit", function () {
   assert.strictEqual(cloud.session.accounts[0].payouts[0].balanceAfter, 52000);
 });
 
+check("winning days and UP&L share the 6pm ET session and ignore device zone", function () {
+  var evening = time.etWallToUtcMs(2026, 1, 5, 19, 0, 0);
+  var morning = time.etWallToUtcMs(2026, 1, 6, 10, 0, 0);
+  var rollover = time.etWallToUtcMs(2026, 1, 6, 18, 0, 0);
+  var before = time.etWallToUtcMs(2026, 1, 6, 17, 59, 0);
+  assert.strictEqual(time.sessionDayKey(evening), time.sessionDayKey(morning));
+  assert.notStrictEqual(time.sessionDayKey(morning), time.sessionDayKey(rollover));
+  assert.strictEqual(time.sessionDayKey(before), time.sessionDayKey(morning));
+  var trades = [
+    { id: "a", pnl: 200, exitTime: evening },
+    { id: "b", pnl: 80, exitTime: morning }
+  ];
+  assert.strictEqual(engine.sessionDayPnl(trades, morning, 40), 320);
+  assert.strictEqual(engine.sessionDayPnl(trades, before, 0), 280);
+  assert.strictEqual(engine.sessionDayPnl(trades, rollover, 15), 15);
+  assert.strictEqual(engine.sessionDayPnl(trades, rollover, 0), 0);
+  function winsAt(cursor, zone) {
+    if (time.setZone) time.setZone(zone);
+    var quote = engine.quotePayout({
+      stage: "funded",
+      status: "Active",
+      accountSize: 50000,
+      maxDD: 2000,
+      balance: 53000,
+      floor: 48000,
+      cursorTime: cursor,
+      trades: trades,
+      openPnl: 0,
+      payouts: [],
+      rules: { minWinningDays: 5, winningDayMin: 150, split: 0.9, minPayout: 125, maxPayoutPct: 0.5, buffer: 0 }
+    });
+    var row = null;
+    quote.checks.forEach(function (check) { if (check.id === "winning") row = check; });
+    return row ? row.detail : "";
+  }
+  var et = winsAt(morning, "ET");
+  var pt = winsAt(morning, "PT");
+  var ct = winsAt(morning, "CT");
+  assert.strictEqual(et, pt);
+  assert.strictEqual(et, ct);
+  assert.ok(et.indexOf("1/5") === 0, et);
+  var combined = [
+    { id: "e", pnl: 100, exitTime: evening },
+    { id: "m", pnl: 100, exitTime: morning }
+  ];
+  var oneSession = engine.quotePayout({
+    stage: "funded",
+    status: "Active",
+    accountSize: 50000,
+    maxDD: 2000,
+    balance: 53000,
+    floor: 48000,
+    cursorTime: morning,
+    trades: combined,
+    openPnl: 0,
+    payouts: [],
+    rules: { minWinningDays: 5, winningDayMin: 150, split: 0.9, minPayout: 125, maxPayoutPct: 0.5, buffer: 0 }
+  });
+  var oneRow = null;
+  oneSession.checks.forEach(function (check) { if (check.id === "winning") oneRow = check; });
+  assert.ok(oneRow.detail.indexOf("1/5") === 0, oneRow.detail);
+  assert.strictEqual(oneRow.progress, 0.2);
+  if (time.setZone) time.setZone("ET");
+  var child = require("child_process");
+  var script = "var t=require('./time.js'); process.stdout.write(t.sessionDayKey(t.etWallToUtcMs(2026,1,5,19,0,0))+' '+t.sessionDayKey(t.etWallToUtcMs(2026,1,6,18,0,0)));";
+  function zoned(zone) {
+    return child.execSync(process.execPath + " -e " + JSON.stringify(script), {
+      cwd: __dirname,
+      env: { PATH: process.env.PATH, TZ: zone },
+      encoding: "utf8"
+    }).trim();
+  }
+  assert.strictEqual(zoned("America/Los_Angeles"), zoned("America/New_York"));
+  assert.strictEqual(zoned("Pacific/Auckland"), zoned("UTC"));
+});
+
+check("payout reset and offline trades merge to one winning-day count", function () {
+  var store = require("./store.js");
+  var cycle = time.etWallToUtcMs(2026, 1, 8, 11, 0, 0);
+  var early = [
+    { id: "d5", pnl: 200, exitTime: time.etWallToUtcMs(2026, 1, 5, 11, 0, 0) },
+    { id: "d6", pnl: 200, exitTime: time.etWallToUtcMs(2026, 1, 6, 11, 0, 0) },
+    { id: "d7", pnl: 200, exitTime: time.etWallToUtcMs(2026, 1, 7, 11, 0, 0) }
+  ];
+  var later = { id: "d9", pnl: 220, exitTime: time.etWallToUtcMs(2026, 1, 9, 11, 0, 0) };
+  var payout = { at: cycle, cursor: 12, gross: 500, split: 0.9, net: 450, balanceAfter: 52000, floorAfter: 50000, locked: true };
+  var phone = {
+    id: "sess-pay",
+    name: "Replay",
+    updatedAt: "2026-03-02T18:00:00.000Z",
+    trades: early.concat([later]),
+    accounts: [{ id: "acct-1", n: 1, firm: "topstep", stage: "funded", payouts: [], payoutCycleAt: null, openPnl: 0, cursorTime: later.exitTime }]
+  };
+  var desktop = {
+    id: "sess-pay",
+    name: "Replay",
+    updatedAt: "2026-03-02T16:00:00+00:00",
+    trades: early.slice(),
+    accounts: [{ id: "acct-1", n: 1, firm: "topstep", stage: "funded", payouts: [payout], payoutCycleAt: cycle, withdrawn: 500, mllLock: 50000, mllFrozen: true }]
+  };
+  assert.strictEqual(store.cloudNeedsFetch(phone, "2026-03-02T16:00:00+00:00"), true);
+  assert.strictEqual(store.cloudNeedsFetch({ updatedAt: "2026-03-02T16:00:00.000Z", partial: false }, "2026-03-02T16:00:00+00:00"), false);
+  var merged = store.mergeSessionBooks(
+    { version: 1, activeId: "sess-pay", sessions: [phone], datasets: [] },
+    [{ id: "row", name: "Replay", updated_at: "2026-03-02T16:00:00+00:00", data: desktop }]
+  ).book.sessions[0];
+  assert.strictEqual(merged.trades.length, 4);
+  assert.strictEqual(merged.accounts[0].payouts.length, 1);
+  assert.strictEqual(merged.accounts[0].payoutCycleAt, cycle);
+  function count(session) {
+    var quote = engine.quotePayout({
+      stage: "funded",
+      status: "Active",
+      accountSize: 50000,
+      maxDD: 2000,
+      balance: 53000,
+      floor: 50000,
+      cursorTime: later.exitTime,
+      openPnl: 40,
+      trades: session.trades,
+      payouts: session.accounts[0].payouts,
+      payoutCycleAt: session.accounts[0].payoutCycleAt,
+      rules: { minWinningDays: 5, winningDayMin: 150, split: 0.9, minPayout: 125, maxPayoutPct: 0.5, buffer: 0 }
+    });
+    var row = null;
+    quote.checks.forEach(function (check) { if (check.id === "winning") row = check; });
+    return row.detail;
+  }
+  var phoneOnly = count(phone);
+  var after = count(merged);
+  assert.ok(phoneOnly.indexOf("4/5") === 0, phoneOnly);
+  assert.ok(after.indexOf("1/5") === 0, after);
+  if (time.setZone) time.setZone("PT");
+  assert.strictEqual(count(merged), after);
+  if (time.setZone) time.setZone("ET");
+});
+
 if (pending.length) Promise.all(pending).then(runSessionDeviceSync).then(finish);
 else runSessionDeviceSync().then(finish);

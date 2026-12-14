@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="../assets/site.css?v=13">
   <link rel="stylesheet" href="../assets/site-nav.css?v=5">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=6">
-  <link rel="stylesheet" href="backtest.css?v=100">
+  <link rel="stylesheet" href="backtest.css?v=101">
 </head>
 <body data-page="backtest" class="bt-mode-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -1186,8 +1186,9 @@
         <ul class="bt-pay-checks" id="payout-checks"></ul>
         <label class="field" for="payout-amount">Payout amount
           <span class="bt-pay-amount">
+            <span class="bt-pay-prefix" aria-hidden="true">$</span>
             <input id="payout-amount" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Payout amount">
-            <button type="button" class="btn" id="payout-max">Max</button>
+            <button type="button" class="bt-pay-max" id="payout-max">Max</button>
           </span>
         </label>
         <div class="bt-pay-impact" id="payout-impact"></div>
@@ -1196,8 +1197,8 @@
       </div>
       <div class="bt-sheet-foot">
         <div class="bt-actions">
-          <button type="button" class="btn" id="payout-cancel">Cancel</button>
-          <button type="submit" class="btn primary" id="payout-submit">Submit payout</button>
+          <button type="button" class="btn bt-pay-ghost" id="payout-cancel">Cancel</button>
+          <button type="submit" class="btn bt-pay-submit" id="payout-submit">Submit payout</button>
         </div>
       </div>
     </form>
@@ -1458,10 +1459,10 @@
   <script defer src="vendor/lightweight-charts.standalone.production.js"></script>
   <script defer src="../journal/guide.js?v=9"></script>
   <script defer src="../journal/journal.js?v=10"></script>
-  <script defer src="time.js?v=2"></script>
+  <script defer src="time.js?v=3"></script>
   <script defer src="parsers.js?v=2"></script>
-  <script defer src="engine.js?v=20"></script>
-  <script defer src="store.js?v=23"></script>
+  <script defer src="engine.js?v=21"></script>
+  <script defer src="store.js?v=24"></script>
   <script defer src="journal-adapter.js?v=1"></script>
   <script defer src="drawings.js?v=19"></script>
   <script defer src="pine.js?v=3"></script>
@@ -1473,6 +1474,6 @@
   <script defer src="../assets/site-nav.js?v=25"></script>
   <script defer src="databento.js?v=5"></script>
   <button type="button" class="bt-jump-backdrop" id="jump-backdrop" hidden aria-label="Close date and time picker"></button>
-  <script defer src="backtest.js?v=71"></script>
+  <script defer src="backtest.js?v=72"></script>
 </body>
 </html>
