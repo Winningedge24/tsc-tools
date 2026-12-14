@@ -535,7 +535,8 @@
       visibleFrom: options.visibleFrom,
       visibleTo: options.visibleTo,
       seriesLength: S.painted ? S.painted.length : 0,
-      follow: !!options.follow
+      follow: !!options.follow,
+      focusIndex: options.focusIndex
     });
   }
 
@@ -691,6 +692,7 @@
       }
     }
     S.painted = rows;
+    refreshTradeMarks();
     if (chartUi) chartUi.paintStudies(all, candles, rows, canUpdate, {
       skipVolume: !!options.skipVolume
     });
@@ -710,7 +712,9 @@
       if (newLatestIndex > prevLatestIndex) replayTarget = chartUi.replayViewport(range, prevLatestIndex, newLatestIndex);
       else if (newLatestIndex < prevLatestIndex) replayTarget = { from: range.from, to: range.to };
     }
-    if (options.edge && keepRange && range) {
+    if (options.focusIndex != null && isFinite(Number(options.focusIndex))) {
+      /* focusTrade sets the range after this paint and does not move the cursor. */
+    } else if (options.edge && keepRange && range) {
       var added = 0;
       if (prevFirst != null) {
         for (var ai = 0; ai < rows.length; ai++) {
@@ -1158,7 +1162,7 @@
       var t = trades[i];
       var cls = t.pnl > 0 ? "good" : t.pnl < 0 ? "bad" : "";
       var dir = t.side === "short" ? "Short" : "Long";
-      html += "<tr><td class=\"bt-id\" title=\"" + esc(t.id || "") + "\">" + esc(t.id || "—") + "</td><td>" + esc(symbol) + "</td><td>" +
+      html += "<tr data-focus-trade=\"" + esc(t.id || "") + "\"><td class=\"bt-id\" title=\"" + esc(t.id || "") + "\">" + esc(t.id || "—") + "</td><td>" + esc(symbol) + "</td><td>" +
         esc(t.contracts) + "</td><td>" + esc(formatEtSec(t.entryTime)) + "</td><td>" + esc(formatEtSec(t.exitTime)) + "</td><td>" +
         esc(formatDuration(t.entryTime, t.exitTime)) + "</td><td>" + esc(px(t.entry)) + "</td><td>" + esc(px(t.exit)) +
         "</td><td class=\"" + cls + "\">" + esc(engine.money(t.pnl)) + "</td><td class=\"" + (t.side === "short" ? "bad" : "good") + "\">" + dir +
@@ -1182,7 +1186,7 @@
       var t = trades[i];
       var cls = t.pnl > 0 ? "good" : t.pnl < 0 ? "bad" : "";
       var dir = t.side === "short" ? "Short" : "Long";
-      html += "<tr><td class=\"bt-id\" title=\"" + esc(t.id || "") + "\">" + esc(t.id || "—") + "</td><td>" + esc(symbol) + "</td><td>" +
+      html += "<tr data-focus-trade=\"" + esc(t.id || "") + "\"><td class=\"bt-id\" title=\"" + esc(t.id || "") + "\">" + esc(t.id || "—") + "</td><td>" + esc(symbol) + "</td><td>" +
         esc(t.contracts) + "</td><td>" + esc(formatEtSec(t.entryTime)) + "</td><td>" + esc(formatEtSec(t.exitTime)) + "</td><td>" +
         esc(formatDuration(t.entryTime, t.exitTime)) + "</td><td>" + esc(px(t.entry)) + "</td><td>" + esc(px(t.exit)) +
         "</td><td class=\"" + cls + "\">" + esc(engine.money(t.pnl)) + "</td><td class=\"" + (t.side === "short" ? "bad" : "good") + "\">" + dir +
@@ -1365,6 +1369,7 @@
     var resultsPanel = $("panel-results");
     if (resultsPanel && !resultsPanel.hidden) renderStats();
     syncLines();
+    refreshTradeMarks();
   }
 
   function writeStart(utc) {
@@ -6257,10 +6262,16 @@
         return;
       }
       var trash = event.target && event.target.closest ? event.target.closest("[data-delete-trade]") : null;
-      if (!trash) return;
-      event.preventDefault();
-      event.stopPropagation();
-      deleteClosedTrade(trash.getAttribute("data-delete-trade"));
+      if (trash) {
+        event.preventDefault();
+        event.stopPropagation();
+        deleteClosedTrade(trash.getAttribute("data-delete-trade"));
+        return;
+      }
+      var tradeRow = event.target && event.target.closest ? event.target.closest("tr[data-focus-trade]") : null;
+      if (!tradeRow) return;
+      if (event.target.closest && event.target.closest("button, a, input, select, textarea")) return;
+      focusTrade(tradeRow.getAttribute("data-focus-trade"));
     });
     if ($("btn-cancel")) $("btn-cancel").addEventListener("click", function () {
       if (!S.engine || !S.engine.pending) {
@@ -7670,8 +7681,86 @@
 
   function accountTrades(n) {
     var trades = (S.engine && S.engine.trades) || [];
+    if (engine.tradesForAccount) return engine.tradesForAccount(trades, n);
     if (!n) return trades.slice();
     return trades.filter(function (trade) { return trade.attempt === n; });
+  }
+
+  function paintedRowForBar(index) {
+    var rows = S.painted || [];
+    var n = Number(index);
+    if (!isFinite(n) || !rows.length) return -1;
+    var lo = 0;
+    var hi = rows.length - 1;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      var row = rows[mid];
+      var from = row && row.from != null ? Number(row.from) : mid;
+      var to = row && row.to != null ? Number(row.to) : from;
+      if (n < from) hi = mid - 1;
+      else if (n > to) lo = mid + 1;
+      else return mid;
+    }
+    return -1;
+  }
+
+  function barChartTime(index) {
+    var row = paintedRowForBar(index);
+    return row < 0 || !S.painted[row] ? null : S.painted[row].time;
+  }
+
+  function refreshTradeMarks() {
+    if (!chartUi || !chartUi.setTradeMarks || !engine.tradeMarks) return;
+    var cursor = S.bars && S.bars.length ? Math.min(Math.max(0, S.cursor | 0), S.bars.length - 1) : -1;
+    var revealedTime = cursor >= 0 && S.bars[cursor] ? S.bars[cursor].t : null;
+    var marks = engine.tradeMarks((S.engine && S.engine.trades) || [], S.selectedAccount || 0, cursor, revealedTime);
+    for (var i = 0; i < marks.length; i++) {
+      marks[i].entryChart = marks[i].entryIndex == null ? null : barChartTime(marks[i].entryIndex);
+      marks[i].exitChart = marks[i].exitIndex == null ? null : barChartTime(marks[i].exitIndex);
+    }
+    chartUi.setTradeMarks(marks);
+  }
+
+  /* Scroll the price chart so this account's trade sits in the middle.
+     Replay time (S.cursor) stays where it is. */
+  function focusTrade(id) {
+    if (!id || !S.chart || !S.bars || !S.bars.length) return;
+    var trades = visibleTrades();
+    var trade = null;
+    for (var i = 0; i < trades.length; i++) {
+      if (trades[i] && String(trades[i].id) === String(id)) { trade = trades[i]; break; }
+    }
+    if (!trade) return;
+    var cursor = Math.min(Math.max(0, S.cursor | 0), S.bars.length - 1);
+    var kept = S.cursor;
+    var entry = Number(trade.entryIndex);
+    if (!isFinite(entry) || entry > cursor) return;
+    var exit = Number(trade.exitIndex);
+    if (!isFinite(exit) || exit > cursor) exit = entry;
+    var win = S.barWindow;
+    if (!win || entry < win.from || exit > win.to) paint(false, { focusIndex: Math.round((entry + exit) / 2) });
+    if (S.cursor !== kept) S.cursor = kept;
+    var a = paintedRowForBar(entry);
+    var b = paintedRowForBar(exit);
+    if (a < 0) return;
+    if (b < 0) b = a;
+    var lo = Math.min(a, b);
+    var hi = Math.max(a, b);
+    var mid = (lo + hi) / 2;
+    var range = null;
+    try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
+    var width = range && range.to > range.from ? (range.to - range.from) : 80;
+    var span = hi - lo;
+    if (span + 16 > width) width = span + 16;
+    S.centering = true;
+    try {
+      S.chart.timeScale().setVisibleLogicalRange({ from: mid - width / 2, to: mid + width / 2 });
+    } catch (err2) { /* chart gone */ }
+    S.centering = false;
+    if (S.cursor !== kept) S.cursor = kept;
+    if (chartUi && chartUi.holdView) chartUi.holdView();
+    refreshTradeMarks();
+    if (chartUi && chartUi.highlightTrade) chartUi.highlightTrade(String(trade.id));
   }
 
   function visibleTrades() {
@@ -9799,14 +9888,17 @@
     takeMobile($("side-sessions"), more);
     takeMobile($("panel-settings"), more);
     takeMobile($("panel-data"), more);
-    takeMobile(document.querySelector(".bt-speed"), play);
-    takeMobile($("step-back"), play);
-    takeMobile($("reverse-play"), play);
-    takeMobile($("play"), play);
-    takeMobile($("step"), play);
-    takeMobile($("clock-wrap"), play);
-    takeMobile($("step-tf"), play);
-    takeMobile($("select-bar"), play);
+    var playMain = $("bt-m-play-main") || play;
+    var playMore = $("bt-m-play-more") || play;
+    takeMobile(document.querySelector(".bt-speed"), playMain);
+    takeMobile($("step-back"), playMain);
+    takeMobile($("reverse-play"), playMain);
+    takeMobile($("play"), playMain);
+    takeMobile($("step"), playMain);
+    takeMobile($("select-bar"), playMain);
+    takeMobile($("step-tf"), playMain);
+    if ($("draw-pencil")) playMain.appendChild($("draw-pencil"));
+    takeMobile($("clock-wrap"), playMore);
     takeMobile($("toolbar"), $("bt-m-chart"));
     takeMobile($("plot"), $("bt-m-stage"));
     takeMobile($("pane-stack"), $("bt-m-stage"));
@@ -13263,7 +13355,7 @@
         }
       },
       onVisibleRange: function (range) {
-        if (!range || !S.bars.length || S.painting) return;
+        if (!range || !S.bars.length || S.painting || S.centering) return;
         var edge = chartWindow ? chartWindow.EDGE : 48;
         var nearLeft = range.from < edge;
         var nearRight = S.painted.length && range.to > S.painted.length - edge;

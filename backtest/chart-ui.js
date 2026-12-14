@@ -193,6 +193,8 @@
     var pineLines = [];
     var pineFrame = null;
     var pineMemoKey = "";
+    var tradeMarks = [];
+    var tradeHighlight = { id: "", until: 0, timer: 0 };
     var legendNodes = null;
     var hoverQueued = 0;
     var hoverParam = null;
@@ -5094,6 +5096,10 @@
       return !!(userView && isFinite(userView.from) && isFinite(userView.to) && userView.to > userView.from);
     }
 
+    function holdView() {
+      noteUserView();
+    }
+
     function captureRange() {
       if (!S.chart) return null;
       try {
@@ -5719,30 +5725,31 @@
       var cs = getComputedStyle(el);
       var canvas = fitSelectWidth.canvas || (fitSelectWidth.canvas = document.createElement("canvas"));
       var ctx = canvas.getContext("2d");
-      ctx.font = "800 11px " + (cs.fontFamily || "sans-serif");
+      ctx.font = "800 12px " + (cs.fontFamily || "sans-serif");
       var text = Math.ceil(ctx.measureText(label || "15m").width);
-      var w = Math.max(32, text + 3 + 12 + 2);
+      var w = Math.max(42, text + 8 + 16 + 2);
       el.style.boxSizing = "border-box";
-      el.style.fontSize = "11px";
-      el.style.padding = "0 12px 0 3px";
+      el.style.fontSize = "12px";
+      el.style.padding = "0 16px 0 8px";
       el.style.width = w + "px";
+      el.style.minWidth = w + "px";
       el.style.flex = "0 0 " + w + "px";
+      el.style.overflow = "visible";
+      el.style.textOverflow = "clip";
       return w;
     }
 
-    function setBarBox(el, w, h) {
-      if (!el) return;
-      el.style.boxSizing = "border-box";
-      el.style.width = w + "px";
-      el.style.height = h + "px";
-      el.style.minWidth = w + "px";
-      el.style.minHeight = h + "px";
-      el.style.flex = "0 0 " + w + "px";
+    function syncPlayHint() {
+      var bar = $("bt-m-play");
+      var scroller = $("bt-m-play-scroll");
+      if (!bar || !scroller) return;
+      var max = scroller.scrollWidth - scroller.clientWidth;
+      bar.classList.toggle("is-play-end", max <= 1 || scroller.scrollLeft >= max - 2);
     }
 
-    /* Phone replay bar: prefer a ~98px speed track and 36px circles, then
-       give up track width down to 60px and circle size down to 32px so the
-       row still clears the Trade tab with even space-between gaps. */
+    /* Phone replay bar: the visible page is the speed slider through the
+       pencil. Circle size stays 32px and the track stays at least 60px.
+       Timezone and the calendar sit on the next snap page. */
     function fitMobileReplayBar() {
       if (!fitMobileReplayBar.bound) {
         fitMobileReplayBar.bound = true;
@@ -5750,80 +5757,47 @@
       }
       var bar = $("bt-m-play");
       if (!bar || !document.body.classList.contains("bt-mobile-replay")) return;
+      var scroller = $("bt-m-play-scroll");
+      if (scroller && scroller.getAttribute("data-play-scroll") !== "1") {
+        scroller.setAttribute("data-play-scroll", "1");
+        scroller.addEventListener("scroll", function () { syncPlayHint(); }, { passive: true });
+      }
       var tab = document.getElementById("bt-m-panel-toggle");
       var tabW = tab ? Math.ceil(tab.getBoundingClientRect().width) : 24;
       if (!(tabW > 0)) tabW = 24;
       bar.style.paddingLeft = "4px";
       bar.style.paddingRight = (tabW + 4) + "px";
-      var cs = getComputedStyle(bar);
-      var avail = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      if (!(avail > 80)) return;
+      var hint = $("bt-m-play-hint");
+      if (hint) hint.style.right = (tabW + 2) + "px";
       var readout = $("speed-readout");
       var speed = $("speed");
       if (readout) {
         readout.style.width = "auto";
         readout.style.flex = "0 0 auto";
         readout.style.minWidth = "0";
-        readout.style.fontFamily = "var(--font)";
+        readout.style.whiteSpace = "nowrap";
         readout.style.fontSize = "14px";
         readout.style.fontWeight = "700";
-        readout.style.letterSpacing = "0";
       }
-      var readW = readout ? Math.ceil(readout.getBoundingClientRect().width) : 18;
-      if (readW < 12) readW = 12;
-      var tfW = fitSelectWidth($("step-tf"));
-      var tzW = fitSelectWidth($("tz-select"));
-      var circles = [$("step-back"), $("reverse-play"), $("step"), $("select-bar"), $("draw-pencil"), $("clock")];
-      function freeSpace(slider, circle, playD) {
-        return avail - (readW + 4 + slider + circle * circles.length + playD + tfW + tzW);
-      }
-      var slider = 98;
-      var circle = 36;
-      var playD = 40;
-      var free = freeSpace(slider, circle, playD);
-      if (free < 0) {
-        slider = Math.max(60, slider + free);
-        free = freeSpace(slider, circle, playD);
-      }
-      if (free < 0) {
-        var over = -free;
-        var cut = Math.ceil(over / (circles.length + 1));
-        circle = Math.max(32, circle - cut);
-        playD = Math.max(circle, Math.max(32, playD - cut));
-        if (playD > circle + 4) playD = circle + 4;
-        free = freeSpace(slider, circle, playD);
-      }
-      if (free < 0) {
-        slider = 60;
-        circle = 32;
-        playD = 32;
-        free = freeSpace(slider, circle, playD);
-      }
-      if (free < 0) {
-        var room = circles.length + 1;
-        var cutMore = Math.ceil((-free) / room);
-        circle = Math.max(28, 32 - cutMore);
-        playD = Math.max(circle, 32 - cutMore);
-        free = freeSpace(slider, circle, playD);
-      }
-      circles.forEach(function (el) { setBarBox(el, circle, circle); });
-      setBarBox($("play"), playD, playD);
+      fitSelectWidth($("step-tf"));
+      fitSelectWidth($("tz-select"));
       if (speed) {
-        speed.style.width = slider + "px";
-        speed.style.minWidth = slider + "px";
-        speed.style.flex = "0 0 " + slider + "px";
+        speed.style.width = "60px";
+        speed.style.minWidth = "60px";
+        speed.style.flex = "0 0 60px";
+        speed.style.maxWidth = "none";
         speed.style.padding = "0";
       }
       var speedWrap = speed && speed.parentNode;
       if (speedWrap && speedWrap.classList && speedWrap.classList.contains("bt-speed")) {
-        var cluster = readW + 4 + slider;
         speedWrap.style.flexDirection = "row";
         speedWrap.style.alignItems = "center";
         speedWrap.style.gap = "4px";
-        speedWrap.style.width = cluster + "px";
-        speedWrap.style.minWidth = cluster + "px";
-        speedWrap.style.flex = "0 0 " + cluster + "px";
+        speedWrap.style.width = "auto";
+        speedWrap.style.minWidth = "0";
+        speedWrap.style.flex = "0 0 auto";
       }
+      syncPlayHint();
     }
 
     function touchInIndicatorStack(node) {
@@ -6778,6 +6752,7 @@
 
       function chartSurfaceEvent(event) {
         if (!event || !event.target) return false;
+        if (event.target.closest && event.target.closest("#bt-m-play")) return false;
         if (el.contains(event.target)) return true;
         var plot = $("plot");
         if (!plot || !plot.contains(event.target)) return false;
@@ -7047,6 +7022,7 @@
       }
 
       document.addEventListener("pointerdown", function (event) {
+        if (event.target && event.target.closest && event.target.closest("#bt-m-play")) return;
         if (onPaneScrollbar(event.target) || pointInPaneScrollbar(event.clientX, event.clientY)) {
           if (event.cancelable) event.preventDefault();
           event.stopPropagation();
@@ -8215,6 +8191,85 @@
       }
     }
 
+    function paintTradeArrow(ctx, x, y, side, hot) {
+      var s = hot ? 10 : 7;
+      ctx.beginPath();
+      if (side === "short") {
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - s * 0.72, y - s);
+        ctx.lineTo(x + s * 0.72, y - s);
+      } else {
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - s * 0.72, y + s);
+        ctx.lineTo(x + s * 0.72, y + s);
+      }
+      ctx.closePath();
+      ctx.fillStyle = side === "short" ? "#f3c2c2" : "#b7f0df";
+      ctx.fill();
+      ctx.lineWidth = hot ? 1.6 : 1;
+      ctx.strokeStyle = hot ? "#ffffff" : "#101418";
+      ctx.stroke();
+    }
+
+    function paintTradeExit(ctx, x, y, mark, hot) {
+      var r = hot ? 5.5 : 3.8;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = mark.win ? "#3dbe86" : (mark.loss ? "#ff6b6b" : "#d5e2ea");
+      ctx.fill();
+      ctx.lineWidth = hot ? 1.8 : 1;
+      ctx.strokeStyle = hot ? "#ffffff" : "#101418";
+      ctx.stroke();
+    }
+
+    function paintTradeMarks(ctx) {
+      if (!tradeMarks.length || !S.chart || !S.candle) return;
+      var now = Date.now();
+      var hotId = tradeHighlight && tradeHighlight.until > now ? tradeHighlight.id : "";
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      for (var i = 0; i < tradeMarks.length; i++) {
+        var mark = tradeMarks[i];
+        var hot = !!(hotId && mark.id === hotId);
+        var x1 = mark.entry != null && mark.entryChart != null ? barX(mark.entryChart) : null;
+        var y1 = mark.entry != null ? priceY(mark.entry) : null;
+        var x2 = mark.exit != null && mark.exitChart != null ? barX(mark.exitChart) : null;
+        var y2 = mark.exit != null ? priceY(mark.exit) : null;
+        if (x1 != null && y1 != null && x2 != null && y2 != null) {
+          ctx.save();
+          ctx.strokeStyle = hot ? "rgba(255,255,255,0.95)" : "rgba(213,226,234,0.82)";
+          ctx.lineWidth = 1;
+          ctx.setLineDash([2, 3]);
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (x2 != null && y2 != null) paintTradeExit(ctx, x2, y2, mark, hot);
+        if (x1 != null && y1 != null) paintTradeArrow(ctx, x1, y1, mark.side, hot);
+      }
+      ctx.restore();
+    }
+
+    function setTradeMarks(marks) {
+      tradeMarks = Array.isArray(marks) ? marks : [];
+      if (!seriesBusy && S.chart) paintOverlay();
+    }
+
+    function highlightTrade(id) {
+      if (tradeHighlight.timer) clearTimeout(tradeHighlight.timer);
+      tradeHighlight = { id: id == null ? "" : String(id), until: Date.now() + 1400, timer: 0 };
+      if (S.chart) paintOverlay();
+      var token = tradeHighlight.id;
+      tradeHighlight.timer = setTimeout(function () {
+        if (tradeHighlight.id !== token) return;
+        tradeHighlight = { id: "", until: 0, timer: 0 };
+        if (S.chart) paintOverlay();
+      }, 1450);
+    }
+
     function paintOverlay() {
       var box = overlayContext();
       if (!box || !S.chart) return;
@@ -8222,6 +8277,7 @@
       paintHlc(box.ctx);
       paintColumns(box.ctx, box.h);
       paintProfile(box.ctx, box.w);
+      paintTradeMarks(box.ctx);
     }
 
     function updateTypeButton() {
@@ -9687,6 +9743,9 @@
       ensureChart: ensureChart,
       paintPrice: paintPrice,
       paintOverlay: paintOverlay,
+      setTradeMarks: setTradeMarks,
+      highlightTrade: highlightTrade,
+      holdView: holdView,
       paintStudies: paintStudies,
       paintPine: paintPine,
       setPineScripts: setPineScripts,
