@@ -5756,16 +5756,18 @@
         readout.style.width = "auto";
         readout.style.flex = "0 0 auto";
         readout.style.minWidth = "0";
-      }
-      if (readout) {
-        readout.style.fontSize = "11px";
+        readout.style.fontFamily = "var(--font)";
+        readout.style.fontSize = "14px";
+        readout.style.fontWeight = "700";
         readout.style.letterSpacing = "0";
       }
+      var readW = readout ? Math.ceil(readout.getBoundingClientRect().width) : 18;
+      if (readW < 12) readW = 12;
       var tfW = fitSelectWidth($("step-tf"));
       var tzW = fitSelectWidth($("tz-select"));
       var circles = [$("step-back"), $("reverse-play"), $("step"), $("select-bar"), $("draw-pencil"), $("clock")];
       function freeSpace(slider, circle, playD) {
-        return avail - (slider + circle * circles.length + playD + tfW + tzW);
+        return avail - (readW + 4 + slider + circle * circles.length + playD + tfW + tzW);
       }
       var slider = 98;
       var circle = 36;
@@ -5786,10 +5788,16 @@
       if (free < 0) {
         slider = 60;
         circle = 32;
-        playD = 34;
+        playD = 32;
         free = freeSpace(slider, circle, playD);
       }
-      if (free < 0) playD = 32;
+      if (free < 0) {
+        var room = circles.length + 1;
+        var cutMore = Math.ceil((-free) / room);
+        circle = Math.max(28, 32 - cutMore);
+        playD = Math.max(circle, 32 - cutMore);
+        free = freeSpace(slider, circle, playD);
+      }
       circles.forEach(function (el) { setBarBox(el, circle, circle); });
       setBarBox($("play"), playD, playD);
       if (speed) {
@@ -5800,8 +5808,13 @@
       }
       var speedWrap = speed && speed.parentNode;
       if (speedWrap && speedWrap.classList && speedWrap.classList.contains("bt-speed")) {
-        speedWrap.style.width = slider + "px";
-        speedWrap.style.flex = "0 0 " + slider + "px";
+        var cluster = readW + 4 + slider;
+        speedWrap.style.flexDirection = "row";
+        speedWrap.style.alignItems = "center";
+        speedWrap.style.gap = "4px";
+        speedWrap.style.width = cluster + "px";
+        speedWrap.style.minWidth = cluster + "px";
+        speedWrap.style.flex = "0 0 " + cluster + "px";
       }
     }
 

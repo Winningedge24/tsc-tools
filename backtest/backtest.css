@@ -429,7 +429,7 @@ button.bt-clock[aria-expanded="true"] {
   color: var(--accent-ink);
 }
 button.bt-clock:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.bt-clock-cal { display: none; width: 16px; height: 16px; flex: none; }
+.bt-clock-cal { display: none; width: 18px; height: 18px; flex: none; }
 .bt-clock-chevron {
   width: 10px;
   height: 10px;
@@ -7608,6 +7608,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     max-width: 100%;
     padding: 0 28px 0 4px;
     overflow: hidden;
+    font-family: var(--font);
     background: #101418;
     border-top: 1px solid var(--line);
     box-sizing: border-box;
@@ -7667,21 +7668,24 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     color: #fff;
   }
   body.bt-mobile-replay .bt-m-play .bt-transport-btn svg,
-  body.bt-mobile-replay .bt-m-play .bt-select-bar svg {
-    width: 16px;
-    height: 16px;
+  body.bt-mobile-replay .bt-m-play .bt-select-bar svg,
+  body.bt-mobile-replay .bt-m-play #draw-pencil svg,
+  body.bt-mobile-replay .bt-m-play #clock svg {
+    width: 18px;
+    height: 18px;
+    display: block;
   }
   body.bt-mobile-replay .bt-m-play .bt-speed {
     display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: center;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
     flex: 0 0 auto;
     width: auto;
     min-width: 0;
     max-width: none;
-    height: auto;
-    gap: 1px;
+    height: 32px;
+    gap: 4px;
     margin: 0;
     overflow: visible;
     font-size: 10px;
@@ -7738,8 +7742,9 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     flex: 0 0 auto;
     min-width: 0;
     width: auto;
-    font-size: 11px;
-    font-weight: 800;
+    font-family: var(--font);
+    font-size: 14px;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1;
     text-align: left;
