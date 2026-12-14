@@ -7606,7 +7606,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     height: 48px;
     min-width: 0;
     max-width: 100%;
-    padding: 0 32px 0 2px;
+    padding: 0 28px 0 2px;
     overflow: hidden;
     background: var(--surface);
     border-top: 1px solid var(--line);
@@ -7684,10 +7684,10 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     -webkit-appearance: none;
     appearance: none;
     box-sizing: border-box;
-    width: 40px;
-    min-width: 40px;
+    width: 22px;
+    min-width: 22px;
     max-width: none;
-    flex: 0 0 40px;
+    flex: 0 0 22px;
     height: 36px;
     min-height: 36px;
     margin: 0;
@@ -7758,20 +7758,29 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
   body.bt-mobile-replay .bt-m-play .bt-tz select,
   body.bt-mobile-replay .bt-m-play #tz-select,
   body.bt-mobile-replay .bt-m-play #step-tf {
-    width: 32px;
-    min-width: 32px;
-    max-width: 32px;
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    width: 44px;
+    min-width: 44px;
+    max-width: none;
     height: 36px;
     min-height: 36px;
     margin: 0;
-    padding: 0 2px;
-    font-size: 10px;
+    padding: 0 16px 0 6px;
+    font-size: 12px;
     font-weight: 800;
-    line-height: 28px;
-    flex: 0 0 auto;
+    line-height: 34px;
+    flex: 0 0 44px;
+    text-align: left;
+    text-overflow: clip;
+    overflow: hidden;
+    color: var(--ink);
+    background-color: var(--surface);
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'><path d='M1 1l3 3 3-3' fill='none' stroke='%23d5e2ea' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/></svg>");
     background-repeat: no-repeat;
-    background-position: right 1px center;
-    background-size: 5px 4px;
+    background-position: right 5px center;
+    background-size: 8px 5px;
   }
   body.bt-mobile-replay .bt-m-play #step-tf,
   body.bt-mobile-replay .bt-m-play #draw-pencil,

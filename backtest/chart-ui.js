@@ -5957,7 +5957,7 @@
     var CROSS_SLOP = 8;
     var touchCrossChart = null;
 
-    function touchCrosshairOptions(showHorz) {
+    function touchCrosshairOptions(showHorz, showTime) {
       var dotted = window.LightweightCharts.LineStyle.Dotted;
       var show = document.body.classList.contains("bt-mobile-replay") ? !!showHorz : true;
       var mode = document.body.classList.contains("bt-mobile-replay") && touchCrossChart == null
@@ -5970,7 +5970,7 @@
           width: 1,
           style: dotted,
           visible: true,
-          labelVisible: true,
+          labelVisible: !!showTime,
           labelBackgroundColor: "#14332f"
         },
         horzLine: {
@@ -5998,7 +5998,7 @@
 
     function paintTouchCrosshair(chart, showHorz) {
       if (!chart || !window.LightweightCharts) return;
-      try { chart.applyOptions({ crosshair: touchCrosshairOptions(showHorz) }); } catch (err) { /* chart gone */ }
+      try { chart.applyOptions({ crosshair: touchCrosshairOptions(showHorz, chart === S.chart) }); } catch (err) { /* chart gone */ }
     }
 
     function timeForFingerX(chart, x) {
@@ -6089,7 +6089,6 @@
         var box = targetEl.getBoundingClientRect();
         targetEl.dataset.lineX = String(Math.round(box.left + lx));
         targetEl.dataset.crossVert = "1";
-        placeCrossTimeLabel(targetEl, time, lx);
       }
       if (S.chart && S.chart !== chart) {
         paintTouchCrosshair(S.chart, false);
