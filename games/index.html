@@ -17,7 +17,7 @@
   <script defer src="patterns.js?v=1"></script>
   <script defer src="history.js?v=6"></script>
   <script defer src="coach.js?v=1"></script>
-  <script defer src="game.js?v=11"></script>
+  <script defer src="game.js?v=12"></script>
   <link rel="stylesheet" href="swings.css?v=1">
   <script defer src="swings.js?v=3"></script>
 </head>
@@ -140,7 +140,7 @@
         <option value="breakout">Historical breakout</option>
         <option value="playbook">Uptrend playbook</option>
       </select>
-      <p id="structure-rules" hidden><strong>Read left to right from bar 1 to 36.</strong> The game picks a random three-hour stretch, so bar 1 may be in the middle of a move. After you answer, the line below the candles shows where to focus. The next 12 bars never count. Look first for a flag or pennant after a fast move. Then check whether peaks and dips step together. A strong push alone is an impulse. Choose Noise / mixed if none fit. Only visible bars count. Choose a read, then test your reasoning before revealing the next candles. Skip &amp; reveal keeps your streak.</p>
+      <p id="structure-rules" hidden>What is price doing as bar 36 closes? Use all 36 bars for context. The highlighted area shows where to look more closely. The next 12 candles never count.</p>
       <details id="structure-help" hidden><summary>How the game scores a chart</summary>
         <p>These are practice rules. Real charts can fit more than one description. A dot marks a peak or dip confirmed by two bars on each side. We compare the last two of each. One bar’s size means its high minus its low, averaged over all 36 bars.</p>
         <p>First we check for a strong push followed by a pause. A flag slopes back with roughly parallel sides. A pennant gets narrower. Both can follow a rise or a fall.</p>
@@ -154,6 +154,7 @@
         <span id="score">Correct 0 / 0</span>
         <span id="streak">Streak 0</span>
       </div>
+      <div id="read-guide" class="chart-review" style="margin-bottom:10px;line-height:1.4;font-size:.93rem" hidden></div>
       <div class="drill-chart">
         <canvas id="chart" role="img" aria-label="Candlestick chart for the current round"></canvas>
       </div>

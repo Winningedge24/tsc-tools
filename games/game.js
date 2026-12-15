@@ -113,11 +113,16 @@
       }
       if (structureMode) {
         var endX=left+chart.candles.length*step;
-        var from=answered ? chart.readStart : 0;
+        var from=chart.focusIndex;
         var startX=left+from*step;
         context.save();
         context.fillStyle=ink;
-        context.fillText("1 · Start",left,13);
+        context.globalAlpha=0.12;
+        context.fillStyle=marker;
+        context.fillRect(startX,top,endX-startX,bottom-top);
+        context.globalAlpha=1;
+        context.fillStyle=ink;
+        context.fillText(from?"1 · Context":"1 · Start",left,13);
         context.textAlign="right";
         context.fillText("36 · End",endX,13);
         context.strokeStyle=marker;
@@ -131,7 +136,7 @@
         context.lineWidth=3;
         context.beginPath();context.moveTo(startX,bottom+2);context.lineTo(endX,bottom+2);context.stroke();
         context.textAlign="center";
-        context.fillText((answered?"Focus ":"Read ")+(from+1)+"–36",Math.max(left+36,Math.min(endX-36,(startX+endX)/2)),bottom+16);
+        context.fillText("Focus "+(from+1)+"–36",Math.max(left+36,Math.min(endX-36,(startX+endX)/2)),bottom+16);
         if(answered)context.fillText("Next 12",(endX+right)/2,13);
         context.restore();
       }
@@ -163,12 +168,25 @@
         Math.max(1.25, Math.abs(y(bar.open) - y(bar.close))));
     });
 
-    if (!answered) return;
+    if (!answered && !structureMode) return;
     context.fillStyle = marker;
     chart.marks.forEach(function (point) {
+      if (structureMode && !answered && (point.bar<chart.focusIndex || chart.answer==="impulse")) return;
       context.beginPath();
-      context.arc(x(point.bar), y(point.price) + (point.above ? -8 : 8), 3.4, 0, Math.PI * 2);
+      var dotY=y(point.price)+(point.above?-8:8);
+      context.arc(x(point.bar),dotY,3.4,0,Math.PI*2);
       context.fill();
+      if(structureMode && step>=7){
+        context.save();
+        context.textAlign="center";
+        context.font="bold 10px system-ui";
+        context.strokeStyle=background;
+        context.lineWidth=3;
+        var labelY=dotY+(point.above?-11:11);
+        context.strokeText(String(point.bar+1),x(point.bar),labelY);
+        context.fillText(String(point.bar+1),x(point.bar),labelY);
+        context.restore();
+      }
     });
   }
 
@@ -179,10 +197,41 @@
     streakLabel.textContent = (playbookMode ? "Playbook streak " : "Streak ") + streak;
   }
 
+  var guide = document.getElementById("read-guide");
+  function focusGuide() {
+    guide.hidden = !structureMode;
+    if (!structureMode) return;
+    var first = chart.readStart + 1;
+    var tip;
+    function numbers(above) {
+      return chart.marks.filter(function(p){return p.above === above;})
+        .map(function(p){return p.bar+1;});
+    }
+    var peaks=numbers(true), dips=numbers(false);
+    if (Number.isInteger(chart.poleEnd)) {
+      tip="Bar "+first+" starts a fast move to bar "+(chart.poleEnd+1)+". Compare the dotted peaks and dips after that push. Are the edges parallel or squeezing together?";
+    } else if (chart.answer==="impulse") {
+      tip="Compare the close at bar "+first+" with bar 36. How much of that move did the bars in between give back? Look for repeated swings before calling it a trend.";
+    } else if (peaks.length===2 && dips.length===2) {
+      // Keep the same visual cue for mixed swings and aligned swings.
+      first=Math.min(peaks[0],dips[0]);
+      tip="Bar "+first+" is the earliest of the last two confirmed peaks and dips. Compare peaks "+peaks.join(" and ")+", then dips "+dips.join(" and ")+". Do both pairs step the same way?";
+    } else {
+      tip="There are fewer than two confirmed peaks or dips. Compare the first and last closes. Did price make a steady push or keep giving ground back?";
+    }
+    chart.focusIndex=first-1;
+    var title=document.createElement("strong");
+    title.textContent="Focus on bars "+first+"–36. ";
+    guide.replaceChildren(title,document.createTextNode(tip));
+    if(first>1)guide.appendChild(document.createTextNode(" Use bars 1–"+(first-1)+" to check the bigger move."));
+    canvas.setAttribute("aria-label",guide.textContent);
+  }
+
   function showRound() {
     answered = false;
     chart = realMode ? history.chart(realData, deck[round]) : model.buildChart(deck[round], level, Math.random);
     canvas.setAttribute("aria-label", "Candlestick chart for round " + (round + 1));
+    focusGuide();
     feedback.textContent = "";
     next.hidden = true;
     skipReveal.disabled = false;
