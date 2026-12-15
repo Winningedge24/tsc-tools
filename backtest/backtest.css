@@ -1938,7 +1938,7 @@ body:not(.bt-mode-replay) .bt-fab { display: none !important; }
 .bt-acct-pin .btn { width: 100%; margin-top: 0; }
 .bt-acct-filter {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   margin-top: 8px;
 }

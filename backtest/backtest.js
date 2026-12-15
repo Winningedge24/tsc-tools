@@ -8802,26 +8802,34 @@
     syncMobileSheetChrome();
   }
 
+  function accountListCategory(acct) {
+    if (acct && acct.status === "Blown") return "blown";
+    return acct && acct.stage === "funded" ? "funded" : "eval";
+  }
+
   function renderAccountList() {
     var host = $("acct-list");
     var mobileList = $("bt-m-acct-list");
     if (!host && !mobileList) return;
-    var selected = accountByN(S.selectedAccount);
-    var stage = S.accountStageFilter || (selected && selected.stage === "funded" ? "funded" : "eval");
-    var accounts = S.accounts || [];
-    var fundedCount = accounts.filter(function (acct) { return acct.stage === "funded"; }).length;
-    document.querySelectorAll("[data-account-stage]").forEach(function (btn) {
-      var funded = btn.getAttribute("data-account-stage") === "funded";
-      var label = funded ? "Funded" : "Evals";
-      var count = funded ? fundedCount : accounts.length - fundedCount;
-      btn.textContent = label + " (" + count + ")";
-      btn.setAttribute("aria-pressed", String(funded === (stage === "funded")));
+    var categories = { eval: [], funded: [], blown: [] };
+    (S.accounts || []).forEach(function (acct) {
+      categories[accountListCategory(acct)].push(acct);
     });
-    var list = accounts.filter(function (acct) {
-      return (acct.stage === "funded") === (stage === "funded");
-    }).sort(function (a, b) { return a.n - b.n; });
+    var stage = S.accountStageFilter || accountListCategory(accountByN(S.selectedAccount));
+    var labels = { eval: "Evals", funded: "Funded", blown: "Blown" };
+    document.querySelectorAll("[data-account-stage]").forEach(function (btn) {
+      var category = btn.getAttribute("data-account-stage");
+      btn.textContent = labels[category] + " (" + categories[category].length + ")";
+      btn.setAttribute("aria-pressed", String(category === stage));
+    });
+    var list = categories[stage].sort(function (a, b) { return a.n - b.n; });
     if (!list.length) {
-      var empty = "<p class=\"note\">" + (stage === "funded" ? "No funded accounts yet." : "No eval accounts yet.") + "</p>";
+      var emptyMessages = {
+        eval: "No eval accounts yet.",
+        funded: "No funded accounts yet.",
+        blown: "No blown accounts yet."
+      };
+      var empty = "<p class=\"note\">" + emptyMessages[stage] + "</p>";
       if (host) host.innerHTML = empty;
       if (mobileList) mobileList.innerHTML = empty;
       return;
