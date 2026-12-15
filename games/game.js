@@ -2,8 +2,9 @@
   "use strict";
 
   var route = new URLSearchParams(location.search).get("mode");
-  if (route !== "standard" && route !== "historical") return;
-  var historical = route === "historical";
+  var swings = route === "swings";
+  if (!swings && route !== "standard" && route !== "historical") return;
+  var historical = swings || route === "historical";
   document.getElementById("games-library").hidden = true;
   document.getElementById("games-player").hidden = false;
   document.getElementById("historical-setup").hidden = !historical;
@@ -80,6 +81,7 @@
     min -= margin;
     max += margin;
     var left = 13, right = width - 76, top = 10, bottom = height - 12;
+    if (structureMode) { top=30; bottom=height-30; }
     var step = (right - left) / candles.length;
     var bodyWidth = Math.max(1.5, step * 0.64);
 
@@ -107,6 +109,30 @@
         var split = left + chart.candles.length * step;
         context.fillRect(split, top, right - split, bottom - top);
         context.globalAlpha = 1;
+      }
+      if (structureMode) {
+        var endX=left+chart.candles.length*step;
+        var from=answered ? chart.readStart : 0;
+        var startX=left+from*step;
+        context.save();
+        context.fillStyle=ink;
+        context.fillText("1 · Start",left,13);
+        context.textAlign="right";
+        context.fillText("36 · End",endX,13);
+        context.strokeStyle=marker;
+        context.setLineDash([3,3]);
+        context.beginPath();
+        [left,endX].concat(from?[startX]:[]).forEach(function(px){
+          context.moveTo(px,top);context.lineTo(px,bottom);
+        });
+        context.stroke();
+        context.setLineDash([]);
+        context.lineWidth=3;
+        context.beginPath();context.moveTo(startX,bottom+2);context.lineTo(endX,bottom+2);context.stroke();
+        context.textAlign="center";
+        context.fillText((answered?"Focus ":"Read ")+(from+1)+"–36",Math.max(left+36,Math.min(endX-36,(startX+endX)/2)),bottom+16);
+        if(answered)context.fillText("Next 12",(endX+right)/2,13);
+        context.restore();
       }
       var levels = structureMode ? [] : playbookMode
         ? (answered && Number.isFinite(chart.boundary) ? [[chart.boundary, "Trigger"]] : [])
@@ -435,6 +461,7 @@
   }
 
   function openHistorical(data) {
+    if (swings) return window.openSwingData(data.candles);
     realData = data;
     realMode = true;
     var hasPlaybook = Object.values(data.playbook).some(function (group) { return group.length; });
@@ -459,7 +486,7 @@
       var dataset = await store.ensureDataset(id);
       if (!dataset || !dataset.bars || !dataset.bars.length) throw new Error("This dataset could not be opened on this device.");
       if (Number(dataset.barMs) > 300000) throw new Error("Choose a dataset with 1-minute or 5-minute candles.");
-      openHistorical(history.fromDataset(dataset));
+      openHistorical(history.fromDataset(dataset, swings));
       rememberDataset(id);
       importStatus.textContent = "Playing " + label + ".";
     } catch (error) {
@@ -475,7 +502,7 @@
     setBusy(true);
     importStatus.textContent = "Reading candles from " + file.name + "…";
     try {
-      var data = await history.load(file);
+      var data = swings ? {candles: await history.readCandles(file)} : await history.load(file);
       openHistorical(data);
       importStatus.textContent = "Playing " + file.name + ". Saving the 5-minute candles…";
       var dataset = history.toDataset(file, data.candles);
@@ -524,6 +551,7 @@
     updateSaved();
   }
 
+  if (swings) return;
   levelSelect.addEventListener("change", function () {
     var value = Number(levelSelect.value);
     if (Number.isInteger(value) && value >= 0 && value <= unlocked && value !== level) start(value);

@@ -147,7 +147,7 @@
       if (ceiling <= floor || bars[last - 1].close > ceiling + average * 0.2 ||
           bars[last].low < floor - average * 0.35 || bars[last].close > ceiling + average) continue;
       return { answer: bars[last].close > ceiling ? "take" : "wait",
-        setup: pennant ? "Bullish pennant" : "Bull flag", marks: highs.concat(lows), boundary: ceiling };
+        poleStart: peak-6, poleEnd: peak, setup: pennant ? "Bullish pennant" : "Bull flag", marks: highs.concat(lows), boundary: ceiling };
     }
     return null;
   }
@@ -206,10 +206,11 @@
     var avg = bars.reduce(function(s,b){return s+b.high-b.low;},0)/bars.length;
     var turns = swings(bars), highs = lastTwo(turns.highs), lows = lastTwo(turns.lows);
     function num(n){return String(Number(n.toFixed(3)));}
-    function pair(points){return points.map(function(p){return num(p.price);}).join(" → ") || "none";}
+    function pair(points){return points.map(function(p){return "#"+(p.bar+1)+" at "+num(p.price);}).join(" → ") || "none";}
     var evidence = " Marked peaks (old to new) " + pair(highs) + ". Dips " + pair(lows) + ".";
+    var startBar=0, detail="";
     function result(answer, why){
-      return {answer:answer, marks:highs.concat(lows), explanation:why+evidence};
+      return {answer:answer, marks:highs.concat(lows), readStart:startBar, explanation:detail+why+evidence};
     }
     if (avg > 0) {
       var pattern = continuation(bars, turns, avg), direction = "up";
@@ -219,6 +220,8 @@
         direction = "down";
       }
       if (pattern) {
+        startBar=pattern.poleStart;
+        detail="The quick push runs from bar "+(startBar+1)+" to "+(pattern.poleEnd+1)+". Check the pause from bar "+(pattern.poleEnd+2)+" onward. ";
         var narrow = pattern.setup === "Bullish pennant";
         return result(narrow?"pennant":"flag", "After a fast move "+direction+
           (narrow?", the peaks fell and the dips rose. The space between them shrank.":", price drifted back between two nearly parallel lines."));
@@ -234,8 +237,8 @@
         var pivot = dir>0 ? lows[1] : highs[1];
         var broken = bars.slice(pivot.bar+1).some(function(b){return (b.close-pivot.price)*dir<0;});
         if (broken) reason = "A later close broke the last "+(dir>0?"higher dip.":"lower peak.");
-        else if (net*dir > 2*avg) return result(dir>0?"up":"down",
-          "Both peaks and dips moved "+(dir>0?"higher":"lower")+". Price moved "+num(Math.abs(net))+" points overall and held the last "+(dir>0?"dip.":"peak."));
+        else if (net*dir > 2*avg) { startBar=Math.min(highs[0].bar,lows[0].bar); detail="The first of the four marked swings is bar "+(startBar+1)+". The full move from bar 1 to 36 also cleared twice the average candle size. "; return result(dir>0?"up":"down",
+          "Both peaks and dips moved "+(dir>0?"higher":"lower")+". Price moved "+num(Math.abs(net))+" points overall and held the last "+(dir>0?"dip.":"peak.")); }
         else reason = "The last swings line up, but the full chart made too little progress that way.";
       }
     }
@@ -243,9 +246,9 @@
       var delta = close-bars[end-span].close, path = 0;
       for (var i=end-span+1;i<=end;i++) path+=Math.abs(bars[i].close-bars[i-1].close);
       if (path && Math.abs(delta)>=3*avg && Math.abs(delta)/path>=0.7)
-        return result("impulse","Over "+span+" bars, price moved "+num(Math.abs(delta))+" points "+(delta>0?"up":"down")+" out of "+num(path)+" points of total travel between closes. "+reason);
+        { startBar=end-span; detail="Compare closes from bar "+(startBar+1)+" to 36. "; return result("impulse","Over "+span+" moves, price moved "+num(Math.abs(delta))+" points "+(delta>0?"up":"down")+" out of "+num(path)+" points of total travel between closes. "+reason); }
     }
-    return result("mixed",reason+" The net change was "+num(net)+" points. No clear push or pause pattern met the drill rules.");
+    return result("mixed","Check the full window from bar 1 to 36. "+reason+" The net change was "+num(net)+" points. No clear push or pause pattern met the drill rules.");
   }
 
   function structureDeck(data, random) {
@@ -280,7 +283,7 @@
     return prepare(await readCandles(file));
   }
 
-  function fromDataset(dataset) {
+  function fromDataset(dataset, candlesOnly) {
     var candles = [];
     var current;
     dataset.bars.forEach(function (bar) {
@@ -295,7 +298,7 @@
         candles.push(current);
       }
     });
-    return prepare(candles);
+    return candlesOnly ? {candles:candles} : prepare(candles);
   }
 
   function toDataset(file, candles) {

@@ -15,10 +15,10 @@
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="patterns.js?v=1"></script>
-  <script defer src="history.js?v=4"></script>
-  <script defer src="game.js?v=9"></script>
+  <script defer src="history.js?v=5"></script>
+  <script defer src="game.js?v=10"></script>
   <link rel="stylesheet" href="swings.css?v=1">
-  <script defer src="swings.js?v=1"></script>
+  <script defer src="swings.js?v=2"></script>
 </head>
 <body data-page="games">
   <a class="skip" href="#content">Skip to content</a>
@@ -73,7 +73,7 @@
             <g text-anchor="middle" font-family="system-ui" font-weight="bold" font-size="26" fill="#ffcd83"><text x="155" y="85">H</text><text x="275" y="222">L</text><text x="423" y="30">HH</text><text x="556" y="176">HL</text></g>
           </svg>
           <h2>Market Structure</h2>
-          <p>Start here. Tap the peaks and dips, then learn how they form a trend in four levels.</p>
+          <p>Use your saved data or CSV to spot real peaks, dips and trends in four levels.</p>
         </a>
         <a class="drill-card game-link" href="?mode=standard">
           <img class="game-cover" src="cover-standard.svg" width="600" height="260" alt="">
@@ -139,7 +139,7 @@
         <option value="breakout">Historical breakout</option>
         <option value="playbook">Uptrend playbook</option>
       </select>
-      <p id="structure-rules" hidden>What do these 36 bars show? Look first for a flag or pennant after a fast move. Then check whether peaks and dips step together. A strong push alone is an impulse. Choose Noise / mixed if none fit. Only visible bars count. Skip &amp; reveal keeps your streak.</p>
+      <p id="structure-rules" hidden><strong>Read left to right from bar 1 to 36.</strong> The game picks a random three-hour stretch, so bar 1 may be in the middle of a move. After you answer, the line below the candles shows where to focus. The next 12 bars never count. Look first for a flag or pennant after a fast move. Then check whether peaks and dips step together. A strong push alone is an impulse. Choose Noise / mixed if none fit. Only visible bars count. Skip &amp; reveal keeps your streak.</p>
       <details id="structure-help" hidden><summary>How the game scores a chart</summary>
         <p>These are practice rules. Real charts can fit more than one description. A dot marks a peak or dip confirmed by two bars on each side. We compare the last two of each. One bar’s size means its high minus its low, averaged over all 36 bars.</p>
         <p>First we check for a strong push followed by a pause. A flag slopes back with roughly parallel sides. A pennant gets narrower. Both can follow a rise or a fall.</p>
