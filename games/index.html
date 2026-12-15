@@ -9,14 +9,14 @@
   <link rel="stylesheet" href="../assets/site.css?v=19">
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
-  <link rel="stylesheet" href="game.css?v=6">
+  <link rel="stylesheet" href="game.css?v=7">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer src="../backtest/store.js?v=25"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="patterns.js?v=1"></script>
   <script defer src="history.js?v=3"></script>
-  <script defer src="game.js?v=7"></script>
+  <script defer src="game.js?v=8"></script>
 </head>
 <body data-page="games">
   <a class="skip" href="#content">Skip to content</a>
@@ -71,7 +71,7 @@
         <a class="drill-card game-link" href="?mode=historical">
           <img class="game-cover" src="cover-historical.svg" width="600" height="260" alt="">
           <h2>Historical Price Action</h2>
-          <p>Read real candles, plan a trade or skip, and review the result.</p>
+          <p>Read real candles, choose an outcome or skip, and review the next 12 bars.</p>
         </a>
       </div>
     </section>
@@ -133,25 +133,6 @@
           </table>
         </div>
       </details>
-      <fieldset id="trade-plan" class="trade-plan" hidden>
-        <legend>Practice trade</legend>
-        <p class="trade-entry" id="trade-entry"></p>
-        <div class="trade-fields">
-          <label>Decision
-            <select id="trade-side">
-              <option value="">Choose a side</option>
-              <option value="flat">No trade · score my read</option>
-              <option value="long">Long</option>
-              <option value="short">Short</option>
-            </select>
-          </label>
-          <label>Target (points)<input id="trade-target" type="number" min="0.25" step="0.25" inputmode="decimal"></label>
-          <label>Stop (points)<input id="trade-stop" type="number" min="0.25" step="0.25" inputmode="decimal"></label>
-          <button type="button" id="trade-skip">Skip &amp; reveal</button>
-        </div>
-        <p class="trade-entry" id="trade-preview"></p>
-      </fieldset>
-      <div id="trade-score" class="drill-stats" hidden></div>
       <div class="drill-answers" id="answers" aria-label="Classify the chart"></div>
       <div class="drill-feedback" id="feedback" role="status" aria-atomic="true"></div>
       <div class="drill-actions">
