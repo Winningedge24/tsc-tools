@@ -9,11 +9,12 @@
   <link rel="stylesheet" href="../assets/site.css?v=18">
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
-  <link rel="stylesheet" href="game.css?v=1">
+  <link rel="stylesheet" href="game.css?v=2">
   <script defer blocking="render" src="../assets/app-chrome.js?v=15"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
-  <script defer src="game.js?v=1"></script>
+  <script defer src="patterns.js?v=1"></script>
+  <script defer src="game.js?v=2"></script>
 </head>
 <body data-page="games">
   <a class="skip" href="#content">Skip to content</a>
@@ -59,12 +60,17 @@
   <main class="wrap drill" id="content">
     <header class="drill-heading">
       <h1>Price Action Drill</h1>
-      <p>Read the swing highs and lows. Is price trending or moving sideways?</p>
+      <p>Classify the price action on a fresh chart in each round.</p>
     </header>
 
     <section class="drill-card" aria-label="Current round">
+      <div class="drill-level">
+        <label for="level">Difficulty</label>
+        <select id="level"></select>
+        <small>Score 6 of 8 to unlock the next level.</small>
+      </div>
       <div class="drill-stats">
-        <span id="round">Round 1 of 12</span>
+        <span id="round">Round 1 of 8</span>
         <span id="score">Correct 0 / 0</span>
         <span id="streak">Streak 0</span>
       </div>
@@ -80,14 +86,10 @@
           </table>
         </div>
       </details>
-      <div class="drill-answers" id="answers" aria-label="Classify the chart">
-        <button type="button" data-answer="up">Uptrend <kbd>1</kbd></button>
-        <button type="button" data-answer="down">Downtrend <kbd>2</kbd></button>
-        <button type="button" data-answer="noise">Noise / range <kbd>3</kbd></button>
-      </div>
+      <div class="drill-answers" id="answers" aria-label="Classify the chart"></div>
       <div class="drill-feedback" id="feedback" role="status" aria-atomic="true"></div>
       <div class="drill-actions">
-        <small>Synthetic charts</small>
+        <small>Simulated futures-style candles</small>
         <button type="button" class="drill-next" id="next" hidden>Next chart</button>
       </div>
     </section>

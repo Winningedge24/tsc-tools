@@ -8316,8 +8316,9 @@
   function renderEvalChrome() {
     var acct = accountByN(S.selectedAccount);
     var view = currentPropView();
+    var funded = !!(acct && acct.stage === "funded");
     var note = "";
-    if (view && view.targetAdjusted && view.targetNote) {
+    if (!funded && view && view.targetAdjusted && view.targetNote) {
       note = "Base target " + wholeDollars(view.baseTarget) + ". " + view.targetNote;
     }
     var adjust = $("eval-adjust");
@@ -8328,7 +8329,7 @@
     }
     var metric = $("metric-target");
     var metricVal = $("metric-target-val");
-    var showTarget = !!(acct && acct.firm && acct.firm !== "none" && view && view.target > 0);
+    var showTarget = !!(!funded && acct && acct.firm && acct.firm !== "none" && view && view.target > 0);
     if (metric) metric.hidden = !showTarget;
     if (metricVal && showTarget) {
       metricVal.textContent = wholeDollars(view.target);
@@ -8359,7 +8360,6 @@
     }
     var box = $("results-eval");
     if (!box) return;
-    var funded = !!(acct && acct.stage === "funded");
     var pay = funded ? payoutState(acct, view) : null;
     box.hidden = !(note || offer || funded);
     var targetNote = $("results-target-note");
