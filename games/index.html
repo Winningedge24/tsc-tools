@@ -4,18 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Practice reading swing highs and lows in a price-action classification game.">
-  <title>Price Action Drill · TSC Tools</title>
+  <title>Games · TSC Tools</title>
   <script>try{var root=document.documentElement;root.dataset.theme=localStorage.getItem("tsc-bt-theme")==="dark"?"dark":"light";if(localStorage.getItem("tsc-sidebar")!=="open")root.classList.add("tsc-sidebar-collapsed");if(sessionStorage.getItem("tsc-nav-transition")==="1")root.classList.add("tsc-nav-on")}catch(error){}</script>
   <link rel="stylesheet" href="../assets/site.css?v=19">
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
-  <link rel="stylesheet" href="game.css?v=3">
+  <link rel="stylesheet" href="game.css?v=4">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
+  <script defer src="../backtest/store.js?v=25"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="patterns.js?v=1"></script>
-  <script defer src="history.js?v=2"></script>
-  <script defer src="game.js?v=4"></script>
+  <script defer src="history.js?v=3"></script>
+  <script defer src="game.js?v=5"></script>
 </head>
 <body data-page="games">
   <a class="skip" href="#content">Skip to content</a>
@@ -59,28 +60,58 @@
   </header>
   <div class="nav-backdrop" id="nav-backdrop" hidden></div>
   <main class="wrap drill" id="content">
+    <section id="games-library">
+      <header class="drill-heading"><h1>Games</h1></header>
+      <div class="games-grid">
+        <a class="drill-card game-link" href="?mode=standard">
+          <h2>Price Action Drill</h2>
+          <p>Classify simulated charts and unlock harder pattern levels.</p>
+        </a>
+        <a class="drill-card game-link" href="?mode=historical">
+          <h2>Historical Price Action</h2>
+          <p>Read real candles, practice Take, Wait, or Pass, and reveal what happened next.</p>
+        </a>
+      </div>
+    </section>
+    <div id="games-player" hidden>
+    <p><a href="./">← Games</a></p>
     <header class="drill-heading">
-      <h1>Price Action Drill</h1>
+      <h1 id="game-title">Price Action Drill</h1>
       <p>Classify the price action on a fresh chart in each round. <a href="../trading-class/#/lab">Learn the patterns in Price Action Lab</a>.</p>
     </header>
 
-    <section class="drill-card" aria-label="Current round">
+    <section class="drill-card" id="historical-setup" hidden aria-label="Historical dataset">
+      <div class="drill-level">
+        <label for="saved-history">Saved dataset</label>
+        <select id="saved-history"><option value="">Choose a dataset</option></select>
+        <button type="button" id="play-saved-history" disabled>Play dataset</button>
+      </div>
+      <div class="drill-level">
+        <label for="history-file">Upload CSV</label>
+        <input id="history-file" type="file" accept=".csv,text/csv">
+      </div>
+      <p id="history-status" role="status"></p>
+      <details>
+        <summary>How to get and use a CSV</summary>
+        <ol>
+          <li>If you already have data in <a href="../backtest/">Backtesting</a>, choose it from Saved dataset above. You can also export it from <strong>New replay → Saved data → Download dataset</strong>.</li>
+          <li>For a new file, use <a href="https://databento.com/docs/portal/batch-download">Databento’s batch download</a>. Choose CME Globex (<code>GLBX.MDP3</code>), MNQ, <code>ohlcv-1m</code>, and CSV. Choose a date range and review the quote before submitting.</li>
+          <li>When the request is ready, download the CSV from Databento’s Download Center. Unzip it if needed, then select it under <strong>Upload CSV</strong> above.</li>
+        </ol>
+        <p>Historical rounds use 5-minute candles. Uploads save in this browser and sync privately to your TSC account when signed in. On another device, sign in and choose the dataset from the same list.</p>
+      </details>
+    </section>
+
+    <section class="drill-card" id="game-round" hidden aria-label="Current round">
       <div class="drill-level">
         <label for="level">Difficulty</label>
         <select id="level"></select>
         <small>Score 6 of 8 to unlock the next level.</small>
       </div>
-      <div class="drill-level">
-        <label for="history-file">Historical challenge</label>
-        <input id="history-file" type="file" accept=".csv,text/csv">
-        <select id="history-mode" aria-label="Drill mode" hidden>
-          <option value="simulated">Simulated patterns</option>
-          <option value="breakout">Historical breakout</option>
-          <option value="playbook">Uptrend playbook</option>
-        </select>
-        <small>Choose a 1-minute or 5-minute CSV. The file stays in this browser tab.</small>
-        <small id="history-status" role="status"></small>
-      </div>
+      <select id="history-mode" aria-label="Historical drill" hidden>
+        <option value="playbook">Uptrend playbook</option>
+        <option value="breakout">Historical breakout</option>
+      </select>
       <p id="history-rules" hidden>Pick which line price closes past first in the next 12 candles. The target is one average true range beyond the break. The failure line is half an average true range back inside. Choose neither if you expect both lines to hold.</p>
       <p id="playbook-rules" hidden><strong>Uptrend playbook.</strong> Look for higher highs and higher lows, or a strong bullish leg into a flag or pennant. Take when the pullback holds and price closes above the prior candle’s high or the pattern ceiling. Wait while a qualifying setup is still forming. Pass when structure is missing, broken, or the entry is already extended. Each correct decision earns one point before the next candles are revealed.</p>
       <div class="drill-stats">
@@ -107,6 +138,7 @@
         <button type="button" class="drill-next" id="next" hidden>Next chart</button>
       </div>
     </section>
+    </div>
   </main>
 </body>
 </html>

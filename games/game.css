@@ -126,3 +126,22 @@
   font: inherit;
 }
 #history-status { overflow-wrap: anywhere; }
+
+#games-player[hidden], #games-library[hidden], .drill-card[hidden], #history-mode[hidden] { display: none; }
+.games-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 12px;
+}
+.game-link {
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+}
+.game-link:hover, .game-link:focus-visible { border-color: var(--accent); }
+.game-link h2 { margin-top: 0; }
+.game-link p { margin-bottom: 0; }
+#historical-setup { margin-bottom: 14px; }
+#historical-setup summary { cursor: pointer; }
+#saved-history { min-width: 0; }
+#history-mode { margin-bottom: 8px; }

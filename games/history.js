@@ -13,7 +13,7 @@
   async function readCandles(file) {
     var reader = file.stream().getReader();
     var decoder = new TextDecoder();
-    var carry = "", columns, lastTime = -Infinity, bucket;
+    var carry = "", columns, volumeColumn, lastTime = -Infinity, bucket;
     var candles = [];
 
     function line(text) {
@@ -22,6 +22,7 @@
       if (!columns) {
         var names = cells.map(function (name) { return name.toLowerCase(); });
         columns = ["timestamp", "open", "high", "low", "close"].map(function (name) { return names.indexOf(name); });
+        volumeColumn = names.indexOf("volume");
         if (columns[0] < 0) columns[0] = names.indexOf("ts_event");
         if (columns.some(function (index) { return index < 0; })) {
           throw new Error("Choose a CSV with timestamp, open, high, low, and close columns.");
@@ -35,13 +36,15 @@
           l > Math.min(o, c) || h < Math.max(o, c)) throw new Error("The CSV contains an invalid candle.");
       if (t <= lastTime) throw new Error("Use one contract series with unique timestamps in oldest-to-newest order.");
       lastTime = t;
+      var volume = Math.max(0, Number(cells[volumeColumn]) || 0);
       var start = Math.floor(t / interval) * interval;
       if (bucket && bucket.time === start) {
         bucket.high = Math.max(bucket.high, h);
         bucket.low = Math.min(bucket.low, l);
         bucket.close = c;
+        bucket.volume += volume;
       } else {
-        bucket = { time: start, open: o, high: h, low: l, close: c };
+        bucket = { time: start, open: o, high: h, low: l, close: c, volume: volume };
         candles.push(bucket);
       }
     }
@@ -189,14 +192,49 @@
     return groups;
   }
 
-  async function load(file) {
-    var candles = await readCandles(file);
+  function prepare(candles) {
     var groups = indexRounds(candles);
     var playbook = indexPlaybook(candles);
     if (!Object.values(groups).concat(Object.values(playbook)).some(function (group) { return group.length; })) {
       throw new Error("No eligible chart windows found. Try a longer 1-minute or 5-minute dataset.");
     }
     return { candles: candles, groups: groups, playbook: playbook };
+  }
+
+  async function load(file) {
+    return prepare(await readCandles(file));
+  }
+
+  function fromDataset(dataset) {
+    var candles = [];
+    var current;
+    dataset.bars.forEach(function (bar) {
+      var bucket = Math.floor(bar.t / interval) * interval;
+      if (current && current.time === bucket) {
+        current.high = Math.max(current.high, bar.h);
+        current.low = Math.min(current.low, bar.l);
+        current.close = bar.c;
+        current.volume += bar.v || 0;
+      } else {
+        current = { time: bucket, open: bar.o, high: bar.h, low: bar.l, close: bar.c, volume: bar.v || 0 };
+        candles.push(current);
+      }
+    });
+    return prepare(candles);
+  }
+
+  function toDataset(file, candles) {
+    var match = /^(MNQ|NQ|MES|ES|M2K|RTY|MYM|YM)(?=[^.A-Z]|\.|$)/i.exec(file.name);
+    return {
+      id: "ds-game-" + globalThis.crypto.randomUUID(),
+      name: file.name,
+      source: "game-csv",
+      symbol: match ? match[1].toUpperCase() : "",
+      barMs: interval,
+      bars: candles.map(function (bar) {
+        return { t: bar.time, o: bar.open, h: bar.high, l: bar.low, c: bar.close, v: bar.volume || 0 };
+      })
+    };
   }
 
   function deck(data, random, playbook) {
@@ -239,7 +277,7 @@
     });
   }
 
-  var api = { readCandles: readCandles, indexRounds: indexRounds, load: load, deck: deck, chart: chart, labels: labels, playbookLabels: playbookLabels, readPlaybook: readPlaybook };
+  var api = { readCandles: readCandles, indexRounds: indexRounds, load: load, fromDataset: fromDataset, toDataset: toDataset, deck: deck, chart: chart, labels: labels, playbookLabels: playbookLabels, readPlaybook: readPlaybook };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.PriceActionHistory = api;
 })(typeof globalThis === "object" ? globalThis : this);

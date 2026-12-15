@@ -3631,7 +3631,7 @@
     });
   }
 
-  function backgroundSync(dataset, fileBytes, mapping) {
+  function backgroundSync(dataset, fileBytes, mapping, workerScript) {
     var bars = dataset && dataset.bars ? dataset.bars : [];
     var packed = packBars(bars);
     var meta = {
@@ -3650,7 +3650,7 @@
         var worker = null;
         var host = hostGlobal();
         var jobs = host && host.TscDataJobs;
-        var workerUrl = jobs && jobs.workerScript ? jobs.workerScript() : "data-worker.js?v=2";
+        var workerUrl = workerScript || (jobs && jobs.workerScript ? jobs.workerScript() : "data-worker.js?v=2");
         try { worker = new Worker(workerUrl); }
         catch (err) { worker = null; }
         if (!worker) {
@@ -3712,7 +3712,7 @@
         var meta = metaFromDataset(copy, "", "", 0);
         if (meta) rememberDatasetMeta(meta);
         var sync = Promise.resolve().then(function () {
-          return backgroundSync(copy, fileBytes, opt.mapping);
+          return backgroundSync(copy, fileBytes, opt.mapping, opt.workerScript);
         }).then(function () {
           return pruneRedundantDatasets();
         }).catch(function () { return null; });

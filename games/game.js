@@ -1,6 +1,21 @@
 (function () {
   "use strict";
 
+  var route = new URLSearchParams(location.search).get("mode");
+  if (route !== "standard" && route !== "historical") return;
+  var historical = route === "historical";
+  document.getElementById("games-library").hidden = true;
+  document.getElementById("games-player").hidden = false;
+  document.getElementById("historical-setup").hidden = !historical;
+  var roundCard = document.getElementById("game-round");
+  roundCard.hidden = historical;
+  if (historical) {
+    document.getElementById("game-title").textContent = "Historical Price Action";
+    document.title = "Historical Price Action · TSC Tools";
+  } else {
+    document.title = "Price Action Drill · TSC Tools";
+  }
+
   var model = window.PriceActionPatterns;
   var progressKey = "tsc-price-action-level";
   var unlocked = 0;
@@ -25,7 +40,7 @@
   var fileInput = document.getElementById("history-file");
   var importStatus = document.getElementById("history-status");
   var modeButton = document.getElementById("history-mode");
-  var levelControls = document.querySelector(".drill-level");
+  var levelControls = roundCard.querySelector(".drill-level");
   var rules = document.getElementById("history-rules");
   var chartSource = document.getElementById("chart-source");
   var feedback = document.getElementById("feedback");
@@ -275,37 +290,133 @@
     return chart.setup + ". " + reason;
   }
 
+  var saved = document.getElementById("saved-history");
+  var playSaved = document.getElementById("play-saved-history");
+  var store = window.TscBacktestStore;
+  var savedKey = "tsc-games-historical-dataset";
+  var selectedId = "";
+  var busy = false;
+  var catalogRequest = 0;
+
+  function rememberDataset(id) {
+    selectedId = id || "";
+    try { localStorage.setItem(savedKey, selectedId); } catch (error) { /* storage may be blocked */ }
+  }
+
+  function setBusy(value) {
+    busy = value;
+    fileInput.disabled = value;
+    modeButton.disabled = value;
+    saved.disabled = value;
+    playSaved.disabled = value || !saved.value;
+  }
+
+  async function refreshLibrary() {
+    var request = ++catalogRequest;
+    var rows = await store.libraryDatasets();
+    if (request !== catalogRequest) return;
+    var previous = saved.value || selectedId;
+    saved.replaceChildren(new Option("Choose a dataset", ""));
+    rows.forEach(function (row) {
+      var availability = store.datasetAvailability(row);
+      var label = availability === "cloud" && !store.isSignedIn()
+        ? (row.onDevice ? "On this device" : "Sign in to download")
+        : store.datasetAvailabilityLabel(row);
+      var option = new Option((row.filename || row.symbol || "Dataset") + " · " + label, row.id);
+      option.disabled = !row.onDevice && (availability !== "cloud" || !store.isSignedIn());
+      saved.add(option);
+    });
+    var found = Array.from(saved.options).find(function (option) { return option.value === previous && !option.disabled; });
+    saved.value = found ? previous : "";
+    playSaved.disabled = busy || !saved.value;
+  }
+
+  function openHistorical(data) {
+    realData = data;
+    realMode = true;
+    var hasPlaybook = Object.values(data.playbook).some(function (group) { return group.length; });
+    var hasBreakout = Object.values(data.groups).some(function (group) { return group.length; });
+    playbookMode = hasPlaybook;
+    modeButton.querySelector('[value="playbook"]').disabled = !hasPlaybook;
+    modeButton.querySelector('[value="breakout"]').disabled = !hasBreakout;
+    modeButton.hidden = false;
+    roundCard.hidden = false;
+    start(unlocked);
+  }
+
+  async function loadSaved() {
+    var id = saved.value;
+    if (busy || !id) return;
+    var label = (store.findDatasetMeta(id) || {}).filename || saved.options[saved.selectedIndex].textContent;
+    setBusy(true);
+    importStatus.textContent = "Opening " + label + "…";
+    try {
+      var dataset = await store.ensureDataset(id);
+      if (!dataset || !dataset.bars || !dataset.bars.length) throw new Error("This dataset could not be opened on this device.");
+      if (Number(dataset.barMs) > 300000) throw new Error("Choose a dataset with 1-minute or 5-minute candles.");
+      openHistorical(history.fromDataset(dataset));
+      rememberDataset(id);
+      importStatus.textContent = "Playing " + label + ".";
+    } catch (error) {
+      importStatus.textContent = error.message || "Could not open this dataset.";
+    } finally {
+      setBusy(false);
+    }
+  }
+
   fileInput.addEventListener("change", async function () {
     var file = fileInput.files[0];
-    if (!file) return;
-    fileInput.disabled = true;
-    modeButton.disabled = true;
+    if (!file || busy) return;
+    setBusy(true);
     importStatus.textContent = "Reading candles from " + file.name + "…";
     try {
-      realData = await history.load(file);
-      realMode = true;
-      var playbookCount = Object.values(realData.playbook).reduce(function (sum, group) { return sum + group.length; }, 0);
-      var breakoutCount = Object.values(realData.groups).reduce(function (sum, group) { return sum + group.length; }, 0);
-      playbookMode = playbookCount > 0;
-      modeButton.querySelector('[value="playbook"]').disabled = !playbookCount;
-      modeButton.querySelector('[value="breakout"]').disabled = !breakoutCount;
-      modeButton.hidden = false;
-      importStatus.textContent = file.name + " · " + playbookCount.toLocaleString() + " playbook windows";
-      start(level);
+      var data = await history.load(file);
+      openHistorical(data);
+      importStatus.textContent = "Playing " + file.name + ". Saving the 5-minute candles…";
+      var dataset = history.toDataset(file, data.candles);
+      var result = await store.publishLocal(dataset, null, { workerScript: "../backtest/data-worker.js?v=2" });
+      var id = result.dataset.id;
+      rememberDataset(id);
+      await refreshLibrary();
+      importStatus.textContent = "Saved on this device." + (store.isSignedIn() ? " Checking cloud sync…" : " Sign in to sync across devices.");
+      var sync = await result.sync;
+      if (sync && sync.remap && sync.remap[id]) {
+        id = sync.remap[id];
+        rememberDataset(id);
+        saved.value = "";
+      }
+      await refreshLibrary();
+      var meta = store.findDatasetMeta(id);
+      importStatus.textContent = meta && meta.storagePath && store.isSignedIn()
+        ? "Saved and cloud synced."
+        : "Saved on this device." + (store.isSignedIn()
+          ? " Cloud sync is unavailable or the account storage limit was reached."
+          : " Sign in to sync across devices.");
     } catch (error) {
-      importStatus.textContent = error.message || "Could not read this CSV.";
+      importStatus.textContent = error.message || "Could not read or save this CSV.";
     } finally {
       fileInput.value = "";
-      fileInput.disabled = false;
-      modeButton.disabled = false;
+      setBusy(false);
     }
   });
   modeButton.addEventListener("change", function () {
     if (!realData) return;
     playbookMode = modeButton.value === "playbook";
-    realMode = modeButton.value !== "simulated";
     start(level);
   });
+
+  if (historical) {
+    try { selectedId = localStorage.getItem(savedKey) || ""; } catch (error) { /* storage may be blocked */ }
+    saved.addEventListener("change", function () { playSaved.disabled = !saved.value; });
+    playSaved.addEventListener("click", loadSaved);
+    function updateSaved() {
+      refreshLibrary().catch(function () {
+        importStatus.textContent = "Could not load saved datasets. You can still choose a CSV.";
+      });
+    }
+    store.onChange(updateSaved);
+    updateSaved();
+  }
 
   levelSelect.addEventListener("change", function () {
     var value = Number(levelSelect.value);
@@ -329,5 +440,5 @@
   if (window.ResizeObserver) new ResizeObserver(draw).observe(canvas);
   else window.addEventListener("resize", draw);
   new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  start(unlocked);
+  if (!historical) start(unlocked);
 })();
