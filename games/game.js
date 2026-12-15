@@ -145,9 +145,7 @@
     const title=document.createElement("strong");
     title.textContent=p.bar?"Simulated "+(p.side>0?"long":"short")+" · bar "+p.bar+" open at "+fmt(p.entry):"No entry";
     replayBox.appendChild(title);
-    const desc=document.createElement("div");
-    desc.textContent=p.lesson;
-    replayBox.appendChild(desc);
+
     if(p.bar){
       const levels=document.createElement("div");
       levels.textContent="Stop "+fmt(p.stop)+" · Target "+fmt(p.target)+" (1R)";
@@ -191,6 +189,87 @@
     ctx.restore();
   }
 
+  let view="both";
+  const tabs=document.getElementById("coach-tabs");
+  const lesson=document.getElementById("coach-note");
+  function coachText(){
+    const kind=chart.answer;
+    const peaks=chart.marks.filter(m=>m.above), dips=chart.marks.filter(m=>!m.above);
+    function compare(pair,high){
+      const name=high?"high":"low";
+      if(pair.length<2)return "There aren’t two marked "+name+"s to compare yet.";
+      const [a,b]=pair,change=b.price-a.price;
+      const hint=high?"top":"bottom";
+      return "Look at the "+hint+" wicks. Bar "+(b.bar+1)+" reached "+priceFormat.format(b.price)+", "+
+        (change?priceFormat.format(Math.abs(change))+" points "+(change>0?"above":"below"):"level with")+" bar "+(a.bar+1)+" ("+priceFormat.format(a.price)+").";
+    }
+    if(view==="highs")return compare(peaks,true);
+    if(view==="lows")return compare(dips,false);
+    if(view==="replay")return chart.plan.lesson;
+    if(kind==="impulse")return "Follow the line from bar "+(chart.readStart+1)+" to 36. Price pushed "+(chart.candles[35].close>chart.candles[chart.readStart].close?"up":"down")+" quickly. One strong push alone doesn’t establish a trend.";
+    if(kind==="flag")return "See how the two lines lean back together after the push? That nearly parallel pause forms a flag.";
+    if(kind==="pennant")return "Follow the two lines after the push. The highs fall and the lows rise, squeezing price into a pennant.";
+    if(peaks.length<2||dips.length<2)return "We need two peaks and two dips to compare. There aren’t enough clear turns here to call a trend.";
+    const h=peaks[1].price-peaks[0].price,l=dips[1].price-dips[0].price;
+    if(kind==="mixed"){
+      if(h*l>0)return "The swings lined up at first. Then price closed "+(h>0?"below the last higher low":"above the last lower high")+", breaking that structure.";
+      return "The highs "+(h>0?"rose":h<0?"fell":"stayed level")+" and the lows "+(l>0?"rose":l<0?"fell":"stayed level")+". They need to move the same way to show a trend.";
+    }
+    const up=kind==="up";
+    return "See the "+(up?"higher high":"lower high")+" at bar "+(peaks[1].bar+1)+"? Now compare the dips. Bar "+(dips[1].bar+1)+" stopped "+(up?"above":"below")+" bar "+(dips[0].bar+1)+". Both pairs moved "+(up?"up":"down")+".";
+  }
+  function setView(name){
+    view=name;
+    for(const b of tabs.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.view===name));
+    lesson.textContent=coachText();
+    if(name==="replay")lesson.textContent+=" "+describeOutcome(chart.future,chart.candles[35].close,chart.plan.side>0,chart.answer==="mixed"?chart.plan:undefined,n=>priceFormat.format(n));
+    canvas.setAttribute("aria-label",lesson.textContent);
+    replayBox.hidden=name!=="replay";
+    draw();
+  }
+  tabs.addEventListener("click",e=>{
+    if(answered && structureMode && e.target.dataset.view)setView(e.target.dataset.view);
+  });
+  function drawPairs(ctx,x,y,left,right,height,ink,bg){
+    ctx.save();
+    const dark=document.documentElement.dataset.theme==="dark";
+    function pair(above){
+      const pts=chart.marks.filter(m=>m.above===above);
+      if(!pts.length)return;
+      const color=above?(dark?"#79d7ff":"#005c91"):(dark?"#ffd179":"#904700");
+      const offset=above?-6:6;
+      const labelY=above?13:height-13;
+      ctx.font="bold 11px system-ui";
+      ctx.textAlign="center";
+      ctx.strokeStyle=color;
+      ctx.lineWidth=2;
+      ctx.beginPath();
+      pts.forEach((p,j)=>ctx[j?"lineTo":"moveTo"](x(p.bar),y(p.price)+offset));
+      ctx.stroke();
+      pts.forEach((p,j)=>{
+        const px=x(p.bar),py=y(p.price);
+        const delta=p.price-pts[0].price;
+        const label=(j?(delta>0?"Higher ":delta<0?"Lower ":"Equal "):"")+(above?"high":"low")+" "+(p.bar+1);
+        const labelX=pts.length===1?(left+right)/2:left+(right-left)*(j?0.73:0.23);
+        ctx.lineWidth=1;ctx.setLineDash([3,3]);
+        ctx.beginPath();ctx.moveTo(labelX,labelY-offset*1.4);ctx.lineTo(px,py+offset);ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();ctx.moveTo(px,py+offset);ctx.lineTo(px,py);ctx.stroke();
+        ctx.fillStyle=color;
+        ctx.beginPath();ctx.arc(px,py+offset,3.5,0,Math.PI*2);ctx.fill();
+        ctx.fillText(label,labelX,labelY);
+      });
+    }
+    if(chart.answer==="impulse" && view==="both"){
+      ctx.strokeStyle=ink;ctx.lineWidth=2;ctx.setLineDash([4,3]);
+      ctx.beginPath();ctx.moveTo(x(chart.readStart),y(chart.candles[chart.readStart].close));ctx.lineTo(x(35),y(chart.candles[35].close));ctx.stroke();
+    }else{
+      if(view!=="lows")pair(true);
+      if(view!=="highs")pair(false);
+    }
+    ctx.restore();
+  }
+
   function draw() {
     if (!context || !chart) return;
     var width = canvas.clientWidth;
@@ -207,14 +286,15 @@
     var up = style.getPropertyValue("--ok").trim();
     var down = style.getPropertyValue("--danger").trim();
     var marker = style.getPropertyValue("--accent-ink").trim();
-    var candles = displayedCandles();
+    var teaching=structureMode && answered && view!=="replay";
+    var candles = teaching?chart.candles:displayedCandles();
     var min = Math.min.apply(null, candles.map(function (bar) { return bar.low; }));
     var max = Math.max.apply(null, candles.map(function (bar) { return bar.high; }));
     if (realMode && !playbookMode && !structureMode) {
       min = Math.min(min, chart.target, chart.failure);
       max = Math.max(max, chart.target, chart.failure);
     }
-    if(structureMode && answered && chart.plan && chart.plan.bar){
+    if(!teaching && structureMode && answered && chart.plan && chart.plan.bar){
       min=Math.min(min,chart.plan.stop,chart.plan.target);
       max=Math.max(max,chart.plan.stop,chart.plan.target);
     }
@@ -243,7 +323,7 @@
       context.fillText(priceFormat.format(price), right + 6, lineY);
     }
 
-    if (realMode) {
+    if (realMode && !teaching) {
       if (answered) {
         context.fillStyle = line;
         context.globalAlpha = 0.24;
@@ -308,6 +388,7 @@
         Math.max(1.25, Math.abs(y(bar.open) - y(bar.close))));
     });
 
+    if(teaching){drawPairs(context,x,y,left,right,height,ink,background);return;}
     if (structureMode && answered && chart.leg) {
       const leg=chart.leg;
       context.save();
@@ -415,6 +496,8 @@
 
   function showRound() {
     replayBox.hidden=true;
+    tabs.hidden=lesson.hidden=true;
+    view="both";
     answered = false;
     chart = realMode ? history.chart(realData, deck[round]) : model.buildChart(deck[round], level, Math.random);
     canvas.setAttribute("aria-label", "Candlestick chart for round " + (round + 1));
@@ -601,7 +684,6 @@
     const bars=chart.candles, type=chart.answer, labels=history.structureLabels;
     const fmt=v=>priceFormat.format(v);
     const end=bars[bars.length-1].close;
-    const highs=chart.marks.filter(m=>m.above), lows=chart.marks.filter(m=>!m.above);
     const line=(name,text)=>{
       const row=document.createElement("div"), title=document.createElement("strong");
       row.style.marginTop="0.5em";
@@ -611,72 +693,31 @@
     };
     feedback.textContent="";
     const verdict=!selected?"Skipped.":grade.points===1?"Structure · +1":grade.points===0.5?"Partial credit · +0.5":"Miss · 0 points";
-    line(verdict,grade.points===1?labels[type]+".":"Correct answer · "+labels[type]+"."+(selected?" You chose "+labels[selected]+".":""));
-    if(chart.leg){
-      const {a,b,delta}=chart.leg;
-      line("Impulse inside the move.","From close "+(a+1)+" to "+(b+1)+", price "+(delta>0?"rose ":"fell ")+fmt(Math.abs(delta))+" points with little backtracking. Follow the dashed line.");
-    }
-    // Build the practice plan strictly from the visible chart.
-    let level,invalid,up,why;
-    if(type==="up"||type==="down"){
-      up=type==="up";
-      level=up?highs[1].price:lows[1].price;
-      invalid=up?lows[1].price:highs[1].price;
-      why="Peaks ("+(highs[0].bar+1)+" → "+(highs[1].bar+1)+") and dips ("+(lows[0].bar+1)+" → "+(lows[1].bar+1)+") both stepped "+(up?"up.":"down.");
-    }else if(type==="flag"||type==="pennant"){
-      up=bars[chart.poleEnd].close>bars[chart.readStart].close;
-      const pause=bars.slice(chart.poleEnd+1);
-      const top=Math.max(...pause.map(b=>b.high)),bottom=Math.min(...pause.map(b=>b.low));
-      level=up?top:bottom;
-      invalid=up?bottom:top;
-      why="After the push "+(up?"up":"down")+", "+(type==="flag"?"the pause had nearly parallel edges.":"the peaks and dips squeezed together.");
-    }else if(type==="impulse"){
-      up=end>bars[chart.readStart].close;
-      why="Price moved "+fmt(Math.abs(end-bars[chart.readStart].close))+" points "+(up?"up":"down")+" with little backtracking.";
-    }else{
-      why=chart.explanation.split(" Marked peaks")[0].replace("Check the full window from bar 1 to 36. ","").split(" The net change")[0];
-    }
-    if(type==="mixed" && highs.length===2 && lows.length===2 &&
-       (highs[1].price-highs[0].price)*(lows[1].price-lows[0].price)<0){
-      why="Bar "+(highs[1].bar+1)+" made a "+(highs[1].price>highs[0].price?"higher":"lower")+" high, but bar "+(lows[1].bar+1)+" made a "+(lows[1].price>lows[0].price?"higher":"lower")+" low. The swings disagree.";
-    }
-    line("Why.",why);
-    if(chart.alignment){
-      const net=end-bars[0].close;
-      const drift=net===0?"Flat":(net>0?"Up ":"Down ")+fmt(Math.abs(net))+" points";
-      const contextText=chart.alignment==="limited"?"Little net progress. The trend is local.":
-        chart.alignment==="opposed"?"The local trend runs against the broader move.":"The broader move supports the local trend.";
-      line("Bars 1–36.",drift+". "+contextText);
-    }
-    let range;
-    if(type==="mixed"){
-      const focus=bars.slice(chart.focusIndex);
-      range={low:Math.min(...focus.map(b=>b.low)),high:Math.max(...focus.map(b=>b.high))};
-      line("Wait at bar 36.","No clear direction yet. Watch for a close below "+fmt(range.low)+" or above "+fmt(range.high)+", then see if it holds.");
-    }else if(type==="impulse"){
-      line("At bar 36.","Wait for a break and retest of the impulse extreme.");
-    }else if(type==="up"||type==="down"){
-      line("At bar 36.",trendClue(bars,up?highs[1]:lows[1],up,fmt));
-    }else{
-      line("At bar 36.","Watch for a close "+(up?"above ":"below ")+fmt(level)+" and a retest.");
-    }
-    line(chart.plan.bar?"Why the entry?":"Why no entry?",chart.plan.lesson);
+    guide.textContent=verdict+" · "+(grade.points===1?labels[type]:"Correct answer — "+labels[type]+(selected?" (you chose "+labels[selected]+")":""));
+    tabs.hidden=lesson.hidden=false;
+    const range=type==="mixed"?chart.plan:undefined;
+    const up=chart.plan.side>0;
+    const extra=chart.leg?"The dashed replay line shows an impulse between bars "+(chart.leg.a+1)+" and "+(chart.leg.b+1)+". ":"";
+    if(grade.points===0.5)line("You spotted a push.",extra);
+    line(chart.plan.bar?"Simulated entry":"No entry",chart.plan.bar?(chart.plan.side>0?"Long":"Short")+" at "+fmt(chart.plan.entry)+" on bar "+chart.plan.bar+".":chart.plan.lesson);
     const jump=document.createElement("button");
     jump.className="drill-next";
     jump.type="button";
-    jump.textContent=chart.plan.bar?"Show entry on chart":"Show levels on chart";
-    jump.onclick=()=>canvas.scrollIntoView({block:"center"});
+    jump.textContent="Replay next 12 bars";
+    jump.onclick=()=>{setView("replay");guide.scrollIntoView({block:"start"});};
     feedback.appendChild(jump);
-    line("Next 12 bars · unscored.",describeOutcome(chart.future,end,up,range,fmt));
     const details=document.createElement("details");
     details.className="drill-data";
     const heading=document.createElement("summary");
-    heading.textContent="Why these dots? · "+chart.marks.length+" selected, "+chart.skipped.length+" left out";
+    heading.textContent="More details · swings and outcome";
     details.appendChild(heading);
     function note(text){
       const p=document.createElement("p");
       p.textContent=text; details.appendChild(p);
     }
+    note(describeOutcome(chart.future,end,up,range,fmt));
+    if(chart.alignment)note(chart.alignment==="aligned"?"The full 36 bars support the local trend.":chart.alignment==="limited"?"The trend is local. The full chart made little net progress.":"The wider move runs against this trend.");
+    if(extra)note(extra);
     if(chart.breakNote)note(chart.breakNote);
     const pause=Number.isInteger(chart.poleEnd);
     const points=n=>String(Number(n.toFixed(4)));
@@ -747,7 +788,8 @@
       draw();
       if(structureMode) {
         next.focus({preventScroll:true});
-        feedback.scrollIntoView({block:"nearest"});
+        setView("both");
+        guide.scrollIntoView({block:"start"});
       } else next.focus();
       return;
     }

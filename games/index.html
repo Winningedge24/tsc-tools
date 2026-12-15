@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="../assets/site.css?v=19">
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
-  <link rel="stylesheet" href="game.css?v=9">
+  <link rel="stylesheet" href="game.css?v=10">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer src="../backtest/store.js?v=25"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
@@ -17,7 +17,7 @@
   <script defer src="patterns.js?v=1"></script>
   <script defer src="history.js?v=8"></script>
   <script defer src="coach.js?v=1"></script>
-  <script defer src="game.js?v=21"></script>
+  <script defer src="game.js?v=22"></script>
   <link rel="stylesheet" href="swings.css?v=1">
   <script defer src="swings.js?v=3"></script>
 </head>
@@ -157,9 +157,16 @@
         <span id="streak">Streak 0</span>
       </div>
       <div id="read-guide" class="chart-review" style="margin-bottom:10px;line-height:1.4;font-size:.93rem" hidden></div>
+      <div id="coach-tabs" role="group" aria-label="Chart highlights" hidden>
+        <button type="button" data-view="both">Both</button>
+        <button type="button" data-view="highs">Highs</button>
+        <button type="button" data-view="lows">Lows</button>
+        <button type="button" data-view="replay">Replay</button>
+      </div>
       <div class="drill-chart">
         <canvas id="chart" role="img" aria-label="Candlestick chart for the current round"></canvas>
       </div>
+      <p id="coach-note" aria-live="polite" hidden></p>
       <div id="entry-replay" class="chart-review" style="font-size:.92rem;line-height:1.45" aria-live="polite" hidden></div>
       <details class="drill-data">
         <summary>View candle data</summary>
