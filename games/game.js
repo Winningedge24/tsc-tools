@@ -55,12 +55,30 @@
   var priceFormat = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   // Freeze levels at the decision close. Process the reveal chronologically.
+  function swingLesson(read){
+    if(read.answer!=="up" && read.answer!=="down")return null;
+    const up=read.answer==="up", sign=up?1:-1;
+    const [prior,next]=read.marks.filter(m=>m.above===up);
+    const turn=read.marks.filter(m=>m.above!==up)[1];
+    const known=Math.max(turn.bar+2,turn.confirm);
+    const level=priceFormat.format(prior.price);
+    const edge=up?"high":"low", side=up?"above":"below";
+    const crosses=b=>sign*(b.close-prior.price)>0;
+    const closes=read.candles.slice(prior.bar+1).filter(crosses).length;
+    const move=priceFormat.format(Math.abs(next.price-prior.price));
+    const timing="Bar "+(turn.bar+1)+" marks the "+(up?"higher low":"lower high")+". We could only confirm it after bar "+(known+1)+" closed. The "+(up?"yellow":"blue")+" dot shows the turn, not an entry.";
+    const test="The drill needs two closes in a row "+side+" bar "+(prior.bar+1)+"’s "+edge+" ("+level+"). ";
+    const missing=closes===0?"No candle closed there.":closes===1?"Only one candle closed there.":"The closes there weren’t consecutive.";
+    const wick="Bar "+(next.bar+1)+" reached "+move+" points "+side+" bar "+(prior.bar+1)+"’s "+edge+". "+(crosses(read.candles[next.bar])?"One close alone isn’t enough.":"Its wick crossed the level, but its close didn’t.");
+    return {prior,turn,known,timing,wick,block:test+missing,label:(up?"Above ":"Below ")+level};
+  }
+
   function tradeBlock(read){
     if(read.answer==="mixed")return "The swings didn’t establish a trend by bar 36. A later breakout is new information. Wait for a new pair of highs and lows to agree.";
     if(read.answer==="impulse")return "One fast push doesn’t establish a trend. Wait for a pullback and a second push that confirm the direction.";
     if(read.confirmed!==true){
       if(read.answer==="flag"||read.answer==="pennant")return "You can recognize the shape without trading it. We couldn’t confirm an intact trend in the same direction before and through the pause.";
-      return "The swings line up, but two consecutive closes haven’t cleared the earlier swing. Wait for confirmation.";
+      return (read.swingGuide || swingLesson(read)).block;
     }
     return "";
   }
@@ -347,7 +365,22 @@
     if(replay)displayPlan(name);
     for(const b of tabs.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.view===name));
     lesson.textContent=coachText();
-    if(name==="both" && chart.plan.blocked)lesson.textContent+=" No trade at bar 36.";
+    const info=chart.swingGuide;
+    if(info && (name==="both" || name==="pullback")){
+      if(name==="both"){
+        lesson.textContent=chart.answer==="down"?"Both highs and lows stepped down. ":"Both highs and lows stepped up. ";
+        if(chart.plan.blocked)lesson.textContent+=info.wick+" ";
+      }
+      const tip=document.createElement("div");
+      tip.style.marginTop="6px";
+      tip.textContent=info.timing;
+      lesson.appendChild(tip);
+      if(name==="both" && chart.plan.blocked){
+        const reason=document.createElement("strong");
+        reason.textContent="No trade. "+info.block;
+        lesson.appendChild(reason);
+      }
+    }else if(name==="both" && chart.plan.blocked)lesson.textContent+=" No trade at bar 36.";
     if(name==="setup"){
       const decision=document.createElement("strong");
       decision.textContent="At bar 36 · "+chart.setup.decision+" ";
@@ -525,6 +558,28 @@
         Math.max(1.25, Math.abs(y(bar.open) - y(bar.close))));
     });
 
+    if(teaching && chart.swingGuide){
+      const info=chart.swingGuide;
+      if(view==="both" && chart.plan.blocked){
+        context.save();
+        const py=y(info.prior.price);
+        context.strokeStyle=ink;context.setLineDash([4,3]);
+        context.beginPath();context.moveTo(left,py);context.lineTo(right,py);context.stroke();
+        context.fillStyle=ink;context.strokeStyle=background;context.lineWidth=4;
+        context.setLineDash([]);
+        context.strokeText(info.label,left+3,py-8);
+        context.fillText(info.label,left+3,py-8);
+        context.restore();
+      }
+      if(view==="setup"){
+        context.save();
+        context.fillStyle=marker;context.globalAlpha=.16;
+        context.fillRect(x(info.turn.bar)+step/2,top,(info.known-info.turn.bar)*step,bottom-top);
+        context.globalAlpha=1;context.fillStyle=ink;context.textAlign="right";
+        context.fillText("Turn confirmed by bar "+(info.known+1),right,14);
+        context.restore();
+      }
+    }
     if(teaching && view==="setup"){drawSetup(context,chart.setup.points,x,y,left,right,ink,background);return;}
     if(teaching){drawPairs(context,x,y,left,right,height,ink,background);return;}
     if(structureMode && answered){
@@ -808,9 +863,19 @@
   }
 
   function explainRead(selected,grade) {
+    chart.swingGuide=swingLesson(chart);
     chart.setup=setupLesson(chart.candles,chart.marks,chart.answer,chart.focusIndex,chart.readStart,chart.poleEnd,chart.alignment,chart.confirmed);
     showReplay();
-    if(chart.plan.blocked){chart.setup.decision="No trade.";chart.setup.text=chart.plan.blocked;}
+    if(chart.plan.blocked){
+      chart.setup.decision="No trade.";
+      chart.setup.text=chart.plan.blocked;
+      const info=chart.swingGuide;
+      if(info){
+        chart.setup.text=info.wick+" "+info.block;
+        chart.setup.points=[{index:info.prior.bar,price:info.prior.price,name:info.label},
+          {index:info.turn.bar,price:info.turn.price,name:"Turn "+(info.turn.bar+1)}];
+      }
+    }
     const bars=chart.candles, type=chart.answer, labels=history.structureLabels;
     const fmt=v=>priceFormat.format(v);
     const end=bars[bars.length-1].close;
@@ -829,7 +894,7 @@
     const up=chart.plan.side>0;
     const extra=chart.leg?"There was an impulse between bars "+(chart.leg.a+1)+" and "+(chart.leg.b+1)+". ":"";
     if(grade.points===0.5)line("You spotted a push.",extra);
-    if(chart.plan.blocked)line("No trade.",chart.plan.blocked);
+    if(chart.plan.blocked && !chart.swingGuide)line("No trade.",chart.plan.blocked);
     for(const name of ["breakout","pullback"]){
       const p=chart[name], button=document.createElement("button");
       button.className="drill-next";
