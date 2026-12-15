@@ -200,6 +200,7 @@
     var panDrag = null;
     var scaleDrag = null;
     var priceLock = null;
+    var lastCenterCursor = null;
     var draggingBracketLeg = false;
     var bracketRange = null;
     var bracketPrice = null;
@@ -8962,7 +8963,43 @@
       S.candle.applyOptions({ priceFormat: { type: "price", precision: prec, minMove: tick } });
     }
 
+    function recenterReplayPrice(step) {
+      var cursor = S.cursor;
+      var advanced = lastCenterCursor != null && cursor !== lastCenterCursor;
+      lastCenterCursor = cursor;
+      if (!step || !advanced || !S.chart || !S.candle || panDrag || scaleDrag || draggingBracketLeg) return;
+      var node = $("chart");
+      var row = sourceRows[sourceRows.length - 1];
+      var displayed = displayRows[displayRows.length - 1];
+      if (!node || !row || !displayed || !isFinite(row.close) || !node.clientHeight) return;
+
+      try {
+        var timeScale = S.chart.timeScale();
+        var x = timeScale.timeToCoordinate(displayed.time);
+        var box = scaleMetricsOf(S.chart);
+        var height = node.clientHeight - box.timeH;
+        if (height <= 0 || x == null || x < 0 || x > node.clientWidth - box.scaleW) return;
+        var y = S.candle.priceToCoordinate(row.close);
+        if (y == null || !isFinite(y) || (y >= 0 && y <= height)) return;
+
+        var span = priceSpanNow(node, S.chart, S.candle, priceLock);
+        var midpoint = S.candle.coordinateToPrice(height / 2);
+        if (!span || midpoint == null || !isFinite(midpoint) || !(span.to > span.from)) return;
+        var shift = row.close - midpoint;
+        var from = span.from + shift;
+        var to = span.to + shift;
+        if (!isFinite(from) || !isFinite(to) || !(to > from)) return;
+
+        priceLock = { from: from, to: to };
+        dragProviders = false;
+        pushPriceLock();
+        node.dataset.priceSpan = from.toFixed(4) + ":" + to.toFixed(4);
+        publishChartView();
+      } catch (err) { /* chart is between renders */ }
+    }
+
     function afterPaint(light) {
+      recenterReplayPrice(light);
       if (light) {
         renderLegendValues();
         if (drawings) drawings.render();
@@ -10153,6 +10190,7 @@
       refreshMeta: refreshMeta,
       applyPriceFormat: applyPriceFormat,
       onDataset: function (id) {
+        lastCenterCursor = null;
         brickMemo.id = "";
         brickMemo.size = 0;
         rangeMemo.id = "";
