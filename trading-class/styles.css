@@ -667,19 +667,18 @@ html[data-theme="dark"] .chapter-tile {
   color: var(--ink);
   border-color: var(--line);
 }
-html[data-theme="dark"] .btn { color: #fff; }
-
-html[data-theme="dark"] .back-pill {
-  background: var(--accent);
+html[data-theme="dark"] :is(.btn, .back-pill, .turn-btn.next) {
+  background: #0f5c56;
   border-color: var(--accent);
   color: #fff;
 }
 
-html[data-theme="dark"] .back-pill:hover {
-  filter: brightness(1.15);
-  background: var(--accent);
+html[data-theme="dark"] :is(.btn, .back-pill, .turn-btn.next):is(:hover, :active),
+html[data-theme="dark"] :is(.turn-btn:not(.next), .chip, .choice):not(:disabled):is(:hover, :active),
+html[data-theme="dark"] .chip[aria-pressed="true"] {
+  background: var(--accent-soft);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
 }
 
 html[data-theme="dark"] .nav-side {
@@ -688,14 +687,24 @@ html[data-theme="dark"] .nav-side {
   border-color: var(--line-strong);
 }
 
-html[data-theme="dark"] .nav-side:hover {
+html[data-theme="dark"] .nav-side:is(:hover, :active) {
+  background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent-ink);
 }
 
-html[data-theme="dark"] .back-pill:focus-visible,
-html[data-theme="dark"] .nav-side:focus-visible {
-  outline-color: #c8f3ee;
+html[data-theme="dark"] :is(.btn, .back-pill, .nav-side, .turn-btn, .chip, .choice):focus-visible {
+  outline-color: var(--accent-ink);
+}
+
+html[data-theme="dark"] .choice.correct {
+  background: var(--ok-bg);
+  border-color: var(--ok);
+}
+
+html[data-theme="dark"] .choice.wrong {
+  background: var(--danger-bg);
+  border-color: var(--danger);
 }
 
 html[data-theme="dark"] .choice.correct,
