@@ -17,7 +17,7 @@
   var LAB_URL = "price-action-lab.json";
   var GRIMES_URL = "grimes.json?v=2";
   var DEEP_URL = "grimes-deep.json";
-  var ADVANCED_URL = "grimes-advanced.json";
+  var ADVANCED_URL = "grimes-advanced.json?v=2";
 
   var state = { books: {}, progress: loadProgress() };
   var glossaryUi = { q: "", category: "all" };
@@ -3177,7 +3177,8 @@
     return (
       '<h1 class="term-title">' + escapeHtml(item.term) + "</h1>" +
       sceneHtml(item.scene) +
-      '<p class="page-line">' + escapeHtml(line) + "</p>"
+      '<p class="page-line">' + escapeHtml(line) + "</p>" +
+      (item.scene && item.scene.indexOf("ga-") === 0 && item.example ? '<p class="page-line lesson-example">' + escapeHtml(item.example) + "</p>" : "")
     );
   }
 
