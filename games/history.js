@@ -100,20 +100,117 @@
     return rounds;
   }
 
+  var playbookLabels = {
+    take: "Take · Pullback broke upward",
+    wait: "Wait · Break still pending",
+    pass: "Pass · No qualifying entry"
+  };
+
+  function swings(bars) {
+    var highs = [], lows = [];
+    for (var i = 2; i < bars.length - 2; i++) {
+      var bar = bars[i];
+      if (bar.high > bars[i - 1].high && bar.high > bars[i - 2].high &&
+          bar.high >= bars[i + 1].high && bar.high >= bars[i + 2].high) highs.push({ bar: i, price: bar.high, above: true });
+      if (bar.low < bars[i - 1].low && bar.low < bars[i - 2].low &&
+          bar.low <= bars[i + 1].low && bar.low <= bars[i + 2].low) lows.push({ bar: i, price: bar.low, above: false });
+    }
+    return { highs: highs, lows: lows };
+  }
+
+  function lastTwo(points) { return points.slice(-2); }
+
+  function continuation(bars, turns, average) {
+    var last = bars.length - 1;
+    for (var peak = last - 10; peak >= last - 19; peak--) {
+      var origin = bars[peak - 6].close;
+      var pole = bars[peak].close - origin;
+      if (pole < 3 * average) continue;
+      var path = 0;
+      for (var p = peak - 5; p <= peak; p++) path += Math.abs(bars[p].close - bars[p - 1].close);
+      if (pole / path < 0.7) continue;
+      var highs = lastTwo(turns.highs.filter(function (point) { return point.bar > peak; }));
+      var lows = lastTwo(turns.lows.filter(function (point) { return point.bar > peak; }));
+      if (highs.length < 2 || lows.length < 2 ||
+          bars.slice(peak + 1, last).some(function (b) { return b.low < bars[peak].close - pole * 0.6; })) continue;
+      var upper = (highs[1].price - highs[0].price) / (highs[1].bar - highs[0].bar);
+      var lower = (lows[1].price - lows[0].price) / (lows[1].bar - lows[0].bar);
+      if (upper >= -average * 0.04) continue;
+      var pennant = lower > average * 0.04;
+      var flag = lower < -average * 0.04 && Math.abs(upper - lower) <= Math.max(Math.abs(upper), Math.abs(lower)) * 0.55;
+      if (!pennant && !flag) continue;
+      var ceiling = highs[1].price + upper * (last - highs[1].bar);
+      var floor = lows[1].price + lower * (last - lows[1].bar);
+      if (ceiling <= floor || bars[last - 1].close > ceiling + average * 0.2 ||
+          bars[last].low < floor - average * 0.35 || bars[last].close > ceiling + average) continue;
+      return { answer: bars[last].close > ceiling ? "take" : "wait",
+        setup: pennant ? "Bullish pennant" : "Bull flag", marks: highs.concat(lows), boundary: ceiling };
+    }
+    return null;
+  }
+
+  function readPlaybook(bars) {
+    var last = bars.length - 1;
+    var average = bars.reduce(function (sum, bar) { return sum + bar.high - bar.low; }, 0) / bars.length;
+    if (!average) return null;
+    var turns = swings(bars);
+    var pattern = continuation(bars, turns, average);
+    if (pattern) return pattern;
+    var highs = lastTwo(turns.highs), lows = lastTwo(turns.lows);
+    var marks = highs.concat(lows);
+    var up = highs.length === 2 && lows.length === 2 &&
+      highs[0].bar < lows[1].bar && lows[1].bar < highs[1].bar &&
+      highs[1].price - highs[0].price > average * 0.45 &&
+      lows[1].price - lows[0].price > average * 0.45;
+    if (!up) return { answer: "pass", setup: "No qualifying uptrend", marks: marks };
+    var peak = highs[1];
+    var pullback = bars.slice(peak.bar + 1).reduce(function (low, bar) { return Math.min(low, bar.low); }, Infinity);
+    if (pullback <= lows[1].price) return { answer: "pass", setup: "Prior swing low broken", marks: marks };
+    var trigger = bars[last - 1].high;
+    if (peak.price - pullback >= average && bars[last].close > trigger && bars[last].close <= peak.price) {
+      return { answer: "take", setup: "Uptrend pullback", marks: marks, boundary: trigger };
+    }
+    if (bars[last].close <= trigger && bars[last].close <= peak.price) {
+      return { answer: "wait", setup: "Uptrend pullback", marks: marks, boundary: trigger };
+    }
+    return { answer: "pass", setup: "Entry already extended", marks: marks };
+  }
+
+  function indexPlaybook(candles) {
+    var groups = { take: [], wait: [], pass: [] };
+    var run = 0;
+    for (var i = 0; i < candles.length; i++) {
+      run = i && candles[i].time - candles[i - 1].time === interval ? run + 1 : 1;
+      if (run < lookback + reveal) continue;
+      var cutoff = i - reveal;
+      var result = readPlaybook(candles.slice(cutoff - lookback + 1, cutoff + 1));
+      if (result) groups[result.answer].push(Object.assign(result, { cutoff: cutoff }));
+    }
+    return groups;
+  }
+
   async function load(file) {
     var candles = await readCandles(file);
     var groups = indexRounds(candles);
-    if (!Object.keys(groups).some(function (key) { return groups[key].length; })) {
-      throw new Error("No eligible breakouts found. Try a longer 1-minute or 5-minute dataset.");
+    var playbook = indexPlaybook(candles);
+    if (!Object.values(groups).concat(Object.values(playbook)).some(function (group) { return group.length; })) {
+      throw new Error("No eligible chart windows found. Try a longer 1-minute or 5-minute dataset.");
     }
-    return { candles: candles, groups: groups };
+    return { candles: candles, groups: groups, playbook: playbook };
   }
 
-  function deck(data, random) {
+  function deck(data, random, playbook) {
     var picked = [];
-    var keys = Object.keys(labels).filter(function (key) { return data.groups[key].length; });
+    var groups = playbook ? data.playbook : data.groups;
+    var keys = Object.keys(groups).filter(function (key) { return groups[key].length; });
+    if (!keys.length) return picked;
     for (var i = 0; i < 8; i++) {
-      var group = data.groups[keys[Math.floor(random() * keys.length)]];
+      var group = groups[keys[playbook ? i % keys.length : Math.floor(random() * keys.length)]];
+      if (playbook && i < keys.length) {
+        var shape = keys[i % keys.length] === "take" ? "Bull flag" : "Bullish pennant";
+        var examples = group.filter(function (setup) { return setup.setup === shape; });
+        if (examples.length) group = examples;
+      }
       var start = Math.floor(random() * group.length);
       var found;
       for (var j = 0; j < group.length; j++) {
@@ -125,6 +222,12 @@
       }
       if (found) picked.push(found);
     }
+    for (var k = picked.length - 1; playbook && k > 0; k--) {
+      var swap = Math.floor(random() * (k + 1));
+      var item = picked[k];
+      picked[k] = picked[swap];
+      picked[swap] = item;
+    }
     return picked;
   }
 
@@ -132,11 +235,11 @@
     return Object.assign({}, setup, {
       candles: data.candles.slice(setup.cutoff - lookback + 1, setup.cutoff + 1),
       future: data.candles.slice(setup.cutoff + 1, setup.cutoff + reveal + 1),
-      marks: []
+      marks: setup.marks || []
     });
   }
 
-  var api = { readCandles: readCandles, indexRounds: indexRounds, load: load, deck: deck, chart: chart, labels: labels };
+  var api = { readCandles: readCandles, indexRounds: indexRounds, load: load, deck: deck, chart: chart, labels: labels, playbookLabels: playbookLabels, readPlaybook: readPlaybook };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.PriceActionHistory = api;
 })(typeof globalThis === "object" ? globalThis : this);

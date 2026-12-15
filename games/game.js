@@ -20,6 +20,8 @@
   var history = window.PriceActionHistory;
   var realData = null;
   var realMode = false;
+  var playbookMode = false;
+  var playbookRules = document.getElementById('playbook-rules');
   var fileInput = document.getElementById("history-file");
   var importStatus = document.getElementById("history-status");
   var modeButton = document.getElementById("history-mode");
@@ -51,7 +53,7 @@
     var candles = displayedCandles();
     var min = Math.min.apply(null, candles.map(function (bar) { return bar.low; }));
     var max = Math.max.apply(null, candles.map(function (bar) { return bar.high; }));
-    if (realMode) {
+    if (realMode && !playbookMode) {
       min = Math.min(min, chart.target, chart.failure);
       max = Math.max(max, chart.target, chart.failure);
     }
@@ -87,7 +89,10 @@
         context.fillRect(split, top, right - split, bottom - top);
         context.globalAlpha = 1;
       }
-      [[chart.boundary, "Break"], [chart.target, "Target"], [chart.failure, "Fail"]].forEach(function (level) {
+      var levels = playbookMode
+        ? (answered && Number.isFinite(chart.boundary) ? [[chart.boundary, "Trigger"]] : [])
+        : [[chart.boundary, "Break"], [chart.target, "Target"], [chart.failure, "Fail"]];
+      levels.forEach(function (level) {
         var lineY = y(level[0]);
         context.strokeStyle = marker;
         context.setLineDash([4, 4]);
@@ -123,8 +128,8 @@
 
   function updateStats() {
     roundLabel.textContent = "Round " + (round + 1) + " of " + deck.length;
-    scoreLabel.textContent = "Correct " + correct + " / " + (round + Number(answered));
-    streakLabel.textContent = "Streak " + streak;
+    scoreLabel.textContent = (playbookMode ? "Playbook points " : "Correct ") + correct + " / " + (round + Number(answered));
+    streakLabel.textContent = (playbookMode ? "Playbook streak " : "Streak ") + streak;
   }
 
   function showRound() {
@@ -171,21 +176,23 @@
 
   function start(selection) {
     level = selection;
-    deck = realMode ? history.deck(realData, Math.random) : model.deckFor(level, Math.random);
+    deck = realMode ? history.deck(realData, Math.random, playbookMode) : model.deckFor(level, Math.random);
     levelControls.hidden = realMode;
-    rules.hidden = !realMode;
+    rules.hidden = !realMode || playbookMode;
+    playbookRules.hidden = !playbookMode;
     chartSource.textContent = realMode ? "Historical candles · 5 minutes" : "Simulated futures-style candles";
-    modeButton.textContent = realMode ? "Play simulated levels" : "Play historical challenge";
+    modeButton.value = playbookMode ? "playbook" : realMode ? "breakout" : "simulated";
     round = correct = streak = 0;
     showLevels();
     answers.replaceChildren();
-    var keys = realMode ? Object.keys(history.labels) : model.levels[level].keys;
+    var historicalLabels = playbookMode ? history.playbookLabels : history.labels;
+    var keys = realMode ? Object.keys(historicalLabels) : model.levels[level].keys;
     choices = keys.map(function (key, i) {
       var button = document.createElement("button");
       var shortcut = document.createElement("kbd");
       button.type = "button";
       button.dataset.answer = key;
-      button.append(document.createTextNode((realMode ? history.labels[key] : model.patterns[key].label) + " "));
+      button.append(document.createTextNode((realMode ? historicalLabels[key] : model.patterns[key].label) + " "));
       shortcut.textContent = String(i + 1);
       button.appendChild(shortcut);
       button.addEventListener("click", function () { answer(button); });
@@ -210,12 +217,18 @@
       else if (button === choice) button.dataset.result = "incorrect";
     });
     if (realMode) {
-      var explanation = chart.answer === "stall"
+      var historicalLabels = playbookMode ? history.playbookLabels : history.labels;
+      var explanation = playbookMode ? playbookFeedback() : chart.answer === "stall"
         ? "No candle closed past either threshold in the next 12 bars."
         : "Bar " + chart.hit + " after your answer point first closed " +
           (chart.answer === "follow" ? "past the target." : "past the failure line.");
-      var historicalMessage = (right ? "Correct. " : "You chose " + history.labels[selected] + ". ") +
-        history.labels[chart.answer] + ". " + explanation + " The shaded area shows all 12 subsequent candles.";
+      var historicalMessage = (right ? "Correct. " : "You chose " + historicalLabels[selected] + ". ") +
+        historicalLabels[chart.answer] + ". " + explanation + " The shaded area shows all 12 subsequent candles.";
+      if (playbookMode) {
+        var move = chart.future[chart.future.length - 1].close - chart.candles[chart.candles.length - 1].close;
+        historicalMessage += " After 12 candles, price closed " + (move === 0 ? "unchanged." :
+          priceFormat.format(Math.abs(move)) + " points " + (move > 0 ? "higher." : "lower."));
+      }
       if (round + 1 === deck.length) historicalMessage += " Final score " + correct + " of " + deck.length + ".";
       feedback.textContent = historicalMessage;
       canvas.setAttribute("aria-label", "Historical chart with 12 subsequent candles revealed. " + explanation);
@@ -252,6 +265,16 @@
     next.focus();
   }
 
+  function playbookFeedback() {
+    var reason;
+    if (chart.answer === "take") reason = "Price closed above the trigger while the pullback still qualified.";
+    else if (chart.answer === "wait") reason = "The setup was forming, but price had not closed above the trigger.";
+    else if (chart.setup === "Prior swing low broken") reason = "The pullback broke the last confirmed higher low.";
+    else if (chart.setup === "Entry already extended") reason = "Price had already moved beyond the pullback entry window.";
+    else reason = "There was no qualifying uptrend or bullish continuation structure at this point.";
+    return chart.setup + ". " + reason;
+  }
+
   fileInput.addEventListener("change", async function () {
     var file = fileInput.files[0];
     if (!file) return;
@@ -261,9 +284,13 @@
     try {
       realData = await history.load(file);
       realMode = true;
+      var playbookCount = Object.values(realData.playbook).reduce(function (sum, group) { return sum + group.length; }, 0);
+      var breakoutCount = Object.values(realData.groups).reduce(function (sum, group) { return sum + group.length; }, 0);
+      playbookMode = playbookCount > 0;
+      modeButton.querySelector('[value="playbook"]').disabled = !playbookCount;
+      modeButton.querySelector('[value="breakout"]').disabled = !breakoutCount;
       modeButton.hidden = false;
-      var count = Object.values(realData.groups).reduce(function (sum, group) { return sum + group.length; }, 0);
-      importStatus.textContent = file.name + " · " + count.toLocaleString() + " eligible breakouts";
+      importStatus.textContent = file.name + " · " + playbookCount.toLocaleString() + " playbook windows";
       start(level);
     } catch (error) {
       importStatus.textContent = error.message || "Could not read this CSV.";
@@ -273,9 +300,10 @@
       modeButton.disabled = false;
     }
   });
-  modeButton.addEventListener("click", function () {
+  modeButton.addEventListener("change", function () {
     if (!realData) return;
-    realMode = !realMode;
+    playbookMode = modeButton.value === "playbook";
+    realMode = modeButton.value !== "simulated";
     start(level);
   });
 

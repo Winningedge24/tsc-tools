@@ -14,8 +14,8 @@
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="patterns.js?v=1"></script>
-  <script defer src="history.js?v=1"></script>
-  <script defer src="game.js?v=3"></script>
+  <script defer src="history.js?v=2"></script>
+  <script defer src="game.js?v=4"></script>
 </head>
 <body data-page="games">
   <a class="skip" href="#content">Skip to content</a>
@@ -73,11 +73,16 @@
       <div class="drill-level">
         <label for="history-file">Historical challenge</label>
         <input id="history-file" type="file" accept=".csv,text/csv">
-        <button type="button" id="history-mode" hidden>Play simulated levels</button>
+        <select id="history-mode" aria-label="Drill mode" hidden>
+          <option value="simulated">Simulated patterns</option>
+          <option value="breakout">Historical breakout</option>
+          <option value="playbook">Uptrend playbook</option>
+        </select>
         <small>Choose a 1-minute or 5-minute CSV. The file stays in this browser tab.</small>
         <small id="history-status" role="status"></small>
       </div>
       <p id="history-rules" hidden>Pick which line price closes past first in the next 12 candles. The target is one average true range beyond the break. The failure line is half an average true range back inside. Choose neither if you expect both lines to hold.</p>
+      <p id="playbook-rules" hidden><strong>Uptrend playbook.</strong> Look for higher highs and higher lows, or a strong bullish leg into a flag or pennant. Take when the pullback holds and price closes above the prior candle’s high or the pattern ceiling. Wait while a qualifying setup is still forming. Pass when structure is missing, broken, or the entry is already extended. Each correct decision earns one point before the next candles are revealed.</p>
       <div class="drill-stats">
         <span id="round">Round 1 of 8</span>
         <span id="score">Correct 0 / 0</span>
