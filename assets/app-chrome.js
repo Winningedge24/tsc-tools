@@ -68,7 +68,7 @@
     if (page === "calculator" || page === "tape" || page === "pit" || page === "backtest") return "tools";
     if (page === "studies") return "studies";
     if (page === "home") return "home";
-    if (page === "news" || page === "earnings" || page === "settings") return "more";
+    if (page === "news" || page === "earnings" || page === "settings" || page === "games") return "more";
     if ((location.pathname || "").indexOf("trading-class") !== -1) return "more";
     return "home";
   }
@@ -132,6 +132,7 @@
   addSheetLink("Earnings", root + "earnings/");
   addSheetLink("Settings", root + "settings/");
   addSheetLink("Trading Academy", root + "trading-class/");
+  addSheetLink("Games", root + "games/");
   addSheetLink("Dictionary", root + "trading-class/#/glossary");
   addSheetLink("My Progress", root + "trading-class/#/progress");
   addSheetLink("Position calculator", root + "calculator/");

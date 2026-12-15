@@ -158,6 +158,7 @@
       settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 13a7.6 7.6 0 0 0 .1-2l1.8-1.1-1.8-3.1-2 .7a7.8 7.8 0 0 0-1.7-1L15.2 4h-3.4l-.6 2.5a7.8 7.8 0 0 0-1.7 1l-2-.7-1.8 3.1L7.5 11a7.6 7.6 0 0 0 .1 2l-1.8 1.1 1.8 3.1 2-.7a7.8 7.8 0 0 0 1.7 1l.6 2.5h3.4l.6-2.5a7.8 7.8 0 0 0 1.7-1l2 .7 1.8-3.1-1.8-1.1Z"/>',
       academy: '<path d="M3.5 10 12 6l8.5 4L12 14 3.5 10Z"/><path d="M7 12.2V16c1.6 1.4 3.2 2 5 2s3.4-.6 5-2v-3.8"/>',
       dictionary: '<path d="M6 5.5h9.5A2.5 2.5 0 0 1 18 8v11H8.2A2.2 2.2 0 0 0 6 21.2V5.5Z"/><path d="M6 5.5A2.2 2.2 0 0 1 8.2 4H18"/>',
+      games: '<path d="M7.5 8h9a4 4 0 0 1 3.8 2.8l1 3.4a2.5 2.5 0 0 1-4 2.6l-2-1.8H8.7l-2 1.8a2.5 2.5 0 0 1-4-2.6l1-3.4A4 4 0 0 1 7.5 8Z"/><path d="M7.5 10v4m-2-2h4m5.5-1h.01m2 2h.01"/>',
       progress: '<path d="M4 16.5 9 11l3 3 7-7"/><path d="M14 7h5v5"/>',
       tools: '<rect x="4" y="4" width="7" height="7" rx="1.4"/><rect x="13" y="4" width="7" height="7" rx="1.4"/><rect x="4" y="13" width="7" height="7" rx="1.4"/><rect x="13" y="13" width="7" height="7" rx="1.4"/>',
       chapters: '<path d="M8 7h10M8 12h10M8 17h6"/><path d="M4.5 7h.5M4.5 12h.5M4.5 17h.5"/>'
@@ -203,6 +204,11 @@
     var tools = nav.querySelector(".menu-more");
     var dictionary = nav.querySelector("a.menu-link[href*='glossary']");
     var progress = nav.querySelector("a.menu-link[href*='progress']");
+    var games = document.createElement("a");
+    games.className = "menu-link";
+    games.href = siteRoot() + "games/";
+    games.setAttribute("data-nav", "games");
+    games.textContent = "Games";
     var journal = document.querySelector(".journal-nav");
     var nestedBacktest = nav.querySelector("#more-panel [data-nav='backtest']");
     var backtest = nav.querySelector(":scope > a.menu-link[data-nav='backtest']");
@@ -222,13 +228,14 @@
     paintIcon(academy, "academy");
     paintIcon(dictionary, "dictionary");
     paintIcon(progress, "progress");
+    paintIcon(games, "games");
     paintIcon(document.getElementById("more-btn"), "tools");
     paintIcon(document.getElementById("chapters-btn"), "chapters");
     var frag = document.createDocumentFragment();
     frag.appendChild(groupLabel("Main"));
     [home, journal, backtest, studies, news, earnings].forEach(function (el) { if (el) frag.appendChild(el); });
     frag.appendChild(groupLabel("Learn"));
-    [academy, chapters, dictionary, progress].forEach(function (el) { if (el) frag.appendChild(el); });
+    [academy, chapters, dictionary, progress, games].forEach(function (el) { if (el) frag.appendChild(el); });
     frag.appendChild(groupLabel("Tools"));
     if (tools) frag.appendChild(tools);
     Array.prototype.slice.call(nav.children).forEach(function (el) {

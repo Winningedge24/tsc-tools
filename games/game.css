@@ -1,0 +1,90 @@
+.drill {
+  max-width: 980px;
+  margin-inline: auto;
+}
+
+.drill-heading { margin-bottom: 18px; }
+.drill-heading h1 { font-size: clamp(1.7rem, 5vw, 2.4rem); }
+.drill-heading p { color: var(--muted); }
+
+.drill-card {
+  padding: clamp(12px, 3vw, 22px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.drill-stats, .drill-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 14px;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.drill-stats { margin-bottom: 12px; font-weight: 700; }
+.drill-actions { min-height: 44px; margin-top: 12px; }
+
+.drill-chart {
+  height: clamp(220px, 47vw, 440px);
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.drill-chart canvas { display: block; width: 100%; height: 100%; }
+.drill-data { margin-top: 10px; font-size: .85rem; }
+.drill-data summary { cursor: pointer; color: var(--muted); }
+.drill-table { max-height: 190px; overflow: auto; }
+.drill-table table { width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+.drill-table :is(th, td) { padding: 3px 7px; }
+
+.drill-answers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.drill-answers button, .drill-next {
+  min-height: 44px;
+  padding: 8px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.drill-answers button:hover:not(:disabled), .drill-next:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.drill-answers button[data-result="correct"] {
+  background: var(--ok-bg);
+  border-color: var(--ok);
+  color: var(--ink);
+}
+
+.drill-answers button[data-result="incorrect"] {
+  background: var(--danger-bg);
+  border-color: var(--danger);
+  color: var(--ink);
+}
+
+.drill-answers button:disabled { cursor: default; }
+.drill-answers kbd { margin-inline-start: 4px; color: var(--muted); font: inherit; font-size: .7em; }
+.drill-feedback:not(:empty) { margin-top: 12px; line-height: 1.55; }
+.drill-next { background: var(--accent-soft); color: var(--accent-ink); }
+.drill button:focus-visible, .drill summary:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+
+@media (max-width: 440px) {
+  .drill-answers button { font-size: .81rem; }
+  .drill-answers kbd { display: none; }
+}
