@@ -210,7 +210,7 @@
     var evidence = " Marked peaks (old to new) " + pair(highs) + ". Dips " + pair(lows) + ".";
     var startBar=0, detail="";
     function result(answer, why){
-      return {answer:answer, marks:highs.concat(lows), readStart:startBar, explanation:detail+why+evidence};
+      return {answer:answer, marks:highs.concat(lows), readStart:startBar, poleEnd:pattern && pattern.poleEnd, explanation:detail+why+evidence};
     }
     if (avg > 0) {
       var pattern = continuation(bars, turns, avg), direction = "up";

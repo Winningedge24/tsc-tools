@@ -49,6 +49,7 @@
   var skipReveal = document.createElement("button");
   var reads;
   var feedback = document.getElementById("feedback");
+  var coach = window.makeReadCoach(feedback);
   var next = document.getElementById("next");
   var table = document.getElementById("candle-data");
   var deck, round, correct, streak, answered, chart;
@@ -234,6 +235,7 @@
     modeButton.value = structureMode ? "structure" : playbookMode ? "playbook" : realMode ? "breakout" : "simulated";
     round = correct = streak = 0;
     reads = 0;
+    coach.reset();
     showLevels();
     answers.replaceChildren();
     var historicalLabels = structureMode ? history.structureLabels : playbookMode ? history.playbookLabels : history.labels;
@@ -256,8 +258,14 @@
     showRound();
   }
 
-  function answer(choice) {
-    if (answered) return;
+  function answer(choice, reviewed) {
+    if (answered || coach.active) return;
+    if (structureMode && choice && !reviewed) {
+      choices.forEach(function(button){button.disabled=true;});
+      skipReveal.disabled=true;
+      coach.ask(chart.candles,chart.marks,chart.answer,chart.readStart,chart.poleEnd,function(){answer(choice,true);});
+      return;
+    }
     answered = true;
     skipReveal.disabled = true;
     var selected = choice ? choice.dataset.answer : "";
@@ -566,7 +574,7 @@
     choices[0].focus();
   });
   document.addEventListener("keydown", function (event) {
-    if (answered || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+    if (coach.active || answered || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         event.target.closest("input, select, textarea, [contenteditable]")) return;
     var key = Number(event.key);
     if (key >= 1 && key <= choices.length && event.key.length === 1) answer(choices[key - 1]);

@@ -12,18 +12,21 @@
     <div class="drill-stats"><span id="stage"></span><span id="score"></span></div>
     <p id="lesson"></p><h2 id="ask" tabindex="-1"></h2>
     <div id="plot" aria-label="Practice candles, oldest on the left"></div>
+    <details class="drill-data"><summary>Check candle prices</summary>
+    <div class="drill-table"><table><thead><tr><th>Bar</th><th>Open</th><th>High</th><th>Low</th><th>Close</th></tr></thead><tbody id="swing-prices"></tbody></table></div></details>
     <div class="drill-answers" id="options"></div>
     <div class="drill-feedback" role="status" id="reason"></div>
     <div class="drill-actions"><button class="drill-next" id="skip">Skip &amp; reveal</button><small><span id="stamp"></span> · 4 rounds per level</small><button class="drill-next" hidden id="advance">Next</button></div></section>`;
   root.insertBefore(document.getElementById("historical-setup"),root.querySelector("#swing-game"));
   const get=id=>root.querySelector("#"+id);
   const plot=get("plot"), options=get("options"), next=get("advance"), skip=get("skip");
+  const coach=window.makeReadCoach(get("reason"));
   const names=["Find the turn","Wait for proof","Compare swings","Read the trend"];
   const lessons=[
     "A swing high is a local peak. A swing low is a local dip. In this game, compare the wick tip with the two candles on each side. Ignore the color.",
     "A turn needs time. We count a peak only after two more candles have finished with lower highs. For a dip, both need higher lows. Other charts may use a different number.",
     "Compare peaks with peaks and dips with dips. A higher low means the second dip stopped above the first one. Price can fall into a higher low.",
-    "Read the chart from left to right. When both peaks and dips rise, the trend is up. When both fall, it’s down. If they disagree, choose Mixed."
+    "Read the chart from left to right. When both peaks and dips rise, the trend is up. When both fall, it’s down. If they disagree, choose Mixed. Then test which level would change the picture."
   ];
   let round=0,score=0,attempts=0,done,level,key,choices,points,bars,why,high,focus;
   const rand=n=>Math.floor(Math.random()*n);
@@ -92,7 +95,7 @@
   let source,deck;
   window.openSwingData=function(data){
     const fresh=buildDeck(data);
-    source=data;deck=fresh;
+    coach.reset();source=data;deck=fresh;
     round=score=attempts=0;
     get("swing-game").hidden=false;
     start();
@@ -108,6 +111,7 @@
     options.replaceChildren();plot.replaceChildren();
     const t=deck[round];
     bars=source.slice(t.a,t.b+1).map(b=>({o:b.open,h:b.high,l:b.low,c:b.close}));
+    get("swing-prices").innerHTML=bars.map((b,i)=>"<tr>"+[i+1,b.o,b.h,b.l,b.c].map(v=>"<td>"+Number(v)+"</td>").join("")+"</tr>").join("");
     get("stamp").textContent="5 min · "+new Date(source[t.a].time).toISOString().slice(0,16).replace("T"," ")+" UTC";
     high=t.top;
     const kind=high?"peak":"dip", side=high?"high":"low";
@@ -170,8 +174,17 @@
     tag.textContent=label;
     col.setAttribute("aria-label",col.title+", "+label);
   }
-  function answer(pick){
-    if(done)return;done=true;
+  function answer(pick,reviewed){
+    if(done||coach.active)return;
+    if(level===3 && pick!==null && !reviewed){
+      skip.hidden=true;
+      Array.from(options.children).forEach(el=>el.disabled=true);
+      const visible=bars.map(b=>({high:b.h,low:b.l,close:b.c}));
+      const marks=points.map((bar,i)=>({bar,above:i%2===0,price:i%2===0?bars[bar].h:bars[bar].l}));
+      coach.ask(visible,marks,["up","down","mixed"][key],0,null,()=>answer(pick,true));
+      return;
+    }
+    done=true;
     if(pick!==null){attempts++;if(pick===key)score++;}
     stats();
     Array.from((level?options:plot).children).forEach((el,i)=>{
@@ -190,6 +203,6 @@
     skip.hidden=true;next.hidden=false;
   }
 
-  next.onclick=()=>{if(!done)return;if(++round===16){round=score=attempts=0;try{deck=buildDeck(source);}catch(error){deck=deck.slice();}}start();get("ask").focus();};
+  next.onclick=()=>{if(!done)return;if(++round===16){coach.reset();round=score=attempts=0;try{deck=buildDeck(source);}catch(error){deck=deck.slice();}}start();get("ask").focus();};
   skip.onclick=()=>answer(null);
 })();
