@@ -1705,7 +1705,7 @@ body.bt-mode-replay .bt-pane.is-compact a#tv-attr-logo {
     z-index: 58;
     left: 0;
     right: 0;
-    bottom: calc(62px + env(safe-area-inset-bottom));
+    bottom: calc(4px + env(safe-area-inset-bottom));
     width: auto;
     flex-direction: column;
     align-items: stretch;
@@ -1764,11 +1764,11 @@ body.bt-mode-replay .bt-pane.is-compact a#tv-attr-logo {
     visibility: hidden;
     left: 0;
     right: 0;
-    bottom: calc(58px + env(safe-area-inset-bottom));
+    bottom: env(safe-area-inset-bottom);
     max-height: 100vh;
     max-height: 100dvh;
-    max-height: calc(100vh - var(--bar) - 58px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    max-height: calc(100dvh - var(--bar) - 58px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100vh - var(--bar) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - var(--bar) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow: hidden;
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -10px 32px rgba(22, 28, 36, 0.16);
@@ -1788,7 +1788,7 @@ body.bt-mode-replay .bt-pane.is-compact a#tv-attr-logo {
     position: fixed;
     z-index: 56;
     left: 12px;
-    bottom: calc(70px + env(safe-area-inset-bottom));
+    bottom: calc(12px + env(safe-area-inset-bottom));
     min-height: 44px;
     padding: 0 16px;
     border: 0;
@@ -3164,8 +3164,8 @@ body.bt-mode-create .bt-fetch-live.is-error:not([hidden]) {
   }
   body.bt-mode-create .bt-create {
     left: 0;
-    height: calc(100vh - var(--bar) - 58px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    height: calc(100dvh - var(--bar) - 58px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    height: calc(100vh - var(--bar) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    height: calc(100dvh - var(--bar) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     padding: 10px 12px 0;
   }
 }
@@ -6676,7 +6676,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     max-height: none;
     overflow: visible;
     box-sizing: border-box;
-    padding: 10px 12px calc(20px + 58px + env(safe-area-inset-bottom));
+    padding: 10px 12px calc(20px + env(safe-area-inset-bottom));
   }
   body.bt-mode-create .bt-form.bt-sheet {
     display: flex;
@@ -6769,7 +6769,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     z-index: 40;
     top: calc(var(--bar, 56px) + env(safe-area-inset-top));
     right: 0;
-    bottom: calc(58px + env(safe-area-inset-bottom));
+    bottom: env(safe-area-inset-bottom);
     left: 0;
     flex-direction: column;
     width: 100%;
@@ -7289,7 +7289,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     top: calc(var(--bar, 56px) + env(safe-area-inset-top) + 42px);
     left: 8px;
     right: 8px;
-    bottom: calc(58px + env(safe-area-inset-bottom) + 8px);
+    bottom: calc(env(safe-area-inset-bottom) + 8px);
     width: auto;
     max-height: none;
     overflow: auto;
@@ -7948,7 +7948,7 @@ html[data-theme="dark"] body.bt-mode-replay #ticket-pane-order .bt-quote-box { b
     top: calc(var(--bar, 56px) + env(safe-area-inset-top) + 42px);
     left: 0;
     right: 0;
-    bottom: calc(58px + env(safe-area-inset-bottom));
+    bottom: env(safe-area-inset-bottom);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -9830,7 +9830,7 @@ body:not(.bt-mobile-replay) .bt-draw-sheet { display: none !important; }
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 0 0 calc(58px + env(safe-area-inset-bottom));
+  padding: 0 0 env(safe-area-inset-bottom);
   box-sizing: border-box;
 }
 .bt-draw-sheet-backdrop {
@@ -10109,4 +10109,12 @@ body.bt-mode-replay:not(.bt-mobile-replay) .bt-ind-scrollbar-thumb {
   border-radius: 999px;
   background: #3ec4ba;
   pointer-events: none;
+}
+
+/* Backtester phones use the top menu for site navigation. */
+@media (max-width: 768px) {
+  body.app-phone[data-page="backtest"] {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  body.app-phone[data-page="backtest"] .app-tabs { display: none; }
 }
