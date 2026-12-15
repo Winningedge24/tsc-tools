@@ -9,12 +9,13 @@
   <link rel="stylesheet" href="../assets/site.css?v=19">
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
-  <link rel="stylesheet" href="game.css?v=2">
+  <link rel="stylesheet" href="game.css?v=3">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="patterns.js?v=1"></script>
-  <script defer src="game.js?v=2"></script>
+  <script defer src="history.js?v=1"></script>
+  <script defer src="game.js?v=3"></script>
 </head>
 <body data-page="games">
   <a class="skip" href="#content">Skip to content</a>
@@ -69,6 +70,14 @@
         <select id="level"></select>
         <small>Score 6 of 8 to unlock the next level.</small>
       </div>
+      <div class="drill-level">
+        <label for="history-file">Historical challenge</label>
+        <input id="history-file" type="file" accept=".csv,text/csv">
+        <button type="button" id="history-mode" hidden>Play simulated levels</button>
+        <small>Choose a 1-minute or 5-minute CSV. The file stays in this browser tab.</small>
+        <small id="history-status" role="status"></small>
+      </div>
+      <p id="history-rules" hidden>Pick which line price closes past first in the next 12 candles. The target is one average true range beyond the break. The failure line is half an average true range back inside. Choose neither if you expect both lines to hold.</p>
       <div class="drill-stats">
         <span id="round">Round 1 of 8</span>
         <span id="score">Correct 0 / 0</span>
@@ -89,7 +98,7 @@
       <div class="drill-answers" id="answers" aria-label="Classify the chart"></div>
       <div class="drill-feedback" id="feedback" role="status" aria-atomic="true"></div>
       <div class="drill-actions">
-        <small>Simulated futures-style candles</small>
+        <small id="chart-source">Simulated futures-style candles</small>
         <button type="button" class="drill-next" id="next" hidden>Next chart</button>
       </div>
     </section>

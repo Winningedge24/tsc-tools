@@ -113,3 +113,16 @@
 @media (max-width: 620px) {
   .drill-answers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.drill-level[hidden] { display: none; }
+#history-file { max-width: 100%; }
+#history-mode {
+  min-height: 40px;
+  padding: 5px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+#history-status { overflow-wrap: anywhere; }

@@ -17,6 +17,15 @@
   var answers = document.getElementById("answers");
   var levelSelect = document.getElementById("level");
   var level;
+  var history = window.PriceActionHistory;
+  var realData = null;
+  var realMode = false;
+  var fileInput = document.getElementById("history-file");
+  var importStatus = document.getElementById("history-status");
+  var modeButton = document.getElementById("history-mode");
+  var levelControls = document.querySelector(".drill-level");
+  var rules = document.getElementById("history-rules");
+  var chartSource = document.getElementById("chart-source");
   var feedback = document.getElementById("feedback");
   var next = document.getElementById("next");
   var table = document.getElementById("candle-data");
@@ -39,10 +48,14 @@
     var up = style.getPropertyValue("--ok").trim();
     var down = style.getPropertyValue("--danger").trim();
     var marker = style.getPropertyValue("--accent-ink").trim();
-    var candles = chart.candles;
+    var candles = displayedCandles();
     var min = Math.min.apply(null, candles.map(function (bar) { return bar.low; }));
     var max = Math.max.apply(null, candles.map(function (bar) { return bar.high; }));
-    var margin = (max - min) * 0.17;
+    if (realMode) {
+      min = Math.min(min, chart.target, chart.failure);
+      max = Math.max(max, chart.target, chart.failure);
+    }
+    var margin = Math.max(0.25, (max - min) * 0.17);
     min -= margin;
     max += margin;
     var left = 13, right = width - 76, top = 10, bottom = height - 12;
@@ -64,6 +77,28 @@
       context.stroke();
       context.fillStyle = ink;
       context.fillText(priceFormat.format(price), right + 6, lineY);
+    }
+
+    if (realMode) {
+      if (answered) {
+        context.fillStyle = line;
+        context.globalAlpha = 0.24;
+        var split = left + chart.candles.length * step;
+        context.fillRect(split, top, right - split, bottom - top);
+        context.globalAlpha = 1;
+      }
+      [[chart.boundary, "Break"], [chart.target, "Target"], [chart.failure, "Fail"]].forEach(function (level) {
+        var lineY = y(level[0]);
+        context.strokeStyle = marker;
+        context.setLineDash([4, 4]);
+        context.beginPath();
+        context.moveTo(left, lineY);
+        context.lineTo(right, lineY);
+        context.stroke();
+        context.setLineDash([]);
+        context.fillStyle = ink;
+        context.fillText(level[1], left + 2, lineY - 7);
+      });
     }
 
     candles.forEach(function (bar, i) {
@@ -94,7 +129,7 @@
 
   function showRound() {
     answered = false;
-    chart = model.buildChart(deck[round], level, Math.random);
+    chart = realMode ? history.chart(realData, deck[round]) : model.buildChart(deck[round], level, Math.random);
     canvas.setAttribute("aria-label", "Candlestick chart for round " + (round + 1));
     feedback.textContent = "";
     next.hidden = true;
@@ -102,16 +137,24 @@
       choice.disabled = false;
       delete choice.dataset.result;
     });
+    paintCandleTable();
+    updateStats();
+    draw();
+  }
+
+  function displayedCandles() {
+    return realMode && answered ? chart.candles.concat(chart.future) : chart.candles;
+  }
+
+  function paintCandleTable() {
     table.replaceChildren();
-    chart.candles.forEach(function (bar, i) {
+    displayedCandles().forEach(function (bar, i) {
       var row = table.insertRow();
-      row.insertCell().textContent = String(i + 1);
+      row.insertCell().textContent = (i >= chart.candles.length ? "Reveal " : "") + String(i + 1);
       ["open", "high", "low", "close"].forEach(function (key) {
         row.insertCell().textContent = priceFormat.format(bar[key]);
       });
     });
-    updateStats();
-    draw();
   }
 
   function showLevels() {
@@ -128,16 +171,21 @@
 
   function start(selection) {
     level = selection;
-    deck = model.deckFor(level, Math.random);
+    deck = realMode ? history.deck(realData, Math.random) : model.deckFor(level, Math.random);
+    levelControls.hidden = realMode;
+    rules.hidden = !realMode;
+    chartSource.textContent = realMode ? "Historical candles · 5 minutes" : "Simulated futures-style candles";
+    modeButton.textContent = realMode ? "Play simulated levels" : "Play historical challenge";
     round = correct = streak = 0;
     showLevels();
     answers.replaceChildren();
-    choices = model.levels[level].keys.map(function (key, i) {
+    var keys = realMode ? Object.keys(history.labels) : model.levels[level].keys;
+    choices = keys.map(function (key, i) {
       var button = document.createElement("button");
       var shortcut = document.createElement("kbd");
       button.type = "button";
       button.dataset.answer = key;
-      button.append(document.createTextNode(model.patterns[key].label + " "));
+      button.append(document.createTextNode((realMode ? history.labels[key] : model.patterns[key].label) + " "));
       shortcut.textContent = String(i + 1);
       button.appendChild(shortcut);
       button.addEventListener("click", function () { answer(button); });
@@ -161,6 +209,24 @@
       if (button.dataset.answer === chart.answer) button.dataset.result = "correct";
       else if (button === choice) button.dataset.result = "incorrect";
     });
+    if (realMode) {
+      var explanation = chart.answer === "stall"
+        ? "No candle closed past either threshold in the next 12 bars."
+        : "Bar " + chart.hit + " after your answer point first closed " +
+          (chart.answer === "follow" ? "past the target." : "past the failure line.");
+      var historicalMessage = (right ? "Correct. " : "You chose " + history.labels[selected] + ". ") +
+        history.labels[chart.answer] + ". " + explanation + " The shaded area shows all 12 subsequent candles.";
+      if (round + 1 === deck.length) historicalMessage += " Final score " + correct + " of " + deck.length + ".";
+      feedback.textContent = historicalMessage;
+      canvas.setAttribute("aria-label", "Historical chart with 12 subsequent candles revealed. " + explanation);
+      paintCandleTable();
+      next.textContent = round + 1 === deck.length ? "Play again" : "Next chart";
+      next.hidden = false;
+      updateStats();
+      draw();
+      next.focus();
+      return;
+    }
     var pattern = model.patterns[chart.answer];
     var message = (right ? "Correct. " : "You chose " + model.patterns[selected].label + ". ") +
       pattern.label + ". " + pattern.explanation;
@@ -186,13 +252,40 @@
     next.focus();
   }
 
+  fileInput.addEventListener("change", async function () {
+    var file = fileInput.files[0];
+    if (!file) return;
+    fileInput.disabled = true;
+    modeButton.disabled = true;
+    importStatus.textContent = "Reading candles from " + file.name + "…";
+    try {
+      realData = await history.load(file);
+      realMode = true;
+      modeButton.hidden = false;
+      var count = Object.values(realData.groups).reduce(function (sum, group) { return sum + group.length; }, 0);
+      importStatus.textContent = file.name + " · " + count.toLocaleString() + " eligible breakouts";
+      start(level);
+    } catch (error) {
+      importStatus.textContent = error.message || "Could not read this CSV.";
+    } finally {
+      fileInput.value = "";
+      fileInput.disabled = false;
+      modeButton.disabled = false;
+    }
+  });
+  modeButton.addEventListener("click", function () {
+    if (!realData) return;
+    realMode = !realMode;
+    start(level);
+  });
+
   levelSelect.addEventListener("change", function () {
     var value = Number(levelSelect.value);
     if (Number.isInteger(value) && value >= 0 && value <= unlocked && value !== level) start(value);
   });
   next.addEventListener("click", function () {
     if (!answered) return;
-    if (round + 1 === deck.length) start(correct >= 6 && level < model.levels.length - 1 ? level + 1 : level);
+    if (round + 1 === deck.length) start(!realMode && correct >= 6 && level < model.levels.length - 1 ? level + 1 : level);
     else {
       round++;
       showRound();
