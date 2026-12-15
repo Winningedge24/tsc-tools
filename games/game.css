@@ -168,3 +168,13 @@
 @media (min-width: 721px) {
   .drill-answers.structure { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
+
+.drill { --leg-color:#a85100; }
+[data-theme="dark"] .drill { --leg-color:#ffbd57; }
+.drill-answers button[data-result="partial"] {
+  opacity:1;
+  color:var(--leg-color);
+  border-color:currentColor;
+  background:var(--surface);
+}
+.drill-answers button[data-result="partial"]::after { content:" +0.5"; }

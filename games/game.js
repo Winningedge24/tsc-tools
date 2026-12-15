@@ -167,6 +167,18 @@
         Math.max(1.25, Math.abs(y(bar.open) - y(bar.close))));
     });
 
+    if (structureMode && answered && chart.leg) {
+      const leg=chart.leg;
+      context.save();
+      context.strokeStyle=style.getPropertyValue("--leg-color").trim() || "#d97706";
+      context.lineWidth=2.5;
+      context.setLineDash([4,3]);
+      context.beginPath();
+      context.moveTo(x(leg.a),y(chart.candles[leg.a].close));
+      context.lineTo(x(leg.b),y(chart.candles[leg.b].close));
+      context.stroke();
+      context.restore();
+    }
     if (!answered && !structureMode) return;
     context.fillStyle = marker;
     if(structureMode && answered){
@@ -202,12 +214,33 @@
 
   function updateStats() {
     roundLabel.textContent = "Round " + (round + 1) + " of " + deck.length;
-    scoreLabel.textContent = (playbookMode ? "Playbook points " : "Correct ") + correct + " / " +
+    scoreLabel.textContent = (structureMode ? "Points " : playbookMode ? "Playbook points " : "Correct ") + correct + " / " +
       (realMode ? reads : round + Number(answered));
     streakLabel.textContent = (playbookMode ? "Playbook streak " : "Streak ") + streak;
   }
 
   var guide = document.getElementById("read-guide");
+  // Measure only visible closes in the highlighted window, before reveal.
+  function embeddedLeg(bars,first,average){
+    if(!(average>0))return null;
+    let best=null;
+    for(let a=first;a<bars.length-3;a++){
+      let path=0,rises=0,falls=0;
+      for(let b=a+1;b<bars.length && b<=a+10;b++){
+        const change=bars[b].close-bars[b-1].close;
+        path+=Math.abs(change);
+        if(change>0)rises++;
+        if(change<0)falls++;
+        const delta=bars[b].close-bars[a].close;
+        const distance=Math.abs(delta);
+        if(distance<3*average || distance<0.8*path || (delta>0?rises:falls)<3)continue;
+        const strength=distance*distance/path;
+        if(!best || strength>best.strength)best={a,b,delta,strength};
+      }
+    }
+    return best;
+  }
+
   function focusGuide() {
     guide.hidden = !structureMode;
     if (!structureMode) return;
@@ -230,6 +263,7 @@
       tip="There are fewer than two qualifying peaks or dips. Compare the first and last closes. Did price make a steady push or keep giving ground back?";
     }
     chart.focusIndex=first-1;
+    chart.leg=chart.answer==="impulse"?null:embeddedLeg(chart.candles,chart.focusIndex,chart.average);
     var title=document.createElement("strong");
     title.textContent="Focus on bars "+first+"–36. ";
     guide.replaceChildren(title,document.createTextNode(tip));
@@ -329,7 +363,12 @@
       feedback.appendChild(row);
     };
     feedback.textContent="";
-    line(!selected?"Skipped.":selected===type?"Correct.":"You chose "+labels[selected]+".","The drill reads this as "+labels[type]+".");
+    const partial=selected==="impulse" && chart.leg;
+    line(!selected?"Skipped.":partial?"Partial credit · +0.5":selected===type?"Correct.":"You chose "+labels[selected]+".","Overall · "+labels[type]+".");
+    if(chart.leg){
+      const {a,b,delta}=chart.leg;
+      line("Impulse inside the move.","From close "+(a+1)+" to "+(b+1)+", price "+(delta>0?"rose ":"fell ")+fmt(Math.abs(delta))+" points with little backtracking. Follow the dashed line.");
+    }
     // Build the practice plan strictly from the visible chart.
     let level,invalid,up,why;
     if(type==="up"||type==="down"){
@@ -349,6 +388,10 @@
       why="Price moved "+fmt(Math.abs(end-bars[chart.readStart].close))+" points "+(up?"up":"down")+" with little backtracking.";
     }else{
       why=chart.explanation.split(" Marked peaks")[0].replace("Check the full window from bar 1 to 36. ","").split(" The net change")[0];
+    }
+    if(type==="mixed" && highs.length===2 && lows.length===2 &&
+       (highs[1].price-highs[0].price)*(lows[1].price-lows[0].price)<0){
+      why="Bar "+(highs[1].bar+1)+" made a "+(highs[1].price>highs[0].price?"higher":"lower")+" high, but bar "+(lows[1].bar+1)+" made a "+(lows[1].price>lows[0].price?"higher":"lower")+" low. The swings disagree.";
     }
     line("Why.",why);
     if(selected===type){
@@ -394,7 +437,7 @@
     });
     if(!chart.marks.length&&!chart.skipped.length)note("No wick stood out against both candles on each side.");
     feedback.appendChild(details);
-    if(round+1===deck.length)line("Final score.",reads?correct+" of "+reads+" scored reads.":"All rounds skipped.");
+    if(round+1===deck.length)line("Final score.",reads?correct+" / "+reads+" points.":"All rounds skipped.");
   }
 
   function answer(choice) {
@@ -407,11 +450,13 @@
     if (right) {
       correct++;
       streak++;
+    } else if (structureMode && selected==="impulse" && chart.leg) {
+      correct+=0.5;
     } else if (choice) streak = 0;
     choices.forEach(function (button) {
       button.disabled = true;
       if (button.dataset.answer === chart.answer) button.dataset.result = "correct";
-      else if (button === choice) button.dataset.result = "incorrect";
+      else if (button === choice) button.dataset.result = structureMode && selected==="impulse" && chart.leg ? "partial" : "incorrect";
     });
     if (realMode) {
       var historicalLabels = structureMode ? history.structureLabels : playbookMode ? history.playbookLabels : history.labels;
