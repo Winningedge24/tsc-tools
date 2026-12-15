@@ -9303,6 +9303,56 @@
     return "<span class=\"bt-library-place is-" + id + "\">" + esc(place.label) + "</span>";
   }
 
+  function datasetCsvParts(bars) {
+    var parts = ["timestamp,open,high,low,close,volume\n"];
+    var lines = [];
+    bars.forEach(function (bar) {
+      lines.push([new Date(bar.t).toISOString(), bar.o, bar.h, bar.l, bar.c, bar.v].join(","));
+      if (lines.length === 4096) {
+        parts.push(lines.join("\n") + "\n");
+        lines.length = 0;
+      }
+    });
+    if (lines.length) parts.push(lines.join("\n") + "\n");
+    return parts;
+  }
+
+  function downloadSavedDataset(button) {
+    var id = button.getAttribute("data-download-dataset");
+    if (!id || button.disabled) return;
+    var row = (S.libraryRows || []).find(function (item) { return String(item.id) === id; });
+    button.disabled = true;
+    button.textContent = "Preparing…";
+    setCreateQuota("");
+    return Promise.resolve().then(function () {
+      return store.ensureDataset ? store.ensureDataset(id) : store.getDataset(id);
+    }).then(function (dataset) {
+      var bars = dataset && dataset.bars;
+      var expected = Number(dataset && dataset.barCount) || Number(row && row.barCount) || 0;
+      if (!bars || !bars.length || (expected && bars.length < expected)) {
+        throw new Error("Saved dataset is incomplete or unavailable.");
+      }
+      var base = String(dataset.name || dataset.symbol || "dataset").replace(/\.csv(?:\.gz)?$/i, "")
+        .replace(/[<>:"/\\|?*]/g, "_").trim();
+      var url = URL.createObjectURL(new Blob(datasetCsvParts(bars), { type: "text/csv;charset=utf-8" }));
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = (base || "dataset") + ".csv";
+      document.body.appendChild(link);
+      try {
+        link.click();
+      } finally {
+        link.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+      }
+    }).catch(function () {
+      setCreateQuota("Could not download this dataset. Try again while signed in or open it on the device that has the saved copy.");
+    }).then(function () {
+      button.disabled = false;
+      button.textContent = "Download dataset";
+    });
+  }
+
   function renderDatasetLibrary() {
     var host = $("create-library");
     var list = $("create-library-list");
@@ -9338,8 +9388,10 @@
           "<span class=\"bt-library-name\">" + esc(row.filename || "Upload") + "</span>" +
           "<span class=\"bt-library-meta\">" + datasetPlaceHtml(place) + (meta ? " · " + esc(meta) : "") + "</span>" +
           "</button>" +
+          "<div class=\"bt-library-actions\">" +
+          (place.id === "other" ? "" : "<button type=\"button\" class=\"bt-textbtn bt-library-download\" data-download-dataset=\"" + esc(row.id) + "\" aria-label=\"Download " + esc(row.filename || row.symbol || "dataset") + " as CSV\">Download dataset</button>") +
           "<button type=\"button\" class=\"bt-textbtn bt-library-delete\" data-delete-dataset=\"" + esc(row.id) + "\" aria-label=\"Delete " + esc(row.filename || row.symbol || "dataset") + "\">Delete</button>" +
-          "</li>";
+          "</div></li>";
       }).join("");
     }).catch(function () { host.hidden = true; });
   }
@@ -12382,6 +12434,11 @@
     if ($("create-sample")) $("create-sample").addEventListener("click", useCreateSample);
     if ($("create-library-list")) {
       $("create-library-list").addEventListener("click", function (event) {
+        var download = event.target.closest ? event.target.closest("[data-download-dataset]") : null;
+        if (download) {
+          downloadSavedDataset(download);
+          return;
+        }
         var del = event.target.closest ? event.target.closest("[data-delete-dataset]") : null;
         if (del) {
           var id = del.getAttribute("data-delete-dataset");

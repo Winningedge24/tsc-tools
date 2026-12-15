@@ -2657,10 +2657,15 @@ html[data-theme="dark"] .tool .bt-pick input:checked + .bt-pick-dot::after {
 .bt-library-place.is-local { color: var(--ok); }
 .bt-library-place.is-cloud { color: var(--accent-ink); }
 .bt-library-place.is-other { color: var(--warn-ink); }
-.bt-library-delete {
+.bt-library-actions {
   flex: none;
+  display: flex;
+  flex-direction: column;
   align-self: center;
   margin-right: 6px;
+}
+.bt-library-download,
+.bt-library-delete {
   min-height: 36px;
   padding: 4px 8px;
 }
