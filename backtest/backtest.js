@@ -7693,7 +7693,17 @@
     return base;
   }
 
-  function makeAccount(fields, n, startedAt) {
+  function nextEvalName(accounts) {
+    var evals = (accounts || []).filter(function (acct) {
+      return acct.stage !== "funded" && acct.firm !== "none";
+    });
+    var names = new Set(evals.map(function (acct) { return String(acct.nickname || "").trim().toLowerCase(); }));
+    var number = evals.length + 1;
+    while (names.has("eval " + number)) number += 1;
+    return "Eval " + number;
+  }
+
+  function makeAccount(fields, n, startedAt, accounts) {
     var at = startedAt == null || !isFinite(Number(startedAt)) ? null : Number(startedAt);
     var billing = fields.billing === "monthly" ? "monthly" : "one_time";
     var cost = Math.max(0, Number(fields.cost) || 0);
@@ -7703,7 +7713,7 @@
       id: shortAcctId(),
       firm: fields.firm,
       firmName: evalFirmLabel(fields.firm, fields.firmName),
-      nickname: (String(fields.nickname || "").trim() || ("Eval " + n)).slice(0, 40),
+      nickname: (String(fields.nickname || "").trim() || nextEvalName(accounts)).slice(0, 40),
       accountSize: fields.accountSize,
       cost: cost,
       maxDD: fields.maxDD,
@@ -9792,7 +9802,8 @@
       latest.prop = propFromAccount(latest);
       if (!samePreset) applyPresetRules(latest, fields.eval);
     } else {
-      accounts.push(makeAccount(fields.eval, (latest ? latest.n : 0) + 1, fields.start));
+      var lastAccount = latestOf(accounts);
+      accounts.push(makeAccount(fields.eval, (lastAccount ? lastAccount.n : 0) + 1, fields.start, accounts));
     }
     session.name = fields.name;
     session.description = fields.description;
@@ -9842,7 +9853,6 @@
   function openAddAccount() {
     closeAccountPanel();
     var last = lastEvalAccount();
-    var nextN = (latestOf(S.accounts) ? latestOf(S.accounts).n : 0) + 1;
     if ($("eval-error")) $("eval-error").textContent = "";
     var show = function () {
       restoreEvalForm("eval", last || null);
@@ -9851,7 +9861,7 @@
       if (cost && picked && !(Number(rawMoney("eval-cost")) > 0) && Number(picked.size.price) > 0) {
         cost.value = String(picked.size.price);
       }
-      if ($("eval-nick")) $("eval-nick").value = "Eval " + nextN;
+      if ($("eval-nick")) $("eval-nick").value = nextEvalName(S.accounts);
       var dialog = $("eval-dialog");
       if (dialog && dialog.showModal) dialog.showModal();
     };
@@ -9869,7 +9879,7 @@
     }
     var n = (latestOf(S.accounts) ? latestOf(S.accounts).n : 0) + 1;
     var started = S.bars[S.cursor] ? S.bars[S.cursor].t : S.sessionStart;
-    var acct = makeAccount(fields, n, started);
+    var acct = makeAccount(fields, n, started, S.accounts);
     if (!S.accounts) S.accounts = [];
     S.accounts.push(acct);
     S.accountStageFilter = "eval";
