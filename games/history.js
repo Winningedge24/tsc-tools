@@ -201,16 +201,63 @@
     pennant:"After a fast push, look for lower peaks and higher dips squeezing together.",
     mixed:"Check for a clear push or a pair of steps in the same direction before calling it noise."
   };
+  // Compare only turns visible at the decision bar. A local extreme is
+  // provisional until a close moves far enough away from its wick.
+  function significantTurns(bars, turns, avg) {
+    const chain=[];
+    const candidates=turns.highs.concat(turns.lows).sort((a,b)=>a.bar-b.bar);
+    candidates.forEach((p,i)=>{
+      const side=p.above?1:-1;
+      if ([candidates[i-1],candidates[i+1]].some(q=>q && q.bar===p.bar)){
+        p.note="This bar made both turns. We can’t tell which came first.";
+        return;
+      }
+      p.move=0;
+      for(let j=p.bar+1;j<bars.length && j<=p.bar+4;j++){
+        const b=bars[j];
+        if(side*((p.above?b.high:b.low)-p.price)>0){
+          p.note="Price passed this wick before the move away was large enough.";
+          return;
+        }
+        p.move=Math.max(p.move,side*(p.price-b.close));
+        if(p.move>=avg && p.move>0){p.confirm=j;break;}
+      }
+      if(p.confirm===undefined){
+        p.note="The largest move away at a close was "+Number(p.move.toFixed(4))+" points, short of the cutoff.";
+        return;
+      }
+      const last=chain[chain.length-1];
+      if(last && last.above===p.above){
+        if(side*(p.price-last.price)<=0){
+          p.note="Bar "+(last.bar+1)+" was at least as extreme, with no qualifying opposite turn between them.";
+          return;
+        }
+        last.note="Bar "+(p.bar+1)+" reached farther before a qualifying opposite turn.";
+        chain.pop();
+      }
+      chain.push(p);
+    });
+    return {candidates,chain};
+  }
+
   function structure(bars) {
     var end = bars.length - 1, close = bars[end].close;
     var avg = bars.reduce(function(s,b){return s+b.high-b.low;},0)/bars.length;
-    var turns = swings(bars), highs = lastTwo(turns.highs), lows = lastTwo(turns.lows);
+    var turns=swings(bars), audit=significantTurns(bars,turns,avg);
+    var highs=lastTwo(audit.chain.filter(p=>p.above)), lows=lastTwo(audit.chain.filter(p=>!p.above));
     function num(n){return String(Number(n.toFixed(3)));}
     function pair(points){return points.map(function(p){return "#"+(p.bar+1)+" at "+num(p.price);}).join(" → ") || "none";}
-    var evidence = " Marked peaks (old to new) " + pair(highs) + ". Dips " + pair(lows) + ".";
+    var breakNote="";
     var startBar=0, detail="";
     function result(answer, why){
-      return {answer:answer, marks:highs.concat(lows), readStart:startBar, poleEnd:pattern && pattern.poleEnd, explanation:detail+why+evidence};
+      const marks=highs.concat(lows);
+      const evidence=" Marked peaks (old to new) "+pair(highs)+". Dips "+pair(lows)+".";
+      const skipped=audit.candidates.filter(p=>!marks.includes(p)).map(p=>({
+        bar:p.bar,price:p.price,above:p.above,note:pattern?
+          (p.bar<=pattern.poleEnd?"This turn came before the pause.":"A newer turn defines this edge of the pause."):
+          p.note || "This swing qualified, but two newer swings of the same kind took its place."
+      }));
+      return {answer:answer, marks, skipped, average:avg, breakNote, readStart:startBar, poleEnd:pattern && pattern.poleEnd, explanation:detail+why+evidence};
     }
     if (avg > 0) {
       var pattern = continuation(bars, turns, avg), direction = "up";
@@ -220,6 +267,10 @@
         direction = "down";
       }
       if (pattern) {
+        // Tight pauses have their own smaller scale. Use the actual
+        // boundary points, including for inverted bearish patterns.
+        highs=lastTwo(turns.highs.filter(p=>p.bar>pattern.poleEnd));
+        lows=lastTwo(turns.lows.filter(p=>p.bar>pattern.poleEnd));
         startBar=pattern.poleStart;
         detail="The quick push runs from bar "+(startBar+1)+" to "+(pattern.poleEnd+1)+". Check the pause from bar "+(pattern.poleEnd+2)+" onward. ";
         var narrow = pattern.setup === "Bullish pennant";
@@ -236,7 +287,14 @@
       else {
         var pivot = dir>0 ? lows[1] : highs[1];
         var broken = bars.slice(pivot.bar+1).some(function(b){return (b.close-pivot.price)*dir<0;});
+        const prior=dir>0?highs[0]:lows[0];
+        let held=-1;
+        for(let j=prior.bar+1;j<end;j++){
+          if(dir*(bars[j].close-prior.price)>0 && dir*(bars[j+1].close-prior.price)>0){held=j;break;}
+        }
+        if(held>=0)breakNote="Bars "+(held+1)+" and "+(held+2)+" both closed "+(dir>0?"above":"below")+" the old "+(dir>0?"peak":"dip")+" at "+num(prior.price)+".";
         if (broken) reason = "A later close broke the last "+(dir>0?"higher dip.":"lower peak.");
+        else if(held<0) reason="The swings lined up, but there were no two closes in a row "+(dir>0?"above the old peak":"below the old dip")+" at "+num(prior.price)+".";
         else if (net*dir > 2*avg) { startBar=Math.min(highs[0].bar,lows[0].bar); detail="The first of the four marked swings is bar "+(startBar+1)+". The full move from bar 1 to 36 also cleared twice the average candle size. "; return result(dir>0?"up":"down",
           "Both peaks and dips moved "+(dir>0?"higher":"lower")+". Price moved "+num(Math.abs(net))+" points overall and held the last "+(dir>0?"dip.":"peak.")); }
         else reason = "The last swings line up, but the full chart made too little progress that way.";

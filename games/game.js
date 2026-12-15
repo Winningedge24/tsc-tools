@@ -169,6 +169,17 @@
 
     if (!answered && !structureMode) return;
     context.fillStyle = marker;
+    if(structureMode && answered){
+      context.save();
+      context.strokeStyle=ink;
+      context.globalAlpha=0.65;
+      chart.skipped.forEach(function(p){
+        context.beginPath();
+        context.arc(x(p.bar),y(p.price)+(p.above?-8:8),2.6,0,Math.PI*2);
+        context.stroke();
+      });
+      context.restore();
+    }
     chart.marks.forEach(function (point) {
       if (structureMode && !answered && (point.bar<chart.focusIndex || chart.answer==="impulse")) return;
       context.beginPath();
@@ -214,9 +225,9 @@
     } else if (peaks.length===2 && dips.length===2) {
       // Keep the same visual cue for mixed swings and aligned swings.
       first=Math.min(peaks[0],dips[0]);
-      tip="Bar "+first+" is the earliest of the last two confirmed peaks and dips. Compare peaks "+peaks.join(" and ")+", then dips "+dips.join(" and ")+". Do both pairs step the same way?";
+      tip="Bar "+first+" is the earliest of the last two qualifying peaks and dips. Compare peaks "+peaks.join(" and ")+", then dips "+dips.join(" and ")+". Do both pairs step the same way?";
     } else {
-      tip="There are fewer than two confirmed peaks or dips. Compare the first and last closes. Did price make a steady push or keep giving ground back?";
+      tip="There are fewer than two qualifying peaks or dips. Compare the first and last closes. Did price make a steady push or keep giving ground back?";
     }
     chart.focusIndex=first-1;
     var title=document.createElement("strong");
@@ -347,9 +358,33 @@
       lesson="Compare the last two peaks, then the last two dips. Check that both pairs step together and the full move backs them up. When those clues disagree, waiting is reasonable.";
     }
     line("What stands out.",evidence);
+    const omitted=chart.skipped.filter(p=>p.note.indexOf("newer swings")===-1).pop();
+    if(omitted) line("Why skip bar "+(omitted.bar+1)+"?",omitted.note);
+    if(chart.breakNote) line("Follow-through.",chart.breakNote);
     line("What to watch.",lesson);
     const move=chart.future[chart.future.length-1].close-end;
     line("Next 12 bars.",(check?check+" ":"")+"Price finished "+(move===0?"unchanged.":fmt(Math.abs(move))+" points "+(move>0?"higher.":"lower.")));
+    const details=document.createElement("details");
+    details.className="drill-data";
+    const heading=document.createElement("summary");
+    heading.textContent="Why these dots? · "+chart.marks.length+" selected, "+chart.skipped.length+" left out";
+    details.appendChild(heading);
+    function note(text){
+      const p=document.createElement("p");
+      p.textContent=text; details.appendChild(p);
+    }
+    const pause=Number.isInteger(chart.poleEnd);
+    const points=n=>String(Number(n.toFixed(4)));
+    note(pause?"The solid dots trace the two latest peaks and dips inside the pause. These small turns help show its shape. They don’t have to be large trend swings.":
+      "A solid dot marks a turn that held against two candles on each side. Within four bars, price also had to close at least "+points(chart.average)+" points away from the wick. That’s the average candle height on this chart.");
+    chart.marks.concat(chart.skipped).sort((a,b)=>a.bar-b.bar).forEach(p=>{
+      const name=(p.note?"○ ":"● ")+"Bar "+(p.bar+1)+(p.above?" peak":" dip")+" at "+fmt(p.price)+". ";
+      const why=p.note || (pause?(p.above?"This peak helps draw the upper edge.":"This dip helps draw the lower edge."):
+        "Bar "+(p.confirm+1)+" closed "+points(p.move)+" points "+(p.above?"below the peak.":"above the dip."));
+      note(name+why);
+    });
+    if(!chart.marks.length&&!chart.skipped.length)note("No wick stood out against both candles on each side.");
+    feedback.appendChild(details);
     if(round+1===deck.length)line("Final score.",reads?correct+" of "+reads+" scored reads.":"All rounds skipped.");
   }
 

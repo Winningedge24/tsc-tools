@@ -15,9 +15,9 @@
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="patterns.js?v=1"></script>
-  <script defer src="history.js?v=6"></script>
+  <script defer src="history.js?v=7"></script>
   <script defer src="coach.js?v=1"></script>
-  <script defer src="game.js?v=13"></script>
+  <script defer src="game.js?v=14"></script>
   <link rel="stylesheet" href="swings.css?v=1">
   <script defer src="swings.js?v=3"></script>
 </head>
@@ -142,9 +142,9 @@
       </select>
       <p id="structure-rules" hidden>What is price doing as bar 36 closes? Use all 36 bars for context. The highlighted area shows where to look more closely. The next 12 candles never count.</p>
       <details id="structure-help" hidden><summary>How the game scores a chart</summary>
-        <p>These are practice rules. Real charts can fit more than one description. A dot marks a peak or dip confirmed by two bars on each side. We compare the last two of each. One bar’s size means its high minus its low, averaged over all 36 bars.</p>
-        <p>First we check for a strong push followed by a pause. A flag slopes back with roughly parallel sides. A pennant gets narrower. Both can follow a rise or a fall.</p>
-        <p>For a trend, both peaks and dips must step the same way. The last dip in an uptrend or peak in a downtrend must hold on closing prices. The first and last closes must be more than two average bars apart in that direction.</p>
+        <p>These are practice rules. Real charts can fit more than one description. We check each wick against two bars on each side. To count as a larger swing, a close must move away by at least one average candle height within four bars before price passes the wick. We average high minus low across the 36 visible bars. If two peaks qualify without a dip between them, we keep the higher one. For dips we keep the lower one. We use the latest two of each. Open circles on the reveal show turns we left out.</p>
+        <p>First we check for a strong push followed by a pause. A flag slopes back with roughly parallel sides. A pennant gets narrower. Both can follow a rise or a fall. For the edges of a tight pause we use smaller local turns.</p>
+        <p>For a trend, both peaks and dips must step the same way. Two closes in a row must clear the earlier peak or dip in the direction of the move. The last dip in an uptrend or peak in a downtrend must hold on closing prices. The first and last closes must be more than two average bars apart in that direction.</p>
         <p>For an impulse, we check the last six moves and the whole chart. Price must move at least three average bars. If it travels 10 points in all, it must end at least 7 points from where it started. Everything else counts as mixed.</p>
       </details>
       <p id="history-rules" hidden>Pick which line price closes past first in the next 12 candles. The target is one average true range beyond the break. The failure line is half an average true range back inside. Choose neither if you expect both lines to hold.</p>
