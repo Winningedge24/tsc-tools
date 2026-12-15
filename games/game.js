@@ -330,40 +330,48 @@
     };
     feedback.textContent="";
     line(!selected?"Skipped.":selected===type?"Correct.":"You chose "+labels[selected]+".","The drill reads this as "+labels[type]+".");
-    let evidence,lesson,check;
+    // Build the practice plan strictly from the visible chart.
+    let level,invalid,up,why;
     if(type==="up"||type==="down"){
-      const up=type==="up", pivot=up?lows[1]:highs[1];
-      const pair=points=>points.map(m=>"bar "+(m.bar+1)+" ("+fmt(m.price)+")").join(" to ");
-      evidence="Compare peaks from "+pair(highs)+", then dips from "+pair(lows)+". Both stepped "+(up?"up":"down")+".";
-      lesson=(selected==="mixed"?"The middle can look choppy. ":"")+
-        (up?"The pullback stopped above the previous dip. Buyers stepped in at a higher price.":"The bounce stopped below the previous peak. Sellers stepped in at a lower price.")+
-        " A close "+(up?"below ":"above ")+fmt(pivot.price)+" would break that swing. A wick alone doesn’t count here.";
-      const broken=chart.future.findIndex(b=>up?b.close<pivot.price:b.close>pivot.price);
-      check=broken<0?"No close broke that swing.":"Candle "+(broken+1)+" of the next 12 broke that swing on a close. That weakens the earlier read without proving a reversal.";
+      up=type==="up";
+      level=up?highs[1].price:lows[1].price;
+      invalid=up?lows[1].price:highs[1].price;
+      why="Peaks ("+(highs[0].bar+1)+" → "+(highs[1].bar+1)+") and dips ("+(lows[0].bar+1)+" → "+(lows[1].bar+1)+") both stepped "+(up?"up.":"down.");
     }else if(type==="flag"||type==="pennant"){
-      const push=chart.poleEnd, up=bars[push].close>bars[chart.readStart].close;
-      const pause=bars.slice(push+1);
-      const edge=up?Math.max(...pause.map(b=>b.high)):Math.min(...pause.map(b=>b.low));
-      evidence="Price pushed "+(up?"up":"down")+" from bar "+(chart.readStart+1)+" to "+(push+1)+". "+
-        (type==="flag"?"During the pause, the peaks and dips drifted back along nearly parallel lines.":"During the pause, the peaks fell and the dips rose. The gap narrowed.");
-      lesson="Compare the two edges of the pause. Parallel edges suggest a flag. Edges that squeeze together suggest a pennant. A close "+(up?"above ":"below ")+fmt(edge)+" would clear the pause in the original direction.";
-      const cleared=chart.future.findIndex(b=>up?b.close>edge:b.close<edge);
-      check=cleared<0?"No close cleared that edge.":"Candle "+(cleared+1)+" of the next 12 closed beyond that edge.";
+      up=bars[chart.poleEnd].close>bars[chart.readStart].close;
+      const pause=bars.slice(chart.poleEnd+1);
+      const top=Math.max(...pause.map(b=>b.high)),bottom=Math.min(...pause.map(b=>b.low));
+      level=up?top:bottom;
+      invalid=up?bottom:top;
+      why="After the push "+(up?"up":"down")+", "+(type==="flag"?"the pause had nearly parallel edges.":"the peaks and dips squeezed together.");
     }else if(type==="impulse"){
-      const start=bars[chart.readStart].close,up=end>start;
-      evidence="From bar "+(chart.readStart+1)+" to 36, price moved "+fmt(Math.abs(end-start))+" points "+(up?"up":"down")+" with little backtracking between closes.";
-      lesson="Speed shows a strong push. To call it a trend, look for "+(up?"a higher dip followed by a higher peak.":"a lower peak followed by a lower dip.")+" A single candle against the move doesn’t settle it.";
+      up=end>bars[chart.readStart].close;
+      why="Price moved "+fmt(Math.abs(end-bars[chart.readStart].close))+" points "+(up?"up":"down")+" with little backtracking.";
     }else{
-      evidence=chart.explanation.split(" Marked peaks")[0].replace("Check the full window from bar 1 to 36. ","");
-      lesson="Compare the last two peaks, then the last two dips. Check that both pairs step together and the full move backs them up. When those clues disagree, waiting is reasonable.";
+      why=chart.explanation.split(" Marked peaks")[0].replace("Check the full window from bar 1 to 36. ","").split(" The net change")[0];
     }
-    line("What stands out.",evidence);
-    const omitted=chart.skipped.filter(p=>p.note.indexOf("newer swings")===-1).pop();
-    if(omitted) line("Why skip bar "+(omitted.bar+1)+"?",omitted.note);
-    if(chart.breakNote) line("Follow-through.",chart.breakNote);
-    line("What to watch.",lesson);
+    line("Why.",why);
+    if(selected===type){
+      if(type==="mixed"){
+        line("Practice plan · Pass.","Wait for two peaks and two dips to step in the same direction.");
+      }else if(type==="impulse"){
+        line("Practice plan · Wait.","Avoid chasing. Look for "+(up?"a higher dip, then a push above the last peak.":"a lower peak, then a drop below the last dip."));
+      }else if((up?1:-1)*(level-invalid)<=0){
+        line("Practice plan · Pass.","The last swings overlap. Wait for a clearer level.");
+      }else{
+        const side=up?"above ":"below ", opposite=up?"below ":"above ";
+        const cleared=up?end>level:end<level;
+        line("Practice plan · "+(up?"Long":"Short"),(cleared?"Price has cleared "+fmt(level)+". ":"Wait for a close "+side+fmt(level)+". ")+
+          "Enter only if a later candle retests that level and closes "+side+"it.");
+        line("Risk.","Cancel before entry on a close "+opposite+fmt(invalid)+". Stop at the retest candle’s "+(up?"low.":"high.")+" Target the same distance as your risk.");
+      }
+    }else if(level!==undefined){
+      line("Watch.","A close "+(up?"above ":"below ")+fmt(level)+" supports continuation. A close "+(up?"below ":"above ")+fmt(invalid)+" weakens the read.");
+    }else{
+      line("Watch.",type==="impulse"?"One fast leg can end before a trend forms. Look for a pullback and a second push.":"Compare peaks with peaks and dips with dips. Both pairs need to agree.");
+    }
     const move=chart.future[chart.future.length-1].close-end;
-    line("Next 12 bars.",(check?check+" ":"")+"Price finished "+(move===0?"unchanged.":fmt(Math.abs(move))+" points "+(move>0?"higher.":"lower.")));
+    line("Next 12 bars.",move===0?"Price ended flat.":"Price ended "+fmt(Math.abs(move))+" points "+(move>0?"higher.":"lower."));
     const details=document.createElement("details");
     details.className="drill-data";
     const heading=document.createElement("summary");
@@ -373,6 +381,7 @@
       const p=document.createElement("p");
       p.textContent=text; details.appendChild(p);
     }
+    if(chart.breakNote)note(chart.breakNote);
     const pause=Number.isInteger(chart.poleEnd);
     const points=n=>String(Number(n.toFixed(4)));
     note(pause?"The solid dots trace the two latest peaks and dips inside the pause. These small turns help show its shape. They don’t have to be large trend swings.":
