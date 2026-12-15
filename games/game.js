@@ -214,7 +214,7 @@
 
   function updateStats() {
     roundLabel.textContent = "Round " + (round + 1) + " of " + deck.length;
-    scoreLabel.textContent = (structureMode ? "Points " : playbookMode ? "Playbook points " : "Correct ") + correct + " / " +
+    scoreLabel.textContent = (structureMode ? "Structure " : playbookMode ? "Playbook points " : "Correct ") + correct + " / " +
       (realMode ? reads : round + Number(answered));
     streakLabel.textContent = (playbookMode ? "Playbook streak " : "Streak ") + streak;
   }
@@ -415,20 +415,25 @@
     };
   }
 
+  // Only information available at the decision candle can affect the score.
   function gradeRead(read,pick){
-    const bars=read.candles, last=bars[bars.length-1].close;
-    const move=read.future[read.future.length-1].close-last;
     const match=pick===read.answer;
-    const part=!!(!match && pick==="impulse" && read.leg);
-    let direction=0;
-    if(pick==="up")direction=1;
-    if(pick==="down")direction=-1;
-    if(part)direction=Math.sign(read.leg.delta);
-    if(match && pick==="impulse")direction=Math.sign(last-bars[read.readStart].close);
-    if(match && (pick==="flag"||pick==="pennant"))
-      direction=Math.sign(bars[read.poleEnd].close-bars[read.readStart].close);
-    const followed=pick==="mixed"?Math.abs(move)<=read.average:direction*move>0;
-    return {move,match,part,direction,points:followed?(match?1:part?0.5:0):0};
+    const part=pick==="impulse" && !!read.leg;
+    return {points:match?1:part?0.5:0};
+  }
+
+  function describeOutcome(future,end,up,range,fmt){
+    const last=future[future.length-1].close, move=last-end;
+    const finish=move===0?"Finished flat.":"Finished "+fmt(Math.abs(move))+" points "+(move>0?"higher.":"lower.");
+    if(range){
+      const index=future.findIndex(b=>b.close>range.high || b.close<range.low);
+      if(index<0)return "All closes stayed inside the highlighted range. "+finish;
+      const above=future[index].close>range.high;
+      const held=above?last>range.high:last<range.low;
+      return "Candle "+(index+1)+" closed "+(above?"above ":"below ")+fmt(above?range.high:range.low)+". "+
+        (held?"":"That break didn’t hold through the final close. ")+finish;
+    }
+    return ((up?move>0:move<0)?"Follow-through. ":"No net follow-through. ")+finish;
   }
 
   // Keep the coaching independent of what happened in the reveal.
@@ -461,9 +466,8 @@
       feedback.appendChild(row);
     };
     feedback.textContent="";
-    const verdict=!selected?"Skipped.":grade.points===1?"Correct · +1":grade.points===0.5?"Partial credit · +0.5":
-      grade.match&&type==="mixed"?"Outside range · 0 points":grade.match||grade.part?"No follow-through · 0 points":"You chose "+labels[selected]+" · 0 points";
-    line(verdict,"Highlighted area · "+labels[type]+".");
+    const verdict=!selected?"Skipped.":grade.points===1?"Structure · +1":grade.points===0.5?"Partial credit · +0.5":"Miss · 0 points";
+    line(verdict,grade.points===1?labels[type]+".":"Correct answer · "+labels[type]+"."+(selected?" You chose "+labels[selected]+".":""));
     if(chart.leg){
       const {a,b,delta}=chart.leg;
       line("Impulse inside the move.","From close "+(a+1)+" to "+(b+1)+", price "+(delta>0?"rose ":"fell ")+fmt(Math.abs(delta))+" points with little backtracking. Follow the dashed line.");
@@ -500,10 +504,13 @@
         chart.alignment==="opposed"?"The local trend runs against the broader move.":"The broader move supports the local trend.";
       line("Bars 1–36.",drift+". "+contextText);
     }
-    if(selected===type && grade.points){
-      if(type==="mixed"){
-        line("Practice plan · Pass.","Wait for two peaks and two dips to step in the same direction.");
-      }else if(type==="impulse"){
+    let range;
+    if(type==="mixed"){
+      const focus=bars.slice(chart.focusIndex);
+      range={low:Math.min(...focus.map(b=>b.low)),high:Math.max(...focus.map(b=>b.high))};
+      line("Wait at bar 36.","No clear direction yet. Watch for a close below "+fmt(range.low)+" or above "+fmt(range.high)+", then see if it holds.");
+    }else if(selected===type){
+      if(type==="impulse"){
         line("Practice plan · Wait.","Avoid chasing. Look for "+(up?"a higher dip, then a push above the last peak.":"a lower peak, then a drop below the last dip."));
       }else if(chart.alignment && (chart.alignment!=="aligned" || !chart.confirmed)){
         line("Practice plan · Wait.",!chart.confirmed?
@@ -525,12 +532,7 @@
     }else{
       line("Watch.",type==="impulse"?"One fast leg can end before a trend forms. Look for a pullback and a second push.":"Compare peaks with peaks and dips with dips. Both pairs need to agree.");
     }
-    if(selected && !grade.points && (grade.match||grade.part)){
-      if(type==="mixed" && grade.match)line("Range check.","The close needed to stay within "+fmt(chart.average)+" points of bar 36.");
-      else if(grade.part || type==="impulse")line("Lesson.","The push showed past speed. Wait for a pullback and a fresh break before assuming it will continue.");
-    }
-    const move=grade.move;
-    line("Next 12 bars.",move===0?"Price ended flat.":"Price ended "+fmt(Math.abs(move))+" points "+(move>0?"higher.":"lower."));
+    line("Next 12 bars · unscored.",describeOutcome(chart.future,end,up,range,fmt));
     const details=document.createElement("details");
     details.className="drill-data";
     const heading=document.createElement("summary");
@@ -574,7 +576,8 @@
     choices.forEach(function (button) {
       button.disabled = true;
       if (grade) {
-        if(button===choice)button.dataset.result=right?"correct":grade.points===0.5?"partial":"incorrect";
+        if(button.dataset.answer===chart.answer)button.dataset.result="correct";
+        else if(button===choice)button.dataset.result=grade.points===0.5?"partial":"incorrect";
       } else if (button.dataset.answer === chart.answer) button.dataset.result = "correct";
       else if (button === choice) button.dataset.result = "incorrect";
     });
