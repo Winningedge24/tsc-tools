@@ -415,7 +415,40 @@
     };
   }
 
-  function explainRead(selected) {
+  function gradeRead(read,pick){
+    const bars=read.candles, last=bars[bars.length-1].close;
+    const move=read.future[read.future.length-1].close-last;
+    const match=pick===read.answer;
+    const part=!!(!match && pick==="impulse" && read.leg);
+    let direction=0;
+    if(pick==="up")direction=1;
+    if(pick==="down")direction=-1;
+    if(part)direction=Math.sign(read.leg.delta);
+    if(match && pick==="impulse")direction=Math.sign(last-bars[read.readStart].close);
+    if(match && (pick==="flag"||pick==="pennant"))
+      direction=Math.sign(bars[read.poleEnd].close-bars[read.readStart].close);
+    const followed=pick==="mixed"?Math.abs(move)<=read.average:direction*move>0;
+    return {move,match,part,direction,points:followed?(match?1:part?0.5:0):0};
+  }
+
+  // Keep the coaching independent of what happened in the reveal.
+  function trendClue(bars,pivot,up,fmt){
+    const after=bars.slice(pivot.bar+1);
+    const close=bars[bars.length-1].close;
+    const edge=up?"high":"low", sign=up?1:-1;
+    const clears=after.some(b=>sign*(b.close-pivot.price)>0);
+    const beyond=after.some(b=>sign*(b[edge]-pivot.price)>0);
+    const level=fmt(pivot.price);
+    if(!clears){
+      const clue=beyond?"Price poked past "+level+" but never closed beyond it.":
+        "Since bar "+(pivot.bar+1)+", price hasn’t made a new "+edge+".";
+      return clue+" The last close was "+fmt(Math.abs(close-pivot.price))+" points "+(close===pivot.price?"from":up?"below":"above")+" that "+edge+". Wait for a close "+(up?"above ":"below ")+level+" and see if it holds.";
+    }
+    if(sign*(close-pivot.price)<=0)return "Price broke "+level+" but closed back inside. Watch whether it can reclaim that level.";
+    return "The last close cleared "+level+". Watch whether a retest holds. Even a clean break can reverse.";
+  }
+
+  function explainRead(selected,grade) {
     const bars=chart.candles, type=chart.answer, labels=history.structureLabels;
     const fmt=v=>priceFormat.format(v);
     const end=bars[bars.length-1].close;
@@ -428,8 +461,9 @@
       feedback.appendChild(row);
     };
     feedback.textContent="";
-    const partial=selected==="impulse" && chart.leg;
-    line(!selected?"Skipped.":partial?"Partial credit · +0.5":selected===type?"Correct.":"You chose "+labels[selected]+".","Highlighted area · "+labels[type]+".");
+    const verdict=!selected?"Skipped.":grade.points===1?"Correct · +1":grade.points===0.5?"Partial credit · +0.5":
+      grade.match&&type==="mixed"?"Outside range · 0 points":grade.match||grade.part?"No follow-through · 0 points":"You chose "+labels[selected]+" · 0 points";
+    line(verdict,"Highlighted area · "+labels[type]+".");
     if(chart.leg){
       const {a,b,delta}=chart.leg;
       line("Impulse inside the move.","From close "+(a+1)+" to "+(b+1)+", price "+(delta>0?"rose ":"fell ")+fmt(Math.abs(delta))+" points with little backtracking. Follow the dashed line.");
@@ -466,7 +500,7 @@
         chart.alignment==="opposed"?"The local trend runs against the broader move.":"The broader move supports the local trend.";
       line("Bars 1–36.",drift+". "+contextText);
     }
-    if(selected===type){
+    if(selected===type && grade.points){
       if(type==="mixed"){
         line("Practice plan · Pass.","Wait for two peaks and two dips to step in the same direction.");
       }else if(type==="impulse"){
@@ -484,12 +518,18 @@
           "Enter only if a later candle retests that level and closes "+side+"it.");
         line("Risk.","Cancel before entry on a close "+opposite+fmt(invalid)+". Stop at the retest candle’s "+(up?"low.":"high.")+" Target the same distance as your risk.");
       }
+    }else if(type==="up"||type==="down"){
+      line("Clue at bar 36.",trendClue(bars,up?highs[1]:lows[1],up,fmt));
     }else if(level!==undefined){
       line("Watch.","A close "+(up?"above ":"below ")+fmt(level)+" supports continuation. A close "+(up?"below ":"above ")+fmt(invalid)+" weakens the read.");
     }else{
       line("Watch.",type==="impulse"?"One fast leg can end before a trend forms. Look for a pullback and a second push.":"Compare peaks with peaks and dips with dips. Both pairs need to agree.");
     }
-    const move=chart.future[chart.future.length-1].close-end;
+    if(selected && !grade.points && (grade.match||grade.part)){
+      if(type==="mixed" && grade.match)line("Range check.","The close needed to stay within "+fmt(chart.average)+" points of bar 36.");
+      else if(grade.part || type==="impulse")line("Lesson.","The push showed past speed. Wait for a pullback and a fresh break before assuming it will continue.");
+    }
+    const move=grade.move;
     line("Next 12 bars.",move===0?"Price ended flat.":"Price ended "+fmt(Math.abs(move))+" points "+(move>0?"higher.":"lower."));
     const details=document.createElement("details");
     details.className="drill-data";
@@ -523,22 +563,25 @@
     skipReveal.disabled = true;
     var selected = choice ? choice.dataset.answer : "";
     if (realMode && choice) reads++;
-    var right = selected === chart.answer;
+    var grade = structureMode ? gradeRead(chart,selected) : null;
+    var right = grade ? grade.points===1 : selected === chart.answer;
     if (right) {
       correct++;
       streak++;
-    } else if (structureMode && selected==="impulse" && chart.leg) {
+    } else if (grade && grade.points===0.5) {
       correct+=0.5;
     } else if (choice) streak = 0;
     choices.forEach(function (button) {
       button.disabled = true;
-      if (button.dataset.answer === chart.answer) button.dataset.result = "correct";
-      else if (button === choice) button.dataset.result = structureMode && selected==="impulse" && chart.leg ? "partial" : "incorrect";
+      if (grade) {
+        if(button===choice)button.dataset.result=right?"correct":grade.points===0.5?"partial":"incorrect";
+      } else if (button.dataset.answer === chart.answer) button.dataset.result = "correct";
+      else if (button === choice) button.dataset.result = "incorrect";
     });
     if (realMode) {
       var historicalLabels = structureMode ? history.structureLabels : playbookMode ? history.playbookLabels : history.labels;
       var explanation = structureMode ? chart.explanation : playbookMode ? playbookFeedback() : breakoutFeedback();
-      if (structureMode) explainRead(selected);
+      if (structureMode) explainRead(selected,grade);
       else {
       var historicalMessage = (!choice ? "Skipped. " : right ? "Correct. " : "Incorrect. You chose " + historicalLabels[selected] + ". ") +
         historicalLabels[chart.answer] + ". " + explanation + " The shaded area shows all 12 subsequent candles.";
