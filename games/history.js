@@ -240,7 +240,7 @@
     return {candidates,chain};
   }
 
-  function structure(bars) {
+  function structure(bars,trendOnly) {
     var end = bars.length - 1, close = bars[end].close;
     var avg = bars.reduce(function(s,b){return s+b.high-b.low;},0)/bars.length;
     var turns=swings(bars), audit=significantTurns(bars,turns,avg);
@@ -259,7 +259,7 @@
       }));
       return {answer:answer, marks, skipped, average:avg, breakNote, readStart:startBar, poleEnd:pattern && pattern.poleEnd, explanation:detail+why+evidence};
     }
-    if (avg > 0) {
+    if (!trendOnly && avg > 0) {
       var pattern = continuation(bars, turns, avg), direction = "up";
       if (!pattern) {
         var flipped = bars.map(function(b){return {open:-b.open,close:-b.close,high:-b.low,low:-b.high};});
@@ -274,8 +274,17 @@
         startBar=pattern.poleStart;
         detail="The quick push runs from bar "+(startBar+1)+" to "+(pattern.poleEnd+1)+". Check the pause from bar "+(pattern.poleEnd+2)+" onward. ";
         var narrow = pattern.setup === "Bullish pennant";
-        return result(narrow?"pennant":"flag", "After a fast move "+direction+
+        const pauseRead=result(narrow?"pennant":"flag", "After a fast move "+direction+
           (narrow?", the peaks fell and the dips rose. The space between them shrank.":", price drifted back between two nearly parallel lines."));
+        // Verify the preceding trend before the pause and its survival through bar 36.
+        const prior=structure(bars.slice(0,pattern.poleEnd+1),true);
+        const rising=direction==="up";
+        pauseRead.confirmed=false;
+        if(prior.answer===direction && prior.confirmed){
+          const pivot=prior.marks.filter(p=>p.above!==rising).slice(-1)[0];
+          pauseRead.confirmed=bars.slice(pattern.poleEnd+1).every(b=>rising?b.close>=pivot.price:b.close<=pivot.price);
+        }
+        return pauseRead;
       }
     }
     var net = close-bars[0].close;

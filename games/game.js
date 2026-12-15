@@ -55,6 +55,16 @@
   var priceFormat = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   // Freeze levels at the decision close. Process the reveal chronologically.
+  function tradeBlock(read){
+    if(read.answer==="mixed")return "The swings didn’t establish a trend by bar 36. A later breakout is new information. Wait for a new pair of highs and lows to agree.";
+    if(read.answer==="impulse")return "One fast push doesn’t establish a trend. Wait for a pullback and a second push that confirm the direction.";
+    if(read.confirmed!==true){
+      if(read.answer==="flag"||read.answer==="pennant")return "You can recognize the shape without trading it. We couldn’t confirm an intact trend in the same direction before and through the pause.";
+      return "The swings line up, but two consecutive closes haven’t cleared the earlier swing. Wait for confirmation.";
+    }
+    return "";
+  }
+
   function replayEntry(read,direct){
     const bars=read.candles, future=read.future, end=bars[bars.length-1].close;
     const kind=read.answer, range=kind==="mixed", impulse=kind==="impulse";
@@ -70,6 +80,8 @@
       if(!range)up=(impulse?end:bars[read.poleEnd].close)>bars[read.readStart].close;
     }
     const plan={high,low,side:range?0:up?1:-1};
+    const blocked=tradeBlock(read);
+    if(blocked)return {...plan,blocked};
     const pass=(reason,eventBar)=>Object.assign(plan,{reason,eventBar});
     if(!(high>low))return pass("unclear");
     let broken=!range && (up?end>high:end<low);
@@ -109,11 +121,6 @@
     }
     for(let i=0;i<future.length;i++){
       const b=future[i];
-      if(!plan.side){
-        if(b.close>high)plan.side=1;
-        else if(b.close<low)plan.side=-1;
-        else continue;
-      }
       const s=plan.side, level=s>0?high:low;
       if(s*(b.close-(s>0?low:high))<0)return pass("invalid",37+i);
       if(!broken){
@@ -171,11 +178,11 @@
   function displayPlan(name){
     const p=chart.plan=chart[name];
     const fmt=n=>priceFormat.format(n);
-    p.lesson=replayLesson(chart,p,fmt,name==="breakout");
+    p.lesson=p.blocked || replayLesson(chart,p,fmt,name==="breakout");
     replayBox.hidden=false;
     replayBox.replaceChildren();
     const title=document.createElement("strong");
-    title.textContent=p.bar?"Simulated "+(p.side>0?"long":"short")+" · bar "+p.bar+" open at "+fmt(p.entry):"No "+name+" entry";
+    title.textContent=p.blocked?"No trade · "+name+" skipped":p.bar?"Simulated "+(p.side>0?"long":"short")+" · bar "+p.bar+" open at "+fmt(p.entry):"No "+name+" entry";
     replayBox.appendChild(title);
 
     if(p.bar){
@@ -340,6 +347,7 @@
     if(replay)displayPlan(name);
     for(const b of tabs.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.view===name));
     lesson.textContent=coachText();
+    if(name==="both" && chart.plan.blocked)lesson.textContent+=" No trade at bar 36.";
     if(name==="setup"){
       const decision=document.createElement("strong");
       decision.textContent="At bar 36 · "+chart.setup.decision+" ";
@@ -530,7 +538,7 @@
       context.fillText("Next 12",(edge+right)/2,13);
       context.restore();
       drawPairs(context,x,y,left,edge,height,ink,background);
-      drawReplay(chart.plan,context,x,y,right,ink,background,up,down);
+      if(!chart.plan.blocked)drawReplay(chart.plan,context,x,y,right,ink,background,up,down);
       return;
     }
     if (!answered && !structureMode) return;
@@ -802,6 +810,7 @@
   function explainRead(selected,grade) {
     chart.setup=setupLesson(chart.candles,chart.marks,chart.answer,chart.focusIndex,chart.readStart,chart.poleEnd,chart.alignment,chart.confirmed);
     showReplay();
+    if(chart.plan.blocked){chart.setup.decision="No trade.";chart.setup.text=chart.plan.blocked;}
     const bars=chart.candles, type=chart.answer, labels=history.structureLabels;
     const fmt=v=>priceFormat.format(v);
     const end=bars[bars.length-1].close;
@@ -820,12 +829,13 @@
     const up=chart.plan.side>0;
     const extra=chart.leg?"There was an impulse between bars "+(chart.leg.a+1)+" and "+(chart.leg.b+1)+". ":"";
     if(grade.points===0.5)line("You spotted a push.",extra);
+    if(chart.plan.blocked)line("No trade.",chart.plan.blocked);
     for(const name of ["breakout","pullback"]){
       const p=chart[name], button=document.createElement("button");
       button.className="drill-next";
       button.type="button";
       button.style.margin="6px 6px 0 0";
-      button.textContent=(name==="breakout"?"Breakout":"Pullback")+(p.bar?" · Bar "+p.bar:" · No entry");
+      button.textContent=(name==="breakout"?"Breakout":"Pullback")+(p.blocked?" · No trade":p.bar?" · Bar "+p.bar:" · No entry");
       button.onclick=()=>{setView(name);guide.scrollIntoView({block:"start"});};
       feedback.appendChild(button);
     }
