@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="../assets/site.css?v=18">
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
-  <link rel="stylesheet" href="backtest.css?v=108">
+  <link rel="stylesheet" href="backtest.css?v=109">
   <script defer blocking="render" src="../assets/app-chrome.js?v=15"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
 </head>
@@ -367,6 +367,10 @@
           <p class="bt-acct-heading" id="acct-count">Accounts (0)</p>
           <div class="bt-acct-spent" id="acct-spent"><span>Spent on evals: $0.00</span><span>Spent on activations: $0.00</span><span>Total spent on prop firms: $0.00</span></div>
           <button type="button" class="btn" id="acct-add">+ Add account</button>
+          <div class="bt-acct-filter" role="group" aria-label="Filter accounts">
+            <button type="button" class="btn" data-account-stage="eval" aria-controls="acct-list" aria-pressed="true">Evals</button>
+            <button type="button" class="btn" data-account-stage="funded" aria-controls="acct-list" aria-pressed="false">Funded</button>
+          </div>
         </div>
         <div class="bt-acct-scroll" id="acct-scroll">
           <div id="acct-list"></div>
@@ -1168,6 +1172,10 @@
         <div class="bt-m-account-tools">
           <button type="button" class="btn" id="bt-m-add">+ Add account</button>
         </div>
+        <div class="bt-acct-filter" role="group" aria-label="Filter accounts">
+          <button type="button" class="btn" data-account-stage="eval" aria-controls="bt-m-acct-list" aria-pressed="true">Evals</button>
+          <button type="button" class="btn" data-account-stage="funded" aria-controls="bt-m-acct-list" aria-pressed="false">Funded</button>
+        </div>
         <div id="bt-m-acct-list"></div>
         <div id="bt-m-prop-slot"></div>
       </div>
@@ -1471,6 +1479,6 @@
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="databento.js?v=5"></script>
   <button type="button" class="bt-jump-backdrop" id="jump-backdrop" hidden aria-label="Close date and time picker"></button>
-  <script defer src="backtest.js?v=80"></script>
+  <script defer src="backtest.js?v=81"></script>
 </body>
 </html>

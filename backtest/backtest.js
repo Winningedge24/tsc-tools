@@ -38,6 +38,7 @@
     cursor: 0,
     engine: null,
     settings: defaultSettings(),
+    accountStageFilter: "",
     sessionId: "",
     sessionName: "Replay",
     tf: "1m",
@@ -7490,6 +7491,7 @@
   }
 
   function clearEvalState() {
+    S.accountStageFilter = "";
     S.accounts = [];
     S.selectedAccount = 0;
     S.books = {};
@@ -7846,6 +7848,7 @@
   }
 
   function loadAccounts(session) {
+    S.accountStageFilter = "";
     S.accounts = normalizeAccounts(session && session.accounts);
     S.books = {};
     var selected = Number(session && session.selectedAccount) || 0;
@@ -8582,6 +8585,7 @@
       funded.prop.label = "Funded (Practice)";
     }
     S.accounts.push(funded);
+    S.accountStageFilter = "funded";
     ensureBook(n);
     selectAccount(n);
     paintSpend(S.accounts);
@@ -8802,9 +8806,22 @@
     var host = $("acct-list");
     var mobileList = $("bt-m-acct-list");
     if (!host && !mobileList) return;
-    var list = (S.accounts || []).slice().sort(function (a, b) { return a.n - b.n; });
+    var selected = accountByN(S.selectedAccount);
+    var stage = S.accountStageFilter || (selected && selected.stage === "funded" ? "funded" : "eval");
+    var accounts = S.accounts || [];
+    var fundedCount = accounts.filter(function (acct) { return acct.stage === "funded"; }).length;
+    document.querySelectorAll("[data-account-stage]").forEach(function (btn) {
+      var funded = btn.getAttribute("data-account-stage") === "funded";
+      var label = funded ? "Funded" : "Evals";
+      var count = funded ? fundedCount : accounts.length - fundedCount;
+      btn.textContent = label + " (" + count + ")";
+      btn.setAttribute("aria-pressed", String(funded === (stage === "funded")));
+    });
+    var list = accounts.filter(function (acct) {
+      return (acct.stage === "funded") === (stage === "funded");
+    }).sort(function (a, b) { return a.n - b.n; });
     if (!list.length) {
-      var empty = "<p class=\"note\">No eval accounts yet.</p>";
+      var empty = "<p class=\"note\">" + (stage === "funded" ? "No funded accounts yet." : "No eval accounts yet.") + "</p>";
       if (host) host.innerHTML = empty;
       if (mobileList) mobileList.innerHTML = empty;
       return;
@@ -9847,6 +9864,7 @@
     var acct = makeAccount(fields, n, started);
     if (!S.accounts) S.accounts = [];
     S.accounts.push(acct);
+    S.accountStageFilter = "eval";
     ensureBook(n);
     var dialog = $("eval-dialog");
     if (dialog && dialog.close) dialog.close();
@@ -12590,6 +12608,13 @@
         if (!card) return;
         selectAccount(Number(card.getAttribute("data-acct-pick")));
     }
+    document.querySelectorAll("[data-account-stage]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        S.accountStageFilter = btn.getAttribute("data-account-stage");
+        renderAccountList();
+        if ($("acct-scroll")) $("acct-scroll").scrollTop = 0;
+      });
+    });
     if ($("acct-list")) $("acct-list").addEventListener("click", onAccountListClick);
     if ($("bt-m-acct-list")) $("bt-m-acct-list").addEventListener("click", onAccountListClick);
     ["acct-add", "blown-add", "prop-add"].forEach(function (id) {
