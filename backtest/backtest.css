@@ -1960,8 +1960,8 @@ body:not(.bt-mode-replay) .bt-fab { display: none !important; }
   border-radius: 12px;
   color: inherit;
   font: inherit;
-  cursor: pointer;
 }
+.bt-acct-card[data-acct-pick] { cursor: pointer; }
 .bt-acct-card.is-on { background: var(--accent-soft); border-color: var(--accent); }
 .bt-acct-card-top {
   display: flex;

@@ -983,7 +983,7 @@
     paintOrderUnits();
     var pos = S.engine && S.engine.position;
     var atEnd = !S.bars.length || S.cursor >= endLimitIndex();
-    var locked = selectedBlown();
+    var locked = !!accountOrderBlock();
     var flatBlocked = !pos && (atEnd || locked || !S.bars.length);
     var qty = Math.max(0, Math.round(Number(S.settings.contracts) || 0));
     var noSize = !(qty >= 1);
@@ -1356,6 +1356,7 @@
 
   function renderLive() {
     syncSelectedBook();
+    reviewAccounts();
     renderClock();
     updateBadge();
     renderTicket();
@@ -1363,7 +1364,7 @@
     renderPositions();
     renderOrders();
     syncBookChrome();
-    renderProp();
+    renderProp(true);
     renderSessionTitle();
     renderAccountSwitcher();
     var resultsPanel = $("panel-results");
@@ -2796,8 +2797,9 @@
       noteUndo();
       return;
     }
-    if (selectedBlown()) {
-      setStatus("This account is blown. Order entry is locked. Add another account to keep trading.");
+    var accountBlock = accountOrderBlock();
+    if (accountBlock) {
+      setStatus(accountBlock);
       renderTicket();
       return;
     }
@@ -3127,9 +3129,9 @@
     return engine.evaluateProp((S.engine && S.engine.trades) || [], opts);
   }
 
-  function renderProp() {
+  function renderProp(accountsReviewed) {
     if (!$("prop-status")) return;
-    reviewAccounts();
+    if (!accountsReviewed) reviewAccounts();
     var view = currentPropView();
     var acct = accountByN(S.selectedAccount);
     var status = view.status === "Failed" ? "Blown" : view.status;
@@ -3534,6 +3536,7 @@
     loadAccounts(session);
     var selectedAcct = accountByN(S.selectedAccount);
     if (selectedAcct && selectedAcct.firm !== "none") S.prop = propFromAccount(selectedAcct);
+    else if (S.accounts.length && !selectedAcct) S.prop = engine.defaultProp();
   }
 
   function holdForDataset(session) {
@@ -6443,8 +6446,8 @@
       pop.hidden = true;
       if (gear) gear.setAttribute("aria-expanded", "false");
     });
-    if ($("activate-funded")) $("activate-funded").addEventListener("click", activateFundedPractice);
-    if ($("activate-funded-results")) $("activate-funded-results").addEventListener("click", activateFundedPractice);
+    if ($("activate-funded")) $("activate-funded").addEventListener("click", function () { activateFundedPractice(); });
+    if ($("activate-funded-results")) $("activate-funded-results").addEventListener("click", function () { activateFundedPractice(); });
     if ($("request-payout")) $("request-payout").addEventListener("click", function () { openPayoutDialog(S.selectedAccount); });
     if ($("request-payout-results")) $("request-payout-results").addEventListener("click", function () { openPayoutDialog(S.selectedAccount); });
     if ($("payout-cancel")) $("payout-cancel").addEventListener("click", closePayoutDialog);
@@ -7772,16 +7775,16 @@
 
   function focusAccount(n) {
     var acct = accountByN(n);
-    if (!acct) return;
+    if (n && (!acct || passedEvaluation(acct))) return;
     if (Number(n) !== Number(S.selectedAccount)) {
       syncSelectedBook();
       S.selectedAccount = Number(n);
-      var book = ensureBook(n);
+      var book = acct ? ensureBook(n) : null;
       if (S.engine) {
-        S.engine.position = book.position || null;
-        S.engine.pending = book.pending || null;
+        S.engine.position = book ? book.position : null;
+        S.engine.pending = book ? book.pending : null;
       }
-      S.prop = propFromAccount(acct);
+      S.prop = acct ? propFromAccount(acct) : engine.defaultProp();
       writeProp();
     }
   }
@@ -7804,9 +7807,7 @@
         S.engine.position = null;
         S.engine.pending = null;
       }
-      var next = S.accounts.slice().sort(function (a, b) { return a.n - b.n; })[0];
-      S.selectedAccount = 0;
-      focusAccount(next.n);
+      focusAccount(restoredAccount(0));
     }
     renderLive();
     saveSession();
@@ -7848,19 +7849,17 @@
     S.accounts = normalizeAccounts(session && session.accounts);
     S.books = {};
     var selected = Number(session && session.selectedAccount) || 0;
-    if (!S.accounts.some(function (acct) { return acct.n === selected; })) {
-      selected = S.accounts.length ? latestOf(S.accounts).n : 0;
-    }
-    S.selectedAccount = selected;
     S.accounts.forEach(function (acct) {
       var position = acct.position || null;
       if (acct.n === selected && !position && session && session.position) position = session.position;
       if (position && position.attempt == null) position.attempt = acct.n;
       S.books[acct.n] = { position: position, pending: acct.pending || null };
     });
-    if (S.engine && selected && S.books[selected]) {
-      S.engine.position = S.books[selected].position;
-      S.engine.pending = S.books[selected].pending;
+    S.selectedAccount = restoredAccount(selected);
+    var book = S.books[S.selectedAccount];
+    if (S.engine && (book || S.accounts.length)) {
+      S.engine.position = book ? book.position : null;
+      S.engine.pending = book ? book.pending : null;
     }
   }
 
@@ -8009,6 +8008,7 @@
 
   function visibleTrades() {
     if (S.selectedAccount) return accountTrades(S.selectedAccount);
+    if (S.accounts && S.accounts.length) return [];
     return (S.engine && S.engine.trades) || [];
   }
 
@@ -8096,8 +8096,10 @@
         if (acct.n === S.selectedAccount && S.engine) S.engine.pending = null;
         syncSelectedBook();
         changed = true;
-      } else if (view.passed) {
+      } else if (view.passed && !ensureBook(acct.n).position) {
         acct.status = "Passed";
+        ensureBook(acct.n).pending = null;
+        if (acct.n === S.selectedAccount && S.engine) S.engine.pending = null;
         acct.endedAt = barT;
         if (!(Number(acct.activationFee) > 0)) {
           var due = catalogActivationFee(acct);
@@ -8106,12 +8108,34 @@
         changed = true;
       }
     });
+    if (passedEvaluation(accountByN(S.selectedAccount))) {
+      focusAccount(restoredAccount(S.selectedAccount));
+      syncLines();
+      changed = true;
+    }
     if (changed && !S.booting) scheduleSave();
   }
 
-  function selectedBlown() {
+  function passedEvaluation(acct) {
+    return !!(acct && acct.stage !== "funded" && acct.status === "Passed");
+  }
+
+  function restoredAccount(n) {
+    var acct = accountByN(n);
+    if (acct && !passedEvaluation(acct)) return acct.n;
+    var active = latestOf((S.accounts || []).filter(function (item) {
+      return !passedEvaluation(item) && item.status !== "Blown";
+    }));
+    return active ? active.n : 0;
+  }
+
+  function accountOrderBlock() {
     var acct = accountByN(S.selectedAccount);
-    return !!(acct && acct.status === "Blown");
+    if (acct && acct.status === "Blown") return "This account is blown. Add another account to keep trading.";
+    if (passedEvaluation(acct) || (!acct && S.accounts && S.accounts.length)) {
+      return "Open Accounts to select, activate, or add an account before trading.";
+    }
+    return "";
   }
 
   function wholeDollars(value) {
@@ -8122,9 +8146,7 @@
   function canFund(acct) {
     if (!acct || !acct.firm || acct.firm === "none") return false;
     if (acct.stage === "funded" || acct.activated || acct.frozen || acct.status === "Blown") return false;
-    if (acct.status === "Passed") return true;
-    var view = evalAccount(acct);
-    return !!(view && view.passed && !view.failed);
+    return passedEvaluation(acct);
   }
 
   function payoutRulesFor(acct) {
@@ -8447,7 +8469,7 @@
     if (!acct) return null;
     var nodes = [];
     var propAmt = $("prop-activate-amt");
-    if (propAmt) nodes.push(propAmt);
+    if (propAmt && acct.n === S.selectedAccount) nodes.push(propAmt);
     document.querySelectorAll("[data-amt-for='activation']").forEach(function (el) {
       if (String(el.getAttribute("data-acct") || "") === String(acct.n)) nodes.push(el);
     });
@@ -8496,32 +8518,20 @@
     return true;
   }
 
-  function activateFundedPractice() {
-    var acct = accountByN(S.selectedAccount);
+  function activateFundedPractice(evalId) {
+    var acct = accountByN(evalId || S.selectedAccount);
     if (!canFund(acct)) return;
-    var wasPassed = acct.status === "Passed" || !!(evalAccount(acct).passed);
-    if (S.engine && S.engine.position && S.bars[S.cursor] && acct.n === S.selectedAccount) {
-      engine.closeManual(S.engine, S.bars[S.cursor], S.cursor);
-      syncSelectedBook();
-    }
-    var view = evalAccount(acct);
-    if (view.failed || (!view.passed && !wasPassed)) {
-      renderLive();
-      setStatus("This eval has not met every passing term.");
-      return;
-    }
-    acct.status = "Passed";
     acct.stage = "eval";
     acct.frozen = true;
     acct.activated = true;
     var fee = activationFeeDue(acct);
     if (!(fee > 0) && acct.firm === "topstep") fee = 149;
     recordActivationCharge(acct, fee);
-    acct.endedAt = S.bars[S.cursor] ? S.bars[S.cursor].t : acct.endedAt;
+    acct.endedAt = acct.endedAt || (S.bars[S.cursor] ? S.bars[S.cursor].t : null);
     var book = ensureBook(acct.n);
     book.position = null;
     book.pending = null;
-    if (S.engine) {
+    if (S.engine && acct.n === S.selectedAccount) {
       S.engine.position = null;
       S.engine.pending = null;
     }
@@ -8581,9 +8591,9 @@
   }
 
   function advanceAll(from, to) {
-    if (S.selectedAccount && S.engine) {
+    if (S.engine) {
       (S.accounts || []).forEach(function (acct) {
-        if (acct.n === S.selectedAccount || acct.frozen) return;
+        if (acct.n === S.selectedAccount || acct.frozen || passedEvaluation(acct)) return;
         var book = ensureBook(acct.n);
         var state = {
           pointValue: S.engine.pointValue,
@@ -8604,17 +8614,9 @@
 
   function selectAccount(n) {
     var acct = accountByN(n);
-    if (!acct) return;
+    if (!acct || passedEvaluation(acct)) return;
     if (n !== S.selectedAccount) {
-      syncSelectedBook();
-      S.selectedAccount = n;
-      var book = ensureBook(n);
-      if (S.engine) {
-        S.engine.position = book.position;
-        S.engine.pending = book.pending;
-      }
-      S.prop = propFromAccount(acct);
-      writeProp();
+      focusAccount(n);
       syncLines();
     }
     closeAccountPanel();
@@ -8626,21 +8628,9 @@
     return engine.spendBreakdown(list).total;
   }
 
-  function spendText(list) {
-    var parts = engine.spendBreakdown(list);
-    return "<div class=\"bt-acct-summary\">" +
-      "<p class=\"bt-acct-summary-kicker\">SUMMARY</p>" +
-      roiMarkup(list) +
-      "<ul class=\"bt-acct-summary-spent\">" +
-      "<li><span>Spent on evals</span><strong>" + esc(engine.money(parts.evals)) + "</strong></li>" +
-      "<li><span>Spent on activations</span><strong>" + esc(engine.money(parts.activations)) + "</strong></li>" +
-      "<li><span>Total spent on prop firms</span><strong>" + esc(engine.money(parts.total)) + "</strong></li>" +
-      "</ul></div>";
-  }
-
   function paintSpend(list) {
     var parts = engine.spendBreakdown(list);
-    var html = document.body.classList.contains("bt-mobile-replay") ? mobileSummaryMarkup(list) : spendText(list);
+    var html = accountSummaryMarkup(list);
     var spent = $("acct-spent");
     if (spent) spent.innerHTML = html;
     var results = $("results-spend");
@@ -8715,26 +8705,6 @@
     renderAccountSwitcher();
     renderPropCharges();
     scheduleSave();
-  }
-
-  function chargeRowHtml(acct, kind, amount, verb, label) {
-    var shown = chargeLabel(amount);
-    var raw = amount == null || !isFinite(Number(amount)) ? "" : String(Number(amount));
-    return "<div class=\"bt-charge\">" +
-      "<label class=\"bt-charge-amt\">$ <input type=\"number\" min=\"0\" step=\"0.01\" inputmode=\"decimal\" data-amt-for=\"" + kind + "\" data-acct=\"" + acct.n + "\" value=\"" + esc(raw) + "\" aria-label=\"" + esc(label) + "\"></label>" +
-      "<button type=\"button\" class=\"btn bt-charge-btn\" data-charge=\"" + kind + "\" data-acct=\"" + acct.n + "\">" + esc(verb) + " (+" + esc(shown) + ")</button></div>";
-  }
-
-  function chargeControlHtml(acct) {
-    var flags = chargeFlags(acct);
-    var html = "";
-    if (flags.month) {
-      html += "<p class=\"bt-months\">Months paid: " + flags.months.n + " · " + esc(chargeLabel(flags.months.sum)) + "</p>";
-      html += chargeRowHtml(acct, "month", acct.monthPrice != null ? acct.monthPrice : acct.cost, "Add month", "Month price");
-    }
-    if (flags.reset) html += chargeRowHtml(acct, "reset", acct.resetFee, "Reset", "Reset fee");
-    if (flags.activation && !canFund(acct)) html += chargeRowHtml(acct, "activation", acct.activationFee, "Activate", "Activation fee");
-    return html;
   }
 
   function setChargeButton(id, verb, amount) {
@@ -8840,6 +8810,7 @@
       return;
     }
     var cards = list.map(function (acct) {
+      var passed = passedEvaluation(acct);
       var on = acct.n === S.selectedAccount;
       var funded = acct.stage === "funded" && acct.status !== "Blown";
       var pill = acct.status === "Passed" || funded ? "ok" : acct.status === "Blown" ? "bad" : "warn";
@@ -8847,7 +8818,7 @@
       var bal = evalAccount(acct).balance;
       var payBtn = payoutButtonState(acct);
       var payout = "";
-      if (payBtn.show) {
+      if (acct.stage === "funded" && payBtn.show) {
         payout = "<div class=\"bt-fund-row\">" +
           "<button type=\"button\" class=\"btn bt-pay-btn\" data-request-payout=\"" + acct.n + "\"" + (payBtn.enabled ? "" : " disabled") +
           (payBtn.note ? " title=\"" + esc(payBtn.note) + "\"" : "") + ">Request Payout</button>" +
@@ -8855,15 +8826,12 @@
           "</div>";
       }
       var fund = "";
-      if (canFund(acct)) {
-        var fee = Math.max(0, Number(acct.activationFee) || 0);
-        if (!(fee > 0)) fee = catalogActivationFee(acct);
-        if (!(fee > 0) && acct.firm === "topstep") fee = 149;
+      if (passed && canFund(acct)) {
         fund = "<div class=\"bt-fund-row\">" +
-          "<label class=\"bt-charge-amt\">$ <input type=\"number\" min=\"0\" step=\"0.01\" inputmode=\"decimal\" data-amt-for=\"activation\" data-acct=\"" + acct.n + "\" value=\"" + esc(String(fee)) + "\" aria-label=\"Activation fee\"></label>" +
           "<button type=\"button\" class=\"btn primary bt-fund-btn\" data-activate-funded=\"" + acct.n + "\">Activate Funded</button></div>";
       }
-      return "<article class=\"bt-acct-card" + (on ? " is-on" : "") + "\" data-acct-pick=\"" + acct.n + "\" tabindex=\"0\" role=\"button\"" + (on ? " aria-current=\"true\"" : "") + ">" +
+      var pick = passed ? "" : " data-acct-pick=\"" + acct.n + "\" tabindex=\"0\" role=\"button\"";
+      return "<article class=\"bt-acct-card" + (on ? " is-on" : "") + "\"" + pick + (on ? " aria-current=\"true\"" : "") + ">" +
         "<div class=\"bt-acct-card-top\"><strong>" + esc(accountTitle(acct)) + "</strong>" +
         "<button type=\"button\" class=\"bt-acct-delete\" data-acct-delete=\"" + acct.n + "\" aria-label=\"Delete " + esc(acct.nickname || ("Eval " + acct.n)) + "\" title=\"Delete account\">🗑</button>" +
         "<span class=\"bt-pill " + pill + "\">" + esc(pillText) + "</span></div>" +
@@ -8872,8 +8840,7 @@
         "<p class=\"bt-acct-meta\">ACCT " + esc(acct.id) + "</p>" +
         "<p class=\"bt-acct-meta\">BAL " + esc(engine.money(bal)) + "</p>" +
         fund +
-        payout +
-        chargeControlHtml(acct) + "</article>";
+        payout + "</article>";
     }).join("");
     if (host) host.innerHTML = cards;
     if (mobileList) mobileList.innerHTML = cards;
@@ -9752,8 +9719,7 @@
       if (prev.position && prev.position.attempt == null) prev.position.attempt = acct.n;
       S.books[acct.n] = { position: prev.position, pending: prev.pending };
     });
-    var selected = Number(session.selectedAccount) || 0;
-    if (!accountByN(selected)) selected = S.accounts.length ? latestOf(S.accounts).n : 0;
+    var selected = restoredAccount(Number(session.selectedAccount) || 0);
     S.selectedAccount = selected;
     if (S.engine) {
       var book = selected ? S.books[selected] : null;
@@ -10053,7 +10019,7 @@
     }
   }
 
-  function mobileSummaryMarkup(list) {
+  function accountSummaryMarkup(list) {
     var roi = engine.roiSummary(list || []);
     var parts = engine.spendBreakdown(list || []);
     var cls = roi.net < 0 ? " is-down" : " is-up";
@@ -10072,7 +10038,7 @@
 
   function paintMobileAccountExtras() {
     var roi = $("bt-m-roi");
-    if (roi) roi.innerHTML = mobileSummaryMarkup(S.accounts);
+    if (roi) roi.innerHTML = accountSummaryMarkup(S.accounts);
     var hist = $("bt-m-payhist");
     if (!hist) return;
     var acct = accountByN(S.selectedAccount);
@@ -12603,8 +12569,7 @@
           event.stopPropagation();
           event.preventDefault();
           var fundN = Number(fundBtn.getAttribute("data-activate-funded"));
-          if (fundN && fundN !== S.selectedAccount) selectAccount(fundN);
-          activateFundedPractice();
+          if (fundN) activateFundedPractice(fundN);
           return;
         }
         var chargeBtn = event.target.closest ? event.target.closest("[data-charge]") : null;
