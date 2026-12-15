@@ -54,6 +54,104 @@
   var deck, round, correct, streak, answered, chart;
   var priceFormat = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+  // Freeze levels at the decision close. Process the reveal chronologically.
+  function replayEntry(read){
+    const bars=read.candles, future=read.future, end=bars[bars.length-1].close;
+    const kind=read.answer, range=kind==="mixed", impulse=kind==="impulse";
+    let up=kind==="up", high,low;
+    if(kind==="up" || kind==="down"){
+      high=read.marks.filter(m=>m.above).slice(-1)[0].price;
+      low=read.marks.filter(m=>!m.above).slice(-1)[0].price;
+    }else{
+      const start=range?read.focusIndex:impulse?read.readStart:read.poleEnd+1;
+      const section=bars.slice(start);
+      high=Math.max(...section.map(b=>b.high));
+      low=Math.min(...section.map(b=>b.low));
+      if(!range)up=(impulse?end:bars[read.poleEnd].close)>bars[read.readStart].close;
+    }
+    const plan={high,low,side:range?0:up?1:-1};
+    const pass=why=>Object.assign(plan,{why});
+    if(!(high>low))return pass("No clear levels.");
+    let broken=!range && (up?end>high:end<low);
+    if(broken)plan.breakBar=36;
+    for(let i=0;i<future.length;i++){
+      const b=future[i];
+      if(!plan.side){
+        if(b.close>high)plan.side=1;
+        else if(b.close<low)plan.side=-1;
+        else continue;
+      }
+      const s=plan.side, level=s>0?high:low;
+      if(s*(b.close-(s>0?low:high))<0)return pass("Price closed beyond the opposite swing.");
+      if(!broken){
+        if(s*(b.close-level)>0){broken=true;plan.breakBar=37+i;}
+        continue;
+      }
+      if(s*(b.close-level)<=0)return pass("Price closed back through the breakout level.");
+      const stop=s>0?b.low:b.high;
+      if(s*(stop-level)>0)continue;
+      if(i+1>=future.length)return pass("The retest held, but the next open is outside the replay.");
+      const entry=future[i+1].open;
+      if(s*(entry-level)<=0)return pass("The next open lost the level.");
+      return Object.assign(plan,{entry,stop,target:entry+(entry-stop),bar:38+i});
+    }
+    return pass(broken?"No later candle retested the level and held.":"No breakout close.");
+  }
+
+  const replayBox=document.getElementById("entry-replay");
+  function showReplay(){
+    const p=chart.plan=replayEntry(chart);
+    const fmt=n=>priceFormat.format(n);
+    const side=p.side>0?"Long":"Short";
+    const trigger=p.side===0?"above "+fmt(p.high)+" or below "+fmt(p.low):
+      p.side>0?"above "+fmt(p.high):"below "+fmt(p.low);
+    replayBox.hidden=false;
+    replayBox.replaceChildren();
+    const title=document.createElement("strong");
+    title.textContent=p.bar?"Simulated "+side.toLowerCase()+" · bar "+p.bar+" open at "+fmt(p.entry):"No entry · "+p.why;
+    replayBox.appendChild(title);
+    const desc=document.createElement("div");
+    desc.textContent=p.bar?"Bar "+p.breakBar+" closed "+trigger+". Bar "+(p.bar-1)+" retested and held.":"Watch for a close "+trigger+", then a retest.";
+    replayBox.appendChild(desc);
+    if(p.bar){
+      const levels=document.createElement("div");
+      levels.textContent="Stop "+fmt(p.stop)+" · Target "+fmt(p.target)+" (1R)";
+      replayBox.appendChild(levels);
+    }
+  }
+
+  function drawReplay(p,ctx,x,y,right,ink,bg,upColor,downColor){
+    ctx.save();
+    ctx.font="bold 10px system-ui";
+    ctx.textAlign="right";
+    ctx.textBaseline="middle";
+    const edge=x(35)+(x(36)-x(35))/2;
+    function line(value,label,color,start,offset){
+      const py=y(value);
+      ctx.strokeStyle=color;
+      ctx.lineWidth=1.5;
+      ctx.setLineDash(label==="Entry"?[]:[4,2]);
+      ctx.beginPath();ctx.moveTo(start,py);ctx.lineTo(right,py);ctx.stroke();
+      ctx.setLineDash([]);
+      const ly=py+offset;
+      ctx.strokeStyle=bg;ctx.lineWidth=3;
+      ctx.strokeText(label,edge-4,ly);
+      ctx.fillStyle=color;ctx.fillText(label,edge-4,ly);
+    }
+    if(p.bar){
+      const space=Math.max(0,14-Math.abs(y(p.entry)-y(p.stop)));
+      line(p.stop,"Stop",downColor,edge,space*p.side);
+      line(p.target,"1R",upColor,edge,-space*p.side);
+      line(p.entry,"Entry",ink,edge,0);
+      ctx.beginPath();ctx.arc(x(p.bar-1),y(p.entry),4,0,Math.PI*2);
+      ctx.fillStyle=ink;ctx.fill();ctx.strokeStyle=bg;ctx.lineWidth=1.5;ctx.stroke();
+    }else if(p.high>p.low){
+      if(p.side>=0)line(p.high,"Break ↑",ink,edge,p.side?0:-6);
+      if(p.side<=0)line(p.low,"Break ↓",ink,edge,p.side?0:6);
+    }
+    ctx.restore();
+  }
+
   function draw() {
     if (!context || !chart) return;
     var width = canvas.clientWidth;
@@ -76,6 +174,10 @@
     if (realMode && !playbookMode && !structureMode) {
       min = Math.min(min, chart.target, chart.failure);
       max = Math.max(max, chart.target, chart.failure);
+    }
+    if(structureMode && answered && chart.plan && chart.plan.bar){
+      min=Math.min(min,chart.plan.stop,chart.plan.target);
+      max=Math.max(max,chart.plan.stop,chart.plan.target);
     }
     var margin = Math.max(0.25, (max - min) * 0.17);
     min -= margin;
@@ -182,6 +284,7 @@
     if (!answered && !structureMode) return;
     context.fillStyle = marker;
     if(structureMode && answered){
+      if(chart.plan)drawReplay(chart.plan,context,x,y,right,ink,background,up,down);
       context.save();
       context.strokeStyle=ink;
       context.globalAlpha=0.65;
@@ -272,6 +375,7 @@
   }
 
   function showRound() {
+    replayBox.hidden=true;
     answered = false;
     chart = realMode ? history.chart(realData, deck[round]) : model.buildChart(deck[round], level, Math.random);
     canvas.setAttribute("aria-label", "Candlestick chart for round " + (round + 1));
@@ -454,6 +558,7 @@
   }
 
   function explainRead(selected,grade) {
+    showReplay();
     const bars=chart.candles, type=chart.answer, labels=history.structureLabels;
     const fmt=v=>priceFormat.format(v);
     const end=bars[bars.length-1].close;
@@ -509,29 +614,19 @@
       const focus=bars.slice(chart.focusIndex);
       range={low:Math.min(...focus.map(b=>b.low)),high:Math.max(...focus.map(b=>b.high))};
       line("Wait at bar 36.","No clear direction yet. Watch for a close below "+fmt(range.low)+" or above "+fmt(range.high)+", then see if it holds.");
-    }else if(selected===type){
-      if(type==="impulse"){
-        line("Practice plan · Wait.","Avoid chasing. Look for "+(up?"a higher dip, then a push above the last peak.":"a lower peak, then a drop below the last dip."));
-      }else if(chart.alignment && (chart.alignment!=="aligned" || !chart.confirmed)){
-        line("Practice plan · Wait.",!chart.confirmed?
-          "Look for two closes "+(up?"above ":"below ")+fmt(up?highs[0].price:lows[0].price)+" to confirm follow-through.":
-          "Watch for a fresh close "+(up?"above ":"below ")+fmt(level)+" and a retest that holds.");
-      }else if((up?1:-1)*(level-invalid)<=0){
-        line("Practice plan · Pass.","The last swings overlap. Wait for a clearer level.");
-      }else{
-        const side=up?"above ":"below ", opposite=up?"below ":"above ";
-        const cleared=up?end>level:end<level;
-        line("Practice plan · "+(up?"Long":"Short"),(cleared?"Price has cleared "+fmt(level)+". ":"Wait for a close "+side+fmt(level)+". ")+
-          "Enter only if a later candle retests that level and closes "+side+"it.");
-        line("Risk.","Cancel before entry on a close "+opposite+fmt(invalid)+". Stop at the retest candle’s "+(up?"low.":"high.")+" Target the same distance as your risk.");
-      }
+    }else if(type==="impulse"){
+      line("At bar 36.","Wait for a break and retest of the impulse extreme.");
     }else if(type==="up"||type==="down"){
-      line("Clue at bar 36.",trendClue(bars,up?highs[1]:lows[1],up,fmt));
-    }else if(level!==undefined){
-      line("Watch.","A close "+(up?"above ":"below ")+fmt(level)+" supports continuation. A close "+(up?"below ":"above ")+fmt(invalid)+" weakens the read.");
+      line("At bar 36.",trendClue(bars,up?highs[1]:lows[1],up,fmt));
     }else{
-      line("Watch.",type==="impulse"?"One fast leg can end before a trend forms. Look for a pullback and a second push.":"Compare peaks with peaks and dips with dips. Both pairs need to agree.");
+      line("At bar 36.","Watch for a close "+(up?"above ":"below ")+fmt(level)+" and a retest.");
     }
+    const jump=document.createElement("button");
+    jump.className="drill-next";
+    jump.type="button";
+    jump.textContent=chart.plan.bar?"Show entry on chart":"Show why there was no entry";
+    jump.onclick=()=>canvas.scrollIntoView({block:"center"});
+    feedback.appendChild(jump);
     line("Next 12 bars · unscored.",describeOutcome(chart.future,end,up,range,fmt));
     const details=document.createElement("details");
     details.className="drill-data";
