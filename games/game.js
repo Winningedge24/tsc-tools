@@ -49,7 +49,6 @@
   var skipReveal = document.createElement("button");
   var reads;
   var feedback = document.getElementById("feedback");
-  var coach = window.makeReadCoach(feedback);
   var next = document.getElementById("next");
   var table = document.getElementById("candle-data");
   var deck, round, correct, streak, answered, chart;
@@ -284,7 +283,6 @@
     modeButton.value = structureMode ? "structure" : playbookMode ? "playbook" : realMode ? "breakout" : "simulated";
     round = correct = streak = 0;
     reads = 0;
-    coach.reset();
     showLevels();
     answers.replaceChildren();
     var historicalLabels = structureMode ? history.structureLabels : playbookMode ? history.playbookLabels : history.labels;
@@ -307,14 +305,56 @@
     showRound();
   }
 
-  function answer(choice, reviewed) {
-    if (answered || coach.active) return;
-    if (structureMode && choice && !reviewed) {
-      choices.forEach(function(button){button.disabled=true;});
-      skipReveal.disabled=true;
-      coach.ask(chart.candles,chart.marks,chart.answer,chart.readStart,chart.poleEnd,function(){answer(choice,true);});
-      return;
+  function explainRead(selected) {
+    const bars=chart.candles, type=chart.answer, labels=history.structureLabels;
+    const fmt=v=>priceFormat.format(v);
+    const end=bars[bars.length-1].close;
+    const highs=chart.marks.filter(m=>m.above), lows=chart.marks.filter(m=>!m.above);
+    const line=(name,text)=>{
+      const row=document.createElement("div"), title=document.createElement("strong");
+      row.style.marginTop="0.5em";
+      title.textContent=name+" ";
+      row.append(title,document.createTextNode(text));
+      feedback.appendChild(row);
+    };
+    feedback.textContent="";
+    line(!selected?"Skipped.":selected===type?"Correct.":"You chose "+labels[selected]+".","The drill reads this as "+labels[type]+".");
+    let evidence,lesson,check;
+    if(type==="up"||type==="down"){
+      const up=type==="up", pivot=up?lows[1]:highs[1];
+      const pair=points=>points.map(m=>"bar "+(m.bar+1)+" ("+fmt(m.price)+")").join(" to ");
+      evidence="Compare peaks from "+pair(highs)+", then dips from "+pair(lows)+". Both stepped "+(up?"up":"down")+".";
+      lesson=(selected==="mixed"?"The middle can look choppy. ":"")+
+        (up?"The pullback stopped above the previous dip. Buyers stepped in at a higher price.":"The bounce stopped below the previous peak. Sellers stepped in at a lower price.")+
+        " A close "+(up?"below ":"above ")+fmt(pivot.price)+" would break that swing. A wick alone doesn’t count here.";
+      const broken=chart.future.findIndex(b=>up?b.close<pivot.price:b.close>pivot.price);
+      check=broken<0?"No close broke that swing.":"Candle "+(broken+1)+" of the next 12 broke that swing on a close. That weakens the earlier read without proving a reversal.";
+    }else if(type==="flag"||type==="pennant"){
+      const push=chart.poleEnd, up=bars[push].close>bars[chart.readStart].close;
+      const pause=bars.slice(push+1);
+      const edge=up?Math.max(...pause.map(b=>b.high)):Math.min(...pause.map(b=>b.low));
+      evidence="Price pushed "+(up?"up":"down")+" from bar "+(chart.readStart+1)+" to "+(push+1)+". "+
+        (type==="flag"?"During the pause, the peaks and dips drifted back along nearly parallel lines.":"During the pause, the peaks fell and the dips rose. The gap narrowed.");
+      lesson="Compare the two edges of the pause. Parallel edges suggest a flag. Edges that squeeze together suggest a pennant. A close "+(up?"above ":"below ")+fmt(edge)+" would clear the pause in the original direction.";
+      const cleared=chart.future.findIndex(b=>up?b.close>edge:b.close<edge);
+      check=cleared<0?"No close cleared that edge.":"Candle "+(cleared+1)+" of the next 12 closed beyond that edge.";
+    }else if(type==="impulse"){
+      const start=bars[chart.readStart].close,up=end>start;
+      evidence="From bar "+(chart.readStart+1)+" to 36, price moved "+fmt(Math.abs(end-start))+" points "+(up?"up":"down")+" with little backtracking between closes.";
+      lesson="Speed shows a strong push. To call it a trend, look for "+(up?"a higher dip followed by a higher peak.":"a lower peak followed by a lower dip.")+" A single candle against the move doesn’t settle it.";
+    }else{
+      evidence=chart.explanation.split(" Marked peaks")[0].replace("Check the full window from bar 1 to 36. ","");
+      lesson="Compare the last two peaks, then the last two dips. Check that both pairs step together and the full move backs them up. When those clues disagree, waiting is reasonable.";
     }
+    line("What stands out.",evidence);
+    line("What to watch.",lesson);
+    const move=chart.future[chart.future.length-1].close-end;
+    line("Next 12 bars.",(check?check+" ":"")+"Price finished "+(move===0?"unchanged.":fmt(Math.abs(move))+" points "+(move>0?"higher.":"lower.")));
+    if(round+1===deck.length)line("Final score.",reads?correct+" of "+reads+" scored reads.":"All rounds skipped.");
+  }
+
+  function answer(choice) {
+    if (answered) return;
     answered = true;
     skipReveal.disabled = true;
     var selected = choice ? choice.dataset.answer : "";
@@ -332,9 +372,11 @@
     if (realMode) {
       var historicalLabels = structureMode ? history.structureLabels : playbookMode ? history.playbookLabels : history.labels;
       var explanation = structureMode ? chart.explanation : playbookMode ? playbookFeedback() : breakoutFeedback();
+      if (structureMode) explainRead(selected);
+      else {
       var historicalMessage = (!choice ? "Skipped. " : right ? "Correct. " : "Incorrect. You chose " + historicalLabels[selected] + ". ") +
         historicalLabels[chart.answer] + ". " + explanation + " The shaded area shows all 12 subsequent candles.";
-      if (playbookMode || structureMode) {
+      if (playbookMode) {
         var move = chart.future[chart.future.length - 1].close - chart.candles[chart.candles.length - 1].close;
         historicalMessage += " After 12 candles, price closed " + (move === 0 ? "unchanged." :
           priceFormat.format(Math.abs(move)) + " points " + (move > 0 ? "higher." : "lower."));
@@ -346,8 +388,9 @@
       if (!right) {
         var review = document.createElement("p");
         review.className = "chart-review";
-        review.textContent = structureMode ? history.hints[selected || chart.answer] : playbookMode ? playbookClues() : breakoutClues(selected);
+        review.textContent = playbookMode ? playbookClues() : breakoutClues(selected);
         feedback.appendChild(review);
+      }
       }
       canvas.setAttribute("aria-label", "Historical chart with 12 subsequent candles revealed. " + explanation);
       paintCandleTable();
@@ -355,7 +398,10 @@
       next.hidden = false;
       updateStats();
       draw();
-      next.focus();
+      if(structureMode) {
+        next.focus({preventScroll:true});
+        feedback.scrollIntoView({block:"nearest"});
+      } else next.focus();
       return;
     }
     var pattern = model.patterns[chart.answer];
@@ -623,7 +669,7 @@
     choices[0].focus();
   });
   document.addEventListener("keydown", function (event) {
-    if (coach.active || answered || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+    if (answered || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         event.target.closest("input, select, textarea, [contenteditable]")) return;
     var key = Number(event.key);
     if (key >= 1 && key <= choices.length && event.key.length === 1) answer(choices[key - 1]);
