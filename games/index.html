@@ -9,14 +9,14 @@
   <link rel="stylesheet" href="../assets/site.css?v=19">
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
-  <link rel="stylesheet" href="game.css?v=7">
+  <link rel="stylesheet" href="game.css?v=8">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer src="../backtest/store.js?v=25"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="patterns.js?v=1"></script>
-  <script defer src="history.js?v=3"></script>
-  <script defer src="game.js?v=8"></script>
+  <script defer src="history.js?v=4"></script>
+  <script defer src="game.js?v=9"></script>
 </head>
 <body data-page="games">
   <a class="skip" href="#content">Skip to content</a>
@@ -73,6 +73,18 @@
           <h2>Historical Price Action</h2>
           <p>Read real candles, choose an outcome or skip, and review the next 12 bars.</p>
         </a>
+        <a class="drill-card game-link" href="?mode=historical&amp;drill=structure">
+          <svg class="game-cover" viewBox="0 0 600 260" aria-hidden="true">
+            <defs><pattern id="gridNoise" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#233d55"/></pattern></defs>
+            <rect width="600" height="260" fill="url(#gridNoise)"/>
+            <path d="M18 150L50 89 73 168 107 109 137 146 167 85 197 160 229 120 267 154" fill="none" stroke="#ffb869" stroke-width="7" stroke-linejoin="round"/>
+            <path d="M300 35V225" stroke="#829eb7" stroke-dasharray="6 8"/>
+            <path d="M330 212L378 136 407 166 464 82 494 110 564 31" fill="none" stroke="#43dfbf" stroke-width="7" stroke-linejoin="round"/>
+            <g fill="#ecfffb"><circle cx="378" cy="136" r="8"/><circle cx="407" cy="166" r="8"/><circle cx="464" cy="82" r="8"/><circle cx="494" cy="110" r="8"/></g>
+          </svg>
+          <h2>Noise or trend?</h2>
+          <p>Read a random stretch of your CSV. Spot a trend, a strong push, a flag, a pennant or mixed signals.</p>
+        </a>
       </div>
     </section>
     <div id="games-player" hidden>
@@ -111,9 +123,17 @@
         <small>Score 6 of 8 to unlock the next level.</small>
       </div>
       <select id="history-mode" aria-label="Historical drill" hidden>
+        <option value="structure">Noise or trend?</option>
         <option value="breakout">Historical breakout</option>
         <option value="playbook">Uptrend playbook</option>
       </select>
+      <p id="structure-rules" hidden>What do these 36 bars show? Look first for a flag or pennant after a fast move. Then check whether peaks and dips step together. A strong push alone is an impulse. Choose Noise / mixed if none fit. Only visible bars count. Skip &amp; reveal keeps your streak.</p>
+      <details id="structure-help" hidden><summary>How the game scores a chart</summary>
+        <p>These are practice rules. Real charts can fit more than one description. A dot marks a peak or dip confirmed by two bars on each side. We compare the last two of each. One bar’s size means its high minus its low, averaged over all 36 bars.</p>
+        <p>First we check for a strong push followed by a pause. A flag slopes back with roughly parallel sides. A pennant gets narrower. Both can follow a rise or a fall.</p>
+        <p>For a trend, both peaks and dips must step the same way. The last dip in an uptrend or peak in a downtrend must hold on closing prices. The first and last closes must be more than two average bars apart in that direction.</p>
+        <p>For an impulse, we check the last six moves and the whole chart. Price must move at least three average bars. If it travels 10 points in all, it must end at least 7 points from where it started. Everything else counts as mixed.</p>
+      </details>
       <p id="history-rules" hidden>Pick which line price closes past first in the next 12 candles. The target is one average true range beyond the break. The failure line is half an average true range back inside. Choose neither if you expect both lines to hold.</p>
       <p id="playbook-rules" hidden><strong>Uptrend playbook.</strong> Look for higher highs and higher lows, or a strong bullish leg into a flag or pennant. Take when the pullback holds and price closes above the prior candle’s high or the pattern ceiling. Wait while a qualifying setup is still forming. Pass when structure is missing, broken, or the entry is already extended. Each correct decision earns one point before the next candles are revealed.</p>
       <div class="drill-stats">

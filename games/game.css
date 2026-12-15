@@ -163,3 +163,8 @@
 @media (max-width: 720px) {
   .drill-answers.historical-answers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.drill-answers.structure .skip-reveal { grid-column: 1 / -1; }
+@media (min-width: 721px) {
+  .drill-answers.structure { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}

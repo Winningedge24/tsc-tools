@@ -192,13 +192,88 @@
     return groups;
   }
 
+  var structureLabels = {up:"Uptrend", down:"Downtrend", impulse:"Impulse leg", flag:"Flag", pennant:"Pennant", mixed:"Noise / mixed"};
+  var hints = {
+    up:"Check that both peaks and dips step up and the last dip still holds.",
+    down:"Check that both peaks and dips step down and the last peak still holds.",
+    impulse:"Look for one fast push. A few small bars against it are fine.",
+    flag:"After a fast push, look for two nearly parallel edges leaning back.",
+    pennant:"After a fast push, look for lower peaks and higher dips squeezing together.",
+    mixed:"Check for a clear push or a pair of steps in the same direction before calling it noise."
+  };
+  function structure(bars) {
+    var end = bars.length - 1, close = bars[end].close;
+    var avg = bars.reduce(function(s,b){return s+b.high-b.low;},0)/bars.length;
+    var turns = swings(bars), highs = lastTwo(turns.highs), lows = lastTwo(turns.lows);
+    function num(n){return String(Number(n.toFixed(3)));}
+    function pair(points){return points.map(function(p){return num(p.price);}).join(" → ") || "none";}
+    var evidence = " Marked peaks (old to new) " + pair(highs) + ". Dips " + pair(lows) + ".";
+    function result(answer, why){
+      return {answer:answer, marks:highs.concat(lows), explanation:why+evidence};
+    }
+    if (avg > 0) {
+      var pattern = continuation(bars, turns, avg), direction = "up";
+      if (!pattern) {
+        var flipped = bars.map(function(b){return {open:-b.open,close:-b.close,high:-b.low,low:-b.high};});
+        pattern = continuation(flipped, swings(flipped), avg);
+        direction = "down";
+      }
+      if (pattern) {
+        var narrow = pattern.setup === "Bullish pennant";
+        return result(narrow?"pennant":"flag", "After a fast move "+direction+
+          (narrow?", the peaks fell and the dips rose. The space between them shrank.":", price drifted back between two nearly parallel lines."));
+      }
+    }
+    var net = close-bars[0].close;
+    var reason = "There are too few clear turns to show a steady trend.";
+    if (highs.length===2 && lows.length===2) {
+      var h = highs[1].price-highs[0].price, l = lows[1].price-lows[0].price;
+      var dir = h>0 && l>0 ? 1 : h<0 && l<0 ? -1 : 0;
+      if (!dir) reason = "The peaks and dips do not step in the same direction.";
+      else {
+        var pivot = dir>0 ? lows[1] : highs[1];
+        var broken = bars.slice(pivot.bar+1).some(function(b){return (b.close-pivot.price)*dir<0;});
+        if (broken) reason = "A later close broke the last "+(dir>0?"higher dip.":"lower peak.");
+        else if (net*dir > 2*avg) return result(dir>0?"up":"down",
+          "Both peaks and dips moved "+(dir>0?"higher":"lower")+". Price moved "+num(Math.abs(net))+" points overall and held the last "+(dir>0?"dip.":"peak."));
+        else reason = "The last swings line up, but the full chart made too little progress that way.";
+      }
+    }
+    for (var span of [6,end]) {
+      var delta = close-bars[end-span].close, path = 0;
+      for (var i=end-span+1;i<=end;i++) path+=Math.abs(bars[i].close-bars[i-1].close);
+      if (path && Math.abs(delta)>=3*avg && Math.abs(delta)/path>=0.7)
+        return result("impulse","Over "+span+" bars, price moved "+num(Math.abs(delta))+" points "+(delta>0?"up":"down")+" out of "+num(path)+" points of total travel between closes. "+reason);
+    }
+    return result("mixed",reason+" The net change was "+num(net)+" points. No clear push or pause pattern met the drill rules.");
+  }
+
+  function structureDeck(data, random) {
+    var pool = data.cutoffs.slice(), picked = [];
+    while (pool.length && picked.length<8) {
+      var index = Math.floor(random()*pool.length), cutoff = pool[index];
+      pool[index] = pool[pool.length-1];
+      pool.pop();
+      if (picked.some(function(p){return Math.abs(p.cutoff-cutoff)<lookback+reveal;})) continue;
+      var read = structure(data.candles.slice(cutoff-lookback+1,cutoff+1));
+      read.cutoff = cutoff;
+      picked.push(read);
+    }
+    return picked;
+  }
+
   function prepare(candles) {
+    var cutoffs = [], run = 0;
+    candles.forEach(function(bar,i){
+      run = i && bar.time-candles[i-1].time===interval ? run+1 : 1;
+      if (run>=lookback+reveal) cutoffs.push(i-reveal);
+    });
     var groups = indexRounds(candles);
     var playbook = indexPlaybook(candles);
-    if (!Object.values(groups).concat(Object.values(playbook)).some(function (group) { return group.length; })) {
+    if (!cutoffs.length && !Object.values(groups).concat(Object.values(playbook)).some(function (group) { return group.length; })) {
       throw new Error("No eligible chart windows found. Try a longer 1-minute or 5-minute dataset.");
     }
-    return { candles: candles, groups: groups, playbook: playbook };
+    return { cutoffs: cutoffs, candles: candles, groups: groups, playbook: playbook };
   }
 
   async function load(file) {
@@ -277,7 +352,7 @@
     });
   }
 
-  var api = { readCandles: readCandles, indexRounds: indexRounds, load: load, fromDataset: fromDataset, toDataset: toDataset, deck: deck, chart: chart, labels: labels, playbookLabels: playbookLabels, readPlaybook: readPlaybook };
+  var api = { structureDeck: structureDeck, structureLabels: structureLabels, hints: hints, readCandles: readCandles, indexRounds: indexRounds, load: load, fromDataset: fromDataset, toDataset: toDataset, deck: deck, chart: chart, labels: labels, playbookLabels: playbookLabels, readPlaybook: readPlaybook };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.PriceActionHistory = api;
 })(typeof globalThis === "object" ? globalThis : this);

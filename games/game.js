@@ -36,6 +36,8 @@
   var realData = null;
   var realMode = false;
   var playbookMode = false;
+  var structureMode = historical && new URLSearchParams(location.search).get("drill")==="structure";
+  if (structureMode) document.getElementById("game-title").textContent = "Noise or trend?";
   var playbookRules = document.getElementById('playbook-rules');
   var fileInput = document.getElementById("history-file");
   var importStatus = document.getElementById("history-status");
@@ -70,7 +72,7 @@
     var candles = displayedCandles();
     var min = Math.min.apply(null, candles.map(function (bar) { return bar.low; }));
     var max = Math.max.apply(null, candles.map(function (bar) { return bar.high; }));
-    if (realMode && !playbookMode) {
+    if (realMode && !playbookMode && !structureMode) {
       min = Math.min(min, chart.target, chart.failure);
       max = Math.max(max, chart.target, chart.failure);
     }
@@ -106,7 +108,7 @@
         context.fillRect(split, top, right - split, bottom - top);
         context.globalAlpha = 1;
       }
-      var levels = playbookMode
+      var levels = structureMode ? [] : playbookMode
         ? (answered && Number.isFinite(chart.boundary) ? [[chart.boundary, "Trigger"]] : [])
         : [[chart.boundary, "Break"], [chart.target, "Target"], [chart.failure, "Fail"]];
       levels.forEach(function (level) {
@@ -195,17 +197,20 @@
 
   function start(selection) {
     level = selection;
-    deck = realMode ? history.deck(realData, Math.random, playbookMode) : model.deckFor(level, Math.random);
+    deck = structureMode ? history.structureDeck(realData, Math.random) : realMode ? history.deck(realData, Math.random, playbookMode) : model.deckFor(level, Math.random);
     levelControls.hidden = realMode;
-    rules.hidden = !realMode || playbookMode;
+    rules.hidden = !realMode || playbookMode || structureMode;
+    document.getElementById("structure-rules").hidden = !structureMode;
+    document.getElementById("structure-help").hidden = !structureMode;
+    if (realMode) document.getElementById("game-title").textContent = structureMode ? "Noise or trend?" : "Historical Price Action";
     playbookRules.hidden = !playbookMode;
     chartSource.textContent = realMode ? "Historical candles · 5 minutes" : "Simulated futures-style candles";
-    modeButton.value = playbookMode ? "playbook" : realMode ? "breakout" : "simulated";
+    modeButton.value = structureMode ? "structure" : playbookMode ? "playbook" : realMode ? "breakout" : "simulated";
     round = correct = streak = 0;
     reads = 0;
     showLevels();
     answers.replaceChildren();
-    var historicalLabels = playbookMode ? history.playbookLabels : history.labels;
+    var historicalLabels = structureMode ? history.structureLabels : playbookMode ? history.playbookLabels : history.labels;
     var keys = realMode ? Object.keys(historicalLabels) : model.levels[level].keys;
     choices = keys.map(function (key, i) {
       var button = document.createElement("button");
@@ -220,6 +225,7 @@
       return button;
     });
     answers.classList.toggle("historical-answers", realMode);
+    answers.classList.toggle("structure", structureMode);
     if (realMode) answers.appendChild(skipReveal);
     showRound();
   }
@@ -241,11 +247,11 @@
       else if (button === choice) button.dataset.result = "incorrect";
     });
     if (realMode) {
-      var historicalLabels = playbookMode ? history.playbookLabels : history.labels;
-      var explanation = playbookMode ? playbookFeedback() : breakoutFeedback();
+      var historicalLabels = structureMode ? history.structureLabels : playbookMode ? history.playbookLabels : history.labels;
+      var explanation = structureMode ? chart.explanation : playbookMode ? playbookFeedback() : breakoutFeedback();
       var historicalMessage = (!choice ? "Skipped. " : right ? "Correct. " : "Incorrect. You chose " + historicalLabels[selected] + ". ") +
         historicalLabels[chart.answer] + ". " + explanation + " The shaded area shows all 12 subsequent candles.";
-      if (playbookMode) {
+      if (playbookMode || structureMode) {
         var move = chart.future[chart.future.length - 1].close - chart.candles[chart.candles.length - 1].close;
         historicalMessage += " After 12 candles, price closed " + (move === 0 ? "unchanged." :
           priceFormat.format(Math.abs(move)) + " points " + (move > 0 ? "higher." : "lower."));
@@ -257,7 +263,7 @@
       if (!right) {
         var review = document.createElement("p");
         review.className = "chart-review";
-        review.textContent = playbookMode ? playbookClues() : breakoutClues(selected);
+        review.textContent = structureMode ? history.hints[selected || chart.answer] : playbookMode ? playbookClues() : breakoutClues(selected);
         feedback.appendChild(review);
       }
       canvas.setAttribute("aria-label", "Historical chart with 12 subsequent candles revealed. " + explanation);
@@ -433,7 +439,9 @@
     realMode = true;
     var hasPlaybook = Object.values(data.playbook).some(function (group) { return group.length; });
     var hasBreakout = Object.values(data.groups).some(function (group) { return group.length; });
-    playbookMode = !hasBreakout && hasPlaybook;
+    structureMode = !!data.cutoffs.length && (structureMode || (!hasBreakout && !hasPlaybook));
+    modeButton.querySelector('[value="structure"]').disabled = !data.cutoffs.length;
+    playbookMode = !structureMode && !hasBreakout && hasPlaybook;
     modeButton.querySelector('[value="playbook"]').disabled = !hasPlaybook;
     modeButton.querySelector('[value="breakout"]').disabled = !hasBreakout;
     modeButton.hidden = false;
@@ -498,6 +506,7 @@
   });
   modeButton.addEventListener("change", function () {
     if (!realData) return;
+    structureMode = modeButton.value === "structure";
     playbookMode = modeButton.value === "playbook";
     start(level);
   });
