@@ -294,10 +294,15 @@
         }
         if(held>=0)breakNote="Bars "+(held+1)+" and "+(held+2)+" both closed "+(dir>0?"above":"below")+" the old "+(dir>0?"peak":"dip")+" at "+num(prior.price)+".";
         if (broken) reason = "A later close broke the last "+(dir>0?"higher dip.":"lower peak.");
-        else if(held<0) reason="The swings lined up, but there were no two closes in a row "+(dir>0?"above the old peak":"below the old dip")+" at "+num(prior.price)+".";
-        else if (net*dir > 2*avg) { startBar=Math.min(highs[0].bar,lows[0].bar); detail="The first of the four marked swings is bar "+(startBar+1)+". The full move from bar 1 to 36 also cleared twice the average candle size. "; return result(dir>0?"up":"down",
-          "Both peaks and dips moved "+(dir>0?"higher":"lower")+". Price moved "+num(Math.abs(net))+" points overall and held the last "+(dir>0?"dip.":"peak.")); }
-        else reason = "The last swings line up, but the full chart made too little progress that way.";
+        else {
+          startBar=Math.min(highs[0].bar,lows[0].bar);
+          const resultChart=result(dir>0?"up":"down",
+            "Both peaks and dips moved "+(dir>0?"higher":"lower")+" and the last "+(dir>0?"dip":"peak")+" held on closes.");
+          // Grade the marked swings. Report wider drift and follow-through separately.
+          resultChart.alignment=Math.abs(net)<=2*avg?"limited":net*dir>0?"aligned":"opposed";
+          resultChart.confirmed=held>=0;
+          return resultChart;
+        }
       }
     }
     for (var span of [6,end]) {
@@ -413,7 +418,12 @@
     });
   }
 
-  var api = { structureDeck: structureDeck, structureLabels: structureLabels, hints: hints, readCandles: readCandles, indexRounds: indexRounds, load: load, fromDataset: fromDataset, toDataset: toDataset, deck: deck, chart: chart, labels: labels, playbookLabels: playbookLabels, readPlaybook: readPlaybook };
+  function exampleAt(data,cutoff,label){
+    const bars=data.candles.slice(cutoff-lookback+1,cutoff+1);
+    const read=structure(bars);
+    return read.answer===label ? Object.assign(read,{candles:bars,cutoff}) : null;
+  }
+  var api = { exampleAt, structureDeck: structureDeck, structureLabels: structureLabels, hints: hints, readCandles: readCandles, indexRounds: indexRounds, load: load, fromDataset: fromDataset, toDataset: toDataset, deck: deck, chart: chart, labels: labels, playbookLabels: playbookLabels, readPlaybook: readPlaybook };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.PriceActionHistory = api;
 })(typeof globalThis === "object" ? globalThis : this);

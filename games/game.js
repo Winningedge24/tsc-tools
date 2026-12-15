@@ -267,7 +267,7 @@
     var title=document.createElement("strong");
     title.textContent="Focus on bars "+first+"–36. ";
     guide.replaceChildren(title,document.createTextNode(tip));
-    if(first>1)guide.appendChild(document.createTextNode(" Use bars 1–"+(first-1)+" to check the bigger move."));
+    if(first>1)guide.appendChild(document.createTextNode(" Bars 1–"+(first-1)+" give context only."));
     canvas.setAttribute("aria-label",guide.textContent);
   }
 
@@ -350,6 +350,71 @@
     showRound();
   }
 
+  function comparisonChart(host, sample) {
+    const bars=sample.candles, label=history.structureLabels[sample.answer];
+    const caption=document.createElement("p");
+    caption.textContent=label+" · "+new Date(bars[0].time).toISOString().slice(0,16).replace("T"," ")+" UTC";
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.setAttribute("viewBox","0 0 360 150");
+    svg.setAttribute("role","img");
+    svg.setAttribute("aria-label",sample.explanation);
+    svg.style.cssText="display:block;width:100%;max-width:520px;background:var(--bg);border-radius:8px";
+    const low=Math.min(...bars.map(b=>b.low)),high=Math.max(...bars.map(b=>b.high));
+    const y=p=>128-106*(p-low)/(high-low||1);
+    function shape(tag,attrs){
+      const el=document.createElementNS(svg.namespaceURI,tag);
+      for(const name in attrs)el.setAttribute(name,attrs[name]);
+      svg.appendChild(el);
+    }
+    const first=sample.focusIndex ?? sample.readStart;
+    shape("rect",{x:first*10,y:0,width:360-first*10,height:150,fill:"currentColor",opacity:0.09});
+    bars.forEach((b,i)=>{
+      const x=i*10+5,color=b.close>=b.open?"#169c82":"#df6262";
+      shape("line",{x1:x,x2:x,y1:y(b.high),y2:y(b.low),stroke:color,"stroke-width":1.6});
+      shape("rect",{x:x-3,y:y(Math.max(b.open,b.close)),width:6,height:Math.max(1.5,Math.abs(y(b.open)-y(b.close))),fill:color});
+    });
+    sample.marks.forEach(m=>shape("circle",{cx:m.bar*10+5,cy:y(m.price)+(m.above?-8:8),r:3,fill:"currentColor"}));
+    const cue=document.createElement("p");
+    const tips={up:"Both peaks and dips rise.",down:"Both peaks and dips fall.",impulse:"Look at the fast push from bar "+(first+1)+" to 36.",flag:"The pause has nearly parallel edges.",pennant:"The edges pinch together after the push.",mixed:sample.explanation.split(" Marked peaks")[0].replace("Check the full window from bar 1 to 36. ","").split(" The net change")[0]};
+    cue.textContent=tips[sample.answer];
+    host.append(caption,svg,cue);
+  }
+
+  function addComparison(selected){
+    const panel=document.createElement("details"),title=document.createElement("summary");
+    panel.className="drill-data";
+    title.textContent="Compare with a real "+history.structureLabels[selected]+" example";
+    panel.appendChild(title);
+    feedback.appendChild(panel);
+    const original=chart,data=realData,rounds=deck;
+    const status=document.createElement("p");
+    let index=0,found=false;
+    const count=data.cutoffs.length,offset=Math.floor(Math.random()*count);
+    function search(){
+      if(!panel.open || chart!==original || found)return;
+      const end=Math.min(index+100,count,5000);
+      while(index<end){
+        const cutoff=data.cutoffs[(offset+Math.floor(index++*count/Math.min(count,5000)))%count];
+        if(rounds.some(r=>Math.abs(r.cutoff-cutoff)<48))continue;
+        const sample=history.exampleAt(data,cutoff,selected);
+        if(!sample)continue;
+        found=true;
+        status.textContent="Your round and another 36-bar window. Each chart has its own price scale.";
+        comparisonChart(panel,original);
+        comparisonChart(panel,sample);
+        return;
+      }
+      if(index<Math.min(count,5000))setTimeout(search,0);
+      else status.textContent="No separate match found in the sampled windows. Try a longer dataset.";
+    }
+    panel.ontoggle=()=>{
+      if(!panel.open || found)return;
+      status.textContent="Looking through your dataset…";
+      panel.appendChild(status);
+      search();
+    };
+  }
+
   function explainRead(selected) {
     const bars=chart.candles, type=chart.answer, labels=history.structureLabels;
     const fmt=v=>priceFormat.format(v);
@@ -364,7 +429,7 @@
     };
     feedback.textContent="";
     const partial=selected==="impulse" && chart.leg;
-    line(!selected?"Skipped.":partial?"Partial credit · +0.5":selected===type?"Correct.":"You chose "+labels[selected]+".","Overall · "+labels[type]+".");
+    line(!selected?"Skipped.":partial?"Partial credit · +0.5":selected===type?"Correct.":"You chose "+labels[selected]+".","Highlighted area · "+labels[type]+".");
     if(chart.leg){
       const {a,b,delta}=chart.leg;
       line("Impulse inside the move.","From close "+(a+1)+" to "+(b+1)+", price "+(delta>0?"rose ":"fell ")+fmt(Math.abs(delta))+" points with little backtracking. Follow the dashed line.");
@@ -394,11 +459,22 @@
       why="Bar "+(highs[1].bar+1)+" made a "+(highs[1].price>highs[0].price?"higher":"lower")+" high, but bar "+(lows[1].bar+1)+" made a "+(lows[1].price>lows[0].price?"higher":"lower")+" low. The swings disagree.";
     }
     line("Why.",why);
+    if(chart.alignment){
+      const net=end-bars[0].close;
+      const drift=net===0?"Flat":(net>0?"Up ":"Down ")+fmt(Math.abs(net))+" points";
+      const contextText=chart.alignment==="limited"?"Little net progress. The trend is local.":
+        chart.alignment==="opposed"?"The local trend runs against the broader move.":"The broader move supports the local trend.";
+      line("Bars 1–36.",drift+". "+contextText);
+    }
     if(selected===type){
       if(type==="mixed"){
         line("Practice plan · Pass.","Wait for two peaks and two dips to step in the same direction.");
       }else if(type==="impulse"){
         line("Practice plan · Wait.","Avoid chasing. Look for "+(up?"a higher dip, then a push above the last peak.":"a lower peak, then a drop below the last dip."));
+      }else if(chart.alignment && (chart.alignment!=="aligned" || !chart.confirmed)){
+        line("Practice plan · Wait.",!chart.confirmed?
+          "Look for two closes "+(up?"above ":"below ")+fmt(up?highs[0].price:lows[0].price)+" to confirm follow-through.":
+          "Watch for a fresh close "+(up?"above ":"below ")+fmt(level)+" and a retest that holds.");
       }else if((up?1:-1)*(level-invalid)<=0){
         line("Practice plan · Pass.","The last swings overlap. Wait for a clearer level.");
       }else{
@@ -436,6 +512,7 @@
       note(name+why);
     });
     if(!chart.marks.length&&!chart.skipped.length)note("No wick stood out against both candles on each side.");
+    if(selected && selected!==type)addComparison(selected);
     feedback.appendChild(details);
     if(round+1===deck.length)line("Final score.",reads?correct+" / "+reads+" points.":"All rounds skipped.");
   }

@@ -15,9 +15,9 @@
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="patterns.js?v=1"></script>
-  <script defer src="history.js?v=7"></script>
+  <script defer src="history.js?v=8"></script>
   <script defer src="coach.js?v=1"></script>
-  <script defer src="game.js?v=16"></script>
+  <script defer src="game.js?v=17"></script>
   <link rel="stylesheet" href="swings.css?v=1">
   <script defer src="swings.js?v=3"></script>
 </head>
@@ -140,11 +140,11 @@
         <option value="breakout">Historical breakout</option>
         <option value="playbook">Uptrend playbook</option>
       </select>
-      <p id="structure-rules" hidden>What is price doing as bar 36 closes? Use all 36 bars for context. The highlighted area shows where to look more closely. Earn 1 point for the overall read or ½ point for spotting a strong impulse inside it.</p>
+      <p id="structure-rules" hidden>Read the highlighted area. Earn 1 point for its structure or ½ point for a strong impulse inside it. The broader move provides context for the practice plan.</p>
       <details id="structure-help" hidden><summary>How the game scores a chart</summary>
         <p>These are practice rules. Real charts can fit more than one description. We check each wick against two bars on each side. To count as a larger swing, a close must move away by at least one average candle height within four bars before price passes the wick. We average high minus low across the 36 visible bars. If two peaks qualify without a dip between them, we keep the higher one. For dips we keep the lower one. We use the latest two of each. Open circles on the reveal show turns we left out.</p>
         <p>First we check for a strong push followed by a pause. A flag slopes back with roughly parallel sides. A pennant gets narrower. Both can follow a rise or a fall. For the edges of a tight pause we use smaller local turns.</p>
-        <p>For a trend, both peaks and dips must step the same way. Two closes in a row must clear the earlier peak or dip in the direction of the move. The last dip in an uptrend or peak in a downtrend must hold on closing prices. The first and last closes must be more than two average bars apart in that direction.</p>
+        <p>Two higher peaks and higher dips in the highlighted area show an uptrend. Lower peaks and lower dips show a downtrend. A close through the latest higher dip or lower peak breaks that structure. The broader move and two consecutive closes beyond the earlier swing help assess follow-through without changing the grade. A net move of two average candle heights or less across bars 1–36 counts as limited progress.</p>
         <p>Half credit keeps your streak. Inside the highlighted bars, we look for 3–10 moves between closes with at least three in the same direction. The net move must cover three average candle heights and at least 80% of total travel. The dashed line marks the strongest qualifying leg. The next 12 bars never count.</p>
         <p>For an impulse, we check the last six moves and the whole chart. Price must move at least three average bars. If it travels 10 points in all, it must end at least 7 points from where it started. Everything else counts as mixed.</p>
       </details>
