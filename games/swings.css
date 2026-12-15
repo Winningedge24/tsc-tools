@@ -1,0 +1,15 @@
+#swing-game [hidden]{display:none}
+#swing-game h2{font-size:1.15rem}
+#plot{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;height:clamp(230px,36vw,350px);padding:4px;overflow:hidden}
+#plot .swing-bar{position:relative;display:block;flex:1;min-width:0;min-height:0;padding:0;margin:0;border:0;border-radius:6px;background:transparent;color:var(--ink);opacity:1}
+#plot button:enabled{cursor:pointer}
+#plot button:enabled:hover,#plot button:focus-visible,#plot .marked{background:var(--accent-soft);outline:1px solid var(--accent);outline-offset:-1px}
+#plot [data-result=incorrect]{background:var(--danger-bg);outline:2px solid var(--danger);outline-offset:-2px}
+#plot i,#plot b,#plot small{position:absolute;left:0;right:0;margin:auto;text-align:center;pointer-events:none}
+#plot i{width:2px;background:var(--bar)}
+#plot i+i{width:60%;max-width:34px;border-radius:1px}
+#plot small{bottom:1%;font-size:11px}
+#plot b{font:bold clamp(10px,2vw,14px)/1.3 system-ui;color:var(--ink)}
+#swing-game .drill-answers{grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr))}
+#swing-game .drill-answers button{opacity:1}
+#swing-game .drill-feedback{font-variant-numeric:tabular-nums}
