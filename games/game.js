@@ -143,7 +143,7 @@
     replayBox.hidden=false;
     replayBox.replaceChildren();
     const title=document.createElement("strong");
-    title.textContent=p.bar?"Simulated "+(p.side>0?"long":"short")+" · bar "+p.bar+" open at "+fmt(p.entry):"No entry";
+    title.textContent=p.bar?"Simulated "+(p.side>0?"long":"short")+" · bar "+p.bar+" open at "+fmt(p.entry):"No break-and-retest entry";
     replayBox.appendChild(title);
 
     if(p.bar){
@@ -192,6 +192,84 @@
   let view="both";
   const tabs=document.getElementById("coach-tabs");
   const lesson=document.getElementById("coach-note");
+  // This lesson is frozen at the decision candle. Never pass replay bars into it.
+  function setupLesson(bars,marks,kind,focus,start,poleEnd,alignment,confirmed){
+    const end=bars.length-1, close=bars[end].close;
+    const fmt=n=>priceFormat.format(n);
+    const points=[];
+    function add(index,price,name){points.push({index,price,name});}
+    function finish(text,decision="I’d wait."){return {points,text,decision};}
+    if(kind!=="up" && kind!=="down"){
+      const from=kind==="mixed"?focus:kind==="impulse"?start:poleEnd+1;
+      const section=bars.slice(from);
+      const high=Math.max(...section.map(b=>b.high)),low=Math.min(...section.map(b=>b.low));
+      add(from+section.findIndex(b=>b.high===high),high,"Top");
+      add(from+section.findIndex(b=>b.low===low),low,"Bottom");
+      if(kind==="mixed")return finish("The swings give me no clear direction. I’d reconsider after a close outside "+fmt(low)+"–"+fmt(high)+" and a retest that holds.","I’d pass for now.");
+      const rising=(kind==="impulse"?close:bars[poleEnd].close)>bars[start].close;
+      const boundary=fmt(rising?high:low);
+      if(kind==="impulse")return finish("Price moved fast. I wouldn’t chase it. I’d watch for a pullback that holds "+(rising?"above "+fmt(low):"below "+fmt(high))+" and a fresh push toward "+boundary+".");
+      return finish("The "+(kind==="flag"?"flag":"pennant")+" is still forming. I’d want a close "+(rising?"above ":"below ")+boundary+" and a retest that holds. A break "+(rising?"below "+fmt(low):"above "+fmt(high))+" cancels that idea.");
+    }
+    const up=kind==="up", sign=up?1:-1;
+    const peak=marks.filter(p=>p.above===up).slice(-1)[0];
+    const base=marks.filter(p=>p.above!==up).slice(-1)[0];
+    const edge=up?"high":"low", counter=up?"low":"high";
+    const beyond=up?"above ":"below ";
+    const last=up?"higher low":"lower high";
+    add(peak.bar,peak.price,up?"Peak":"Dip");
+    add(base.bar,base.price,up?"Higher low":"Lower high");
+    const guard="A close "+(up?"below ":"above ")+fmt(base.price)+" would break the "+last+".";
+    if(sign*(close-peak.price)>0)
+      return finish("Price already closed "+beyond+fmt(peak.price)+". The replay waits for price to revisit that level and close "+beyond+"it. "+guard);
+    const after=bars.slice(peak.bar+1);
+    if(after.some(b=>sign*(b.close-peak.price)>0))
+      return finish("Price cleared "+fmt(peak.price)+" but came back inside. The breakout lost ground. "+guard);
+    const threshold=bars[end-1][edge];
+    const pulled=bars.slice(peak.bar+1,end).some((b,i)=>sign*(b.close-bars[peak.bar+i].close)<0);
+    if(!pulled)return finish("The trend is visible, but there’s no clear pullback before this candle. "+guard);
+    const counterPrice=up?Math.min(...after.map(b=>b[counter])):Math.max(...after.map(b=>b[counter]));
+    if(sign*(counterPrice-base.price)<=0)
+      return finish("The pullback reached the "+last+" at "+fmt(base.price)+". A wick can cross it while the close still holds. Look for a fresh swing before assuming continuation.");
+    if(sign*(peak.price-threshold)<=0)
+      return finish("Price pulled back. The prior candle’s "+edge+" is already at or beyond the swing "+edge+", so it gives no earlier signal. "+guard);
+    add(end-1,threshold,"Bounce test");
+    const bounced=sign*(close-threshold)>0;
+    const bias=up?"long":"short";
+    if(!bounced)return finish("The pullback hasn’t broken the "+last+", but bar 36 didn’t close "+beyond+fmt(threshold)+". I’d want a fresh close "+beyond+"the previous candle’s "+edge+" first. "+guard);
+    if(alignment!=="aligned" || !confirmed){
+      const reason=!confirmed?"The prior swing break lacks two confirming closes.":alignment==="opposed"?"The broader move runs against this trend.":"The full chart made little progress.";
+      return finish("I see a bounce, but I’d skip this early "+bias+". "+reason+" I’d reconsider after a break and retest of "+fmt(peak.price)+".","I’d pass on this pullback.");
+    }
+    const risk=sign*(close-counterPrice),room=sign*(peak.price-close);
+    const space=fmt(room)+" points to the prior "+edge+" versus "+fmt(risk)+" back to the pullback "+counter+" at "+fmt(counterPrice)+".";
+    if(risk<=0||room<=0||room<risk)return finish("There’s too little room at this close. "+space+" I’d wait for a better price.","I’d pass.");
+    return finish("Bar 36 closed "+beyond+fmt(threshold)+" after the pullback. At "+fmt(close)+", there’s "+space+" I’d reassess at the next open and skip if the room shrinks below the risk.","I’d consider a "+bias+".");
+  }
+
+  function drawSetup(ctx,points,x,y,left,right,ink,bg){
+    ctx.save();
+    ctx.font="bold 11px system-ui";
+    ctx.textBaseline="middle";
+    ctx.textAlign="left";
+    const entries=points.slice().sort((a,b)=>b.price-a.price);
+    let lastY=12;
+    entries.forEach((p,i)=>{
+      const py=y(p.price),px=x(p.index);
+      const ly=Math.max(lastY+18,Math.min(py,y(Math.min(...chart.candles.map(b=>b.low)))+12-18*(entries.length-1-i)));
+      lastY=ly;
+      const color=p.name==="Bounce test"?getComputedStyle(canvas).getPropertyValue("--leg-color").trim():ink;
+      ctx.strokeStyle=color;ctx.fillStyle=color;
+      ctx.lineWidth=1.5;ctx.setLineDash([4,3]);
+      ctx.beginPath();ctx.moveTo(left,py);ctx.lineTo(right,py);ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();ctx.arc(px,py,4,0,Math.PI*2);ctx.fill();
+      const tx=px<left+(right-left)*0.45?right-ctx.measureText(p.name).width-4:left+4;
+      ctx.lineWidth=4;ctx.strokeStyle=bg;
+      ctx.strokeText(p.name,tx,ly);ctx.fillText(p.name,tx,ly);
+    });
+    ctx.restore();
+  }
   function coachText(){
     const kind=chart.answer;
     const peaks=chart.marks.filter(m=>m.above), dips=chart.marks.filter(m=>!m.above);
@@ -203,6 +281,7 @@
       return "Look at the "+hint+" wicks. Bar "+(b.bar+1)+" reached "+priceFormat.format(b.price)+", "+
         (change?priceFormat.format(Math.abs(change))+" points "+(change>0?"above":"below"):"level with")+" bar "+(a.bar+1)+" ("+priceFormat.format(a.price)+").";
     }
+    if(view==="setup")return chart.setup.text;
     if(view==="highs")return compare(peaks,true);
     if(view==="lows")return compare(dips,false);
     if(view==="replay")return chart.plan.lesson;
@@ -222,6 +301,14 @@
     view=name;
     for(const b of tabs.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.view===name));
     lesson.textContent=coachText();
+    if(name==="both" || name==="setup"){
+      const decision=document.createElement("strong");
+      decision.textContent="At bar 36 · "+chart.setup.decision+" ";
+      const note=document.createElement("div");
+      note.style.marginTop="6px";
+      note.append(decision,document.createTextNode(chart.setup.text));
+      if(name==="setup")lesson.replaceChildren(note);else lesson.prepend(note);
+    }
     if(name==="replay")lesson.textContent+=" "+describeOutcome(chart.future,chart.candles[35].close,chart.plan.side>0,chart.answer==="mixed"?chart.plan:undefined,n=>priceFormat.format(n));
     canvas.setAttribute("aria-label",lesson.textContent);
     replayBox.hidden=name!=="replay";
@@ -388,6 +475,7 @@
         Math.max(1.25, Math.abs(y(bar.open) - y(bar.close))));
     });
 
+    if(teaching && view==="setup"){drawSetup(context,chart.setup.points,x,y,left,right,ink,background);return;}
     if(teaching){drawPairs(context,x,y,left,right,height,ink,background);return;}
     if (structureMode && answered && chart.leg) {
       const leg=chart.leg;
@@ -680,6 +768,7 @@
   }
 
   function explainRead(selected,grade) {
+    chart.setup=setupLesson(chart.candles,chart.marks,chart.answer,chart.focusIndex,chart.readStart,chart.poleEnd,chart.alignment,chart.confirmed);
     showReplay();
     const bars=chart.candles, type=chart.answer, labels=history.structureLabels;
     const fmt=v=>priceFormat.format(v);
@@ -699,11 +788,11 @@
     const up=chart.plan.side>0;
     const extra=chart.leg?"The dashed replay line shows an impulse between bars "+(chart.leg.a+1)+" and "+(chart.leg.b+1)+". ":"";
     if(grade.points===0.5)line("You spotted a push.",extra);
-    line(chart.plan.bar?"Simulated entry":"No entry",chart.plan.bar?(chart.plan.side>0?"Long":"Short")+" at "+fmt(chart.plan.entry)+" on bar "+chart.plan.bar+".":chart.plan.lesson);
+    line("Practice replay.","This separate example waits for a breakout and retest. It doesn’t simulate the early pullback.");
     const jump=document.createElement("button");
     jump.className="drill-next";
     jump.type="button";
-    jump.textContent="Replay next 12 bars";
+    jump.textContent="Replay · break and retest";
     jump.onclick=()=>{setView("replay");guide.scrollIntoView({block:"start"});};
     feedback.appendChild(jump);
     const details=document.createElement("details");
