@@ -9,14 +9,14 @@
   <link rel="stylesheet" href="../assets/site.css?v=19">
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
-  <link rel="stylesheet" href="game.css?v=4">
+  <link rel="stylesheet" href="game.css?v=5">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer src="../backtest/store.js?v=25"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="patterns.js?v=1"></script>
   <script defer src="history.js?v=3"></script>
-  <script defer src="game.js?v=5"></script>
+  <script defer src="game.js?v=6"></script>
 </head>
 <body data-page="games">
   <a class="skip" href="#content">Skip to content</a>
@@ -64,10 +64,12 @@
       <header class="drill-heading"><h1>Games</h1></header>
       <div class="games-grid">
         <a class="drill-card game-link" href="?mode=standard">
+          <canvas id="cover-standard" class="game-cover" width="600" height="260" aria-hidden="true"></canvas>
           <h2>Price Action Drill</h2>
           <p>Classify simulated charts and unlock harder pattern levels.</p>
         </a>
         <a class="drill-card game-link" href="?mode=historical">
+          <canvas id="cover-historical" class="game-cover" width="600" height="260" aria-hidden="true"></canvas>
           <h2>Historical Price Action</h2>
           <p>Read real candles, practice Take, Wait, or Pass, and reveal what happened next.</p>
         </a>
@@ -109,8 +111,8 @@
         <small>Score 6 of 8 to unlock the next level.</small>
       </div>
       <select id="history-mode" aria-label="Historical drill" hidden>
-        <option value="playbook">Uptrend playbook</option>
         <option value="breakout">Historical breakout</option>
+        <option value="playbook">Uptrend playbook</option>
       </select>
       <p id="history-rules" hidden>Pick which line price closes past first in the next 12 candles. The target is one average true range beyond the break. The failure line is half an average true range back inside. Choose neither if you expect both lines to hold.</p>
       <p id="playbook-rules" hidden><strong>Uptrend playbook.</strong> Look for higher highs and higher lows, or a strong bullish leg into a flag or pennant. Take when the pullback holds and price closes above the prior candle’s high or the pattern ceiling. Wait while a qualifying setup is still forming. Pass when structure is missing, broken, or the entry is already extended. Each correct decision earns one point before the next candles are revealed.</p>

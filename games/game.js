@@ -1,8 +1,77 @@
 (function () {
   "use strict";
 
+  function drawGameCover(canvas, historical) {
+    if (!canvas) return;
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    var width = canvas.width, height = canvas.height;
+    var seed = historical ? 224 : 911;
+    function random() {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    var sample = window.PriceActionPatterns.buildChart(historical ? "retestUp" : "flagUp", 2, random).candles;
+    var low = Math.min.apply(null, sample.map(function (bar) { return bar.low; }));
+    var high = Math.max.apply(null, sample.map(function (bar) { return bar.high; }));
+    var background = ctx.createLinearGradient(0, 0, width, height);
+    background.addColorStop(0, historical ? "#302247" : "#0b2d37");
+    background.addColorStop(1, historical ? "#112940" : "#102238");
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, width, height);
+
+    var left = 34, top = 28, step = (width - 68) / sample.length;
+    function x(index) { return left + step * (index + 0.5); }
+    function y(price) { return height - top - (price - low) * (height - top * 2) / (high - low); }
+    ctx.strokeStyle = "rgba(206, 220, 255, .16)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (var gridX = 32; gridX < width; gridX += 52) {
+      ctx.moveTo(gridX, 0);
+      ctx.lineTo(gridX, height);
+    }
+    for (var gridY = 32; gridY < height; gridY += 40) {
+      ctx.moveTo(0, gridY);
+      ctx.lineTo(width, gridY);
+    }
+    ctx.stroke();
+
+    if (historical) {
+      var split = x(Math.floor(sample.length * 0.73));
+      ctx.fillStyle = "rgba(162, 142, 255, .17)";
+      ctx.fillRect(split, 0, width - split, height);
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = "#edd18d";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(left, y(low + (high - low) * 0.55));
+      ctx.lineTo(width - left, y(low + (high - low) * 0.55));
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(split, 0);
+      ctx.lineTo(split, height);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    sample.forEach(function (bar, i) {
+      ctx.fillStyle = ctx.strokeStyle = bar.close >= bar.open ? "#58e3ba" : "#ff8e9d";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x(i), y(bar.high));
+      ctx.lineTo(x(i), y(bar.low));
+      ctx.stroke();
+      ctx.fillRect(x(i) - step * 0.33, y(Math.max(bar.open, bar.close)), step * 0.66,
+        Math.max(2, Math.abs(y(bar.open) - y(bar.close))));
+    });
+  }
+
   var route = new URLSearchParams(location.search).get("mode");
-  if (route !== "standard" && route !== "historical") return;
+  if (route !== "standard" && route !== "historical") {
+    drawGameCover(document.getElementById("cover-standard"), false);
+    drawGameCover(document.getElementById("cover-historical"), true);
+    return;
+  }
   var historical = route === "historical";
   document.getElementById("games-library").hidden = true;
   document.getElementById("games-player").hidden = false;
@@ -233,11 +302,8 @@
     });
     if (realMode) {
       var historicalLabels = playbookMode ? history.playbookLabels : history.labels;
-      var explanation = playbookMode ? playbookFeedback() : chart.answer === "stall"
-        ? "No candle closed past either threshold in the next 12 bars."
-        : "Bar " + chart.hit + " after your answer point first closed " +
-          (chart.answer === "follow" ? "past the target." : "past the failure line.");
-      var historicalMessage = (right ? "Correct. " : "You chose " + historicalLabels[selected] + ". ") +
+      var explanation = playbookMode ? playbookFeedback() : breakoutFeedback();
+      var historicalMessage = (right ? "Correct. " : "Incorrect. You chose " + historicalLabels[selected] + ". ") +
         historicalLabels[chart.answer] + ". " + explanation + " The shaded area shows all 12 subsequent candles.";
       if (playbookMode) {
         var move = chart.future[chart.future.length - 1].close - chart.candles[chart.candles.length - 1].close;
@@ -256,7 +322,7 @@
       return;
     }
     var pattern = model.patterns[chart.answer];
-    var message = (right ? "Correct. " : "You chose " + model.patterns[selected].label + ". ") +
+    var message = (right ? "Correct. " : "Incorrect. You chose " + model.patterns[selected].label + ". ") +
       pattern.label + ". " + pattern.explanation;
     var finished = round + 1 === deck.length;
     var advance = finished && correct >= 6 && level < model.levels.length - 1;
@@ -278,6 +344,19 @@
     updateStats();
     draw();
     next.focus();
+  }
+
+  function breakoutFeedback() {
+    if (chart.answer === "stall") {
+      return "None of the next 12 candles closed past the target at " + priceFormat.format(chart.target) +
+        " or the failure line at " + priceFormat.format(chart.failure) + ".";
+    }
+    var targetHit = chart.answer === "follow";
+    var threshold = targetHit ? chart.target : chart.failure;
+    var side = (targetHit ? chart.direction > 0 : chart.direction < 0) ? "above" : "below";
+    var value = chart.future[chart.hit - 1].close;
+    return "Candle " + chart.hit + " closed at " + priceFormat.format(value) + ", at or " + side + " the " +
+      (targetHit ? "target" : "failure line") + " at " + priceFormat.format(threshold) + ". It reached that level first.";
   }
 
   function playbookFeedback() {
@@ -336,7 +415,7 @@
     realMode = true;
     var hasPlaybook = Object.values(data.playbook).some(function (group) { return group.length; });
     var hasBreakout = Object.values(data.groups).some(function (group) { return group.length; });
-    playbookMode = hasPlaybook;
+    playbookMode = !hasBreakout && hasPlaybook;
     modeButton.querySelector('[value="playbook"]').disabled = !hasPlaybook;
     modeButton.querySelector('[value="breakout"]').disabled = !hasBreakout;
     modeButton.hidden = false;

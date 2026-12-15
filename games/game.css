@@ -145,3 +145,13 @@
 #historical-setup summary { cursor: pointer; }
 #saved-history { min-width: 0; }
 #history-mode { margin-bottom: 8px; }
+
+.game-cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 30 / 13;
+  border-radius: 10px;
+  margin-bottom: 14px;
+  background: #102238;
+}
