@@ -3529,7 +3529,7 @@ table.bt-trades tbody tr[data-focus-trade]:hover td { background: rgba(61, 190, 
     align-self: stretch;
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--bt-split-col, 8px) var(--bt-side-col, var(--bt-side, 300px)) 44px;
-    grid-template-rows: minmax(0, 1fr) 8px var(--bt-dock, 208px);
+    grid-template-rows: minmax(0, 1fr) var(--bt-dock-split, 8px) var(--bt-dock, 208px);
     grid-template-areas:
       "main splitx side rail"
       "splity splity splity splity"

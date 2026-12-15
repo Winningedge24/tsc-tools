@@ -3939,6 +3939,7 @@
       side: "right",
       sideWidth: 300,
       dockHeight: 208,
+      dockClosed: false,
       tools: defaultToolLayout(),
       charts: defaultCharts()
     };
@@ -3964,7 +3965,8 @@
       var sideWidth = Number(data.sideWidth);
       var dockHeight = Number(data.dockHeight);
       if (sideWidth >= 240 && sideWidth <= 900) layout.sideWidth = Math.round(sideWidth);
-      if (dockHeight >= 140 && dockHeight <= 700) layout.dockHeight = Math.round(dockHeight);
+      if (dockHeight >= 64 && dockHeight <= 700) layout.dockHeight = Math.round(dockHeight);
+      layout.dockClosed = data.dockClosed === true && slots.bottom === "dock";
       layout.tools = sanitizeTools(data.tools);
       layout.charts = sanitizeCharts(data.charts);
     } catch (err) { /* keep the default layout */ }
@@ -4058,10 +4060,10 @@
     var rect = grid.getBoundingClientRect();
     if (rect.width < 400 || rect.height < 280) return;
     var maxSide = Math.max(240, Math.floor(rect.width - 380));
-    var maxDock = Math.max(140, Math.floor(rect.height - 220));
+    var maxDock = Math.max(64, Math.floor(rect.height - 220));
     if (workspaceLayout.sideWidth < 240) workspaceLayout.sideWidth = 240;
     if (workspaceLayout.sideWidth > maxSide) workspaceLayout.sideWidth = maxSide;
-    if (workspaceLayout.dockHeight < 140) workspaceLayout.dockHeight = 140;
+    if (workspaceLayout.dockHeight < 64) workspaceLayout.dockHeight = 64;
     if (workspaceLayout.dockHeight > maxDock) workspaceLayout.dockHeight = maxDock;
   }
 
@@ -4080,7 +4082,20 @@
       if (!el) return;
       el.style.gridArea = workspaceDesktop() ? slotOfPanel(name) : "";
     });
+    var canToggle = workspaceDesktop() && workspaceLayout.slots.bottom === "dock";
+    var dockClosed = canToggle && workspaceLayout.dockClosed;
+    var dock = $("bt-dock");
+    var splitter = $("bt-split-y");
+    var toggle = $("workspace-dock-toggle");
+    if (dock) dock.hidden = !!dockClosed;
+    if (splitter) splitter.hidden = !!dockClosed;
+    if (toggle) {
+      toggle.hidden = !canToggle;
+      toggle.setAttribute("aria-expanded", dockClosed ? "false" : "true");
+      toggle.textContent = dockClosed ? "Restore bottom panel" : "Close bottom panel";
+    }
     if (!workspaceDesktop()) {
+      grid.style.removeProperty("--bt-dock-split");
       grid.style.removeProperty("--bt-side");
       grid.style.removeProperty("--bt-side-col");
       grid.style.removeProperty("--bt-split-col");
@@ -4092,7 +4107,8 @@
     clampWorkspace();
     grid.dataset.side = workspaceLayout.side;
     grid.style.setProperty("--bt-side", workspaceLayout.sideWidth + "px");
-    grid.style.setProperty("--bt-dock", workspaceLayout.dockHeight + "px");
+    grid.style.setProperty("--bt-dock", (dockClosed ? 0 : workspaceLayout.dockHeight) + "px");
+    grid.style.setProperty("--bt-dock-split", dockClosed ? "0px" : "8px");
     var sideOpen = !railState || railState.open !== false;
     grid.classList.toggle("is-rail-collapsed", !sideOpen);
     grid.style.setProperty("--bt-side-col", (sideOpen ? workspaceLayout.sideWidth : 0) + "px");
@@ -4562,6 +4578,35 @@
     var splitY = $("bt-split-y");
     if (splitX) splitX.addEventListener("pointerdown", function (event) { splitterDrag(event, "x"); });
     if (splitY) splitY.addEventListener("pointerdown", function (event) { splitterDrag(event, "y"); });
+    var dockToggle = $("workspace-dock-toggle");
+    if (dockToggle) dockToggle.addEventListener("click", function () {
+      if (!workspaceDesktop() || workspaceLayout.slots.bottom !== "dock") return;
+      workspaceLayout.dockClosed = !workspaceLayout.dockClosed;
+      if (!workspaceLayout.dockClosed) {
+        var defaults = defaultToolLayout().bottom;
+        var restored = defaults[0].tabs;
+        var previous = workspaceLayout.tools || defaultToolLayout();
+        var side = previous.side.map(function (box) {
+          var tabs = box.tabs.filter(function (id) { return restored.indexOf(id) === -1; });
+          return { id: box.id, tabs: tabs, active: tabs.indexOf(box.active) >= 0 ? box.active : tabs[0] };
+        }).filter(function (box) { return box.tabs.length; });
+        // Preserve order tools even if they used to share the bottom dock.
+        var parked = [];
+        previous.bottom.forEach(function (box) {
+          box.tabs.forEach(function (id) { if (restored.indexOf(id) < 0) parked.push(id); });
+        });
+        if (parked.length) {
+          if (!side.length) side.push({ id: "side-1", tabs: parked, active: parked[0] });
+          else side[0].tabs = side[0].tabs.concat(parked);
+        }
+        workspaceLayout.tools = { side: side, bottom: defaults };
+        workspaceLayout.dockHeight = defaultWorkspace().dockHeight;
+        renderToolDock();
+      }
+      applyWorkspace();
+      saveWorkspace();
+      if (chartUi && chartUi.fit) chartUi.fit();
+    });
     if (splitX) splitX.addEventListener("keydown", function (event) {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       event.preventDefault();
