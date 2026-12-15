@@ -1,0 +1,595 @@
+{
+  "version": 1,
+  "title": "Price Action Lab",
+  "subtitle": "Learn the patterns in the Price Action game, from trend and noise to traps. These synthetic charts are for recognition practice.",
+  "chapters": [
+    {
+      "id": "pal-1",
+      "number": 1,
+      "title": "Trend or range",
+      "summary": "Use swing highs and lows to separate direction from overlap.",
+      "pages": [
+        {
+          "term": "Uptrend",
+          "scene": "pal-study-up",
+          "text": "Several rallies set higher highs, and several pullbacks hold higher lows. Compare the prominent highs first, then compare the lows. A red candle can belong to a pullback within an uptrend."
+        },
+        {
+          "term": "Downtrend",
+          "scene": "pal-study-down",
+          "text": "Several selloffs set lower lows, and rebounds peak at lower highs. A green rebound can sit inside a downtrend. Check whether it stops below the previous meaningful swing high."
+        },
+        {
+          "term": "Noise / range",
+          "scene": "pal-study-range",
+          "text": "The swings overlap. New highs and lows fail to establish a sustained direction. Start by drawing a band around the swings. One brief poke past either edge still needs follow-through."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "pal-quiz-range",
+          "question": "Several candles rise on the right. Which feature describes the whole chart?",
+          "answers": [
+            "An established uptrend",
+            "Overlapping swings within a band",
+            "An established downtrend"
+          ],
+          "correct_index": 1,
+          "explanation": "The larger swings repeatedly return to the same band."
+        },
+        {
+          "scene": "pal-quiz-down",
+          "question": "Which swing sequence defines this chart?",
+          "answers": [
+            "Lower highs and lower lows",
+            "Higher highs and higher lows",
+            "Flat lows and rising highs"
+          ],
+          "correct_index": 0,
+          "explanation": "Both sets of meaningful turns step lower."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Uptrend",
+          "definition": "Several rallies set higher highs, and several pullbacks hold higher lows.",
+          "example": "Compare the prominent highs first, then compare the lows. A red candle can belong to a pullback within an uptrend.",
+          "category": "Trend or range",
+          "icon": "chart",
+          "scene": "pal-study-up"
+        },
+        {
+          "term": "Downtrend",
+          "definition": "Several selloffs set lower lows, and rebounds peak at lower highs.",
+          "example": "A green rebound can sit inside a downtrend. Check whether it stops below the previous meaningful swing high.",
+          "category": "Trend or range",
+          "icon": "chart",
+          "scene": "pal-study-down"
+        },
+        {
+          "term": "Noise / range",
+          "definition": "The swings overlap. New highs and lows fail to establish a sustained direction.",
+          "example": "Start by drawing a band around the swings. One brief poke past either edge still needs follow-through.",
+          "category": "Trend or range",
+          "icon": "chart",
+          "scene": "pal-study-range"
+        }
+      ]
+    },
+    {
+      "id": "pal-2",
+      "number": 2,
+      "title": "Impulse vs. trend",
+      "summary": "Separate one fast leg from a sustained swing sequence.",
+      "pages": [
+        {
+          "term": "Uptrend",
+          "scene": "pal-study-up",
+          "text": "Several rallies set higher highs, and several pullbacks hold higher lows. Compare the prominent highs first, then compare the lows. A red candle can belong to a pullback within an uptrend."
+        },
+        {
+          "term": "Downtrend",
+          "scene": "pal-study-down",
+          "text": "Several selloffs set lower lows, and rebounds peak at lower highs. A green rebound can sit inside a downtrend. Check whether it stops below the previous meaningful swing high."
+        },
+        {
+          "term": "Bullish impulse leg",
+          "scene": "pal-study-impulseUp",
+          "text": "One fast push, a few shallow red bars, then another push. There is little developed swing structure. The quick red pause is what you’ll see in the game. Look for a developed pullback and more than one distinct swing cycle before calling the whole window a trend."
+        },
+        {
+          "term": "Bearish impulse leg",
+          "scene": "pal-study-impulseDown",
+          "text": "One fast selloff, a few shallow green bars, then another push down. There is little developed swing structure. The quick green pause interrupts the selloff. Compare its size with the earlier turns on the chart."
+        },
+        {
+          "term": "Noise / range",
+          "scene": "pal-study-range",
+          "text": "The swings overlap. New highs and lows fail to establish a sustained direction. Start by drawing a band around the swings. One brief poke past either edge still needs follow-through."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "pal-quiz-impulseUp",
+          "question": "What best describes the fast move on the right?",
+          "answers": [
+            "Bullish impulse leg",
+            "Established downtrend",
+            "Bull flag"
+          ],
+          "correct_index": 0,
+          "explanation": "The red pause is shallow and brief, with little developed swing structure."
+        },
+        {
+          "scene": "pal-quiz-up",
+          "question": "Which evidence makes this an established uptrend?",
+          "answers": [
+            "The last candle is green",
+            "A single steep move",
+            "Several higher highs and higher lows"
+          ],
+          "correct_index": 2,
+          "explanation": "An established trend has a sequence of developed swings."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Bullish impulse leg",
+          "definition": "One fast push, a few shallow red bars, then another push. There is little developed swing structure.",
+          "example": "The quick red pause is what you’ll see in the game. Look for a developed pullback and more than one distinct swing cycle before calling the whole window a trend.",
+          "category": "Impulse vs. trend",
+          "icon": "chart",
+          "scene": "pal-study-impulseUp"
+        },
+        {
+          "term": "Bearish impulse leg",
+          "definition": "One fast selloff, a few shallow green bars, then another push down. There is little developed swing structure.",
+          "example": "The quick green pause interrupts the selloff. Compare its size with the earlier turns on the chart.",
+          "category": "Impulse vs. trend",
+          "icon": "chart",
+          "scene": "pal-study-impulseDown"
+        }
+      ]
+    },
+    {
+      "id": "pal-3",
+      "number": 3,
+      "title": "Pullbacks and continuation",
+      "summary": "Compare a broad retracement, a channel, and a squeeze.",
+      "pages": [
+        {
+          "term": "Bullish pullback",
+          "scene": "pal-study-pullUp",
+          "text": "An established advance retraces in one broad swing, holds above its prior low, and starts up again. Mark the previous meaningful low. Holding above it preserves the structure in this example."
+        },
+        {
+          "term": "Bearish pullback",
+          "scene": "pal-study-pullDown",
+          "text": "An established decline retraces in one broad bounce, remains below its prior high, and rolls over. Mark the preceding rebound high. It gives you a reference for how much of the decline was retraced."
+        },
+        {
+          "term": "Bull flag",
+          "scene": "pal-study-flagUp",
+          "text": "A fast rise is followed by several small swings in a falling channel, then an upside break. Trace both sides of the pause. They drift down and stay roughly parallel."
+        },
+        {
+          "term": "Bear flag",
+          "scene": "pal-study-flagDown",
+          "text": "A fast selloff is followed by a small rising channel and a break below it. Trace the rising pause. Compare its roughly parallel boundaries with the converging pause of a pennant."
+        },
+        {
+          "term": "Bullish pennant",
+          "scene": "pal-study-pennantUp",
+          "text": "A steep pole leads into converging swings, with lower highs and higher lows, before an upside break. The sharp advance gives the squeeze its context. Look for an upside exit in the game example."
+        },
+        {
+          "term": "Bearish pennant",
+          "scene": "pal-study-pennantDown",
+          "text": "A fast selloff leads into tightening swings, followed by a downside break. A steep selloff precedes the squeeze. The example then breaks through the lower boundary."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "pal-quiz-flagUp",
+          "question": "How does price pause after the upward pole?",
+          "answers": [
+            "One broad retracement",
+            "A converging squeeze",
+            "A small falling channel"
+          ],
+          "correct_index": 2,
+          "explanation": "The pause forms a roughly parallel falling channel."
+        },
+        {
+          "scene": "pal-quiz-pennantDown",
+          "question": "What makes this pause a pennant?",
+          "answers": [
+            "The swings converge",
+            "Price falls before the pause",
+            "Price breaks down afterward"
+          ],
+          "correct_index": 0,
+          "explanation": "The narrowing gap distinguishes the pennant from a flag."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Bullish pullback",
+          "definition": "An established advance retraces in one broad swing, holds above its prior low, and starts up again.",
+          "example": "Mark the previous meaningful low. Holding above it preserves the structure in this example.",
+          "category": "Pullbacks and continuation",
+          "icon": "chart",
+          "scene": "pal-study-pullUp"
+        },
+        {
+          "term": "Bearish pullback",
+          "definition": "An established decline retraces in one broad bounce, remains below its prior high, and rolls over.",
+          "example": "Mark the preceding rebound high. It gives you a reference for how much of the decline was retraced.",
+          "category": "Pullbacks and continuation",
+          "icon": "chart",
+          "scene": "pal-study-pullDown"
+        },
+        {
+          "term": "Bull flag",
+          "definition": "A fast rise is followed by several small swings in a falling channel, then an upside break.",
+          "example": "Trace both sides of the pause. They drift down and stay roughly parallel.",
+          "category": "Pullbacks and continuation",
+          "icon": "chart",
+          "scene": "pal-study-flagUp"
+        },
+        {
+          "term": "Bear flag",
+          "definition": "A fast selloff is followed by a small rising channel and a break below it.",
+          "example": "Trace the rising pause. Compare its roughly parallel boundaries with the converging pause of a pennant.",
+          "category": "Pullbacks and continuation",
+          "icon": "chart",
+          "scene": "pal-study-flagDown"
+        },
+        {
+          "term": "Bullish pennant",
+          "definition": "A steep pole leads into converging swings, with lower highs and higher lows, before an upside break.",
+          "example": "The sharp advance gives the squeeze its context. Look for an upside exit in the game example.",
+          "category": "Pullbacks and continuation",
+          "icon": "chart",
+          "scene": "pal-study-pennantUp"
+        },
+        {
+          "term": "Bearish pennant",
+          "definition": "A fast selloff leads into tightening swings, followed by a downside break.",
+          "example": "A steep selloff precedes the squeeze. The example then breaks through the lower boundary.",
+          "category": "Pullbacks and continuation",
+          "icon": "chart",
+          "scene": "pal-study-pennantDown"
+        }
+      ]
+    },
+    {
+      "id": "pal-4",
+      "number": 4,
+      "title": "Consolidation patterns",
+      "summary": "Trace the upper and lower boundaries before naming the shape.",
+      "pages": [
+        {
+          "term": "Noise / range",
+          "scene": "pal-study-range",
+          "text": "The swings overlap. New highs and lows fail to establish a sustained direction. Start by drawing a band around the swings. One brief poke past either edge still needs follow-through."
+        },
+        {
+          "term": "Symmetrical triangle",
+          "scene": "pal-study-triangle",
+          "text": "Lower highs and higher lows squeeze toward one another. The chart ends before a break. Both boundaries converge. At the right edge the direction of the eventual exit is still unknown."
+        },
+        {
+          "term": "Ascending triangle",
+          "scene": "pal-study-ascending",
+          "text": "Highs meet a nearly flat ceiling while each meaningful swing low rises toward it. Treat the ceiling as an area. A minor wiggle around it can still be part of the same test."
+        },
+        {
+          "term": "Descending triangle",
+          "scene": "pal-study-descending",
+          "text": "Lows meet a nearly flat floor while the rebound highs fall toward it. Compare the rebound highs to one another. They get progressively lower while the floor stays near the same area."
+        },
+        {
+          "term": "Rising wedge",
+          "scene": "pal-study-risingWedge",
+          "text": "Both boundaries climb, but the lows climb faster than the highs, narrowing the range. Compare the gap at the left and right. A rising channel keeps roughly the same width."
+        },
+        {
+          "term": "Falling wedge",
+          "scene": "pal-study-fallingWedge",
+          "text": "Both boundaries fall, but the highs fall faster than the lows, narrowing the range. Both lines slope down, even as the gap shrinks. In a symmetrical triangle the boundaries slope toward each other from opposite directions."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "pal-quiz-ascending",
+          "question": "Which boundaries fit the chart?",
+          "answers": [
+            "Falling highs and a flat floor",
+            "Flat highs and rising lows",
+            "Rising highs and falling lows"
+          ],
+          "correct_index": 1,
+          "explanation": "The highs cluster near a ceiling while the lows climb."
+        },
+        {
+          "scene": "pal-quiz-fallingWedge",
+          "question": "Why is this a wedge?",
+          "answers": [
+            "Both boundaries fall and converge",
+            "Both boundaries stay flat",
+            "The highs fall and lows rise"
+          ],
+          "correct_index": 0,
+          "explanation": "Both boundaries slope down and the gap shrinks."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Symmetrical triangle",
+          "definition": "Lower highs and higher lows squeeze toward one another. The chart ends before a break.",
+          "example": "Both boundaries converge. At the right edge the direction of the eventual exit is still unknown.",
+          "category": "Consolidation patterns",
+          "icon": "chart",
+          "scene": "pal-study-triangle"
+        },
+        {
+          "term": "Ascending triangle",
+          "definition": "Highs meet a nearly flat ceiling while each meaningful swing low rises toward it.",
+          "example": "Treat the ceiling as an area. A minor wiggle around it can still be part of the same test.",
+          "category": "Consolidation patterns",
+          "icon": "chart",
+          "scene": "pal-study-ascending"
+        },
+        {
+          "term": "Descending triangle",
+          "definition": "Lows meet a nearly flat floor while the rebound highs fall toward it.",
+          "example": "Compare the rebound highs to one another. They get progressively lower while the floor stays near the same area.",
+          "category": "Consolidation patterns",
+          "icon": "chart",
+          "scene": "pal-study-descending"
+        },
+        {
+          "term": "Rising wedge",
+          "definition": "Both boundaries climb, but the lows climb faster than the highs, narrowing the range.",
+          "example": "Compare the gap at the left and right. A rising channel keeps roughly the same width.",
+          "category": "Consolidation patterns",
+          "icon": "chart",
+          "scene": "pal-study-risingWedge"
+        },
+        {
+          "term": "Falling wedge",
+          "definition": "Both boundaries fall, but the highs fall faster than the lows, narrowing the range.",
+          "example": "Both lines slope down, even as the gap shrinks. In a symmetrical triangle the boundaries slope toward each other from opposite directions.",
+          "category": "Consolidation patterns",
+          "icon": "chart",
+          "scene": "pal-study-fallingWedge"
+        }
+      ]
+    },
+    {
+      "id": "pal-5",
+      "number": 5,
+      "title": "Reversal patterns",
+      "summary": "Count distinct tests and find the break that confirms the pattern.",
+      "pages": [
+        {
+          "term": "Double top",
+          "scene": "pal-study-doubleTop",
+          "text": "Two similar peaks follow an advance. Price then breaks below the low between the peaks. Find the low between the two peaks. In the game the example confirms only after breaking below it."
+        },
+        {
+          "term": "Double bottom",
+          "scene": "pal-study-doubleBottom",
+          "text": "Two similar troughs follow a decline. Price then breaks above the high between the troughs. Find the high between the two troughs. The game shows a break above it to confirm the example."
+        },
+        {
+          "term": "Head and shoulders",
+          "scene": "pal-study-headShoulders",
+          "text": "The tall middle peak sits between two lower shoulders. The example ends below the neckline. Draw the neckline through the two reaction lows. Look for price to break below it after the right shoulder."
+        },
+        {
+          "term": "Inverse head and shoulders",
+          "scene": "pal-study-inverseHeadShoulders",
+          "text": "The deep middle trough sits between two shallower shoulders. The example ends above the neckline. Draw the neckline through the rebound highs. Look for the break above it after the right shoulder."
+        },
+        {
+          "term": "Triple top",
+          "scene": "pal-study-tripleTop",
+          "text": "Three similar peaks test the ceiling before price breaks the reaction lows. Count three distinct visits to the ceiling. Several wicks clustered in one visit can still be a single test."
+        },
+        {
+          "term": "Triple bottom",
+          "scene": "pal-study-tripleBottom",
+          "text": "Three similar troughs test the floor before price breaks the reaction highs. Count three distinct tests of the floor. Look for the break above the intervening reaction highs."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "pal-quiz-headShoulders",
+          "question": "What distinguishes the three peaks?",
+          "answers": [
+            "Three equal peaks",
+            "The middle peak is tallest",
+            "The right peak is tallest"
+          ],
+          "correct_index": 1,
+          "explanation": "A larger middle peak forms the head between two lower shoulders."
+        },
+        {
+          "scene": "pal-quiz-doubleBottom",
+          "question": "Which event confirms this example?",
+          "answers": [
+            "The second low appears",
+            "Price touches the old floor",
+            "Price breaks the rebound high"
+          ],
+          "correct_index": 2,
+          "explanation": "The high between the two lows is the structural reference."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Double top",
+          "definition": "Two similar peaks follow an advance. Price then breaks below the low between the peaks.",
+          "example": "Find the low between the two peaks. In the game the example confirms only after breaking below it.",
+          "category": "Reversal patterns",
+          "icon": "chart",
+          "scene": "pal-study-doubleTop"
+        },
+        {
+          "term": "Double bottom",
+          "definition": "Two similar troughs follow a decline. Price then breaks above the high between the troughs.",
+          "example": "Find the high between the two troughs. The game shows a break above it to confirm the example.",
+          "category": "Reversal patterns",
+          "icon": "chart",
+          "scene": "pal-study-doubleBottom"
+        },
+        {
+          "term": "Head and shoulders",
+          "definition": "The tall middle peak sits between two lower shoulders. The example ends below the neckline.",
+          "example": "Draw the neckline through the two reaction lows. Look for price to break below it after the right shoulder.",
+          "category": "Reversal patterns",
+          "icon": "chart",
+          "scene": "pal-study-headShoulders"
+        },
+        {
+          "term": "Inverse head and shoulders",
+          "definition": "The deep middle trough sits between two shallower shoulders. The example ends above the neckline.",
+          "example": "Draw the neckline through the rebound highs. Look for the break above it after the right shoulder.",
+          "category": "Reversal patterns",
+          "icon": "chart",
+          "scene": "pal-study-inverseHeadShoulders"
+        },
+        {
+          "term": "Triple top",
+          "definition": "Three similar peaks test the ceiling before price breaks the reaction lows.",
+          "example": "Count three distinct visits to the ceiling. Several wicks clustered in one visit can still be a single test.",
+          "category": "Reversal patterns",
+          "icon": "chart",
+          "scene": "pal-study-tripleTop"
+        },
+        {
+          "term": "Triple bottom",
+          "definition": "Three similar troughs test the floor before price breaks the reaction highs.",
+          "example": "Count three distinct tests of the floor. Look for the break above the intervening reaction highs.",
+          "category": "Reversal patterns",
+          "icon": "chart",
+          "scene": "pal-study-tripleBottom"
+        }
+      ]
+    },
+    {
+      "id": "pal-6",
+      "number": 6,
+      "title": "Breakouts, retests, and traps",
+      "summary": "Read the follow-through after a range boundary breaks.",
+      "pages": [
+        {
+          "term": "Upside breakout",
+          "scene": "pal-study-breakUp",
+          "text": "Price clears the range ceiling, stays above it, and extends without returning to test it. Small dips can occur above the range. In this sample price extends without returning close to the old ceiling."
+        },
+        {
+          "term": "Downside breakout",
+          "scene": "pal-study-breakDown",
+          "text": "Price breaks below the range floor and extends without returning to retest it. Use the old floor as your reference. In this sample price extends away from it without revisiting it."
+        },
+        {
+          "term": "Upside break and retest",
+          "scene": "pal-study-retestUp",
+          "text": "Price breaks above the ceiling, returns close to it, holds, and then moves up again. Follow the three steps in order. Break above, revisit the old ceiling, then turn higher."
+        },
+        {
+          "term": "Downside break and retest",
+          "scene": "pal-study-retestDown",
+          "text": "Price breaks below the floor, returns close to it, rejects it, and sells off again. Watch the old floor from below. A rejection at that area followed by renewed selling completes the example."
+        },
+        {
+          "term": "Bull trap",
+          "scene": "pal-study-bullTrap",
+          "text": "The upside break fails. Price returns inside the range and moves away from the old ceiling. Look for price to fall back inside and move away from the ceiling. An initial wick beyond the boundary can be an early clue."
+        },
+        {
+          "term": "Bear trap",
+          "scene": "pal-study-bearTrap",
+          "text": "The downside break fails. Price returns inside the range and rallies away from the old floor. Look for price to recover into the range and rally away from the floor. That follow-through makes the failed break clearer."
+        }
+      ],
+      "quiz": [
+        {
+          "scene": "pal-quiz-bullTrap",
+          "question": "What happens after price breaks the ceiling?",
+          "answers": [
+            "It extends above the ceiling",
+            "It holds at the ceiling and rises",
+            "It returns inside and moves lower"
+          ],
+          "correct_index": 2,
+          "explanation": "Returning inside the range and moving lower confirms the failed break in this example."
+        },
+        {
+          "scene": "pal-quiz-retestDown",
+          "question": "Why is this a break and retest?",
+          "answers": [
+            "Price revisits the floor from below and rolls over",
+            "Price immediately extends lower",
+            "Price rallies back into the range"
+          ],
+          "correct_index": 0,
+          "explanation": "The return to the broken floor and rejection distinguish it from a plain break or a trap."
+        }
+      ],
+      "terms": [
+        {
+          "term": "Upside breakout",
+          "definition": "Price clears the range ceiling, stays above it, and extends without returning to test it.",
+          "example": "Small dips can occur above the range. In this sample price extends without returning close to the old ceiling.",
+          "category": "Breakouts, retests, and traps",
+          "icon": "chart",
+          "scene": "pal-study-breakUp"
+        },
+        {
+          "term": "Downside breakout",
+          "definition": "Price breaks below the range floor and extends without returning to retest it.",
+          "example": "Use the old floor as your reference. In this sample price extends away from it without revisiting it.",
+          "category": "Breakouts, retests, and traps",
+          "icon": "chart",
+          "scene": "pal-study-breakDown"
+        },
+        {
+          "term": "Upside break and retest",
+          "definition": "Price breaks above the ceiling, returns close to it, holds, and then moves up again.",
+          "example": "Follow the three steps in order. Break above, revisit the old ceiling, then turn higher.",
+          "category": "Breakouts, retests, and traps",
+          "icon": "chart",
+          "scene": "pal-study-retestUp"
+        },
+        {
+          "term": "Downside break and retest",
+          "definition": "Price breaks below the floor, returns close to it, rejects it, and sells off again.",
+          "example": "Watch the old floor from below. A rejection at that area followed by renewed selling completes the example.",
+          "category": "Breakouts, retests, and traps",
+          "icon": "chart",
+          "scene": "pal-study-retestDown"
+        },
+        {
+          "term": "Bull trap",
+          "definition": "The upside break fails. Price returns inside the range and moves away from the old ceiling.",
+          "example": "Look for price to fall back inside and move away from the ceiling. An initial wick beyond the boundary can be an early clue.",
+          "category": "Breakouts, retests, and traps",
+          "icon": "chart",
+          "scene": "pal-study-bullTrap"
+        },
+        {
+          "term": "Bear trap",
+          "definition": "The downside break fails. Price returns inside the range and rallies away from the old floor.",
+          "example": "Look for price to recover into the range and rally away from the floor. That follow-through makes the failed break clearer.",
+          "category": "Breakouts, retests, and traps",
+          "icon": "chart",
+          "scene": "pal-study-bearTrap"
+        }
+      ]
+    }
+  ]
+}

@@ -14,17 +14,19 @@
   var BOOK_URL = "book.json";
   var TOOLS_URL = "indicators.json";
   var ICT_URL = "ict.json";
+  var LAB_URL = "price-action-lab.json";
   var GRIMES_URL = "grimes.json?v=2";
   var DEEP_URL = "grimes-deep.json";
   var ADVANCED_URL = "grimes-advanced.json";
 
   var state = { books: {}, progress: loadProgress() };
   var glossaryUi = { q: "", category: "all" };
-  var COURSE_ORDER = ["words", "tools", "ict", "grimes", "deep", "advanced"];
+  var COURSE_ORDER = ["words", "tools", "ict", "lab", "grimes", "deep", "advanced"];
   var COURSE_INFO = {
     words: { level: "Beginner", scene: "market", hash: "#/words" },
     tools: { level: "Level 2", scene: "clue-card", hash: "#/tools" },
     ict: { level: "Level 3", scene: "ict-name", hash: "#/ict" },
+    lab: { level: "Game companion", scene: "pal-study-impulseUp", hash: "#/lab" },
     grimes: { level: "Beginner", scene: "gm-pivot", hash: "#/grimes" },
     deep: { level: "Intermediate", scene: "gm2-expectancy", hash: "#/deep" },
     advanced: { level: "Advanced", scene: "ga-forces", hash: "#/advanced" }
@@ -80,6 +82,13 @@
         return { name: "read", course: "ict", id: decodeURIComponent(parts[2]), page: Number(parts[3] || 0) };
       }
       return { name: "home", course: "ict" };
+    }
+    if (parts[0] === "lab") {
+      if (parts[1] === "glossary") return { name: "glossary", course: "lab" };
+      if (parts[1] === "read" && parts[2]) {
+        return { name: "read", course: "lab", id: decodeURIComponent(parts[2]), page: Number(parts[3] || 0) };
+      }
+      return { name: "home", course: "lab" };
     }
     if (parts[0] === "grimes") {
       if (parts[1] === "glossary") return { name: "glossary", course: "grimes" };
@@ -143,6 +152,7 @@
   function coverHash(course) {
     if (course === "tools") return "#/tools";
     if (course === "ict") return "#/ict";
+    if (course === "lab") return "#/lab";
     if (course === "grimes") return "#/grimes";
     if (course === "deep") return "#/deep";
     if (course === "advanced") return "#/advanced";
@@ -152,6 +162,7 @@
   function glossaryHash(course) {
     if (course === "tools") return "#/tools/glossary";
     if (course === "ict") return "#/ict/glossary";
+    if (course === "lab") return "#/lab/glossary";
     if (course === "grimes") return "#/grimes/glossary";
     if (course === "deep") return "#/deep/glossary";
     if (course === "advanced") return "#/advanced/glossary";
@@ -162,6 +173,7 @@
     var slug = encodeURIComponent(id) + "/" + page;
     if (course === "tools") return "#/tools/read/" + slug;
     if (course === "ict") return "#/ict/read/" + slug;
+    if (course === "lab") return "#/lab/read/" + slug;
     if (course === "grimes") return "#/grimes/read/" + slug;
     if (course === "deep") return "#/deep/read/" + slug;
     if (course === "advanced") return "#/advanced/read/" + slug;
@@ -2773,14 +2785,53 @@
     return '<svg class="mini" viewBox="0 0 64 64" aria-hidden="true">' + (art[name] || art.star) + "</svg>";
   }
 
+  function labChart(name) {
+    var scene = /^pal-(study|quiz)-(\w+)$/.exec(name || "");
+    var game = window.PriceActionPatterns;
+    if (!scene || !game || !Object.prototype.hasOwnProperty.call(game.patterns, scene[2])) return "";
+    var study = scene[1] === "study";
+    var key = scene[2];
+    var seed = Array.from(name).reduce(function (value, letter) {
+      return (Math.imul(value, 31) + letter.charCodeAt(0)) >>> 0;
+    }, 17);
+    function random() {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    var level = game.levels.findIndex(function (item) { return item.keys.indexOf(key) >= 0; });
+    var chart = game.buildChart(key, level, random);
+    var low = Math.min.apply(null, chart.candles.map(function (bar) { return bar.low; }));
+    var high = Math.max.apply(null, chart.candles.map(function (bar) { return bar.high; }));
+    var step = 600 / chart.candles.length;
+    var width = Math.max(2, step * 0.72);
+    function x(index) { return 20 + step * (index + 0.5); }
+    function y(price) { return 220 - (price - low) * 194 / (high - low || 1); }
+    var bars = chart.candles.map(function (bar, index) {
+      var center = x(index);
+      var top = Math.min(y(bar.open), y(bar.close));
+      var height = Math.max(1, Math.abs(y(bar.open) - y(bar.close)));
+      var color = bar.close >= bar.open ? "#369681" : "#d0646b";
+      return '<path d="M' + center + ' ' + y(bar.high) + ' V' + y(bar.low) + '" stroke="' + color + '" stroke-width="1.5"/>' +
+        '<rect x="' + (center - width / 2) + '" y="' + top + '" width="' + width + '" height="' + height + '" fill="' + color + '"/>';
+    }).join("");
+    var marks = study ? chart.marks.map(function (point) {
+      return '<circle cx="' + x(point.bar) + '" cy="' + y(point.price) + '" r="4" fill="#e6b450" stroke="#493608"/>';
+    }).join("") : "";
+    var description = study ? game.patterns[key].explanation + " Gold dots mark key turns in this example." : "Unlabeled candlestick chart for the practice question.";
+    return '<svg viewBox="0 0 640 246" role="img" aria-label="' + escapeHtml(description) + '">' +
+      '<rect width="640" height="246" rx="10" fill="var(--surface, #161d24)"/>' +
+      '<path d="M20 52H620 M20 100H620 M20 148H620 M20 196H620" stroke="var(--line, #394653)"/>' +
+      bars + marks + "</svg>";
+  }
+
   function sceneHtml(name) {
     var draw = SCENES[name] || SCENES.market;
-    return '<div class="stage" data-scene="' + escapeHtml(name) + '">' + draw() + "</div>";
+    return '<div class="stage" data-scene="' + escapeHtml(name) + '">' + (labChart(name) || draw()) + "</div>";
   }
 
   function sceneThumb(name) {
     var draw = SCENES[name] || SCENES.market;
-    var html = draw().replace('role="img"', 'aria-hidden="true" focusable="false"');
+    var html = (labChart(name) || draw()).replace('role="img"', 'aria-hidden="true" focusable="false"');
     return '<div class="thumb" aria-hidden="true">' + html + "</div>";
   }
 
@@ -2789,6 +2840,7 @@
     if (current && current.title) return current.title;
     if (key === "tools") return "Indicators & Tools";
     if (key === "ict") return "ICT Concepts";
+    if (key === "lab") return "Price Action Lab";
     if (key === "grimes") return "Price Action";
     if (key === "deep") return "Grimes: Deep Dive";
     if (key === "advanced") return "Grimes Advanced";
@@ -2904,6 +2956,7 @@
         '<p class="card-meta">' + escapeHtml(done + " of " + total + " " + unitPlural(course) + " done") + "</p>" +
         progressBar(current.title + " progress", done, total) +
         quizScoreLine(course) +
+        (course === "lab" ? '<p><a class="back-pill" href="../games/">Play the Price Action game</a></p>' : "") +
       "</div>" +
       '<div class="' + (partCourse ? "chapter-grid part-grid" : "chapter-grid") + '">' + tiles + "</div>";
   }
@@ -3634,6 +3687,7 @@
     words: BOOK_URL,
     tools: TOOLS_URL,
     ict: ICT_URL,
+    lab: LAB_URL,
     grimes: GRIMES_URL,
     deep: DEEP_URL,
     advanced: ADVANCED_URL
