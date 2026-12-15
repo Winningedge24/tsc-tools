@@ -1,77 +1,8 @@
 (function () {
   "use strict";
 
-  function drawGameCover(canvas, historical) {
-    if (!canvas) return;
-    var ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    var width = canvas.width, height = canvas.height;
-    var seed = historical ? 224 : 911;
-    function random() {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      return seed / 4294967296;
-    }
-    var sample = window.PriceActionPatterns.buildChart(historical ? "retestUp" : "flagUp", 2, random).candles;
-    var low = Math.min.apply(null, sample.map(function (bar) { return bar.low; }));
-    var high = Math.max.apply(null, sample.map(function (bar) { return bar.high; }));
-    var background = ctx.createLinearGradient(0, 0, width, height);
-    background.addColorStop(0, historical ? "#302247" : "#0b2d37");
-    background.addColorStop(1, historical ? "#112940" : "#102238");
-    ctx.fillStyle = background;
-    ctx.fillRect(0, 0, width, height);
-
-    var left = 34, top = 28, step = (width - 68) / sample.length;
-    function x(index) { return left + step * (index + 0.5); }
-    function y(price) { return height - top - (price - low) * (height - top * 2) / (high - low); }
-    ctx.strokeStyle = "rgba(206, 220, 255, .16)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (var gridX = 32; gridX < width; gridX += 52) {
-      ctx.moveTo(gridX, 0);
-      ctx.lineTo(gridX, height);
-    }
-    for (var gridY = 32; gridY < height; gridY += 40) {
-      ctx.moveTo(0, gridY);
-      ctx.lineTo(width, gridY);
-    }
-    ctx.stroke();
-
-    if (historical) {
-      var split = x(Math.floor(sample.length * 0.73));
-      ctx.fillStyle = "rgba(162, 142, 255, .17)";
-      ctx.fillRect(split, 0, width - split, height);
-      ctx.setLineDash([6, 6]);
-      ctx.strokeStyle = "#edd18d";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(left, y(low + (high - low) * 0.55));
-      ctx.lineTo(width - left, y(low + (high - low) * 0.55));
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(split, 0);
-      ctx.lineTo(split, height);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-
-    sample.forEach(function (bar, i) {
-      ctx.fillStyle = ctx.strokeStyle = bar.close >= bar.open ? "#58e3ba" : "#ff8e9d";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(x(i), y(bar.high));
-      ctx.lineTo(x(i), y(bar.low));
-      ctx.stroke();
-      ctx.fillRect(x(i) - step * 0.33, y(Math.max(bar.open, bar.close)), step * 0.66,
-        Math.max(2, Math.abs(y(bar.open) - y(bar.close))));
-    });
-  }
-
   var route = new URLSearchParams(location.search).get("mode");
-  if (route !== "standard" && route !== "historical") {
-    drawGameCover(document.getElementById("cover-standard"), false);
-    drawGameCover(document.getElementById("cover-historical"), true);
-    return;
-  }
+  if (route !== "standard" && route !== "historical") return;
   var historical = route === "historical";
   document.getElementById("games-library").hidden = true;
   document.getElementById("games-player").hidden = false;
@@ -112,6 +43,15 @@
   var levelControls = roundCard.querySelector(".drill-level");
   var rules = document.getElementById("history-rules");
   var chartSource = document.getElementById("chart-source");
+  var tradePanel = document.getElementById("trade-plan");
+  var tradeSide = document.getElementById("trade-side");
+  var tradeTarget = document.getElementById("trade-target");
+  var tradeStop = document.getElementById("trade-stop");
+  var tradeSkip = document.getElementById("trade-skip");
+  var tradeEntry = document.getElementById("trade-entry");
+  var tradePreview = document.getElementById("trade-preview");
+  var tradeScore = document.getElementById("trade-score");
+  var netPoints, netRisk, tradesTaken, skips, reads;
   var feedback = document.getElementById("feedback");
   var next = document.getElementById("next");
   var table = document.getElementById("candle-data");
@@ -140,6 +80,11 @@
     if (realMode && !playbookMode) {
       min = Math.min(min, chart.target, chart.failure);
       max = Math.max(max, chart.target, chart.failure);
+    }
+    var plan = realMode ? currentTrade() : null;
+    if (plan) {
+      min = Math.min(min, plan.target, plan.stop);
+      max = Math.max(max, plan.target, plan.stop);
     }
     var margin = Math.max(0.25, (max - min) * 0.17);
     min -= margin;
@@ -176,9 +121,10 @@
       var levels = playbookMode
         ? (answered && Number.isFinite(chart.boundary) ? [[chart.boundary, "Trigger"]] : [])
         : [[chart.boundary, "Break"], [chart.target, "Target"], [chart.failure, "Fail"]];
+      if (plan) levels.push([plan.target, "Your target", up], [plan.stop, "Your stop", down]);
       levels.forEach(function (level) {
         var lineY = y(level[0]);
-        context.strokeStyle = marker;
+        context.strokeStyle = level[2] || marker;
         context.setLineDash([4, 4]);
         context.beginPath();
         context.moveTo(left, lineY);
@@ -212,7 +158,12 @@
 
   function updateStats() {
     roundLabel.textContent = "Round " + (round + 1) + " of " + deck.length;
-    scoreLabel.textContent = (playbookMode ? "Playbook points " : "Correct ") + correct + " / " + (round + Number(answered));
+    scoreLabel.textContent = (playbookMode ? "Playbook points " : "Correct ") + correct + " / " +
+      (realMode ? reads : round + Number(answered));
+    if (realMode) {
+      tradeScore.textContent = "Practice P&L " + signedPoints(netPoints) + " pts · " +
+        signedPoints(netRisk) + "R · " + tradesTaken + " trades · " + skips + " skips";
+    }
     streakLabel.textContent = (playbookMode ? "Playbook streak " : "Streak ") + streak;
   }
 
@@ -222,6 +173,18 @@
     canvas.setAttribute("aria-label", "Candlestick chart for round " + (round + 1));
     feedback.textContent = "";
     next.hidden = true;
+    if (realMode) {
+      tradeSide.value = "";
+      var entry = chart.candles[chart.candles.length - 1].close;
+      var risk = Number.isFinite(chart.failure) ? Math.abs(entry - chart.failure) : 5;
+      var reward = Number.isFinite(chart.target) ? Math.abs(chart.target - entry) : risk * 2;
+      tradeStop.value = Math.max(0.25, Math.round(risk * 4) / 4);
+      tradeTarget.value = Math.max(0.25, Math.round(reward * 4) / 4);
+      tradeEntry.textContent = "Entry at the last close: " + priceFormat.format(entry) +
+        ". Set your bracket, then answer to reveal.";
+      setTradeEnabled(true);
+      updateTradePreview();
+    }
     choices.forEach(function (choice) {
       choice.disabled = false;
       delete choice.dataset.result;
@@ -267,6 +230,8 @@
     chartSource.textContent = realMode ? "Historical candles · 5 minutes" : "Simulated futures-style candles";
     modeButton.value = playbookMode ? "playbook" : realMode ? "breakout" : "simulated";
     round = correct = streak = 0;
+    netPoints = netRisk = tradesTaken = skips = reads = 0;
+    tradePanel.hidden = tradeScore.hidden = !realMode;
     showLevels();
     answers.replaceChildren();
     var historicalLabels = playbookMode ? history.playbookLabels : history.labels;
@@ -288,13 +253,22 @@
 
   function answer(choice) {
     if (answered) return;
+    var plan = realMode && choice ? currentTrade() : null;
+    var readOnly = realMode && tradeSide.value === "flat";
+    if (realMode && choice && !plan && !readOnly) {
+      feedback.textContent = "Choose Long or Short and enter a valid target and stop, or use Skip & reveal.";
+      if (!tradeSide.value) tradeSide.focus();
+      return;
+    }
+    if (realMode && !choice) tradeSide.value = "";
     answered = true;
-    var selected = choice.dataset.answer;
+    var selected = choice ? choice.dataset.answer : "";
+    if (realMode && choice) reads++;
     var right = selected === chart.answer;
     if (right) {
       correct++;
       streak++;
-    } else streak = 0;
+    } else if (choice) streak = 0;
     choices.forEach(function (button) {
       button.disabled = true;
       if (button.dataset.answer === chart.answer) button.dataset.result = "correct";
@@ -303,14 +277,26 @@
     if (realMode) {
       var historicalLabels = playbookMode ? history.playbookLabels : history.labels;
       var explanation = playbookMode ? playbookFeedback() : breakoutFeedback();
-      var historicalMessage = (right ? "Correct. " : "Incorrect. You chose " + historicalLabels[selected] + ". ") +
+      var historicalMessage = (!choice ? "Skipped. " : right ? "Correct. " : "Incorrect. You chose " + historicalLabels[selected] + ". ") +
         historicalLabels[chart.answer] + ". " + explanation + " The shaded area shows all 12 subsequent candles.";
       if (playbookMode) {
         var move = chart.future[chart.future.length - 1].close - chart.candles[chart.candles.length - 1].close;
         historicalMessage += " After 12 candles, price closed " + (move === 0 ? "unchanged." :
           priceFormat.format(Math.abs(move)) + " points " + (move > 0 ? "higher." : "lower."));
       }
-      if (round + 1 === deck.length) historicalMessage += " Final score " + correct + " of " + deck.length + ".";
+      if (plan) {
+        var result = simulateTrade(plan, chart.future);
+        tradesTaken++;
+        netPoints += result.points;
+        netRisk += result.points / plan.risk;
+        historicalMessage += " " + result.reason + " Exit " + priceFormat.format(result.exit) +
+          " (" + signedPoints(result.points) + " pts, " + signedPoints(result.points / plan.risk) + "R).";
+      } else {
+        skips++;
+        historicalMessage += " No trade taken. Practice P&L: 0 points.";
+      }
+      setTradeEnabled(false);
+      if (round + 1 === deck.length) historicalMessage += " Final chart score " + correct + " of " + reads + ".";
       feedback.textContent = historicalMessage;
       canvas.setAttribute("aria-label", "Historical chart with 12 subsequent candles revealed. " + explanation);
       paintCandleTable();
@@ -345,6 +331,65 @@
     draw();
     next.focus();
   }
+
+  function signedPoints(value) {
+    return (value > 0 ? "+" : "") + priceFormat.format(value);
+  }
+
+  function currentTrade() {
+    if (!chart || (tradeSide.value !== "long" && tradeSide.value !== "short")) return null;
+    var direction = tradeSide.value === "long" ? 1 : -1;
+    var entry = chart.candles[chart.candles.length - 1].close;
+    var reward = tradeTarget.valueAsNumber, risk = tradeStop.valueAsNumber;
+    if (!Number.isFinite(reward) || !Number.isFinite(risk) || reward <= 0 || risk <= 0 ||
+        !tradeTarget.validity.valid || !tradeStop.validity.valid) return null;
+    return { direction: direction, entry: entry, risk: risk,
+      target: entry + direction * reward, stop: entry - direction * risk };
+  }
+
+  function simulateTrade(plan, future) {
+    var exit = future[future.length - 1].close;
+    var reason = "Neither order filled. Closed at the end of candle " + future.length + ".";
+    for (var i = 0; i < future.length; i++) {
+      var bar = future[i];
+      var stopAtOpen = (bar.open - plan.stop) * plan.direction <= 0;
+      var targetAtOpen = (bar.open - plan.target) * plan.direction >= 0;
+      var stop = plan.direction > 0 ? bar.low <= plan.stop : bar.high >= plan.stop;
+      var target = plan.direction > 0 ? bar.high >= plan.target : bar.low <= plan.target;
+      if (stopAtOpen) {
+        exit = bar.open;
+        reason = "Candle " + (i + 1) + " opened through your stop.";
+      } else if (targetAtOpen) {
+        exit = plan.target;
+        reason = "Candle " + (i + 1) + " opened at or beyond your target.";
+      } else if (stop) {
+        exit = plan.stop;
+        reason = target ? "Both levels traded within candle " + (i + 1) + ". Stop counted first." :
+          "Your stop was hit on candle " + (i + 1) + ".";
+      } else if (target) {
+        exit = plan.target;
+        reason = "Your target was hit on candle " + (i + 1) + ".";
+      } else continue;
+      break;
+    }
+    return { exit: exit, points: (exit - plan.entry) * plan.direction, reason: reason };
+  }
+
+  function setTradeEnabled(enabled) {
+    [tradeSide, tradeTarget, tradeStop, tradeSkip].forEach(function (control) { control.disabled = !enabled; });
+  }
+
+  function updateTradePreview() {
+    var plan = currentTrade();
+    tradePreview.textContent = plan ? "Target " + priceFormat.format(plan.target) +
+      " · Stop " + priceFormat.format(plan.stop) : "";
+    draw();
+  }
+
+  [tradeSide, tradeTarget, tradeStop].forEach(function (control) {
+    control.addEventListener("input", updateTradePreview);
+  });
+  tradeSkip.addEventListener("click", function () { if (realMode && chart) answer(null); });
 
   function breakoutFeedback() {
     if (chart.answer === "stall") {
