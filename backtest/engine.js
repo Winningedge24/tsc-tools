@@ -2356,6 +2356,46 @@
     };
   }
 
+  function bookerStudyStep(type, p) {
+    if (type === "bookreversal") {
+      var osc = oscillatorStudyStep("stoch", { length: p.length || 14, fast: p.signal || 3 });
+      var upper = p.upperLimit == null ? 80 : p.upperLimit;
+      var lower = p.lowerLimit == null ? 20 : p.lowerLimit;
+      return function (state, bar) {
+        var row = barHLC(bar);
+        var macd = macdApply(p.fast || 12, p.slow || 26, 9, state && state.macd, row.c);
+        var stoch = osc(state && state.stoch, bar);
+        var value = macd.out && macd.out.macd;
+        var old = state && state.macd.out && state.macd.out.macd;
+        var k = stoch.out && stoch.out[0];
+        var valid = Number.isFinite(value) && Number.isFinite(old) && Number.isFinite(k);
+        var out = [valid && old <= 0 && value > 0 && k < lower ? row.l : null,
+          valid && old >= 0 && value < 0 && k > upper ? row.h : null];
+        return { macd: macd, stoch: stoch, out: out };
+      };
+    }
+    if (type !== "bookintraday" && type !== "bookghost") return null;
+    var span = [3600000, 14400000, 28800000][p.bookPeriod] || 3600000;
+    return function (state, bar) {
+      var row = barHLC(bar);
+      function pivot(group) { return (group.h + group.l + group.c) / 3; }
+      function collect(old, key) {
+        if (old && old.key === key) return {key: key, h: Math.max(old.h, row.h), l: Math.min(old.l, row.l), c: row.c};
+        return {key: key, h: row.h, l: row.l, c: row.c};
+      }
+      if (type === "bookintraday") {
+        var key = Math.floor(bar.t / span);
+        var old = state && state.group;
+        var group = collect(old, key);
+        var previous = old && old.key !== key ? pivot(old) : state && state.previous;
+        return { group: group, previous: previous, out: [previous] };
+      }
+      var keys = [Math.floor(bar.t / 14400000), Math.floor(bar.t / 28800000), replayPeriodKey(bar.t, 1), replayPeriodKey(bar.t, 2)];
+      var groups = keys.map(function (key, i) { return collect(state && state.groups[i], key); });
+      return { groups: groups, out: groups.map(pivot) };
+    };
+  }
+
   function makeIndicator(type, params) {
     if (type === "technicalrating") return technicalRatingRunner();
     if (type === "autofib" || type === "fibext" || type === "pitchfork") return autoSwingRunner(type, params || {});
@@ -2385,7 +2425,7 @@
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
     if (!stepFn && type === "relvoltime") stepFn = relativeVolumeStep(p);
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p) || sessionStudyStep(type, p) || statisticalStudyStep(type, p) || patternStudyStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p) || sessionStudyStep(type, p) || statisticalStudyStep(type, p) || patternStudyStep(type, p) || bookerStudyStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
