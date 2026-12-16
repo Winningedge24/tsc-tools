@@ -10,6 +10,8 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    relvoltime: {"label":"RVOL at Time","length":10,"source":"","pane":true,"inputs":{"anchor":0,"volumeMode":0},"plots":[]},
+    visibleavg: {"label":"Visible Avg","length":0,"source":"close","pane":false,"inputs":{},"plots":[]},
     adr: {"label":"ADR","length":14,"source":"","pane":true,"inputs":{"anchor":0},"plots":[]},
     pivstandard: {"label":"Pivots","length":0,"source":"","pane":false,"inputs":{"anchor":0},"plots":["P","R1","S1","R2","S2","R3","S3","R4","S4","R5","S5"]},
     median: {"label":"Median","length":3,"source":"hl2","pane":false,"inputs":{"atr":14,"mult":2},"plots":["Median","Median EMA","Upper Band","Lower Band"]},
@@ -98,6 +100,8 @@
   }
 
   var CATALOG = [
+    { type: "relvoltime", name: "Relative Volume at Time", search: "relative volume at time rvol at time", pane: true, blurb: "Compare volume with the same time in prior periods" },
+    { type: "visibleavg", name: "Visible Average Price", search: "visible average price visible avg", pane: false, blurb: "Average price of the currently visible bars" },
     { type: "adr", name: "Average Daily Range", search: "average daily range adr", pane: true, blurb: "Average range of completed periods" },
     { type: "pivstandard", name: "Pivot Points Standard", search: "pivot points standard pivots", pane: false, blurb: "Traditional pivot levels from the completed period" },
     { type: "median", name: "Median", search: "median median", pane: false, blurb: "Price overlay" },
@@ -2996,7 +3000,7 @@
 
     function studyKey(study) {
       var p = study.params || {};
-      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || ""].join("|");
+      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.volumeMode || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || ""].join("|");
     }
 
     function fullStudy(study, all) {
@@ -3203,6 +3207,39 @@
       seriesFeed[key] = { gen: generation, n: data.length, time: last ? last.time : null };
     }
 
+    function refreshVisibleAverage(study, rows) {
+      var slot = slots[study.id];
+      if (!slot || !rows || !rows.length) return;
+      var range = S.chart.timeScale().getVisibleRange();
+      if (!range || typeof range.from !== "number" || typeof range.to !== "number") return;
+      var plot = study.plots[0];
+      var source = study.params.source || "close";
+      var first = -1;
+      var last = -1;
+      var sum = 0;
+      var count = 0;
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i].time < range.from || rows[i].time > range.to) continue;
+        var price = barPrice(rows[i], source);
+        if (!Number.isFinite(price)) continue;
+        if (first < 0) first = i;
+        last = i;
+        count++;
+        sum += price;
+      }
+      var average = count > 0 ? sum / count : null;
+      var points = [];
+      var values = new Array(rows.length);
+      if (average != null && studyShown(study) && plot.visible !== false) {
+        for (var j = first; j <= last; j++) values[j] = average;
+        points.push({ time: rows[first].time, value: average });
+        if (last > first) points.push({ time: rows[last].time, value: average });
+      }
+      S.studyCache[study.id] = values;
+      lockRanges();
+      try { slot.series[0].setData(points); } finally { unlockRanges(); }
+    }
+
     function paintStudies(all, view, rows, incremental, flags) {
       if (!S.candle) return;
       incremental = !!incremental;
@@ -3274,6 +3311,10 @@
           slot.view=view;slot.rows=rows;return;
         }
 
+        if (study.type === "visibleavg") {
+          refreshVisibleAverage(study, rows);
+          return;
+        }
         if (action === "keep") {
           var kept = studyMemo[studyKey(study)];
           var keptN = all ? all.length : 0;
@@ -4152,7 +4193,9 @@
       if (extra && extra.inputs) {
         var labels = { slow: study.type === "stochrsi" ? "RSI length" : study.type === "pivothl" ? "Right bars" : study.type === "ichimoku" ? "Base length" : "Slow length", fast: study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", smooth: "Smoothing length", atr: "ATR length", start: "Start", increment: "Increment", maximum: "Maximum", firstShift: study.type === "ichimoku" ? "Displacement" : "Jaw offset", secondShift: "Teeth offset", thirdShift: "Lips offset", second: "MA 2 length", third: study.type === "ichimoku" ? "Leading span B length" : "MA 3 length", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: study.type === "envelope" ? "Percent" : "Multiplier" };
         Object.keys(extra.inputs).forEach(function (key) {
-          if (key === "anchor") {
+          if (key === "volumeMode") {
+            html += '<label class="bt-ind-row"><span>Volume</span><select data-in="volumeMode"><option value="0"' + (p.volumeMode === 0 ? " selected" : "") + '>Cumulative</option><option value="1"' + (p.volumeMode === 1 ? " selected" : "") + '>Regular</option></select></label>';
+          } else if (key === "anchor") {
             html += '<label class="bt-ind-row"><span>Anchor period</span><select data-in="anchor"><option value="0"' + (p.anchor === 0 ? " selected" : "") + '>Session</option><option value="1"' + (p.anchor === 1 ? " selected" : "") + '>Week</option><option value="2"' + (p.anchor === 2 ? " selected" : "") + '>Month</option></select></label>';
           } else if (/^ma[1-4]$/.test(key)) {
             var options = ["SMA", "EMA", "SMMA", "WMA", "VWMA"];
@@ -4160,7 +4203,8 @@
               options.map(function (name, i) { return '<option value="' + i + '"' + (p[key] === i ? " selected" : "") + ">" + name + "</option>"; }).join("") + "</select></label>";
           }
           else if (key === "firstShift" || key === "secondShift" || key === "thirdShift") html += numField(key, labels[key], p[key], "1", "0", "400");
-          else if (key === "anchor") study.params.anchor = Math.max(0, Math.min(2, Math.round(n)));
+          else if (key === "volumeMode") study.params.volumeMode = n === 1 ? 1 : 0;
+        else if (key === "anchor") study.params.anchor = Math.max(0, Math.min(2, Math.round(n)));
         else if (/^ma[1-4]$/.test(key)) study.params[key] = Math.max(0, Math.min(4, Math.round(n)));
         else if (key === "start" || key === "increment" || key === "maximum") html += numField(key, labels[key], p[key], "0.01", "0.01", "1");
           else if (key === "start" || key === "increment" || key === "maximum") study.params[key] = Math.max(0.01, Math.min(1, n));
@@ -9300,6 +9344,9 @@
         try { range = S.chart.timeScale().getVisibleLogicalRange(); } catch (err) { range = null; }
         if (range) syncLogicalRange(S.chart, range);
         notifyVisibleRange();
+        (S.studies || []).forEach(function (study) {
+          if (study.type === "visibleavg") refreshVisibleAverage(study, S.painted);
+        });
         if (panDrag || scaleDrag) {
           scheduleChartChrome();
           return;
@@ -10472,7 +10519,7 @@
     function studySig(study) {
       if(study.type==="sessionHL")return "sessions"+JSON.stringify(study.params);
       var p = study.params || {};
-      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
+      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.volumeMode || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
     }
 
     function lookSig(study) {
