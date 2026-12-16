@@ -173,9 +173,16 @@
   }
   function emaReplay(read){
     const bars=read.candles.concat(read.future), levels=read.ema;
-    let miss="No qualifying EMA 9 pullback in the replay.";
-    // Evaluate each order using only completed candles, independent of the final chart label.
-    for(let j=10;j<bars.length;j++){
+    // The four displayed swing dots are grouped by highs and lows, not time.
+    // Start strictly AFTER the latest marked pivot is knowable at a close.
+    // The entry can still occur in the original 36 bars, or in the next 12.
+    const last=read.marks.reduce((latest,m)=>!latest || m.bar>latest.bar?m:latest,null);
+    if(!last)return {side:0,ema:true,lesson:"No marked structure pivot. Wait for structure before considering an EMA 9 entry."};
+    const confirmedThrough=Math.max(...read.marks.map(m=>Math.max(m.bar+2,Number.isInteger(m.confirm)?m.confirm:m.bar+2)));
+    const first=Math.max(10,last.bar+1,confirmedThrough+1);
+    let miss="No qualifying EMA 9 pullback after the final structure dot (bar "+(last.bar+1)+") was confirmed at bar "+(confirmedThrough+1)+".";
+    // Evaluate each eligible order using only completed candles.
+    for(let j=first;j<bars.length;j++){
       const level=levels[j], prev=bars[j-1], b=bars[j];
       if(level==null || levels[j-1]==null)continue;
       const s=Math.sign(level-levels[j-1]);
@@ -195,7 +202,7 @@
       if(!(risk>0))continue;
       return {high:highs.at(-1)?.price,low:lows.at(-1)?.price,side:s,ema:true,
         entry:level,stop,target:level+s*risk,bar:j+1,inside:j<read.candles.length,
-        lesson:"Bar "+(j+1)+" touched "+(rising?"rising EMA 9 from above":"falling EMA 9 from below")+" at "+priceFormat.format(level)+". The stop uses the prior confirmed "+(rising?"low":"high")+". The target is one risk unit away."};
+        lesson:"After the final structure dot at bar "+(last.bar+1)+" was confirmed, bar "+(j+1)+" touched "+(rising?"rising EMA 9 from above":"falling EMA 9 from below")+" at "+priceFormat.format(level)+". The stop uses the prior confirmed "+(rising?"low":"high")+". The target is one risk unit away."};
     }
     return {side:0,ema:true,lesson:miss};
   }
@@ -244,7 +251,8 @@
     const box=document.getElementById("replay-record");
     box.hidden=!structureMode;
     if(!structureMode)return;
-    const key="tsc-replay-v1-"+entryMode;
+    // Keep earlier EMA results intact, but do not mix them into the new rule statistics.
+    const key=entryMode==="pullback"?"tsc-replay-v2-pullback":"tsc-replay-v1-"+entryMode;
     let saved=!unsaved.has(key),log=memoryLog.get(key)||{};
     try{log=Object.assign({},JSON.parse(localStorage.getItem(key)||"{}"),log);}catch(e){saved=false;}
     const plan=chart.plan, bars=chart.candles.concat(chart.future);
