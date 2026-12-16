@@ -77,6 +77,8 @@
   }
 
   function tradeBlock(read){
+    if(read.state==="Broken structure")return read.condition;
+    if(read.state==="Weakening")return read.condition+" Wait for a fresh push and a pullback that holds.";
     if(read.answer==="mixed")return "The swings didn’t establish a trend by bar 36. A later breakout is new information. Wait for a new pair of highs and lows to agree.";
     if(read.answer==="impulse")return "One fast push doesn’t establish a trend. Wait for a pullback and a second push that confirm the direction.";
     if(read.confirmed!==true){
@@ -106,11 +108,17 @@
     const pass=(reason,eventBar)=>Object.assign(plan,{reason,eventBar});
     if(!(high>low))return pass("unclear");
     let broken=!range && (up?end>high:end<low);
+    // Avoid chasing a large gap or a weak breakout close.
     function breakout(bar,candle){
+      const span=candle.high-candle.low;
+      if(span<=0 || plan.side*(candle.close-candle.open)<=0 ||
+         (plan.side>0?candle.high-candle.close:candle.close-candle.low)>span*0.4)
+        return pass("weakClose",bar);
       const next=future[bar-36];
       const level=plan.side>0?high:low;
       plan.breakBar=bar;
       if(!next)return pass("lastBreak",bar);
+      if(plan.side*(next.open-candle.close)>read.average*0.5)return pass("chase",bar+1);
       if(plan.side*(next.open-level)<=0)return pass("lostBreak",bar+1);
       const stop=plan.side>0?candle.low:candle.high;
       if(plan.side*(next.open-stop)<=0)return pass("badStop",bar+1);
@@ -133,7 +141,7 @@
         if(!next){plan.bounceMiss="The bounce came on the last bar. No next open was available.";break;}
         const entry=next.open,stop=test.bounce.stop;
         const risk=sign*(entry-stop),room=sign*(level-entry);
-        if(risk<=0 || room<risk || sign*(entry-test.bounce.trigger)<=0){
+        if(risk<=0 || room<risk || sign*(entry-last.close)>read.average*0.5 || sign*(entry-test.bounce.trigger)<=0){
           plan.bounceMiss="The next open lost the bounce level or left too little room.";
           continue;
         }
@@ -153,6 +161,7 @@
       if(s*(stop-level)>0)continue;
       if(i+1>=future.length)return pass("late",37+i);
       const entry=future[i+1].open;
+      if(s*(entry-b.close)>read.average*0.5)return pass("chase",38+i);
       if(s*(entry-level)<=0)return pass("gap",38+i);
       return Object.assign(plan,{entry,stop,target:entry+(entry-stop),bar:38+i});
     }
@@ -163,6 +172,8 @@
     const long=p.side>0, level=fmt(long?p.high:p.low);
     const side=long?"long":"short", beyond=long?"above ":"below ";
     if(p.bounce)return "See bar "+(p.bar-1)+" close "+beyond+fmt(p.bounce.trigger)+"? The pullback held. The simulated "+side+" starts at the next open, before the prior swing breaks.";
+    if(p.reason==="weakClose")return "The break lacked a strong finish. This drill needs a candle moving with the break and closing in the outer 40% of its range.";
+    if(p.reason==="chase")return "The next open ran more than half an average candle beyond the signal. The drill skips that late entry.";
     if(p.reason==="unclear")return "The levels overlap. I’d wait for a clearer setup.";
     if(!p.side)return "Price stayed inside the range on closing prices. Neither edge triggered.";
     const start=p.breakBar?"Bar "+p.breakBar+" closed "+beyond+level+". ":"";
@@ -189,7 +200,7 @@
     let reason="There was no confirmed turn with room to enter before bar 36.";
     for(let i=turn.bar+2;i<bars.length-1;i++){
       const snapshot=history.structure(bars.slice(0,i+1),true);
-      if(snapshot.answer!==read.answer || !snapshot.confirmed)continue;
+      if(snapshot.answer!==read.answer || snapshot.state!=="Active" || !snapshot.confirmed)continue;
       const pivot=snapshot.marks.filter(m=>m.above!==up).at(-1);
       const edge=snapshot.marks.filter(m=>m.above===up).at(-1);
       if(pivot.bar!==turn.bar || edge.bar>=pivot.bar)continue;
@@ -199,6 +210,7 @@
       const entry=bars[i+1].open,stop=pivot.price,risk=side*(entry-stop);
       const room=side*(edge.price-entry);
       if(side*(entry-level)<=0 || risk<=0){reason="The next open lost the signal.";break;}
+      if(side*(entry-bars[i].close)>snapshot.average*0.5){reason="The next open ran too far past the signal.";break;}
       if(room<risk){reason="At bar "+(i+2)+", "+(room<=0?"price had already reached the old extreme.":"only "+priceFormat.format(room)+" points remained to the old "+(up?"high":"low")+" against "+priceFormat.format(risk)+" points of risk.");break;}
       return {bar:i+2,side,entry,stop,target:entry+side*risk,inside:true,
         lesson:"Bar "+n+" was the pullback. Bar "+(i+1)+" closed "+(up?"above the previous high":"below the previous low")+" at "+priceFormat.format(bars[i].close)+". The simulated "+(up?"long":"short")+" starts at the next open. The stop sits at the turn."};
@@ -402,7 +414,7 @@
     if(info && (name==="both" || name==="pullback")){
       if(name==="both"){
         lesson.textContent=chart.answer==="down"?"Both highs and lows stepped down. ":"Both highs and lows stepped up. ";
-        if(chart.plan.blocked)lesson.textContent+=info.wick+" ";
+        if(chart.condition)lesson.textContent+=chart.condition+" ";
       }
       const tip=document.createElement("div");
       tip.style.marginTop="6px";
@@ -412,10 +424,11 @@
       lesson.appendChild(tip);
       if(name==="both" && chart.plan.blocked){
         const reason=document.createElement("strong");
-        reason.textContent="No trade. "+info.block;
+        reason.textContent="No trade. "+(chart.confirmed?"Wait for fresh movement in the trend direction.":info.block);
         lesson.appendChild(reason);
       }
-    }else if(name==="both" && chart.plan.blocked)lesson.textContent+=" No trade at bar 36.";
+    }else if(name==="both" && chart.state==="Broken structure")lesson.textContent=chart.condition+" No trade.";
+    else if(name==="both" && chart.plan.blocked)lesson.textContent+=" No trade at bar 36.";
     if(name==="setup"){
       const decision=document.createElement("strong");
       decision.textContent=(chart.plan.inside?"":"At bar 36 · ")+chart.setup.decision+" ";
@@ -595,7 +608,7 @@
 
     if(teaching && chart.swingGuide){
       const info=chart.swingGuide;
-      if(view==="both" && chart.plan.blocked){
+      if(view==="both" && chart.plan.blocked && !chart.confirmed){
         context.save();
         const py=y(info.prior.price);
         context.strokeStyle=ink;context.setLineDash([4,3]);
@@ -868,7 +881,7 @@
   // Only information available at the decision candle can affect the score.
   function gradeRead(read,pick){
     const match=pick===read.answer;
-    const part=pick==="impulse" && !!read.leg;
+    const part=(read.state==="Weakening" && pick==="mixed") || pick==="impulse" && !!read.leg;
     return {points:match?1:part?0.5:0};
   }
 
@@ -927,7 +940,7 @@
       chart.setup.text=chart.plan.blocked;
       const info=chart.swingGuide;
       if(info){
-        chart.setup.text=info.wick+" "+info.block;
+        chart.setup.text=chart.confirmed?chart.plan.blocked:info.wick+" "+info.block;
         chart.setup.points=[{index:info.prior.bar,price:info.prior.price,name:info.label},
           {index:info.turn.bar,price:info.turn.price,name:"Turn "+(info.turn.bar+1)}];
       }
@@ -944,12 +957,13 @@
     };
     feedback.textContent="";
     const verdict=!selected?"Skipped.":grade.points===1?"Structure · +1":grade.points===0.5?"Partial credit · +0.5":"Miss · 0 points";
-    guide.textContent=verdict+" · "+(grade.points===1?labels[type]:"Correct answer — "+labels[type]+(selected?" (you chose "+labels[selected]+")":""));
+    const current=chart.state==="Broken structure"?"Broken structure · Noise / mixed":chart.state?chart.state+" "+labels[type].toLowerCase():labels[type];
+    guide.textContent=verdict+" · "+(grade.points===1?current:"Correct answer — "+current+(selected?" (you chose "+labels[selected]+")":""));
     tabs.hidden=lesson.hidden=false;
     const range=type==="mixed"?chart.plan:undefined;
     const up=chart.plan.side>0;
     const extra=chart.leg?"There was an impulse between bars "+(chart.leg.a+1)+" and "+(chart.leg.b+1)+". ":"";
-    if(grade.points===0.5)line("You spotted a push.",extra);
+    if(grade.points===0.5)line(selected==="mixed"?"You spotted the slowdown.":"You spotted a push.",selected==="mixed"?"The swing direction still counts until a close breaks it.":extra);
     if(chart.plan.blocked && !chart.swingGuide)line("No trade.",chart.plan.blocked);
     for(const name of [entryMode]){
       const p=chart[name], button=document.createElement("button");

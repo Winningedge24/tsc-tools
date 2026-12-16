@@ -280,7 +280,7 @@
         const prior=structure(bars.slice(0,pattern.poleEnd+1),true);
         const rising=direction==="up";
         pauseRead.confirmed=false;
-        if(prior.answer===direction && prior.confirmed){
+        if(prior.answer===direction && prior.confirmed && prior.state==="Active"){
           const pivot=prior.marks.filter(p=>p.above!==rising).slice(-1)[0];
           pauseRead.confirmed=bars.slice(pattern.poleEnd+1).every(b=>rising?b.close>=pivot.price:b.close<=pivot.price);
         }
@@ -302,7 +302,12 @@
           if(dir*(bars[j].close-prior.price)>0 && dir*(bars[j+1].close-prior.price)>0){held=j;break;}
         }
         if(held>=0)breakNote="Bars "+(held+1)+" and "+(held+2)+" both closed "+(dir>0?"above":"below")+" the old "+(dir>0?"peak":"dip")+" at "+num(prior.price)+".";
-        if (broken) reason = "A later close broke the last "+(dir>0?"higher dip.":"lower peak.");
+        if (broken) {
+          startBar=Math.min(highs[0].bar,lows[0].bar);
+          const hit=bars.findIndex((b,i)=>i>pivot.bar && (b.close-pivot.price)*dir<0);
+          const why="Bar "+(hit+1)+" closed "+(dir>0?"below the higher low":"above the lower high")+" at "+num(pivot.price)+". The old trend broke. A reversal still needs new swings.";
+          return Object.assign(result("mixed",why),{state:"Broken structure",condition:why,confirmed:false});
+        }
         else {
           startBar=Math.min(highs[0].bar,lows[0].bar);
           const resultChart=result(dir>0?"up":"down",
@@ -310,6 +315,16 @@
           // Grade the marked swings. Report wider drift and follow-through separately.
           resultChart.alignment=Math.abs(net)<=2*avg?"limited":net*dir>0?"aligned":"opposed";
           resultChart.confirmed=held>=0;
+          const latest=dir>0?highs[1]:lows[1];
+          const probe=bars.slice(pivot.bar+1).findIndex(b=>dir*((dir>0?b.low:b.high)-pivot.price)<0);
+          const stalled=end-latest.bar>=5 && dir*(close-prior.price)<=0 &&
+            dir*(close-bars[end-4].close)<=0;
+          const weakening=held<0 || probe>=0 || stalled || resultChart.alignment==="opposed";
+          resultChart.state=weakening?"Weakening":"Active";
+          resultChart.condition=probe>=0?"Bar "+(pivot.bar+probe+2)+" traded "+(dir>0?"below the higher low":"above the lower high")+" at "+num(pivot.price)+", but no candle closed through it.":
+            held<0?"Price couldn’t hold "+(dir>0?"above the earlier high":"below the earlier low")+" for two closes.":
+            stalled?"Price moved back inside the old range and made no progress over the last four bars.":
+            resultChart.alignment==="opposed"?"The wider move runs against these swings.":"The earlier swing broke on two closes and the last pullback held.";
           return resultChart;
         }
       }
