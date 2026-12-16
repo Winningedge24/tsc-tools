@@ -1168,10 +1168,1469 @@
     return null;
   }
 
+  function candleStudyStep(type, p) {
+    var defaults = { donchian: 20, supertrend: 10, bbpercent: 20, bbwidth: 20, adx: 14, mfi: 14, nvi: 1, pvi: 1 };
+    if (!Object.prototype.hasOwnProperty.call(defaults, type)) return null;
+    var length = Math.max(1, Math.min(400, Math.round(Number(p.length)) || defaults[type]));
+    var factor = p.mult == null ? (type === "supertrend" ? 3 : 2) : p.mult;
+    if (type === "adx") {
+      var smooth = Math.max(1, Math.min(200, Math.round(Number(p.smooth)) || 14));
+      return function (state, bar) {
+        var dmi = dmiApply(length, smooth, state && state.dmi, bar);
+        return { dmi: dmi, out: dmi.out ? dmi.out.adx : null };
+      };
+    }
+    if (type === "bbpercent" || type === "bbwidth") {
+      return function (state, bar) {
+        var price = sourcePrice(bar, p.source || "close");
+        var band = bbApply(length, factor, state && state.band, price);
+        var out = null;
+        if (band.out) {
+          var span = band.out.upper - band.out.lower;
+          if (type === "bbpercent" && span !== 0) out = (price - band.out.lower) / span;
+          if (type === "bbwidth" && band.out.mid !== 0) out = 100 * span / band.out.mid;
+        }
+        return { band: band, out: out };
+      };
+    }
+    if (type === "donchian") {
+      return function (state, bar) {
+        var rows = state ? state.rows.slice(Math.max(0, state.rows.length - length + 1)) : [];
+        rows.push(barHLC(bar));
+        var out = null;
+        if (rows.length === length) {
+          var upper = -Infinity;
+          var lower = Infinity;
+          rows.forEach(function (row) {
+            upper = Math.max(upper, row.h);
+            lower = Math.min(lower, row.l);
+          });
+          out = { upper: upper, mid: (upper + lower) / 2, lower: lower };
+        }
+        return { rows: rows, out: out };
+      };
+    }
+    if (type === "supertrend") {
+      var atrStep = extraStudyStep("atr", { length: length });
+      return function (state, bar) {
+        var atr = atrStep(state && state.atr, bar);
+        var row = barHLC(bar);
+        if (atr.out == null) return { atr: atr, out: null };
+        var center = (row.h + row.l) / 2;
+        var lower = center - factor * atr.out;
+        var upper = center + factor * atr.out;
+        var falling = true;
+        if (state && state.out != null) {
+          if (lower <= state.lower && state.atr.close >= state.lower) lower = state.lower;
+          if (upper >= state.upper && state.atr.close <= state.upper) upper = state.upper;
+          falling = state.falling ? row.c <= upper : row.c < lower;
+        }
+        return { atr: atr, lower: lower, upper: upper, falling: falling, out: falling ? upper : lower };
+      };
+    }
+    return function (state, bar) {
+      var price = sourcePrice(bar, type === "mfi" ? p.source || "hlc3" : "close");
+      var rawVolume = bar.v != null ? bar.v : bar.volume;
+      var volume = rawVolume == null ? NaN : Number(rawVolume);
+      if (type === "mfi") {
+        var change = state ? price - state.price : 0;
+        var flow = price * volume;
+        var positive = smaApply(length, state && state.positive, isFinite(flow) ? (change > 0 ? flow : 0) : NaN);
+        var negative = smaApply(length, state && state.negative, isFinite(flow) ? (change < 0 ? flow : 0) : NaN);
+        var total = positive.out + negative.out;
+        var out = positive.out != null && negative.out != null && total > 0 ? 100 * positive.out / total : null;
+        return { price: price, positive: positive, negative: negative, out: out };
+      }
+      var index = state ? state.index : 1000;
+      if (state && state.price !== 0 && isFinite(volume) && isFinite(state.volume)) {
+        var match = type === "nvi" ? volume < state.volume : volume > state.volume;
+        if (match) index *= price / state.price;
+      }
+      return { price: price, volume: volume, index: index, out: isFinite(volume) ? index : null };
+    };
+  }
+
+
+  function volumeAndRangeStep(type, p) {
+    if (type !== "aroonosc" && type !== "eom" && type !== "chaikin") return null;
+    var length = Math.max(1, Math.min(400, Math.round(Number(p.length)) || (type === "chaikin" ? 3 : 14)));
+    if (type === "chaikin") {
+      var slowLength = Math.max(1, Math.min(400, Math.round(Number(p.slow)) || 10));
+      var step = additionalStudyStep("adl", {});
+      return function (state, bar) {
+        var adl = step(state && state.adl, bar);
+        var fast = emaApply(length, state && state.fast, adl.out);
+        var slow = emaApply(slowLength, state && state.slow, adl.out);
+        return { adl: adl, fast: fast, slow: slow, out: fast.out == null || slow.out == null ? null : fast.out - slow.out };
+      };
+    }
+    if (type === "eom") {
+      var divisor = Math.max(1, Number(p.divisor) || 10000);
+      return function (state, bar) {
+        var row = barHLC(bar);
+        var mid = (row.h + row.l) / 2;
+        var rawVolume = bar.v == null ? bar.volume : bar.v;
+        var volume = rawVolume == null ? NaN : Number(rawVolume);
+        var value = state && volume > 0 ? divisor * (mid - state.mid) * (row.h - row.l) / volume : NaN;
+        var average = smaApply(length, state && state.average, value);
+        return { mid: mid, average: average, out: average.out };
+      };
+    }
+    return function (state, bar) {
+      var rows = state ? state.rows.slice(Math.max(0, state.rows.length - length)) : [];
+      rows.push(barHLC(bar));
+      var out = null;
+      if (rows.length === length + 1) {
+        var high = 0;
+        var low = 0;
+        for (var i = 1; i < rows.length; i++) {
+          if (rows[i].h >= rows[high].h) high = i;
+          if (rows[i].l <= rows[low].l) low = i;
+        }
+        out = 100 * (high - low) / length;
+      }
+      return { rows: rows, out: out };
+    };
+  }
+
+  function replayStudyStep(type, p) {
+    var defaults = {"adratio":9,"cmo":9,"chop":14,"efi":13,"lsma":25,"mcginley":14,"trix":18,"ulcer":14,"trendstrength":14};
+    if (!Object.prototype.hasOwnProperty.call(defaults, type)) return null;
+    var length = Math.max(1, Math.min(400, Math.round(Number(p.length)) || defaults[type]));
+    var source = p.source || "close";
+    if (type === "efi") {
+      return function (state, bar) {
+        var close = sourcePrice(bar, "close");
+        var volume = bar.v == null ? bar.volume : bar.v;
+        var average = emaApply(length, state && state.average, state && volume != null ? (close - state.close) * volume : null);
+        return { close: close, average: average, out: average.out };
+      };
+    }
+    if (type === "trix") {
+      return function (state, bar) {
+        var first = emaApply(length, state && state.first, sourcePrice(bar, source));
+        var second = emaApply(length, state && state.second, first.out);
+        var third = emaApply(length, state && state.third, second.out);
+        var previous = state && state.third.out;
+        return { first: first, second: second, third: third, out: previous && third.out != null ? 100 * (third.out - previous) / previous : null };
+      };
+    }
+    if (type === "mcginley") {
+      return function (state, bar) {
+        var price = sourcePrice(bar, source);
+        var previous = state && state.out;
+        var ratio = previous ? price / previous : 0;
+        return { out: ratio ? previous + (price - previous) / (length * Math.pow(ratio, 4)) : price };
+      };
+    }
+    return function (state, bar) {
+      var hlc = barHLC(bar);
+      var price = Number(sourcePrice(bar, source));
+      var previous = state && state.price;
+      var change = state ? price - previous : null;
+      var range = state ? Math.max(hlc.h - hlc.l, Math.abs(hlc.h - previous), Math.abs(hlc.l - previous)) : hlc.h - hlc.l;
+      var history = state ? state.history.slice(Math.max(0, state.history.length - length + 1)) : [];
+      history.push({ price: price, change: change, high: hlc.h, low: hlc.l, range: range });
+      var out = null;
+      var drawdowns = null;
+      if (type === "ulcer") {
+        var peak = Math.max.apply(null, history.map(function (point) { return point.price; }));
+        var drawdown = history.length === length && peak !== 0 ? 100 * (price - peak) / peak : null;
+        drawdowns = smaApply(length, state && state.drawdowns, drawdown == null ? NaN : drawdown * drawdown);
+        if (drawdowns.out != null) out = Math.sqrt(drawdowns.out);
+      } else if (history.length === length) {
+        if (type === "adratio" || type === "cmo") {
+          var up = 0;
+          var down = 0;
+          history.forEach(function (point) {
+            if (point.change > 0) up += type === "adratio" ? 1 : point.change;
+            if (point.change < 0) down += type === "adratio" ? 1 : -point.change;
+          });
+          if (history[0].change != null) {
+            if (type === "adratio") out = down ? up / down : null;
+            else if (up + down) out = 100 * (up - down) / (up + down);
+          }
+        } else if (type === "chop") {
+          var high = Math.max.apply(null, history.map(function (point) { return point.high; }));
+          var low = Math.min.apply(null, history.map(function (point) { return point.low; }));
+          var ranges = history.reduce(function (sum, point) { return sum + point.range; }, 0);
+          if (high > low && length > 1) out = 100 * Math.log(ranges / (high - low)) / Math.log(length);
+        } else {
+          var center = (length - 1) / 2;
+          var mean = history.reduce(function (sum, point) { return sum + point.price; }, 0) / length;
+          var covariance = 0;
+          var priceVariance = 0;
+          var timeVariance = 0;
+          history.forEach(function (point, i) {
+            var dt = i - center;
+            var dp = point.price - mean;
+            covariance += dt * dp;
+            priceVariance += dp * dp;
+            timeVariance += dt * dt;
+          });
+          if (type === "lsma") out = timeVariance ? mean + center * covariance / timeVariance : mean;
+          else if (timeVariance && priceVariance) out = covariance / Math.sqrt(timeVariance * priceVariance);
+        }
+      }
+      return { price: price, history: history, drawdowns: drawdowns, out: Number.isFinite(out) ? out : null };
+    };
+  }
+
+  function oscillatorStudyStep(type, p) {
+    var defaults = {stoch: 14, stochrsi: 14, aroon: 14, ppo: 12, pvo: 12, envelope: 20, bullbear: 13};
+    if (!Object.prototype.hasOwnProperty.call(defaults, type)) return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, defaults[type]);
+    if (type === "ppo" || type === "pvo") {
+      var slowLength = period(p.slow, 26);
+      var signalLength = period(p.signal, 9);
+      return function (state, bar) {
+        var rawVolume = bar.v == null ? bar.volume : bar.v;
+        var value = type === "ppo" ? sourcePrice(bar, p.source || "close") : rawVolume;
+        var fast = emaApply(length, state && state.fast, value);
+        var slow = emaApply(slowLength, state && state.slow, value);
+        var main = fast.out != null && slow.out ? 100 * (fast.out - slow.out) / slow.out : null;
+        var signal = emaApply(signalLength, state && state.signal, main);
+        return { fast: fast, slow: slow, signal: signal, out: [main, signal.out, main == null || signal.out == null ? null : main - signal.out] };
+      };
+    }
+    if (type === "envelope" || type === "bullbear") {
+      var fraction = (p.mult == null ? 10 : p.mult) / 100;
+      return function (state, bar) {
+        var row = barHLC(bar);
+        var average = type === "bullbear"
+          ? emaApply(length, state && state.average, row.c)
+          : smaApply(length, state && state.average, sourcePrice(bar, p.source || "close"));
+        var value = average.out;
+        var out = value == null ? null : type === "bullbear"
+          ? row.h + row.l - 2 * value
+          : [value * (1 + fraction), value, value * (1 - fraction)];
+        return { average: average, out: out };
+      };
+    }
+    var windowSize = length + (type === "aroon" ? 1 : 0);
+    var rsiLength = period(p.slow, 14);
+    var kLength = period(p.fast, 3);
+    var dLength = period(p.signal, 3);
+    return function (state, bar) {
+      var rows = state ? state.rows.slice(Math.max(0, state.rows.length - windowSize + 1)) : [];
+      var row = barHLC(bar);
+      var rsi = null;
+      if (type === "stochrsi") {
+        rsi = rsiApply(rsiLength, state && state.rsi, sourcePrice(bar, p.source || "close"));
+        if (rsi.out != null) rows.push({ h: rsi.out, l: rsi.out, c: rsi.out });
+      } else rows.push(row);
+      if (rows.length < windowSize) return { rows: rows, rsi: rsi, out: null };
+      var high = 0;
+      var low = 0;
+      for (var i = 1; i < rows.length; i++) {
+        if (rows[i].h >= rows[high].h) high = i;
+        if (rows[i].l <= rows[low].l) low = i;
+      }
+      if (type === "aroon") return { rows: rows, out: [100 * high / length, 100 * low / length] };
+      var spread = rows[high].h - rows[low].l;
+      var rawK = spread > 0 ? 100 * (rows[rows.length - 1].c - rows[low].l) / spread : NaN;
+      var k = smaApply(kLength, state && state.k, rawK);
+      var d = smaApply(dLength, state && state.d, k.out == null ? NaN : k.out);
+      return { rows: rows, rsi: rsi, k: k, d: d, out: [k.out, d.out] };
+    };
+  }
+
+  function compositeStudyStep(type, p) {
+    var defaults = { temaerg: 5, smiemaosc: 5, tsi: 13, hma: 9, vortex: 14, ultosc: 7 };
+    if (!Object.prototype.hasOwnProperty.call(defaults, type)) return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, defaults[type]);
+    if (type === "hma") {
+      var half = extraStudyStep("wma", { length: Math.max(1, Math.floor(length / 2)), source: p.source });
+      var whole = extraStudyStep("wma", { length: length, source: p.source });
+      var finalStep = extraStudyStep("wma", { length: Math.round(Math.sqrt(length)) });
+      return function (state, bar) {
+        var first = half(state && state.first, bar);
+        var second = whole(state && state.second, bar);
+        var last = state && state.last;
+        if (second.out != null) last = finalStep(last, { c: 2 * first.out - second.out });
+        return { first: first, second: second, last: last, out: last ? last.out : null };
+      };
+    }
+    if (type === "vortex" || type === "ultosc") {
+      var middle = period(p.fast, 14);
+      var longest = period(p.slow, 28);
+      var windowSize = type === "vortex" ? length : Math.max(length, middle, longest);
+      return function (state, bar) {
+        var row = barHLC(bar);
+        var prev = state && state.bar;
+        var history = state ? state.history.slice(Math.max(0, state.history.length - windowSize + 1)) : [];
+        if (prev) {
+          var low = Math.min(row.l, prev.c);
+          history.push({
+            tr: Math.max(row.h, prev.c) - low,
+            pressure: row.c - low,
+            up: Math.abs(row.h - prev.l),
+            down: Math.abs(row.l - prev.h)
+          });
+        }
+        function ratio(count, key) {
+          var sum = 0;
+          var range = 0;
+          for (var i = history.length - count; i < history.length; i++) {
+            sum += history[i][key];
+            range += history[i].tr;
+          }
+          return range ? sum / range : null;
+        }
+        var out = null;
+        if (history.length === windowSize) {
+          if (type === "vortex") out = [ratio(length, "up"), ratio(length, "down")];
+          else {
+            var fast = ratio(length, "pressure");
+            var medium = ratio(middle, "pressure");
+            var slow = ratio(longest, "pressure");
+            if (fast != null && medium != null && slow != null) out = 100 * (4 * fast + 2 * medium + slow) / 7;
+          }
+        }
+        return { bar: row, history: history, out: out };
+      };
+    }
+    var slowLength = period(p.slow, type === "tsi" ? 25 : 20);
+    var signalLength = period(p.signal, type === "tsi" ? 13 : 5);
+    return function (state, bar) {
+      var price = sourcePrice(bar, p.source || "close");
+      var momentum = state ? price - state.price : null;
+      var first = emaApply(slowLength, state && state.first, momentum);
+      var absFirst = emaApply(slowLength, state && state.absFirst, momentum == null ? null : Math.abs(momentum));
+      var second = emaApply(length, state && state.second, first.out);
+      var absSecond = emaApply(length, state && state.absSecond, absFirst.out);
+      var main = second.out != null && absSecond.out ? (type === "tsi" ? 100 : 1) * second.out / absSecond.out : null;
+      var signal = emaApply(signalLength, state && state.signal, main);
+      var out = type === "smiemaosc" ? (main == null || signal.out == null ? null : main - signal.out) : [main, signal.out];
+      return { price: price, first: first, absFirst: absFirst, second: second, absSecond: absSecond, signal: signal, out: out };
+    };
+  }
+
+  function adaptiveStudyStep(type, p) {
+    var defaults = { alma: 9, coppock: 10, mass: 10, rvi: 10, smi: 10, kama: 10 };
+    if (!Object.prototype.hasOwnProperty.call(defaults, type)) return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, defaults[type]);
+    if (type === "mass") {
+      var emaLength = period(p.slow, 9);
+      return function (state, bar) {
+        var row = barHLC(bar);
+        var first = emaApply(emaLength, state && state.first, row.h - row.l);
+        var second = emaApply(emaLength, state && state.second, first.out);
+        var sum = smaApply(length, state && state.sum, second.out ? first.out / second.out : NaN);
+        return { first: first, second: second, sum: sum, out: sum.out == null ? null : sum.out * length };
+      };
+    }
+    if (type === "rvi") {
+      function symmetric(values) {
+        return (values[0] + 2 * values[1] + 2 * values[2] + values[3]) / 6;
+      }
+      return function (state, bar) {
+        var row = barHLC(bar);
+        var closes = state ? state.closes.slice(-3) : [];
+        var ranges = state ? state.ranges.slice(-3) : [];
+        var history = state ? state.history.slice(-3) : [];
+        closes.push(row.c - sourcePrice(bar, "open"));
+        ranges.push(row.h - row.l);
+        var num = smaApply(length, state && state.num, closes.length === 4 ? symmetric(closes) : NaN);
+        var den = smaApply(length, state && state.den, ranges.length === 4 ? symmetric(ranges) : NaN);
+        var main = num.out != null && den.out ? num.out / den.out : null;
+        if (main != null) history.push(main);
+        else history = [];
+        return { closes: closes, ranges: ranges, history: history, num: num, den: den, out: [main, history.length === 4 ? symmetric(history) : null] };
+      };
+    }
+    var fast = period(p.fast, type === "coppock" ? 11 : type === "kama" ? 2 : 3);
+    var slow = period(p.slow, type === "coppock" ? 14 : 30);
+    var signalLength = period(p.signal, 3);
+    var size = type === "coppock" ? Math.max(fast, slow) + 1 : type === "kama" ? length + 1 : length;
+    var wma = type === "coppock" ? extraStudyStep("wma", { length: length }) : null;
+    var weights = [];
+    var totalWeight = 0;
+    if (type === "alma") {
+      var center = (p.center == null ? 0.85 : Math.max(0, Math.min(1, p.center))) * (length - 1);
+      var spread = length / (p.sigma > 0 ? p.sigma : 6);
+      for (var i = 0; i < length; i++) {
+        var weight = Math.exp(-Math.pow(i - center, 2) / (2 * spread * spread));
+        weights.push(weight);
+        totalWeight += weight;
+      }
+    }
+    return function (state, bar) {
+      var history = state ? state.history.slice(Math.max(0, state.history.length - size + 1)) : [];
+      var price = Number(sourcePrice(bar, p.source || "close"));
+      var row = barHLC(bar);
+      history.push({ price: price, high: row.h, low: row.l });
+      if (history.length < size) return { history: history, out: null };
+      if (type === "alma") {
+        var weighted = history.reduce(function (sum, item, i) { return sum + item.price * weights[i]; }, 0);
+        return { history: history, out: weighted / totalWeight };
+      }
+      if (type === "coppock") {
+        var oldFast = history[history.length - 1 - fast].price;
+        var oldSlow = history[history.length - 1 - slow].price;
+        var value = oldFast && oldSlow ? 100 * ((price / oldFast - 1) + (price / oldSlow - 1)) : NaN;
+        var avg = wma(state && state.avg, { c: value });
+        return { history: history, avg: avg, out: avg.out };
+      }
+      if (type === "kama") {
+        var volatility = 0;
+        for (var j = 1; j < history.length; j++) volatility += Math.abs(history[j].price - history[j - 1].price);
+        var efficient = volatility ? Math.abs(price - history[0].price) / volatility : 0;
+        var slowAlpha = 2 / (slow + 1);
+        var alpha = Math.pow(slowAlpha + efficient * (2 / (fast + 1) - slowAlpha), 2);
+        var previous = state && state.out;
+        return { history: history, out: previous == null ? price : previous + alpha * (price - previous) };
+      }
+      var high = Math.max.apply(null, history.map(function (item) { return item.high; }));
+      var low = Math.min.apply(null, history.map(function (item) { return item.low; }));
+      var first = emaApply(fast, state && state.first, row.c - (high + low) / 2);
+      var rangeFirst = emaApply(fast, state && state.rangeFirst, high - low);
+      var second = emaApply(fast, state && state.second, first.out);
+      var rangeSecond = emaApply(fast, state && state.rangeSecond, rangeFirst.out);
+      var smi = second.out != null && rangeSecond.out ? 200 * second.out / rangeSecond.out : null;
+      var signal = emaApply(signalLength, state && state.signal, smi);
+      return { history: history, first: first, rangeFirst: rangeFirst, second: second, rangeSecond: rangeSecond, signal: signal, out: [smi, signal.out] };
+    };
+  }
+
+  function comparisonStudyStep(type, p) {
+    var defaults = { bbtrend: 20, rci: 9, rciribbon: 9, pmo: 35, volstop: 20 };
+    if (!Object.prototype.hasOwnProperty.call(defaults, type)) return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, defaults[type]);
+    var source = p.source || "close";
+    if (type === "bbtrend") {
+      var longLength = period(p.slow, 50);
+      var stddev = p.mult == null ? 2 : p.mult;
+      return function (state, bar) {
+        var price = sourcePrice(bar, source);
+        var shortBand = bbApply(length, stddev, state && state.shortBand, price);
+        var longBand = bbApply(longLength, stddev, state && state.longBand, price);
+        var a = shortBand.out;
+        var b = longBand.out;
+        var out = a && b && a.mid ? 100 * (Math.abs(a.lower - b.lower) - Math.abs(a.upper - b.upper)) / a.mid : null;
+        return { shortBand: shortBand, longBand: longBand, out: out };
+      };
+    }
+    if (type === "volstop") {
+      var atrStep = extraStudyStep("atr", { length: length });
+      var factor = p.mult == null ? 2 : p.mult;
+      return function (state, bar) {
+        var atr = atrStep(state && state.atr, bar);
+        var price = sourcePrice(bar, source);
+        if (atr.out == null) return { atr: atr, out: null };
+        var started = state && state.out != null;
+        var high = started ? Math.max(state.high, price) : price;
+        var low = started ? Math.min(state.low, price) : price;
+        var up = !started || state.up;
+        var distance = factor * atr.out;
+        var stop = up ? high - distance : low + distance;
+        if (started) stop = up ? Math.max(state.out, stop) : Math.min(state.out, stop);
+        var nextUp = price >= stop;
+        if (up !== nextUp) {
+          high = low = price;
+          stop = nextUp ? price - distance : price + distance;
+        }
+        return { atr: atr, high: high, low: low, up: nextUp, out: stop };
+      };
+    }
+    if (type === "pmo") {
+      var slowLength = period(p.slow, 20);
+      var signalLength = period(p.signal, 10);
+      function smooth(prev, value, n) {
+        return value == null ? prev : prev == null ? value : prev + (2 / n) * (value - prev);
+      }
+      return function (state, bar) {
+        var price = sourcePrice(bar, source);
+        var change = state && state.price ? 100 * (price / state.price - 1) : null;
+        var first = smooth(state && state.first, change, length);
+        var second = smooth(state && state.second, first == null ? null : 10 * first, slowLength);
+        var signal = emaApply(signalLength, state && state.signal, second);
+        return { price: price, first: first, second: second, signal: signal, out: [second, signal.out] };
+      };
+    }
+    var lengths = type === "rci" ? [length] : [length, period(p.fast, 26), period(p.slow, 52)];
+    var size = Math.max.apply(null, lengths);
+    function rankedCorrelation(history, count) {
+      if (history.length < count || count <= 1) return null;
+      var prices = history.slice(history.length - count).map(function (price, i) { return { price: price, index: i }; });
+      prices.sort(function (a, b) { return a.price - b.price; });
+      var ranks = [];
+      for (var i = 0; i < count;) {
+        var end = i + 1;
+        while (end < count && prices[end].price === prices[i].price) end++;
+        var average = (i + end - 1) / 2;
+        while (i < end) ranks[prices[i++].index] = average;
+      }
+      var center = (count - 1) / 2;
+      var covariance = 0;
+      var timeVariance = 0;
+      var rankVariance = 0;
+      ranks.forEach(function (rank, i) {
+        var x = i - center;
+        var y = rank - center;
+        covariance += x * y;
+        timeVariance += x * x;
+        rankVariance += y * y;
+      });
+      return rankVariance ? 100 * covariance / Math.sqrt(timeVariance * rankVariance) : null;
+    }
+    return function (state, bar) {
+      var history = state ? state.history.slice(Math.max(0, state.history.length - size + 1)) : [];
+      history.push(sourcePrice(bar, source));
+      var values = lengths.map(function (n) { return rankedCorrelation(history, n); });
+      return { history: history, out: type === "rci" ? values[0] : values };
+    };
+  }
+
+  function stopAndMomentumStep(type, p) {
+    var defaults = { crsi: 3, fisher: 9, psar: 1, ckstop: 10 };
+    if (!Object.prototype.hasOwnProperty.call(defaults, type)) return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, defaults[type]);
+    if (type === "psar") {
+      var initial = p.start > 0 ? p.start : 0.02;
+      var increment = p.increment > 0 ? p.increment : 0.02;
+      var maximum = p.maximum > 0 ? p.maximum : 0.2;
+      return function (state, bar) {
+        var row = barHLC(bar);
+        if (!state) return { row: row, out: null };
+        var prev = state.row;
+        var started = state.out != null;
+        var up = started ? state.up : row.c > prev.c;
+        var extreme = started ? state.extreme : up ? row.h : row.l;
+        var acceleration = started ? state.acceleration : initial;
+        var sar = started ? state.out : up ? prev.l : prev.h;
+        sar += acceleration * (extreme - sar);
+        if ((up && sar > row.l) || (!up && sar < row.h)) {
+          sar = up ? Math.max(row.h, extreme) : Math.min(row.l, extreme);
+          up = !up;
+          extreme = up ? row.h : row.l;
+          acceleration = initial;
+        } else if (started && ((up && row.h > extreme) || (!up && row.l < extreme))) {
+          extreme = up ? row.h : row.l;
+          acceleration = Math.min(maximum, acceleration + increment);
+        }
+        sar = up ? Math.min(sar, prev.l) : Math.max(sar, prev.h);
+        if (state.prior) sar = up ? Math.min(sar, state.prior.l) : Math.max(sar, state.prior.h);
+        return { row: row, prior: prev, extreme: extreme, acceleration: acceleration, up: up, out: sar };
+      };
+    }
+    if (type === "crsi") {
+      var streakLength = period(p.fast, 2);
+      var rankLength = period(p.slow, 100);
+      return function (state, bar) {
+        var price = sourcePrice(bar, p.source || "close");
+        var direction = state ? Math.sign(price - state.price) : 0;
+        var streak = state && Math.sign(state.streak) === direction ? state.streak + direction : direction;
+        var change = state && state.price !== 0 ? 100 * (price / state.price - 1) : null;
+        var history = state ? state.history.slice(-rankLength) : [];
+        var main = rsiApply(length, state && state.main, price);
+        var streakRsi = rsiApply(streakLength, state && state.streakRsi, streak);
+        var out = null;
+        if (change != null && history.length === rankLength && main.out != null && streakRsi.out != null) {
+          var rank = history.filter(function (value) { return value < change; }).length;
+          out = (main.out + streakRsi.out + 100 * rank / rankLength) / 3;
+        }
+        if (change != null) history.push(change);
+        return { price: price, streak: streak, main: main, streakRsi: streakRsi, history: history, out: out };
+      };
+    }
+    if (type === "fisher") {
+      return function (state, bar) {
+        var price = sourcePrice(bar, p.source || "hl2");
+        var history = state ? state.history.slice(Math.max(0, state.history.length - length + 1)) : [];
+        history.push(price);
+        if (history.length < length) return { history: history, out: null };
+        var high = Math.max.apply(null, history);
+        var low = Math.min.apply(null, history);
+        var previousValue = state && state.value || 0;
+        var previousFisher = state && state.fisher;
+        var scaled = high === low ? 0 : 0.66 * ((price - low) / (high - low) - 0.5);
+        var value = Math.max(-0.999, Math.min(0.999, scaled + 0.67 * previousValue));
+        var fisher = 0.5 * Math.log((1 + value) / (1 - value)) + 0.5 * (previousFisher || 0);
+        return { history: history, value: value, fisher: fisher, out: [fisher, previousFisher == null ? null : previousFisher] };
+      };
+    }
+    var stopLength = period(p.slow, 9);
+    var factor = p.mult == null ? 1 : p.mult;
+    var atrStep = extraStudyStep("atr", { length: length });
+    return function (state, bar) {
+      var atr = atrStep(state && state.atr, bar);
+      var history = state ? state.history.slice(Math.max(0, state.history.length - length + 1)) : [];
+      var stops = state ? state.stops.slice(Math.max(0, state.stops.length - stopLength + 1)) : [];
+      history.push(barHLC(bar));
+      if (atr.out == null) return { atr: atr, history: history, stops: stops, out: null };
+      var high = Math.max.apply(null, history.map(function (row) { return row.h; }));
+      var low = Math.min.apply(null, history.map(function (row) { return row.l; }));
+      stops.push({ upper: high - factor * atr.out, lower: low + factor * atr.out });
+      var out = stops.length === stopLength ? [
+        Math.max.apply(null, stops.map(function (row) { return row.upper; })),
+        Math.min.apply(null, stops.map(function (row) { return row.lower; }))
+      ] : null;
+      return { atr: atr, history: history, stops: stops, out: out };
+    };
+  }
+
+  function rateCompositeStep(type, p) {
+    if (type !== "kst" && type !== "specialk" && type !== "dpo") return null;
+    var source = p.source || "close";
+    if (type === "dpo") {
+      var length = Math.max(1, Math.min(400, Math.round(Number(p.length)) || 21));
+      var lag = Math.floor(length / 2) + 1;
+      return function (state, bar) {
+        var price = sourcePrice(bar, source);
+        var average = smaApply(length, state && state.average, price);
+        var averages = state ? state.averages.slice(-lag) : [];
+        averages.push(average.out);
+        var past = averages.length > lag ? averages[0] : null;
+        return { average: average, averages: averages, out: past == null ? null : price - past };
+      };
+    }
+    var rocLengths = type === "kst" ? [10, 15, 20, 30] : [10, 15, 20, 30, 40, 65, 75, 100, 195, 265, 390, 530];
+    var averages = type === "kst" ? [10, 10, 10, 15] : [10, 10, 10, 15, 50, 65, 75, 100, 130, 130, 130, 195];
+    var signalLength = Math.max(1, Math.min(400, Math.round(Number(p.signal)) || 9));
+    var longest = rocLengths[rocLengths.length - 1];
+    return function (state, bar) {
+      var price = sourcePrice(bar, source);
+      var prices = state ? state.prices.slice(-longest) : [];
+      prices.push(price);
+      var total = 0;
+      var valid = true;
+      var parts = rocLengths.map(function (lag, i) {
+        var old = prices[prices.length - lag - 1];
+        var roc = old ? 100 * (price / old - 1) : NaN;
+        var part = smaApply(averages[i], state && state.parts[i], roc);
+        if (part.out == null) valid = false;
+        else total += (i % 4 + 1) * part.out;
+        return part;
+      });
+      if (type === "specialk") return { prices: prices, parts: parts, out: valid ? total : null };
+      var signal = smaApply(signalLength, state && state.signal, valid ? total : NaN);
+      return { prices: prices, parts: parts, signal: signal, out: [valid ? total : null, signal.out] };
+    };
+  }
+
+  function movingAverageStudyStep(type, p) {
+    if (type !== "maribbon" && type !== "macross" && type !== "alligator") return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, type === "maribbon" ? 20 : type === "macross" ? 9 : 13);
+    var source = p.source || (type === "alligator" ? "hl2" : "close");
+    var periods = type === "maribbon"
+      ? [length, period(p.second, 50), period(p.third, 100), period(p.slow, 200)]
+      : type === "macross" ? [length, period(p.slow, 26)] : [length, period(p.slow, 8), period(p.fast, 5)];
+    var methods = [p.ma1, p.ma2, p.ma3, p.ma4];
+    var runners = periods.map(function (n, i) {
+      if (type === "alligator" || methods[i] === 2) return function (state, bar, price) { return rmaApply(n, state, price); };
+      if (methods[i] === 1) return function (state, bar, price) { return emaApply(n, state, price); };
+      if (methods[i] === 3 || methods[i] === 4) return extraStudyStep(methods[i] === 3 ? "wma" : "vwma", { length: n, source: source });
+      return function (state, bar, price) { return smaApply(n, state, price); };
+    });
+    return function (state, bar) {
+      var price = sourcePrice(bar, source);
+      var parts = runners.map(function (step, i) { return step(state && state.parts[i], bar, price); });
+      var out = parts.map(function (part) { return part.out; });
+      if (type === "macross") {
+        var gap = out[0] == null || out[1] == null ? null : out[0] - out[1];
+        var prior = state && state.gap;
+        var cross = gap != null && prior != null && ((gap > 0 && prior <= 0) || (gap < 0 && prior >= 0));
+        out.push(cross ? out[0] : null);
+        return { parts: parts, gap: gap, out: out };
+      }
+      return { parts: parts, out: out };
+    };
+  }
+
+  function structureStudyStep(type, p) {
+    if (type !== "ichimoku" && type !== "pivothl") return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, type === "ichimoku" ? 9 : 10);
+    var slow = period(p.slow, type === "ichimoku" ? 26 : 10);
+    var third = period(p.third, 52);
+    var size = type === "ichimoku" ? Math.max(length, slow, third) : length + slow + 1;
+    function midpoint(rows, count) {
+      if (rows.length < count) return null;
+      var high = -Infinity;
+      var low = Infinity;
+      for (var i = rows.length - count; i < rows.length; i++) {
+        high = Math.max(high, rows[i].h);
+        low = Math.min(low, rows[i].l);
+      }
+      return (high + low) / 2;
+    }
+    return function (state, bar) {
+      var rows = state ? state.rows.slice(Math.max(0, state.rows.length - size + 1)) : [];
+      var row = barHLC(bar);
+      rows.push(row);
+      if (type === "ichimoku") {
+        var conversion = midpoint(rows, length);
+        var base = midpoint(rows, slow);
+        var lead = conversion == null || base == null ? null : (conversion + base) / 2;
+        return { rows: rows, out: [conversion, base, lead, midpoint(rows, third), row.c] };
+      }
+      if (rows.length < size) return { rows: rows, out: null };
+      var center = rows[length];
+      var high = true;
+      var low = true;
+      for (var i = 0; i < rows.length; i++) {
+        if (i === length) continue;
+        if (rows[i].h >= center.h) high = false;
+        if (rows[i].l <= center.l) low = false;
+      }
+      return { rows: rows, out: [high ? center.h : null, low ? center.l : null] };
+    };
+  }
+
+  function exitAndVolumeStep(type, p) {
+    var defaults = { chandelier: 22, klinger: 34, relvolidx: 10 };
+    if (!Object.prototype.hasOwnProperty.call(defaults, type)) return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, defaults[type]);
+    if (type === "chandelier") {
+      var atrStep = extraStudyStep("atr", { length: length });
+      var factor = p.mult == null ? 3 : p.mult;
+      return function (state, bar) {
+        var atr = atrStep(state && state.atr, bar);
+        var rows = state ? state.rows.slice(Math.max(0, state.rows.length - length + 1)) : [];
+        var row = barHLC(bar);
+        rows.push(row);
+        if (atr.out == null) return { atr: atr, rows: rows, out: null };
+        var high = Math.max.apply(null, rows.map(function (item) { return item.h; }));
+        var low = Math.min.apply(null, rows.map(function (item) { return item.l; }));
+        return { atr: atr, rows: rows, out: [high - factor * atr.out, low + factor * atr.out] };
+      };
+    }
+    if (type === "klinger") {
+      var slowLength = period(p.slow, 55);
+      var signalLength = period(p.signal, 13);
+      return function (state, bar) {
+        var row = barHLC(bar);
+        var typical = row.h + row.l + row.c;
+        var range = row.h - row.l;
+        var trend = state && typical > state.typical ? 1 : -1;
+        var cumulative = state ? (trend === state.trend ? state.cumulative : state.range) + range : range;
+        var rawVolume = bar.v == null ? bar.volume : bar.v;
+        var force = state && cumulative > 0 && rawVolume != null
+          ? Number(rawVolume) * Math.abs(2 * (range / cumulative - 1)) * trend * 100 : null;
+        var fast = emaApply(length, state && state.fast, force);
+        var slow = emaApply(slowLength, state && state.slow, force);
+        var main = fast.out == null || slow.out == null ? null : fast.out - slow.out;
+        var signal = emaApply(signalLength, state && state.signal, main);
+        return { typical: typical, range: range, trend: trend, cumulative: cumulative, fast: fast, slow: slow, signal: signal, out: [main, signal.out] };
+      };
+    }
+    var smoothing = period(p.smooth, 14);
+    return function (state, bar) {
+      var price = sourcePrice(bar, p.source || "close");
+      var bands = bbApply(length, 1, state && state.bands, price);
+      var deviation = bands.out ? bands.out.upper - bands.out.mid : null;
+      var up = emaApply(smoothing, state && state.up, deviation == null ? null : price > (state && state.price) ? deviation : 0);
+      var down = emaApply(smoothing, state && state.down, deviation == null ? null : price <= (state && state.price) ? deviation : 0);
+      var total = up.out + down.out;
+      return { price: price, bands: bands, up: up, down: down, out: total ? 100 * up.out / total : null };
+    };
+  }
+
+  function replayPeriodKey(timestamp, anchor) {
+    var key = sessionKey(timestamp, "globex");
+    if (anchor !== 1 && anchor !== 2) return key;
+    var date = new Date(Number(key) + 86400000);
+    return anchor === 1
+      ? Math.floor((date.getTime() + 3 * 86400000) / (7 * 86400000))
+      : date.getUTCFullYear() * 12 + date.getUTCMonth();
+  }
+
+  function sessionStudyStep(type, p) {
+    if (type !== "adr" && type !== "pivstandard") return null;
+    var length = Math.max(1, Math.min(400, Math.round(Number(p.length)) || 14));
+    return function (state, bar) {
+      var key = replayPeriodKey(bar.t, p.anchor);
+      var row = barHLC(bar);
+      var prior = state && state.prior;
+      var history = state && state.history || [];
+      if (state && key !== state.key) {
+        prior = state.period;
+        if (type === "adr") history = history.slice(Math.max(0, history.length - length + 1)).concat(prior.h - prior.l);
+      } else if (state) {
+        row.h = Math.max(row.h, state.period.h);
+        row.l = Math.min(row.l, state.period.l);
+      }
+      var out = null;
+      if (type === "adr" && history.length === length) {
+        out = history.reduce(function (sum, range) { return sum + range; }, 0) / length;
+      } else if (type === "pivstandard" && prior) {
+        var h = prior.h;
+        var l = prior.l;
+        var pivot = (h + l + prior.c) / 3;
+        out = [
+          pivot,
+          2 * pivot - l, 2 * pivot - h,
+          pivot + h - l, pivot - h + l,
+          2 * pivot + h - 2 * l, 2 * pivot - 2 * h + l,
+          3 * pivot + h - 3 * l, 3 * pivot - 3 * h + l,
+          4 * pivot + h - 4 * l, 4 * pivot - 4 * h + l
+        ];
+      }
+      return { key: key, period: row, prior: prior, history: history, out: out };
+    };
+  }
+
+  function medianAndTimeStep(type, p) {
+    if (type !== "median" && type !== "twap" && type !== "fractals") return null;
+    var source = p.source || (type === "twap" ? "ohlc4" : "hl2");
+    if (type === "twap") {
+      return function (state, bar) {
+        var key = replayPeriodKey(bar.t, p.anchor);
+        var price = sourcePrice(bar, source);
+        var count = state && state.key === key ? state.count + 1 : 1;
+        var sum = state && state.key === key ? state.sum + price : price;
+        return { key: key, count: count, sum: sum, out: sum / count };
+      };
+    }
+    if (type === "median") {
+      var length = Math.max(1, Math.min(400, Math.round(Number(p.length)) || 3));
+      var rangeStep = extraStudyStep("atr", { length: p.atr || 14 });
+      var factor = p.mult == null ? 2 : p.mult;
+      return function (state, bar) {
+        var values = state ? state.values.slice(Math.max(0, state.values.length - length + 1)) : [];
+        values.push(sourcePrice(bar, source));
+        var atr = rangeStep(state && state.atr, bar);
+        if (values.length < length) return { values: values, atr: atr, out: null };
+        var sorted = values.slice().sort(function (a, b) { return a - b; });
+        var middle = Math.floor(length / 2);
+        var median = length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+        var ema = emaApply(length, state && state.ema, median);
+        var distance = atr.out == null ? null : factor * atr.out;
+        return { values: values, atr: atr, ema: ema, out: [median, ema.out, distance == null ? null : median + distance, distance == null ? null : median - distance] };
+      };
+    }
+    var radius = Math.max(2, Math.min(100, Math.round(Number(p.length)) || 2));
+    var keep = 2 * radius + 5;
+    return function (state, bar) {
+      var rows = state ? state.rows.slice(Math.max(0, state.rows.length - keep + 1)) : [];
+      rows.push(barHLC(bar));
+      var centerIndex = rows.length - 1 - radius;
+      if (centerIndex < radius) return { rows: rows, out: null };
+      var center = rows[centerIndex];
+      function confirmed(key, direction) {
+        var pivot = center[key] * direction;
+        for (var i = 1; i <= radius; i++) {
+          if (rows[centerIndex + i][key] * direction >= pivot) return false;
+        }
+        var equal = 0;
+        while (equal < 4 && centerIndex - equal - 1 >= 0 && rows[centerIndex - equal - 1][key] === center[key]) equal++;
+        if (centerIndex - equal < radius) return false;
+        for (var j = 1; j <= radius; j++) {
+          if (rows[centerIndex - equal - j][key] * direction >= pivot) return false;
+        }
+        return true;
+      }
+      return { rows: rows, out: [confirmed("h", 1) ? center.h : null, confirmed("l", -1) ? center.l : null] };
+    };
+  }
+
+  function relativeVolumeStep(p) {
+    var length = Math.max(1, Math.min(100, Math.round(Number(p.length)) || 10));
+    var regular = p.volumeMode === 1;
+    return function (state, bar) {
+      var key = replayPeriodKey(bar.t, p.anchor);
+      var samePeriod = state && state.key === key;
+      var archive = state ? state.archive : [];
+      if (state && !samePeriod) {
+        var previous = [];
+        for (var item = state.latest; item; item = item.previous) previous.push(item);
+        previous.reverse();
+        archive = archive.slice(Math.max(0, archive.length - length + 1)).concat([previous]);
+      }
+      var start = samePeriod ? state.start : bar.t;
+      var offset = bar.t - start;
+      var rawVolume = bar.v == null ? bar.volume : bar.v;
+      var volume = rawVolume == null ? NaN : Number(rawVolume);
+      var cumulative = (samePeriod ? state.cumulative : 0) + (isFinite(volume) ? volume : 0);
+      var value = regular ? volume : cumulative;
+      var sum = 0;
+      var count = 0;
+      archive.forEach(function (period) {
+        var first = 0;
+        var end = period.length;
+        while (first < end) {
+          var midpoint = Math.floor((first + end) / 2);
+          if (period[midpoint].offset <= offset) first = midpoint + 1;
+          else end = midpoint;
+        }
+        var candidate = period[first - 1];
+        if (candidate && isFinite(candidate.value)) {
+          sum += candidate.value;
+          count++;
+        }
+      });
+      return {
+        key: key, start: start, cumulative: cumulative, archive: archive,
+        latest: { offset: offset, value: value, previous: samePeriod ? state.latest : null },
+        out: sum > 0 && isFinite(volume) ? value * count / sum : null
+      };
+    };
+  }
+
+  function statisticalStudyStep(type, p) {
+    if (type !== "hv" && type !== "rsidiv") return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, type === "hv" ? 10 : 14);
+    if (type === "hv") {
+      var annual = Math.sqrt(365 / (p.barDays > 1 ? 7 : 1));
+      return function (state, bar) {
+        var price = Number(sourcePrice(bar, p.source || "close"));
+        var ret = state && state.price > 0 && price > 0 ? Math.log(price / state.price) : NaN;
+        var bands = bbApply(length, 1, state && state.bands, ret);
+        return { price: price, bands: bands, out: bands.out ? 100 * annual * (bands.out.upper - bands.out.mid) : null };
+      };
+    }
+    var left = period(p.leftBars, 5);
+    var right = period(p.rightBars, 5);
+    var min = period(p.minimum, 5);
+    var max = period(p.maximum, 60);
+    var size = left + right + 1;
+    return function (state, bar) {
+      var rsi = rsiApply(length, state && state.rsi, sourcePrice(bar, p.source || "close"));
+      var index = state ? state.index + 1 : 0;
+      var rows = state ? state.rows.slice(Math.max(0, state.rows.length - size + 1)) : [];
+      var row = barHLC(bar);
+      rows.push({ rsi: rsi.out, h: row.h, l: row.l, index: index });
+      var priorLow = state && state.priorLow;
+      var priorHigh = state && state.priorHigh;
+      var out = [rsi.out, null, null, null, null];
+      if (rows.length === size && rows[left].rsi != null) {
+        var center = rows[left];
+        var isLow = true;
+        var isHigh = true;
+        for (var i = 0; i < rows.length; i++) {
+          if (i === left) continue;
+          var value = rows[i].rsi;
+          if (value == null || value <= center.rsi) isLow = false;
+          if (value == null || value >= center.rsi) isHigh = false;
+        }
+        if (isLow) {
+          var lowGap = priorLow ? center.index - priorLow.index : 0;
+          if (priorLow && lowGap >= min && lowGap <= max) {
+            if (center.rsi > priorLow.rsi && center.l < priorLow.l) out[1] = center.rsi;
+            if (p.showHidden && center.rsi < priorLow.rsi && center.l > priorLow.l) out[3] = center.rsi;
+          }
+          priorLow = center;
+        }
+        if (isHigh) {
+          var highGap = priorHigh ? center.index - priorHigh.index : 0;
+          if (priorHigh && highGap >= min && highGap <= max) {
+            if (center.rsi < priorHigh.rsi && center.h > priorHigh.h) out[2] = center.rsi;
+            if (p.showHidden && center.rsi > priorHigh.rsi && center.h < priorHigh.h) out[4] = center.rsi;
+          }
+          priorHigh = center;
+        }
+      }
+      return { rsi: rsi, index: index, rows: rows, priorLow: priorLow, priorHigh: priorHigh, out: out };
+    };
+  }
+
+  function patternStudyStep(type, p) {
+    if (type === "woodies") {
+      var first = extraStudyStep("cci", { length: p.length || 14, source: p.source || "hlc3" });
+      var second = extraStudyStep("cci", { length: p.fast || 6, source: p.source || "hlc3" });
+      return function (state, bar) {
+        var main = first(state && state.main, bar);
+        var turbo = second(state && state.turbo, bar);
+        return { main: main, turbo: turbo, out: [main.out, turbo.out, main.out] };
+      };
+    }
+    if (type !== "zigzag") return null;
+    var radius = Math.max(1, Math.min(200, Math.floor((Number(p.length) || 10) / 2)));
+    var threshold = Math.max(0.001, Number(p.mult) || 5) / 100;
+    var capacity = 2 * radius + 1;
+    return function (state, bar) {
+      var recent = state ? state.recent.slice(Math.max(0, state.recent.length - capacity + 1)) : [];
+      var row = barHLC(bar);
+      recent.push({ time: bar.t, high: row.h, low: row.l });
+      var last = state && state.last;
+      var out = null;
+      if (recent.length === capacity) {
+        var center = recent[radius];
+        function isPivot(key, direction) {
+          for (var i = 0; i < capacity; i++) {
+            if (i === radius) continue;
+            var difference = direction * (center[key] - recent[i][key]);
+            if (difference < 0 || (difference === 0 && i < radius)) return false;
+          }
+          return true;
+        }
+        function accept(price, side) {
+          var candidate = { time: center.time, price: price, side: side };
+          if (last && last.side === side && (price - last.price) * side <= 0) return;
+          if (last && last.side !== side) {
+            var deviation = Math.abs(price - last.price) / Math.abs(last.price);
+            if (!Number.isFinite(deviation) || deviation < threshold) return;
+          }
+          out = { point: candidate, replace: !!(last && last.side === side) };
+          last = candidate;
+        }
+        var canHigh = isPivot("high", 1);
+        var canLow = isPivot("low", -1);
+        if (canHigh && canLow && last && last.side === 1) accept(center.low, -1);
+        else if (canHigh) accept(center.high, 1);
+        else if (canLow) accept(center.low, -1);
+      }
+      return { recent: recent, last: last, out: out };
+    };
+  }
+
+  function technicalRatingRunner() {
+    var lengths = [10, 20, 30, 50, 100, 200];
+    var makers = lengths.map(function (length) { return ["sma", { length: length }]; })
+      .concat(lengths.map(function (length) { return ["ema", { length: length }]; }))
+      .concat([["hma", {}], ["vwma", {}], ["ichimoku", {}]]);
+    var oscillators = [
+      ["rsi", {}], ["stoch", {}], ["cci", {}], ["dmi", {}],
+      ["ao", {}], ["mom", {}], ["macd", {}], ["stochrsi", {}], ["willr", {}],
+      ["ema", { length: 13 }], ["ultosc", {}]
+    ];
+    function make(part) { return makeIndicator(part[0], part[1]); }
+    var studies = makers.concat(oscillators).map(make);
+    var current = null;
+    var previous = null;
+    var last = null;
+    var offsets = makers.length;
+    function vote(buy, sell) { return buy ? 1 : sell ? -1 : 0; }
+    function calculate(bar, replace) {
+      var close = sourcePrice(bar, "close");
+      if (!replace) {
+        previous = last;
+        last = current;
+      }
+      current = { close: close, h: sourcePrice(bar, "high"), l: sourcePrice(bar, "low"), values: studies.map(function (study) {
+        return replace ? study.replaceLast(bar) : study.push(bar);
+      }) };
+      var x = current.values;
+      var y = last ? last.values : [];
+      var before = previous ? previous.values : [];
+      var moving = x.slice(0, offsets - 1).filter(Number.isFinite).map(function (value) { return Math.sign(close - value); });
+      var ichi = x[offsets - 1];
+      if (ichi && ichi.slice(0, 4).every(Number.isFinite)) {
+        var conversion = ichi[0], base = ichi[1], spanA = ichi[2], spanB = ichi[3];
+        moving.push(vote(spanA > spanB && base > spanA && conversion > base && close > conversion, spanA < spanB && base < spanA && conversion < base && close < conversion));
+      }
+      var oscillator = [];
+      function old(i) { return y[offsets + i]; }
+      function now(i) { return x[offsets + i]; }
+      function finite(a, b) { return Number.isFinite(a) && Number.isFinite(b); }
+      function kd(pair, low, high, buy, sell) {
+        if (!pair || !finite(pair[0], pair[1])) return;
+        oscillator.push(vote(buy && pair[0] < low && pair[1] < low && pair[0] > pair[1], sell && pair[0] > high && pair[1] > high && pair[0] < pair[1]));
+      }
+      if (finite(now(0), old(0))) oscillator.push(vote(now(0) < 30 && now(0) > old(0), now(0) > 70 && now(0) < old(0)));
+      kd(now(1), 20, 80, true, true);
+      if (finite(now(2), old(2))) oscillator.push(vote(now(2) < -100 && now(2) > old(2), now(2) > 100 && now(2) < old(2)));
+      if (now(3) && old(3) && finite(now(3).adx, old(3).adx)) {
+        var dmi = now(3);
+        oscillator.push(vote(dmi.adx > 20 && dmi.plus > dmi.minus && dmi.adx > old(3).adx, dmi.adx > 20 && dmi.plus < dmi.minus && dmi.adx < old(3).adx));
+      }
+      if (finite(now(4), old(4))) {
+        var older = before[offsets + 4];
+        oscillator.push(vote(now(4) > 0 && (old(4) <= 0 || (now(4) > old(4) && old(4) < older)),
+          now(4) < 0 && (old(4) >= 0 || (now(4) < old(4) && old(4) > older))));
+      }
+      if (finite(now(5), old(5))) oscillator.push(Math.sign(now(5) - old(5)));
+      if (now(6) && finite(now(6).macd, now(6).signal)) oscillator.push(Math.sign(now(6).macd - now(6).signal));
+      var trend = x[9];
+      if (Number.isFinite(trend)) kd(now(7), 20, 80, close < trend, close > trend);
+      if (finite(now(8), old(8))) oscillator.push(vote(now(8) < -80 && now(8) > old(8), now(8) > -20 && now(8) < old(8)));
+      if (last && Number.isFinite(trend) && finite(now(9), old(9))) {
+        var bear = current.l - now(9);
+        var bull = current.h - now(9);
+        oscillator.push(vote(close > trend && bear < 0 && bear > last.l - old(9), close < trend && bull > 0 && bull < last.h - old(9)));
+      }
+      if (Number.isFinite(now(10))) oscillator.push(vote(now(10) > 70, now(10) < 30));
+      function mean(items) { return items.length ? items.reduce(function (a, b) { return a + b; }, 0) / items.length : null; }
+      var ma = mean(moving);
+      var osc = mean(oscillator);
+      return [ma == null || osc == null ? null : (ma + osc) / 2, ma, osc];
+    }
+    return {
+      push: function (bar) { return calculate(bar, false); },
+      replaceLast: function (bar) { return calculate(bar, true); }
+    };
+  }
+
+  function autoSwingRunner(type, p) {
+    var zigzag = makeIndicator("zigzag", { length: p.length, mult: type === "pitchfork" ? 0.001 : p.mult });
+    var last = null;
+    var previous = null;
+    function calculate(bar, replace) {
+      if (!replace) previous = last;
+      var pivots = previous || [];
+      var change = replace ? zigzag.replaceLast(bar) : zigzag.push(bar);
+      if (change) {
+        pivots = pivots.slice(0, change.replace ? -1 : pivots.length);
+        pivots.push(change.point);
+        if (pivots.length > 3) pivots.shift();
+      }
+      last = pivots;
+      return pivots.length >= (type === "autofib" ? 2 : 3) ? pivots : null;
+    }
+    return {
+      push: function (bar) { return calculate(bar, false); },
+      replaceLast: function (bar) { return calculate(bar, true); }
+    };
+  }
+
+  function autoVwapStep(p) {
+    var length = Math.max(1, Math.min(1000, Math.round(Number(p.length)) || 100));
+    var source = p.source || "hlc3";
+    var anchor = Number(p.anchor) || 0;
+    var rolling = anchor >= 3 && anchor <= 5;
+    if (!anchor) anchor = p.barDays >= 61 ? 9 : p.barDays >= 11 ? 8 : p.barDays >= 2 ? 7 : p.barDays >= 1 ? 2 : 6;
+    function key(t) {
+      if (anchor < 7) return replayPeriodKey(t, anchor === 1 || anchor === 2 ? anchor : 0);
+      var date = new Date(Number(replayPeriodKey(t, 0)) + 86400000);
+      var year = date.getUTCFullYear();
+      if (anchor === 7) return year * 4 + Math.floor(date.getUTCMonth() / 3);
+      return anchor === 8 ? year : Math.floor(year / (anchor === 9 ? 10 : 100));
+    }
+    function outputs(sum, squares, volume, start) {
+      if (!(volume > 0)) return null;
+      var average = sum / volume;
+      var unit = p.bandMode === 1 ? average / 100 : Math.sqrt(Math.max(0, squares / volume - average * average));
+      var out = [average];
+      [p.mult == null ? 1 : p.mult, p.bandTwo == null ? 2 : p.bandTwo, p.bandThree == null ? 3 : p.bandThree].forEach(function (factor) {
+        out.push(average + factor * unit, average - factor * unit);
+      });
+      out.anchor = start;
+      return out;
+    }
+    return function (state, bar) {
+      var price = Number(sourcePrice(bar, source));
+      var volume = Number(bar.v == null ? bar.volume : bar.v);
+      if (!(volume > 0) || !Number.isFinite(price)) volume = 0;
+      var row = barHLC(bar);
+      var point = { t: bar.t, price: price || 0, volume: volume, score: anchor === 3 ? row.h : anchor === 4 ? -row.l : volume };
+      if (rolling) {
+        var rows = state ? state.rows.slice(Math.max(0, state.rows.length - length + 1)) : [];
+        rows.push(point);
+        var start = 0;
+        for (var i = 1; i < rows.length; i++) if (rows[i].score >= rows[start].score) start = i;
+        var total = 0;
+        var sum = 0;
+        var squares = 0;
+        for (var j = start; j < rows.length; j++) {
+          var r = rows[j];
+          total += r.volume;
+          sum += r.price * r.volume;
+          squares += r.price * r.price * r.volume;
+        }
+        return { rows: rows, out: outputs(sum, squares, total, rows[start].t) };
+      }
+      var period = key(bar.t);
+      var same = state && state.period === period;
+      var totalVolume = (same ? state.totalVolume : 0) + volume;
+      var weighted = (same ? state.weighted : 0) + point.price * volume;
+      var weightedSquares = (same ? state.weightedSquares : 0) + point.price * point.price * volume;
+      var begin = same ? state.begin : bar.t;
+      return { period: period, totalVolume: totalVolume, weighted: weighted, weightedSquares: weightedSquares, begin: begin, out: outputs(weighted, weightedSquares, totalVolume, begin) };
+    };
+  }
+
+  function bookerStudyStep(type, p) {
+    if (type === "bookreversal") {
+      var osc = oscillatorStudyStep("stoch", { length: p.length || 14, fast: p.signal || 3 });
+      var upper = p.upperLimit == null ? 80 : p.upperLimit;
+      var lower = p.lowerLimit == null ? 20 : p.lowerLimit;
+      return function (state, bar) {
+        var row = barHLC(bar);
+        var macd = macdApply(p.fast || 12, p.slow || 26, 9, state && state.macd, row.c);
+        var stoch = osc(state && state.stoch, bar);
+        var value = macd.out && macd.out.macd;
+        var old = state && state.macd.out && state.macd.out.macd;
+        var k = stoch.out && stoch.out[0];
+        var valid = Number.isFinite(value) && Number.isFinite(old) && Number.isFinite(k);
+        var out = [valid && old <= 0 && value > 0 && k < lower ? row.l : null,
+          valid && old >= 0 && value < 0 && k > upper ? row.h : null];
+        return { macd: macd, stoch: stoch, out: out };
+      };
+    }
+    if (type !== "bookintraday" && type !== "bookghost") return null;
+    var span = [3600000, 14400000, 28800000][p.bookPeriod] || 3600000;
+    return function (state, bar) {
+      var row = barHLC(bar);
+      function pivot(group) { return (group.h + group.l + group.c) / 3; }
+      function collect(old, key) {
+        if (old && old.key === key) return {key: key, h: Math.max(old.h, row.h), l: Math.min(old.l, row.l), c: row.c};
+        return {key: key, h: row.h, l: row.l, c: row.c};
+      }
+      if (type === "bookintraday") {
+        var key = Math.floor(bar.t / span);
+        var old = state && state.group;
+        var group = collect(old, key);
+        var previous = old && old.key !== key ? pivot(old) : state && state.previous;
+        return { group: group, previous: previous, out: [previous] };
+      }
+      var keys = [Math.floor(bar.t / 14400000), Math.floor(bar.t / 28800000), replayPeriodKey(bar.t, 1), replayPeriodKey(bar.t, 2)];
+      var groups = keys.map(function (key, i) { return collect(state && state.groups[i], key); });
+      return { groups: groups, out: groups.map(pivot) };
+    };
+  }
+
+  // Primary lunar phase times in UTC: U.S. Naval Observatory, with 2023 from AstroPixels.
+  var LUNAR_PHASES = [[1546738080000,0],[1548047760000,1],[1549314240000,0],[1550591580000,1],[1551888240000,0],[1553132580000,1],[1554454200000,0],[1555672320000,1],[1557009900000,0],[1558213860000,1],[1559556120000,0],[1560760260000,1],[1562094960000,0],[1563313080000,1],[1564629120000,0],[1565872140000,1],[1567161420000,0],[1568435580000,1],[1569695160000,0],[1571000880000,1],[1572233880000,0],[1573565640000,1],[1574780760000,0],[1576127520000,1],[1577337180000,0],[1578684060000,1],[1579902120000,0],[1581233580000,1],[1582471920000,0],[1583776080000,1],[1585042080000,0],[1586313300000,1],[1587608760000,0],[1588848300000,1],[1590169140000,0],[1591384320000,1],[1592721660000,0],[1593924240000,1],[1595266380000,0],[1596470340000,1],[1597804920000,0],[1599024120000,1],[1600340400000,0],[1601586300000,1],[1602876660000,0],[1604155740000,1],[1605416820000,0],[1606728600000,1],[1607962560000,0],[1609298880000,1],[1610514000000,0],[1611861360000,1],[1613070360000,0],[1614413820000,1],[1615630860000,0],[1616957280000,1],[1618194660000,0],[1619494260000,1],[1620759600000,0],[1622027640000,1],[1623322380000,0],[1624560000000,1],[1625879820000,0],[1627094220000,1],[1628430600000,0],[1629633720000,1],[1630975920000,0],[1632182100000,1],[1633518300000,0],[1634741820000,1],[1636060440000,0],[1637312220000,1],[1638603780000,0],[1639888500000,1],[1641148380000,0],[1642463280000,1],[1643694360000,0],[1645030560000,1],[1646242500000,0],[1647587820000,1],[1648794240000,0],[1650135300000,1],[1651350480000,0],[1652674440000,1],[1653910200000,0],[1655207520000,1],[1656471120000,0],[1657737480000,1],[1659030900000,0],[1660268160000,1],[1661588220000,0],[1662803940000,1],[1664142840000,0],[1665348900000,1],[1666694940000,0],[1667905320000,1],[1669244220000,0],[1670472480000,1],[1671790620000,0],[1673046480000,1],[1674334380000,0],[1675621740000,1],[1676876760000,0],[1678192800000,1],[1679419380000,0],[1680755700000,1],[1681963920000,0],[1683308040000,1],[1684511580000,0],[1685850120000,1],[1687063020000,0],[1688384340000,1],[1689618720000,0],[1690914720000,1],[1692178680000,0],[1693445700000,1],[1694742000000,0],[1695981480000,1],[1697306100000,0],[1698524640000,1],[1699867620000,0],[1701076560000,1],[1702423920000,0],[1703637180000,1],[1704974220000,0],[1706205240000,1],[1707519540000,0],[1708777800000,1],[1710061200000,0],[1711350000000,1],[1712600460000,0],[1713916140000,1],[1715138520000,0],[1716472380000,1],[1717677480000,0],[1719018480000,1],[1720220220000,0],[1721557020000,1],[1722769980000,0],[1724091960000,1],[1725328500000,0],[1726626840000,1],[1727894940000,0],[1729164360000,1],[1730465220000,0],[1731706080000,1],[1733034060000,0],[1734253320000,1],[1735597620000,0],[1736807220000,1],[1738154160000,0],[1739368380000,1],[1740703500000,0],[1741935300000,1],[1743245880000,0],[1744503720000,1],[1745782260000,0],[1747068960000,1],[1748314920000,0],[1749627840000,1],[1750847460000,0],[1752179820000,1],[1753384260000,0],[1754726100000,1],[1755929160000,0],[1757268540000,1],[1758484440000,0],[1759808820000,1],[1761049500000,0],[1762348740000,1],[1763621220000,0],[1764890040000,1],[1766194980000,0],[1767434580000,1],[1768765920000,0],[1769983740000,1],[1771329660000,0],[1772537880000,1],[1773883380000,0],[1775095920000,1],[1776426720000,0],[1777656180000,1],[1778961660000,0],[1780217100000,1],[1781492040000,0],[1782777360000,1],[1784022180000,0],[1785335760000,1],[1786556220000,0],[1787890680000,1],[1789097220000,0],[1790441340000,1],[1791647400000,0],[1792987920000,1],[1794207720000,0],[1795531980000,1],[1796777520000,0],[1798075680000,1],[1799353440000,0],[1800620220000,1],[1801929360000,0],[1803165780000,1],[1804498140000,0],[1805712240000,1],[1807055460000,0],[1808260020000,1],[1809601080000,0],[1810810740000,1],[1812138000000,0],[1813365840000,1],[1814670120000,0],[1815925500000,1],[1817201100000,0],[1818487740000,1],[1819734060000,0],[1821049380000,1],[1822271760000,0],[1823608020000,1],[1824816960000,0],[1826162760000,1],[1827372240000,0],[1828714140000,1],[1829938320000,0]];
+  function historyContextStep(type, p) {
+    if (type === "moonphases") {
+      return function (state, bar) {
+        var t = bar.t;
+        if (t < LUNAR_PHASES[0][0] || t > Date.UTC(2028, 0, 1)) return { t: t, out: null };
+        var lo = 0, hi = LUNAR_PHASES.length;
+        while (lo < hi) {
+          var mid = (lo + hi) >>> 1;
+          if (LUNAR_PHASES[mid][0] <= t) lo = mid + 1;
+          else hi = mid;
+        }
+        var last = LUNAR_PHASES[lo - 1];
+        var marked = !!(state && state.t < last[0]);
+        return { t: t, out: { phase: last[1], marked: marked, high: sourcePrice(bar, "high"), low: sourcePrice(bar, "low") } };
+      };
+    }
+    if (type === "performance") {
+      var day = 86400000;
+      return function (state, bar) {
+        var key = Number(replayPeriodKey(bar.t, 0)) + day;
+        var close = Number(sourcePrice(bar, "close"));
+        var previous = state ? state.previous : [];
+        if (state && state.key !== key) {
+          previous = previous.filter(function (point) { return point.key >= key - 370 * day; });
+          previous.push({ key: state.key, close: state.close });
+        }
+        var date = new Date(key);
+        function profile(days) {
+          var target = key - days * day;
+          var index = previous.length - 1;
+          while (index >= 0 && previous[index].key > target) index--;
+          return index >= 0 && previous[index].close ? 100 * (close / previous[index].close - 1) : null;
+        }
+        var ytd = Math.round((key - Date.UTC(date.getUTCFullYear(), 0, 1)) / day) + 1;
+        return { key: key, previous: previous, close: close,
+          out: [profile(1), profile(5), profile(30), profile(90), profile(180), profile(ytd), profile(365)] };
+      };
+    }
+    if (type !== "seasonality") return null;
+    return function (state, bar) {
+      var period = replayPeriodKey(bar.t, 2);
+      var close = sourcePrice(bar, "close");
+      var first = Math.max(1900, Math.min(2100, Number(p.startYear) || 2000));
+      var history = state ? state.history : [];
+      var reference = state && state.reference;
+      if (state && state.period !== period) {
+        if (state.reference > 0 && Math.floor(state.period / 12) >= first) {
+          history = history.concat({ period: state.period, change: 100 * (state.close / state.reference - 1) });
+        }
+        reference = state.close;
+      }
+      return { period: period, close: close, reference: reference, history: history,
+        out: { history: history, period: period, change: reference > 0 ? 100 * (close / reference - 1) : null } };
+    };
+  }
+
+  function missedPivotRunner(p) {
+    var previous = null;
+    var current = null;
+    var pivot = null;
+    var pending = [];
+    function advance(bar, replace) {
+      if (!replace) previous = current;
+      var key = replayPeriodKey(bar.t, p.anchor);
+      var row = barHLC(bar);
+      var same = previous && previous.key === key;
+      pivot = previous && previous.pivot;
+      pending = previous ? previous.pending : [];
+      if (previous && !same) {
+        if (previous.pivot && !previous.hit) pending = pending.concat(previous.pivot).slice(-40);
+        var group = previous.group;
+        pivot = { t: bar.t, price: (group.h + group.l + group.c) / 3 };
+      }
+      var hit = !!(pivot && row.l <= pivot.price && row.h >= pivot.price) || !!(same && previous.hit);
+      var group = same
+        ? { h: Math.max(row.h, previous.group.h), l: Math.min(row.l, previous.group.l), c: row.c }
+        : row;
+      var remaining = pending.filter(function (level) { return level.price < row.l || level.price > row.h; });
+      current = { key: key, group: group, pivot: pivot, hit: hit, pending: remaining };
+      return { levels: remaining };
+    }
+    return { push: function (bar) { return advance(bar, false); }, replaceLast: function (bar) { return advance(bar, true); } };
+  }
+
+  function crossAndSeasonalStep(type, p) {
+    if (type === "annualseasonals") {
+      var keep = Math.max(1, Math.min(5, Math.round(p.years) || 3)) * 366;
+      var day = 86400000;
+      return function (state, bar) {
+        var key = Number(replayPeriodKey(bar.t, 0)) + day;
+        var close = Number(sourcePrice(bar, "close"));
+        var daily = state ? state.daily : [];
+        if (state && state.key !== key) daily = daily.slice(Math.max(0, daily.length - keep + 1)).concat({ t: state.key, c: state.close });
+        return { key: key, close: close, daily: daily, out: { daily: daily, current: { t: key, c: close } } };
+      };
+    }
+    if (type !== "macrossstrategy" && type !== "ma2cross") return null;
+    var length = Math.max(1, Math.min(400, Math.round(Number(p.length)) || 9));
+    var slowLength = Math.max(1, Math.min(400, Math.round(Number(p.slow)) || 18));
+    var confirm = Math.max(1, Math.min(400, Math.round(Number(p.confirm)) || 1));
+    return function (state, bar) {
+      var close = sourcePrice(bar, p.source || "close");
+      var fast = smaApply(length, state && state.fast, close);
+      var slow = type === "ma2cross" ? smaApply(slowLength, state && state.slow, close) : null;
+      var gap = fast.out == null || (slow && slow.out == null) ? null : slow ? fast.out - slow.out : close - fast.out;
+      var direction = gap == null ? 0 : Math.sign(gap);
+      var run = !direction ? 0 : state && state.direction === direction ? state.run + 1 : 1;
+      var lastSignal = state ? state.lastSignal : 0;
+      var signal = false;
+      if (slow) {
+        var previous = state && state.gap;
+        signal = previous != null && ((direction > 0 && previous <= 0) || (direction < 0 && previous >= 0));
+      } else if (run >= confirm && direction !== lastSignal) {
+        signal = true;
+        lastSignal = direction;
+      }
+      var up = signal && direction > 0 ? sourcePrice(bar, "low") : null;
+      var down = signal && direction < 0 ? sourcePrice(bar, "high") : null;
+      return { fast: fast, slow: slow, direction: direction, run: run, lastSignal: lastSignal, gap: gap,
+        out: slow ? [fast.out, slow.out, up, down] : [fast.out, up, down] };
+    };
+  }
+
+  function comparisonCorrelationStep(p) {
+    var length = Math.max(2, Math.min(400, Math.round(Number(p.length)) || 20));
+    return function (state, bar) {
+      var comparison = p.benchmark && p.benchmark.get(bar.t);
+      var windows = state ? state.windows : [];
+      var x = Number(sourcePrice(bar, "close"));
+      if (!Number.isFinite(comparison) || !Number.isFinite(x)) return { windows: windows, out: null };
+      windows = windows.slice(Math.max(0, windows.length - length + 1));
+      windows.push({ x: x, y: comparison });
+      if (windows.length < length) return { windows: windows, out: null };
+      var means = windows.reduce(function (sums, point) { return { x: sums.x + point.x, y: sums.y + point.y }; }, { x: 0, y: 0 });
+      var mx = means.x / length, my = means.y / length;
+      var covariance = 0, vx = 0, vy = 0;
+      windows.forEach(function (point) {
+        var dx = point.x - mx, dy = point.y - my;
+        covariance += dx * dy;
+        vx += dx * dx;
+        vy += dy * dy;
+      });
+      return { windows: windows, out: vx > 0 && vy > 0 ? Math.max(-1, Math.min(1, covariance / Math.sqrt(vx * vy))) : null };
+    };
+  }
+
+  function reconstructedStudyStep(type, p) {
+    if (type !== "chopzone" && type !== "bookadx" && type !== "bookknox") return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    if (type === "bookadx") {
+      var di = period(p.length, 14);
+      var smooth = period(p.smooth, 14);
+      var threshold = p.upperLimit == null ? 25 : p.upperLimit;
+      return function (state, bar) {
+        var dmi = dmiApply(di, smooth, state && state.dmi, bar);
+        var value = dmi.out;
+        var prior = state && state.dmi.out;
+        var active = value && typeof value.adx === "number" && prior && typeof prior.adx === "number" && prior.adx <= threshold && value.adx > threshold;
+        return { dmi: dmi, out: value ? [value.adx, active && value.plus > value.minus ? value.adx : null, active && value.minus > value.plus ? value.adx : null] : null };
+      };
+    }
+    var source = p.source || "close";
+    if (type === "chopzone") {
+      var length = period(p.length, 34);
+      var range = period(p.slow, 30);
+      return function (state, bar) {
+        var row = barHLC(bar);
+        var rows = state ? state.rows.slice(Math.max(0, state.rows.length - range + 1)) : [];
+        rows.push(row);
+        var average = emaApply(length, state && state.average, sourcePrice(bar, source));
+        var last = state && state.average.out;
+        var out = null;
+        if (rows.length === range && last != null && average.out != null) {
+          var high = Math.max.apply(null, rows.map(function (point) { return point.h; }));
+          var low = Math.min.apply(null, rows.map(function (point) { return point.l; }));
+          var mid = (row.h + row.l) / 2;
+          var angle = high > low && mid !== 0 ? Math.round(Math.atan(25 * (average.out - last) / (high - low)) * 180 / Math.PI) : 0;
+          var magnitude = Math.abs(angle);
+          var zone = magnitude >= 5 ? 4 : magnitude >= 4 ? 3 : magnitude >= 3 ? 2 : magnitude >= 2 ? 1 : 0;
+          out = [angle, zone * Math.sign(angle)];
+        }
+        return { rows: rows, average: average, out: out };
+      };
+    }
+    var momentumLength = period(p.length, 20);
+    var rsiLength = period(p.fast, 14);
+    var left = period(p.leftBars, 5);
+    var right = period(p.rightBars, 5);
+    var span = left + right + 1;
+    return function (state, bar) {
+      var row = barHLC(bar);
+      var close = sourcePrice(bar, source);
+      var prices = state ? state.prices.slice(-momentumLength) : [];
+      var momentum = prices.length === momentumLength ? close - prices[0] : null;
+      prices.push(close);
+      var rsi = rsiApply(rsiLength, state && state.rsi, close);
+      var recent = state ? state.recent.slice(Math.max(0, state.recent.length - span + 1)) : [];
+      recent.push({ h: row.h, l: row.l, momentum: momentum, rsi: rsi.out });
+      var lastLow = state && state.lastLow;
+      var lastHigh = state && state.lastHigh;
+      var out = [null, null];
+      if (recent.length === span) {
+        var center = recent[left];
+        var bottom = true, top = true;
+        for (var i = 0; i < recent.length; i++) {
+          if (i === left) continue;
+          if (center.h <= recent[i].h) top = false;
+          if (center.l >= recent[i].l) bottom = false;
+        }
+        if (bottom && Number.isFinite(center.momentum) && Number.isFinite(center.rsi)) {
+          if (lastLow && center.l < lastLow.l && center.momentum > lastLow.momentum && center.rsi <= (p.lowerLimit == null ? 30 : p.lowerLimit)) out[0] = center.l;
+          lastLow = center;
+        }
+        if (top && Number.isFinite(center.momentum) && Number.isFinite(center.rsi)) {
+          if (lastHigh && center.h > lastHigh.h && center.momentum < lastHigh.momentum && center.rsi >= (p.upperLimit == null ? 70 : p.upperLimit)) out[1] = center.h;
+          lastHigh = center;
+        }
+      }
+      return { prices: prices, recent: recent, rsi: rsi, lastLow: lastLow, lastHigh: lastHigh, out: out };
+    };
+  }
+
   function makeIndicator(type, params) {
+    if (type === "technicalrating") return technicalRatingRunner();
+    if (type === "bookmissed") return missedPivotRunner(params || {});
+    if (type === "autofib" || type === "fibext" || type === "pitchfork") return autoSwingRunner(type, params || {});
     var p = params || {};
     var stepFn = null;
-    if (type === "ema") {
+    if (type === "correlation") stepFn = comparisonCorrelationStep(p);
+    else if (type === "autovwap") stepFn = autoVwapStep(p);
+    else if (type === "ema") {
       stepFn = function (state, bar) { return emaApply(p.length || 20, state, sourcePrice(bar, p.source || "close")); };
     } else if (type === "sma") {
       stepFn = function (state, bar) { return smaApply(p.length || 20, state, sourcePrice(bar, p.source || "close")); };
@@ -1193,7 +2652,8 @@
     } else if (type === "dmi") {
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p);
+    if (!stepFn && type === "relvoltime") stepFn = relativeVolumeStep(p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p) || sessionStudyStep(type, p) || statisticalStudyStep(type, p) || patternStudyStep(type, p) || bookerStudyStep(type, p) || historyContextStep(type, p) || crossAndSeasonalStep(type, p) || reconstructedStudyStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
