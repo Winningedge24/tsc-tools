@@ -40,7 +40,7 @@
   var drill = new URLSearchParams(location.search).get("drill");
   var entryMode = drill==="trend-breakout"?"breakout":"pullback";
   var structureMode = route==="historical" && ["structure","pullback","trend-breakout"].includes(drill);
-  function structureTitle(){return "Noise or trend? · "+(entryMode==="breakout"?"Breakout":"Pullback");}
+  function structureTitle(){return "Noise or trend? · "+(entryMode==="breakout"?"Breakout":"EMA 9 Pullback");}
   if (structureMode) { document.getElementById("game-title").textContent=structureTitle(); document.title=structureTitle()+" · TSC Tools"; }
   var playbookRules = document.getElementById('playbook-rules');
   var fileInput = document.getElementById("history-file");
@@ -105,6 +105,7 @@
     const plan={high,low,side:range?0:up?1:-1};
     const blocked=tradeBlock(read);
     if(blocked)return {...plan,blocked};
+    if(!direct)return emaReplay(read,plan);
     const pass=(reason,eventBar)=>Object.assign(plan,{reason,eventBar});
     if(!(high>low))return pass("unclear");
     let broken=!range && (up?end>high:end<low);
@@ -124,159 +125,98 @@
       if(plan.side*(next.open-stop)<=0)return pass("badStop",bar+1);
       return Object.assign(plan,{entry:next.open,stop,target:2*next.open-stop,bar:bar+1});
     }
-    if(broken){
-      plan.breakBar=36;
-      if(direct)return breakout(36,bars[35]);
-    }
-    // A trend bounce can qualify before a breakout. Evaluate each close
-    // with frozen swing references and inspect only the next open for a fill.
-    if(!direct && !broken && (kind==="up"||kind==="down")){
-      for(let k=0;k<=future.length;k++){
-        const visible=bars.concat(future.slice(0,k));
-        const last=visible[visible.length-1], sign=plan.side, level=up?high:low;
-        if(sign*(last.close-level)>0 || sign*(last.close-(up?low:high))<0)break;
-        const test=setupLesson(visible,read.marks,kind,read.focusIndex,read.readStart,read.poleEnd,read.alignment,read.confirmed);
-        if(!test.bounce)continue;
-        const next=future[k];
-        if(!next){plan.bounceMiss="The bounce came on the last bar. No next open was available.";break;}
-        const entry=next.open,stop=test.bounce.stop;
-        const risk=sign*(entry-stop),room=sign*(level-entry);
-        if(risk<=0 || room<risk || sign*(entry-last.close)>read.average*0.5 || sign*(entry-test.bounce.trigger)<=0){
-          plan.bounceMiss="The next open lost the bounce level or left too little room.";
-          continue;
-        }
-        return Object.assign(plan,{entry,stop,target:2*entry-stop,bar:37+k,bounce:test.bounce});
-      }
-    }
+    if(broken){plan.breakBar=36;return breakout(36,bars[35]);}
     for(let i=0;i<future.length;i++){
-      const b=future[i];
-      const s=plan.side, level=s>0?high:low;
+      const b=future[i],s=plan.side;
       if(s*(b.close-(s>0?low:high))<0)return pass("invalid",37+i);
-      if(!broken){
-        if(s*(b.close-level)>0){broken=true;plan.breakBar=37+i;if(direct)return breakout(37+i,b);}
-        continue;
-      }
-      if(s*(b.close-level)<=0)return pass("failed",37+i);
-      const stop=s>0?b.low:b.high;
-      if(s*(stop-level)>0)continue;
-      if(i+1>=future.length)return pass("late",37+i);
-      const entry=future[i+1].open;
-      if(s*(entry-b.close)>read.average*0.5)return pass("chase",38+i);
-      if(s*(entry-level)<=0)return pass("gap",38+i);
-      return Object.assign(plan,{entry,stop,target:entry+(entry-stop),bar:38+i});
+      if(s*(b.close-(s>0?high:low))>0){plan.breakBar=37+i;return breakout(37+i,b);}
     }
-    return pass(broken?"untested":"inside");
+    return pass("inside");
   }
 
   function replayLesson(read,p,fmt,direct){
     const long=p.side>0, level=fmt(long?p.high:p.low);
     const side=long?"long":"short", beyond=long?"above ":"below ";
-    if(p.bounce)return "See bar "+(p.bar-1)+" close "+beyond+fmt(p.bounce.trigger)+"? The pullback held. The simulated "+side+" starts at the next open, before the prior swing breaks.";
+
     if(p.reason==="weakClose")return "The break lacked a strong finish. This drill needs a candle moving with the break and closing in the outer 40% of its range.";
     if(p.reason==="chase")return "The next open ran more than half an average candle beyond the signal. The drill skips that late entry.";
     if(p.reason==="unclear")return "The levels overlap. I’d wait for a clearer setup.";
     if(!p.side)return "Price stayed inside the range on closing prices. Neither edge triggered.";
     const start=p.breakBar?"Bar "+p.breakBar+" closed "+beyond+level+". ":"";
-    if(p.bar)return start+(direct?"The next open held that level. This entry takes the break without waiting for a retest.":"Bar "+(p.bar-1)+" touched that level and closed "+beyond+"it. That’s the retest I was waiting for.");
+    if(p.bar)return start+"The next open held that level.";
     const n=p.eventBar;
     if(p.reason==="invalid")return start+"Bar "+n+" closed past "+fmt(long?p.low:p.high)+", canceling the "+side+".";
-    if(p.reason==="failed")return start+"Bar "+n+" closed back through "+level+". The retest failed.";
+
     if(p.reason==="late"||p.reason==="lastBreak")return start+"The replay ended before the next entry open.";
     if(p.reason==="gap"||p.reason==="lostBreak")return start+"Bar "+n+" opened back on the wrong side of "+level+".";
     if(p.reason==="badStop")return start+"The next open left no valid stop distance.";
-    if(p.reason==="untested")return start+(p.breakBar===48?"There was no time for a retest.":"Price never returned to test "+level+".");
-    if(!direct && (read.answer==="up"||read.answer==="down"))return p.bounceMiss||"No pullback met the bounce and risk rules. Price also never closed "+beyond+level+" for a retest.";
-    return "No candle closed "+beyond+level+". "+(direct?"The break never happened.":"There was no broken level to retest.");
+
+
+    return "No candle closed "+beyond+level+".";
   }
 
   const replayBox=document.getElementById("entry-replay");
-  // Review the highlighted turn after grading. Recompute eligibility at
-  // each close from its own prefix. Only the following open can fill it.
-  function reviewTurn(read){
-    const bars=read.candles, up=read.answer==="up", side=up?1:-1;
-    const turn=read.swingGuide.turn, n=turn.bar+1;
-    const prior=read.marks.filter(m=>m.above===up).at(-1);
-    if(prior.bar>=turn.bar)return null;
-    let reason="There was no confirmed turn with room to enter before bar 36.";
-    for(let i=turn.bar+2;i<bars.length-1;i++){
-      const snapshot=history.structure(bars.slice(0,i+1),true);
-      if(snapshot.answer!==read.answer || snapshot.state!=="Active" || !snapshot.confirmed)continue;
-      const pivot=snapshot.marks.filter(m=>m.above!==up).at(-1);
-      const edge=snapshot.marks.filter(m=>m.above===up).at(-1);
-      if(pivot.bar!==turn.bar || edge.bar>=pivot.bar)continue;
-      if(snapshot.alignment!=="aligned"){reason="The wider move didn’t support the turn.";continue;}
-      const level=up?bars[i-1].high:bars[i-1].low;
-      if(side*(bars[i].close-level)<=0){reason="Price didn’t close "+(up?"above the previous high.":"below the previous low.");continue;}
-      const entry=bars[i+1].open,stop=pivot.price,risk=side*(entry-stop);
-      const room=side*(edge.price-entry);
-      if(side*(entry-level)<=0 || risk<=0){reason="The next open lost the signal.";break;}
-      if(side*(entry-bars[i].close)>snapshot.average*0.5){reason="The next open ran too far past the signal.";break;}
-      if(room<risk){reason="At bar "+(i+2)+", "+(room<=0?"price had already reached the old extreme.":"only "+priceFormat.format(room)+" points remained to the old "+(up?"high":"low")+" against "+priceFormat.format(risk)+" points of risk.");break;}
-      return {bar:i+2,side,entry,stop,target:entry+side*risk,inside:true,
-        lesson:"Bar "+n+" was the pullback. Bar "+(i+1)+" closed "+(up?"above the previous high":"below the previous low")+" at "+priceFormat.format(bars[i].close)+". The simulated "+(up?"long":"short")+" starts at the next open. The stop sits at the turn."};
+  // The order for candle i uses only completed closes through i-1.
+  function emaLevels(data,cutoff){
+    const start=cutoff-35;
+    let first=start;
+    while(first>0 && start-first<90 && data[first].time-data[first-1].time===300000)first--;
+    let value=0,count=0;
+    const levels=[];
+    for(let k=first;k<=cutoff+12;k++){
+      if(k>=start)levels.push(count>=9?value:null);
+      const close=data[k].close;
+      value=count<9?(value*count+close)/(count+1):value+0.2*(close-value);
+      count++;
     }
-    return {miss:"Bar "+n+" pullback skipped. "+reason};
+    return levels;
   }
-  // Replay the latest marked leg. Only a prefix can establish the trend.
-  // A rejection order lives for one candle. Do not rank trades by outcome.
-  function earlyPullback(read){
-    const blocked=tradeBlock(read);
-    if(blocked)return {blocked};
-    if(!read.swingGuide)return {blocked:"Early needs a trend pullback. Use Confirmed to review the pattern retest."};
-    const bars=read.candles.concat(read.future), up=read.answer==="up", side=up?1:-1;
+  function emaReplay(read,plan){
+    const bars=read.candles.concat(read.future), s=plan.side, levels=read.ema;
     const fmt=n=>priceFormat.format(n);
-    const anchor=read.marks.filter(m=>m.above===up).at(-1);
-    const opposite=up?"low":"high", extreme=up?"high":"low";
-    let miss="No rejection candle closed back with the trend after the pullback.";
-    for(let j=anchor.bar+2;j<bars.length-1;j++){
-      const b=bars[j], prev=bars[j-1], span=b.high-b.low;
-      if(j>=36 && side*(b.close-read.swingGuide.turn.price)<0){
-        miss+=" Bar "+(j+1)+" then broke the original swing.";
-        break;
+    let miss="No candle moved fully clear of a trending EMA 9 before a return.";
+    for(let j=Math.max(10,read.focusIndex+1);j<bars.length;j++){
+      const level=levels[j], prev=bars[j-1], b=bars[j];
+      if(level==null || levels[j-1]==null)continue;
+      if(j>36 && s*(prev.close-(s>0?plan.low:plan.high))<0){
+        miss="Bar "+j+" closed through the swing before a valid EMA 9 touch.";break;
       }
-      if(side*(b.close-b.open)<=0 || side*(prev.close-prev.open)>=0 ||
-         side*(b.close-prev.close)<=0 || side*(b.close-(b.high+b.low)/2)<=0 || span<=0)continue;
-      const snap=history.structure(bars.slice(0,j+1),true);
-      if(snap.answer!==read.answer || snap.state!=="Active" || !snap.confirmed || snap.alignment!=="aligned"){
-        miss="Bar "+(j+1)+" turned, but the trend and wider move didn’t both qualify at that close.";
-        continue;
+      if(s*(level-levels[j-1])<=0 || s*((s>0?prev.low:prev.high)-levels[j-1])<=0)continue;
+      if(s*(b.open-level)<0){miss="Bar "+(j+1)+" opened past EMA 9. The replay skips gaps.";continue;}
+      if(s*((s>0?b.low:b.high)-level)>0){miss="Price moved away but didn’t return to EMA 9 on a qualifying candle.";continue;}
+      const snapshot=history.structure(bars.slice(0,j),true);
+      const rising=s>0;
+      const pattern=read.answer==="flag"||read.answer==="pennant";
+      let stop;
+      if(pattern && j===36)stop=rising?plan.low:plan.high;
+      else {
+        if(snapshot.answer!==(rising?"up":"down") || snapshot.state!=="Active"){
+          miss="Bar "+(j+1)+" touched EMA 9 before the trend qualified at the previous close.";continue;
+        }
+        stop=snapshot.marks.filter(m=>m.above!==rising).at(-1).price;
       }
-      const edge=snap.marks.filter(m=>m.above===up).at(-1);
-      if(edge.bar<anchor.bar || edge.bar>=j-1)continue;
-      const pull=bars.slice(edge.bar+1,j+1);
-      const stop=up?Math.min(...pull.map(x=>x.low)):Math.max(...pull.map(x=>x.high));
-      const trigger=b[extreme], next=bars[j+1];
-      const reason="Bar "+(j+1)+" rejected the pullback. ";
-      if(side*(next[extreme]-trigger)<=0){
-        miss=reason+"The next candle didn’t cross "+fmt(trigger)+".";
-        continue;
-      }
-      const gap=side*(next.open-trigger)>0;
-      const entry=gap?next.open:trigger, risk=side*(entry-stop), room=side*(edge.price-entry);
-      if(risk<=0 || side*(next.open-stop)<=0)return {blocked:reason+"The next open invalidated the stop."};
-      if(side*(entry-trigger)>snap.average*0.5)return {blocked:reason+"The next open jumped too far past the trigger."};
-      if(room<risk)return {blocked:reason+(room<=0?"Price had already reached the prior "+extreme+".":fmt(room)+" points to the prior "+extreme+" versus "+fmt(risk)+" points of risk. This drill requires at least 1R.")};
-      if(!gap && side*(next[opposite]-stop)<=0)return {blocked:reason+"The next bar crossed both trigger and stop. Candle data can’t show which came first."};
-      return {early:true,trigger,gap,bar:j+2,side,entry,stop,target:entry+side*risk,
-        lesson:"Gold ring · "+reason+"Bar "+(j+2)+(gap?" opened past ":" crossed ")+fmt(trigger)+". The stop is at the pullback "+opposite+". "+fmt(room)+" points to the prior "+extreme+" versus "+fmt(risk)+" at risk."};
+      const risk=s*(level-stop);
+      if(!(risk>0)){miss="The swing stop was on the wrong side of EMA 9.";continue;}
+      return {...plan,ema:true,entry:level,stop,target:level+s*risk,bar:j+1,inside:j<36,
+        lesson:"Bar "+(j+1)+" touched "+(rising?"rising EMA 9 from above":"falling EMA 9 from below")+" at "+fmt(level)+". The stop uses the prior "+(rising?"low":"high")+". The target is one risk unit away."};
     }
-    return {blocked:miss};
+    return {...plan,ema:true,lesson:miss};
   }
   function showReplay(){
-    let p=replayEntry(chart,entryMode==="breakout");
-    if(entryMode==="pullback" && chart.swingGuide && !p.blocked){
-      const earlier=reviewTurn(chart);
-      if(earlier?.inside)p=earlier;
-      else if(earlier)p.earlierMiss=earlier.miss;
-    }
-    if(entryMode==="pullback")chart.early=earlyPullback(chart);
-    chart.plan=chart[entryMode]=p;
+    chart.plan=chart[entryMode]=replayEntry(chart,entryMode==="breakout");
   }
   function tradeResult(future,p){
     for(let i=p.bar-1;i<future.length;i++){
       const b=future[i],long=p.side>0;
       const stop=long?b.low<=p.stop:b.high>=p.stop;
       const target=long?b.high>=p.target:b.low<=p.target;
+      if(p.ema && i===p.bar-1){
+        if(stop && target)return "Entry candle touched both levels. Order unknown.";
+        if(stop)return "Stop reached on entry bar "+p.bar+".";
+        if(target && p.side*(b.close-p.target)<0 && b.open!==p.entry)return "Target touched on entry bar. It may have happened before entry.";
+        if(target)return "Target reached on entry bar "+p.bar+".";
+        continue;
+      }
       if(p.side*(b.open-p.stop)<=0)return "Stop reached at bar "+(1+i)+" open.";
       if(p.side*(b.open-p.target)>=0)return "Target reached at bar "+(1+i)+" open.";
       if(stop && target)return "Bar "+(1+i)+" touched both levels. Order unknown.";
@@ -287,12 +227,12 @@
   function displayPlan(name){
     const p=chart.plan=chart[name];
     const fmt=n=>priceFormat.format(n);
-    if(!p.early)p.lesson=p.blocked || (p.inside?p.lesson:(p.earlierMiss?p.earlierMiss+" Later replay · ":"")+replayLesson(chart,p,fmt,name==="breakout"));
+    p.lesson=p.blocked || (p.ema?p.lesson:replayLesson(chart,p,fmt,true));
     replayBox.hidden=false;
     replayBox.replaceChildren();
     const title=document.createElement("strong");
-    const label=name==="pullback"?"Confirmed":name==="early"?"Early":"Breakout";
-    title.textContent=label+(p.bar?" · Simulated "+(p.side>0?"long":"short")+" · bar "+p.bar+(p.early&&!p.gap?" at ":" open at ")+fmt(p.entry):" · No entry");
+    const label=name==="pullback"?"EMA 9":"Breakout";
+    title.textContent=label+(p.bar?" · Simulated "+(p.side>0?"long":"short")+" · bar "+p.bar+(p.ema?" at ":" open at ")+fmt(p.entry):" · No entry");
     replayBox.appendChild(title);
 
     if(p.bar){
@@ -311,11 +251,7 @@
     ctx.textAlign="right";
     ctx.textBaseline="middle";
     const edge=p.bar?x(p.bar-1):x(35)+(x(36)-x(35))/2;
-    if(p.early){
-      const px=x(p.bar-2),py=y(p.trigger);
-      ctx.beginPath();ctx.arc(px,py,5,0,Math.PI*2);
-      ctx.strokeStyle="#e4aa40";ctx.lineWidth=2;ctx.stroke();
-    }
+
     function line(value,label,color,start,offset){
       const py=y(value);
       ctx.strokeStyle=color;
@@ -325,8 +261,8 @@
       ctx.setLineDash([]);
       const ly=py+offset;
       ctx.strokeStyle=bg;ctx.lineWidth=3;
-      ctx.strokeText(label,edge-(p.early?18:4),ly);
-      ctx.fillStyle=color;ctx.fillText(label,edge-(p.early?18:4),ly);
+      ctx.strokeText(label,edge-4,ly);
+      ctx.fillStyle=color;ctx.fillText(label,edge-4,ly);
     }
     if(p.bar){
       const space=Math.max(0,14-Math.abs(y(p.entry)-y(p.stop)));
@@ -335,7 +271,7 @@
       line(p.entry,"Entry",ink,edge,0);
       ctx.beginPath();ctx.arc(x(p.bar-1),y(p.entry),4,0,Math.PI*2);
       ctx.fillStyle=ink;ctx.fill();ctx.strokeStyle=bg;ctx.lineWidth=1.5;ctx.stroke();
-    }else if(p.high>p.low){
+    }else if(!p.ema && p.high>p.low){
       if(p.reason==="invalid"){
         const offset=Math.max(0,15-Math.abs(y(p.high)-y(p.low)));
         line(p.side>0?p.low:p.high,"Canceled",downColor,edge,offset*p.side);
@@ -349,63 +285,6 @@
   let view="both";
   const tabs=document.getElementById("coach-tabs");
   const lesson=document.getElementById("coach-note");
-  // This lesson is frozen at the decision candle. Never pass replay bars into it.
-  function setupLesson(bars,marks,kind,focus,start,poleEnd,alignment,confirmed){
-    const end=bars.length-1, close=bars[end].close;
-    const fmt=n=>priceFormat.format(n);
-    const points=[];
-    function add(index,price,name){points.push({index,price,name});}
-    function finish(text,decision="I’d wait."){return {points,text,decision};}
-    if(kind!=="up" && kind!=="down"){
-      const from=kind==="mixed"?focus:kind==="impulse"?start:poleEnd+1;
-      const section=bars.slice(from);
-      const high=Math.max(...section.map(b=>b.high)),low=Math.min(...section.map(b=>b.low));
-      add(from+section.findIndex(b=>b.high===high),high,"Top");
-      add(from+section.findIndex(b=>b.low===low),low,"Bottom");
-      if(kind==="mixed")return finish("The swings give me no clear direction. I’d reconsider after a close outside "+fmt(low)+"–"+fmt(high)+" and a retest that holds.","I’d pass for now.");
-      const rising=(kind==="impulse"?close:bars[poleEnd].close)>bars[start].close;
-      const boundary=fmt(rising?high:low);
-      if(kind==="impulse")return finish("Price moved fast. I wouldn’t chase it. I’d watch for a pullback that holds "+(rising?"above "+fmt(low):"below "+fmt(high))+" and a fresh push toward "+boundary+".");
-      return finish("The "+(kind==="flag"?"flag":"pennant")+" is still forming. I’d want a close "+(rising?"above ":"below ")+boundary+" and a retest that holds. A break "+(rising?"below "+fmt(low):"above "+fmt(high))+" cancels that idea.");
-    }
-    const up=kind==="up", sign=up?1:-1;
-    const peak=marks.filter(p=>p.above===up).slice(-1)[0];
-    const base=marks.filter(p=>p.above!==up).slice(-1)[0];
-    const edge=up?"high":"low", counter=up?"low":"high";
-    const beyond=up?"above ":"below ";
-    const last=up?"higher low":"lower high";
-    add(peak.bar,peak.price,up?"Peak":"Dip");
-    add(base.bar,base.price,up?"Higher low":"Lower high");
-    const guard="A close "+(up?"below ":"above ")+fmt(base.price)+" would break the "+last+".";
-    if(sign*(close-peak.price)>0)
-      return finish("Price already closed "+beyond+fmt(peak.price)+". I’d wait for a retest. "+guard);
-    const after=bars.slice(peak.bar+1);
-    if(after.some(b=>sign*(b.close-peak.price)>0))
-      return finish("Price cleared "+fmt(peak.price)+" but came back inside. The breakout lost ground. "+guard);
-    const threshold=bars[end-1][edge];
-    const pulled=bars.slice(peak.bar+1,end).some((b,i)=>sign*(b.close-bars[peak.bar+i].close)<0);
-    if(!pulled)return finish("The trend is visible, but there’s no clear pullback before this candle. "+guard);
-    const counterPrice=up?Math.min(...after.map(b=>b[counter])):Math.max(...after.map(b=>b[counter]));
-    if(sign*(counterPrice-base.price)<=0)
-      return finish("The pullback reached the "+last+" at "+fmt(base.price)+". A wick can cross it while the close still holds. Look for a fresh swing before assuming continuation.");
-    if(sign*(peak.price-threshold)<=0)
-      return finish("Price pulled back. The prior candle’s "+edge+" is already at or beyond the swing "+edge+", so it gives no earlier signal. "+guard);
-    add(end-1,threshold,"Bounce test");
-    const bounced=sign*(close-threshold)>0;
-    const bias=up?"long":"short";
-    if(!bounced)return finish("The pullback hasn’t broken the "+last+", but bar 36 didn’t close "+beyond+fmt(threshold)+". I’d want a fresh close "+beyond+"the previous candle’s "+edge+" first. "+guard);
-    if(alignment!=="aligned" || !confirmed){
-      const reason=!confirmed?"The prior swing break lacks two confirming closes.":alignment==="opposed"?"The broader move runs against this trend.":"The full chart made little progress.";
-      return finish("I see a bounce, but I’d skip this early "+bias+". "+reason+" I’d reconsider after a break and retest of "+fmt(peak.price)+".","I’d pass on this pullback.");
-    }
-    const risk=sign*(close-counterPrice),room=sign*(peak.price-close);
-    const space=fmt(room)+" points to the prior "+edge+" versus "+fmt(risk)+" back to the pullback "+counter+" at "+fmt(counterPrice)+".";
-    if(risk<=0||room<=0||room<risk)return finish("There’s too little room at this close. "+space+" I’d wait for a better price.","I’d pass.");
-    const signal=finish("Bar 36 closed "+beyond+fmt(threshold)+" after the pullback. At "+fmt(close)+", there’s "+space+" I’d reassess at the next open and skip if the room shrinks below the risk.","I’d consider a "+bias+".");
-    signal.bounce={stop:counterPrice,trigger:threshold};
-    return signal;
-  }
-
   function drawSetup(ctx,points,x,y,left,right,ink,bg){
     ctx.save();
     ctx.font="bold 11px system-ui";
@@ -443,7 +322,7 @@
     if(view==="setup")return chart.setup.text;
     if(view==="highs")return compare(peaks,true);
     if(view==="lows")return compare(dips,false);
-    if(view==="early"||view==="breakout"||view==="pullback")return chart.plan.lesson;
+    if(view==="breakout"||view==="pullback")return chart.plan.lesson;
     if(kind==="impulse")return "Follow the line from bar "+(chart.readStart+1)+" to 36. Price pushed "+(chart.candles[35].close>chart.candles[chart.readStart].close?"up":"down")+" quickly. One strong push alone doesn’t establish a trend.";
     if(kind==="flag")return "See how the two lines lean back together after the push? That nearly parallel pause forms a flag.";
     if(kind==="pennant")return "Follow the two lines after the push. The highs fall and the lows rise, squeezing price into a pennant.";
@@ -458,7 +337,7 @@
   }
   function setView(name){
     view=name;
-    const replay=name==="early"||name==="breakout"||name==="pullback";
+    const replay=name==="breakout"||name==="pullback";
     if(!replay)chart.plan=chart[entryMode];
     if(replay)displayPlan(name);
     for(const b of tabs.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.view===name));
@@ -472,9 +351,7 @@
       const tip=document.createElement("div");
       tip.style.marginTop="6px";
       tip.textContent=info.timing;
-      if(name==="both" && chart.plan.inside)tip.textContent+=" Confirmed entry on bar "+chart.plan.bar+".";
-      else if(name==="both" && chart.plan.earlierMiss)tip.textContent+=" Confirmed · "+chart.plan.earlierMiss;
-      if(name==="both" && chart.early?.bar)tip.textContent+=" Early entry on bar "+chart.early.bar+".";
+      if(name==="both" && chart.plan.ema)tip.textContent+=" "+chart.plan.lesson;
       lesson.appendChild(tip);
       if(name==="both" && chart.plan.blocked){
         const reason=document.createElement("strong");
@@ -555,7 +432,7 @@
     var up = style.getPropertyValue("--ok").trim();
     var down = style.getPropertyValue("--danger").trim();
     var marker = style.getPropertyValue("--accent-ink").trim();
-    var teaching=structureMode && answered && view!=="early" && view!=="breakout" && view!=="pullback";
+    var teaching=structureMode && answered && view!=="breakout" && view!=="pullback";
     var candles = teaching?chart.candles:displayedCandles();
     var min = Math.min.apply(null, candles.map(function (bar) { return bar.low; }));
     var max = Math.max.apply(null, candles.map(function (bar) { return bar.high; }));
@@ -570,6 +447,7 @@
         max=Math.max(max,p.stop,p.target);
       }
     }
+    if(chart.ema)for(const e of chart.ema.slice(0,candles.length))if(e!=null){min=Math.min(min,e);max=Math.max(max,e);}
     var margin = Math.max(0.25, (max - min) * 0.17);
     min -= margin;
     max += margin;
@@ -660,6 +538,17 @@
         Math.max(1.25, Math.abs(y(bar.open) - y(bar.close))));
     });
 
+    if(chart.ema){
+      context.save();context.beginPath();context.setLineDash([]);
+      context.strokeStyle="#e89326";context.lineWidth=1.8;
+      let started=false;
+      chart.ema.slice(0,candles.length).forEach((v,k)=>{
+        if(v==null)return;
+        context[started?"lineTo":"moveTo"](x(k)-step/2,y(v));
+        context.lineTo(x(k)+step/2,y(v));started=true;
+      });
+      context.stroke();context.restore();
+    }
     if(teaching && chart.swingGuide){
       const info=chart.swingGuide;
       if(view==="both" && chart.plan.blocked && !chart.confirmed){
@@ -785,6 +674,7 @@
     view="both";
     answered = false;
     chart = realMode ? history.chart(realData, deck[round]) : model.buildChart(deck[round], level, Math.random);
+    if(structureMode && entryMode==="pullback")chart.ema=emaLevels(realData.candles,chart.cutoff);
     canvas.setAttribute("aria-label", "Candlestick chart for round " + (round + 1));
     focusGuide();
     feedback.textContent = "";
@@ -839,11 +729,9 @@
     if(realMode) document.title=document.getElementById("game-title").textContent+" · TSC Tools";
     if(structureMode){
       tabs.querySelector("#mode-replay").dataset.view=entryMode;
-      tabs.querySelector("#mode-replay").textContent=entryMode==="pullback"?"Confirmed":"Replay";
-      tabs.querySelector("#early-replay").hidden=entryMode!=="pullback";
-      tabs.classList.toggle("compare-entries",entryMode==="pullback");
+      tabs.querySelector("#mode-replay").textContent=entryMode==="pullback"?"EMA 9":"Replay";
       document.getElementById("pullback-help").hidden=entryMode!=="pullback";
-      document.getElementById("structure-rules").textContent="What do the highlighted bars show at bar 36? "+(entryMode==="breakout"?"Replay checks for a close beyond the swing and a next open that holds.":"After answering, compare Early and Confirmed entries on the same chart.")+" Only your chart read is scored.";
+      document.getElementById("structure-rules").textContent="What do the highlighted bars show at bar 36? "+(entryMode==="breakout"?"Replay checks for a close beyond the swing and a next open that holds.":"Orange line · EMA 9 at the previous close. After answering, check the first qualifying touch.")+" Only your chart read is scored.";
     }
     modeButton.value = structureMode ? (entryMode==="breakout"?"trend-breakout":"pullback") : playbookMode ? "playbook" : realMode ? "breakout" : "simulated";
     round = correct = streak = 0;
@@ -975,13 +863,15 @@
 
   function explainRead(selected,grade) {
     chart.swingGuide=swingLesson(chart);
-    chart.setup=setupLesson(chart.candles,chart.marks,chart.answer,chart.focusIndex,chart.readStart,chart.poleEnd,chart.alignment,chart.confirmed);
     showReplay();
-    if(chart.plan.inside){
-      const p=chart.plan;
-      chart.setup={decision:"Earlier pullback · bar "+p.bar+".",text:p.lesson,
-        points:[{index:chart.swingGuide.turn.bar,price:p.stop,name:"Turn"},{index:p.bar-1,price:p.entry,name:"Entry "+p.bar}]};
-    }else if(chart.plan.earlierMiss)chart.setup.text=chart.plan.earlierMiss+" "+chart.setup.text;
+    const plan=chart.plan;
+    chart.setup={decision:"Watch EMA 9.",text:"Wait for price to move clear of EMA 9 and return from the trend side.",points:[]};
+    if(plan.ema){
+      const index=plan.inside?plan.bar-1:35;
+      chart.setup.points=[{index,price:chart.ema[index],name:"EMA 9"}];
+      if(plan.inside){chart.setup.decision="EMA 9 touch.";chart.setup.text=plan.lesson;}
+      else chart.setup.text="Bar 36 used "+priceFormat.format(chart.ema[35])+". The next EMA 9 level is "+priceFormat.format(chart.ema[36])+". Watch for a return from "+(plan.side>0?"above.":"below.");
+    }
     if(entryMode==="breakout" && !chart.plan.blocked){
       const {high,low,side}=chart.plan, up=side>0, edge=up?high:low;
       const clear=side*(chart.candles[35].close-edge)>0;
@@ -1022,12 +912,12 @@
     const extra=chart.leg?"There was an impulse between bars "+(chart.leg.a+1)+" and "+(chart.leg.b+1)+". ":"";
     if(grade.points===0.5)line(selected==="mixed"?"You spotted the slowdown.":"You spotted a push.",selected==="mixed"?"The swing direction still counts until a close breaks it.":extra);
     if(chart.plan.blocked && !chart.swingGuide)line("No trade.",chart.plan.blocked);
-    for(const name of (entryMode==="pullback"?["early","pullback"]:[entryMode])){
+    for(const name of [entryMode]){
       const p=chart[name], button=document.createElement("button");
       button.className="drill-next";
       button.type="button";
       button.style.margin="6px 6px 0 0";
-      button.textContent=(name==="breakout"?"Breakout":name==="early"?"Early":"Confirmed")+(p.blocked?" · No trade":p.bar?" · Bar "+p.bar:" · No entry");
+      button.textContent=(name==="breakout"?"Breakout":"EMA 9")+(p.blocked?" · No trade":p.bar?" · Bar "+p.bar:" · No entry");
       button.onclick=()=>{setView(name);guide.scrollIntoView({block:"start"});};
       feedback.appendChild(button);
     }

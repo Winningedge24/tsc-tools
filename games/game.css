@@ -190,5 +190,3 @@
 @media(min-width:740px){#coach-tabs:not([hidden]){grid-template-columns:repeat(5,minmax(0,1fr))}}
 
 #coach-tabs button[hidden]{display:none}
-#coach-tabs.compare-entries:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
-@media(min-width:700px){#coach-tabs.compare-entries:not([hidden]){grid-template-columns:repeat(6,minmax(0,1fr))}}
