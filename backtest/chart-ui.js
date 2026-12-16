@@ -721,6 +721,9 @@
       };
     }
 
+    var VWAP_LINE_COLOR = "#5364ff";
+    var VWAP_BAND_COLORS = ["#42a66b", "#5094c6", "#a78bcb"];
+
     function defaultPlots(type, study) {
       var color = study.color;
       var color2 = study.color2;
@@ -731,9 +734,12 @@
         return extra.plots.map(function (label, i) {
           var plot = makePlot(type === "vwap" && i === 0 ? "line" : "output" + i, label, [color, color2, color3, "#5874b7", "#8c53ac"][i % 5], 2, label === "Histogram");
           if (type === "autovwap" && i > 2) plot.visible = false;
-          if (type === "vwap" && i > 0) {
-            plot.color = ["#459b71", "#5094c6", "#a78bcb"][Math.floor((i - 1) / 2)];
-            plot.lastValue = false;
+          if (type === "vwap") {
+            plot.width = 1;
+            if (i > 0) {
+              plot.color = VWAP_BAND_COLORS[Math.floor((i - 1) / 2)];
+              plot.lastValue = false;
+            }
           }
           return plot;
         });
@@ -850,7 +856,7 @@
     function defaultFill(type) {
       if (type === "volume") return 0.45;
       if (type === "macd") return 0.75;
-      if (type === "vwap") return 0.10;
+      if (type === "vwap") return 0.065;
       return 0.12;
     }
 
@@ -861,6 +867,7 @@
       var color3 = "#9a6b12";
       var signalColor = "#9a6b12";
       if (type === "ema") color = "#9a6b12";
+      if (type === "vwap") color = VWAP_LINE_COLOR;
       if (type === "sma") color = "#5c4d7a";
       if (type === "bb") color = "#5c4d7a";
       if (type === "kc") color = "#3d5c73";
@@ -877,7 +884,7 @@
       if (!opts || !opts.stable) {
         var count = 0;
         S.studies.forEach(function (study) { if (study.type === type) count++; });
-        if (type === "ema" || type === "sma" || type === "kc" || type === "bb" || type === "macd" || type === "rsi" || type === "dmi" || type === "vwap") {
+        if (type === "ema" || type === "sma" || type === "kc" || type === "bb" || type === "macd" || type === "rsi" || type === "dmi") {
           var cycle = ["#9a6b12", "#3d5c73", "#5c4d7a", look.accent];
           color = cycle[count % cycle.length];
         }
@@ -912,6 +919,29 @@
       return /^#[0-9a-fA-F]{6}$/.test(value || "") ? value : fallback;
     }
 
+    function refreshLegacyVwapStyle(study) {
+      var plots = study.plots;
+      var center = plots[0];
+      if (!center) return;
+      var oldCenter = ["#9a6b12", "#3d5c73", "#5c4d7a", theme().accent].indexOf(center.color) !== -1;
+      var oldFirstPair = plots[1] && plots[2] && plots[1].color === "#459b71" && plots[2].color === "#459b71";
+      if (oldCenter && center.width === 2 && center.style === "solid") {
+        center.color = VWAP_LINE_COLOR;
+        center.width = 1;
+      }
+      if (oldFirstPair) {
+        if (study.fillOpacity === 0.10 || study.fillOpacity === 0.12) study.fillOpacity = 0.065;
+        plots.slice(1).forEach(function (plot, i) {
+          var pair = Math.floor(i / 2);
+          var previousColor = pair === 0 ? "#459b71" : VWAP_BAND_COLORS[pair];
+          if (plot.width === 2 && plot.style === "solid" && plot.color === previousColor) {
+            plot.color = VWAP_BAND_COLORS[pair];
+            plot.width = 1;
+          }
+        });
+      }
+    }
+
     function normalize(raw) {
       if (!raw || !baseParams(raw.type) && raw.type !== "vwap" && raw.type !== "volume") {
         if (!raw || (raw.type !== "vwap" && raw.type !== "volume" && !baseParams(raw.type))) return null;
@@ -933,6 +963,7 @@
       if (raw.fillOpacity != null && isFinite(Number(raw.fillOpacity))) study.fillOpacity = clampOpacity(Number(raw.fillOpacity), study.fillOpacity);
       study.timeframes = timeframeMap(raw.timeframes);
       study.plots = mergePlots(raw.type, study, raw.plots);
+      if (raw.type === "vwap") refreshLegacyVwapStyle(study);
       var paneHeight = Math.round(Number(raw.paneHeight));
       if (paneHeight >= 72 && paneHeight <= 480) study.paneHeight = paneHeight;
       syncLegacyColors(study);
@@ -952,7 +983,6 @@
       if (session && session.vwapOn !== false && !(session.indicators && session.indicators.length)) {
         var vwap = defaultStudy("vwap");
         vwap.id = "ind-vwap";
-        vwap.color = theme().accent;
         fresh.push(vwap);
       }
       return fresh;
@@ -9327,10 +9357,10 @@
       return (n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
-    function tradeTone(mark) {
-      if (mark && mark.loss) return { ink: "#ff5d5d", fill: "rgba(255, 77, 77, 0.16)" };
-      if (mark && mark.win) return { ink: "#3dbe86", fill: "rgba(61, 190, 134, 0.16)" };
-      return { ink: "#d5e2ea", fill: "rgba(213, 226, 234, 0.12)" };
+    function tradeMarkerColor(mark) {
+      if (mark && mark.loss) return "#ff5d5d";
+      if (mark && mark.win) return "#3dbe86";
+      return "#d5e2ea";
     }
 
     function tradeHits(box, placed) {
@@ -9437,31 +9467,9 @@
         var y1 = mark.entry != null ? priceY(mark.entry) : null;
         var x2 = mark.exit != null && mark.exitChart != null ? barX(mark.exitChart) : null;
         var y2 = mark.exit != null ? priceY(mark.exit) : null;
-        var tone = tradeTone(mark);
+        var exitColor = tradeMarkerColor(mark);
         var entryCandle = tradeCandle(mark.entryChart);
         var exitCandle = tradeCandle(mark.exitChart);
-        if (x1 != null && y1 != null && x2 != null && y2 != null) {
-          var left = Math.min(x1, x2);
-          var right = Math.max(x1, x2);
-          var top = Math.min(y1, y2);
-          var bot = Math.max(y1, y2);
-          if (right - left < 2) right = left + 2;
-          if (bot - top < 2) bot = top + 2;
-          ctx.fillStyle = hot ? (mark.loss ? "rgba(255, 93, 93, 0.28)" : "rgba(61, 190, 134, 0.28)") : tone.fill;
-          ctx.fillRect(left, top, right - left, bot - top);
-          ctx.save();
-          ctx.setLineDash([6, 4]);
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
-          ctx.lineTo(x2, y2);
-          ctx.lineWidth = 3.5;
-          ctx.strokeStyle = "rgba(8, 12, 16, 0.72)";
-          ctx.stroke();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = tone.ink;
-          ctx.stroke();
-          ctx.restore();
-        }
         var entryTip = null;
         var entrySize = 0;
         if (x1 != null) {
@@ -9479,7 +9487,7 @@
           var exitBase = exitWick != null ? exitWick : y2;
           if (exitBase != null) {
             exitTip = long ? exitBase - 6 : exitBase + 6;
-            exitSize = paintTradeArrow(ctx, x2, exitTip, !long, tone.ink, hot, mobile);
+            exitSize = paintTradeArrow(ctx, x2, exitTip, !long, exitColor, hot, mobile);
           }
         }
         drawn.push({
@@ -9489,7 +9497,7 @@
           x1: x1,
           x2: x2,
           y2: y2,
-          tone: tone,
+          exitColor: exitColor,
           entryTip: entryTip,
           entrySize: entrySize,
           exitTip: exitTip,
@@ -9526,7 +9534,7 @@
               exitX = exitAnchor === "left" ? item.x2 - 8 : item.x2 + 8;
               exitY = item.long ? item.exitTip - item.exitSize * 0.45 : item.exitTip + item.exitSize * 0.45;
             }
-            paintTradeChip(ctx, exitText, exitX, exitY, item.tone.ink, exitAnchor, placed, force, bounds);
+            paintTradeChip(ctx, exitText, exitX, exitY, item.exitColor, exitAnchor, placed, force, bounds);
           }
         }
         for (var h = 0; h < drawn.length; h++) if (drawn[h].hot) tagOne(drawn[h], true);
