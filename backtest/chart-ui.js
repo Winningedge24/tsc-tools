@@ -10,6 +10,9 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    aroonosc: { label: "Aroon Osc", length: 14, source: "", pane: true },
+    eom: { label: "EOM", length: 14, source: "", pane: true },
+    chaikin: { label: "Chaikin", length: 3, source: "", pane: true },
     adratio: { label: "A/D Ratio", length: 9, source: "", pane: true },
     cmo: { label: "CMO", length: 9, source: "close", pane: true },
     chop: { label: "CHOP", length: 14, source: "", pane: true },
@@ -51,6 +54,9 @@
   }
 
   var CATALOG = [
+    { type: "aroonosc", name: "Aroon Oscillator", search: "aroon oscillator aroon osc", pane: true, blurb: "Difference between Aroon Up and Aroon Down" },
+    { type: "eom", name: "Ease of Movement", search: "ease of movement eom", pane: true, blurb: "Average price movement relative to volume and range" },
+    { type: "chaikin", name: "Chaikin Oscillator", search: "chaikin oscillator chaikin", pane: true, blurb: "Difference between fast and slow moving averages of accumulation/distribution" },
     { type: "adratio", name: "Advance/Decline Ratio (Bars)", search: "advance/decline ratio (bars) a/d ratio", pane: true, blurb: "Rising closes divided by falling closes" },
     { type: "cmo", name: "Chande Momentum Oscillator", search: "chande momentum oscillator cmo", pane: true, blurb: "Balance of upward and downward price changes" },
     { type: "chop", name: "Choppiness Index", search: "choppiness index chop", pane: true, blurb: "True range relative to the lookback high-low range" },
@@ -532,6 +538,8 @@
       else if (type === "dmi") params = { length: 14, smooth: 14 };
       else if (type==="sessionHL") return sessionDefaults();
       else if (extraStudy(type) && extraStudy(type).length) params.length = extraStudy(type).length;
+      if (type === "chaikin") params.slow = 10;
+      if (type === "eom") params.divisor = 10000;
       if (type === "adx") params.smooth = 14;
       if (type === "supertrend") params.mult = 3;
       if (type === "bbpercent" || type === "bbwidth") params.mult = 2;
@@ -2854,7 +2862,7 @@
 
     function studyKey(study) {
       var p = study.params || {};
-      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.source || "", p.offset || 0, S.vwapMode || ""].join("|");
+      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.source || "", p.offset || 0, S.vwapMode || ""].join("|");
     }
 
     function fullStudy(study, all) {
@@ -3971,6 +3979,8 @@
         html += numField("length", "DI length", p.length, "1", "1", "200");
         html += numField("smooth", "ADX smoothing", p.smooth, "1", "1", "200");
       }
+      if (study.type === "chaikin") html += numField("slow", "Slow length", p.slow, "1", "1", "400");
+      if (study.type === "eom") html += numField("divisor", "Divisor", p.divisor, "1", "1", "1000000000");
       if (study.type === "adx") html += numField("smooth", "ADX smoothing", p.smooth, "1", "1", "200");
       if (study.type === "supertrend" || study.type === "bbpercent" || study.type === "bbwidth") {
         html += numField("mult", "Multiplier", p.mult, "0.1", "0.1", "10");
@@ -10274,7 +10284,7 @@
     function studySig(study) {
       if(study.type==="sessionHL")return "sessions"+JSON.stringify(study.params);
       var p = study.params || {};
-      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
+      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
     }
 
     function lookSig(study) {
