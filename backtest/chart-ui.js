@@ -10,6 +10,13 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    stoch: {"label":"Stoch","length":14,"source":"","pane":true,"inputs":{"fast":3,"signal":3},"plots":["%K","%D"]},
+    stochrsi: {"label":"Stoch RSI","length":14,"source":"close","pane":true,"inputs":{"slow":14,"fast":3,"signal":3},"plots":["%K","%D"]},
+    aroon: {"label":"Aroon","length":14,"source":"","pane":true,"inputs":{},"plots":["Aroon Up","Aroon Down"]},
+    ppo: {"label":"PPO","length":12,"source":"close","pane":true,"inputs":{"slow":26,"signal":9},"plots":["PPO","Signal","Histogram"]},
+    pvo: {"label":"PVO","length":12,"source":"","pane":true,"inputs":{"slow":26,"signal":9},"plots":["PVO","Signal","Histogram"]},
+    envelope: {"label":"ENV","length":20,"source":"close","pane":false,"inputs":{"mult":10},"plots":["Upper","Basis","Lower"]},
+    bullbear: {"label":"BBP","length":13,"source":"","pane":true,"inputs":{},"plots":[]},
     aroonosc: { label: "Aroon Osc", length: 14, source: "", pane: true },
     eom: { label: "EOM", length: 14, source: "", pane: true },
     chaikin: { label: "Chaikin", length: 3, source: "", pane: true },
@@ -54,6 +61,13 @@
   }
 
   var CATALOG = [
+    { type: "stoch", name: "Stochastic", search: "stochastic stoch", pane: true, blurb: "Oscillator pane" },
+    { type: "stochrsi", name: "Stochastic RSI", search: "stochastic rsi stoch rsi", pane: true, blurb: "Oscillator pane" },
+    { type: "aroon", name: "Aroon Indicator", search: "aroon indicator aroon", pane: true, blurb: "Oscillator pane" },
+    { type: "ppo", name: "Percentage Price Oscillator", search: "percentage price oscillator ppo", pane: true, blurb: "Oscillator pane" },
+    { type: "pvo", name: "Percentage Volume Oscillator", search: "percentage volume oscillator pvo", pane: true, blurb: "Oscillator pane" },
+    { type: "envelope", name: "Envelope", search: "envelope env", pane: false, blurb: "Price overlay" },
+    { type: "bullbear", name: "Bull Bear Power", search: "bull bear power bbp", pane: true, blurb: "Oscillator pane" },
     { type: "aroonosc", name: "Aroon Oscillator", search: "aroon oscillator aroon osc", pane: true, blurb: "Difference between Aroon Up and Aroon Down" },
     { type: "eom", name: "Ease of Movement", search: "ease of movement eom", pane: true, blurb: "Average price movement relative to volume and range" },
     { type: "chaikin", name: "Chaikin Oscillator", search: "chaikin oscillator chaikin", pane: true, blurb: "Difference between fast and slow moving averages of accumulation/distribution" },
@@ -543,6 +557,8 @@
       if (type === "adx") params.smooth = 14;
       if (type === "supertrend") params.mult = 3;
       if (type === "bbpercent" || type === "bbwidth") params.mult = 2;
+      var extra = extraStudy(type);
+      if (extra && extra.inputs) Object.assign(params, extra.inputs);
       if (usesSource(type)) params.source = defaultSource(type);
       params.offset = 0;
       return params;
@@ -567,6 +583,12 @@
       var color2 = study.color2;
       var color3 = study.color3;
       var signal = study.signalColor || "#9a6b12";
+      var extra = extraStudy(type);
+      if (extra && extra.plots && extra.plots.length) {
+        return extra.plots.map(function (label, i) {
+          return makePlot("output" + i, label, [color, color2, color3][i], 2, label === "Histogram");
+        });
+      }
       if (type === "bb" || type === "kc" || type === "donchian") {
         return [makePlot("upper", "Upper", color, 1), makePlot("basis", "Basis", color, 2), makePlot("lower", "Lower", color, 1)];
       }
@@ -1707,6 +1729,7 @@
         return [row ? row.volume : null];
       }
       if (point == null) return [];
+      if (Array.isArray(point) && extraStudy(study.type)) return point;
       if (study.type === "kc" || study.type === "bb" || study.type === "donchian") return [point.upper, point.mid, point.lower];
       if (study.type === "macd") return [point.hist, point.macd, point.signal];
       if (study.type === "dmi") return [point.plus, point.minus, point.adx];
@@ -2641,9 +2664,13 @@
       var extra = extraStudy(study.type);
       var pane = extra && extra.pane ? ensurePane(study.id, study) : null;
       var chart = pane ? pane.chart : S.chart;
-      var line = createLine(chart, study.color, 2);
-      if (pane) pane.crossSeries = line;
-      slots[study.id] = { type: study.type, chart: chart, series: [line], owned: true, pane: pane ? study.id : null };
+      var lines = extra && extra.plots && extra.plots.length
+        ? study.plots.map(function (plot) {
+          return plot.histogram ? chart.addHistogramSeries({ color: plot.color, priceLineVisible: false }) : createLine(chart, plot.color, plot.width);
+        })
+        : [createLine(chart, study.color, 2)];
+      if (pane) pane.crossSeries = lines[0];
+      slots[study.id] = { type: study.type, chart: chart, series: lines, owned: true, pane: pane ? study.id : null };
     }
 
     function destroySlot(id) {
@@ -2855,7 +2882,8 @@
       if (!values) return null;
       for (var i = values.length - 1; i >= 0; i--) {
         var v = values[i];
-        if (v != null && isFinite(v)) return v;
+        if (typeof v === "number" && isFinite(v)) return v;
+        if (Array.isArray(v) && v.some(Number.isFinite)) return v;
       }
       return null;
     }
@@ -3265,6 +3293,18 @@
           });
           return;
         }
+        var extra = extraStudy(study.type);
+        if (extra && extra.plots && extra.plots.length) {
+          slot.series.forEach(function (series, i) {
+            var plot = study.plots[i];
+            var on = show && plot.visible !== false;
+            var pick = function (value) { return value == null ? null : value[i]; };
+            commitSeries(study.id, i, series, dataLive && on, gen, on ? tailPoints(rows, values, off, pick, null) : null, function () {
+              return on ? panePoints(rows, values, pick, off) : [];
+            });
+          });
+          return;
+        }
         var linePlot = plotById(study, "line");
         var lineOn = show && (!linePlot || linePlot.visible !== false);
         commitSeries(study.id, 0, slot.series[0], dataLive && lineOn, gen, lineOn ? tailPoints(rows, values, off, null, null) : null, function () {
@@ -3570,6 +3610,8 @@
     }
 
     function partCount(study) {
+      var extra = extraStudy(study.type);
+      if (extra && extra.plots && extra.plots.length) return extra.plots.length;
       if(study.type==="sessionHL")return 0;
       if (study.type === "kc" || study.type === "bb" || study.type === "donchian" || study.type === "macd" || study.type === "dmi") return 3;
       return 1;
@@ -3592,6 +3634,11 @@
       var cache = S.studyCache && S.studyCache[study.id];
       var value = cache ? cache[idx] : null;
       if (value == null) return blank;
+      if (Array.isArray(value) && extraStudy(study.type)) {
+        return value.map(function (number, i) {
+          return part(number == null ? "—" : deps.px(number), study.plots[i].color);
+        });
+      }
 
       if (study.type === "kc" || study.type === "bb" || study.type === "donchian") {
         var upperPlot = plotById(study, "upper");
@@ -3981,6 +4028,13 @@
       }
       if (study.type === "chaikin") html += numField("slow", "Slow length", p.slow, "1", "1", "400");
       if (study.type === "eom") html += numField("divisor", "Divisor", p.divisor, "1", "1", "1000000000");
+      var extra = extraStudy(study.type);
+      if (extra && extra.inputs) {
+        var labels = { slow: study.type === "stochrsi" ? "RSI length" : "Slow length", fast: "K smoothing", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: "Percent" };
+        Object.keys(extra.inputs).forEach(function (key) {
+          html += numField(key, labels[key], p[key], key === "mult" ? "0.1" : "1", key === "mult" ? "0.1" : "1", key === "mult" ? "10" : "400");
+        });
+      }
       if (study.type === "adx") html += numField("smooth", "ADX smoothing", p.smooth, "1", "1", "200");
       if (study.type === "supertrend" || study.type === "bbpercent" || study.type === "bbwidth") {
         html += numField("mult", "Multiplier", p.mult, "0.1", "0.1", "10");
@@ -7775,7 +7829,7 @@
       if (!study) return 0;
       var point = idx == null ? null : cachedDisplay(study, idx);
       if (study.type === "rsi") return typeof point === "number" ? point : 50;
-      if (extraStudy(study.type)) return typeof point === "number" ? point : 0;
+      if (extraStudy(study.type)) return Array.isArray(point) ? point[0] || 0 : typeof point === "number" ? point : 0;
       if (study.type === "macd") return point && point.macd != null ? point.macd : 0;
       if (study.type === "dmi") {
         if (point && point.adx != null) return point.adx;
