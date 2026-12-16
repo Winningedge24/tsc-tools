@@ -797,7 +797,7 @@
         stampChartRange(sourceEl, source);
       }
       unlockRanges();
-      if (source && source !== S.chart && drawings) drawings.render();
+      if (source && source !== S.chart) scheduleChartChrome();
     }
 
     function chartMetrics(chart, el) {
@@ -6735,11 +6735,11 @@
       raf(function () {
         chromeQueued = false;
         var dragging = !!(panDrag || scaleDrag || draggingBracketLeg);
-        if (!dragging) {
-          syncPaneRanges();
-          if (drawings) drawings.render();
-          paintOverlay();
-        }
+        // The time scale already synchronizes panes on range changes.
+        // Reproject both canvas layers even during vertical-only drags.
+        if (!dragging) syncPaneRanges();
+        if (drawings) drawings.render();
+        paintOverlay();
         placeBracketMarks();
         publishChartView();
         if (dragging) scheduleChartChrome();
@@ -7080,7 +7080,10 @@
         return true;
       }
 
+      // Pointer capture can suppress a native double click on the price canvas.
+      var firstClick = null, panStart = 0;
       function beginPan(event) {
+        panStart = Date.now();
         var holder = { pan: null };
         beginChartPan(holder, event, el, S.chart);
         panDrag = holder.pan;
@@ -7090,6 +7093,7 @@
         var holder = { pan: panDrag };
         var handled = moveChartPan(holder, event, el, S.chart, S.candle, commitMainPrice);
         panDrag = holder.pan;
+        if (handled && panDrag && panDrag.moved) scheduleChartChrome();
         return handled;
       }
 
@@ -7448,6 +7452,13 @@
         }
         if (panDrag && event && panDrag.id === event.pointerId) {
           var moved = endPan(event);
+          var now = Date.now();
+          if (!moved && mousePan(event) && event.type === "pointerup" && event.button === 0 && now-panStart < 350) {
+            if (firstClick && now-firstClick.t < 360 && Math.abs(event.clientX-firstClick.x)<6 && Math.abs(event.clientY-firstClick.y)<6) {
+              firstClick = null;
+              onMainDouble(event);
+            } else firstClick = {t:now,x:event.clientX,y:event.clientY};
+          } else firstClick = null;
           if (moved) {
             event.preventDefault();
             event.stopPropagation();
@@ -7496,8 +7507,17 @@
         else closeDrawMenu();
         openChartMenu(event.clientX, event.clientY, { price: priceAt(event), hit: menuHit });
       }, true);
+      var lastToggle = null;
       function onMainDouble(event) {
-        if (!S.chart) return;
+        if (!S.chart || !chartSurfaceEvent(event)) return;
+        // A pointer pair can also produce a native dblclick.
+        if (event.type === "dblclick" && lastToggle && Date.now()-lastToggle.t < 450 &&
+            Math.abs(event.clientX-lastToggle.x)<12 && Math.abs(event.clientY-lastToggle.y)<12) {
+          lastToggle = null;
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         if (event.target && event.target.closest && event.target.closest("button, a, input, select, textarea, .bt-legend, .bt-floatnav, .bt-pane-legend, .bt-max-badge")) return;
         var zone = axisZone(S.chart, el, event);
         if (zone.onPrice) {
@@ -7508,19 +7528,13 @@
           return;
         }
         if (zone.onTime) return;
-        var hitId = indicatorAt(S.chart, el, event);
-        if (hitId) {
-          event.preventDefault();
-          event.stopPropagation();
-          openIndicatorModal(hitId);
-          return;
-        }
         if (drawingBlocksMaximize()) return;
         event.preventDefault();
         event.stopPropagation();
+        if (event.type !== "dblclick") lastToggle = { t: Date.now(), x: event.clientX, y: event.clientY };
         applyMaximize({ what: "plot", id: "a" });
       }
-      el.addEventListener("dblclick", onMainDouble, true);
+      (plotHost || el).addEventListener("dblclick", onMainDouble, true);
       bindDoubleTap(el, onMainDouble);
       watchUserGesture(el);
       function onWheel(event) {
