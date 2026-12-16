@@ -1438,6 +1438,80 @@
     };
   }
 
+  function compositeStudyStep(type, p) {
+    var defaults = { temaerg: 5, smiemaosc: 5, tsi: 13, hma: 9, vortex: 14, ultosc: 7 };
+    if (!Object.prototype.hasOwnProperty.call(defaults, type)) return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, defaults[type]);
+    if (type === "hma") {
+      var half = extraStudyStep("wma", { length: Math.max(1, Math.floor(length / 2)), source: p.source });
+      var whole = extraStudyStep("wma", { length: length, source: p.source });
+      var finalStep = extraStudyStep("wma", { length: Math.round(Math.sqrt(length)) });
+      return function (state, bar) {
+        var first = half(state && state.first, bar);
+        var second = whole(state && state.second, bar);
+        var last = state && state.last;
+        if (second.out != null) last = finalStep(last, { c: 2 * first.out - second.out });
+        return { first: first, second: second, last: last, out: last ? last.out : null };
+      };
+    }
+    if (type === "vortex" || type === "ultosc") {
+      var middle = period(p.fast, 14);
+      var longest = period(p.slow, 28);
+      var windowSize = type === "vortex" ? length : Math.max(length, middle, longest);
+      return function (state, bar) {
+        var row = barHLC(bar);
+        var prev = state && state.bar;
+        var history = state ? state.history.slice(Math.max(0, state.history.length - windowSize + 1)) : [];
+        if (prev) {
+          var low = Math.min(row.l, prev.c);
+          history.push({
+            tr: Math.max(row.h, prev.c) - low,
+            pressure: row.c - low,
+            up: Math.abs(row.h - prev.l),
+            down: Math.abs(row.l - prev.h)
+          });
+        }
+        function ratio(count, key) {
+          var sum = 0;
+          var range = 0;
+          for (var i = history.length - count; i < history.length; i++) {
+            sum += history[i][key];
+            range += history[i].tr;
+          }
+          return range ? sum / range : null;
+        }
+        var out = null;
+        if (history.length === windowSize) {
+          if (type === "vortex") out = [ratio(length, "up"), ratio(length, "down")];
+          else {
+            var fast = ratio(length, "pressure");
+            var medium = ratio(middle, "pressure");
+            var slow = ratio(longest, "pressure");
+            if (fast != null && medium != null && slow != null) out = 100 * (4 * fast + 2 * medium + slow) / 7;
+          }
+        }
+        return { bar: row, history: history, out: out };
+      };
+    }
+    var slowLength = period(p.slow, type === "tsi" ? 25 : 20);
+    var signalLength = period(p.signal, type === "tsi" ? 13 : 5);
+    return function (state, bar) {
+      var price = sourcePrice(bar, p.source || "close");
+      var momentum = state ? price - state.price : null;
+      var first = emaApply(slowLength, state && state.first, momentum);
+      var absFirst = emaApply(slowLength, state && state.absFirst, momentum == null ? null : Math.abs(momentum));
+      var second = emaApply(length, state && state.second, first.out);
+      var absSecond = emaApply(length, state && state.absSecond, absFirst.out);
+      var main = second.out != null && absSecond.out ? (type === "tsi" ? 100 : 1) * second.out / absSecond.out : null;
+      var signal = emaApply(signalLength, state && state.signal, main);
+      var out = type === "smiemaosc" ? (main == null || signal.out == null ? null : main - signal.out) : [main, signal.out];
+      return { price: price, first: first, absFirst: absFirst, second: second, absSecond: absSecond, signal: signal, out: out };
+    };
+  }
+
   function makeIndicator(type, params) {
     var p = params || {};
     var stepFn = null;
@@ -1463,7 +1537,7 @@
     } else if (type === "dmi") {
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
