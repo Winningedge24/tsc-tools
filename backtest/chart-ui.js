@@ -10,6 +10,8 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    hv: {"label":"HV","length":10,"source":"close","pane":true,"inputs":{},"plots":[]},
+    rsidiv: {"label":"RSI Div","length":14,"source":"close","pane":true,"inputs":{"leftBars":5,"rightBars":5,"minimum":5,"maximum":60,"showHidden":0},"plots":["RSI","Bullish","Bearish","Hidden Bullish","Hidden Bearish"]},
     relvoltime: {"label":"RVOL at Time","length":10,"source":"","pane":true,"inputs":{"anchor":0,"volumeMode":0},"plots":[]},
     visibleavg: {"label":"Visible Avg","length":0,"source":"close","pane":false,"inputs":{},"plots":[]},
     adr: {"label":"ADR","length":14,"source":"","pane":true,"inputs":{"anchor":0},"plots":[]},
@@ -100,6 +102,8 @@
   }
 
   var CATALOG = [
+    { type: "hv", name: "Historical Volatility", search: "historical volatility hv", pane: true, blurb: "Annualized volatility of log returns" },
+    { type: "rsidiv", name: "RSI Divergence", search: "rsi divergence rsi div", pane: true, blurb: "Confirmed differences between RSI and price swings" },
     { type: "relvoltime", name: "Relative Volume at Time", search: "relative volume at time rvol at time", pane: true, blurb: "Compare volume with the same time in prior periods" },
     { type: "visibleavg", name: "Visible Average Price", search: "visible average price visible avg", pane: false, blurb: "Average price of the currently visible bars" },
     { type: "adr", name: "Average Daily Range", search: "average daily range adr", pane: true, blurb: "Average range of completed periods" },
@@ -1802,7 +1806,7 @@
     }
 
     function markerPlot(plot) {
-      return plot && ["Cross", "Pivot High", "Pivot Low", "Up Fractal", "Down Fractal"].indexOf(plot.label) !== -1;
+      return plot && ["Cross", "Pivot High", "Pivot Low", "Up Fractal", "Down Fractal", "Bullish", "Bearish", "Hidden Bullish", "Hidden Bearish"].indexOf(plot.label) !== -1;
     }
 
     function plotOffset(study, index) {
@@ -1812,11 +1816,12 @@
       if (study.type === "ichimoku" && index >= 2) offset += Math.max(0, (p.firstShift || 26) - 1) * (index === 4 ? -1 : 1);
       if (study.type === "pivothl") offset -= p.slow || 10;
       if (study.type === "fractals") offset -= Math.max(2, Math.min(100, p.length || 2));
+      if (study.type === "rsidiv" && index > 0) offset -= p.rightBars || 5;
       return offset;
     }
 
     function seriesNumbers(study, point, idx) {
-      if (study.type === "alligator" || study.type === "ichimoku" || study.type === "pivothl" || study.type === "fractals") {
+      if (study.type === "alligator" || study.type === "ichimoku" || study.type === "pivothl" || study.type === "fractals" || study.type === "rsidiv") {
         var values = S.studyCache[study.id];
         return study.plots.map(function (_, i) {
           var row = shiftedRaw(values, idx, plotOffset(study, i));
@@ -3000,7 +3005,7 @@
 
     function studyKey(study) {
       var p = study.params || {};
-      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.volumeMode || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || ""].join("|");
+      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.volumeMode || 0, p.leftBars || 0, p.rightBars || 0, p.minimum || 0, p.showHidden || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || "", study.type === "hv" ? S.tf : ""].join("|");
     }
 
     function fullStudy(study, all) {
@@ -3074,7 +3079,12 @@
         hit.state = lastFinite(hit.values);
         return hit.values;
       }
-      var runner = engine && engine.makeIndicator ? engine.makeIndicator(study.type, study.params || {}) : null;
+      var params = study.params || {};
+      if (study.type === "hv") {
+        var tf = engine.TIMEFRAMES.find(function (item) { return item.id === S.tf; });
+        params = Object.assign({}, params, { barDays: tf ? tf.ms / 86400000 : 1 });
+      }
+      var runner = engine && engine.makeIndicator ? engine.makeIndicator(study.type, params) : null;
       var values;
       var generation = ((hit && hit.generation) || 0) + 1;
       if (runner) {
@@ -3795,7 +3805,7 @@
       var value = cache ? cache[idx] : null;
       if (value == null) return blank;
       if (Array.isArray(value) && extraStudy(study.type)) {
-        var displayed = study.type === "alligator" || study.type === "ichimoku" || study.type === "pivothl" || study.type === "fractals" ? seriesNumbers(study, value, idx + ((study.params && study.params.offset) || 0)) : value;
+        var displayed = study.type === "alligator" || study.type === "ichimoku" || study.type === "pivothl" || study.type === "fractals" || study.type === "rsidiv" ? seriesNumbers(study, value, idx + ((study.params && study.params.offset) || 0)) : value;
         return displayed.map(function (number, i) {
           return part(number == null ? "—" : deps.px(number), study.plots[i].color);
         });
@@ -4191,9 +4201,11 @@
       if (study.type === "eom") html += numField("divisor", "Divisor", p.divisor, "1", "1", "1000000000");
       var extra = extraStudy(study.type);
       if (extra && extra.inputs) {
-        var labels = { slow: study.type === "stochrsi" ? "RSI length" : study.type === "pivothl" ? "Right bars" : study.type === "ichimoku" ? "Base length" : "Slow length", fast: study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", smooth: "Smoothing length", atr: "ATR length", start: "Start", increment: "Increment", maximum: "Maximum", firstShift: study.type === "ichimoku" ? "Displacement" : "Jaw offset", secondShift: "Teeth offset", thirdShift: "Lips offset", second: "MA 2 length", third: study.type === "ichimoku" ? "Leading span B length" : "MA 3 length", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: study.type === "envelope" ? "Percent" : "Multiplier" };
+        var labels = { slow: study.type === "stochrsi" ? "RSI length" : study.type === "pivothl" ? "Right bars" : study.type === "ichimoku" ? "Base length" : "Slow length", fast: study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", smooth: "Smoothing length", atr: "ATR length", leftBars: "Pivot left", rightBars: "Pivot right", minimum: "Minimum range", start: "Start", increment: "Increment", maximum: study.type === "rsidiv" ? "Maximum range" : "Maximum", firstShift: study.type === "ichimoku" ? "Displacement" : "Jaw offset", secondShift: "Teeth offset", thirdShift: "Lips offset", second: "MA 2 length", third: study.type === "ichimoku" ? "Leading span B length" : "MA 3 length", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: study.type === "envelope" ? "Percent" : "Multiplier" };
         Object.keys(extra.inputs).forEach(function (key) {
-          if (key === "volumeMode") {
+          if (key === "showHidden") {
+            html += '<label class="bt-ind-row"><span>Hidden divergences</span><select data-in="showHidden"><option value="0"' + (p.showHidden === 0 ? " selected" : "") + '>Off</option><option value="1"' + (p.showHidden === 1 ? " selected" : "") + '>On</option></select></label>';
+          } else if (key === "volumeMode") {
             html += '<label class="bt-ind-row"><span>Volume</span><select data-in="volumeMode"><option value="0"' + (p.volumeMode === 0 ? " selected" : "") + '>Cumulative</option><option value="1"' + (p.volumeMode === 1 ? " selected" : "") + '>Regular</option></select></label>';
           } else if (key === "anchor") {
             html += '<label class="bt-ind-row"><span>Anchor period</span><select data-in="anchor"><option value="0"' + (p.anchor === 0 ? " selected" : "") + '>Session</option><option value="1"' + (p.anchor === 1 ? " selected" : "") + '>Week</option><option value="2"' + (p.anchor === 2 ? " selected" : "") + '>Month</option></select></label>';
@@ -4203,11 +4215,12 @@
               options.map(function (name, i) { return '<option value="' + i + '"' + (p[key] === i ? " selected" : "") + ">" + name + "</option>"; }).join("") + "</select></label>";
           }
           else if (key === "firstShift" || key === "secondShift" || key === "thirdShift") html += numField(key, labels[key], p[key], "1", "0", "400");
-          else if (key === "volumeMode") study.params.volumeMode = n === 1 ? 1 : 0;
+          else if (key === "showHidden") study.params.showHidden = n === 1 ? 1 : 0;
+        else if (key === "volumeMode") study.params.volumeMode = n === 1 ? 1 : 0;
         else if (key === "anchor") study.params.anchor = Math.max(0, Math.min(2, Math.round(n)));
         else if (/^ma[1-4]$/.test(key)) study.params[key] = Math.max(0, Math.min(4, Math.round(n)));
-        else if (key === "start" || key === "increment" || key === "maximum") html += numField(key, labels[key], p[key], "0.01", "0.01", "1");
-          else if (key === "start" || key === "increment" || key === "maximum") study.params[key] = Math.max(0.01, Math.min(1, n));
+        else if (key === "start" || key === "increment" || (key === "maximum" && study.type === "psar")) html += numField(key, labels[key], p[key], "0.01", "0.01", "1");
+          else if (key === "start" || key === "increment" || (key === "maximum" && study.type === "psar")) study.params[key] = Math.max(0.01, Math.min(1, n));
         else if (key === "center") html += numField(key, labels[key], p[key], "0.01", "0", "1");
           else html += numField(key, labels[key], p[key], key === "mult" ? "0.1" : "1", key === "mult" ? "0.1" : "1", key === "mult" ? "10" : "400");
         });
