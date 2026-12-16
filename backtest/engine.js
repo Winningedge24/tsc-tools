@@ -2396,6 +2396,64 @@
     };
   }
 
+  // Primary lunar phase times in UTC: U.S. Naval Observatory, with 2023 from AstroPixels.
+  var LUNAR_PHASES = [[1546738080000,0],[1548047760000,1],[1549314240000,0],[1550591580000,1],[1551888240000,0],[1553132580000,1],[1554454200000,0],[1555672320000,1],[1557009900000,0],[1558213860000,1],[1559556120000,0],[1560760260000,1],[1562094960000,0],[1563313080000,1],[1564629120000,0],[1565872140000,1],[1567161420000,0],[1568435580000,1],[1569695160000,0],[1571000880000,1],[1572233880000,0],[1573565640000,1],[1574780760000,0],[1576127520000,1],[1577337180000,0],[1578684060000,1],[1579902120000,0],[1581233580000,1],[1582471920000,0],[1583776080000,1],[1585042080000,0],[1586313300000,1],[1587608760000,0],[1588848300000,1],[1590169140000,0],[1591384320000,1],[1592721660000,0],[1593924240000,1],[1595266380000,0],[1596470340000,1],[1597804920000,0],[1599024120000,1],[1600340400000,0],[1601586300000,1],[1602876660000,0],[1604155740000,1],[1605416820000,0],[1606728600000,1],[1607962560000,0],[1609298880000,1],[1610514000000,0],[1611861360000,1],[1613070360000,0],[1614413820000,1],[1615630860000,0],[1616957280000,1],[1618194660000,0],[1619494260000,1],[1620759600000,0],[1622027640000,1],[1623322380000,0],[1624560000000,1],[1625879820000,0],[1627094220000,1],[1628430600000,0],[1629633720000,1],[1630975920000,0],[1632182100000,1],[1633518300000,0],[1634741820000,1],[1636060440000,0],[1637312220000,1],[1638603780000,0],[1639888500000,1],[1641148380000,0],[1642463280000,1],[1643694360000,0],[1645030560000,1],[1646242500000,0],[1647587820000,1],[1648794240000,0],[1650135300000,1],[1651350480000,0],[1652674440000,1],[1653910200000,0],[1655207520000,1],[1656471120000,0],[1657737480000,1],[1659030900000,0],[1660268160000,1],[1661588220000,0],[1662803940000,1],[1664142840000,0],[1665348900000,1],[1666694940000,0],[1667905320000,1],[1669244220000,0],[1670472480000,1],[1671790620000,0],[1673046480000,1],[1674334380000,0],[1675621740000,1],[1676876760000,0],[1678192800000,1],[1679419380000,0],[1680755700000,1],[1681963920000,0],[1683308040000,1],[1684511580000,0],[1685850120000,1],[1687063020000,0],[1688384340000,1],[1689618720000,0],[1690914720000,1],[1692178680000,0],[1693445700000,1],[1694742000000,0],[1695981480000,1],[1697306100000,0],[1698524640000,1],[1699867620000,0],[1701076560000,1],[1702423920000,0],[1703637180000,1],[1704974220000,0],[1706205240000,1],[1707519540000,0],[1708777800000,1],[1710061200000,0],[1711350000000,1],[1712600460000,0],[1713916140000,1],[1715138520000,0],[1716472380000,1],[1717677480000,0],[1719018480000,1],[1720220220000,0],[1721557020000,1],[1722769980000,0],[1724091960000,1],[1725328500000,0],[1726626840000,1],[1727894940000,0],[1729164360000,1],[1730465220000,0],[1731706080000,1],[1733034060000,0],[1734253320000,1],[1735597620000,0],[1736807220000,1],[1738154160000,0],[1739368380000,1],[1740703500000,0],[1741935300000,1],[1743245880000,0],[1744503720000,1],[1745782260000,0],[1747068960000,1],[1748314920000,0],[1749627840000,1],[1750847460000,0],[1752179820000,1],[1753384260000,0],[1754726100000,1],[1755929160000,0],[1757268540000,1],[1758484440000,0],[1759808820000,1],[1761049500000,0],[1762348740000,1],[1763621220000,0],[1764890040000,1],[1766194980000,0],[1767434580000,1],[1768765920000,0],[1769983740000,1],[1771329660000,0],[1772537880000,1],[1773883380000,0],[1775095920000,1],[1776426720000,0],[1777656180000,1],[1778961660000,0],[1780217100000,1],[1781492040000,0],[1782777360000,1],[1784022180000,0],[1785335760000,1],[1786556220000,0],[1787890680000,1],[1789097220000,0],[1790441340000,1],[1791647400000,0],[1792987920000,1],[1794207720000,0],[1795531980000,1],[1796777520000,0],[1798075680000,1],[1799353440000,0],[1800620220000,1],[1801929360000,0],[1803165780000,1],[1804498140000,0],[1805712240000,1],[1807055460000,0],[1808260020000,1],[1809601080000,0],[1810810740000,1],[1812138000000,0],[1813365840000,1],[1814670120000,0],[1815925500000,1],[1817201100000,0],[1818487740000,1],[1819734060000,0],[1821049380000,1],[1822271760000,0],[1823608020000,1],[1824816960000,0],[1826162760000,1],[1827372240000,0],[1828714140000,1],[1829938320000,0]];
+  function historyContextStep(type, p) {
+    if (type === "moonphases") {
+      return function (state, bar) {
+        var t = bar.t;
+        if (t < LUNAR_PHASES[0][0] || t > Date.UTC(2028, 0, 1)) return { t: t, out: null };
+        var lo = 0, hi = LUNAR_PHASES.length;
+        while (lo < hi) {
+          var mid = (lo + hi) >>> 1;
+          if (LUNAR_PHASES[mid][0] <= t) lo = mid + 1;
+          else hi = mid;
+        }
+        var last = LUNAR_PHASES[lo - 1];
+        var marked = !!(state && state.t < last[0]);
+        return { t: t, out: { phase: last[1], marked: marked, high: sourcePrice(bar, "high"), low: sourcePrice(bar, "low") } };
+      };
+    }
+    if (type === "performance") {
+      var day = 86400000;
+      return function (state, bar) {
+        var key = Number(replayPeriodKey(bar.t, 0)) + day;
+        var close = Number(sourcePrice(bar, "close"));
+        var previous = state ? state.previous : [];
+        if (state && state.key !== key) {
+          previous = previous.filter(function (point) { return point.key >= key - 370 * day; });
+          previous.push({ key: state.key, close: state.close });
+        }
+        var date = new Date(key);
+        function profile(days) {
+          var target = key - days * day;
+          var index = previous.length - 1;
+          while (index >= 0 && previous[index].key > target) index--;
+          return index >= 0 && previous[index].close ? 100 * (close / previous[index].close - 1) : null;
+        }
+        var ytd = Math.round((key - Date.UTC(date.getUTCFullYear(), 0, 1)) / day) + 1;
+        return { key: key, previous: previous, close: close,
+          out: [profile(1), profile(5), profile(30), profile(90), profile(180), profile(ytd), profile(365)] };
+      };
+    }
+    if (type !== "seasonality") return null;
+    return function (state, bar) {
+      var period = replayPeriodKey(bar.t, 2);
+      var close = sourcePrice(bar, "close");
+      var first = Math.max(1900, Math.min(2100, Number(p.startYear) || 2000));
+      var history = state ? state.history : [];
+      var reference = state && state.reference;
+      if (state && state.period !== period) {
+        if (state.reference > 0 && Math.floor(state.period / 12) >= first) {
+          history = history.concat({ period: state.period, change: 100 * (state.close / state.reference - 1) });
+        }
+        reference = state.close;
+      }
+      return { period: period, close: close, reference: reference, history: history,
+        out: { history: history, period: period, change: reference > 0 ? 100 * (close / reference - 1) : null } };
+    };
+  }
+
   function makeIndicator(type, params) {
     if (type === "technicalrating") return technicalRatingRunner();
     if (type === "autofib" || type === "fibext" || type === "pitchfork") return autoSwingRunner(type, params || {});
@@ -2425,7 +2483,7 @@
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
     if (!stepFn && type === "relvoltime") stepFn = relativeVolumeStep(p);
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p) || sessionStudyStep(type, p) || statisticalStudyStep(type, p) || patternStudyStep(type, p) || bookerStudyStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p) || sessionStudyStep(type, p) || statisticalStudyStep(type, p) || patternStudyStep(type, p) || bookerStudyStep(type, p) || historyContextStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
