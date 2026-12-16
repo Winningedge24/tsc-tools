@@ -10,7 +10,12 @@ const { createPlatform, backtestURL, siteURL } = require('./platform.cjs');
 
 const UI = path.join(__dirname, '..', 'ui');
 const SMOKE = process.argv.includes('--desktop-smoke') && !!process.env.TSC_SMOKE_OUTPUT;
-if (SMOKE) app.setPath('userData', require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(), 'tsc-smoke-')));
+if (SMOKE) {
+  app.setPath('userData', require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(), 'tsc-smoke-')));
+  // Hosted CI macOS runners can lack a usable EGL/GPU context. Use software
+  // compositing for screenshots in smoke mode only; normal app GPU stays on.
+  app.disableHardwareAcceleration();
+}
 const SITE_ROOT = () => app.isPackaged ? path.join(process.resourcesPath, 'site') : path.resolve(__dirname, '..', '..');
 const SIGNUP = 'https://databento.com/signup';
 const KEYS = 'https://databento.com/portal/keys';
