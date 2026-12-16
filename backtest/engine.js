@@ -1376,6 +1376,68 @@
     };
   }
 
+  function oscillatorStudyStep(type, p) {
+    var defaults = {stoch: 14, stochrsi: 14, aroon: 14, ppo: 12, pvo: 12, envelope: 20, bullbear: 13};
+    if (!Object.prototype.hasOwnProperty.call(defaults, type)) return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, defaults[type]);
+    if (type === "ppo" || type === "pvo") {
+      var slowLength = period(p.slow, 26);
+      var signalLength = period(p.signal, 9);
+      return function (state, bar) {
+        var rawVolume = bar.v == null ? bar.volume : bar.v;
+        var value = type === "ppo" ? sourcePrice(bar, p.source || "close") : rawVolume;
+        var fast = emaApply(length, state && state.fast, value);
+        var slow = emaApply(slowLength, state && state.slow, value);
+        var main = fast.out != null && slow.out ? 100 * (fast.out - slow.out) / slow.out : null;
+        var signal = emaApply(signalLength, state && state.signal, main);
+        return { fast: fast, slow: slow, signal: signal, out: [main, signal.out, main == null || signal.out == null ? null : main - signal.out] };
+      };
+    }
+    if (type === "envelope" || type === "bullbear") {
+      var fraction = (p.mult == null ? 10 : p.mult) / 100;
+      return function (state, bar) {
+        var row = barHLC(bar);
+        var average = type === "bullbear"
+          ? emaApply(length, state && state.average, row.c)
+          : smaApply(length, state && state.average, sourcePrice(bar, p.source || "close"));
+        var value = average.out;
+        var out = value == null ? null : type === "bullbear"
+          ? row.h + row.l - 2 * value
+          : [value * (1 + fraction), value, value * (1 - fraction)];
+        return { average: average, out: out };
+      };
+    }
+    var windowSize = length + (type === "aroon" ? 1 : 0);
+    var rsiLength = period(p.slow, 14);
+    var kLength = period(p.fast, 3);
+    var dLength = period(p.signal, 3);
+    return function (state, bar) {
+      var rows = state ? state.rows.slice(Math.max(0, state.rows.length - windowSize + 1)) : [];
+      var row = barHLC(bar);
+      var rsi = null;
+      if (type === "stochrsi") {
+        rsi = rsiApply(rsiLength, state && state.rsi, sourcePrice(bar, p.source || "close"));
+        if (rsi.out != null) rows.push({ h: rsi.out, l: rsi.out, c: rsi.out });
+      } else rows.push(row);
+      if (rows.length < windowSize) return { rows: rows, rsi: rsi, out: null };
+      var high = 0;
+      var low = 0;
+      for (var i = 1; i < rows.length; i++) {
+        if (rows[i].h >= rows[high].h) high = i;
+        if (rows[i].l <= rows[low].l) low = i;
+      }
+      if (type === "aroon") return { rows: rows, out: [100 * high / length, 100 * low / length] };
+      var spread = rows[high].h - rows[low].l;
+      var rawK = spread > 0 ? 100 * (rows[rows.length - 1].c - rows[low].l) / spread : NaN;
+      var k = smaApply(kLength, state && state.k, rawK);
+      var d = smaApply(dLength, state && state.d, k.out == null ? NaN : k.out);
+      return { rows: rows, rsi: rsi, k: k, d: d, out: [k.out, d.out] };
+    };
+  }
+
   function makeIndicator(type, params) {
     var p = params || {};
     var stepFn = null;
@@ -1401,7 +1463,7 @@
     } else if (type === "dmi") {
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
