@@ -9,7 +9,48 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
+  var EXTRA_STUDIES = {
+    adl: { label: "ADL", length: 0, source: "", pane: true },
+    obv: { label: "OBV", length: 0, source: "", pane: true },
+    bop: { label: "BOP", length: 0, source: "", pane: true },
+    ao: { label: "AO", length: 0, source: "", pane: true },
+    cmf: { label: "CMF", length: 20, source: "", pane: true },
+    smma: { label: "SMMA", length: 7, source: "close", pane: false },
+    dema: { label: "DEMA", length: 9, source: "close", pane: false },
+    tema: { label: "TEMA", length: 9, source: "close", pane: false },
+    pvt: { label: "PVT", length: 0, source: "", pane: true },
+    netvol: { label: "Net Volume", length: 0, source: "", pane: true },
+    atr: { label: "ATR", length: 14, source: "", pane: true },
+    wma: { label: "WMA", length: 9, source: "close", pane: false },
+    vwma: { label: "VWMA", length: 20, source: "close", pane: false },
+    mom: { label: "MOM", length: 10, source: "close", pane: true },
+    roc: { label: "ROC", length: 9, source: "close", pane: true },
+    cci: { label: "CCI", length: 20, source: "hlc3", pane: true },
+    willr: { label: "%R", length: 14, source: "", pane: true }
+  };
+
+  function extraStudy(type) {
+    return Object.prototype.hasOwnProperty.call(EXTRA_STUDIES, type) ? EXTRA_STUDIES[type] : null;
+  }
+
   var CATALOG = [
+    { type: "adl", name: "Accumulation Distribution", search: "accumulation distribution adl", pane: true, blurb: "Cumulative money flow volume" },
+    { type: "obv", name: "On Balance Volume", search: "on balance volume obv", pane: true, blurb: "Cumulative signed volume" },
+    { type: "bop", name: "Balance of Power", search: "balance of power bop", pane: true, blurb: "Open-to-close change relative to the bar range" },
+    { type: "ao", name: "Awesome Oscillator", search: "awesome oscillator ao", pane: true, blurb: "Difference between 5- and 34-bar midpoint averages" },
+    { type: "cmf", name: "Chaikin Money Flow", search: "chaikin money flow cmf", pane: true, blurb: "Money flow volume relative to total volume" },
+    { type: "smma", name: "Smoothed Moving Average", search: "smoothed moving average smma", pane: false, blurb: "Wilder-smoothed moving average" },
+    { type: "dema", name: "Double Exponential Moving Average", search: "double exponential moving average dema", pane: false, blurb: "Double exponential moving average" },
+    { type: "tema", name: "Triple Exponential Moving Average", search: "triple exponential moving average tema", pane: false, blurb: "Triple exponential moving average" },
+    { type: "pvt", name: "Price Volume Trend", search: "price volume trend pvt", pane: true, blurb: "Cumulative volume weighted by price change" },
+    { type: "netvol", name: "Net Volume", search: "net volume net volume", pane: true, blurb: "Volume signed by the close-to-close move" },
+    { type: "atr", name: "Average True Range", blurb: "Wilder-smoothed true range", search: "average true range atr", pane: true },
+    { type: "wma", name: "Weighted Moving Average", blurb: "Moving average weighted toward recent bars", search: "weighted moving average wma", pane: false },
+    { type: "vwma", name: "Volume Weighted Moving Average", blurb: "Moving average weighted by volume", search: "volume weighted moving average vwma", pane: false },
+    { type: "mom", name: "Momentum", blurb: "Price change over a lookback", search: "momentum mom", pane: true },
+    { type: "roc", name: "Rate of Change", blurb: "Percentage price change over a lookback", search: "rate of change roc", pane: true },
+    { type: "cci", name: "Commodity Channel Index", blurb: "Price deviation from its moving average", search: "commodity channel index cci", pane: true },
+    { type: "willr", name: "Williams %R", blurb: "Close location within the recent high-low range", search: "williams %r %r", pane: true },
     { type: "ema", name: "EMA", blurb: "Exponential moving average", search: "ema exponential moving average" },
     { type: "sma", name: "SMA", blurb: "Simple moving average", search: "sma simple moving average" },
     { type: "vwap", name: "VWAP", blurb: "Session volume-weighted average price", search: "vwap session volume weighted" },
@@ -389,11 +430,12 @@
     var SHORT_NAMES = { ema: "EMA", sma: "SMA", vwap: "VWAP", kc: "KC", bb: "BB", volume: "Volume", rsi: "RSI", macd: "MACD", dmi: "DMI", sessionHL: "Sessions Highs/Lows" };
 
     function usesSource(type) {
+      if (extraStudy(type)) return !!extraStudy(type).source;
       return type === "ema" || type === "sma" || type === "bb" || type === "rsi" || type === "macd" || type === "kc" || type === "vwap";
     }
 
     function defaultSource(type) {
-      return type === "vwap" ? "hlc3" : "close";
+      return extraStudy(type) && extraStudy(type).source || (type === "vwap" ? "hlc3" : "close");
     }
 
     function sourceOk(value) {
@@ -455,6 +497,7 @@
       else if (type === "macd") params = { fast: 12, slow: 26, signal: 9 };
       else if (type === "dmi") params = { length: 14, smooth: 14 };
       else if (type==="sessionHL") return sessionDefaults();
+      else if (extraStudy(type) && extraStudy(type).length) params.length = extraStudy(type).length;
       if (usesSource(type)) params.source = defaultSource(type);
       params.offset = 0;
       return params;
@@ -653,7 +696,7 @@
       if (!raw || !baseParams(raw.type) && raw.type !== "vwap" && raw.type !== "volume") {
         if (!raw || (raw.type !== "vwap" && raw.type !== "volume" && !baseParams(raw.type))) return null;
       }
-      if (!raw || ["ema", "sma", "vwap", "kc", "bb", "volume", "rsi", "macd", "dmi", "sessionHL"].indexOf(raw.type) === -1) return null;
+      if (!raw || !CATALOG.some(function (item) { return item.type === raw.type; })) return null;
       var study = defaultStudy(raw.type);
       study.id = raw.id || study.id;
       study.visible = raw.visible !== false;
@@ -2550,8 +2593,12 @@
         slots[study.id]={type:study.type,chart:S.chart,series:[],owned:true};return;
       }
 
-      var line = createLine(S.chart, study.color, 2);
-      slots[study.id] = { type: study.type, chart: S.chart, series: [line], owned: true };
+      var extra = extraStudy(study.type);
+      var pane = extra && extra.pane ? ensurePane(study.id, study) : null;
+      var chart = pane ? pane.chart : S.chart;
+      var line = createLine(chart, study.color, 2);
+      if (pane) pane.crossSeries = line;
+      slots[study.id] = { type: study.type, chart: chart, series: [line], owned: true, pane: pane ? study.id : null };
     }
 
     function destroySlot(id) {
@@ -3176,7 +3223,8 @@
         var linePlot = plotById(study, "line");
         var lineOn = show && (!linePlot || linePlot.visible !== false);
         commitSeries(study.id, 0, slot.series[0], dataLive && lineOn, gen, lineOn ? tailPoints(rows, values, off, null, null) : null, function () {
-          return lineOn ? overlayPoints(rows, values, null, off) : [];
+          if (!lineOn) return [];
+          return slot.pane ? panePoints(rows, values, function (value) { return value; }, off) : overlayPoints(rows, values, null, off);
         });
       });
       } catch (errPaint) { paintErr = errPaint; }
@@ -3432,7 +3480,8 @@
 
     function paneKind(study) {
       if (!study) return "";
-      if (study.type === "rsi" || study.type === "macd" || study.type === "dmi") return study.id;
+      var extra = extraStudy(study.type);
+      if ((extra && extra.pane) || study.type === "rsi" || study.type === "macd" || study.type === "dmi") return study.id;
       if (study.type === "volume" && panes.volume) return "volume";
       return "";
     }
@@ -3450,7 +3499,8 @@
     }
 
     function titleOf(study) {
-      return SHORT_NAMES[study.type] || study.type;
+      var extra = extraStudy(study.type);
+      return extra ? extra.label : SHORT_NAMES[study.type] || study.type;
     }
 
     function labelOf(study) {
@@ -3470,6 +3520,7 @@
       if (study.type === "rsi") return "RSI " + p.length + src + off;
       if (study.type === "macd") return "MACD " + p.fast + " " + p.slow + " " + p.signal + src + off;
       if (study.type === "dmi") return "DMI " + p.length + " " + p.smooth + off;
+      if (extraStudy(study.type)) return titleOf(study) + (p.length ? " " + p.length : "") + src + off;
       return study.type;
     }
 
@@ -3864,7 +3915,7 @@
     function inputsHtml(study) {
       var p = study.params || {};
       var html = "";
-      if (study.type === "ema" || study.type === "sma" || study.type === "rsi") html += numField("length", "Length", p.length, "1", "1", "400");
+      if (study.type === "ema" || study.type === "sma" || study.type === "rsi" || (extraStudy(study.type) && extraStudy(study.type).length)) html += numField("length", "Length", p.length, "1", "1", "400");
       if (study.type === "kc") {
         html += numField("length", "Length", p.length, "1", "1", "400");
         html += numField("mult", "Multiplier", p.mult, "0.1", "0.1", "10");
@@ -7673,6 +7724,7 @@
       if (!study) return 0;
       var point = idx == null ? null : cachedDisplay(study, idx);
       if (study.type === "rsi") return typeof point === "number" ? point : 50;
+      if (extraStudy(study.type)) return typeof point === "number" ? point : 0;
       if (study.type === "macd") return point && point.macd != null ? point.macd : 0;
       if (study.type === "dmi") {
         if (point && point.adx != null) return point.adx;
