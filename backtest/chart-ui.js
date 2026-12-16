@@ -10,6 +10,9 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    performance: { label: "Performance", length: 0, source: "", pane: false, plots: ["Positive", "Negative"] },
+    moonphases: { label: "Moon Phases", length: 0, source: "", pane: false, plots: ["Waxing", "Waning"] },
+    seasonality: { label: "Seasonality", length: 0, source: "", pane: false, inputs: {startYear: 2000}, plots: ["Positive", "Negative"] },
     bookreversal: {"label":"RB Reversal","length":14,"source":"","pane":false,"inputs":{"fast":12,"slow":26,"signal":3,"upperLimit":80,"lowerLimit":20},"plots":["Reversal Up","Reversal Down"]},
     bookintraday: {"label":"RB Intraday Pivots","length":0,"source":"","pane":false,"inputs":{"bookPeriod":0},"plots":["Pivot"]},
     bookghost: {"label":"RB Ghost Pivots","length":0,"source":"","pane":false,"inputs":{},"plots":["4h","8h","Week","Month"]},
@@ -116,6 +119,9 @@
   }
 
   var CATALOG = [
+    { type: "performance", name: "Performance", search: "performance returns heatmap current symbol", pane: false, blurb: "Daily-close returns for the current replay symbol" },
+    { type: "moonphases", name: "Moon Phases", search: "moon phases lunar new full", pane: false, blurb: "New and full moons from 2019 through 2027" },
+    { type: "seasonality", name: "Seasonality", search: "seasonality monthly performance seasonals heatmap", pane: false, blurb: "Monthly returns and seasonal averages" },
     { type: "bookreversal", name: "Rob Booker Reversal", search: "rob booker reversal rb reversal", pane: false, blurb: "MACD zero crosses with stochastic filters" },
     { type: "bookintraday", name: "Rob Booker Intraday Pivot Points", search: "rob booker intraday pivot points rb intraday pivots", pane: false, blurb: "Pivot price levels from replay bars" },
     { type: "bookghost", name: "Rob Booker Ziv Ghost Pivots", search: "rob booker ziv ghost pivots rb ghost pivots", pane: false, blurb: "Pivot price levels from replay bars" },
@@ -2740,7 +2746,7 @@
 
     function makeSlot(study) {
       var look = theme();
-      if (study.type === "tradingsessions" || study.type === "multiperiod") {
+      if (study.type === "tradingsessions" || study.type === "multiperiod" || study.type === "moonphases" || study.type === "seasonality" || study.type === "performance") {
         slots[study.id] = { type: study.type, chart: S.chart, series: [], owned: false };
         return;
       }
@@ -3046,7 +3052,7 @@
 
     function studyKey(study) {
       var p = study.params || {};
-      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.bandMode || 0, p.bandTwo || 0, p.bandThree || 0, p.volumeMode || 0, p.reverse || 0, p.pitchType || 0, p.bookPeriod || 0, p.upperLimit == null ? "" : p.upperLimit, p.lowerLimit == null ? "" : p.lowerLimit, p.leftBars || 0, p.rightBars || 0, p.minimum || 0, p.showHidden || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || "", study.type === "hv" || study.type === "autovwap" ? S.tf : ""].join("|");
+      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.bandMode || 0, p.bandTwo || 0, p.bandThree || 0, p.volumeMode || 0, p.reverse || 0, p.pitchType || 0, p.bookPeriod || 0, p.startYear || 0, p.upperLimit == null ? "" : p.upperLimit, p.lowerLimit == null ? "" : p.lowerLimit, p.leftBars || 0, p.rightBars || 0, p.minimum || 0, p.showHidden || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || "", study.type === "hv" || study.type === "autovwap" ? S.tf : ""].join("|");
     }
 
     function fullStudy(study, all) {
@@ -3548,6 +3554,10 @@
         S.studyCache[study.id] = values || [];
         if (!values) return;
         var gen = (studyMemo[studyKey(study)] || {}).generation || 0;
+        if (study.type === "moonphases" || study.type === "seasonality" || study.type === "performance") {
+          slot.context = show ? { values: values, rows: rows } : null;
+          return;
+        }
         if (study.type === "autovwap") {
           var lastAnchor = values.length ? values[values.length - 1] : null;
           var anchorTime = lastAnchor ? lastAnchor.anchor : null;
@@ -4432,9 +4442,10 @@
       if (study.type === "eom") html += numField("divisor", "Divisor", p.divisor, "1", "1", "1000000000");
       var extra = extraStudy(study.type);
       if (extra && extra.inputs) {
-        var labels = { slow: study.type === "stochrsi" ? "RSI length" : study.type === "pivothl" ? "Right bars" : study.type === "ichimoku" ? "Base length" : "Slow length", fast: study.type === "woodies" ? "Turbo length" : study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", smooth: "Smoothing length", atr: "ATR length", upperLimit: "Stochastic upper", lowerLimit: "Stochastic lower", leftBars: "Pivot left", rightBars: "Pivot right", minimum: "Minimum range", start: "Start", increment: "Increment", maximum: study.type === "rsidiv" ? "Maximum range" : "Maximum", firstShift: study.type === "ichimoku" ? "Displacement" : "Jaw offset", secondShift: "Teeth offset", thirdShift: "Lips offset", second: "MA 2 length", third: study.type === "ichimoku" ? "Leading span B length" : "MA 3 length", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", bandTwo: "Band 2 multiplier", bandThree: "Band 3 multiplier", lowerMult: "Lower deviation", mult: study.type === "envelope" || study.type === "zigzag" ? "Percent" : study.type === "linreg" ? "Upper deviation" : "Multiplier" };
+        var labels = { slow: study.type === "stochrsi" ? "RSI length" : study.type === "pivothl" ? "Right bars" : study.type === "ichimoku" ? "Base length" : "Slow length", fast: study.type === "woodies" ? "Turbo length" : study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", smooth: "Smoothing length", atr: "ATR length", upperLimit: "Stochastic upper", lowerLimit: "Stochastic lower", leftBars: "Pivot left", rightBars: "Pivot right", minimum: "Minimum range", start: "Start", increment: "Increment", maximum: study.type === "rsidiv" ? "Maximum range" : "Maximum", startYear: "Starting year", firstShift: study.type === "ichimoku" ? "Displacement" : "Jaw offset", secondShift: "Teeth offset", thirdShift: "Lips offset", second: "MA 2 length", third: study.type === "ichimoku" ? "Leading span B length" : "MA 3 length", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", bandTwo: "Band 2 multiplier", bandThree: "Band 3 multiplier", lowerMult: "Lower deviation", mult: study.type === "envelope" || study.type === "zigzag" ? "Percent" : study.type === "linreg" ? "Upper deviation" : "Multiplier" };
         Object.keys(extra.inputs).forEach(function (key) {
-          if (key === "bookPeriod") {
+          if (key === "startYear") html += numField(key, labels[key], p[key], "1", "1900", "2100");
+          else if (key === "bookPeriod") {
             html += '<label class="bt-ind-row"><span>Period</span><select data-in="bookPeriod">' +
               ["1 hour", "4 hours", "8 hours"].map(function (name, i) {
                 return '<option value="' + i + '"' + (p.bookPeriod === i ? " selected" : "") + ">" + name + "</option>";
@@ -9508,6 +9519,124 @@
       ctx.restore();
     }
 
+    function paintHistoricalContext(ctx, width, height) {
+      (S.studies || []).forEach(function (study) {
+        var slot = slots[study.id];
+        var context = slot && slot.context;
+        if (!context || !studyShown(study) || !context.values.length) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, S.chart.timeScale().width() || width, height);
+        ctx.clip();
+        if (study.type === "moonphases") {
+          var half = S.chart.timeScale().options().barSpacing / 2 || 1;
+          context.values.forEach(function (point, i) {
+            var row = context.rows[i];
+            if (!point || !row) return;
+            var x = barX(row.time);
+            var plot = study.plots[point.phase];
+            if (!plot || plot.visible === false || x == null || x + half < 0 || x - half > width) return;
+            ctx.fillStyle = withAlpha(plot.color, 0.075);
+            ctx.fillRect(x - half, 0, 2 * half, height);
+            if (!point.marked) return;
+            var level = priceY(point.high);
+            if (level == null) return;
+            ctx.beginPath();
+            ctx.arc(x, level - 9, 4, 0, 2 * Math.PI);
+            ctx.fillStyle = point.phase ? "#e7e5dc" : "#202430";
+            ctx.fill();
+            ctx.strokeStyle = plot.color;
+            ctx.stroke();
+          });
+          ctx.restore();
+          return;
+        }
+        var current = context.values[context.values.length - 1];
+        if (!current) {
+          ctx.restore();
+          return;
+        }
+        if (study.type === "performance") {
+          var labels = ["1D", "5D", "1M", "3M", "6M", "YTD", "1Y"];
+          var cell = Math.min(62, Math.floor((width - 16) / labels.length));
+          if (cell > 22) {
+            ctx.font = "10px system-ui";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            var start = Math.max(4, width - cell * labels.length - 12);
+            current.forEach(function (value, i) {
+              var x = start + cell * i;
+              ctx.fillStyle = theme().bg || "#182127";
+              ctx.fillRect(x, 14, cell, 36);
+              ctx.fillStyle = theme().ink;
+              ctx.fillText(labels[i], x + cell / 2, 22);
+              if (!Number.isFinite(value)) return;
+              var plot = study.plots[value >= 0 ? 0 : 1];
+              if (!plot || plot.visible === false) return;
+              ctx.fillStyle = withAlpha(plot.color, Math.min(0.85, 0.25 + Math.abs(value) / 15));
+              ctx.fillRect(x, 30, cell - 1, 18);
+              ctx.fillStyle = theme().ink;
+              ctx.fillText(value.toFixed(1) + "%", x + cell / 2, 39);
+            });
+          }
+          ctx.restore();
+          return;
+        }
+        var byYear = new Map();
+        current.history.forEach(function (item) {
+          var year = Math.floor(item.period / 12);
+          var row = byYear.get(year) || new Array(12);
+          row[item.period % 12] = item.change;
+          byYear.set(year, row);
+        });
+        var recent = Array.from(byYear.entries()).slice(-Math.max(1, Math.floor((height - 64) / 18) - 3));
+        var currentYear = Math.floor(current.period / 12);
+        if (current.change != null) {
+          var active = byYear.get(currentYear) || new Array(12);
+          active[current.period % 12] = current.change;
+          if (!byYear.has(currentYear)) recent.push([currentYear, active]);
+        }
+        var tableWidth = Math.min(width - 12, 700);
+        if (tableWidth < 220) {
+          ctx.restore();
+          return;
+        }
+        var cell = tableWidth / 13;
+        var rowHeight = 18;
+        var startX = Math.max(6, width - tableWidth - 16);
+        var startY = 16;
+        var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+        ctx.fillStyle = theme().bg || "#182127";
+        ctx.fillRect(startX, startY, tableWidth, (recent.length + 2) * rowHeight);
+        ctx.font = "10px system-ui";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        function label(text, col, row) {
+          ctx.fillStyle = theme().ink;
+          ctx.fillText(text, startX + (col + 0.5) * cell, startY + (row + 0.5) * rowHeight, cell - 2);
+        }
+        function number(value, col, row) {
+          if (!Number.isFinite(value)) return;
+          var plot = study.plots[value >= 0 ? 0 : 1];
+          if (plot.visible === false) return;
+          ctx.fillStyle = withAlpha(plot.color, Math.min(0.8, 0.2 + Math.abs(value) / 16));
+          ctx.fillRect(startX + col * cell, startY + row * rowHeight, cell - 1, rowHeight - 1);
+          label(value.toFixed(1) + "%", col, row);
+        }
+        months.forEach(function (month, i) { label(month, i + 1, 0); });
+        recent.forEach(function (entry, i) {
+          label(String(entry[0]), 0, i + 1);
+          entry[1].forEach(function (value, col) { number(value, col + 1, i + 1); });
+        });
+        label("Avg", 0, recent.length + 1);
+        months.forEach(function (_, i) {
+          var values = current.history.filter(function (item) { return item.period % 12 === i; });
+          if (values.length) number(values.reduce(function (sum, item) { return sum + item.change; }, 0) / values.length, i + 1, recent.length + 1);
+        });
+        ctx.restore();
+      });
+    }
+
     function paintOverlay() {
       var box = overlayContext();
       if (!box || !S.chart) return;
@@ -9516,6 +9645,7 @@
       paintColumns(box.ctx, box.h);
       paintSessions(box.ctx,box.w,box.h);
       paintPeriodBoxes(box.ctx,box.w,box.h);
+      paintHistoricalContext(box.ctx,box.w,box.h);
       paintProfile(box.ctx, box.w);
       paintTradeMarks(box.ctx, box.w, box.h);
     }
@@ -10914,7 +11044,7 @@
     function studySig(study) {
       if(study.type==="sessionHL" || study.type==="tradingsessions" || study.type==="multiperiod")return study.type+JSON.stringify(study.params);
       var p = study.params || {};
-      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.bandMode || 0, p.bandTwo || 0, p.bandThree || 0, p.volumeMode || 0, p.reverse || 0, p.pitchType || 0, p.bookPeriod || 0, p.upperLimit == null ? "" : p.upperLimit, p.lowerLimit == null ? "" : p.lowerLimit, p.center == null ? "" : p.center, p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
+      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.bandMode || 0, p.bandTwo || 0, p.bandThree || 0, p.volumeMode || 0, p.reverse || 0, p.pitchType || 0, p.bookPeriod || 0, p.startYear || 0, p.upperLimit == null ? "" : p.upperLimit, p.lowerLimit == null ? "" : p.lowerLimit, p.center == null ? "" : p.center, p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
     }
 
     function lookSig(study) {
