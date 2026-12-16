@@ -1,0 +1,40 @@
+{
+  "name": "tsc-tools-desktop",
+  "version": "0.1.0",
+  "description": "Local futures replay and guided Databento activation for TSC Tools",
+  "author": "Traders Support Collective",
+  "private": true,
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/backtest-preload.cjs && node --check ui/main.js && node --check ui/activate.js",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win nsis",
+    "dist:mac": "electron-builder --mac dmg"
+  },
+  "dependencies": {
+    "@napi-rs/keyring": "2.1.3"
+  },
+  "devDependencies": {
+    "electron": "45.8.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.tsc.tools.desktop",
+    "productName": "TSC Tools Desktop",
+    "directories": { "output": "dist" },
+    "files": ["src/**", "ui/**", "package.json"],
+    "extraResources": [
+      {
+        "from": "..",
+        "to": "site",
+        "filter": ["backtest/**", "assets/**", "journal/guide.js", "journal/journal.js"]
+      }
+    ],
+    "asarUnpack": ["**/*.node"],
+    "npmRebuild": false,
+    "win": { "target": "nsis" },
+    "mac": { "target": "dmg", "category": "public.app-category.finance" }
+  }
+}

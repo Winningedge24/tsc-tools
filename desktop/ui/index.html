@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>TSC Tools Desktop</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="main.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">T</span><span>TSC Tools</span><span class="tag">Desktop</span></div>
+  <button id="replay" class="secondary">Open local backtester <span aria-hidden="true">↗</span></button>
+</header>
+<main class="workspace">
+  <section class="hero">
+    <div><p class="eyebrow">Historical market data</p><h1>Start a futures replay.</h1><p>Connect your personal Databento account and download one-minute data directly to this computer.</p></div>
+    <span class="market-icon" aria-hidden="true">↗</span>
+  </section>
+  <div class="columns">
+    <section class="panel connection">
+      <h2>Data connection</h2>
+      <div class="provider"><div class="provider-icon">D</div><div><strong>Databento</strong><p>CME Globex · Historical</p></div></div>
+      <div class="status" role="status"><span id="status-dot" class="dot"></span><span id="status">Checking connection…</span></div>
+      <p id="connection-detail" class="muted">Checking your saved credentials.</p>
+      <button class="primary wide" id="activate" disabled>Activate Futures Data</button>
+      <button class="secondary wide" id="disconnect" hidden>Disconnect</button>
+      <p class="small">Eligible new accounts may receive $125 in credits. Databento manages eligibility, billing and usage.</p>
+      <div class="privacy"><span aria-hidden="true">◆</span><div><strong>Private by design</strong><p>Your key is saved in the OS credential store. TSC does not receive your credentials or market data.</p></div></div>
+    </section>
+    <section class="panel download">
+      <h2>Download a dataset</h2>
+      <p class="muted">Continuous, volume-ranked futures. Historical UTC dates.</p>
+      <form id="range">
+        <label for="symbol">Instrument</label>
+        <select id="symbol">
+          <option value="MNQ">MNQ — Micro Nasdaq-100</option><option value="NQ">NQ — E-mini Nasdaq-100</option>
+          <option value="MES">MES — Micro S&amp;P 500</option><option value="ES">ES — E-mini S&amp;P 500</option>
+          <option value="MYM">MYM — Micro Dow</option><option value="YM">YM — E-mini Dow</option>
+          <option value="M2K">M2K — Micro Russell 2000</option><option value="RTY">RTY — E-mini Russell 2000</option>
+          <option value="MGC">MGC — Micro Gold</option><option value="GC">GC — Gold</option>
+          <option value="MCL">MCL — Micro Crude Oil</option><option value="CL">CL — Crude Oil</option>
+          <option value="ZB">ZB — 30-Year Bond</option><option value="ZN">ZN — 10-Year Note</option><option value="6E">6E — Euro FX</option>
+        </select>
+        <div class="dates"><div><label for="start">Start date</label><input id="start" type="date" required></div><div><label for="end">End date (inclusive)</label><input id="end" type="date" required></div></div>
+        <div class="resolution"><span>Timeframe</span><strong>1 minute OHLCV</strong></div>
+        <div id="estimate-box" class="estimate" aria-live="polite"><span id="estimate-label">Estimated cost</span><strong id="cost">—</strong><p id="estimate-detail">Activate futures data to check the cost.</p></div>
+        <div class="actions"><button class="secondary" id="estimate" type="submit" disabled>Get estimate</button><button class="primary" id="download" type="button" disabled>Download &amp; open replay</button></div>
+      </form>
+      <p class="small">Databento charges actual usage. Cached requests for the same key, symbol and date range can be reused without downloading again. Up to 366 days per request.</p>
+      <p id="message" class="message" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+  <footer>Local-only desktop edition · Your web and mobile TSC Tools remain separate.</footer>
+</main>
+</body></html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Activate Futures Data</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="activate.js"></script>
+</head>
+<body class="activation">
+<header>
+  <div class="activation-title"><strong>Activate Futures Data</strong><span class="provider-host"><span class="dot green"></span><span id="host">databento.com</span></span></div>
+  <ol class="progress" aria-label="Connection progress">
+    <li id="step-signup" class="current"><span>1</span> Sign up / log in</li>
+    <li id="step-portal"><span>2</span> Verify account &amp; billing</li>
+    <li id="step-connect"><span>3</span> Copy key &amp; connect</li>
+  </ol>
+  <p class="instruction">New users may claim $125 in free credit. Finish signup and any billing steps on Databento. Create or copy a personal API key, then select <strong>Paste &amp; Connect</strong>.</p>
+  <div class="activate-actions">
+    <button id="keys" class="secondary">Open API keys</button>
+    <button id="browser" class="secondary">Open in browser ↗</button>
+    <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Or paste API key here" aria-label="Personal Databento API key" maxlength="80">
+    <button id="connect" class="primary">Paste &amp; Connect</button>
+  </div>
+  <p id="notice" class="notice" role="status" aria-live="polite">Credentials are stored locally. No signup, billing or clipboard contents are monitored.</p>
+</header>
+</body></html>
