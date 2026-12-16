@@ -10,6 +10,10 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    chopzone: {"label":"Chop Zone","length":34,"source":"close","pane":true,"inputs":{"slow":30},"plots":["Angle","Zone"]},
+    bookadx: {"label":"RB ADX Breakout","length":14,"source":"","pane":true,"inputs":{"smooth":14,"upperLimit":25},"plots":["ADX","Bullish Breakout","Bearish Breakout"]},
+    bookknox: {"label":"Knoxville Divergence","length":20,"source":"close","pane":false,"inputs":{"fast":14,"leftBars":5,"rightBars":5,"upperLimit":70,"lowerLimit":30},"plots":["Bullish Divergence","Bearish Divergence"]},
+    correlation: { label: "Correlation", length: 20, source: "", pane: true },
     macrossstrategy: {"label":"MA Price Cross","length":9,"source":"close","pane":false,"inputs":{"confirm":1},"plots":["Average","Long Signal","Short Signal"]},
     ma2cross: {"label":"MA 2-Line Cross","length":9,"source":"close","pane":false,"inputs":{"slow":18},"plots":["Fast MA","Slow MA","Long Signal","Short Signal"]},
     annualseasonals: {"label":"Annual Seasonals","length":0,"source":"","pane":false,"inputs":{"years":3},"plots":["Year 1","Year 2","Year 3","Year 4","Year 5"]},
@@ -125,6 +129,10 @@
   }
 
   var CATALOG = [
+    { type: "chopzone", name: "Chop Zone", search: "chop zone chop zone", pane: true, blurb: "EMA angle and trend zone (reconstructed)" },
+    { type: "bookadx", name: "Rob Booker - ADX Breakout", search: "rob booker - adx breakout rb adx breakout", pane: true, blurb: "ADX threshold crosses with DI direction (reconstructed)" },
+    { type: "bookknox", name: "Rob Booker - Knoxville Divergence", search: "rob booker - knoxville divergence knoxville divergence", pane: false, blurb: "Confirmed momentum divergence with an RSI filter (reconstructed)" },
+    { type: "correlation", name: "Correlation Coefficient", search: "correlation coefficient comparison benchmark", pane: true, blurb: "Compare against a second CSV with matching candle timestamps" },
     { type: "macrossstrategy", name: "MovingAvg Cross", search: "movingavg cross ma price cross", pane: false, blurb: "Historical entry signals for manual replay" },
     { type: "ma2cross", name: "MovingAvg2Line Cross", search: "movingavg2line cross ma 2-line cross", pane: false, blurb: "Historical entry signals for manual replay" },
     { type: "annualseasonals", name: "Annual Seasonals", search: "learn using seasonals annual seasonals", pane: false, blurb: "Compare price paths across earlier years" },
@@ -1854,7 +1862,7 @@
     }
 
     function markerPlot(plot) {
-      return plot && ["Cross", "Pivot High", "Pivot Low", "Up Fractal", "Down Fractal", "Bullish", "Bearish", "Hidden Bullish", "Hidden Bearish", "Reversal Up", "Reversal Down", "Long Signal", "Short Signal"].indexOf(plot.label) !== -1;
+      return plot && ["Cross", "Pivot High", "Pivot Low", "Up Fractal", "Down Fractal", "Bullish", "Bearish", "Hidden Bullish", "Hidden Bearish", "Reversal Up", "Reversal Down", "Long Signal", "Short Signal", "Bullish Breakout", "Bearish Breakout", "Bullish Divergence", "Bearish Divergence"].indexOf(plot.label) !== -1;
     }
 
     function plotOffset(study, index) {
@@ -1864,12 +1872,12 @@
       if (study.type === "ichimoku" && index >= 2) offset += Math.max(0, (p.firstShift || 26) - 1) * (index === 4 ? -1 : 1);
       if (study.type === "pivothl") offset -= p.slow || 10;
       if (study.type === "fractals") offset -= Math.max(2, Math.min(100, p.length || 2));
-      if (study.type === "rsidiv" && index > 0) offset -= p.rightBars || 5;
+      if ((study.type === "rsidiv" && index > 0) || study.type === "bookknox") offset -= p.rightBars || 5;
       return offset;
     }
 
     function seriesNumbers(study, point, idx) {
-      if (study.type === "alligator" || study.type === "ichimoku" || study.type === "pivothl" || study.type === "fractals" || study.type === "rsidiv") {
+      if (study.type === "alligator" || study.type === "ichimoku" || study.type === "pivothl" || study.type === "fractals" || study.type === "rsidiv" || study.type === "bookknox") {
         var values = S.studyCache[study.id];
         return study.plots.map(function (_, i) {
           var row = shiftedRaw(values, idx, plotOffset(study, i));
@@ -2853,6 +2861,7 @@
         if (key.indexOf(id + ":") === 0) delete seriesFeed[key];
       });
       delete slots[id];
+      if (!findStudy(id)) delete benchmarkData[id];
     }
 
     function plotOptions(plot, show) {
@@ -3062,9 +3071,11 @@
       return null;
     }
 
+    var benchmarkData = Object.create(null);
+
     function studyKey(study) {
       var p = study.params || {};
-      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.bandMode || 0, p.bandTwo || 0, p.bandThree || 0, p.volumeMode || 0, p.reverse || 0, p.pitchType || 0, p.bookPeriod || 0, p.startYear || 0, p.confirm || 0, p.years || 0, p.profileRows || 0, p.areaPercent || 0, p.upperLimit == null ? "" : p.upperLimit, p.lowerLimit == null ? "" : p.lowerLimit, p.leftBars || 0, p.rightBars || 0, p.minimum || 0, p.showHidden || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || "", study.type === "hv" || study.type === "autovwap" ? S.tf : ""].join("|");
+      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.bandMode || 0, p.bandTwo || 0, p.bandThree || 0, p.volumeMode || 0, p.reverse || 0, p.pitchType || 0, p.bookPeriod || 0, p.startYear || 0, p.confirm || 0, p.years || 0, p.profileRows || 0, p.areaPercent || 0, p.upperLimit == null ? "" : p.upperLimit, p.lowerLimit == null ? "" : p.lowerLimit, p.leftBars || 0, p.rightBars || 0, p.minimum || 0, p.showHidden || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || "", study.type === "hv" || study.type === "autovwap" ? S.tf : "", benchmarkData[study.id] ? benchmarkData[study.id].revision : 0].join("|");
     }
 
     function fullStudy(study, all) {
@@ -3142,6 +3153,9 @@
       if (study.type === "hv" || study.type === "autovwap") {
         var tf = engine.TIMEFRAMES.find(function (item) { return item.id === S.tf; });
         params = Object.assign({}, params, { barDays: tf ? tf.ms / 86400000 : 1 });
+      }
+      if (study.type === "correlation" && benchmarkData[study.id]) {
+        params = Object.assign({}, params, { benchmark: benchmarkData[study.id].closes });
       }
       var runner = engine && engine.makeIndicator ? engine.makeIndicator(study.type, params) : null;
       var values;
@@ -4071,7 +4085,7 @@
       var value = cache ? cache[idx] : null;
       if (value == null) return blank;
       if (Array.isArray(value) && extraStudy(study.type)) {
-        var displayed = study.type === "alligator" || study.type === "ichimoku" || study.type === "pivothl" || study.type === "fractals" || study.type === "rsidiv" ? seriesNumbers(study, value, idx + ((study.params && study.params.offset) || 0)) : value;
+        var displayed = study.type === "alligator" || study.type === "ichimoku" || study.type === "pivothl" || study.type === "fractals" || study.type === "rsidiv" || study.type === "bookknox" ? seriesNumbers(study, value, idx + ((study.params && study.params.offset) || 0)) : value;
         return displayed.map(function (number, i) {
           return part(number == null ? "—" : deps.px(number), study.plots[i].color);
         });
@@ -4467,7 +4481,7 @@
       if (study.type === "eom") html += numField("divisor", "Divisor", p.divisor, "1", "1", "1000000000");
       var extra = extraStudy(study.type);
       if (extra && extra.inputs) {
-        var labels = { slow: study.type === "stochrsi" ? "RSI length" : study.type === "pivothl" ? "Right bars" : study.type === "ichimoku" ? "Base length" : "Slow length", fast: study.type === "woodies" ? "Turbo length" : study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", smooth: "Smoothing length", atr: "ATR length", upperLimit: "Stochastic upper", lowerLimit: "Stochastic lower", leftBars: "Pivot left", rightBars: "Pivot right", minimum: "Minimum range", start: "Start", increment: "Increment", maximum: study.type === "rsidiv" ? "Maximum range" : "Maximum", startYear: "Starting year", confirm: "Confirmation bars", years: "Years", profileRows: "Volume rows", areaPercent: "Value area percent", firstShift: study.type === "ichimoku" ? "Displacement" : "Jaw offset", secondShift: "Teeth offset", thirdShift: "Lips offset", second: "MA 2 length", third: study.type === "ichimoku" ? "Leading span B length" : "MA 3 length", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", bandTwo: "Band 2 multiplier", bandThree: "Band 3 multiplier", lowerMult: "Lower deviation", mult: study.type === "envelope" || study.type === "zigzag" ? "Percent" : study.type === "linreg" ? "Upper deviation" : "Multiplier" };
+        var labels = { slow: study.type === "stochrsi" ? "RSI length" : study.type === "pivothl" ? "Right bars" : study.type === "ichimoku" ? "Base length" : "Slow length", fast: study.type === "woodies" ? "Turbo length" : study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", smooth: "Smoothing length", atr: "ATR length", upperLimit: study.type === "bookadx" ? "ADX threshold" : study.type === "bookknox" ? "RSI upper" : "Stochastic upper", lowerLimit: study.type === "bookknox" ? "RSI lower" : "Stochastic lower", leftBars: "Pivot left", rightBars: "Pivot right", minimum: "Minimum range", start: "Start", increment: "Increment", maximum: study.type === "rsidiv" ? "Maximum range" : "Maximum", startYear: "Starting year", confirm: "Confirmation bars", years: "Years", profileRows: "Volume rows", areaPercent: "Value area percent", firstShift: study.type === "ichimoku" ? "Displacement" : "Jaw offset", secondShift: "Teeth offset", thirdShift: "Lips offset", second: "MA 2 length", third: study.type === "ichimoku" ? "Leading span B length" : "MA 3 length", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", bandTwo: "Band 2 multiplier", bandThree: "Band 3 multiplier", lowerMult: "Lower deviation", mult: study.type === "envelope" || study.type === "zigzag" ? "Percent" : study.type === "linreg" ? "Upper deviation" : "Multiplier" };
         Object.keys(extra.inputs).forEach(function (key) {
           if (key === "showPivots" || key === "lineSize") {
             var choices = key === "lineSize" ? ["Both", "Small", "Large"] : ["Off", "On"];
@@ -4533,6 +4547,11 @@
           else if (key === "lowerMult" || key === "bandTwo" || key === "bandThree") html += numField(key, labels[key], p[key], "0.1", "0.1", "10");
           else html += numField(key, labels[key], p[key], key === "mult" ? "0.1" : "1", key === "mult" ? "0.1" : "1", key === "mult" ? "10" : "400");
         });
+      }
+      if (study.type === "correlation") {
+        var benchmark = benchmarkData[study.id];
+        html += '<label class="bt-ind-row"><span>Comparison CSV</span><input type="file" data-ind-benchmark accept=".csv,.txt,text/csv"></label>';
+        html += '<p class="bt-ind-note" data-benchmark-status>' + (benchmark ? deps.esc(benchmark.name + " · " + benchmark.closes.size + " bars") : "Choose a second symbol at this chart timeframe. Timestamps must match. Reloading clears the comparison file.") + '</p>';
       }
       if (study.type === "adx") html += numField("smooth", "ADX smoothing", p.smooth, "1", "1", "200");
       if (study.type === "supertrend" || study.type === "bbpercent" || study.type === "bbwidth") {
@@ -4721,6 +4740,32 @@
         if (kind === "ok") okModal();
         else if (kind === "defaults") defaultsModal();
         else cancelModal();
+      });
+      host.addEventListener("change", async function (event) {
+        var target = event.target;
+        if (!target || !target.hasAttribute("data-ind-benchmark") || !target.files || !target.files[0]) return;
+        var id = modalState.id;
+        var file = target.files[0];
+        var status = host.querySelector("[data-benchmark-status]");
+        if (status) status.textContent = "Reading comparison candles…";
+        try {
+          var parser = window.TscBacktestParse;
+          if (!parser) throw new Error("The candle importer is unavailable.");
+          var parsed = parser.parse(await file.text(), {});
+          if (!parsed.ok || !parsed.bars || !parsed.bars.length) throw new Error((parsed.errors || [])[0] || "No comparison candles found.");
+          if (!findStudy(id) || modalState.id !== id) return;
+          var closes = new Map();
+          parsed.bars.forEach(function (bar) {
+            if (Number.isFinite(bar.t) && Number.isFinite(bar.c)) closes.set(bar.t, bar.c);
+          });
+          if (!closes.size) throw new Error("No comparison candles with valid close prices.");
+          var previous = benchmarkData[id];
+          benchmarkData[id] = { name: file.name, closes: closes, revision: previous ? previous.revision + 1 : 1 };
+          if (status) status.textContent = file.name + " · " + closes.size + " bars";
+          previewStudy();
+        } catch (error) {
+          if (status) status.textContent = error.message || "Unable to read the comparison file.";
+        }
       });
       host.addEventListener("input", function (event) {
         if (!applyModalEdit(event.target)) return;
