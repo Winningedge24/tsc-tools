@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="../assets/site.css?v=19">
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
-  <link rel="stylesheet" href="game.css?v=16">
+  <link rel="stylesheet" href="game.css?v=17">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer src="../backtest/store.js?v=25"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=38"></script>
@@ -17,7 +17,7 @@
   <script defer src="patterns.js?v=1"></script>
   <script defer src="history.js?v=11"></script>
   <script defer src="coach.js?v=1"></script>
-  <script defer src="game.js?v=31"></script>
+  <script defer src="game.js?v=32"></script>
   <link rel="stylesheet" href="swings.css?v=1">
   <script defer src="swings.js?v=3"></script>
 </head>
@@ -168,6 +168,14 @@
         <span id="streak">Streak 0</span>
       </div>
       <div id="read-guide" class="chart-review" style="margin-bottom:10px;line-height:1.4;font-size:.93rem" hidden></div>
+      <div id="chart-dates" hidden></div>
+      <details id="replay-record" hidden>
+        <summary id="record-title"></summary>
+        <p id="record-info"></p>
+        <p>Each answered chart counts once per mode across datasets. Wins reach the 1R target before the stop. Skips and undecided trades don’t affect win rate. Simulated results exclude costs.</p>
+        <strong>Recent replays · Pacific time</strong>
+        <ul id="record-list"></ul>
+      </details>
       <div id="coach-tabs" role="group" aria-label="Chart highlights" hidden>
         <button type="button" data-view="both">Both</button>
         <button type="button" data-view="highs">Highs</button>
@@ -184,7 +192,7 @@
         <summary>View candle data</summary>
         <div class="drill-table">
           <table>
-            <thead><tr><th scope="col">Bar</th><th scope="col">Open</th><th scope="col">High</th><th scope="col">Low</th><th scope="col">Close</th></tr></thead>
+            <thead><tr><th scope="col">Bar</th><th scope="col" id="bar-time" hidden>Bar open · Pacific</th><th scope="col">Open</th><th scope="col">High</th><th scope="col">Low</th><th scope="col">Close</th></tr></thead>
             <tbody id="candle-data"></tbody>
           </table>
         </div>

@@ -190,3 +190,13 @@
 @media(min-width:740px){#coach-tabs:not([hidden]){grid-template-columns:repeat(5,minmax(0,1fr))}}
 
 #coach-tabs button[hidden]{display:none}
+
+#chart-dates,#replay-record{font-size:.84rem;line-height:1.5;margin:8px 0;font-variant-numeric:tabular-nums}
+#chart-dates{color:var(--muted)}
+#replay-record{background:var(--bg);border:1px solid var(--line-strong);border-radius:10px;padding:0 10px}
+#record-title{color:var(--accent-ink);cursor:pointer;padding:10px 0;font-weight:700}
+#replay-record p{margin:0 0 8px}
+#record-list{list-style:none;margin:4px 0 10px;padding:0}
+#record-list li{padding:5px 0;border-top:1px solid var(--line-strong)}
+#record-list:empty::after{content:"Answer a chart to start your record."}
+#bar-time,#candle-data td{white-space:nowrap}

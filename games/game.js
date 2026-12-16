@@ -205,24 +205,75 @@
   function showReplay(){
     chart.plan=chart[entryMode]=replayEntry(chart,entryMode==="breakout");
   }
-  function tradeResult(future,p){
-    for(let i=p.bar-1;i<future.length;i++){
-      const b=future[i],long=p.side>0;
+  function tradeResult(bars,p){
+    const result=(status,text)=>({status,text});
+    if(!p.bar)return result("none","No entry");
+    for(let i=p.bar-1;i<bars.length;i++){
+      const b=bars[i],long=p.side>0;
       const stop=long?b.low<=p.stop:b.high>=p.stop;
       const target=long?b.high>=p.target:b.low<=p.target;
       if(p.ema && i===p.bar-1){
-        if(stop && target)return "Entry candle touched both levels. Order unknown.";
-        if(stop)return "Stop reached on entry bar "+p.bar+".";
-        if(target && p.side*(b.close-p.target)<0 && b.open!==p.entry)return "Target touched on entry bar. It may have happened before entry.";
-        if(target)return "Target reached on entry bar "+p.bar+".";
+        if(stop && target)return result("unclear","Entry candle touched both levels. Order unknown.");
+        if(stop)return result("loss","Stop reached on entry bar "+p.bar+".");
+        if(target && p.side*(b.close-p.target)<0 && b.open!==p.entry)return result("unclear","Target may have been touched before entry.");
+        if(target)return result("win","Target reached on entry bar "+p.bar+".");
         continue;
       }
-      if(p.side*(b.open-p.stop)<=0)return "Stop reached at bar "+(1+i)+" open.";
-      if(p.side*(b.open-p.target)>=0)return "Target reached at bar "+(1+i)+" open.";
-      if(stop && target)return "Bar "+(1+i)+" touched both levels. Order unknown.";
-      if(stop||target)return (stop?"Stop":"Target")+" reached first on bar "+(1+i)+".";
+      if(p.side*(b.open-p.stop)<=0)return result("loss","Stop reached at bar "+(i+1)+" open.");
+      if(p.side*(b.open-p.target)>=0)return result("win","Target reached at bar "+(i+1)+" open.");
+      if(stop && target)return result("unclear","Bar "+(i+1)+" touched both levels. Order unknown.");
+      if(stop||target)return result(stop?"loss":"win",(stop?"Stop":"Target")+" reached first on bar "+(i+1)+".");
     }
-    return "Neither level was reached by bar 48.";
+    return result("open","Neither level was reached by bar "+bars.length+".");
+  }
+  const zone="America/Los_Angeles";
+  const dayFmt=new Intl.DateTimeFormat("en-US",{timeZone:zone,month:"short",day:"numeric",year:"numeric"});
+  const clockFmt=new Intl.DateTimeFormat("en-US",{timeZone:zone,hour:"numeric",minute:"2-digit",timeZoneName:"short"});
+  function stamp(t){return dayFmt.format(t)+" · "+clockFmt.format(t);}
+  function chartRange(bars){
+    const a=bars[0].time,b=bars[bars.length-1].time+300000;
+    return stamp(a)+" – "+(dayFmt.format(a)===dayFmt.format(b)?clockFmt.format(b):stamp(b));
+  }
+  const outcomeNames={win:"Win",loss:"Loss",unclear:"Uncertain",open:"Open",none:"No entry"};
+  const memoryLog=new Map(), unsaved=new Set();
+  function replayKey(bars){
+    // Distinguish different instruments at the same time without saving prices.
+    let hash=2166136261;
+    for(const b of bars)for(const ch of [b.open,b.high,b.low,b.close].join(",")+";")
+      hash=Math.imul(hash^ch.charCodeAt(0),16777619);
+    return bars[0].time+"-"+(hash>>>0);
+  }
+  function replayStats(record){
+    const box=document.getElementById("replay-record");
+    box.hidden=!structureMode;
+    if(!structureMode)return;
+    const key="tsc-replay-v1-"+entryMode;
+    let saved=!unsaved.has(key),log=memoryLog.get(key)||{};
+    try{log=Object.assign({},JSON.parse(localStorage.getItem(key)||"{}"),log);}catch(e){saved=false;}
+    const plan=chart.plan, bars=chart.candles.concat(chart.future);
+    if(record){
+      const id=replayKey(bars);
+      if(!Object.hasOwn(log,id)){
+        log[id]={status:plan.result.status,start:bars[0].time,entry:plan.bar?bars[plan.bar-1].time:null};
+        try{localStorage.setItem(key,JSON.stringify(log));unsaved.delete(key);saved=true;}catch(e){unsaved.add(key);saved=false;}
+      }
+    }
+    memoryLog.set(key,log);
+    const counts={win:0,loss:0,open:0,unclear:0,none:0};
+    const entries=Object.values(log).filter(r=>r && Object.hasOwn(counts,r.status) && Number.isFinite(r.start));
+    for(const r of entries)counts[r.status]++;
+    const done=counts.win+counts.loss;
+    const rate=done?(100*counts.win/done).toFixed(1)+"%":"—";
+    const mode=entryMode==="pullback"?"EMA 9":"Breakout";
+    document.getElementById("record-title").textContent=mode+" · "+counts.win+(counts.win===1?" win · ":" wins · ")+counts.loss+(counts.loss===1?" loss · ":" losses · ")+rate+" win rate";
+    document.getElementById("record-info").textContent=counts.win+" profitable out of "+done+(done===1?" decided trade. ":" decided trades. ")+counts.open+" open · "+counts.unclear+" uncertain · "+counts.none+" no entry. "+(saved?"Saved on this device.":"Storage unavailable. Session only.");
+    const list=document.getElementById("record-list");
+    list.replaceChildren();
+    for(const r of entries.slice(-10).reverse()){
+      const row=document.createElement("li");
+      row.textContent=outcomeNames[r.status]+" · "+(r.entry==null?"Chart ":"Entry bar ")+stamp(r.entry??r.start);
+      list.appendChild(row);
+    }
   }
   function displayPlan(name){
     const p=chart.plan=chart[name];
@@ -240,7 +291,7 @@
       levels.textContent="Stop "+fmt(p.stop)+" · Target "+fmt(p.target)+" (1R)";
       replayBox.appendChild(levels);
       const result=document.createElement("div");
-      result.textContent=tradeResult(chart.candles.concat(chart.future),p);
+      result.textContent=outcomeNames[p.result.status]+" · "+p.result.text+" Entry candle opens "+stamp(chart.candles.concat(chart.future)[p.bar-1].time)+".";
       replayBox.appendChild(result);
     }
   }
@@ -676,6 +727,10 @@
     chart = realMode ? history.chart(realData, deck[round]) : model.buildChart(deck[round], level, Math.random);
     if(structureMode && entryMode==="pullback")chart.ema=emaLevels(realData.candles,chart.cutoff);
     canvas.setAttribute("aria-label", "Candlestick chart for round " + (round + 1));
+    const dates=document.getElementById("chart-dates");
+    dates.hidden=!realMode;
+    if(realMode)dates.textContent=chartRange(chart.candles);
+    replayStats(false);
     focusGuide();
     feedback.textContent = "";
     next.hidden = true;
@@ -694,10 +749,12 @@
   }
 
   function paintCandleTable() {
+    document.getElementById("bar-time").hidden=!realMode;
     table.replaceChildren();
     displayedCandles().forEach(function (bar, i) {
       var row = table.insertRow();
       row.insertCell().textContent = (i >= chart.candles.length ? "Reveal " : "") + String(i + 1);
+      if(realMode)row.insertCell().textContent=stamp(bar.time);
       ["open", "high", "low", "close"].forEach(function (key) {
         row.insertCell().textContent = priceFormat.format(bar[key]);
       });
@@ -865,6 +922,9 @@
     chart.swingGuide=swingLesson(chart);
     showReplay();
     const plan=chart.plan;
+    plan.result=tradeResult(chart.candles.concat(chart.future),plan);
+    replayStats(!!selected);
+    document.getElementById("chart-dates").textContent=chartRange(chart.candles)+" · "+(selected?outcomeNames[plan.result.status]:"Skipped · unscored")+(plan.bar?" · Entry bar "+clockFmt.format(chart.candles.concat(chart.future)[plan.bar-1].time):"");
     chart.setup={decision:"Watch EMA 9.",text:"Wait for price to move clear of EMA 9 and return from the trend side.",points:[]};
     if(plan.ema){
       const index=plan.inside?plan.bar-1:35;
