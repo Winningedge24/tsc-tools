@@ -432,7 +432,7 @@
     const read=structure(bars);
     return read.answer===label ? Object.assign(read,{candles:bars,cutoff}) : null;
   }
-  var api = { exampleAt, structureDeck: structureDeck, structureLabels: structureLabels, hints: hints, readCandles: readCandles, indexRounds: indexRounds, load: load, fromDataset: fromDataset, toDataset: toDataset, deck: deck, chart: chart, labels: labels, playbookLabels: playbookLabels, readPlaybook: readPlaybook };
+  var api = { structure, exampleAt, structureDeck: structureDeck, structureLabels: structureLabels, hints: hints, readCandles: readCandles, indexRounds: indexRounds, load: load, fromDataset: fromDataset, toDataset: toDataset, deck: deck, chart: chart, labels: labels, playbookLabels: playbookLabels, readPlaybook: readPlaybook };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.PriceActionHistory = api;
 })(typeof globalThis === "object" ? globalThis : this);

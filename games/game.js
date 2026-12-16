@@ -179,25 +179,57 @@
   }
 
   const replayBox=document.getElementById("entry-replay");
+  // Review the highlighted turn after grading. Recompute eligibility at
+  // each close from its own prefix. Only the following open can fill it.
+  function reviewTurn(read){
+    const bars=read.candles, up=read.answer==="up", side=up?1:-1;
+    const turn=read.swingGuide.turn, n=turn.bar+1;
+    const prior=read.marks.filter(m=>m.above===up).at(-1);
+    if(prior.bar>=turn.bar)return null;
+    let reason="There was no confirmed turn with room to enter before bar 36.";
+    for(let i=turn.bar+2;i<bars.length-1;i++){
+      const snapshot=history.structure(bars.slice(0,i+1),true);
+      if(snapshot.answer!==read.answer || !snapshot.confirmed)continue;
+      const pivot=snapshot.marks.filter(m=>m.above!==up).at(-1);
+      const edge=snapshot.marks.filter(m=>m.above===up).at(-1);
+      if(pivot.bar!==turn.bar || edge.bar>=pivot.bar)continue;
+      if(snapshot.alignment!=="aligned"){reason="The wider move didn’t support the turn.";continue;}
+      const level=up?bars[i-1].high:bars[i-1].low;
+      if(side*(bars[i].close-level)<=0){reason="Price didn’t close "+(up?"above the previous high.":"below the previous low.");continue;}
+      const entry=bars[i+1].open,stop=pivot.price,risk=side*(entry-stop);
+      const room=side*(edge.price-entry);
+      if(side*(entry-level)<=0 || risk<=0){reason="The next open lost the signal.";break;}
+      if(room<risk){reason="At bar "+(i+2)+", "+(room<=0?"price had already reached the old extreme.":"only "+priceFormat.format(room)+" points remained to the old "+(up?"high":"low")+" against "+priceFormat.format(risk)+" points of risk.");break;}
+      return {bar:i+2,side,entry,stop,target:entry+side*risk,inside:true,
+        lesson:"Bar "+n+" was the pullback. Bar "+(i+1)+" closed "+(up?"above the previous high":"below the previous low")+" at "+priceFormat.format(bars[i].close)+". The simulated "+(up?"long":"short")+" starts at the next open. The stop sits at the turn."};
+    }
+    return {miss:"Bar "+n+" pullback skipped. "+reason};
+  }
   function showReplay(){
-    chart.plan=chart[entryMode]=replayEntry(chart,entryMode==="breakout");
+    let p=replayEntry(chart,entryMode==="breakout");
+    if(entryMode==="pullback" && chart.swingGuide && !p.blocked){
+      const earlier=reviewTurn(chart);
+      if(earlier?.inside)p=earlier;
+      else if(earlier)p.earlierMiss=earlier.miss;
+    }
+    chart.plan=chart[entryMode]=p;
   }
   function tradeResult(future,p){
-    for(let i=p.bar-37;i<future.length;i++){
+    for(let i=p.bar-1;i<future.length;i++){
       const b=future[i],long=p.side>0;
       const stop=long?b.low<=p.stop:b.high>=p.stop;
       const target=long?b.high>=p.target:b.low<=p.target;
-      if(p.side*(b.open-p.stop)<=0)return "Stop reached at bar "+(37+i)+" open.";
-      if(p.side*(b.open-p.target)>=0)return "Target reached at bar "+(37+i)+" open.";
-      if(stop && target)return "Bar "+(37+i)+" touched both levels. Order unknown.";
-      if(stop||target)return (stop?"Stop":"Target")+" reached first on bar "+(37+i)+".";
+      if(p.side*(b.open-p.stop)<=0)return "Stop reached at bar "+(1+i)+" open.";
+      if(p.side*(b.open-p.target)>=0)return "Target reached at bar "+(1+i)+" open.";
+      if(stop && target)return "Bar "+(1+i)+" touched both levels. Order unknown.";
+      if(stop||target)return (stop?"Stop":"Target")+" reached first on bar "+(1+i)+".";
     }
     return "Neither level was reached by bar 48.";
   }
   function displayPlan(name){
     const p=chart.plan=chart[name];
     const fmt=n=>priceFormat.format(n);
-    p.lesson=p.blocked || replayLesson(chart,p,fmt,name==="breakout");
+    p.lesson=p.blocked || (p.inside?p.lesson:(p.earlierMiss?p.earlierMiss+" Later replay · ":"")+replayLesson(chart,p,fmt,name==="breakout"));
     replayBox.hidden=false;
     replayBox.replaceChildren();
     const title=document.createElement("strong");
@@ -209,7 +241,7 @@
       levels.textContent="Stop "+fmt(p.stop)+" · Target "+fmt(p.target)+" (1R)";
       replayBox.appendChild(levels);
       const result=document.createElement("div");
-      result.textContent=tradeResult(chart.future,p);
+      result.textContent=tradeResult(chart.candles.concat(chart.future),p);
       replayBox.appendChild(result);
     }
   }
@@ -219,7 +251,7 @@
     ctx.font="bold 10px system-ui";
     ctx.textAlign="right";
     ctx.textBaseline="middle";
-    const edge=x(35)+(x(36)-x(35))/2;
+    const edge=p.bar?x(p.bar-1):x(35)+(x(36)-x(35))/2;
     function line(value,label,color,start,offset){
       const py=y(value);
       ctx.strokeStyle=color;
@@ -375,6 +407,8 @@
       const tip=document.createElement("div");
       tip.style.marginTop="6px";
       tip.textContent=info.timing;
+      if(name==="both" && chart.plan.inside)tip.textContent+=" See Replay for the entry on bar "+chart.plan.bar+".";
+      else if(name==="both" && chart.plan.earlierMiss)tip.textContent+=" "+chart.plan.earlierMiss;
       lesson.appendChild(tip);
       if(name==="both" && chart.plan.blocked){
         const reason=document.createElement("strong");
@@ -384,7 +418,7 @@
     }else if(name==="both" && chart.plan.blocked)lesson.textContent+=" No trade at bar 36.";
     if(name==="setup"){
       const decision=document.createElement("strong");
-      decision.textContent="At bar 36 · "+chart.setup.decision+" ";
+      decision.textContent=(chart.plan.inside?"":"At bar 36 · ")+chart.setup.decision+" ";
       const note=document.createElement("div");
       note.style.marginTop="6px";
       note.append(decision,document.createTextNode(chart.setup.text));
@@ -739,7 +773,7 @@
     if(structureMode){
       tabs.querySelector("#mode-replay").dataset.view=entryMode;
       document.getElementById("pullback-help").hidden=entryMode!=="pullback";
-      document.getElementById("structure-rules").textContent="What do the highlighted bars show at bar 36? "+(entryMode==="breakout"?"Replay checks for a close beyond the swing and a next open that holds.":"Replay checks for a bounce during a pullback or a retest after a break.")+" Only your chart read is scored.";
+      document.getElementById("structure-rules").textContent="What do the highlighted bars show at bar 36? "+(entryMode==="breakout"?"Replay checks for a close beyond the swing and a next open that holds.":"After your answer, Replay checks the marked pullback inside the chart first, then later setups if needed.")+" Only your chart read is scored.";
     }
     modeButton.value = structureMode ? (entryMode==="breakout"?"trend-breakout":"pullback") : playbookMode ? "playbook" : realMode ? "breakout" : "simulated";
     round = correct = streak = 0;
@@ -873,6 +907,11 @@
     chart.swingGuide=swingLesson(chart);
     chart.setup=setupLesson(chart.candles,chart.marks,chart.answer,chart.focusIndex,chart.readStart,chart.poleEnd,chart.alignment,chart.confirmed);
     showReplay();
+    if(chart.plan.inside){
+      const p=chart.plan;
+      chart.setup={decision:"Earlier pullback · bar "+p.bar+".",text:p.lesson,
+        points:[{index:chart.swingGuide.turn.bar,price:p.stop,name:"Turn"},{index:p.bar-1,price:p.entry,name:"Entry "+p.bar}]};
+    }else if(chart.plan.earlierMiss)chart.setup.text=chart.plan.earlierMiss+" "+chart.setup.text;
     if(entryMode==="breakout" && !chart.plan.blocked){
       const {high,low,side}=chart.plan, up=side>0, edge=up?high:low;
       const clear=side*(chart.candles[35].close-edge)>0;
