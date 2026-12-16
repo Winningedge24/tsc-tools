@@ -1950,18 +1950,56 @@
     };
   }
 
+  function replayPeriodKey(timestamp, anchor) {
+    var key = sessionKey(timestamp, "globex");
+    if (anchor !== 1 && anchor !== 2) return key;
+    var date = new Date(Number(key) + 86400000);
+    return anchor === 1
+      ? Math.floor((date.getTime() + 3 * 86400000) / (7 * 86400000))
+      : date.getUTCFullYear() * 12 + date.getUTCMonth();
+  }
+
+  function sessionStudyStep(type, p) {
+    if (type !== "adr" && type !== "pivstandard") return null;
+    var length = Math.max(1, Math.min(400, Math.round(Number(p.length)) || 14));
+    return function (state, bar) {
+      var key = replayPeriodKey(bar.t, p.anchor);
+      var row = barHLC(bar);
+      var prior = state && state.prior;
+      var history = state && state.history || [];
+      if (state && key !== state.key) {
+        prior = state.period;
+        if (type === "adr") history = history.slice(Math.max(0, history.length - length + 1)).concat(prior.h - prior.l);
+      } else if (state) {
+        row.h = Math.max(row.h, state.period.h);
+        row.l = Math.min(row.l, state.period.l);
+      }
+      var out = null;
+      if (type === "adr" && history.length === length) {
+        out = history.reduce(function (sum, range) { return sum + range; }, 0) / length;
+      } else if (type === "pivstandard" && prior) {
+        var h = prior.h;
+        var l = prior.l;
+        var pivot = (h + l + prior.c) / 3;
+        out = [
+          pivot,
+          2 * pivot - l, 2 * pivot - h,
+          pivot + h - l, pivot - h + l,
+          2 * pivot + h - 2 * l, 2 * pivot - 2 * h + l,
+          3 * pivot + h - 3 * l, 3 * pivot - 3 * h + l,
+          4 * pivot + h - 4 * l, 4 * pivot - 4 * h + l
+        ];
+      }
+      return { key: key, period: row, prior: prior, history: history, out: out };
+    };
+  }
+
   function medianAndTimeStep(type, p) {
     if (type !== "median" && type !== "twap" && type !== "fractals") return null;
     var source = p.source || (type === "twap" ? "ohlc4" : "hl2");
     if (type === "twap") {
       return function (state, bar) {
-        var key = sessionKey(bar.t, "globex");
-        if (p.anchor === 1 || p.anchor === 2) {
-          var date = new Date(Number(key) + 86400000);
-          key = p.anchor === 1
-            ? Math.floor((date.getTime() + 3 * 86400000) / (7 * 86400000))
-            : date.getUTCFullYear() * 12 + date.getUTCMonth();
-        }
+        var key = replayPeriodKey(bar.t, p.anchor);
         var price = sourcePrice(bar, source);
         var count = state && state.key === key ? state.count + 1 : 1;
         var sum = state && state.key === key ? state.sum + price : price;
@@ -2035,7 +2073,7 @@
     } else if (type === "dmi") {
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p) || sessionStudyStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
