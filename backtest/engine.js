@@ -2151,6 +2151,56 @@
     };
   }
 
+  function patternStudyStep(type, p) {
+    if (type === "woodies") {
+      var first = extraStudyStep("cci", { length: p.length || 14, source: p.source || "hlc3" });
+      var second = extraStudyStep("cci", { length: p.fast || 6, source: p.source || "hlc3" });
+      return function (state, bar) {
+        var main = first(state && state.main, bar);
+        var turbo = second(state && state.turbo, bar);
+        return { main: main, turbo: turbo, out: [main.out, turbo.out, main.out] };
+      };
+    }
+    if (type !== "zigzag") return null;
+    var radius = Math.max(1, Math.min(200, Math.floor((Number(p.length) || 10) / 2)));
+    var threshold = Math.max(0.001, Number(p.mult) || 5) / 100;
+    var capacity = 2 * radius + 1;
+    return function (state, bar) {
+      var recent = state ? state.recent.slice(Math.max(0, state.recent.length - capacity + 1)) : [];
+      var row = barHLC(bar);
+      recent.push({ time: bar.t, high: row.h, low: row.l });
+      var last = state && state.last;
+      var out = null;
+      if (recent.length === capacity) {
+        var center = recent[radius];
+        function isPivot(key, direction) {
+          for (var i = 0; i < capacity; i++) {
+            if (i === radius) continue;
+            var difference = direction * (center[key] - recent[i][key]);
+            if (difference < 0 || (difference === 0 && i < radius)) return false;
+          }
+          return true;
+        }
+        function accept(price, side) {
+          var candidate = { time: center.time, price: price, side: side };
+          if (last && last.side === side && (price - last.price) * side <= 0) return;
+          if (last && last.side !== side) {
+            var deviation = Math.abs(price - last.price) / Math.abs(last.price);
+            if (!Number.isFinite(deviation) || deviation < threshold) return;
+          }
+          out = { point: candidate, replace: !!(last && last.side === side) };
+          last = candidate;
+        }
+        var canHigh = isPivot("high", 1);
+        var canLow = isPivot("low", -1);
+        if (canHigh && canLow && last && last.side === 1) accept(center.low, -1);
+        else if (canHigh) accept(center.high, 1);
+        else if (canLow) accept(center.low, -1);
+      }
+      return { recent: recent, last: last, out: out };
+    };
+  }
+
   function makeIndicator(type, params) {
     var p = params || {};
     var stepFn = null;
@@ -2177,7 +2227,7 @@
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
     if (!stepFn && type === "relvoltime") stepFn = relativeVolumeStep(p);
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p) || sessionStudyStep(type, p) || statisticalStudyStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p) || sessionStudyStep(type, p) || statisticalStudyStep(type, p) || patternStudyStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
