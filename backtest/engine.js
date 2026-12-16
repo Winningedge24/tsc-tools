@@ -2048,6 +2048,49 @@
     };
   }
 
+  function relativeVolumeStep(p) {
+    var length = Math.max(1, Math.min(100, Math.round(Number(p.length)) || 10));
+    var regular = p.volumeMode === 1;
+    return function (state, bar) {
+      var key = replayPeriodKey(bar.t, p.anchor);
+      var samePeriod = state && state.key === key;
+      var archive = state ? state.archive : [];
+      if (state && !samePeriod) {
+        var previous = [];
+        for (var item = state.latest; item; item = item.previous) previous.push(item);
+        previous.reverse();
+        archive = archive.slice(Math.max(0, archive.length - length + 1)).concat([previous]);
+      }
+      var start = samePeriod ? state.start : bar.t;
+      var offset = bar.t - start;
+      var rawVolume = bar.v == null ? bar.volume : bar.v;
+      var volume = rawVolume == null ? NaN : Number(rawVolume);
+      var cumulative = (samePeriod ? state.cumulative : 0) + (isFinite(volume) ? volume : 0);
+      var value = regular ? volume : cumulative;
+      var sum = 0;
+      var count = 0;
+      archive.forEach(function (period) {
+        var first = 0;
+        var end = period.length;
+        while (first < end) {
+          var midpoint = Math.floor((first + end) / 2);
+          if (period[midpoint].offset <= offset) first = midpoint + 1;
+          else end = midpoint;
+        }
+        var candidate = period[first - 1];
+        if (candidate && isFinite(candidate.value)) {
+          sum += candidate.value;
+          count++;
+        }
+      });
+      return {
+        key: key, start: start, cumulative: cumulative, archive: archive,
+        latest: { offset: offset, value: value, previous: samePeriod ? state.latest : null },
+        out: sum > 0 && isFinite(volume) ? value * count / sum : null
+      };
+    };
+  }
+
   function makeIndicator(type, params) {
     var p = params || {};
     var stepFn = null;
@@ -2073,6 +2116,7 @@
     } else if (type === "dmi") {
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
+    if (!stepFn && type === "relvoltime") stepFn = relativeVolumeStep(p);
     if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p) || sessionStudyStep(type, p);
     if (!stepFn) return null;
     var state = null;
