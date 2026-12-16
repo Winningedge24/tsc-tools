@@ -677,7 +677,38 @@
       return c.p - (a.p + (b.p - a.p) * frac);
     }
 
+    const extra=globalThis.TscDrawingExtras;
+    const def=key=>extra&&Object.hasOwn(extra.definitions,key)?extra.definitions[key]:null;
+    const openPath=t=>t==="path"||def(t)?.n===0;
+    const isNote=t=>["callout","note","signpost","comment","pricenote"].includes(t);
+    function shape(item,box){
+      const P=item.points.map(pt=>[xForUtc(pt.t),yForPrice(pt.p)]);
+      if(!P.length||P.some(p=>p.some(v=>!Number.isFinite(v))))return {lines:[],texts:[]};
+      return extra.geometry(item,P,box,(x1,x2)=>{
+        const ts=chart().timeScale(),out=[],list=rows();
+        const lo=Math.max(0,Math.round(ts.coordinateToLogical(Math.min(x1,x2))));
+        const hi=x2===Infinity?list.length-1:Math.min(list.length-1,Math.round(ts.coordinateToLogical(Math.max(x1,x2))));
+        for(let j=lo;j<=hi;j++){
+          const r=list[j];
+          out.push({x:ts.logicalToCoordinate(j),o:yForPrice(r.open),h:yForPrice(r.high),l:yForPrice(r.low),y:yForPrice(r.close),
+            vol:r.volume||0,typ:yForPrice((r.high+r.low+r.close)/3)});
+        }
+        return out;
+      });
+    }
     function drawSpecial(item, preview, color, box) {
+      if(def(item.type)){
+        const geo=shape(item,box);
+        ctx.save();stroke(color,preview?1.5:2,preview?[4,3]:[]);
+        ctx.beginPath();
+        for(const line of geo.lines)line.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+        ctx.stroke();
+        if(!haloPass)for(const [[x,y],label] of geo.texts){
+          if(def(item.type).n===1){ctx.font="bold 22px system-ui";ctx.textAlign="center";ctx.fillStyle=color;ctx.fillText(label,x,y);}
+          else putLabel(label,x,y,labelInk(item,color),"center");
+        }
+        ctx.restore();return true;
+      }
       var type = item.type;
       if (type === "extended") {
         var a = item.points[0];
@@ -1206,6 +1237,11 @@
     }
 
     function hitSpecial(item, x, y) {
+      if(def(item.type)){
+        const geo=shape(item,plotBox()),r=hitRadius()+2;
+        return geo.lines.some(line=>line.some(([u,v],i)=>i&&distSeg(x,y,...line[i-1],u,v)<=r))||
+          geo.texts.some(([[u,v],s])=>Math.abs(x-u)<Math.max(10,s.length*4)&&Math.abs(y-v)<14);
+      }
       var type = item.type;
       var known = {
         extended: 1, cross: 1, channel: 1, fibext: 1, arrow: 1, ellipse: 1,
@@ -1452,7 +1488,8 @@
 
     function needsMore(item) {
       if (!item) return false;
-      if (item.type === "path") return !item.done;
+      if(openPath(item.type))return !item.done;
+      if(def(item.type))return item.points.length<def(item.type).n;
       if (item.type === "channel" || item.type === "fibext") return !item.points || item.points.length < 3;
       return false;
     }
@@ -1468,7 +1505,7 @@
         if (!state.stay) setTool(state.nav || "select");
         return false;
       }
-      if (draft.type === "path") draft.done = true;
+      if (openPath(draft.type)) draft.done = true;
       if (!meaningful(draft)) {
         state.draft = null;
         state.gesture = null;
@@ -1482,7 +1519,7 @@
       persist();
       commitHistory();
       render();
-      if (draft.type === "callout") openEditor(draft.points[0], draft);
+      if (isNote(draft.type)) openEditor(draft.points[0], draft);
       if (!state.stay && state.tool !== "select" && state.tool !== "crosshair") setTool(state.nav || "select");
       return true;
     }
@@ -1513,6 +1550,7 @@
     }
 
     function meaningful(item) {
+      if(item && def(item.type))return item.points.length>=(def(item.type).n||2);
       if (!item) return false;
       if (item.type === "hline" || item.type === "hray" || item.type === "vline" || item.type === "text" || item.type === "cross" || item.type === "price") return true;
       if (item.type === "brush" || item.type === "highlighter" || item.type === "path") return !!(item.points && item.points.length >= 2);
@@ -1592,10 +1630,12 @@
     }
 
     function singleClickTool(tool) {
+      if(def(tool))return def(tool).n===1;
       return tool === "hline" || tool === "hray" || tool === "vline" || tool === "cross" || tool === "price";
     }
 
     function twoClickTool(tool) {
+      if(def(tool))return def(tool).n!==1;
       return ["trend", "ray", "extended", "fib", "fibext", "rect", "ellipse", "path", "arrow", "long", "short", "prange", "drange", "dprange", "measure", "callout", "channel", "zoom"].indexOf(tool) !== -1;
     }
 
@@ -1630,8 +1670,8 @@
           t2: pt.t
         };
         updateDraft(state.draft, pt, pt);
-      } else if (state.tool === "path") {
-        state.draft = makePointItem("path", [pt]);
+      } else if (openPath(state.tool)) {
+        state.draft = makePointItem(state.tool, [pt]);
         state.draft.clickAt = Date.now();
       } else {
         state.draft = makePointItem(state.tool, [pt, { t: pt.t, p: pt.p }]);
@@ -1642,7 +1682,7 @@
     function advanceClick(pt) {
       var draft = state.draft;
       if (!draft) return false;
-      if (draft.type === "path") {
+      if (openPath(draft.type)) {
         if (Date.now() - (draft.clickAt || 0) < 320 && draft.points && draft.points.length >= 2) {
           var tail = draft.points[draft.points.length - 1];
           var prev = draft.points[draft.points.length - 2];
@@ -1665,7 +1705,7 @@
         return true;
       }
       updateDraft(draft, state.anchor, pt);
-      if ((draft.type === "channel" || draft.type === "fibext") && draft.points && draft.points.length < 3) {
+      if (draft.points && draft.points.length < (def(draft.type)?.n || (["channel","fibext"].includes(draft.type)?3:2))) {
         draft.points.push({ t: pt.t, p: pt.p });
         draft.extend = true;
         state.anchor = { t: pt.t, p: pt.p };
@@ -1685,7 +1725,7 @@
       if (state.draft && state.draft.waiting) {
         var next = readPoint(event);
         if (!next) return true;
-        if (state.draft.type === "path" && Date.now() - (state.draft.clickAt || 0) < 320) {
+        if (openPath(state.draft.type) && Date.now() - (state.draft.clickAt || 0) < 320) {
           finishDraft();
           return true;
         }
@@ -1888,7 +1928,7 @@
         finishDraft();
         return false;
       }
-      if (state.draft && state.draft.type === "path" && state.draft.points && state.draft.points.length === 2) {
+      if (state.draft && openPath(state.draft.type) && state.draft.points && state.draft.points.length === 2) {
         var pa = state.draft.points[0];
         var pb = state.draft.points[1];
         if (pa.t === pb.t && pa.p === pb.p) state.draft.points.pop();

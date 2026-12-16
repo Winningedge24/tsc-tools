@@ -19,63 +19,53 @@
     { type: "rsi", name: "RSI", blurb: "Relative strength index, separate pane", search: "rsi relative strength", pane: true },
     { type: "macd", name: "MACD", blurb: "MACD, signal, and histogram", search: "macd convergence divergence", pane: true },
     { type: "dmi", name: "Directional Movement Index", blurb: "+DI, −DI, and ADX", search: "dmi adx directional movement index di", pane: true },
-    { type: "sessionHL", name: "Session High/Low", blurb: "Running session extremes · Globex or regular hours", search: "community session highs lows rth globex", community: true }
+    { type:"sessionHL", name:"Sessions Highs/Lows", blurb:"Tokyo · London · New York · NY PM", search:"community session highs lows asia london new york tokyo", community:true }
   ];
 
   var SINGLE = { volume: 1 };
 
-  function sessionRange(bars, candles, regular, time, cursor) {
-    var values = new Array(candles.length);
-    if (!time || !candles.length || !bars.length || !Number.isInteger(candles[0].from)) return values;
-    var day = null;
-    function keyAt(ms) {
-      if (!day || ms < day.midnight || ms >= day.next) {
-        var p = time.utcToEtParts(ms);
-        var stamp = Date.UTC(p.year, p.month - 1, p.day);
-        var next = time.utcToEtParts(stamp + 36 * 3600000);
-        day = {
-          stamp: stamp,
-          weekday: new Date(stamp).getUTCDay(),
-          midnight: time.etWallToUtcMs(p.year, p.month, p.day, 0, 0, 0),
-          next: time.etWallToUtcMs(next.year, next.month, next.day, 0, 0, 0),
-          open: time.etWallToUtcMs(p.year, p.month, p.day, regular ? 9 : 18, regular ? 30 : 0, 0),
-          close: time.etWallToUtcMs(p.year, p.month, p.day, regular ? 16 : 17, 0, 0)
-        };
+  // Native implementation of the Sessions Highs/Lows concept.
+  // Reference https://www.tradingview.com/script/D8P2T38o/
+  var sessions = [
+    ["Tokyo",1200,180,"#ef5350"],["London",180,480,"#3984ff"],
+    ["New York",480,1020,"#84919f"],["New York PM",810,1020,"#ef941f"]
+  ];
+  function sessionDefaults(){
+    var p={extreme:1,extendMode:2,reach:20,markers:1,labels:1,font:11,eastern:0};
+    sessions.forEach(function(s,k){p["on"+k]=k===3?0:1;p["begin"+k]=s[1];p["end"+k]=s[2];});
+    return p;
+  }
+  function sessionRange(bars,cursor,p,time){
+    var last=Math.min(cursor,bars.length-1), levels=[];
+    if(!bars[last])return levels;
+    var lo=0,hi=last,cut=bars[last].t-4*86400000;
+    while(lo<hi){var mid=(lo+hi)>>1;if(bars[mid].t<cut)lo=mid+1;else hi=mid;}
+    var dayEnd=0,diff=0;
+    for(var j=lo;j<=last;j++){
+      var b=bars[j],t=b.t;
+      if(p.eastern && t>=dayEnd){
+        var et=time.utcToEtParts(t);
+        dayEnd=t+3600000-(t%3600000);
+        diff=t-t%60000-Date.UTC(et.year,et.month-1,et.day,et.hour,et.minute);
       }
-      if (regular) return day.weekday >= 1 && day.weekday <= 5 && ms >= day.open && ms < day.close ? day.stamp : null;
-      if (ms >= day.open) return day.weekday <= 4 ? day.stamp : null;
-      if (ms < day.close && day.weekday >= 1 && day.weekday <= 5) return day.stamp - 86400000;
-      return null;
-    }
-
-    var start = candles[0].from;
-    if (!bars[start] || start > cursor) return values;
-    var first = keyAt(bars[start].t);
-    while (first != null && start > 0 && keyAt(bars[start - 1].t) === first) start--;
-
-    var key = null;
-    var high, low;
-    var i = start;
-    for (var j = 0; j < candles.length; j++) {
-      var stop = Math.min(candles[j].to, cursor, bars.length - 1);
-      var touched = false;
-      for (; i <= stop; i++) {
-        var bar = bars[i];
-        var nextKey = keyAt(bar.t);
-        if (nextKey == null) continue;
-        if (nextKey !== key) {
-          key = nextKey;
-          high = bar.h;
-          low = bar.l;
-        } else {
-          high = Math.max(high, bar.h);
-          low = Math.min(low, bar.l);
+      var minute=Math.floor((t-(p.eastern?diff:14400000))/60000);
+      for(var k=0;k<sessions.length;k++){
+        if(!p["on"+k])continue;
+        var a=p["begin"+k],z=p["end"+k],age=((minute-a)%1440+1440)%1440;
+        var key=minute-age,r=levels[k];
+        if(age<((z-a+1440)%1440||1440)){
+          if(!r||r.key!==key)r=levels[k]={key:key,start:j,high:-Infinity,low:Infinity};
+          if(b.h>r.high){r.high=b.h;r.highAt=j;}
+          if(b.l<r.low){r.low=b.l;r.lowAt=j;}
+          r.last=j;
+        }else if(r){
+          if(r.end==null)r.end=j;
+          if(b.h>r.high && r.highBreak==null)r.highBreak=j;
+          if(b.l<r.low && r.lowBreak==null)r.lowBreak=j;
         }
-        touched = true;
       }
-      values[j] = touched ? { high: high, low: low } : null;
     }
-    return values;
+    return levels;
   }
 
   var ICONS = {
@@ -163,11 +153,24 @@
     { id: "cursor", icon: "crosshair", label: "Crosshair", tools: [["crosshair", "crosshair", "Crosshair"], ["select", "cursor", "Pointer"]] },
     { id: "trend", icon: "trend", label: "Trend Line", tools: [["trend", "trend", "Trend Line"], ["ray", "ray", "Ray"], ["extended", "extended", "Extended Line"], ["hline", "hline", "Horizontal Line"], ["hray", "hray", "Horizontal Ray"], ["vline", "vline", "Vertical Line"], ["cross", "cross", "Cross Line"], ["channel", "channel", "Parallel Channel"]] },
     { id: "fib", icon: "fib", label: "Fib Retracement", tools: [["fib", "fib", "Fib Retracement"], ["fibext", "fibext", "Trend-Based Fib Extension"]] },
-    { id: "geo", icon: "geo", label: "Patterns", tools: [["rect", "rect", "Rectangle"], ["ellipse", "ellipse", "Circle / Ellipse"], ["path", "path", "Path"], ["arrow", "arrow", "Arrow"]] },
+    { id: "geo", icon: "rect", label: "Shapes", tools: [["rect", "rect", "Rectangle"], ["ellipse", "ellipse", "Ellipse"], ["path", "path", "Path"], ["arrow", "arrow", "Arrow"]] },
     { id: "proj", icon: "position", label: "Long / Short Position", tools: [["long", "long", "Long Position"], ["short", "short", "Short Position"], ["prange", "prange", "Price Range"], ["drange", "drange", "Date Range"], ["dprange", "dprange", "Date & Price Range"]] },
     { id: "brush", icon: "brush", label: "Brush", tools: [["brush", "brush", "Brush"], ["highlighter", "highlighter", "Highlighter"]] },
     { id: "text", icon: "text", label: "Text", tools: [["text", "text", "Text"], ["callout", "callout", "Callout"], ["price", "price", "Price Label"]] }
   ];
+
+  const extras=globalThis.TscDrawingExtras;
+  if(extras){
+    Object.assign(ICONS,extras.icons);
+    const groupTitles={forks:"Pitchforks",gann:"Gann",patterns:"Patterns",waves:"Elliott & cycles",markers:"Icons & arrows"};
+    for(const [id,tools] of Object.entries(extras.groups)){
+      const group=DRAW_GROUPS.find(g=>g.id===id);
+      if(group)group.tools.push(...tools);
+      else DRAW_GROUPS.push({id,label:groupTitles[id],icon:tools[0][1],tools});
+    }
+    const order=["cursor","trend","forks","fib","gann","patterns","waves","proj","brush","geo","text","markers"];
+    DRAW_GROUPS.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
+  }
 
   function create(deps) {
     var $ = deps.$;
@@ -351,7 +354,7 @@
 
     var SOURCE_IDS = ["close", "open", "high", "low", "hl2", "hlc3", "ohlc4"];
     var SOURCE_LABELS = { close: "Close", open: "Open", high: "High", low: "Low", hl2: "HL2", hlc3: "HLC3", ohlc4: "OHLC4" };
-    var SHORT_NAMES = { ema: "EMA", sma: "SMA", vwap: "VWAP", kc: "KC", bb: "BB", volume: "Volume", rsi: "RSI", macd: "MACD", dmi: "DMI", sessionHL: "Session High/Low" };
+    var SHORT_NAMES = { ema: "EMA", sma: "SMA", vwap: "VWAP", kc: "KC", bb: "BB", volume: "Volume", rsi: "RSI", macd: "MACD", dmi: "DMI", sessionHL: "Sessions Highs/Lows" };
 
     function usesSource(type) {
       return type === "ema" || type === "sma" || type === "bb" || type === "rsi" || type === "macd" || type === "kc" || type === "vwap";
@@ -419,7 +422,7 @@
       else if (type === "rsi") params = { length: 14 };
       else if (type === "macd") params = { fast: 12, slow: 26, signal: 9 };
       else if (type === "dmi") params = { length: 14, smooth: 14 };
-      else if (type === "sessionHL") return { regular: 0 };
+      else if (type==="sessionHL") return sessionDefaults();
       if (usesSource(type)) params.source = defaultSource(type);
       params.offset = 0;
       return params;
@@ -456,7 +459,14 @@
       if (type === "dmi") {
         return [makePlot("plus", "+DI", color, 2), makePlot("minus", "−DI", color2, 2), makePlot("adx", "ADX", color3, 2)];
       }
-      if (type === "sessionHL") return [makePlot("high", "Session high", color, 2), makePlot("low", "Session low", color2, 2)];
+      if(type==="sessionHL"){
+        var out=[];
+        sessions.forEach(function(s,k){["high","low"].forEach(function(key){
+          out.push(makePlot(key+k,s[0]+" "+key,s[3],1));
+        });});
+        var marker=makePlot("marker","Boundary","#e65d52",1);marker.style="dotted";out.push(marker);
+        return out;
+      }
       if (type === "volume") return [makePlot("up", "Up", color, 1, true), makePlot("down", "Down", color2, 1, true)];
       return [makePlot("line", SHORT_NAMES[type] || "Line", color, 2)];
     }
@@ -2504,14 +2514,10 @@
         slots[study.id] = { type: study.type, chart: S.chart, series: [upper, mid, lower], owned: true };
         return;
       }
-      if (study.type === "sessionHL") {
-        var levels = [createLine(S.chart, study.color, 2), createLine(S.chart, study.color2, 2)];
-        if (LightweightCharts.LineType && LightweightCharts.LineType.WithSteps != null) {
-          levels.forEach(function (series) { series.applyOptions({ lineType: LightweightCharts.LineType.WithSteps }); });
-        }
-        slots[study.id] = { type: study.type, chart: S.chart, series: levels, owned: true };
-        return;
+      if(study.type==="sessionHL"){
+        slots[study.id]={type:study.type,chart:S.chart,series:[],owned:true};return;
       }
+
       var line = createLine(S.chart, study.color, 2);
       slots[study.id] = { type: study.type, chart: S.chart, series: [line], owned: true };
     }
@@ -3001,29 +3007,15 @@
           volumeStamp = volStamp;
           return;
         }
-        if (study.type === "sessionHL") {
-          var regular = p.regular === 1;
-          var rangeKey = "sessionHL:" + (regular ? "regular" : "globex");
-          var range = studyMemo[rangeKey];
-          var firstFrom = view.length ? view[0].from : -1;
-          var lastTo = view.length ? view[view.length - 1].to : -1;
-          if (!range || range.bars !== S.bars || range.first !== firstFrom || range.last !== lastTo ||
-              range.cursor !== S.cursor || range.tf !== S.tf || range.values.length !== view.length) {
-            range = {
-              bars: S.bars, first: firstFrom, last: lastTo, cursor: S.cursor, tf: S.tf,
-              values: sessionRange(S.bars, view, regular, deps.time, S.cursor)
-            };
-            studyMemo[rangeKey] = range;
+        if(study.type==="sessionHL"){
+          var key=JSON.stringify(p);
+          if(slot.bars!==S.bars || slot.cursor!==S.cursor || slot.settings!==key){
+            slot.bars=S.bars;slot.cursor=S.cursor;slot.settings=key;
+            slot.levels=sessionRange(S.bars,S.cursor,p,deps.time);
           }
-          S.studyCache[study.id] = range.values;
-          ["high", "low"].forEach(function (key, index) {
-            var plot = plotById(study, key);
-            var points = show && (!plot || plot.visible !== false)
-              ? panePoints(rows, range.values, function (value) { return value && value[key]; }, 0) : [];
-            writeSeries(slot.series[index], points, false);
-          });
-          return;
+          slot.view=view;slot.rows=rows;return;
         }
+
         if (action === "keep") {
           var kept = studyMemo[studyKey(study)];
           var keptN = all ? all.length : 0;
@@ -3442,7 +3434,7 @@
       if (study.type === "kc") return "KC " + p.length + " " + p.mult + src + off;
       if (study.type === "bb") return "BB " + p.length + " " + p.mult + src + off;
       if (study.type === "volume") return "Vol" + off;
-      if (study.type === "sessionHL") return "Session High/Low · " + (p.regular === 1 ? "RTH" : "Globex");
+      if(study.type==="sessionHL")return "Sessions Highs/Lows · "+(p.eastern?"ET":"UTC−4");
       if (study.type === "rsi") return "RSI " + p.length + src + off;
       if (study.type === "macd") return "MACD " + p.fast + " " + p.slow + " " + p.signal + src + off;
       if (study.type === "dmi") return "DMI " + p.length + " " + p.smooth + off;
@@ -3450,7 +3442,7 @@
     }
 
     function partCount(study) {
-      if (study.type === "sessionHL") return 2;
+      if(study.type==="sessionHL")return 0;
       if (study.type === "kc" || study.type === "bb" || study.type === "macd" || study.type === "dmi") return 3;
       return 1;
     }
@@ -3472,10 +3464,7 @@
       var cache = S.studyCache && S.studyCache[study.id];
       var value = cache ? cache[idx] : null;
       if (value == null) return blank;
-      if (study.type === "sessionHL") return ["high", "low"].map(function (key) {
-        var plot = plotById(study, key);
-        return part(plot && plot.visible === false ? "—" : deps.px(value[key]), plot && plot.color);
-      });
+
       if (study.type === "kc" || study.type === "bb") {
         var upperPlot = plotById(study, "upper");
         var basisPlot = plotById(study, "basis");
@@ -3865,11 +3854,25 @@
       if (study.type === "vwap") {
         html += '<label class="bt-ind-row"><span>Session</span><select data-vwap-mode><option value="globex"' + (S.vwapMode !== "utc" ? " selected" : "") + ">Globex 18:00 ET</option><option value=\"utc\"" + (S.vwapMode === "utc" ? " selected" : "") + ">UTC day</option></select></label>";
       }
-      if (study.type === "sessionHL") {
-        return '<label class="bt-ind-row"><span>Session</span><select data-in="regular">' +
-          '<option value="0"' + (p.regular !== 1 ? " selected" : "") + '>CME Globex · 18:00–17:00 ET</option>' +
-          '<option value="1"' + (p.regular === 1 ? " selected" : "") + '>US regular · 09:30–16:00 ET</option></select></label>';
+      if(study.type==="sessionHL"){
+        function select(key,name,options){
+          return '<label class="bt-ind-row"><span>'+name+'</span><select data-in="'+key+'">'+options.map(function(label,i){
+            return '<option value="'+i+'"'+(p[key]===i?' selected':'')+'>'+label+'</option>';
+          }).join("")+'</select></label>';
+        }
+        function clock(key,name){
+          var m=p[key],value=String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+          return '<label class="bt-ind-row"><span>'+name+'</span><input type="time" data-in="'+key+'" value="'+value+'"></label>';
+        }
+        html=select("eastern","Session clock",["UTC−4 fixed","New York (DST)"])+select("extreme","Start lines",["Session open","Extreme candle"])+
+          select("extendMode","Extend",["Infinite","Offset","Until broken"])+numField("reach","Offset bars",p.reach,1,0,500)+
+          select("markers","Boundaries",["Off","Candle range","Full height"])+select("labels","Labels",["Off","On"])+numField("font","Label size",p.font,1,9,18);
+        sessions.forEach(function(s,k){
+          html+='<details><summary style="cursor:pointer;padding:10px 0">'+s[0]+'</summary>'+select("on"+k,"Session",["Off","On"])+clock("begin"+k,"Start")+clock("end"+k,"End")+'</details>';
+        });
+        return html+'<p class="bt-ind-note">Use Style to customize each high and low. <a href="https://www.tradingview.com/script/D8P2T38o/" target="_blank" rel="noopener">TradingView reference</a></p>';
       }
+
       if (study.type === "volume" && !usesSource(study.type)) html += '<p class="bt-ind-note">Volume uses each bar\'s volume.</p>';
       if (usesSource(study.type)) html += sourceSelect(study);
       html += numField("offset", "Offset", p.offset || 0, "1", "-500", "500");
@@ -3901,7 +3904,11 @@
 
     function styleHtml(study) {
       var html = "";
-      (study.plots || []).forEach(function (plot) { html += styleRow(plot); });
+      (study.plots||[]).forEach(function(plot){
+        var row=styleRow(plot);
+        if(study.type==="sessionHL")row=row.replace(/<label class="bt-ind-check"><input type="checkbox" data-style="priceLine".*?<\/label>/,"").replace("Last value","Price in label");
+        html+=row;
+      });
       var opacity = study.fillOpacity == null ? defaultFill(study.type) : study.fillOpacity;
       var pct = Math.round(opacity * 100);
       if (study.type === "bb" || study.type === "kc") {
@@ -3950,6 +3957,11 @@
       }
       if (target.hasAttribute("data-in")) {
         var key = target.getAttribute("data-in");
+        if(study.type==="sessionHL" && target.tagName==="SELECT"){study.params[key]=Number(target.value);return true;}
+        if(study.type==="sessionHL" && target.type==="time"){
+          if(!target.value)return false;
+          study.params[key]=Number(target.value.slice(0,2))*60+Number(target.value.slice(3));return true;
+        }
         if (key === "source") {
           if (sourceOk(target.value)) study.params.source = target.value;
           return true;
@@ -4323,7 +4335,8 @@
         var current = railTool[id] || btn.getAttribute("data-tool");
         var meta = toolMeta(current);
         var group = groupFor(current);
-        var title = group && group.label ? group.label : meta[2];
+        var title = meta[2];
+        btn.innerHTML=icon(meta[1]);
         btn.setAttribute("data-tool", current);
         btn.title = title;
         btn.setAttribute("aria-label", title);
@@ -4356,6 +4369,7 @@
         menu = document.createElement("div");
         menu.id = "draw-flyout";
         menu.className = "bt-flyout";
+        menu.style.maxHeight="min(75dvh,540px)";menu.style.overflowY="auto";
         menu.hidden = true;
         menu.setAttribute("role", "menu");
         document.body.appendChild(menu);
@@ -4372,6 +4386,7 @@
         return;
       }
       var active = drawings ? drawings.getTool() : "select";
+      menu.scrollTop=0;
       menu.innerHTML = group.tools.map(function (tool) {
         var on = tool[0] === active;
         return '<button type="button" role="menuitem" data-tool="' + tool[0] + '" class="' + (on ? "is-on" : "") + '" aria-pressed="' + (on ? "true" : "false") + '">' + icon(tool[1]) + "<span>" + tool[2] + "</span></button>";
@@ -4456,8 +4471,8 @@
       var meta = toolMeta(current);
       var active = drawings ? drawings.getTool() : "crosshair";
       var on = current === active;
-      var glyph = group.icon || meta[1];
-      var title = group.label || meta[2];
+      var glyph = meta[1] || group.icon;
+      var title = meta[2];
       return '<div class="bt-rail-item">' +
         '<button type="button" class="bt-tool bt-rail-main' + (on ? " is-on" : "") + '" data-group="' + group.id + '" data-tool="' + current + '" aria-pressed="' + (on ? "true" : "false") + '" title="' + title + '" aria-label="' + title + '">' + icon(glyph) + "</button>" +
         '<button type="button" class="bt-rail-arrow" data-flyout="' + group.id + '" aria-expanded="false" aria-haspopup="menu" title="' + group.tools.map(function (tool) { return tool[2]; }).join(", ") + '" aria-label="Open ' + meta[2] + ' menu">' + icon("chevron") + "</button>" +
@@ -4494,15 +4509,9 @@
         }
         return [];
       }
-      return [
-        { id: "trend", label: "Trend lines", tools: of("trend") },
-        { id: "fib", label: "Fib", tools: of("fib") },
-        { id: "geo", label: "Patterns", tools: of("geo") },
-        { id: "proj", label: "Positions & ranges", tools: of("proj") },
-        { id: "brush", label: "Brush", tools: of("brush") },
-        { id: "text", label: "Text", tools: of("text") },
-        { id: "tools", label: "Tools", tools: of("cursor").concat([["measure", "measure", "Ruler"], ["zoom", "zoom", "Zoom in"]]) }
-      ];
+      const names={trend:"Trend lines",geo:"Shapes",proj:"Positions & ranges",fib:"Fibonacci"};
+      return DRAW_GROUPS.filter(g=>g.id!=="cursor").map(g=>({id:g.id,label:names[g.id]||g.label,tools:of(g.id)}))
+        .concat([{id:"tools",label:"Tools",tools:of("cursor").concat([["measure","measure","Ruler"],["zoom","zoom","Zoom in"]])}]);
     }
 
     function drawingToolActive() {
@@ -8648,12 +8657,62 @@
       }, 1450);
     }
 
+    function paintSessions(ctx,w,h){
+      if(!S.studies || !S.bars || !S.candle)return;
+      S.studies.forEach(function(study){
+        if(study.type!=="sessionHL" || !studyShown(study))return;
+        var slot=slots[study.id],p=study.params;
+        if(!slot || !slot.levels || !slot.rows.length || slot.cursor!==S.cursor)return;
+        var scale=S.chart.timeScale(),right=scale.width()||w,spacing=scale.options().barSpacing;
+        function pos(index){
+          var a=0,b=slot.view.length-1;
+          if(index<slot.view[0].from)return -20;
+          while(a<b){var mid=(a+b)>>1;if(slot.view[mid].to<index)a=mid+1;else b=mid;}
+          return slot.rows[a]?barX(slot.rows[a].time):null;
+        }
+        var tail=barX(slot.rows[slot.rows.length-1].time);
+        if(tail==null)return;
+        ctx.save();ctx.beginPath();ctx.rect(0,0,right,h);ctx.clip();
+        var used=[],boundaries=new Set();
+        slot.levels.forEach(function(r,k){
+          if(p.markers)[r.start,r.end].forEach(function(i){
+            if(i==null||boundaries.has(i)||!S.bars[i])return;
+            boundaries.add(i);
+            var x=pos(i),bar=S.bars[i];if(x==null||x<0)return;
+            var marker=plotById(study,"marker");if(!marker.visible)return;
+            ctx.strokeStyle=marker.color;ctx.lineWidth=marker.width;
+            ctx.setLineDash(marker.style==="solid"?[]:marker.style==="dashed"?[6,4]:[2,3]);
+            ctx.beginPath();ctx.moveTo(x,p.markers===2?0:priceY(bar.h)-3);
+            ctx.lineTo(x,p.markers===2?h:priceY(bar.l)+3);ctx.stroke();
+          });
+          ["high","low"].forEach(function(key){
+            var plot=plotById(study,key+k);if(!plot.visible)return;
+            var x=pos(p.extreme?r[key+"At"]:r.start),y=priceY(r[key]);
+            var hit=r[key+"Break"],end=p.extendMode===0?right:tail+p.reach*spacing;
+            if(p.extendMode===2 && hit!=null)end=pos(hit);
+            if(x==null||y==null||end==null||end<0||x>right)return;
+            ctx.strokeStyle=plot.color;ctx.lineWidth=plot.width;ctx.setLineDash(plot.style==="solid"?[]:plot.style==="dashed"?[6,4]:[2,3]);
+            ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(Math.max(x+3,Math.min(right,end)),y);ctx.stroke();
+            if(!p.labels)return;
+            var name=plot.label+(plot.lastValue?" "+deps.px(r[key]):"");
+            ctx.setLineDash([]);ctx.font="600 "+p.font+"px system-ui";ctx.textAlign="right";ctx.textBaseline="middle";
+            var width=ctx.measureText(name).width,tx=Math.min(right-4,Math.max(width+4,end-3)),dir=key==="high"?-1:1;
+            var ty=y+dir*(p.font/2+4);
+            while(used.some(function(q){return Math.abs(ty-q[0])<p.font+2 && Math.abs(tx-q[1])<width;}))ty+=dir*(p.font+3);
+            used.push([ty,tx]);ctx.lineWidth=3;ctx.strokeStyle=theme().bg||"#182127";ctx.strokeText(name,tx,ty);
+            ctx.fillStyle=plot.color;ctx.fillText(name,tx,ty);
+          });
+        });
+        ctx.restore();
+      });
+    }
     function paintOverlay() {
       var box = overlayContext();
       if (!box || !S.chart) return;
       paintPineShade(box.ctx, box.w, box.h);
       paintHlc(box.ctx);
       paintColumns(box.ctx, box.h);
+      paintSessions(box.ctx,box.w,box.h);
       paintProfile(box.ctx, box.w);
       paintTradeMarks(box.ctx, box.w, box.h);
     }
@@ -10042,6 +10101,7 @@
     }
 
     function studySig(study) {
+      if(study.type==="sessionHL")return "sessions"+JSON.stringify(study.params);
       var p = study.params || {};
       return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
     }
