@@ -1950,6 +1950,66 @@
     };
   }
 
+  function medianAndTimeStep(type, p) {
+    if (type !== "median" && type !== "twap" && type !== "fractals") return null;
+    var source = p.source || (type === "twap" ? "ohlc4" : "hl2");
+    if (type === "twap") {
+      return function (state, bar) {
+        var key = sessionKey(bar.t, "globex");
+        if (p.anchor === 1 || p.anchor === 2) {
+          var date = new Date(Number(key) + 86400000);
+          key = p.anchor === 1
+            ? Math.floor((date.getTime() + 3 * 86400000) / (7 * 86400000))
+            : date.getUTCFullYear() * 12 + date.getUTCMonth();
+        }
+        var price = sourcePrice(bar, source);
+        var count = state && state.key === key ? state.count + 1 : 1;
+        var sum = state && state.key === key ? state.sum + price : price;
+        return { key: key, count: count, sum: sum, out: sum / count };
+      };
+    }
+    if (type === "median") {
+      var length = Math.max(1, Math.min(400, Math.round(Number(p.length)) || 3));
+      var rangeStep = extraStudyStep("atr", { length: p.atr || 14 });
+      var factor = p.mult == null ? 2 : p.mult;
+      return function (state, bar) {
+        var values = state ? state.values.slice(Math.max(0, state.values.length - length + 1)) : [];
+        values.push(sourcePrice(bar, source));
+        var atr = rangeStep(state && state.atr, bar);
+        if (values.length < length) return { values: values, atr: atr, out: null };
+        var sorted = values.slice().sort(function (a, b) { return a - b; });
+        var middle = Math.floor(length / 2);
+        var median = length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+        var ema = emaApply(length, state && state.ema, median);
+        var distance = atr.out == null ? null : factor * atr.out;
+        return { values: values, atr: atr, ema: ema, out: [median, ema.out, distance == null ? null : median + distance, distance == null ? null : median - distance] };
+      };
+    }
+    var radius = Math.max(2, Math.min(100, Math.round(Number(p.length)) || 2));
+    var keep = 2 * radius + 5;
+    return function (state, bar) {
+      var rows = state ? state.rows.slice(Math.max(0, state.rows.length - keep + 1)) : [];
+      rows.push(barHLC(bar));
+      var centerIndex = rows.length - 1 - radius;
+      if (centerIndex < radius) return { rows: rows, out: null };
+      var center = rows[centerIndex];
+      function confirmed(key, direction) {
+        var pivot = center[key] * direction;
+        for (var i = 1; i <= radius; i++) {
+          if (rows[centerIndex + i][key] * direction >= pivot) return false;
+        }
+        var equal = 0;
+        while (equal < 4 && centerIndex - equal - 1 >= 0 && rows[centerIndex - equal - 1][key] === center[key]) equal++;
+        if (centerIndex - equal < radius) return false;
+        for (var j = 1; j <= radius; j++) {
+          if (rows[centerIndex - equal - j][key] * direction >= pivot) return false;
+        }
+        return true;
+      }
+      return { rows: rows, out: [confirmed("h", 1) ? center.h : null, confirmed("l", -1) ? center.l : null] };
+    };
+  }
+
   function makeIndicator(type, params) {
     var p = params || {};
     var stepFn = null;
@@ -1975,7 +2035,7 @@
     } else if (type === "dmi") {
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
