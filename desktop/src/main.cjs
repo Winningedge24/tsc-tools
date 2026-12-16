@@ -4,9 +4,9 @@ const { app, BrowserWindow, WebContentsView, ipcMain, clipboard, dialog, shell, 
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
-const { DataError, HistoricalClient, LocalCache, DataService } = require('./databento.cjs');
+const { DataError, HistoricalClient, LocalCache, DataService, rangeParams } = require('./databento.cjs');
 const { makeVault } = require('./vault.cjs');
-const { createPlatform, backtestURL } = require('./platform.cjs');
+const { createPlatform, backtestURL, siteURL } = require('./platform.cjs');
 
 const UI = path.join(__dirname, '..', 'ui');
 const SITE_ROOT = () => app.isPackaged ? path.join(process.resourcesPath, 'site') : path.resolve(__dirname, '..', '..');
@@ -88,9 +88,9 @@ function databentoOrigin(raw) {
 }
 function navigationURL(details) { return typeof details === 'string' ? details : details?.url; }
 
-function showActivation() {
-  if (activation && !activation.isDestroyed()) { activation.focus(); return; }
-  const win = new BrowserWindow({ parent: launcher, modal: true, title: 'Activate Futures Data — TSC Tools', width: 1050, height: 780, minWidth: 770, minHeight: 560, backgroundColor: '#101820', autoHideMenuBar: true, webPreferences: localPrefs('preload.cjs') });
+function showActivation(parent = launcher) {
+  if (activation && !activation.isDestroyed()) { activation.focus(); return activation; }
+  const win = new BrowserWindow({ parent, modal: true, title: 'Activate Futures Data — TSC Tools', width: 1050, height: 780, minWidth: 770, minHeight: 560, backgroundColor: '#101820', autoHideMenuBar: true, webPreferences: localPrefs('preload.cjs') });
   activation = win;
   const portalSession = session.fromPartition(PORTAL_PARTITION);
   // Permit a user-initiated sanitized clipboard write (the official Copy icon).
@@ -146,6 +146,7 @@ function showActivation() {
   });
   resize();
   localPage(win, 'activate.html').load().then(() => wc.loadURL(SIGNUP)).catch(() => updatePortal(SIGNUP, 'Open the official website in your browser if this page does not load.'));
+  return win;
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.txt': 'text/plain', '.csv': 'text/csv' };
@@ -196,7 +197,52 @@ function openReplay(dataset) {
   return win;
 }
 
+function replaySender(event) {
+  const win = [...replays].find(w => !w.isDestroyed() && w.webContents === event.sender);
+  if (!win || !mainFrameEvent(event) || !localReplayURL(event.senderFrame.url)) throw new DataError('Available only in the bundled local replay.');
+  return win;
+}
+async function connectReplay(win) {
+  await init;
+  if (service.status.state === 'connected') return service.status;
+  if (win.isDestroyed()) return {state:'disconnected'};
+  const modal = showActivation(win);
+  await new Promise(resolve => modal.isDestroyed() ? resolve() : modal.once('closed', resolve));
+  return service.status;
+}
+async function confirmDownload(win, usd, name) {
+  if (win.isDestroyed()) return false;
+  const result = await dialog.showMessageBox(win, {type:'question',title:'Confirm Databento download',message:name,
+    detail:'Estimated charge: $' + usd.toFixed(4) + ' USD. Actual usage is billed to your Databento account. Credits may apply. Interrupted requests can incur a charge.',
+    buttons:['Cancel','Download'],defaultId:0,cancelId:0,noLink:true});
+  return result.response === 1 && !win.isDestroyed();
+}
 function registerHandlers() {
+  handle('tsc:platform-open-replay', async event => {
+    const win = platform?.window();
+    if (!win || win.isDestroyed() || event.sender !== win.webContents || !mainFrameEvent(event) || !siteURL(event.senderFrame.url)) throw new DataError('Not available from this page.');
+    await init; openReplay();
+  });
+  handle('tsc:replay-status', async event => { replaySender(event); await init; return service.status; });
+  handle('tsc:replay-activate', async event => connectReplay(replaySender(event)));
+  handle('tsc:replay-disconnect', async event => { replaySender(event); await init; const result = await service.disconnect(); publish(); return result; });
+  handle('tsc:replay-request', async (event, range) => {
+    const win = replaySender(event); await init;
+    rangeParams(range);
+    if ((await connectReplay(win)).state !== 'connected' || win.isDestroyed()) return {cancelled:true};
+    const quote = await service.estimate(range);
+    const result = await service.fetchQuoted(quote.id, (usd,name) => confirmDownload(win,usd,name));
+    if (!result || win.isDestroyed()) return {cancelled:true};
+    if (result.cacheSaved === false) await dialog.showMessageBox(win,{type:'warning',message:'Data downloaded, but could not be cached.',detail:'The current replay can continue. Check disk space before repeating this download.'});
+    return {name:result.name,csv:result.bytes.toString('utf8')};
+  });
+  handle('tsc:replay-navigate', async (event, relative) => {
+    replaySender(event);
+    if (typeof relative !== 'string' || !relative.startsWith('/') || relative.startsWith('//')) throw new DataError('Invalid workspace path.');
+    const url = new URL('https://winningedge24.github.io/tsc-tools' + relative);
+    if (!siteURL(url.href)) throw new DataError('Invalid workspace path.');
+    platform.navigate(url.href);
+  });
   handle('tsc:platform-open-data', async event => {
     const win = platform?.window();
     if (!win || win.isDestroyed() || event.sender !== win.webContents || !mainFrameEvent(event) || !backtestURL(event.senderFrame.url)) throw new DataError('This action is only available in desktop backtesting.');

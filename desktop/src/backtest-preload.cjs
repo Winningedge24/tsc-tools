@@ -1,28 +1,41 @@
 'use strict';
-const { ipcRenderer } = require('electron');
+const { ipcRenderer, contextBridge } = require('electron');
+const local = window.top === window && location.protocol === 'tsc-site:' && location.hostname === 'local' && ['/backtest/', '/backtest/index.html'].includes(location.pathname);
+async function invoke(channel, ...args) { const r = await ipcRenderer.invoke(channel, ...args); if (!r?.ok) throw new Error(r?.error || 'Desktop operation failed.'); return r.value; }
+if (local) contextBridge.exposeInMainWorld('tscNativeReplay', Object.freeze({
+  status: () => invoke('tsc:replay-status'),
+  activate: () => invoke('tsc:replay-activate'),
+  disconnect: () => invoke('tsc:replay-disconnect'),
+  request: range => invoke('tsc:replay-request', range)
+}));
 
 // This preload is installed only on the bundled offline replay window.
-// It never receives the API key and exposes no IPC bridge to the web page.
+// The bundled local page receives status and its requested CSV, never the API key.
 window.addEventListener('load', async () => {
   if (location.protocol !== 'tsc-site:' || location.hostname !== 'local' ||
       !['/backtest/', '/backtest/index.html'].includes(location.pathname)) return;
   const get = id => document.getElementById(id);
   function hide(id) { const el = get(id); if (el) el.style.setProperty('display', 'none', 'important'); }
-  ['src-tab-databento', 'src-pane-databento', 'switch-key', 'db-help', 'db-keys-link'].forEach(hide);
+  ['switch-key', 'db-help', 'db-keys-link', 'db-credit-note'].forEach(hide);
+  document.documentElement.classList.add('tsc-desktop','tsc-local-replay');
+  document.addEventListener('click', e => {
+    const a = e.target?.closest?.('a[href]');
+    if (!e.isTrusted || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || !a) return;
+    try { const u = new URL(a.href); if (u.protocol !== 'tsc-site:' || u.hostname !== 'local' || u.pathname.startsWith('/backtest/')) return;
+      e.preventDefault(); e.stopImmediatePropagation(); invoke('tsc:replay-navigate', u.pathname + u.search + u.hash).catch(() => {});
+    } catch {}
+  }, true);
   const sync = get('home-sync');
   if (sync) sync.textContent = 'Desktop replay • saved locally on this computer';
   const createNote = document.querySelector('#create-data > p.note:last-child');
-  if (createNote) createNote.textContent = 'Desktop mode: datasets and sessions stay on this computer. Use the desktop launcher to connect and download futures history.';
+  if (createNote) createNote.textContent = 'Desktop mode: create sessions from native Databento, CSV or saved data. Datasets and sessions stay on this computer.';
   const home = get('sessions-home');
   if (home) {
     const note = document.createElement('p');
     note.className = 'note';
-    note.textContent = 'Local replay • Download futures data in the TSC Tools Desktop launcher. Cloud sync and the web Databento proxy are disabled.';
+    note.textContent = 'Local replay • Native data downloads and sessions stay on this device. Cloud backtesting is available separately from the Workspace menu.';
     home.prepend(note);
   }
-  // The existing create action resets its tab to Databento. Select CSV
-  // after that action has run, without changing the browser version.
-  get('create-open')?.addEventListener('click', () => setTimeout(() => get('src-tab-csv')?.click(), 0));
   try {
     const result = await ipcRenderer.invoke('tsc:take-import');
     if (!result.ok || !result.value) return;

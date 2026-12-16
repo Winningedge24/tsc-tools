@@ -1,7 +1,3 @@
-# TSC Tools Desktop — platform shell
-
-The desktop app now opens the hosted TSC Tools dashboard in an isolated Electron session. It reuses the live site (including its sign-in and cloud features) rather than copying the entire website into the installer. Native Workspace menus offer dashboard, journal, academy, backtesting and games shortcuts, a futures data manager, and offline replay. Window geometry is saved locally. The native data manager is also reachable from the existing Create session > Databento panel.
-
-**Important:** this is a desktop integration preview, not a verified release. Online functionality still requires internet and the existing website's services. Discord sign-in, sync, all navigation paths, the native data button, and Windows/macOS installers need live smoke testing. The data manager opens an isolated local backtester; it does not automatically create a synced session in the hosted backtester. CSV import and existing web functionality are unchanged. Native Databento credentials and downloaded files remain outside the hosted website.
-
-Run `npm ci` and `npm start` inside desktop/. Use the desktop installer workflow for unsigned test builds.
+# Desktop workstation
+The app loads packaged TSC Tools pages in an isolated Electron session while retaining the HTTPS origin for existing cloud services. Live authentication and dynamic board feeds still use the internet. Dashboard backtesting links open the local backtester; Cloud backtesting is available in Workspace.
+Local Create session uses native Databento activation, a native charge confirmation, the existing parser and replay session builder, and local caching. Credentials never enter the renderer. Local replays are isolated from cloud storage; CSV imports and saved datasets remain available. Desktop styling is isolated from the web branch. Live OAuth, sync, installation and Databento billing still require end-to-end verification.

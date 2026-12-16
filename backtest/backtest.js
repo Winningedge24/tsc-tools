@@ -11084,6 +11084,7 @@
   function submitCreate(event) {
     event.preventDefault();
     var fromFetch = !!(event && event.fromFetch);
+    if (window.tscNativeReplay && !fromFetch && S.formMode !== 'edit' && sourceTab() === 'databento') { startNativeDatabento(); return; }
     var gateApi = dbApi();
     var action = "submit";
     if (gateApi && gateApi.createAction) {
@@ -11264,6 +11265,7 @@
   }
 
   function readDbKey() {
+    if (window.tscNativeReplay) return '';
     if (store && store.readDatabentoApiKey) return store.readDatabentoApiKey();
     var api = dbApi();
     if (!api) return "";
@@ -11274,6 +11276,7 @@
   }
 
   function persistDbKey(key) {
+    if (window.tscNativeReplay) return '';
     var next = String(key || "").trim();
     if (next.indexOf("db-") === 0) {
       if (store && store.saveDatabentoApiKey) store.saveDatabentoApiKey(next);
@@ -11545,6 +11548,7 @@
   }
 
   function dbPost(action, key, extra) {
+    if (window.tscNativeReplay) return Promise.reject(new Error('Use native Databento in the local session form.'));
     var api = dbApi();
     var payload = { action: action };
     if (extra) Object.keys(extra).forEach(function (name) { payload[name] = extra[name]; });
@@ -11637,6 +11641,7 @@
 
   function scheduleDbQuote() {
     clearTimeout(S.dbCostTimer);
+    if (window.tscNativeReplay) { setDbError(''); return; }
     showCreateFoot("");
     var fetchBtn = $("db-fetch");
     if (fetchBtn) fetchBtn.classList.remove("is-attention");
@@ -11644,6 +11649,7 @@
   }
 
   function refreshDbQuote() {
+    if (window.tscNativeReplay) return;
     var api = dbApi();
     if (!api || !$("db-symbol") || S.dbBusy) return;
     var gen = (S.dbGen || 0) + 1;
@@ -12171,6 +12177,7 @@
   }
 
   function startDatabento() {
+    if (window.tscNativeReplay) { startNativeDatabento(); return; }
     if (S.dbBusy || !dbApi()) {
       if (!S.dbBusy) {
         finishCreateFetching();
@@ -12238,6 +12245,7 @@
   }
 
   function verifyDbKey() {
+    if (window.tscNativeReplay) { window.tscNativeReplay.activate().then(renderNativeConnection).catch(function(e){setKeyStatus(e.message,true);}); return; }
     var input = $("db-key");
     var key = input ? input.value.trim() : "";
     if (key.indexOf("db-") !== 0) {
@@ -12260,6 +12268,7 @@
   }
 
   function clearDbKey() {
+    if (window.tscNativeReplay) { window.tscNativeReplay.disconnect().then(renderNativeConnection).catch(function(e){setKeyStatus(e.message,true);}); return; }
     persistDbKey("");
     if ($("db-key")) $("db-key").value = "";
     setKeyStatus(store.isSignedIn && store.isSignedIn()
@@ -12283,6 +12292,45 @@
     scheduleDbQuote();
   }
 
+  function renderNativeConnection(status) {
+    var connected = status && status.state === 'connected';
+    if ($('db-verify')) { $('db-verify').textContent = connected ? 'Futures Data Connected ✓' : 'Activate Futures Data'; $('db-verify').disabled = connected; }
+    if ($('db-clear')) $('db-clear').hidden = !connected && (!status || status.state !== 'unverified');
+    setKeyStatus(connected ? 'Verified · API key stored in the operating system.' : (status && status.message) || 'Connect once. Your key and downloaded data stay on this computer.', false);
+  }
+  function startNativeDatabento() {
+    if (S.dbBusy) return;
+    var form = databentoFormErrors();
+    var err = $('create-error');
+    if (form.errors.length) {
+      if (err) err.textContent = form.errors[0];
+      setDbError(form.errors[0]); return;
+    }
+    if (err) err.textContent = '';
+    setDbError('');
+    S.dbBusy = true;
+    var generation = S.dbGen = (S.dbGen || 0) + 1;
+    beginCreateFetch();
+    showCreatingOverlay('Connecting to desktop market data…');
+    var current = function() { return generation === S.dbGen && S.view === 'create'; };
+    function reset(message) {
+      if (!current()) return;
+      S.dbBusy = false; finishCreateFetching(); hideCreatingOverlay(true);
+      setDbError(message || ''); showCreateFoot(message || '');
+      if (err) err.textContent = message || '';
+      window.tscNativeReplay.status().then(renderNativeConnection).catch(function(){});
+    }
+    window.tscNativeReplay.request({root:form.root,start:form.start,end:form.end}).then(function(result) {
+      if (!current()) return;
+      if (!result || result.cancelled) { reset(''); return; }
+      showCreatingOverlay('Preparing local replay…');
+      return parseCsvBars(result.csv, form.root).then(function(parsed) {
+        if (!current()) return;
+        return saveMergedSession([], [parsed], form, 0);
+      });
+    }).catch(function(e){ reset(e && e.message ? e.message : 'Could not create the local replay.'); });
+  }
+
   function restoreDatabentoForm() {
     if (!$("src-pane-databento") || !dbApi()) return;
     clearTimeout(S.dbCostTimer);
@@ -12293,6 +12341,15 @@
     S.dbQuoteKey = "";
     setDataSource("databento");
     setFetchBusy(false);
+    if (window.tscNativeReplay) {
+      if ($('db-symbol') && !$('db-symbol').value) $('db-symbol').value = 'MNQ';
+      if ($('db-start') && !$('db-start').value) $('db-start').value = new Date(Date.now() - 31*86400000).toISOString().slice(0,10);
+      if ($('db-end') && !$('db-end').value) $('db-end').value = new Date(Date.now() - 2*86400000).toISOString().slice(0,10);
+      setReuse(false); setCost('', true); setDbError(''); hideFetchLive(); showCreateFoot(''); hideSuggest();
+      renderDbMap(dbApi().rootOf($('db-symbol').value));
+      window.tscNativeReplay.status().then(renderNativeConnection).catch(function(e){setKeyStatus(e.message,true);});
+      return;
+    }
     var key = readDbKey();
     if ($("db-key")) $("db-key").value = key;
     setKeyStatus(key ? (store.isSignedIn && store.isSignedIn() ? "Saved on this device and your account." : "Saved on this device.") : "Paste your personal db- key, then verify it. Signed in, it also syncs to your other devices.", false);
