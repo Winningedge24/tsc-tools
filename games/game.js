@@ -172,6 +172,12 @@
     return levels;
   }
   function emaReplay(read){
+    // Noise is a no-trade round, even if a trend appears during the reveal.
+    if(read.answer==="mixed"){
+      const section=read.candles.slice(read.focusIndex);
+      const blocked="Noise / mixed: no trade in this round. A later trend is new information, not an entry for this read.";
+      return {side:0,ema:true,high:Math.max(...section.map(b=>b.high)),low:Math.min(...section.map(b=>b.low)),blocked,lesson:blocked};
+    }
     const bars=read.candles.concat(read.future), levels=read.ema;
     // The four displayed swing dots are grouped by highs and lows, not time.
     // Start strictly AFTER the latest marked pivot is knowable at a close.
@@ -252,7 +258,7 @@
     box.hidden=!structureMode;
     if(!structureMode)return;
     // Keep earlier EMA results intact, but do not mix them into the new rule statistics.
-    const key=entryMode==="pullback"?"tsc-replay-v2-pullback":"tsc-replay-v1-"+entryMode;
+    const key=entryMode==="pullback"?"tsc-replay-v3-pullback":"tsc-replay-v1-"+entryMode;
     let saved=!unsaved.has(key),log=memoryLog.get(key)||{};
     try{log=Object.assign({},JSON.parse(localStorage.getItem(key)||"{}"),log);}catch(e){saved=false;}
     const plan=chart.plan, bars=chart.candles.concat(chart.future);
@@ -931,7 +937,7 @@
     replayStats(!!selected);
     document.getElementById("chart-dates").textContent=chartRange(chart.candles)+" · "+(selected?outcomeNames[plan.result.status]:"Skipped · unscored")+(plan.bar?" · Entry bar "+clockFmt.format(chart.candles.concat(chart.future)[plan.bar-1].time):"");
     chart.setup={decision:"Watch EMA 9.",text:"Wait for price to move clear of EMA 9 and return from the trend side.",points:[]};
-    if(plan.ema){
+    if(plan.ema && !plan.blocked){
       const index=plan.inside?plan.bar-1:35;
       chart.setup.points=[{index,price:chart.ema[index],name:"EMA 9"}];
       if(plan.inside){chart.setup.decision="EMA 9 touch.";chart.setup.text=plan.lesson;}
