@@ -2091,6 +2091,66 @@
     };
   }
 
+  function statisticalStudyStep(type, p) {
+    if (type !== "hv" && type !== "rsidiv") return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, type === "hv" ? 10 : 14);
+    if (type === "hv") {
+      var annual = Math.sqrt(365 / (p.barDays > 1 ? 7 : 1));
+      return function (state, bar) {
+        var price = Number(sourcePrice(bar, p.source || "close"));
+        var ret = state && state.price > 0 && price > 0 ? Math.log(price / state.price) : NaN;
+        var bands = bbApply(length, 1, state && state.bands, ret);
+        return { price: price, bands: bands, out: bands.out ? 100 * annual * (bands.out.upper - bands.out.mid) : null };
+      };
+    }
+    var left = period(p.leftBars, 5);
+    var right = period(p.rightBars, 5);
+    var min = period(p.minimum, 5);
+    var max = period(p.maximum, 60);
+    var size = left + right + 1;
+    return function (state, bar) {
+      var rsi = rsiApply(length, state && state.rsi, sourcePrice(bar, p.source || "close"));
+      var index = state ? state.index + 1 : 0;
+      var rows = state ? state.rows.slice(Math.max(0, state.rows.length - size + 1)) : [];
+      var row = barHLC(bar);
+      rows.push({ rsi: rsi.out, h: row.h, l: row.l, index: index });
+      var priorLow = state && state.priorLow;
+      var priorHigh = state && state.priorHigh;
+      var out = [rsi.out, null, null, null, null];
+      if (rows.length === size && rows[left].rsi != null) {
+        var center = rows[left];
+        var isLow = true;
+        var isHigh = true;
+        for (var i = 0; i < rows.length; i++) {
+          if (i === left) continue;
+          var value = rows[i].rsi;
+          if (value == null || value <= center.rsi) isLow = false;
+          if (value == null || value >= center.rsi) isHigh = false;
+        }
+        if (isLow) {
+          var lowGap = priorLow ? center.index - priorLow.index : 0;
+          if (priorLow && lowGap >= min && lowGap <= max) {
+            if (center.rsi > priorLow.rsi && center.l < priorLow.l) out[1] = center.rsi;
+            if (p.showHidden && center.rsi < priorLow.rsi && center.l > priorLow.l) out[3] = center.rsi;
+          }
+          priorLow = center;
+        }
+        if (isHigh) {
+          var highGap = priorHigh ? center.index - priorHigh.index : 0;
+          if (priorHigh && highGap >= min && highGap <= max) {
+            if (center.rsi < priorHigh.rsi && center.h > priorHigh.h) out[2] = center.rsi;
+            if (p.showHidden && center.rsi > priorHigh.rsi && center.h < priorHigh.h) out[4] = center.rsi;
+          }
+          priorHigh = center;
+        }
+      }
+      return { rsi: rsi, index: index, rows: rows, priorLow: priorLow, priorHigh: priorHigh, out: out };
+    };
+  }
+
   function makeIndicator(type, params) {
     var p = params || {};
     var stepFn = null;
@@ -2117,7 +2177,7 @@
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
     if (!stepFn && type === "relvoltime") stepFn = relativeVolumeStep(p);
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p) || sessionStudyStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p) || sessionStudyStep(type, p) || statisticalStudyStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
