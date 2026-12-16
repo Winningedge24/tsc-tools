@@ -2454,8 +2454,76 @@
     };
   }
 
+  function missedPivotRunner(p) {
+    var previous = null;
+    var current = null;
+    var pivot = null;
+    var pending = [];
+    function advance(bar, replace) {
+      if (!replace) previous = current;
+      var key = replayPeriodKey(bar.t, p.anchor);
+      var row = barHLC(bar);
+      var same = previous && previous.key === key;
+      pivot = previous && previous.pivot;
+      pending = previous ? previous.pending : [];
+      if (previous && !same) {
+        if (previous.pivot && !previous.hit) pending = pending.concat(previous.pivot).slice(-40);
+        var group = previous.group;
+        pivot = { t: bar.t, price: (group.h + group.l + group.c) / 3 };
+      }
+      var hit = !!(pivot && row.l <= pivot.price && row.h >= pivot.price) || !!(same && previous.hit);
+      var group = same
+        ? { h: Math.max(row.h, previous.group.h), l: Math.min(row.l, previous.group.l), c: row.c }
+        : row;
+      var remaining = pending.filter(function (level) { return level.price < row.l || level.price > row.h; });
+      current = { key: key, group: group, pivot: pivot, hit: hit, pending: remaining };
+      return { levels: remaining };
+    }
+    return { push: function (bar) { return advance(bar, false); }, replaceLast: function (bar) { return advance(bar, true); } };
+  }
+
+  function crossAndSeasonalStep(type, p) {
+    if (type === "annualseasonals") {
+      var keep = Math.max(1, Math.min(5, Math.round(p.years) || 3)) * 366;
+      var day = 86400000;
+      return function (state, bar) {
+        var key = Number(replayPeriodKey(bar.t, 0)) + day;
+        var close = Number(sourcePrice(bar, "close"));
+        var daily = state ? state.daily : [];
+        if (state && state.key !== key) daily = daily.slice(Math.max(0, daily.length - keep + 1)).concat({ t: state.key, c: state.close });
+        return { key: key, close: close, daily: daily, out: { daily: daily, current: { t: key, c: close } } };
+      };
+    }
+    if (type !== "macrossstrategy" && type !== "ma2cross") return null;
+    var length = Math.max(1, Math.min(400, Math.round(Number(p.length)) || 9));
+    var slowLength = Math.max(1, Math.min(400, Math.round(Number(p.slow)) || 18));
+    var confirm = Math.max(1, Math.min(400, Math.round(Number(p.confirm)) || 1));
+    return function (state, bar) {
+      var close = sourcePrice(bar, p.source || "close");
+      var fast = smaApply(length, state && state.fast, close);
+      var slow = type === "ma2cross" ? smaApply(slowLength, state && state.slow, close) : null;
+      var gap = fast.out == null || (slow && slow.out == null) ? null : slow ? fast.out - slow.out : close - fast.out;
+      var direction = gap == null ? 0 : Math.sign(gap);
+      var run = !direction ? 0 : state && state.direction === direction ? state.run + 1 : 1;
+      var lastSignal = state ? state.lastSignal : 0;
+      var signal = false;
+      if (slow) {
+        var previous = state && state.gap;
+        signal = previous != null && ((direction > 0 && previous <= 0) || (direction < 0 && previous >= 0));
+      } else if (run >= confirm && direction !== lastSignal) {
+        signal = true;
+        lastSignal = direction;
+      }
+      var up = signal && direction > 0 ? sourcePrice(bar, "low") : null;
+      var down = signal && direction < 0 ? sourcePrice(bar, "high") : null;
+      return { fast: fast, slow: slow, direction: direction, run: run, lastSignal: lastSignal, gap: gap,
+        out: slow ? [fast.out, slow.out, up, down] : [fast.out, up, down] };
+    };
+  }
+
   function makeIndicator(type, params) {
     if (type === "technicalrating") return technicalRatingRunner();
+    if (type === "bookmissed") return missedPivotRunner(params || {});
     if (type === "autofib" || type === "fibext" || type === "pitchfork") return autoSwingRunner(type, params || {});
     var p = params || {};
     var stepFn = null;
@@ -2483,7 +2551,7 @@
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
     if (!stepFn && type === "relvoltime") stepFn = relativeVolumeStep(p);
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p) || sessionStudyStep(type, p) || statisticalStudyStep(type, p) || patternStudyStep(type, p) || bookerStudyStep(type, p) || historyContextStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p) || sessionStudyStep(type, p) || statisticalStudyStep(type, p) || patternStudyStep(type, p) || bookerStudyStep(type, p) || historyContextStep(type, p) || crossAndSeasonalStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
