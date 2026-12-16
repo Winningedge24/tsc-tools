@@ -90,6 +90,7 @@
 
   function replayEntry(read,direct){
     const bars=read.candles, future=read.future, end=bars[bars.length-1].close;
+    if(!direct)return emaReplay(read);
     const kind=read.answer, range=kind==="mixed", impulse=kind==="impulse";
     let up=kind==="up", high,low;
     if(kind==="up" || kind==="down"){
@@ -105,7 +106,6 @@
     const plan={high,low,side:range?0:up?1:-1};
     const blocked=tradeBlock(read);
     if(blocked)return {...plan,blocked};
-    if(!direct)return emaReplay(read,plan);
     const pass=(reason,eventBar)=>Object.assign(plan,{reason,eventBar});
     if(!(high>low))return pass("unclear");
     let broken=!range && (up?end>high:end<low);
@@ -171,36 +171,33 @@
     }
     return levels;
   }
-  function emaReplay(read,plan){
-    const bars=read.candles.concat(read.future), s=plan.side, levels=read.ema;
-    const fmt=n=>priceFormat.format(n);
-    let miss="No candle moved fully clear of a trending EMA 9 before a return.";
-    for(let j=Math.max(10,read.focusIndex+1);j<bars.length;j++){
+  function emaReplay(read){
+    const bars=read.candles.concat(read.future), levels=read.ema;
+    let miss="No qualifying EMA 9 pullback in the replay.";
+    // Evaluate each order using only completed candles, independent of the final chart label.
+    for(let j=10;j<bars.length;j++){
       const level=levels[j], prev=bars[j-1], b=bars[j];
       if(level==null || levels[j-1]==null)continue;
-      if(j>36 && s*(prev.close-(s>0?plan.low:plan.high))<0){
-        miss="Bar "+j+" closed through the swing before a valid EMA 9 touch.";break;
+      const s=Math.sign(level-levels[j-1]);
+      if(!s || s*(prev.close-levels[j-1])<=0)continue;
+      if(s*(b.open-level)<0 || s*((s>0?b.low:b.high)-level)>0)continue;
+      const snapshot=history.structure(bars.slice(0,j),true), rising=s>0;
+      const highs=snapshot.marks.filter(m=>m.above), lows=snapshot.marks.filter(m=>!m.above);
+      const pivot=(rising?lows:highs).at(-1), edge=(rising?highs:lows).at(-1);
+      const active=snapshot.answer===(rising?"up":"down") && snapshot.state==="Active";
+      const fresh=pivot && edge && pivot.bar<j-2 &&
+        s*(bars[j-2].close-edge.price)>0 && s*(prev.close-edge.price)>0 &&
+        bars.slice(pivot.bar+1,j).every(c=>s*(c.close-pivot.price)>=0);
+      if(!pivot || (!active && !fresh)){
+        miss="Bar "+(j+1)+" touched EMA 9 before a qualifying trend or continuation break.";continue;
       }
-      if(s*(level-levels[j-1])<=0 || s*((s>0?prev.low:prev.high)-levels[j-1])<=0)continue;
-      if(s*(b.open-level)<0){miss="Bar "+(j+1)+" opened past EMA 9. The replay skips gaps.";continue;}
-      if(s*((s>0?b.low:b.high)-level)>0){miss="Price moved away but didn’t return to EMA 9 on a qualifying candle.";continue;}
-      const snapshot=history.structure(bars.slice(0,j),true);
-      const rising=s>0;
-      const pattern=read.answer==="flag"||read.answer==="pennant";
-      let stop;
-      if(pattern && j===36)stop=rising?plan.low:plan.high;
-      else {
-        if(snapshot.answer!==(rising?"up":"down") || snapshot.state!=="Active"){
-          miss="Bar "+(j+1)+" touched EMA 9 before the trend qualified at the previous close.";continue;
-        }
-        stop=snapshot.marks.filter(m=>m.above!==rising).at(-1).price;
-      }
-      const risk=s*(level-stop);
-      if(!(risk>0)){miss="The swing stop was on the wrong side of EMA 9.";continue;}
-      return {...plan,ema:true,entry:level,stop,target:level+s*risk,bar:j+1,inside:j<36,
-        lesson:"Bar "+(j+1)+" touched "+(rising?"rising EMA 9 from above":"falling EMA 9 from below")+" at "+fmt(level)+". The stop uses the prior "+(rising?"low":"high")+". The target is one risk unit away."};
+      const stop=pivot.price, risk=s*(level-stop);
+      if(!(risk>0))continue;
+      return {high:highs.at(-1)?.price,low:lows.at(-1)?.price,side:s,ema:true,
+        entry:level,stop,target:level+s*risk,bar:j+1,inside:j<read.candles.length,
+        lesson:"Bar "+(j+1)+" touched "+(rising?"rising EMA 9 from above":"falling EMA 9 from below")+" at "+priceFormat.format(level)+". The stop uses the prior confirmed "+(rising?"low":"high")+". The target is one risk unit away."};
     }
-    return {...plan,ema:true,lesson:miss};
+    return {side:0,ema:true,lesson:miss};
   }
   function showReplay(){
     chart.plan=chart[entryMode]=replayEntry(chart,entryMode==="breakout");
@@ -930,6 +927,7 @@
       const index=plan.inside?plan.bar-1:35;
       chart.setup.points=[{index,price:chart.ema[index],name:"EMA 9"}];
       if(plan.inside){chart.setup.decision="EMA 9 touch.";chart.setup.text=plan.lesson;}
+      else if(!plan.bar)chart.setup.text=plan.lesson;
       else chart.setup.text="Bar 36 used "+priceFormat.format(chart.ema[35])+". The next EMA 9 level is "+priceFormat.format(chart.ema[36])+". Watch for a return from "+(plan.side>0?"above.":"below.");
     }
     if(entryMode==="breakout" && !chart.plan.blocked){
