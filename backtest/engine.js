@@ -1602,6 +1602,98 @@
     };
   }
 
+  function comparisonStudyStep(type, p) {
+    var defaults = { bbtrend: 20, rci: 9, rciribbon: 9, pmo: 35, volstop: 20 };
+    if (!Object.prototype.hasOwnProperty.call(defaults, type)) return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, defaults[type]);
+    var source = p.source || "close";
+    if (type === "bbtrend") {
+      var longLength = period(p.slow, 50);
+      var stddev = p.mult == null ? 2 : p.mult;
+      return function (state, bar) {
+        var price = sourcePrice(bar, source);
+        var shortBand = bbApply(length, stddev, state && state.shortBand, price);
+        var longBand = bbApply(longLength, stddev, state && state.longBand, price);
+        var a = shortBand.out;
+        var b = longBand.out;
+        var out = a && b && a.mid ? 100 * (Math.abs(a.lower - b.lower) - Math.abs(a.upper - b.upper)) / a.mid : null;
+        return { shortBand: shortBand, longBand: longBand, out: out };
+      };
+    }
+    if (type === "volstop") {
+      var atrStep = extraStudyStep("atr", { length: length });
+      var factor = p.mult == null ? 2 : p.mult;
+      return function (state, bar) {
+        var atr = atrStep(state && state.atr, bar);
+        var price = sourcePrice(bar, source);
+        if (atr.out == null) return { atr: atr, out: null };
+        var started = state && state.out != null;
+        var high = started ? Math.max(state.high, price) : price;
+        var low = started ? Math.min(state.low, price) : price;
+        var up = !started || state.up;
+        var distance = factor * atr.out;
+        var stop = up ? high - distance : low + distance;
+        if (started) stop = up ? Math.max(state.out, stop) : Math.min(state.out, stop);
+        var nextUp = price >= stop;
+        if (up !== nextUp) {
+          high = low = price;
+          stop = nextUp ? price - distance : price + distance;
+        }
+        return { atr: atr, high: high, low: low, up: nextUp, out: stop };
+      };
+    }
+    if (type === "pmo") {
+      var slowLength = period(p.slow, 20);
+      var signalLength = period(p.signal, 10);
+      function smooth(prev, value, n) {
+        return value == null ? prev : prev == null ? value : prev + (2 / n) * (value - prev);
+      }
+      return function (state, bar) {
+        var price = sourcePrice(bar, source);
+        var change = state && state.price ? 100 * (price / state.price - 1) : null;
+        var first = smooth(state && state.first, change, length);
+        var second = smooth(state && state.second, first == null ? null : 10 * first, slowLength);
+        var signal = emaApply(signalLength, state && state.signal, second);
+        return { price: price, first: first, second: second, signal: signal, out: [second, signal.out] };
+      };
+    }
+    var lengths = type === "rci" ? [length] : [length, period(p.fast, 26), period(p.slow, 52)];
+    var size = Math.max.apply(null, lengths);
+    function rankedCorrelation(history, count) {
+      if (history.length < count || count <= 1) return null;
+      var prices = history.slice(history.length - count).map(function (price, i) { return { price: price, index: i }; });
+      prices.sort(function (a, b) { return a.price - b.price; });
+      var ranks = [];
+      for (var i = 0; i < count;) {
+        var end = i + 1;
+        while (end < count && prices[end].price === prices[i].price) end++;
+        var average = (i + end - 1) / 2;
+        while (i < end) ranks[prices[i++].index] = average;
+      }
+      var center = (count - 1) / 2;
+      var covariance = 0;
+      var timeVariance = 0;
+      var rankVariance = 0;
+      ranks.forEach(function (rank, i) {
+        var x = i - center;
+        var y = rank - center;
+        covariance += x * y;
+        timeVariance += x * x;
+        rankVariance += y * y;
+      });
+      return rankVariance ? 100 * covariance / Math.sqrt(timeVariance * rankVariance) : null;
+    }
+    return function (state, bar) {
+      var history = state ? state.history.slice(Math.max(0, state.history.length - size + 1)) : [];
+      history.push(sourcePrice(bar, source));
+      var values = lengths.map(function (n) { return rankedCorrelation(history, n); });
+      return { history: history, out: type === "rci" ? values[0] : values };
+    };
+  }
+
   function makeIndicator(type, params) {
     var p = params || {};
     var stepFn = null;
@@ -1627,7 +1719,7 @@
     } else if (type === "dmi") {
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
