@@ -1251,6 +1251,48 @@
   }
 
 
+  function volumeAndRangeStep(type, p) {
+    if (type !== "aroonosc" && type !== "eom" && type !== "chaikin") return null;
+    var length = Math.max(1, Math.min(400, Math.round(Number(p.length)) || (type === "chaikin" ? 3 : 14)));
+    if (type === "chaikin") {
+      var slowLength = Math.max(1, Math.min(400, Math.round(Number(p.slow)) || 10));
+      var step = additionalStudyStep("adl", {});
+      return function (state, bar) {
+        var adl = step(state && state.adl, bar);
+        var fast = emaApply(length, state && state.fast, adl.out);
+        var slow = emaApply(slowLength, state && state.slow, adl.out);
+        return { adl: adl, fast: fast, slow: slow, out: fast.out == null || slow.out == null ? null : fast.out - slow.out };
+      };
+    }
+    if (type === "eom") {
+      var divisor = Math.max(1, Number(p.divisor) || 10000);
+      return function (state, bar) {
+        var row = barHLC(bar);
+        var mid = (row.h + row.l) / 2;
+        var rawVolume = bar.v == null ? bar.volume : bar.v;
+        var volume = rawVolume == null ? NaN : Number(rawVolume);
+        var value = state && volume > 0 ? divisor * (mid - state.mid) * (row.h - row.l) / volume : NaN;
+        var average = smaApply(length, state && state.average, value);
+        return { mid: mid, average: average, out: average.out };
+      };
+    }
+    return function (state, bar) {
+      var rows = state ? state.rows.slice(Math.max(0, state.rows.length - length)) : [];
+      rows.push(barHLC(bar));
+      var out = null;
+      if (rows.length === length + 1) {
+        var high = 0;
+        var low = 0;
+        for (var i = 1; i < rows.length; i++) {
+          if (rows[i].h >= rows[high].h) high = i;
+          if (rows[i].l <= rows[low].l) low = i;
+        }
+        out = 100 * (high - low) / length;
+      }
+      return { rows: rows, out: out };
+    };
+  }
+
   function replayStudyStep(type, p) {
     var defaults = {"adratio":9,"cmo":9,"chop":14,"efi":13,"lsma":25,"mcginley":14,"trix":18,"ulcer":14,"trendstrength":14};
     if (!Object.prototype.hasOwnProperty.call(defaults, type)) return null;
@@ -1359,7 +1401,7 @@
     } else if (type === "dmi") {
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
