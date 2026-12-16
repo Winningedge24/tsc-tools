@@ -1114,6 +1114,60 @@
     };
   }
 
+  function additionalStudyStep(type, p) {
+    var length = Math.max(1, Math.min(400, Math.round(Number(p.length)) || (type === "cmf" ? 20 : type === "smma" ? 7 : 9)));
+    if (type === "smma") {
+      return function (state, bar) { return rmaApply(length, state, sourcePrice(bar, p.source || "close")); };
+    }
+    if (type === "dema" || type === "tema") {
+      return function (state, bar) {
+        var first = emaApply(length, state && state.first, sourcePrice(bar, p.source || "close"));
+        var second = emaApply(length, state && state.second, first.out);
+        var third = type === "tema" ? emaApply(length, state && state.third, second.out) : null;
+        var out = null;
+        if (second.out != null && (!third || third.out != null)) {
+          out = third ? 3 * first.out - 3 * second.out + third.out : 2 * first.out - second.out;
+        }
+        return { first: first, second: second, third: third, out: out };
+      };
+    }
+    if (type === "ao") {
+      return function (state, bar) {
+        var price = sourcePrice(bar, "hl2");
+        var fast = smaApply(5, state && state.fast, price);
+        var slow = smaApply(34, state && state.slow, price);
+        return { fast: fast, slow: slow, out: slow.out == null ? null : fast.out - slow.out };
+      };
+    }
+    if (type === "bop") {
+      return function (_, bar) {
+        var row = barHLC(bar);
+        return { out: row.h === row.l ? 0 : (row.c - sourcePrice(bar, "open")) / (row.h - row.l) };
+      };
+    }
+    if (type === "cmf" || type === "adl" || type === "obv" || type === "pvt" || type === "netvol") {
+      return function (state, bar) {
+        var row = barHLC(bar);
+        var rawVolume = bar.v != null ? bar.v : bar.volume;
+        var volume = rawVolume == null ? NaN : Number(rawVolume);
+        var previous = state ? state.close : row.c;
+        var direction = Math.sign(row.c - previous);
+        var flow = row.h === row.l && isFinite(volume) ? 0 : volume * (2 * row.c - row.h - row.l) / (row.h - row.l);
+        if (type === "cmf") {
+          var flows = smaApply(length, state && state.flows, flow);
+          var volumes = smaApply(length, state && state.volumes, volume);
+          return { flows: flows, volumes: volumes, out: isFinite(volume) && volumes.out > 0 && flows.out != null ? flows.out / volumes.out : null };
+        }
+        var delta = flow;
+        if (type === "obv" || type === "netvol") delta = direction * volume;
+        if (type === "pvt") delta = previous === 0 ? NaN : volume * (row.c - previous) / previous;
+        var total = (state ? state.total : 0) + (isFinite(delta) ? delta : 0);
+        return { close: row.c, total: total, out: isFinite(delta) ? (type === "netvol" ? delta : total) : null };
+      };
+    }
+    return null;
+  }
+
   function makeIndicator(type, params) {
     var p = params || {};
     var stepFn = null;
@@ -1139,7 +1193,7 @@
     } else if (type === "dmi") {
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
-    if (!stepFn) stepFn = extraStudyStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
