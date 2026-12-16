@@ -37,8 +37,11 @@
   var realData = null;
   var realMode = false;
   var playbookMode = false;
-  var structureMode = historical && new URLSearchParams(location.search).get("drill")==="structure";
-  if (structureMode) document.getElementById("game-title").textContent = "Noise or trend?";
+  var drill = new URLSearchParams(location.search).get("drill");
+  var entryMode = drill==="trend-breakout"?"breakout":"pullback";
+  var structureMode = route==="historical" && ["structure","pullback","trend-breakout"].includes(drill);
+  function structureTitle(){return "Noise or trend? · "+(entryMode==="breakout"?"Breakout":"Pullback");}
+  if (structureMode) { document.getElementById("game-title").textContent=structureTitle(); document.title=structureTitle()+" · TSC Tools"; }
   var playbookRules = document.getElementById('playbook-rules');
   var fileInput = document.getElementById("history-file");
   var importStatus = document.getElementById("history-status");
@@ -177,9 +180,7 @@
 
   const replayBox=document.getElementById("entry-replay");
   function showReplay(){
-    chart.breakout=replayEntry(chart,true);
-    chart.pullback=replayEntry(chart,false);
-    chart.plan=chart.breakout;
+    chart.plan=chart[entryMode]=replayEntry(chart,entryMode==="breakout");
   }
   function tradeResult(future,p){
     for(let i=p.bar-37;i<future.length;i++){
@@ -281,7 +282,7 @@
     add(base.bar,base.price,up?"Higher low":"Lower high");
     const guard="A close "+(up?"below ":"above ")+fmt(base.price)+" would break the "+last+".";
     if(sign*(close-peak.price)>0)
-      return finish("Price already closed "+beyond+fmt(peak.price)+". Breakout checks the next open. Pullback waits for a retest. "+guard);
+      return finish("Price already closed "+beyond+fmt(peak.price)+". I’d wait for a retest. "+guard);
     const after=bars.slice(peak.bar+1);
     if(after.some(b=>sign*(b.close-peak.price)>0))
       return finish("Price cleared "+fmt(peak.price)+" but came back inside. The breakout lost ground. "+guard);
@@ -462,7 +463,7 @@
       max = Math.max(max, chart.target, chart.failure);
     }
     if(!teaching && structureMode && answered){
-      for(const p of [chart.breakout,chart.pullback]){
+      for(const p of [chart.plan]){
         if(!p || !p.bar)continue;
         min=Math.min(min,p.stop,p.target);
         max=Math.max(max,p.stop,p.target);
@@ -731,10 +732,16 @@
     rules.hidden = !realMode || playbookMode || structureMode;
     document.getElementById("structure-rules").hidden = !structureMode;
     document.getElementById("structure-help").hidden = !structureMode;
-    if (realMode) document.getElementById("game-title").textContent = structureMode ? "Noise or trend?" : "Historical Price Action";
+    if (realMode) document.getElementById("game-title").textContent = structureMode ? structureTitle() : "Historical Price Action";
     playbookRules.hidden = !playbookMode;
     chartSource.textContent = realMode ? "Historical candles · 5 minutes" : "Simulated futures-style candles";
-    modeButton.value = structureMode ? "structure" : playbookMode ? "playbook" : realMode ? "breakout" : "simulated";
+    if(realMode) document.title=document.getElementById("game-title").textContent+" · TSC Tools";
+    if(structureMode){
+      tabs.querySelector("#mode-replay").dataset.view=entryMode;
+      document.getElementById("pullback-help").hidden=entryMode!=="pullback";
+      document.getElementById("structure-rules").textContent="What do the highlighted bars show at bar 36? "+(entryMode==="breakout"?"Replay checks for a close beyond the swing and a next open that holds.":"Replay checks for a bounce during a pullback or a retest after a break.")+" Only your chart read is scored.";
+    }
+    modeButton.value = structureMode ? (entryMode==="breakout"?"trend-breakout":"pullback") : playbookMode ? "playbook" : realMode ? "breakout" : "simulated";
     round = correct = streak = 0;
     reads = 0;
     showLevels();
@@ -866,6 +873,16 @@
     chart.swingGuide=swingLesson(chart);
     chart.setup=setupLesson(chart.candles,chart.marks,chart.answer,chart.focusIndex,chart.readStart,chart.poleEnd,chart.alignment,chart.confirmed);
     showReplay();
+    if(entryMode==="breakout" && !chart.plan.blocked){
+      const {high,low,side}=chart.plan, up=side>0, edge=up?high:low;
+      const clear=side*(chart.candles[35].close-edge)>0;
+      const beyond=(up?"above ":"below ")+priceFormat.format(edge);
+      const mark=chart.marks.find(m=>m.above===up && m.price===edge);
+      const index=mark?mark.bar:chart.candles.map(b=>up?b.high:b.low).lastIndexOf(edge);
+      chart.setup={decision:clear?"Check the next open.":"Wait for a break.",
+        text:clear?"Bar 36 closed "+beyond+". The next open must stay "+beyond+" for this drill.":"Look for a close "+beyond+". A wick alone doesn’t count. The next candle must open on the same side.",
+        points:[{index,price:edge,name:up?"Break above":"Break below"}]};
+    }
     if(chart.plan.blocked){
       chart.setup.decision="No trade.";
       chart.setup.text=chart.plan.blocked;
@@ -895,7 +912,7 @@
     const extra=chart.leg?"There was an impulse between bars "+(chart.leg.a+1)+" and "+(chart.leg.b+1)+". ":"";
     if(grade.points===0.5)line("You spotted a push.",extra);
     if(chart.plan.blocked && !chart.swingGuide)line("No trade.",chart.plan.blocked);
-    for(const name of ["breakout","pullback"]){
+    for(const name of [entryMode]){
       const p=chart[name], button=document.createElement("button");
       button.className="drill-next";
       button.type="button";
@@ -1157,7 +1174,8 @@
     var hasPlaybook = Object.values(data.playbook).some(function (group) { return group.length; });
     var hasBreakout = Object.values(data.groups).some(function (group) { return group.length; });
     structureMode = !!data.cutoffs.length && (structureMode || (!hasBreakout && !hasPlaybook));
-    modeButton.querySelector('[value="structure"]').disabled = !data.cutoffs.length;
+    modeButton.querySelector('[value="trend-breakout"]').disabled = !data.cutoffs.length;
+    modeButton.querySelector('[value="pullback"]').disabled = !data.cutoffs.length;
     playbookMode = !structureMode && !hasBreakout && hasPlaybook;
     modeButton.querySelector('[value="playbook"]').disabled = !hasPlaybook;
     modeButton.querySelector('[value="breakout"]').disabled = !hasBreakout;
@@ -1223,7 +1241,12 @@
   });
   modeButton.addEventListener("change", function () {
     if (!realData) return;
-    structureMode = modeButton.value === "structure";
+    structureMode = ["pullback","trend-breakout"].includes(modeButton.value);
+    if(structureMode)entryMode=modeButton.value==="pullback"?"pullback":"breakout";
+    const url=new URL(location.href);
+    if(structureMode)url.searchParams.set("drill",modeButton.value);
+    else url.searchParams.delete("drill");
+    window.history.replaceState(window.history.state,"",url);
     playbookMode = modeButton.value === "playbook";
     start(level);
   });

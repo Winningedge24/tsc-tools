@@ -852,6 +852,7 @@
             '<strong class="site-profile-name"></strong>' +
           '</div>' +
           '<a class="site-auth-item" data-profile-settings><span class="site-profile-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></svg></span>Settings</a>' +
+          '<a class="site-auth-item" data-profile-feedback><span class="site-profile-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M3 4h18v13H9l-6 4Z M7 9h10 M7 13h6"/></svg></span>Give feedback</a>' +
           '<a class="site-auth-item" data-profile-help><span class="site-profile-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.6 2.5c-1 .6-1.6 1.1-1.6 2.5m0 3h.01"/></svg></span>Help &amp; support</a>' +
           '<button type="button" class="site-auth-item" data-profile-logout><span class="site-profile-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5m5-12 4 4-4 4m-6-4h10"/></svg></span>Log out</button>' +
           '<p class="site-auth-sync" role="status" hidden></p>' +
@@ -875,6 +876,7 @@
     var settings = profilePopover.querySelector("[data-profile-settings]");
     settings.href = pageRoot + "settings/";
     profilePopover.querySelector("[data-profile-help]").href = pageRoot + "help/";
+    profilePopover.querySelector("[data-profile-feedback]").href = pageRoot + "help/#feedback";
     var logout = profilePopover.querySelector("[data-profile-logout]");
     var logoutStatus = profilePopover.querySelector("[role='status']");
 

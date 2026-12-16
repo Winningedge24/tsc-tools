@@ -9,15 +9,15 @@
   <link rel="stylesheet" href="../assets/site.css?v=19">
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
-  <link rel="stylesheet" href="game.css?v=13">
+  <link rel="stylesheet" href="game.css?v=14">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer src="../backtest/store.js?v=25"></script>
-  <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
+  <script defer blocking="render" src="../assets/site-nav.js?v=38"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="patterns.js?v=1"></script>
   <script defer src="history.js?v=9"></script>
   <script defer src="coach.js?v=1"></script>
-  <script defer src="game.js?v=26"></script>
+  <script defer src="game.js?v=27"></script>
   <link rel="stylesheet" href="swings.css?v=1">
   <script defer src="swings.js?v=3"></script>
 </head>
@@ -86,7 +86,7 @@
           <h2>Historical Price Action</h2>
           <p>Read real candles, choose an outcome or skip, and review the next 12 bars.</p>
         </a>
-        <a class="drill-card game-link" href="?mode=historical&amp;drill=structure">
+        <a class="drill-card game-link" href="?mode=historical&amp;drill=pullback">
           <svg class="game-cover" viewBox="0 0 600 260" aria-hidden="true">
             <defs><pattern id="gridNoise" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#233d55"/></pattern></defs>
             <rect width="600" height="260" fill="url(#gridNoise)"/>
@@ -95,8 +95,19 @@
             <path d="M330 212L378 136 407 166 464 82 494 110 564 31" fill="none" stroke="#43dfbf" stroke-width="7" stroke-linejoin="round"/>
             <g fill="#ecfffb"><circle cx="378" cy="136" r="8"/><circle cx="407" cy="166" r="8"/><circle cx="464" cy="82" r="8"/><circle cx="494" cy="110" r="8"/></g>
           </svg>
-          <h2>Noise or trend?</h2>
-          <p>Read a random stretch of your CSV. Spot a trend, a strong push, a flag, a pennant or mixed signals.</p>
+          <h2>Noise or trend? · Pullback</h2>
+          <p>Read the trend, then see whether a dip or rally gave a second chance to enter.</p>
+        </a>
+        <a class="drill-card game-link" href="?mode=historical&amp;drill=trend-breakout">
+          <svg class="game-cover" viewBox="0 0 600 260" aria-hidden="true">
+            <rect width="600" height="260" fill="#102134"/>
+            <path d="M30 108H570" stroke="#ffd178" stroke-dasharray="12 9" stroke-width="4"/>
+            <path d="M25 221L100 140 150 191 227 108 283 162 344 109 390 133 433 94" fill="none" stroke="#75d5ff" stroke-width="7"/>
+            <path d="M433 94L478 47 512 72 569 23" fill="none" stroke="#45d8a2" stroke-width="8"/>
+            <circle cx="418" cy="108" r="10" fill="#ffd178"/>
+          </svg>
+          <h2>Noise or trend? · Breakout</h2>
+          <p>Read the trend, then see if price closed beyond a key level and held at the next open.</p>
         </a>
       </div>
     </section>
@@ -136,8 +147,8 @@
         <small>Score 6 of 8 to unlock the next level.</small>
       </div>
       <select id="history-mode" aria-label="Historical drill" hidden>
-        <option value="structure">Noise or trend?</option>
-        <option value="breakout">Historical breakout</option>
+        <option value="pullback">Trend · Pullback</option><option value="trend-breakout">Trend · Breakout</option>
+        <option value="breakout">Historical breakout · Targets</option>
         <option value="playbook">Uptrend playbook</option>
       </select>
       <p id="structure-rules" hidden>What structure do you see in the highlighted bars at bar 36? Mixed means the direction is unclear. The next 12 bars show what happened afterward and don’t affect your score.</p>
@@ -145,7 +156,7 @@
         <p>These are practice rules. Real charts can fit more than one description. We check each wick against two bars on each side. To count as a larger swing, a close must move away by at least one average candle height within four bars before price passes the wick. We average high minus low across the 36 visible bars. If two peaks qualify without a dip between them, we keep the higher one. For dips we keep the lower one. We use the latest two of each. Open circles on the reveal show turns we left out.</p>
         <p>First we check for a strong push followed by a pause. A flag slopes back with roughly parallel sides. A pennant gets narrower. Both can follow a rise or a fall. For the edges of a tight pause we use smaller local turns.</p>
         <p>Two higher peaks and higher dips in the highlighted area show an uptrend. Lower peaks and lower dips show a downtrend. A close through the latest higher dip or lower peak breaks that structure. The broader move and two consecutive closes beyond the earlier swing help assess follow-through without changing the grade. A net move of two average candle heights or less across bars 1–36 counts as limited progress.</p>
-        <p>Setup looks for an early sign that a pullback may be ending. In an uptrend, the last close must clear the prior candle’s high. In a downtrend, it must fall below the prior candle’s low. The coach considers a pullback only when the broader move supports it and two closes confirmed the previous swing break. The drill compares the distance to the previous extreme with the distance back to the pullback wick at bar 36. It requires at least equal room before costs. This practice filter has not been tested for profitability.</p><p>Both entries require a confirmed trend at bar 36. Mixed charts and isolated impulse legs are observation only. Flags and pennants require a matching confirmed trend that held through the pause. A later breakout cannot change that decision. Breakout tests the next open after a close beyond the swing or pause. Pullback tests a qualifying trend bounce before the break, or waits for a later candle to touch the broken level and close back beyond it. Both use the next open if it holds. Stops use the breakout candle, pullback extreme or retest wick. Targets are one risk unit away. Both simulations exclude costs.</p>
+        <p id="pullback-help">Setup looks for an early sign that a pullback may be ending. In an uptrend, the last close must clear the prior candle’s high. In a downtrend, it must fall below the prior candle’s low. The coach considers a pullback only when the broader move supports it and two closes confirmed the previous swing break. The drill compares the distance to the previous extreme with the distance back to the pullback wick at bar 36. It requires at least equal room before costs. This practice filter has not been tested for profitability.</p><p>Both entries require a confirmed trend at bar 36. Mixed charts and isolated impulse legs are observation only. Flags and pennants require a matching confirmed trend that held through the pause. A later breakout cannot change that decision. Breakout tests the next open after a close beyond the swing or pause. Pullback tests a qualifying trend bounce before the break, or waits for a later candle to touch the broken level and close back beyond it. Both use the next open if it holds. Stops use the breakout candle, pullback extreme or retest wick. Targets are one risk unit away. Both simulations exclude costs.</p>
         <p>Half credit keeps your streak. Inside the highlighted bars, we look for 3–10 moves between closes with at least three in the same direction. The net move must cover three average candle heights and at least 80% of total travel. The dashed line marks the strongest qualifying leg. Earn 1 point for the highlighted structure or ½ for a qualifying impulse inside it. Skip is unscored. After a mixed read, we check for a close beyond the highest wick or lowest wick in the highlighted bars.</p>
         <p>For an impulse, we check the last six moves and the whole chart. Price must move at least three average bars. If it travels 10 points in all, it must end at least 7 points from where it started. Everything else counts as mixed.</p>
       </details>
@@ -162,8 +173,7 @@
         <button type="button" data-view="highs">Highs</button>
         <button type="button" data-view="lows">Lows</button>
         <button type="button" data-view="setup">Setup</button>
-        <button type="button" data-view="breakout">Breakout</button>
-        <button type="button" data-view="pullback">Pullback</button>
+        <button type="button" id="mode-replay" data-view="pullback">Replay</button>
       </div>
       <div class="drill-chart">
         <canvas id="chart" role="img" aria-label="Candlestick chart for the current round"></canvas>
@@ -187,6 +197,7 @@
       </div>
     </section>
     </div>
+    <p style="text-align:center"><a class="btn" href="../help/#feedback">Give feedback</a></p>
   </main>
 </body>
 </html>
