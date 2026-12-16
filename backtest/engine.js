@@ -1785,6 +1785,45 @@
     };
   }
 
+  function rateCompositeStep(type, p) {
+    if (type !== "kst" && type !== "specialk" && type !== "dpo") return null;
+    var source = p.source || "close";
+    if (type === "dpo") {
+      var length = Math.max(1, Math.min(400, Math.round(Number(p.length)) || 21));
+      var lag = Math.floor(length / 2) + 1;
+      return function (state, bar) {
+        var price = sourcePrice(bar, source);
+        var average = smaApply(length, state && state.average, price);
+        var averages = state ? state.averages.slice(-lag) : [];
+        averages.push(average.out);
+        var past = averages.length > lag ? averages[0] : null;
+        return { average: average, averages: averages, out: past == null ? null : price - past };
+      };
+    }
+    var rocLengths = type === "kst" ? [10, 15, 20, 30] : [10, 15, 20, 30, 40, 65, 75, 100, 195, 265, 390, 530];
+    var averages = type === "kst" ? [10, 10, 10, 15] : [10, 10, 10, 15, 50, 65, 75, 100, 130, 130, 130, 195];
+    var signalLength = Math.max(1, Math.min(400, Math.round(Number(p.signal)) || 9));
+    var longest = rocLengths[rocLengths.length - 1];
+    return function (state, bar) {
+      var price = sourcePrice(bar, source);
+      var prices = state ? state.prices.slice(-longest) : [];
+      prices.push(price);
+      var total = 0;
+      var valid = true;
+      var parts = rocLengths.map(function (lag, i) {
+        var old = prices[prices.length - lag - 1];
+        var roc = old ? 100 * (price / old - 1) : NaN;
+        var part = smaApply(averages[i], state && state.parts[i], roc);
+        if (part.out == null) valid = false;
+        else total += (i % 4 + 1) * part.out;
+        return part;
+      });
+      if (type === "specialk") return { prices: prices, parts: parts, out: valid ? total : null };
+      var signal = smaApply(signalLength, state && state.signal, valid ? total : NaN);
+      return { prices: prices, parts: parts, signal: signal, out: [valid ? total : null, signal.out] };
+    };
+  }
+
   function makeIndicator(type, params) {
     var p = params || {};
     var stepFn = null;
@@ -1810,7 +1849,7 @@
     } else if (type === "dmi") {
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
