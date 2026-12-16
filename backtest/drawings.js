@@ -1198,6 +1198,7 @@
       }
       ctx.restore();
       if (selected) drawHandles(selected);
+      if(opts.onRendered)opts.onRendered();
     }
 
     function distSeg(px, py, x1, y1, x2, y2) {
@@ -2008,6 +2009,7 @@
         return sel && sel.color ? sel.color : state.color;
       },
       render: render,
+      previewItems: function(items){state.items=items;render();},
       pointerDown: pointerDown,
       pointerMove: pointerMove,
       pointerUp: pointerUp,

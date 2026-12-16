@@ -172,6 +172,38 @@
     DRAW_GROUPS.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
   }
 
+  if(extras){
+    const g=Object.fromEntries(DRAW_GROUPS.map(x=>[x.id,x]));
+    for(const group of DRAW_GROUPS)for(const tool of group.tools)tool[3]=group.label;
+    for(const [to,from] of [["trend","forks"],["fib","gann"],["patterns","waves"],["brush","geo"]]){
+      g[to].tools.push(...g[from].tools);
+      DRAW_GROUPS.splice(DRAW_GROUPS.indexOf(g[from]),1);
+    }
+    g.cursor.tools.push(["eraser","eraser","Eraser","Cursors"]);
+    g.brush.label="Brushes & shapes";
+    const marks=g.markers.tools;
+    for(const t of marks.slice())if(t[0].endsWith("mark")){
+      marks.splice(marks.indexOf(t),1);t[3]="Arrows";g.brush.tools.push(t);
+    }
+    marks.sort((a,b)=>Number(b[0]==="smile")-Number(a[0]==="smile"));
+    const paths={
+      crosshair:"M12 1V9M12 15V23M1 12H9M15 12H23",
+      trend:"M4 18L19 4M5 20a2 2 0 1 1-4 0a2 2 0 1 1 4 0M23 3a2 2 0 1 1-4 0a2 2 0 1 1 4 0",
+      fib:"M1 3H23M1 9H17M21 9H23M1 15H23M1 21H3M7 21H23M21 9a2 2 0 1 1-4 0a2 2 0 1 1 4 0M7 21a2 2 0 1 1-4 0a2 2 0 1 1 4 0",
+      long:"M5 4H22M2 12H14M6 20H22M5 4a2 2 0 1 1-4 0a2 2 0 1 1 4 0M18 12a2 2 0 1 1-4 0a2 2 0 1 1 4 0M6 20a2 2 0 1 1-4 0a2 2 0 1 1 4 0",
+      brush:"M1 19Q4 19 6 13C10 4 19 2 13 11S3 22 5 16Q9 10 14 14T23 9",
+      text:"M5 7V4H19V7M12 4V20M9 20H15",
+      smile:"M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0M8 10V9M16 10V9M7 15Q12 21 17 15",
+      measure:"M1 16L16 1L23 8L8 23ZM5 12L8 15M9 8L12 11M13 4L16 7",
+      zoom:"M17 9a8 8 0 1 1-16 0a8 8 0 1 1 16 0M15 15L23 23M5 9H13M9 5V13",
+      magnet:"M4 21V10a8 8 0 0 1 16 0V21H15V10a3 3 0 0 0-6 0V21ZM4 16H9M15 16H20",
+      link:"M8 16L16 8M10 6L13 3A5.65 5.65 0 0 1 21 11L18 14M14 18L11 21A5.65 5.65 0 0 1 3 13L6 10",
+      trash:"M3 5H21M9 5V2H15V5M5 5L6 22H18L19 5M10 9V18M14 9V18",
+      focus:"M2 3V21M22 3V21M12 5Q13 11 17 12Q13 13 12 19Q11 13 7 12Q11 11 12 5Z"
+    };
+    for(const [id,path] of Object.entries(paths))ICONS[id]='<path d="'+path+'"/>';
+    ICONS.xabcd='<path d="M3 19L6 4L18 18L21 5L3 19"/>'+[[3,19],[6,4],[18,18],[21,5],[12,12]].map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="2" fill="var(--bg)"/>').join("");
+  }
   function create(deps) {
     var $ = deps.$;
     var S = deps.S;
@@ -4387,9 +4419,10 @@
       }
       var active = drawings ? drawings.getTool() : "select";
       menu.scrollTop=0;
-      menu.innerHTML = group.tools.map(function (tool) {
+      menu.innerHTML = group.tools.map(function (tool,i) {
+        var heading=!i||tool[3]!==group.tools[i-1][3]?'<div class="bt-section">'+tool[3]+'</div>':"";
         var on = tool[0] === active;
-        return '<button type="button" role="menuitem" data-tool="' + tool[0] + '" class="' + (on ? "is-on" : "") + '" aria-pressed="' + (on ? "true" : "false") + '">' + icon(tool[1]) + "<span>" + tool[2] + "</span></button>";
+        return heading+'<button type="button" role="menuitem" data-tool="' + tool[0] + '" class="' + (on ? "is-on" : "") + '" aria-pressed="' + (on ? "true" : "false") + '">' + icon(tool[1]) + "<span>" + tool[2] + "</span></button>";
       }).join("");
       menu.hidden = false;
       menu.setAttribute("aria-label", group.tools[0][2]);
@@ -4484,6 +4517,7 @@
       if (!host || host.childNodes.length) return;
       var html = '<div class="bt-rail">';
       DRAW_GROUPS.forEach(function (group) { html += railMain(group); });
+      html+='<span class="bt-rail-sep"></span><button type="button" class="bt-tool" data-action="focus" title="Maximize or restore price chart" aria-label="Maximize or restore price chart">'+icon("focus")+'</button>';
       html += '<button type="button" class="bt-tool" data-tool="measure" aria-pressed="false" title="Ruler" aria-label="Ruler">' + icon("measure") + "</button>";
       html += '<button type="button" class="bt-tool" data-tool="zoom" aria-pressed="false" title="Zoom in" aria-label="Zoom in">' + icon("zoom") + "</button>";
       html += '<span class="bt-rail-sep"></span>';
@@ -4491,8 +4525,7 @@
       html += '<button type="button" class="bt-tool" data-action="stay" aria-pressed="false" title="Stay in drawing mode" aria-label="Stay in drawing mode">' + icon("stay") + "</button>";
       html += '<button type="button" class="bt-tool" data-action="lock" aria-pressed="false" title="Lock all drawings" aria-label="Lock all drawings">' + icon("unlock") + "</button>";
       html += '<button type="button" class="bt-tool" data-action="hide" aria-pressed="false" title="Hide all drawings" aria-label="Hide all drawings">' + icon("eyebrush") + "</button>";
-      html += '<span class="bt-rail-sep"></span>';
-      html += '<button type="button" class="bt-tool bt-tool-eraser" data-tool="eraser" aria-pressed="false" title="Eraser" aria-label="Eraser">' + icon("eraser") + "</button>";
+      html+='<button type="button" class="bt-tool" data-action="link" aria-pressed="false" title="Mirror drawings on chart 2" aria-label="Mirror drawings on chart 2">'+icon("link")+'</button><span class="bt-rail-sep"></span>';
       html += '<button type="button" class="bt-tool bt-clear" data-action="clear" title="Remove drawings" aria-label="Remove drawings">' + icon("trash") + "</button>";
       html += '<label class="bt-swatch" title="Drawing color"><input id="draw-color" type="color" value="' + theme().accent + '" aria-label="Drawing color"></label>';
       html += "</div>";
@@ -4509,7 +4542,7 @@
         }
         return [];
       }
-      const names={trend:"Trend lines",geo:"Shapes",proj:"Positions & ranges",fib:"Fibonacci"};
+      const names={trend:"Trend lines",geo:"Shapes",proj:"Positions & ranges",fib:"Fib & Gann"};
       return DRAW_GROUPS.filter(g=>g.id!=="cursor").map(g=>({id:g.id,label:names[g.id]||g.label,tools:of(g.id)}))
         .concat([{id:"tools",label:"Tools",tools:of("cursor").concat([["measure","measure","Ruler"],["zoom","zoom","Zoom in"]])}]);
     }
@@ -4570,7 +4603,33 @@
       });
     }
 
+    var linked=false, mirror=null, mirrorQueued=false, mirrorRows=[];
+    function refreshMirror(){
+      if(!linked||!extra||!extra.chart||!drawings||mirrorQueued)return;
+      mirrorQueued=true;
+      window.requestAnimationFrame(function(){
+        mirrorQueued=false;
+        if(!linked||!extra.chart||!extra.series)return;
+        if(!mirror){
+          var canvas=document.createElement("canvas");
+          canvas.className="bt-draw";canvas.style.pointerEvents="none";
+          $("plot-b").appendChild(canvas);
+          mirror=window.TscBacktestDraw.create({canvas:canvas,getChart:()=>extra.chart,getSeries:()=>extra.series,
+            getRows:()=>mirrorRows,chartTime:deps.time.chartTime,chartTimeToUtc:deps.time.chartTimeToUtc,getSpec:deps.spec,
+            getInk:()=>theme().ink,font:theme().font});
+        }
+        mirror.previewItems(drawings.getHidden()?[]:drawings.exportItems());
+      });
+    }
     function runDrawAction(action) {
+      if(action==="focus"){applyMaximize({what:"plot",id:"a"});return;}
+      if(action==="link"){
+        linked=!linked;
+        var btn=document.querySelector('#toolbar [data-action="link"]');
+        btn.classList.toggle("is-on",linked);btn.setAttribute("aria-pressed",String(linked));
+        if(!linked&&mirror)mirror.previewItems([]);
+        refreshMirror();return;
+      }
       if (!drawings || !action) return;
       if (action === "magnet") drawings.setMagnet(!drawings.getMagnet());
       else if (action === "stay" && drawings.setStay) drawings.setStay(!drawings.getStay());
@@ -4722,7 +4781,7 @@
       if (drawings || !window.TscBacktestDraw || !$("draw-layer")) return;
       var look = theme();
       drawings = window.TscBacktestDraw.create({
-        canvas: $("draw-layer"),
+        canvas: $("draw-layer"),onRendered:refreshMirror,
         getChart: function () { return S.chart; },
         getSeries: function () { return S.candle; },
         getRows: function () { return S.painted; },
@@ -9347,7 +9406,7 @@
           }
           if (btn.classList.contains("bt-rail-main")) {
             selectTool(btn.getAttribute("data-tool"));
-            if (!document.body.classList.contains("bt-mobile-replay")) openFlyout(btn.getAttribute("data-group"), btn.parentNode || btn);
+            closeFlyout();
             return;
           }
           if (btn.getAttribute("data-tool")) {
@@ -9745,7 +9804,7 @@
     function commitExtraPrice(from, to) {
       if (!(to > from) || !extra.chart) return;
       extra.priceLock = { from: from, to: to };
-      pushExtraLock();
+      pushExtraLock();refreshMirror();
       var node = $("chart-b");
       if (node) node.dataset.priceSpan = from.toFixed(4) + ":" + to.toFixed(4);
     }
@@ -9951,6 +10010,7 @@
       options.width = width;
       options.height = height;
       extra.chart = LightweightCharts.createChart(el, options);
+      extra.chart.timeScale().subscribeVisibleLogicalRangeChange(refreshMirror);
       mountExtraSeries();
       bindExtraGestures();
       if (window.ResizeObserver) {
@@ -9958,6 +10018,7 @@
           var w = el.clientWidth;
           var h = el.clientHeight;
           if (w > 0 && h > 0 && extra.chart) extra.chart.resize(w, h);
+          refreshMirror();
         }).observe(el);
       }
     }
@@ -9966,6 +10027,8 @@
       if (extra.chart) {
         try { extra.chart.remove(); } catch (err) { /* gone */ }
       }
+      if(mirror)mirror.previewItems([]);
+      mirrorRows=[];
       extra.chart = null;
       extra.series = null;
       extra.volume = null;
@@ -10065,6 +10128,7 @@
       }
       extra.painted = extra.candles ? extra.candles.length : 0;
       extra.rowCount = rows.length;
+      mirrorRows=rows;refreshMirror();
       paintExtraOverlays(rows);
       if (!extra.fitted && rows.length) {
         extra.fitted = true;

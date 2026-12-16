@@ -10123,3 +10123,19 @@ body.bt-mode-replay:not(.bt-mobile-replay) .bt-ind-scrollbar-thumb {
   }
   body.app-phone[data-page="backtest"] .app-tabs { display: none; }
 }
+
+/* Drawing rail */
+body:not(.bt-mobile-replay) #toolbar{width:52px;padding:7px 0;scrollbar-width:none;overflow-y:auto;overflow-x:hidden;background:var(--surface)}
+#toolbar::-webkit-scrollbar{display:none}
+body:not(.bt-mobile-replay) #toolbar .bt-rail{gap:4px;flex:none}
+body:not(.bt-mobile-replay) #toolbar .bt-rail-item{height:34px;flex:none}
+body:not(.bt-mobile-replay) #toolbar .bt-tool{width:34px;height:34px;min-height:34px;min-width:34px;flex:none;color:var(--ink);border:0;border-radius:6px;padding:5px;background:transparent}
+body:not(.bt-mobile-replay) #toolbar .bt-tool:is(:hover,.is-on,:focus-visible){background:rgba(130,135,145,.18)}
+body:not(.bt-mobile-replay) #toolbar .bt-tool[data-action="link"].is-on{background:#252628;color:white;outline:1px solid var(--muted)}
+body:not(.bt-mobile-replay) #toolbar .bt-tool svg{width:23px;height:23px;stroke-width:1.2}
+#toolbar .bt-rail-arrow{opacity:0;width:11px;right:0}
+#toolbar .bt-rail-item:is(:hover,:focus-within) .bt-rail-arrow,#toolbar .bt-rail-arrow[aria-expanded=true]{opacity:1}
+#toolbar .bt-rail-sep{width:34px;margin:3px 0;flex:none}
+#draw-flyout .bt-section{font-size:11px;font-weight:600;text-transform:uppercase;color:var(--muted);padding:10px 12px 5px}
+#draw-flyout{min-width:min(275px,85vw);overscroll-behavior:contain}
+@media(hover:none){#toolbar .bt-rail-arrow{opacity:1}}
