@@ -10,6 +10,11 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    autovwap: { label: "Auto VWAP", length: 100, source: "hlc3", pane: false, inputs: {anchor: 0, bandMode: 0, mult: 1, bandTwo: 2, bandThree: 3}, plots: ["VWAP", "Upper 1", "Lower 1", "Upper 2", "Lower 2", "Upper 3", "Lower 3"] },
+    autofib: {"label":"Auto Fib","length":10,"source":"","pane":false,"inputs":{"mult":3,"reverse":0},"plots":["0","0.236","0.382","0.5","0.618","0.786","1"]},
+    fibext: {"label":"Auto Fib Ext","length":10,"source":"","pane":false,"inputs":{"mult":3,"reverse":0},"plots":["0","0.618","1","1.618","2","2.618"]},
+    pitchfork: {"label":"Pitchfork","length":10,"source":"","pane":false,"inputs":{"pitchType":0},"plots":["Upper","Median","Lower"]},
+    technicalrating: { label: "Tech Ratings", length: 0, source: "", pane: true, plots: ["Overall", "Moving Averages", "Oscillators"] },
     linreg: {"label":"Linear Reg","length":100,"source":"close","pane":false,"inputs":{"mult":2,"lowerMult":2},"plots":["Upper","Regression","Lower"]},
     bbbars: {"label":"Bollinger Bars","length":0,"source":"","pane":false,"inputs":{},"plots":[]},
     woodies: {"label":"Woodies CCI","length":14,"source":"hlc3","pane":true,"inputs":{"fast":6},"plots":["CCI","Turbo CCI","Histogram"]},
@@ -106,6 +111,11 @@
   }
 
   var CATALOG = [
+    { type: "autovwap", name: "VWAP Auto Anchored", search: "vwap auto anchored", pane: false, blurb: "VWAP from a rolling extreme or calendar period" },
+    { type: "autofib", name: "Auto Fib Retracement", search: "auto fib retracement auto fib", pane: false, blurb: "Calculated from confirmed replay pivots" },
+    { type: "fibext", name: "Auto Fib Extension", search: "auto fib extension auto fib ext", pane: false, blurb: "Calculated from confirmed replay pivots" },
+    { type: "pitchfork", name: "Auto Pitchfork", search: "auto pitchfork pitchfork", pane: false, blurb: "Calculated from confirmed replay pivots" },
+    { type: "technicalrating", name: "Technical Ratings", search: "technical ratings buy sell oscillators moving averages", pane: true, blurb: "Aggregate trend and oscillator ratings on the replay timeframe" },
     { type: "linreg", name: "Linear Regression", search: "linear regression linear reg", pane: false, blurb: "Regression channel over recent bars" },
     { type: "bbbars", name: "Bollinger Bars", search: "bollinger bars bollinger bars", pane: false, blurb: "Candles with full-width wicks" },
     { type: "woodies", name: "Woodies CCI", search: "woodies cci woodies cci", pane: true, blurb: "Two CCI lengths and a histogram" },
@@ -676,7 +686,9 @@
       var extra = extraStudy(type);
       if (extra && extra.plots && extra.plots.length) {
         return extra.plots.map(function (label, i) {
-          return makePlot("output" + i, label, [color, color2, color3, "#5874b7", "#8c53ac"][i % 5], 2, label === "Histogram");
+          var plot = makePlot("output" + i, label, [color, color2, color3, "#5874b7", "#8c53ac"][i % 5], 2, label === "Histogram");
+          if (type === "autovwap" && i > 2) plot.visible = false;
+          return plot;
         });
       }
       if (type === "bb" || type === "kc" || type === "donchian") {
@@ -3020,7 +3032,7 @@
 
     function studyKey(study) {
       var p = study.params || {};
-      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.volumeMode || 0, p.leftBars || 0, p.rightBars || 0, p.minimum || 0, p.showHidden || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || "", study.type === "hv" ? S.tf : ""].join("|");
+      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.bandMode || 0, p.bandTwo || 0, p.bandThree || 0, p.volumeMode || 0, p.reverse || 0, p.pitchType || 0, p.leftBars || 0, p.rightBars || 0, p.minimum || 0, p.showHidden || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || "", study.type === "hv" || study.type === "autovwap" ? S.tf : ""].join("|");
     }
 
     function fullStudy(study, all) {
@@ -3095,7 +3107,7 @@
         return hit.values;
       }
       var params = study.params || {};
-      if (study.type === "hv") {
+      if (study.type === "hv" || study.type === "autovwap") {
         var tf = engine.TIMEFRAMES.find(function (item) { return item.id === S.tf; });
         params = Object.assign({}, params, { barDays: tf ? tf.ms / 86400000 : 1 });
       }
@@ -3230,6 +3242,75 @@
       try { series.setData(data); } catch (err2) { /* keep the previous frame */ }
       var last = data.length ? data[data.length - 1] : null;
       seriesFeed[key] = { gen: generation, n: data.length, time: last ? last.time : null };
+    }
+
+    function autoSwingStudy(type) {
+      return type === "autofib" || type === "fibext" || type === "pitchfork";
+    }
+
+    function paintAutoSwing(study, pivots, view, rows) {
+      var slot = slots[study.id];
+      if (!pivots || !studyShown(study) || rows.length < 2) {
+        slot.series.forEach(function (series) { series.setData([]); });
+        return;
+      }
+      var indexes = pivots.map(function (point) {
+        for (var i = 0; i < view.length; i++) {
+          if (view[i].t >= point.time) return i;
+        }
+        return rows.length - 1;
+      });
+      var end = rows.length - 1;
+      if (study.type === "pitchfork") {
+        var a = pivots[0].price, b = pivots[1].price, c = pivots[2].price;
+        var ax = indexes[0], bx = indexes[1], cx = indexes[2];
+        var midpointX = (bx + cx) / 2;
+        var midpointY = (b + c) / 2;
+        var originX = ax;
+        var originY = a;
+        if (study.params.pitchType === 1) originY = (a + b) / 2;
+        if (study.params.pitchType === 2) {
+          originX = (ax + bx) / 2;
+          originY = (a + b) / 2;
+        }
+        if (study.params.pitchType === 3) {
+          originX = bx;
+          originY = b;
+          midpointX = cx;
+          midpointY = c;
+        }
+        var slope = midpointX === originX ? 0 : (midpointY - originY) / (midpointX - originX);
+        var through = [[bx, b], [originX, originY], [cx, c]];
+        through.sort(function (aPoint, bPoint) {
+          return (bPoint[1] - slope * bPoint[0]) - (aPoint[1] - slope * aPoint[0]);
+        });
+        slot.series.forEach(function (series, i) {
+          var start = Math.floor(through[i][0]);
+          var data = end > start && study.plots[i].visible !== false ? [
+            { time: rows[start].time, value: through[i][1] + slope * (start - through[i][0]) },
+            { time: rows[end].time, value: through[i][1] + slope * (end - through[i][0]) }
+          ] : [];
+          series.setData(data);
+        });
+        return;
+      }
+      var last = pivots.length - 1;
+      var endPivot = pivots[last].price;
+      var base = study.type === "autofib" ? endPivot : pivots[last - 1].price;
+      var origin = study.type === "autofib" ? pivots[last - 1].price : pivots[last - 2].price;
+      var delta = study.type === "autofib" ? origin - base : base - origin;
+      if (study.params.reverse) {
+        if (study.type === "autofib") endPivot = origin;
+        delta = -delta;
+      }
+      slot.series.forEach(function (series, i) {
+        var start = indexes[study.type === "autofib" ? last - 1 : last];
+        var level = endPivot + delta * Number(study.plots[i].label);
+        series.setData(end > start && study.plots[i].visible !== false ? [
+          { time: rows[start].time, value: level },
+          { time: rows[end].time, value: level }
+        ] : []);
+      });
     }
 
     function paintLinearRegression(study, rows) {
@@ -3449,6 +3530,27 @@
         S.studyCache[study.id] = values || [];
         if (!values) return;
         var gen = (studyMemo[studyKey(study)] || {}).generation || 0;
+        if (study.type === "autovwap") {
+          var lastAnchor = values.length ? values[values.length - 1] : null;
+          var anchorTime = lastAnchor ? lastAnchor.anchor : null;
+          var resetKey = String(anchorTime);
+          slot.series.forEach(function (series, i) {
+            var visible = show && study.plots[i].visible !== false;
+            var pickAnchored = function (point) {
+              return point && point.anchor === anchorTime ? point[i] : null;
+            };
+            commitSeries(study.id, i, series, dataLive && visible && slot.anchorKey === resetKey, gen,
+              visible ? tailPoints(rows, values, off, pickAnchored, null) : null, function () {
+                return visible ? overlayPoints(rows, values, pickAnchored, off) : [];
+              });
+          });
+          slot.anchorKey = resetKey;
+          return;
+        }
+        if (autoSwingStudy(study.type)) {
+          paintAutoSwing(study, values[values.length - 1], view, rows);
+          return;
+        }
         if (study.type === "zigzag") {
           var pivots = [];
           if (show && study.plots[0].visible !== false) {
@@ -4312,9 +4414,24 @@
       if (study.type === "eom") html += numField("divisor", "Divisor", p.divisor, "1", "1", "1000000000");
       var extra = extraStudy(study.type);
       if (extra && extra.inputs) {
-        var labels = { slow: study.type === "stochrsi" ? "RSI length" : study.type === "pivothl" ? "Right bars" : study.type === "ichimoku" ? "Base length" : "Slow length", fast: study.type === "woodies" ? "Turbo length" : study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", smooth: "Smoothing length", atr: "ATR length", leftBars: "Pivot left", rightBars: "Pivot right", minimum: "Minimum range", start: "Start", increment: "Increment", maximum: study.type === "rsidiv" ? "Maximum range" : "Maximum", firstShift: study.type === "ichimoku" ? "Displacement" : "Jaw offset", secondShift: "Teeth offset", thirdShift: "Lips offset", second: "MA 2 length", third: study.type === "ichimoku" ? "Leading span B length" : "MA 3 length", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", lowerMult: "Lower deviation", mult: study.type === "envelope" || study.type === "zigzag" ? "Percent" : study.type === "linreg" ? "Upper deviation" : "Multiplier" };
+        var labels = { slow: study.type === "stochrsi" ? "RSI length" : study.type === "pivothl" ? "Right bars" : study.type === "ichimoku" ? "Base length" : "Slow length", fast: study.type === "woodies" ? "Turbo length" : study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", smooth: "Smoothing length", atr: "ATR length", leftBars: "Pivot left", rightBars: "Pivot right", minimum: "Minimum range", start: "Start", increment: "Increment", maximum: study.type === "rsidiv" ? "Maximum range" : "Maximum", firstShift: study.type === "ichimoku" ? "Displacement" : "Jaw offset", secondShift: "Teeth offset", thirdShift: "Lips offset", second: "MA 2 length", third: study.type === "ichimoku" ? "Leading span B length" : "MA 3 length", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", bandTwo: "Band 2 multiplier", bandThree: "Band 3 multiplier", lowerMult: "Lower deviation", mult: study.type === "envelope" || study.type === "zigzag" ? "Percent" : study.type === "linreg" ? "Upper deviation" : "Multiplier" };
         Object.keys(extra.inputs).forEach(function (key) {
-          if (key === "showHidden") {
+          if (key === "bandMode" || (key === "anchor" && study.type === "autovwap")) {
+            var items = key === "bandMode" ? ["Standard deviation", "Percentage"] : ["Auto", "Week", "Month", "Highest high", "Lowest low", "Highest volume", "Session", "Quarter", "Year", "Decade", "Century"];
+            html += '<label class="bt-ind-row"><span>' + (key === "bandMode" ? "Bands calculation" : "Anchor period") + '</span><select data-in="' + key + '">' +
+              items.map(function (name, i) { return '<option value="' + i + '"' + (p[key] === i ? " selected" : "") + ">" + name + "</option>"; }).join("") + "</select></label>";
+          }
+          else if (key === "pitchType") {
+            var pitchTypes = ["Original", "Schiff", "Modified Schiff", "Inside"];
+            html += '<label class="bt-ind-row"><span>Type</span><select data-in="pitchType">' +
+              pitchTypes.map(function (name, i) { return '<option value="' + i + '"' + (p.pitchType === i ? " selected" : "") + ">" + name + "</option>"; }).join("") + "</select></label>";
+          }
+          else if (key === "reverse") {
+            html += '<label class="bt-ind-row"><span>Reverse</span><select data-in="reverse"><option value="0"' + (p.reverse === 0 ? " selected" : "") + '>Off</option><option value="1"' + (p.reverse === 1 ? " selected" : "") + '>On</option></select></label>';
+          }
+          else if (key === "pitchType") study.params.pitchType = Math.max(0, Math.min(3, Math.round(n)));
+        else if (key === "reverse") study.params.reverse = n === 1 ? 1 : 0;
+        else if (key === "showHidden") {
             html += '<label class="bt-ind-row"><span>Hidden divergences</span><select data-in="showHidden"><option value="0"' + (p.showHidden === 0 ? " selected" : "") + '>Off</option><option value="1"' + (p.showHidden === 1 ? " selected" : "") + '>On</option></select></label>';
           } else if (key === "volumeMode") {
             html += '<label class="bt-ind-row"><span>Volume</span><select data-in="volumeMode"><option value="0"' + (p.volumeMode === 0 ? " selected" : "") + '>Cumulative</option><option value="1"' + (p.volumeMode === 1 ? " selected" : "") + '>Regular</option></select></label>';
@@ -4328,12 +4445,13 @@
           else if (key === "firstShift" || key === "secondShift" || key === "thirdShift") html += numField(key, labels[key], p[key], "1", "0", "400");
           else if (key === "showHidden") study.params.showHidden = n === 1 ? 1 : 0;
         else if (key === "volumeMode") study.params.volumeMode = n === 1 ? 1 : 0;
-        else if (key === "anchor") study.params.anchor = Math.max(0, Math.min(2, Math.round(n)));
+        else if (key === "bandMode") study.params.bandMode = n === 1 ? 1 : 0;
+        else if (key === "anchor") study.params.anchor = Math.max(0, Math.min(study.type === "autovwap" ? 10 : 2, Math.round(n)));
         else if (/^ma[1-4]$/.test(key)) study.params[key] = Math.max(0, Math.min(4, Math.round(n)));
         else if (key === "start" || key === "increment" || (key === "maximum" && study.type === "psar")) html += numField(key, labels[key], p[key], "0.01", "0.01", "1");
           else if (key === "start" || key === "increment" || (key === "maximum" && study.type === "psar")) study.params[key] = Math.max(0.01, Math.min(1, n));
         else if (key === "center") html += numField(key, labels[key], p[key], "0.01", "0", "1");
-          else if (key === "lowerMult") html += numField(key, labels[key], p[key], "0.1", "0.1", "10");
+          else if (key === "lowerMult" || key === "bandTwo" || key === "bandThree") html += numField(key, labels[key], p[key], "0.1", "0.1", "10");
           else html += numField(key, labels[key], p[key], key === "mult" ? "0.1" : "1", key === "mult" ? "0.1" : "1", key === "mult" ? "10" : "400");
         });
       }
@@ -4461,7 +4579,7 @@
         if (key === "offset") study.params.offset = clampOffset(n);
         else if (key === "center") study.params.center = Math.max(0, Math.min(1, n));
         else if (key === "regular") study.params.regular = n === 1 ? 1 : 0;
-        else if (key === "mult" || key === "lowerMult") {
+        else if (key === "mult" || key === "lowerMult" || key === "bandTwo" || key === "bandThree") {
           if (n < 0.1) n = 0.1;
           if (n > 10) n = 10;
           study.params[key] = n;
@@ -10644,7 +10762,7 @@
     function studySig(study) {
       if(study.type==="sessionHL")return "sessions"+JSON.stringify(study.params);
       var p = study.params || {};
-      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.volumeMode || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
+      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.bandMode || 0, p.bandTwo || 0, p.bandThree || 0, p.volumeMode || 0, p.reverse || 0, p.pitchType || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
     }
 
     function lookSig(study) {
