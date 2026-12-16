@@ -1168,6 +1168,88 @@
     return null;
   }
 
+  function candleStudyStep(type, p) {
+    var defaults = { donchian: 20, supertrend: 10, bbpercent: 20, bbwidth: 20, adx: 14, mfi: 14, nvi: 1, pvi: 1 };
+    if (!Object.prototype.hasOwnProperty.call(defaults, type)) return null;
+    var length = Math.max(1, Math.min(400, Math.round(Number(p.length)) || defaults[type]));
+    var factor = p.mult == null ? (type === "supertrend" ? 3 : 2) : p.mult;
+    if (type === "adx") {
+      var smooth = Math.max(1, Math.min(200, Math.round(Number(p.smooth)) || 14));
+      return function (state, bar) {
+        var dmi = dmiApply(length, smooth, state && state.dmi, bar);
+        return { dmi: dmi, out: dmi.out ? dmi.out.adx : null };
+      };
+    }
+    if (type === "bbpercent" || type === "bbwidth") {
+      return function (state, bar) {
+        var price = sourcePrice(bar, p.source || "close");
+        var band = bbApply(length, factor, state && state.band, price);
+        var out = null;
+        if (band.out) {
+          var span = band.out.upper - band.out.lower;
+          if (type === "bbpercent" && span !== 0) out = (price - band.out.lower) / span;
+          if (type === "bbwidth" && band.out.mid !== 0) out = 100 * span / band.out.mid;
+        }
+        return { band: band, out: out };
+      };
+    }
+    if (type === "donchian") {
+      return function (state, bar) {
+        var rows = state ? state.rows.slice(Math.max(0, state.rows.length - length + 1)) : [];
+        rows.push(barHLC(bar));
+        var out = null;
+        if (rows.length === length) {
+          var upper = -Infinity;
+          var lower = Infinity;
+          rows.forEach(function (row) {
+            upper = Math.max(upper, row.h);
+            lower = Math.min(lower, row.l);
+          });
+          out = { upper: upper, mid: (upper + lower) / 2, lower: lower };
+        }
+        return { rows: rows, out: out };
+      };
+    }
+    if (type === "supertrend") {
+      var atrStep = extraStudyStep("atr", { length: length });
+      return function (state, bar) {
+        var atr = atrStep(state && state.atr, bar);
+        var row = barHLC(bar);
+        if (atr.out == null) return { atr: atr, out: null };
+        var center = (row.h + row.l) / 2;
+        var lower = center - factor * atr.out;
+        var upper = center + factor * atr.out;
+        var falling = true;
+        if (state && state.out != null) {
+          if (lower <= state.lower && state.atr.close >= state.lower) lower = state.lower;
+          if (upper >= state.upper && state.atr.close <= state.upper) upper = state.upper;
+          falling = state.falling ? row.c <= upper : row.c < lower;
+        }
+        return { atr: atr, lower: lower, upper: upper, falling: falling, out: falling ? upper : lower };
+      };
+    }
+    return function (state, bar) {
+      var price = sourcePrice(bar, type === "mfi" ? p.source || "hlc3" : "close");
+      var rawVolume = bar.v != null ? bar.v : bar.volume;
+      var volume = rawVolume == null ? NaN : Number(rawVolume);
+      if (type === "mfi") {
+        var change = state ? price - state.price : 0;
+        var flow = price * volume;
+        var positive = smaApply(length, state && state.positive, isFinite(flow) ? (change > 0 ? flow : 0) : NaN);
+        var negative = smaApply(length, state && state.negative, isFinite(flow) ? (change < 0 ? flow : 0) : NaN);
+        var total = positive.out + negative.out;
+        var out = positive.out != null && negative.out != null && total > 0 ? 100 * positive.out / total : null;
+        return { price: price, positive: positive, negative: negative, out: out };
+      }
+      var index = state ? state.index : 1000;
+      if (state && state.price !== 0 && isFinite(volume) && isFinite(state.volume)) {
+        var match = type === "nvi" ? volume < state.volume : volume > state.volume;
+        if (match) index *= price / state.price;
+      }
+      return { price: price, volume: volume, index: index, out: isFinite(volume) ? index : null };
+    };
+  }
+
   function makeIndicator(type, params) {
     var p = params || {};
     var stepFn = null;
@@ -1193,7 +1275,7 @@
     } else if (type === "dmi") {
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
