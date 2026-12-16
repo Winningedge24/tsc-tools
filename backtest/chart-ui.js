@@ -10,6 +10,16 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    adl: { label: "ADL", length: 0, source: "", pane: true },
+    obv: { label: "OBV", length: 0, source: "", pane: true },
+    bop: { label: "BOP", length: 0, source: "", pane: true },
+    ao: { label: "AO", length: 0, source: "", pane: true },
+    cmf: { label: "CMF", length: 20, source: "", pane: true },
+    smma: { label: "SMMA", length: 7, source: "close", pane: false },
+    dema: { label: "DEMA", length: 9, source: "close", pane: false },
+    tema: { label: "TEMA", length: 9, source: "close", pane: false },
+    pvt: { label: "PVT", length: 0, source: "", pane: true },
+    netvol: { label: "Net Volume", length: 0, source: "", pane: true },
     atr: { label: "ATR", length: 14, source: "", pane: true },
     wma: { label: "WMA", length: 9, source: "close", pane: false },
     vwma: { label: "VWMA", length: 20, source: "close", pane: false },
@@ -24,6 +34,16 @@
   }
 
   var CATALOG = [
+    { type: "adl", name: "Accumulation Distribution", search: "accumulation distribution adl", pane: true, blurb: "Cumulative money flow volume" },
+    { type: "obv", name: "On Balance Volume", search: "on balance volume obv", pane: true, blurb: "Cumulative signed volume" },
+    { type: "bop", name: "Balance of Power", search: "balance of power bop", pane: true, blurb: "Open-to-close change relative to the bar range" },
+    { type: "ao", name: "Awesome Oscillator", search: "awesome oscillator ao", pane: true, blurb: "Difference between 5- and 34-bar midpoint averages" },
+    { type: "cmf", name: "Chaikin Money Flow", search: "chaikin money flow cmf", pane: true, blurb: "Money flow volume relative to total volume" },
+    { type: "smma", name: "Smoothed Moving Average", search: "smoothed moving average smma", pane: false, blurb: "Wilder-smoothed moving average" },
+    { type: "dema", name: "Double Exponential Moving Average", search: "double exponential moving average dema", pane: false, blurb: "Double exponential moving average" },
+    { type: "tema", name: "Triple Exponential Moving Average", search: "triple exponential moving average tema", pane: false, blurb: "Triple exponential moving average" },
+    { type: "pvt", name: "Price Volume Trend", search: "price volume trend pvt", pane: true, blurb: "Cumulative volume weighted by price change" },
+    { type: "netvol", name: "Net Volume", search: "net volume net volume", pane: true, blurb: "Volume signed by the close-to-close move" },
     { type: "atr", name: "Average True Range", blurb: "Wilder-smoothed true range", search: "average true range atr", pane: true },
     { type: "wma", name: "Weighted Moving Average", blurb: "Moving average weighted toward recent bars", search: "weighted moving average wma", pane: false },
     { type: "vwma", name: "Volume Weighted Moving Average", blurb: "Moving average weighted by volume", search: "volume weighted moving average vwma", pane: false },
@@ -477,7 +497,7 @@
       else if (type === "macd") params = { fast: 12, slow: 26, signal: 9 };
       else if (type === "dmi") params = { length: 14, smooth: 14 };
       else if (type==="sessionHL") return sessionDefaults();
-      else if (extraStudy(type)) params.length = extraStudy(type).length;
+      else if (extraStudy(type) && extraStudy(type).length) params.length = extraStudy(type).length;
       if (usesSource(type)) params.source = defaultSource(type);
       params.offset = 0;
       return params;
@@ -3500,7 +3520,7 @@
       if (study.type === "rsi") return "RSI " + p.length + src + off;
       if (study.type === "macd") return "MACD " + p.fast + " " + p.slow + " " + p.signal + src + off;
       if (study.type === "dmi") return "DMI " + p.length + " " + p.smooth + off;
-      if (extraStudy(study.type)) return titleOf(study) + " " + p.length + src + off;
+      if (extraStudy(study.type)) return titleOf(study) + (p.length ? " " + p.length : "") + src + off;
       return study.type;
     }
 
@@ -3895,7 +3915,7 @@
     function inputsHtml(study) {
       var p = study.params || {};
       var html = "";
-      if (study.type === "ema" || study.type === "sma" || study.type === "rsi" || extraStudy(study.type)) html += numField("length", "Length", p.length, "1", "1", "400");
+      if (study.type === "ema" || study.type === "sma" || study.type === "rsi" || (extraStudy(study.type) && extraStudy(study.type).length)) html += numField("length", "Length", p.length, "1", "1", "400");
       if (study.type === "kc") {
         html += numField("length", "Length", p.length, "1", "1", "400");
         html += numField("mult", "Multiplier", p.mult, "0.1", "0.1", "10");
