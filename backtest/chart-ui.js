@@ -10,6 +10,8 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    adr: {"label":"ADR","length":14,"source":"","pane":true,"inputs":{"anchor":0},"plots":[]},
+    pivstandard: {"label":"Pivots","length":0,"source":"","pane":false,"inputs":{"anchor":0},"plots":["P","R1","S1","R2","S2","R3","S3","R4","S4","R5","S5"]},
     median: {"label":"Median","length":3,"source":"hl2","pane":false,"inputs":{"atr":14,"mult":2},"plots":["Median","Median EMA","Upper Band","Lower Band"]},
     twap: {"label":"TWAP","length":0,"source":"ohlc4","pane":false,"inputs":{"anchor":0},"plots":[]},
     fractals: {"label":"Fractals","length":2,"source":"","pane":false,"inputs":{},"plots":["Up Fractal","Down Fractal"]},
@@ -96,6 +98,8 @@
   }
 
   var CATALOG = [
+    { type: "adr", name: "Average Daily Range", search: "average daily range adr", pane: true, blurb: "Average range of completed periods" },
+    { type: "pivstandard", name: "Pivot Points Standard", search: "pivot points standard pivots", pane: false, blurb: "Traditional pivot levels from the completed period" },
     { type: "median", name: "Median", search: "median median", pane: false, blurb: "Price overlay" },
     { type: "twap", name: "Time Weighted Average Price", search: "time weighted average price twap", pane: false, blurb: "Price overlay" },
     { type: "fractals", name: "Williams Fractal", search: "williams fractal fractals", pane: false, blurb: "Confirmed highs and lows" },
@@ -656,7 +660,7 @@
       var extra = extraStudy(type);
       if (extra && extra.plots && extra.plots.length) {
         return extra.plots.map(function (label, i) {
-          return makePlot("output" + i, label, [color, color2, color3, "#5874b7", "#8c53ac"][i], 2, label === "Histogram");
+          return makePlot("output" + i, label, [color, color2, color3, "#5874b7", "#8c53ac"][i % 5], 2, label === "Histogram");
         });
       }
       if (type === "bb" || type === "kc" || type === "donchian") {
@@ -2760,6 +2764,7 @@
           if (plot.histogram) return chart.addHistogramSeries({ color: plot.color, priceLineVisible: false });
           var line = createLine(chart, plot.color, plot.width);
           if (markerPlot(plot)) line.applyOptions({ lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 3 });
+          if (study.type === "pivstandard") line.applyOptions({ lineType: 1 });
           return line;
         })
         : [createLine(chart, study.color, 2)];
