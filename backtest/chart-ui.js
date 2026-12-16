@@ -3073,9 +3073,16 @@
 
     var benchmarkData = Object.create(null);
 
+    function paramsSignature(study) {
+      var params = study.params || {};
+      return JSON.stringify(Object.keys(params).sort().map(function (key) { return [key, params[key]]; }));
+    }
+
     function studyKey(study) {
-      var p = study.params || {};
-      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.bandMode || 0, p.bandTwo || 0, p.bandThree || 0, p.volumeMode || 0, p.reverse || 0, p.pitchType || 0, p.bookPeriod || 0, p.startYear || 0, p.confirm || 0, p.years || 0, p.profileRows || 0, p.areaPercent || 0, p.upperLimit == null ? "" : p.upperLimit, p.lowerLimit == null ? "" : p.lowerLimit, p.leftBars || 0, p.rightBars || 0, p.minimum || 0, p.showHidden || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || "", study.type === "hv" || study.type === "autovwap" ? S.tf : "", benchmarkData[study.id] ? benchmarkData[study.id].revision : 0].join("|");
+      var benchmark = benchmarkData[study.id];
+      var usesTimeframe = study.type === "hv" || study.type === "autovwap";
+      return [study.id, study.type, paramsSignature(study), S.vwapMode || "",
+        usesTimeframe ? S.tf : "", benchmark ? benchmark.revision : 0].join("|");
     }
 
     function fullStudy(study, all) {
@@ -11387,9 +11394,7 @@
     }
 
     function studySig(study) {
-      if(study.type==="sessionHL" || study.type==="tradingsessions" || study.type==="multiperiod" || study.type==="autotrend")return study.type+JSON.stringify(study.params);
-      var p = study.params || {};
-      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.bandMode || 0, p.bandTwo || 0, p.bandThree || 0, p.volumeMode || 0, p.reverse || 0, p.pitchType || 0, p.bookPeriod || 0, p.startYear || 0, p.confirm || 0, p.years || 0, p.profileRows || 0, p.areaPercent || 0, p.upperLimit == null ? "" : p.upperLimit, p.lowerLimit == null ? "" : p.lowerLimit, p.center == null ? "" : p.center, p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
+      return study.type + "|" + paramsSignature(study);
     }
 
     function lookSig(study) {
