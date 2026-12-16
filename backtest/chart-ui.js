@@ -10,6 +10,12 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    temaerg: {"label":"SMI Ergodic","length":5,"source":"close","pane":true,"inputs":{"slow":20,"signal":5},"plots":["SMI","Signal"]},
+    smiemaosc: {"label":"SMI Ergodic Osc","length":5,"source":"close","pane":true,"inputs":{"slow":20,"signal":5},"plots":[]},
+    tsi: {"label":"TSI","length":13,"source":"close","pane":true,"inputs":{"slow":25,"signal":13},"plots":["TSI","Signal"]},
+    hma: {"label":"HMA","length":9,"source":"close","pane":false,"inputs":{},"plots":[]},
+    vortex: {"label":"VI","length":14,"source":"","pane":true,"inputs":{},"plots":["+VI","−VI"]},
+    ultosc: {"label":"UO","length":7,"source":"","pane":true,"inputs":{"fast":14,"slow":28},"plots":[]},
     stoch: {"label":"Stoch","length":14,"source":"","pane":true,"inputs":{"fast":3,"signal":3},"plots":["%K","%D"]},
     stochrsi: {"label":"Stoch RSI","length":14,"source":"close","pane":true,"inputs":{"slow":14,"fast":3,"signal":3},"plots":["%K","%D"]},
     aroon: {"label":"Aroon","length":14,"source":"","pane":true,"inputs":{},"plots":["Aroon Up","Aroon Down"]},
@@ -61,6 +67,12 @@
   }
 
   var CATALOG = [
+    { type: "temaerg", name: "SMI Ergodic Indicator", search: "smi ergodic indicator smi ergodic", pane: true, blurb: "Oscillator pane" },
+    { type: "smiemaosc", name: "SMI Ergodic Oscillator", search: "smi ergodic oscillator smi ergodic osc", pane: true, blurb: "Oscillator pane" },
+    { type: "tsi", name: "True Strength Index", search: "true strength index tsi", pane: true, blurb: "Oscillator pane" },
+    { type: "hma", name: "Hull Moving Average", search: "hull moving average hma", pane: false, blurb: "Price overlay" },
+    { type: "vortex", name: "Vortex Indicator", search: "vortex indicator vi", pane: true, blurb: "Oscillator pane" },
+    { type: "ultosc", name: "Ultimate Oscillator", search: "ultimate oscillator uo", pane: true, blurb: "Oscillator pane" },
     { type: "stoch", name: "Stochastic", search: "stochastic stoch", pane: true, blurb: "Oscillator pane" },
     { type: "stochrsi", name: "Stochastic RSI", search: "stochastic rsi stoch rsi", pane: true, blurb: "Oscillator pane" },
     { type: "aroon", name: "Aroon Indicator", search: "aroon indicator aroon", pane: true, blurb: "Oscillator pane" },
@@ -4030,7 +4042,7 @@
       if (study.type === "eom") html += numField("divisor", "Divisor", p.divisor, "1", "1", "1000000000");
       var extra = extraStudy(study.type);
       if (extra && extra.inputs) {
-        var labels = { slow: study.type === "stochrsi" ? "RSI length" : "Slow length", fast: "K smoothing", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: "Percent" };
+        var labels = { slow: study.type === "stochrsi" ? "RSI length" : "Slow length", fast: study.type === "ultosc" ? "Middle length" : "K smoothing", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: "Percent" };
         Object.keys(extra.inputs).forEach(function (key) {
           html += numField(key, labels[key], p[key], key === "mult" ? "0.1" : "1", key === "mult" ? "0.1" : "1", key === "mult" ? "10" : "400");
         });
