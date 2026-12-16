@@ -6,6 +6,7 @@ const fs = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
 const { DataError, HistoricalClient, LocalCache, DataService } = require('./databento.cjs');
 const { makeVault } = require('./vault.cjs');
+const { createPlatform, backtestURL } = require('./platform.cjs');
 
 const UI = path.join(__dirname, '..', 'ui');
 const SIGNUP = 'https://databento.com/signup';
@@ -14,7 +15,7 @@ const REPLAY = 'tsc-site://local/backtest/index.html';
 const PORTAL_PARTITION = 'persist:tsc-databento-portal';
 const REPLAY_PARTITION = 'persist:tsc-offline-replay';
 const BAR_HEIGHT = 218;
-let launcher, activation, portalView, service;
+let launcher, activation, portalView, service, platform;
 let init;
 const replays = new Set();
 const imports = new Map();
@@ -62,7 +63,7 @@ function publish() {
 
 function makeLauncher() {
   if (launcher && !launcher.isDestroyed()) { launcher.focus(); return; }
-  launcher = new BrowserWindow({ title: 'TSC Tools Desktop', width: 1040, height: 760, minWidth: 720, minHeight: 620, backgroundColor: '#101820', autoHideMenuBar: true, webPreferences: localPrefs('preload.cjs') });
+  launcher = new BrowserWindow({ title: 'TSC Tools — Futures Data Manager', width: 1040, height: 760, minWidth: 720, minHeight: 620, backgroundColor: '#101820', autoHideMenuBar: true, webPreferences: localPrefs('preload.cjs') });
   localPage(launcher, 'index.html').load().catch(() => {});
   launcher.on('closed', () => { launcher = null; });
 }
@@ -193,6 +194,12 @@ function openReplay(dataset) {
 }
 
 function registerHandlers() {
+  handle('tsc:platform-open-data', async event => {
+    const win = platform?.window();
+    if (!win || win.isDestroyed() || event.sender !== win.webContents || !mainFrameEvent(event) || !backtestURL(event.senderFrame.url)) throw new DataError('This action is only available in desktop backtesting.');
+    await init;
+    makeLauncher();
+  });
   handle('tsc:status', launcherAction(() => service.status));
   handle('tsc:activate', launcherAction(() => { showActivation(); }));
   handle('tsc:disconnect', launcherAction(async () => { const result = await service.disconnect(); publish(); return result; }));
@@ -240,7 +247,7 @@ function registerHandlers() {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', makeLauncher);
+  app.on('second-instance', () => platform?.show());
   app.whenReady().then(() => {
     app.setName('TSC Tools Desktop');
     session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
@@ -251,8 +258,9 @@ else {
     init = service.initialize().then(publish);
     configureReplay();
     registerHandlers();
-    makeLauncher();
+    platform = createPlatform({ openData: makeLauncher, openReplay });
+    platform.show();
   }).catch(() => { dialog.showErrorBox('TSC Tools Desktop', 'Unable to initialize the desktop application.'); app.quit(); });
-  app.on('activate', () => { if (!launcher) makeLauncher(); });
+  app.on('activate', () => platform?.show());
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 }
