@@ -2300,19 +2300,23 @@
     };
   }
 
+  function vwapAnchorKey(t, anchor, mode) {
+    if (anchor < 7) {
+      if (anchor === 1 || anchor === 2) return replayPeriodKey(t, anchor);
+      return sessionKey(t, mode || "globex");
+    }
+    var date = new Date(Number(replayPeriodKey(t, 0)) + 86400000);
+    var year = date.getUTCFullYear();
+    if (anchor === 7) return year * 4 + Math.floor(date.getUTCMonth() / 3);
+    return anchor === 8 ? year : Math.floor(year / (anchor === 9 ? 10 : 100));
+  }
+
   function autoVwapStep(p) {
     var length = Math.max(1, Math.min(1000, Math.round(Number(p.length)) || 100));
     var source = p.source || "hlc3";
     var anchor = Number(p.anchor) || 0;
     var rolling = anchor >= 3 && anchor <= 5;
     if (!anchor) anchor = p.barDays >= 61 ? 9 : p.barDays >= 11 ? 8 : p.barDays >= 2 ? 7 : p.barDays >= 1 ? 2 : 6;
-    function key(t) {
-      if (anchor < 7) return replayPeriodKey(t, anchor === 1 || anchor === 2 ? anchor : 0);
-      var date = new Date(Number(replayPeriodKey(t, 0)) + 86400000);
-      var year = date.getUTCFullYear();
-      if (anchor === 7) return year * 4 + Math.floor(date.getUTCMonth() / 3);
-      return anchor === 8 ? year : Math.floor(year / (anchor === 9 ? 10 : 100));
-    }
     function outputs(sum, squares, volume, start) {
       if (!(volume > 0)) return null;
       var average = sum / volume;
@@ -2346,7 +2350,7 @@
         }
         return { rows: rows, out: outputs(sum, squares, total, rows[start].t) };
       }
-      var period = key(bar.t);
+      var period = vwapAnchorKey(bar.t, anchor, p.sessionMode);
       var same = state && state.period === period;
       var totalVolume = (same ? state.totalVolume : 0) + volume;
       var weighted = (same ? state.weighted : 0) + point.price * volume;
@@ -3990,6 +3994,7 @@
     stepCursorBack: stepCursorBack,
     indexAtOrAfter: indexAtOrAfter,
     sessionKey: sessionKey,
+    vwapAnchorKey: vwapAnchorKey,
     vwapPush: vwapPush,
     ema: ema,
     sma: sma,

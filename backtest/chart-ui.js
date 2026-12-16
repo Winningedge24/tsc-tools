@@ -10,6 +10,8 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    vwap: { label: "VWAP", length: 0, source: "hlc3", pane: false,
+      plots: ["VWAP", "Upper Band #1", "Lower Band #1", "Upper Band #2", "Lower Band #2", "Upper Band #3", "Lower Band #3"] },
     chopzone: {"label":"Chop Zone","length":34,"source":"close","pane":true,"inputs":{"slow":30},"plots":["Angle","Zone"]},
     bookadx: {"label":"RB ADX Breakout","length":14,"source":"","pane":true,"inputs":{"smooth":14,"upperLimit":25},"plots":["ADX","Bullish Breakout","Bearish Breakout"]},
     bookknox: {"label":"Knoxville Divergence","length":20,"source":"close","pane":false,"inputs":{"fast":14,"leftBars":5,"rightBars":5,"upperLimit":70,"lowerLimit":30},"plots":["Bullish Divergence","Bearish Divergence"]},
@@ -695,6 +697,11 @@
       if (type === "bbpercent" || type === "bbwidth") params.mult = 2;
       var extra = extraStudy(type);
       if (extra && extra.inputs) Object.assign(params, extra.inputs);
+      if (type === "vwap") Object.assign(params, {
+        anchor: 6, hideDaily: 0, bandMode: 0, mult: 1, bandTwo: 2, bandThree: 3,
+        enableOne: 1, enableTwo: 0, enableThree: 0, fillOne: 1, fillTwo: 1, fillThree: 1,
+        calcFrame: 0, waitCloses: 1
+      });
       if (usesSource(type)) params.source = defaultSource(type);
       params.offset = 0;
       return params;
@@ -722,8 +729,12 @@
       var extra = extraStudy(type);
       if (extra && extra.plots && extra.plots.length) {
         return extra.plots.map(function (label, i) {
-          var plot = makePlot("output" + i, label, [color, color2, color3, "#5874b7", "#8c53ac"][i % 5], 2, label === "Histogram");
+          var plot = makePlot(type === "vwap" && i === 0 ? "line" : "output" + i, label, [color, color2, color3, "#5874b7", "#8c53ac"][i % 5], 2, label === "Histogram");
           if (type === "autovwap" && i > 2) plot.visible = false;
+          if (type === "vwap" && i > 0) {
+            plot.color = ["#459b71", "#5094c6", "#a78bcb"][Math.floor((i - 1) / 2)];
+            plot.lastValue = false;
+          }
           return plot;
         });
       }
@@ -830,12 +841,16 @@
     }
 
     function studyShown(study) {
-      return !!(study && study.visible !== false && timeframeAllows(study));
+      if (!study || study.visible === false || !timeframeAllows(study)) return false;
+      if (study.type !== "vwap" || !study.params.hideDaily) return true;
+      var frame = engine.TIMEFRAMES.find(function (item) { return item.id === S.tf; });
+      return !frame || frame.ms < 86400000;
     }
 
     function defaultFill(type) {
       if (type === "volume") return 0.45;
       if (type === "macd") return 0.75;
+      if (type === "vwap") return 0.10;
       return 0.12;
     }
 
@@ -2892,6 +2907,8 @@
       }
       slot.series.forEach(function (series, idx) {
         var plot = study.plots ? study.plots[idx] : null;
+        var plotShown = show && (study.type !== "vwap" || idx === 0 ||
+          !![study.params.enableOne, study.params.enableTwo, study.params.enableThree][Math.floor((idx - 1) / 2)]);
         if (plot && plot.histogram) {
           var histOn = show && plot.visible !== false;
           try {
@@ -2904,7 +2921,7 @@
           return;
         }
         try {
-          var options = plotOptions(plot, show);
+          var options = plotOptions(plot, plotShown);
           if (markerPlot(plot)) {
             options.pointMarkersVisible = options.lineVisible;
             options.lineVisible = false;
@@ -3021,46 +3038,6 @@
       });
     }
 
-    function vwapSourcePush(state, bar, mode, price) {
-      var key = engine.sessionKey(bar.t, mode);
-      if (key !== state.key) {
-        state.key = key;
-        state.pv = 0;
-        state.v = 0;
-      }
-      var weight = bar.v > 0 ? bar.v : 1;
-      var px = price != null && isFinite(price) ? price : (bar.h + bar.l + bar.c) / 3;
-      state.pv += px * weight;
-      state.v += weight;
-      return state.v ? state.pv / state.v : px;
-    }
-
-    function computeVwap(candles, sourceName) {
-      var values = new Array(candles.length);
-      var acc = { key: null, pv: 0, v: 0, last: null };
-      var end = -1;
-      if (!candles.length || !S.bars.length) return { values: values, acc: acc, bar: end };
-      var start = candles[0].from;
-      end = candles[candles.length - 1].to;
-      if (start == null || end == null) return { values: values, acc: acc, bar: -1 };
-      var mode = S.vwapMode || "globex";
-      var custom = sourceName && sourceName !== "hlc3";
-      var key0 = engine.sessionKey(S.bars[start].t, mode);
-      while (start > 0 && engine.sessionKey(S.bars[start - 1].t, mode) === key0) start--;
-      var ci = 0;
-      for (var i = start; i <= end && i < S.bars.length; i++) {
-        var value = custom
-          ? vwapSourcePush(acc, S.bars[i], mode, barPrice(S.bars[i], sourceName))
-          : engine.vwapPush(acc, S.bars[i], mode);
-        acc.last = value;
-        while (ci < candles.length && candles[ci].to === i) {
-          values[ci] = value;
-          ci++;
-        }
-      }
-      return { values: values, acc: acc, bar: end };
-    }
-
     function lastFinite(values) {
       if (!values) return null;
       for (var i = values.length - 1; i >= 0; i--) {
@@ -3080,7 +3057,7 @@
 
     function studyKey(study) {
       var benchmark = benchmarkData[study.id];
-      var usesTimeframe = study.type === "hv" || study.type === "autovwap";
+      var usesTimeframe = study.type === "hv" || study.type === "autovwap" || study.type === "vwap";
       return [study.id, study.type, paramsSignature(study), S.vwapMode || "",
         usesTimeframe ? S.tf : "", benchmark ? benchmark.revision : 0].join("|");
     }
@@ -3188,43 +3165,62 @@
       return values;
     }
 
-    function takeVwap(view, incremental, study) {
+    function takeVwap(view, study) {
+      var p = study.params;
+      var raw = S.bars || [];
       var mode = S.vwapMode || "globex";
-      var sourceName = (study && study.params && study.params.source) || "hlc3";
-      var key = "vwap|" + mode + "|" + sourceName;
-      var hit = studyMemo[key];
-      var end = view.length && view[view.length - 1].to != null ? view[view.length - 1].to : -1;
-      var lastFrom = view.length ? view[view.length - 1].from : -1;
-      if (sourceName === "hlc3" && incremental && hit && hit.mode === mode && hit.source === sourceName && hit.acc && end > hit.bar) {
-        for (var i = hit.bar + 1; i <= end && i < S.bars.length; i++) {
-          hit.acc.last = engine.vwapPush(hit.acc, S.bars[i], mode);
+      var chartFrame = engine.TIMEFRAMES.find(function (item) { return item.id === S.tf; });
+      var explicitFrame = p.calcFrame ? engine.TIMEFRAMES[p.calcFrame - 1] : null;
+      var baseMs = raw.length > 1 ? Math.min(60000, Math.max(1, raw[1].t - raw[0].t)) : 60000;
+      var tfMs = Math.max(baseMs, (explicitFrame || chartFrame || {}).ms || 60000);
+      var wait = !!(explicitFrame && p.waitCloses && (!chartFrame || tfMs > chartFrame.ms));
+      var key = studyKey(study);
+      var prev = studyMemo[key];
+      var barEnd = view.length ? Math.min(view[view.length - 1].to, raw.length - 1) : -1;
+      var from = view.length ? view[0].from : null;
+      if (from == null || !(barEnd >= 0) || !raw[from]) return { values: [], generation: 0 };
+      function anchorKey(t) { return engine.vwapAnchorKey(t, p.anchor || 6, mode); }
+      var hit = prev;
+      if (!hit || hit.raw !== raw || from < hit.from || barEnd < hit.end) {
+        var anchor = anchorKey(raw[from].t);
+        var low = 0;
+        var high = from;
+        while (low < high) {
+          var mid = Math.floor((low + high) / 2);
+          if (anchorKey(raw[mid].t) === anchor) high = mid;
+          else low = mid + 1;
         }
-        hit.bar = end;
-        var shifted = false;
-        if (lastFrom === hit.lastFrom && hit.values.length) hit.values[hit.values.length - 1] = hit.acc.last;
-        else {
-          hit.values.push(hit.acc.last);
-          while (hit.values.length > view.length) {
-            hit.values.shift();
-            shifted = true;
-          }
-        }
-        hit.lastFrom = lastFrom;
-        if (shifted) hit.generation = (hit.generation || 0) + 1;
-        return hit.values;
+        hit = { raw: raw, from: from, end: low - 1, values: new Map(),
+          runner: engine.makeIndicator("autovwap", Object.assign({}, p, { sessionMode: mode, anchor: p.anchor || 6 })),
+          generation: prev ? prev.generation + 1 : 1, current: null, value: null, closed: null };
+        studyMemo[key] = hit;
       }
-      if (hit && hit.mode === mode && hit.source === sourceName && view.length === hit.values.length && end === hit.bar) return hit.values;
-      var built = computeVwap(view, sourceName);
-      studyMemo[key] = {
-        values: built.values,
-        acc: built.acc,
-        bar: built.bar,
-        mode: mode,
-        source: sourceName,
-        lastFrom: lastFrom,
-        generation: ((hit && hit.generation) || 0) + 1
-      };
-      return built.values;
+      var ends = new Set(view.map(function (bar) { return bar.to; }));
+      for (var i = hit.end + 1; i <= barEnd; i++) {
+        var row = raw[i];
+        var bucket = Math.floor(row.t / tfMs) * tfMs;
+        var group = anchorKey(row.t);
+        var last = hit.current;
+        if (!last || last.bucket !== bucket || last.group !== group) {
+          hit.closed = last && last.group === group ? hit.value : null;
+          hit.current = { t: Math.max(bucket, row.t), bucket: bucket, group: group,
+            o: row.o, h: row.h, l: row.l, c: row.c, v: row.v || 0 };
+          hit.value = hit.runner.push(hit.current);
+        } else {
+          last.h = Math.max(last.h, row.h);
+          last.l = Math.min(last.l, row.l);
+          last.c = row.c;
+          last.v += row.v || 0;
+          hit.value = hit.runner.replaceLast(last);
+        }
+        if (ends.has(i)) hit.values.set(i, wait && row.t + baseMs < bucket + tfMs ? hit.closed : hit.value);
+      }
+      hit.end = barEnd;
+      if (from > hit.from) {
+        hit.values.forEach(function (_, index) { if (index < from) hit.values.delete(index); });
+        hit.from = from;
+      }
+      return { values: view.map(function (bar) { return hit.values.get(bar.to) || null; }), generation: hit.generation };
     }
 
     function writeSeries(series, data, incremental) {
@@ -3561,6 +3557,39 @@
           refreshVisibleAverage(study, rows);
           return;
         }
+        if (study.type === "vwap") {
+          var vwap = takeVwap(view, study);
+          var vwapValues = vwap.values;
+          S.studyCache[study.id] = vwapValues;
+          var enabled = [p.enableOne, p.enableTwo, p.enableThree];
+          slot.series.forEach(function (series, index) {
+            var plot = study.plots[index];
+            var on = show && plot.visible !== false && (!index || enabled[Math.floor((index - 1) / 2)]);
+            function pick(point) { return point ? point[index] : null; }
+            commitSeries(study.id, index, series, dataLive && on, vwap.generation,
+              on ? tailPoints(rows, vwapValues, off, pick, null) : null, function () {
+                return on ? panePoints(rows, vwapValues, pick, off) : [];
+              });
+          });
+          [p.fillOne, p.fillTwo, p.fillThree].forEach(function (fillOn, band) {
+            if (!show || !enabled[band] || !fillOn || !(study.fillOpacity > 0)) return;
+            var upper = 2 * band + 1;
+            var fill = null;
+            for (var i = 0; i < view.length; i++) {
+              var vals = shiftedRaw(vwapValues, i, off);
+              if (!vals || vals[upper] == null) continue;
+              if (!fill || fill.anchor !== vals.anchor) {
+                fill = { anchor: vals.anchor, color: study.plots[upper].color, opacity: study.fillOpacity,
+                  times: [], upper: [], lower: [] };
+                S.bandFills.push(fill);
+              }
+              fill.times.push(view[i].t);
+              fill.upper.push(vals[upper]);
+              fill.lower.push(vals[upper + 1]);
+            }
+          });
+          return;
+        }
         if (action === "keep") {
           var kept = studyMemo[studyKey(study)];
           var keptN = all ? all.length : 0;
@@ -3579,17 +3608,6 @@
             if (show) S.bandFills.push(bandMemo[study.id]);
           }
           if (study.type !== "volume" && study.type !== "macd") return;
-        }
-        if (study.type === "vwap") {
-          var vwapValues = viewOf(takeVwap(view, live, study), view.length, view.length);
-          S.studyCache[study.id] = vwapValues;
-          var vwapPlot = plotById(study, "line");
-          var vwapOn = show && (!vwapPlot || vwapPlot.visible !== false);
-          var vwapMemo = studyMemo["vwap|" + (S.vwapMode || "globex") + "|" + ((study.params && study.params.source) || "hlc3")];
-          commitSeries(study.id, 0, slot.series[0], dataLive && vwapOn, vwapMemo && vwapMemo.generation || 0, vwapOn ? tailPoints(rows, vwapValues, off, null, null) : null, function () {
-            return vwapOn ? overlayPoints(rows, vwapValues, null, off) : [];
-          });
-          return;
         }
         var values = viewOf(takeStudy(study, all, live), all.length, view.length);
         S.studyCache[study.id] = values || [];
@@ -4091,6 +4109,13 @@
       var cache = S.studyCache && S.studyCache[study.id];
       var value = cache ? cache[idx] : null;
       if (value == null) return blank;
+      if (study.type === "vwap" && Array.isArray(value)) {
+        var enabled = [study.params.enableOne, study.params.enableTwo, study.params.enableThree];
+        return value.map(function (number, i) {
+          return (!i || enabled[Math.floor((i - 1) / 2)]) && study.plots[i].visible !== false
+            ? part(number == null ? "—" : deps.px(number), study.plots[i].color) : part("", "");
+        });
+      }
       if (Array.isArray(value) && extraStudy(study.type)) {
         var displayed = study.type === "alligator" || study.type === "ichimoku" || study.type === "pivothl" || study.type === "fractals" || study.type === "rsidiv" || study.type === "bookknox" ? seriesNumbers(study, value, idx + ((study.params && study.params.offset) || 0)) : value;
         return displayed.map(function (number, i) {
@@ -4565,7 +4590,35 @@
         html += numField("mult", "Multiplier", p.mult, "0.1", "0.1", "10");
       }
       if (study.type === "vwap") {
-        html += '<label class="bt-ind-row"><span>Session</span><select data-vwap-mode><option value="globex"' + (S.vwapMode !== "utc" ? " selected" : "") + ">Globex 18:00 ET</option><option value=\"utc\"" + (S.vwapMode === "utc" ? " selected" : "") + ">UTC day</option></select></label>";
+        function select(key, label, options) {
+          return '<label class="bt-ind-row"><span>' + label + '</span><select data-in="' + key + '">' +
+            options.map(function (option) {
+              return '<option value="' + option[0] + '"' + (p[key] === option[0] ? " selected" : "") +
+                (option[2] ? " disabled" : "") + ">" + deps.esc(option[1]) + "</option>";
+            }).join("") + "</select></label>";
+        }
+        function check(key, label) {
+          return '<label class="bt-ind-check"><input type="checkbox" data-in="' + key + '"' +
+            (p[key] ? " checked" : "") + '><span>' + label + "</span></label>";
+        }
+        html += check("hideDaily", "Hide VWAP on 1D or above");
+        html += select("anchor", "Anchor period", [[6, "Session"], [1, "Week"], [2, "Month"], [7, "Quarter"],
+          [8, "Year"], [9, "Decade"], [10, "Century"], [11, "Earnings (requires event data)", true],
+          [12, "Dividends (requires event data)", true], [13, "Splits (requires event data)", true]]);
+        html += '<label class="bt-ind-row"><span>Session clock</span><select data-vwap-mode><option value="globex"' +
+          (S.vwapMode !== "utc" ? " selected" : "") + '>Globex 18:00 ET</option><option value="utc"' +
+          (S.vwapMode === "utc" ? " selected" : "") + ">UTC day</option></select></label>";
+        html += sourceSelect(study);
+        html += numField("offset", "Offset", p.offset, "1", "-500", "500");
+        html += select("bandMode", "Bands calculation mode", [[0, "Standard deviation"], [1, "Percentage"]]);
+        [["enableOne", "mult"], ["enableTwo", "bandTwo"], ["enableThree", "bandThree"]].forEach(function (band, i) {
+          html += check(band[0], "Bands multiplier #" + (i + 1));
+          html += numField(band[1], "Multiplier #" + (i + 1), p[band[1]], "0.1", "0.1", "10");
+        });
+        html += select("calcFrame", "Timeframe", [[0, "Chart"]].concat(engine.TIMEFRAMES.map(function (frame, i) {
+          return [i + 1, frame.label];
+        })));
+        return html + check("waitCloses", "Wait for timeframe closes");
       }
       if(study.type==="sessionHL"){
         function select(key,name,options){
@@ -4624,7 +4677,14 @@
       });
       var opacity = study.fillOpacity == null ? defaultFill(study.type) : study.fillOpacity;
       var pct = Math.round(opacity * 100);
-      if (study.type === "bb" || study.type === "kc" || study.type === "donchian" || study.type === "ichimoku") {
+      if (study.type === "vwap") {
+        ["fillOne", "fillTwo", "fillThree"].forEach(function (key, i) {
+          html += '<label class="bt-ind-check"><input type="checkbox" data-in="' + key + '"' +
+            (study.params[key] ? " checked" : "") + '>Bands fill #' + (i + 1) + "</label>";
+        });
+        html += '<label class="bt-ind-row"><span>Band fill opacity</span><input type="range" min="0" max="100" step="1" data-opacity="1" value="' +
+          pct + '" aria-label="Band fill opacity"><b data-opacity-read>' + pct + "%</b></label>";
+      } else if (study.type === "bb" || study.type === "kc" || study.type === "donchian" || study.type === "ichimoku") {
         html += '<label class="bt-ind-row"><span>Band fill</span><input type="range" min="0" max="100" step="1" data-opacity="1" value="' + pct + '" aria-label="Band fill opacity"><b data-opacity-read>' + pct + "%</b></label>";
       } else if (study.type === "macd" || study.type === "volume") {
         html += '<label class="bt-ind-row"><span>Opacity</span><input type="range" min="0" max="100" step="1" data-opacity="1" value="' + pct + '" aria-label="Histogram opacity"><b data-opacity-read>' + pct + "%</b></label>";
@@ -4674,6 +4734,19 @@
         if(study.type==="sessionHL" && target.type==="time"){
           if(!target.value)return false;
           study.params[key]=Number(target.value.slice(0,2))*60+Number(target.value.slice(3));return true;
+        }
+        if (study.type === "vwap" && target.type === "checkbox") {
+          study.params[key] = target.checked ? 1 : 0;
+          return true;
+        }
+        if (study.type === "vwap" && key === "anchor") {
+          var anchor = Number(target.value);
+          if ([1, 2, 6, 7, 8, 9, 10].indexOf(anchor) !== -1) study.params.anchor = anchor;
+          return true;
+        }
+        if (study.type === "vwap" && key === "calcFrame") {
+          study.params.calcFrame = Math.max(0, Math.min(engine.TIMEFRAMES.length, Math.round(Number(target.value)) || 0));
+          return true;
         }
         if (key === "source") {
           if (sourceOk(target.value)) study.params.source = target.value;
@@ -4989,25 +5062,6 @@
       }
       var status = $("ind-result-status");
       if (status) status.textContent = results.length + (results.length === 1 ? " matching indicator" : " matching indicators");
-      renderActiveStudies();
-    }
-
-    function renderActiveStudies() {
-      var host = $("ind-active");
-      if (!host) return;
-      if (!S.studies.length) {
-        host.innerHTML = "";
-        return;
-      }
-      var html = '<p class="bt-menu-kicker">On chart</p>';
-      S.studies.forEach(function (study) {
-        var id = deps.esc(study.id);
-        var name = deps.esc(labelOf(study));
-        html += '<div class="bt-ind-on"><span>' + name + '</span>' +
-          '<button type="button" class="bt-menu-btn" data-ind-act="gear" data-id="' + id + '">Edit</button>' +
-          '<button type="button" class="bt-menu-btn is-danger" data-ind-act="x" data-id="' + id + '">Remove</button></div>';
-      });
-      host.innerHTML = html;
     }
 
     function placeBarMenu(menu, anchor) {
@@ -5053,7 +5107,6 @@
         if (moreSheet) moreSheet.hidden = true;
         var moreBtn = $("bt-m-more");
         if (moreBtn) moreBtn.setAttribute("aria-expanded", "false");
-        renderActiveStudies();
         if (deps.onIndicatorsOpen) deps.onIndicatorsOpen();
         if (search) {
           search.value = "";
@@ -10594,16 +10647,6 @@
           if (category && indMenu.contains(category)) {
             indicatorCategory = category.getAttribute("data-ind-category");
             renderCatalog(search ? search.value : "");
-            return;
-          }
-          var active = event.target.closest ? event.target.closest("[data-ind-act]") : null;
-          if (active && indMenu.contains(active)) {
-            event.preventDefault();
-            event.stopPropagation();
-            var studyId = active.getAttribute("data-id");
-            if (active.getAttribute("data-ind-act") === "x") removeStudy(studyId);
-            else openSettings(studyId, true);
-            renderActiveStudies();
             return;
           }
           var btn = event.target.closest ? event.target.closest("[data-add]") : null;
