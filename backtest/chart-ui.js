@@ -10,6 +10,9 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    chandelier: {"label":"CE","length":22,"source":"","pane":false,"inputs":{"mult":3},"plots":["Long Exit","Short Exit"]},
+    klinger: {"label":"Klinger","length":34,"source":"","pane":true,"inputs":{"slow":55,"signal":13},"plots":["Klinger","Signal"]},
+    relvolidx: {"label":"RVI Volatility","length":10,"source":"close","pane":true,"inputs":{"smooth":14},"plots":[]},
     ichimoku: {"label":"Ichimoku","length":9,"source":"","pane":false,"inputs":{"slow":26,"third":52,"firstShift":26},"plots":["Conversion","Base","Leading A","Leading B","Lagging"]},
     pivothl: {"label":"Pivot HL","length":10,"source":"","pane":false,"inputs":{"slow":10},"plots":["Pivot High","Pivot Low"]},
     maribbon: {"label":"MA Ribbon","length":20,"source":"close","pane":false,"inputs":{"second":50,"third":100,"slow":200,"ma1":0,"ma2":0,"ma3":0,"ma4":0},"plots":["MA 1","MA 2","MA 3","MA 4"]},
@@ -90,6 +93,9 @@
   }
 
   var CATALOG = [
+    { type: "chandelier", name: "Chandelier Exit", search: "chandelier exit ce", pane: false, blurb: "ATR-based long and short exit levels" },
+    { type: "klinger", name: "Klinger Oscillator", search: "klinger oscillator klinger", pane: true, blurb: "Oscillator pane" },
+    { type: "relvolidx", name: "Relative Volatility Index", search: "relative volatility index rvi volatility", pane: true, blurb: "Oscillator pane" },
     { type: "ichimoku", name: "Ichimoku Cloud", search: "ichimoku cloud ichimoku", pane: false, blurb: "Conversion, base, leading and lagging lines" },
     { type: "pivothl", name: "Pivot Points High Low", search: "pivot points high low pivot hl", pane: false, blurb: "Marks swing levels once right-side bars arrive" },
     { type: "maribbon", name: "Moving Average Ribbon", search: "moving average ribbon ma ribbon", pane: false, blurb: "Moving average overlay" },
@@ -4132,7 +4138,7 @@
       if (study.type === "eom") html += numField("divisor", "Divisor", p.divisor, "1", "1", "1000000000");
       var extra = extraStudy(study.type);
       if (extra && extra.inputs) {
-        var labels = { slow: study.type === "stochrsi" ? "RSI length" : study.type === "pivothl" ? "Right bars" : study.type === "ichimoku" ? "Base length" : "Slow length", fast: study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", start: "Start", increment: "Increment", maximum: "Maximum", firstShift: study.type === "ichimoku" ? "Displacement" : "Jaw offset", secondShift: "Teeth offset", thirdShift: "Lips offset", second: "MA 2 length", third: study.type === "ichimoku" ? "Leading span B length" : "MA 3 length", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: study.type === "envelope" ? "Percent" : "Multiplier" };
+        var labels = { slow: study.type === "stochrsi" ? "RSI length" : study.type === "pivothl" ? "Right bars" : study.type === "ichimoku" ? "Base length" : "Slow length", fast: study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", smooth: "Smoothing length", start: "Start", increment: "Increment", maximum: "Maximum", firstShift: study.type === "ichimoku" ? "Displacement" : "Jaw offset", secondShift: "Teeth offset", thirdShift: "Lips offset", second: "MA 2 length", third: study.type === "ichimoku" ? "Leading span B length" : "MA 3 length", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: study.type === "envelope" ? "Percent" : "Multiplier" };
         Object.keys(extra.inputs).forEach(function (key) {
           if (/^ma[1-4]$/.test(key)) {
             var options = ["SMA", "EMA", "SMMA", "WMA", "VWMA"];
