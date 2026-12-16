@@ -9,6 +9,8 @@ const { makeVault } = require('./vault.cjs');
 const { createPlatform, backtestURL, siteURL } = require('./platform.cjs');
 
 const UI = path.join(__dirname, '..', 'ui');
+const SMOKE = process.argv.includes('--desktop-smoke') && !!process.env.TSC_SMOKE_OUTPUT;
+if (SMOKE) app.setPath('userData', require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(), 'tsc-smoke-')));
 const SITE_ROOT = () => app.isPackaged ? path.join(process.resourcesPath, 'site') : path.resolve(__dirname, '..', '..');
 const SIGNUP = 'https://databento.com/signup';
 const KEYS = 'https://databento.com/portal/keys';
@@ -212,6 +214,7 @@ async function connectReplay(win) {
 }
 async function confirmDownload(win, usd, name) {
   if (win.isDestroyed()) return false;
+  if (SMOKE) return true; // Only the isolated synthetic client is active in smoke mode.
   const result = await dialog.showMessageBox(win, {type:'question',title:'Confirm Databento download',message:name,
     detail:'Estimated charge: $' + usd.toFixed(4) + ' USD. Actual usage is billed to your Databento account. Credits may apply. Interrupted requests can incur a charge.',
     buttons:['Cancel','Download'],defaultId:0,cancelId:0,noLink:true});
@@ -303,13 +306,14 @@ else {
     session.defaultSession.setPermissionCheckHandler(() => false);
     // Trusted UI is bundled with the app and cannot make network requests.
     session.defaultSession.webRequest.onBeforeRequest((request, callback) => callback({ cancel: !/^(file|data|blob):/.test(request.url) }));
-    service = new DataService({ client: new HistoricalClient(), cache: new LocalCache(path.join(app.getPath('userData'), 'market-cache')), vault: makeVault() });
+    service = new DataService({ client: SMOKE ? require('./smoke.cjs').client() : new HistoricalClient(), cache: new LocalCache(path.join(app.getPath('userData'), 'market-cache')), vault: SMOKE ? require('./smoke.cjs').vault() : makeVault() });
     init = service.initialize().then(publish);
     configureReplay();
     registerHandlers();
     platform = createPlatform({ openData: makeLauncher, openReplay, root: SITE_ROOT() });
-    platform.show();
-  }).catch(() => { dialog.showErrorBox('TSC Tools Desktop', 'Unable to initialize the desktop application.'); app.quit(); });
+    const workspace = platform.show();
+    if (SMOKE) require('./smoke.cjs').run({app,workspace,openReplay,service,init}).catch(error => { console.error(error); app.exit(1); });
+  }).catch(() => { if (SMOKE) { app.exit(1); return; } dialog.showErrorBox('TSC Tools Desktop', 'Unable to initialize the desktop application.'); app.quit(); });
   app.on('activate', () => platform?.show());
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 }

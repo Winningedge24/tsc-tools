@@ -1,3 +1,6 @@
 # Desktop workstation
 The app loads packaged TSC Tools pages in an isolated Electron session while retaining the HTTPS origin for existing cloud services. Live authentication and dynamic board feeds still use the internet. Dashboard backtesting links open the local backtester; Cloud backtesting is available in Workspace.
 Local Create session uses native Databento activation, a native charge confirmation, the existing parser and replay session builder, and local caching. Credentials never enter the renderer. Local replays are isolated from cloud storage; CSV imports and saved datasets remain available. Desktop styling is isolated from the web branch. Live OAuth, sync, installation and Databento billing still require end-to-end verification.
+
+## Native release verification
+The installer workflow launches each packaged Windows and macOS executable, checks the bundled workspace, opens the real Create session interface, then creates a replay through an isolated synthetic Databento client (no real billing). It saves actual Electron screenshots and a JSON test result as artifacts. Installer artifacts are published only after the smoke test succeeds. This does not verify live account authentication or billing, or end-user installation and signing.

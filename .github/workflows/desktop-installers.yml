@@ -35,6 +35,16 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run dist -- --${{ matrix.target }} --${{ matrix.arch }} --publish never
+      - name: Launch packaged desktop and test local session creation
+        run: node scripts/smoke-packaged.cjs
+        timeout-minutes: 5
+      - name: Upload native screenshots and smoke results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Desktop-smoke-${{ matrix.target }}-${{ matrix.arch }}
+          path: desktop/dist/smoke/
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: TSC-Tools-${{ matrix.target }}-${{ matrix.arch }}
