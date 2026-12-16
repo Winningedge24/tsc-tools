@@ -2521,13 +2521,115 @@
     };
   }
 
+  function comparisonCorrelationStep(p) {
+    var length = Math.max(2, Math.min(400, Math.round(Number(p.length)) || 20));
+    return function (state, bar) {
+      var comparison = p.benchmark && p.benchmark.get(bar.t);
+      var windows = state ? state.windows : [];
+      var x = Number(sourcePrice(bar, "close"));
+      if (!Number.isFinite(comparison) || !Number.isFinite(x)) return { windows: windows, out: null };
+      windows = windows.slice(Math.max(0, windows.length - length + 1));
+      windows.push({ x: x, y: comparison });
+      if (windows.length < length) return { windows: windows, out: null };
+      var means = windows.reduce(function (sums, point) { return { x: sums.x + point.x, y: sums.y + point.y }; }, { x: 0, y: 0 });
+      var mx = means.x / length, my = means.y / length;
+      var covariance = 0, vx = 0, vy = 0;
+      windows.forEach(function (point) {
+        var dx = point.x - mx, dy = point.y - my;
+        covariance += dx * dy;
+        vx += dx * dx;
+        vy += dy * dy;
+      });
+      return { windows: windows, out: vx > 0 && vy > 0 ? Math.max(-1, Math.min(1, covariance / Math.sqrt(vx * vy))) : null };
+    };
+  }
+
+  function reconstructedStudyStep(type, p) {
+    if (type !== "chopzone" && type !== "bookadx" && type !== "bookknox") return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    if (type === "bookadx") {
+      var di = period(p.length, 14);
+      var smooth = period(p.smooth, 14);
+      var threshold = p.upperLimit == null ? 25 : p.upperLimit;
+      return function (state, bar) {
+        var dmi = dmiApply(di, smooth, state && state.dmi, bar);
+        var value = dmi.out;
+        var prior = state && state.dmi.out;
+        var active = value && typeof value.adx === "number" && prior && typeof prior.adx === "number" && prior.adx <= threshold && value.adx > threshold;
+        return { dmi: dmi, out: value ? [value.adx, active && value.plus > value.minus ? value.adx : null, active && value.minus > value.plus ? value.adx : null] : null };
+      };
+    }
+    var source = p.source || "close";
+    if (type === "chopzone") {
+      var length = period(p.length, 34);
+      var range = period(p.slow, 30);
+      return function (state, bar) {
+        var row = barHLC(bar);
+        var rows = state ? state.rows.slice(Math.max(0, state.rows.length - range + 1)) : [];
+        rows.push(row);
+        var average = emaApply(length, state && state.average, sourcePrice(bar, source));
+        var last = state && state.average.out;
+        var out = null;
+        if (rows.length === range && last != null && average.out != null) {
+          var high = Math.max.apply(null, rows.map(function (point) { return point.h; }));
+          var low = Math.min.apply(null, rows.map(function (point) { return point.l; }));
+          var mid = (row.h + row.l) / 2;
+          var angle = high > low && mid !== 0 ? Math.round(Math.atan(25 * (average.out - last) / (high - low)) * 180 / Math.PI) : 0;
+          var magnitude = Math.abs(angle);
+          var zone = magnitude >= 5 ? 4 : magnitude >= 4 ? 3 : magnitude >= 3 ? 2 : magnitude >= 2 ? 1 : 0;
+          out = [angle, zone * Math.sign(angle)];
+        }
+        return { rows: rows, average: average, out: out };
+      };
+    }
+    var momentumLength = period(p.length, 20);
+    var rsiLength = period(p.fast, 14);
+    var left = period(p.leftBars, 5);
+    var right = period(p.rightBars, 5);
+    var span = left + right + 1;
+    return function (state, bar) {
+      var row = barHLC(bar);
+      var close = sourcePrice(bar, source);
+      var prices = state ? state.prices.slice(-momentumLength) : [];
+      var momentum = prices.length === momentumLength ? close - prices[0] : null;
+      prices.push(close);
+      var rsi = rsiApply(rsiLength, state && state.rsi, close);
+      var recent = state ? state.recent.slice(Math.max(0, state.recent.length - span + 1)) : [];
+      recent.push({ h: row.h, l: row.l, momentum: momentum, rsi: rsi.out });
+      var lastLow = state && state.lastLow;
+      var lastHigh = state && state.lastHigh;
+      var out = [null, null];
+      if (recent.length === span) {
+        var center = recent[left];
+        var bottom = true, top = true;
+        for (var i = 0; i < recent.length; i++) {
+          if (i === left) continue;
+          if (center.h <= recent[i].h) top = false;
+          if (center.l >= recent[i].l) bottom = false;
+        }
+        if (bottom && Number.isFinite(center.momentum) && Number.isFinite(center.rsi)) {
+          if (lastLow && center.l < lastLow.l && center.momentum > lastLow.momentum && center.rsi <= (p.lowerLimit == null ? 30 : p.lowerLimit)) out[0] = center.l;
+          lastLow = center;
+        }
+        if (top && Number.isFinite(center.momentum) && Number.isFinite(center.rsi)) {
+          if (lastHigh && center.h > lastHigh.h && center.momentum < lastHigh.momentum && center.rsi >= (p.upperLimit == null ? 70 : p.upperLimit)) out[1] = center.h;
+          lastHigh = center;
+        }
+      }
+      return { prices: prices, recent: recent, rsi: rsi, lastLow: lastLow, lastHigh: lastHigh, out: out };
+    };
+  }
+
   function makeIndicator(type, params) {
     if (type === "technicalrating") return technicalRatingRunner();
     if (type === "bookmissed") return missedPivotRunner(params || {});
     if (type === "autofib" || type === "fibext" || type === "pitchfork") return autoSwingRunner(type, params || {});
     var p = params || {};
     var stepFn = null;
-    if (type === "autovwap") stepFn = autoVwapStep(p);
+    if (type === "correlation") stepFn = comparisonCorrelationStep(p);
+    else if (type === "autovwap") stepFn = autoVwapStep(p);
     else if (type === "ema") {
       stepFn = function (state, bar) { return emaApply(p.length || 20, state, sourcePrice(bar, p.source || "close")); };
     } else if (type === "sma") {
@@ -2551,7 +2653,7 @@
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
     if (!stepFn && type === "relvoltime") stepFn = relativeVolumeStep(p);
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p) || sessionStudyStep(type, p) || statisticalStudyStep(type, p) || patternStudyStep(type, p) || bookerStudyStep(type, p) || historyContextStep(type, p) || crossAndSeasonalStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p) || medianAndTimeStep(type, p) || sessionStudyStep(type, p) || statisticalStudyStep(type, p) || patternStudyStep(type, p) || bookerStudyStep(type, p) || historyContextStep(type, p) || crossAndSeasonalStep(type, p) || reconstructedStudyStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
