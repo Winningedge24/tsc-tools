@@ -10,6 +10,11 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    bbtrend: {"label":"BBTrend","length":20,"source":"close","pane":true,"inputs":{"slow":50,"mult":2},"plots":[]},
+    rci: {"label":"RCI","length":9,"source":"close","pane":true,"inputs":{},"plots":[]},
+    rciribbon: {"label":"RCI Ribbon","length":9,"source":"close","pane":true,"inputs":{"fast":26,"slow":52},"plots":["Short","Middle","Long"]},
+    pmo: {"label":"PMO","length":35,"source":"close","pane":true,"inputs":{"slow":20,"signal":10},"plots":["PMO","Signal"]},
+    volstop: {"label":"VStop","length":20,"source":"close","pane":false,"inputs":{"mult":2},"plots":[]},
     alma: {"label":"ALMA","length":9,"source":"close","pane":false,"inputs":{"sigma":6,"center":0.85},"plots":[]},
     coppock: {"label":"Coppock","length":10,"source":"close","pane":true,"inputs":{"fast":11,"slow":14},"plots":[]},
     mass: {"label":"Mass Index","length":10,"source":"","pane":true,"inputs":{"slow":9},"plots":[]},
@@ -73,6 +78,11 @@
   }
 
   var CATALOG = [
+    { type: "bbtrend", name: "BBTrend", search: "bbtrend bbtrend", pane: true, blurb: "Oscillator pane" },
+    { type: "rci", name: "Rank Correlation Index", search: "rank correlation index rci", pane: true, blurb: "Oscillator pane" },
+    { type: "rciribbon", name: "RCI Ribbon", search: "rci ribbon rci ribbon", pane: true, blurb: "Oscillator pane" },
+    { type: "pmo", name: "Price Momentum Oscillator", search: "price momentum oscillator pmo", pane: true, blurb: "Oscillator pane" },
+    { type: "volstop", name: "Volatility Stop", search: "volatility stop vstop", pane: false, blurb: "Volatility-based trailing stop" },
     { type: "alma", name: "Arnaud Legoux Moving Average", search: "arnaud legoux moving average alma", pane: false, blurb: "Moving average overlay" },
     { type: "coppock", name: "Coppock Curve", search: "coppock curve coppock", pane: true, blurb: "Oscillator pane" },
     { type: "mass", name: "Mass Index", search: "mass index mass index", pane: true, blurb: "Oscillator pane" },
@@ -4054,7 +4064,7 @@
       if (study.type === "eom") html += numField("divisor", "Divisor", p.divisor, "1", "1", "1000000000");
       var extra = extraStudy(study.type);
       if (extra && extra.inputs) {
-        var labels = { slow: study.type === "stochrsi" ? "RSI length" : "Slow length", fast: study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: "Percent" };
+        var labels = { slow: study.type === "stochrsi" ? "RSI length" : "Slow length", fast: study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: study.type === "envelope" ? "Percent" : "Multiplier" };
         Object.keys(extra.inputs).forEach(function (key) {
           if (key === "center") html += numField(key, labels[key], p[key], "0.01", "0", "1");
           else html += numField(key, labels[key], p[key], key === "mult" ? "0.1" : "1", key === "mult" ? "0.1" : "1", key === "mult" ? "10" : "400");
