@@ -1824,6 +1824,38 @@
     };
   }
 
+  function movingAverageStudyStep(type, p) {
+    if (type !== "maribbon" && type !== "macross" && type !== "alligator") return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, type === "maribbon" ? 20 : type === "macross" ? 9 : 13);
+    var source = p.source || (type === "alligator" ? "hl2" : "close");
+    var periods = type === "maribbon"
+      ? [length, period(p.second, 50), period(p.third, 100), period(p.slow, 200)]
+      : type === "macross" ? [length, period(p.slow, 26)] : [length, period(p.slow, 8), period(p.fast, 5)];
+    var methods = [p.ma1, p.ma2, p.ma3, p.ma4];
+    var runners = periods.map(function (n, i) {
+      if (type === "alligator" || methods[i] === 2) return function (state, bar, price) { return rmaApply(n, state, price); };
+      if (methods[i] === 1) return function (state, bar, price) { return emaApply(n, state, price); };
+      if (methods[i] === 3 || methods[i] === 4) return extraStudyStep(methods[i] === 3 ? "wma" : "vwma", { length: n, source: source });
+      return function (state, bar, price) { return smaApply(n, state, price); };
+    });
+    return function (state, bar) {
+      var price = sourcePrice(bar, source);
+      var parts = runners.map(function (step, i) { return step(state && state.parts[i], bar, price); });
+      var out = parts.map(function (part) { return part.out; });
+      if (type === "macross") {
+        var gap = out[0] == null || out[1] == null ? null : out[0] - out[1];
+        var prior = state && state.gap;
+        var cross = gap != null && prior != null && ((gap > 0 && prior <= 0) || (gap < 0 && prior >= 0));
+        out.push(cross ? out[0] : null);
+        return { parts: parts, gap: gap, out: out };
+      }
+      return { parts: parts, out: out };
+    };
+  }
+
   function makeIndicator(type, params) {
     var p = params || {};
     var stepFn = null;
@@ -1849,7 +1881,7 @@
     } else if (type === "dmi") {
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
