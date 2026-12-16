@@ -1856,6 +1856,48 @@
     };
   }
 
+  function structureStudyStep(type, p) {
+    if (type !== "ichimoku" && type !== "pivothl") return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, type === "ichimoku" ? 9 : 10);
+    var slow = period(p.slow, type === "ichimoku" ? 26 : 10);
+    var third = period(p.third, 52);
+    var size = type === "ichimoku" ? Math.max(length, slow, third) : length + slow + 1;
+    function midpoint(rows, count) {
+      if (rows.length < count) return null;
+      var high = -Infinity;
+      var low = Infinity;
+      for (var i = rows.length - count; i < rows.length; i++) {
+        high = Math.max(high, rows[i].h);
+        low = Math.min(low, rows[i].l);
+      }
+      return (high + low) / 2;
+    }
+    return function (state, bar) {
+      var rows = state ? state.rows.slice(Math.max(0, state.rows.length - size + 1)) : [];
+      var row = barHLC(bar);
+      rows.push(row);
+      if (type === "ichimoku") {
+        var conversion = midpoint(rows, length);
+        var base = midpoint(rows, slow);
+        var lead = conversion == null || base == null ? null : (conversion + base) / 2;
+        return { rows: rows, out: [conversion, base, lead, midpoint(rows, third), row.c] };
+      }
+      if (rows.length < size) return { rows: rows, out: null };
+      var center = rows[length];
+      var high = true;
+      var low = true;
+      for (var i = 0; i < rows.length; i++) {
+        if (i === length) continue;
+        if (rows[i].h >= center.h) high = false;
+        if (rows[i].l <= center.l) low = false;
+      }
+      return { rows: rows, out: [high ? center.h : null, low ? center.l : null] };
+    };
+  }
+
   function makeIndicator(type, params) {
     var p = params || {};
     var stepFn = null;
@@ -1881,7 +1923,7 @@
     } else if (type === "dmi") {
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
