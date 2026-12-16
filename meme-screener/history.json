@@ -3269,6 +3269,111 @@
           "stage": "early_buzz"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-16T07:00:41-08:00",
+      "mentions": {
+        "BYND": {
+          "mentions": 45,
+          "stage": "heating_up"
+        },
+        "NYT": {
+          "mentions": 22,
+          "stage": "early_buzz"
+        },
+        "DOW": {
+          "mentions": 20,
+          "stage": "early_buzz"
+        },
+        "JPM": {
+          "mentions": 25,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 1058,
+          "stage": "heating_up"
+        },
+        "GOOG": {
+          "mentions": 74,
+          "stage": "heating_up"
+        },
+        "ES": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "GOOGL": {
+          "mentions": 61,
+          "stage": "heating_up"
+        },
+        "AMD": {
+          "mentions": 96,
+          "stage": "heating_up"
+        },
+        "MU": {
+          "mentions": 199,
+          "stage": "peak_frenzy"
+        },
+        "ET": {
+          "mentions": 46,
+          "stage": "heating_up"
+        },
+        "GME": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        },
+        "ORCL": {
+          "mentions": 93,
+          "stage": "cooling_off"
+        },
+        "MSFT": {
+          "mentions": 51,
+          "stage": "heating_up"
+        },
+        "API": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "AMZN": {
+          "mentions": 21,
+          "stage": "heating_up"
+        },
+        "TSLA": {
+          "mentions": 57,
+          "stage": "peak_frenzy"
+        },
+        "MSTR": {
+          "mentions": 42,
+          "stage": "peak_frenzy"
+        },
+        "MRVL": {
+          "mentions": 13,
+          "stage": "early_buzz"
+        },
+        "RKLB": {
+          "mentions": 20,
+          "stage": "heating_up"
+        },
+        "META": {
+          "mentions": 16,
+          "stage": "early_buzz"
+        },
+        "SNDK": {
+          "mentions": 31,
+          "stage": "peak_frenzy"
+        },
+        "NBIS": {
+          "mentions": 22,
+          "stage": "peak_frenzy"
+        },
+        "CRWV": {
+          "mentions": 17,
+          "stage": "heating_up"
+        },
+        "AVGO": {
+          "mentions": 18,
+          "stage": "peak_frenzy"
+        }
+      }
     }
   ]
 }
