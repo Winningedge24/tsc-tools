@@ -1,6 +1,31 @@
 'use strict';
 const { ipcRenderer, contextBridge } = require('electron');
 const local = window.top === window && location.protocol === 'tsc-site:' && location.hostname === 'local' && ['/backtest/', '/backtest/index.html'].includes(location.pathname);
+
+function installDesktopChrome() {
+  const root=document.documentElement;
+  root.classList.add('tsc-desktop');
+  const brand=document.querySelector('.brand');
+  const menu=document.getElementById('site-menu');
+  if(brand && menu && !menu.querySelector('.tsc-workstation-brand')) {
+    const mark=document.createElement('div');mark.className='tsc-workstation-brand';
+    const logo=brand.querySelector('svg, img'); if(logo) mark.append(logo.cloneNode(true));
+    const label=document.createElement('span');label.textContent='TSC Tools';mark.append(label);
+    menu.prepend(mark);
+  }
+  const bar=document.querySelector('.topbar-inner');
+  if(bar && !bar.querySelector('.tsc-desktop-context')) {
+    const context=document.createElement('span');context.className='tsc-desktop-context';
+    context.textContent=location.protocol==='tsc-site:'?'Local workstation':'Desktop workspace';
+    bar.append(context);
+  }
+}
+
+if(local) { try {
+  if (localStorage.getItem('tsc-bt-theme') === null) localStorage.setItem('tsc-bt-theme','dark');
+  if (localStorage.getItem('tsc-sidebar') === null) localStorage.setItem('tsc-sidebar','open');
+} catch {}
+ }
 async function invoke(channel, ...args) { const r = await ipcRenderer.invoke(channel, ...args); if (!r?.ok) throw new Error(r?.error || 'Desktop operation failed.'); return r.value; }
 if (local) contextBridge.exposeInMainWorld('tscNativeReplay', Object.freeze({
   status: () => invoke('tsc:replay-status'),
@@ -18,6 +43,7 @@ window.addEventListener('load', async () => {
   function hide(id) { const el = get(id); if (el) el.style.setProperty('display', 'none', 'important'); }
   ['switch-key', 'db-help', 'db-keys-link', 'db-credit-note'].forEach(hide);
   document.documentElement.classList.add('tsc-desktop','tsc-local-replay');
+  installDesktopChrome();
   document.addEventListener('click', e => {
     const a = e.target?.closest?.('a[href]');
     if (!e.isTrusted || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || !a) return;

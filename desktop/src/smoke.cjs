@@ -22,7 +22,7 @@ async function wait(win, js, ms=30000) {
 async function run({app,workspace,openReplay,service,init}){
   const out=process.env.TSC_SMOKE_OUTPUT;
   await fs.mkdir(out,{recursive:true});
-  const capture=async (win,name)=>{ const image=await win.webContents.capturePage(); assert(!image.isEmpty()); await fs.writeFile(path.join(out,name+'.png'),image.toPNG()); };
+  const capture=async (win,name)=>{ await new Promise(r=>setTimeout(r,650)); const image=await win.webContents.capturePage(); assert(!image.isEmpty()); await fs.writeFile(path.join(out,name+'.png'),image.toPNG()); };
   await init;
   await wait(workspace,"document.readyState === 'complete' && !!document.getElementById('dashboard') && document.documentElement.classList.contains('tsc-desktop')");
   const bundled=await workspace.webContents.executeJavaScript("fetch(location.pathname).then(r=>r.headers.get('X-TSC-Desktop-Bundle'))");
@@ -31,12 +31,14 @@ async function run({app,workspace,openReplay,service,init}){
   const replay=openReplay();
   await wait(replay,"document.readyState === 'complete' && !!window.tscNativeReplay && !!document.getElementById('create-open')");
   await replay.webContents.executeJavaScript("document.getElementById('create-open').click()");
-  await wait(replay,"!document.getElementById('create-view').hidden && document.getElementById('db-verify').textContent === 'Activate Futures Data'");
+  await wait(replay,"!document.getElementById('create-view').hidden && document.getElementById('create-view').getBoundingClientRect().height > 100 && document.getElementById('db-verify').textContent === 'Activate Futures Data'");
   await capture(replay,'02-native-create-session');
   await service.connect('db-'+'a'.repeat(29));
   await replay.webContents.executeJavaScript("(()=>{ const set=(id,v)=>{const e=document.getElementById(id); e.value=v; e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}; set('create-name','Desktop smoke fixture');set('create-firm','none');set('create-balance','50000');set('db-symbol','MNQ');set('db-start','2025-01-06');set('db-end','2025-01-06');document.getElementById('create-form').requestSubmit();})()");
   try { await wait(replay,"!document.getElementById('replay-view').hidden",60000); }
   catch (e) { await capture(replay,'03-replay-error'); console.error(await replay.webContents.executeJavaScript("({form:document.getElementById('create-error')?.textContent, data:document.getElementById('db-error')?.textContent, status:document.getElementById('db-key-status')?.textContent})")); throw e; }
+  await wait(replay,"document.body.classList.contains('bt-mode-replay') && innerWidth >= 1024 && document.getElementById('chart').getBoundingClientRect().height > 100");
+  await replay.webContents.executeJavaScript("(()=>{for(let i=0;i<65;i++){const step=document.getElementById('step');if(step && !step.disabled)step.click();}})()");
   await capture(replay,'03-replay-test-fixture');
   await fs.writeFile(path.join(out,'result.json'),JSON.stringify({status:'passed',workspace:'bundled',replay:'mock Databento fixture',liveAuth:false,liveBilling:false},null,2));
   app.exit(0);

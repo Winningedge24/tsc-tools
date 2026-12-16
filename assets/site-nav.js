@@ -132,7 +132,7 @@
     var collapsed = false;
     if (!mobile()) {
       if (!replay) replayChoice = null;
-      else if (replayChoice === null) replayChoice = true;
+      else if (replayChoice === null) replayChoice = !window.tscNativeReplay;
       collapsed = replay ? replayChoice : readCollapsed();
     } else if (enteredReplay) {
       /* Phone replay always starts with the drawer shut. The open state is

@@ -14,3 +14,100 @@ html.tsc-desktop { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, s
 .tsc-local-replay .bt-db-credit-row, .tsc-local-replay #db-credit-note, .tsc-local-replay #switch-key { display:none!important; }
 .tsc-local-replay .bt-db-key { display:flex; flex-wrap:wrap; gap:8px; }
 .tsc-local-replay #db-verify:disabled { opacity:1; cursor:default; }
+
+/* Emerald Workstation — desktop-only; preserve original TSC cube and controls. */
+html.tsc-desktop {
+  --bar:44px; --sidebar:196px; --max:1600px; --text:13px;
+  --radius:7px; --radius-sm:5px; --radius-pill:6px;
+  --shadow:none; --shadow-sm:none;
+  --font: "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  scrollbar-color: var(--line-strong) transparent;
+}
+html.tsc-desktop[data-theme="dark"] {
+  --bg:#080f10; --surface:#10191b; --ink:#e3eeeb; --muted:#92a7a3;
+  --line:#223331; --line-strong:#354b46;
+  --accent:#087f61; --accent-ink:#62e6b9; --accent-soft:#12362e;
+  --ok:#47d6a1; --ok-bg:#10362a; --danger:#ff8888; --danger-bg:#392426;
+  --shadow:none; --shadow-sm:none;
+  background:var(--bg)!important;
+}
+html.tsc-desktop[data-theme="light"] {
+  --bg:#eef3f1; --surface:#fff; --line:#d8e2de; --line-strong:#b9cbc4;
+  --accent:#0f5c56; --accent-ink:#0c5c49; --accent-soft:#e1f3ec;
+}
+.tsc-desktop .topbar,.tsc-desktop[data-theme="dark"] .topbar { background:var(--surface); border-color:var(--line); }
+.tsc-desktop .topbar-inner { padding:0 14px; gap:10px; }
+.tsc-desktop .topbar .brand { font-size:15px; letter-spacing:-.025em; }
+.tsc-desktop .logo { width:26px; height:26px; }
+.tsc-desktop .nav-toggle { width:28px;height:28px;border-radius:5px;background:var(--surface); }
+.tsc-desktop .nav-toggle-box { width:14px;height:14px; }
+.tsc-desktop #site-menu { padding:14px 9px 10px; gap:3px; border-right:1px solid var(--line); background:var(--surface); }
+.tsc-desktop #site-menu .menu-link,.tsc-desktop #site-menu .menu-btn,.tsc-desktop #site-menu .journal-nav { min-height:32px; padding:5px 9px; border-radius:5px; font-size:12px; font-weight:550; }
+.tsc-desktop #site-menu .nav-group { font-size:10px; letter-spacing:.08em; color:var(--muted); margin:15px 8px 4px; }
+.tsc-desktop #site-menu [aria-current="page"] { background:var(--accent-soft);color:var(--accent-ink);box-shadow:inset 2px 0 var(--accent); }
+.tsc-desktop #site-menu .nav-ico { width:17px;height:17px; }
+.tsc-desktop .tsc-workstation-brand { display:flex;align-items:center;gap:9px;flex:none;padding:2px 7px 15px;border-bottom:1px solid var(--line);margin-bottom:9px;color:var(--ink);font-size:15px;font-weight:700;letter-spacing:-.03em; }
+.tsc-desktop .tsc-workstation-brand svg,.tsc-desktop .tsc-workstation-brand img { width:28px;height:28px;flex:none; }
+.tsc-desktop .tsc-workstation-label { font-size:10px;font-weight:650;letter-spacing:.15em;color:var(--muted); }
+.tsc-desktop .tsc-desktop-context { color:var(--muted);font-size:11px;letter-spacing:.025em;white-space:nowrap;margin-left:4px; }
+.tsc-desktop .tsc-desktop-context::before { content:"";display:inline-block;background:var(--accent);width:6px;height:6px;border-radius:50%;margin-right:7px;vertical-align:1px; }
+.tsc-desktop .wrap { max-width:none;padding:18px 22px 24px; }
+.tsc-desktop .page-intro h1,.tsc-desktop .bt-home h1,.tsc-desktop .bt-create h1 { font-size:23px;letter-spacing:-.025em;line-height:1.2; }
+.tsc-desktop .page-intro { margin-bottom:16px; }
+.tsc-desktop .hub-card,.tsc-desktop .hub-feature,.tsc-desktop .hub-challenge,.tsc-desktop .tool,.tsc-desktop .bt-home,.tsc-desktop .bt-create { border-radius:7px;box-shadow:none; }
+.tsc-desktop .hub-card,.tsc-desktop .hub-feature { padding:14px;min-height:0; }
+.tsc-desktop .btn,.tsc-desktop button.btn,.tsc-desktop .hub-actions a { border-radius:5px;min-height:30px;font-size:12px; }
+.tsc-desktop .btn.primary { background:var(--accent);color:white;border-color:var(--accent); }
+.tsc-desktop[data-theme="dark"] .btn.primary { background:#126b53;border-color:#249a78;color:#eafff7; }
+.tsc-desktop .btn.primary:hover { filter:brightness(1.15); }
+.tsc-desktop :is(input,select,textarea) { border-radius:5px; }
+.tsc-desktop .bt-home { gap:10px; }
+.tsc-desktop .bt-home-head { flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap; }
+.tsc-desktop .bt-home-title { flex:1; }
+.tsc-desktop .bt-home-tools { gap:5px; }
+.tsc-desktop .bt-home .bt-filters button { min-height:28px;border-radius:5px; }
+.tsc-desktop .bt-create { max-width:1040px;margin-inline:auto; }
+.tsc-desktop .bt-create .bt-import { border-radius:6px; }
+.tsc-desktop .bt-create .bt-source-tab { min-height:30px;border-radius:4px; }
+.tsc-desktop #landing { min-height:calc(100vh - var(--bar));display:grid;align-content:center;justify-items:center;padding:24px; }
+.tsc-desktop #landing .landing-hero { width:min(100%,460px);padding:38px 32px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:none; }
+.tsc-desktop #landing .landing-hero h1 { font-size:28px;line-height:1.2;letter-spacing:-.04em;margin:12px 0; }
+.tsc-desktop #landing .landing-hero .lede { font-size:13px;line-height:1.55; }
+.tsc-desktop #landing .landing-discord { border-radius:6px;min-height:39px;font-size:13px;margin-top:16px; }
+.tsc-desktop #landing .landing-features { display:none; }
+.tsc-desktop #landing .page-foot { max-width:480px;font-size:10px;margin:12px auto;text-align:center; }
+.tsc-desktop #landing[hidden],.tsc-desktop #dashboard[hidden] { display:none!important; }
+.tsc-desktop .tsc-desktop-offline { display:block;margin:12px auto 0;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:5px;padding:8px 12px;cursor:pointer; }
+@media(min-width:1024px) {
+  html.tsc-desktop body.bt-mode-replay .topbar { height:var(--bar);min-height:var(--bar);position:relative;pointer-events:auto;background:var(--surface);border-bottom:1px solid var(--line); }
+  html.tsc-desktop body.bt-mode-replay .topbar-inner { height:var(--bar);min-height:var(--bar);padding:0 12px;pointer-events:auto; }
+  html.tsc-desktop body.bt-mode-replay .brand { display:flex; }
+  html.tsc-desktop body.bt-mode-replay .nav-toggle { position:static; }
+  html.tsc-desktop body.bt-mode-replay .bt-wrap { height:calc(100vh - var(--bar));padding:7px 8px 4px; }
+  html.tsc-desktop body.bt-mode-replay .bt-term-top { min-height:32px;padding:0 4px;gap:7px; }
+  html.tsc-desktop body.bt-mode-replay .bt-theme { position:static;margin-left:auto; }
+  html.tsc-desktop body.bt-mode-replay.sidebar-collapsed .status { padding-left:4px; }
+  html.tsc-desktop body.bt-mode-replay #replay-view { gap:5px; }
+  html.tsc-desktop body.bt-mode-replay #bt-workspace-grid { --bt-side:266px; }
+  html.tsc-desktop body.bt-mode-replay .bt-chart-card,
+  html.tsc-desktop body.bt-mode-replay .bt-dock,
+  html.tsc-desktop body.bt-mode-replay .bt-ticket,
+  html.tsc-desktop body.bt-mode-replay .bt-dockbox,
+  html.tsc-desktop body.bt-mode-replay .bt-side { border-radius:6px;box-shadow:none; }
+  html.tsc-desktop body.bt-mode-replay .bt-chart-pane .bt-tvbar { background:var(--surface);min-height:32px;padding:0 5px;gap:2px; }
+  html.tsc-desktop body.bt-mode-replay .bt-tvbtn { border-radius:4px;min-height:25px;font-size:11px; }
+  html.tsc-desktop body.bt-mode-replay .bt-chart-tabs { min-height:26px;padding:0 4px;background:var(--surface); }
+  html.tsc-desktop body.bt-mode-replay #toolbar { width:40px;border-right:1px solid var(--line); }
+  html.tsc-desktop body.bt-mode-replay #toolbar .bt-tool { width:29px;min-width:29px;height:29px;min-height:29px; }
+  html.tsc-desktop body.bt-mode-replay #toolbar .bt-rail-item { height:30px; }
+  html.tsc-desktop body.bt-mode-replay #toolbar .bt-tool svg { width:19px;height:19px; }
+  html.tsc-desktop body.bt-mode-replay #toolbar .bt-tool.is-on { background:var(--accent-soft);color:var(--accent-ink); }
+  html.tsc-desktop body.bt-mode-replay .bt-transport { min-height:35px;border-radius:5px;gap:7px;padding:3px 8px; }
+  html.tsc-desktop body.bt-mode-replay .bt-transport-btn { width:28px;height:28px;border-radius:4px; }
+  html.tsc-desktop body.bt-mode-replay .bt-transport-toggle { background:var(--accent);border-color:var(--accent); }
+  html.tsc-desktop body.bt-mode-replay .bt-metric { border-radius:4px;font-size:10px; }
+  html.tsc-desktop body.bt-mode-replay .bt-panel { border-radius:5px; }
+  html.tsc-desktop body.bt-mode-replay .bt-dock table { font-size:11px;font-variant-numeric:tabular-nums; }
+  html.tsc-desktop body.bt-mode-replay .bt-dock td,html.tsc-desktop body.bt-mode-replay .bt-dock th { padding:5px 8px; }
+  html.tsc-desktop body.bt-mode-replay .bt-split::before { opacity:.55; }
+}
