@@ -217,6 +217,51 @@
     }
     return {miss:"Bar "+n+" pullback skipped. "+reason};
   }
+  // Replay the latest marked leg. Only a prefix can establish the trend.
+  // A rejection order lives for one candle. Do not rank trades by outcome.
+  function earlyPullback(read){
+    const blocked=tradeBlock(read);
+    if(blocked)return {blocked};
+    if(!read.swingGuide)return {blocked:"Early needs a trend pullback. Use Confirmed to review the pattern retest."};
+    const bars=read.candles.concat(read.future), up=read.answer==="up", side=up?1:-1;
+    const fmt=n=>priceFormat.format(n);
+    const anchor=read.marks.filter(m=>m.above===up).at(-1);
+    const opposite=up?"low":"high", extreme=up?"high":"low";
+    let miss="No rejection candle closed back with the trend after the pullback.";
+    for(let j=anchor.bar+2;j<bars.length-1;j++){
+      const b=bars[j], prev=bars[j-1], span=b.high-b.low;
+      if(j>=36 && side*(b.close-read.swingGuide.turn.price)<0){
+        miss+=" Bar "+(j+1)+" then broke the original swing.";
+        break;
+      }
+      if(side*(b.close-b.open)<=0 || side*(prev.close-prev.open)>=0 ||
+         side*(b.close-prev.close)<=0 || side*(b.close-(b.high+b.low)/2)<=0 || span<=0)continue;
+      const snap=history.structure(bars.slice(0,j+1),true);
+      if(snap.answer!==read.answer || snap.state!=="Active" || !snap.confirmed || snap.alignment!=="aligned"){
+        miss="Bar "+(j+1)+" turned, but the trend and wider move didn’t both qualify at that close.";
+        continue;
+      }
+      const edge=snap.marks.filter(m=>m.above===up).at(-1);
+      if(edge.bar<anchor.bar || edge.bar>=j-1)continue;
+      const pull=bars.slice(edge.bar+1,j+1);
+      const stop=up?Math.min(...pull.map(x=>x.low)):Math.max(...pull.map(x=>x.high));
+      const trigger=b[extreme], next=bars[j+1];
+      const reason="Bar "+(j+1)+" rejected the pullback. ";
+      if(side*(next[extreme]-trigger)<=0){
+        miss=reason+"The next candle didn’t cross "+fmt(trigger)+".";
+        continue;
+      }
+      const gap=side*(next.open-trigger)>0;
+      const entry=gap?next.open:trigger, risk=side*(entry-stop), room=side*(edge.price-entry);
+      if(risk<=0 || side*(next.open-stop)<=0)return {blocked:reason+"The next open invalidated the stop."};
+      if(side*(entry-trigger)>snap.average*0.5)return {blocked:reason+"The next open jumped too far past the trigger."};
+      if(room<risk)return {blocked:reason+(room<=0?"Price had already reached the prior "+extreme+".":fmt(room)+" points to the prior "+extreme+" versus "+fmt(risk)+" points of risk. This drill requires at least 1R.")};
+      if(!gap && side*(next[opposite]-stop)<=0)return {blocked:reason+"The next bar crossed both trigger and stop. Candle data can’t show which came first."};
+      return {early:true,trigger,gap,bar:j+2,side,entry,stop,target:entry+side*risk,
+        lesson:"Gold ring · "+reason+"Bar "+(j+2)+(gap?" opened past ":" crossed ")+fmt(trigger)+". The stop is at the pullback "+opposite+". "+fmt(room)+" points to the prior "+extreme+" versus "+fmt(risk)+" at risk."};
+    }
+    return {blocked:miss};
+  }
   function showReplay(){
     let p=replayEntry(chart,entryMode==="breakout");
     if(entryMode==="pullback" && chart.swingGuide && !p.blocked){
@@ -224,6 +269,7 @@
       if(earlier?.inside)p=earlier;
       else if(earlier)p.earlierMiss=earlier.miss;
     }
+    if(entryMode==="pullback")chart.early=earlyPullback(chart);
     chart.plan=chart[entryMode]=p;
   }
   function tradeResult(future,p){
@@ -241,11 +287,12 @@
   function displayPlan(name){
     const p=chart.plan=chart[name];
     const fmt=n=>priceFormat.format(n);
-    p.lesson=p.blocked || (p.inside?p.lesson:(p.earlierMiss?p.earlierMiss+" Later replay · ":"")+replayLesson(chart,p,fmt,name==="breakout"));
+    if(!p.early)p.lesson=p.blocked || (p.inside?p.lesson:(p.earlierMiss?p.earlierMiss+" Later replay · ":"")+replayLesson(chart,p,fmt,name==="breakout"));
     replayBox.hidden=false;
     replayBox.replaceChildren();
     const title=document.createElement("strong");
-    title.textContent=p.blocked?"No trade · "+name+" skipped":p.bar?"Simulated "+(p.side>0?"long":"short")+" · bar "+p.bar+" open at "+fmt(p.entry):"No "+name+" entry";
+    const label=name==="pullback"?"Confirmed":name==="early"?"Early":"Breakout";
+    title.textContent=label+(p.bar?" · Simulated "+(p.side>0?"long":"short")+" · bar "+p.bar+(p.early&&!p.gap?" at ":" open at ")+fmt(p.entry):" · No entry");
     replayBox.appendChild(title);
 
     if(p.bar){
@@ -264,6 +311,11 @@
     ctx.textAlign="right";
     ctx.textBaseline="middle";
     const edge=p.bar?x(p.bar-1):x(35)+(x(36)-x(35))/2;
+    if(p.early){
+      const px=x(p.bar-2),py=y(p.trigger);
+      ctx.beginPath();ctx.arc(px,py,5,0,Math.PI*2);
+      ctx.strokeStyle="#e4aa40";ctx.lineWidth=2;ctx.stroke();
+    }
     function line(value,label,color,start,offset){
       const py=y(value);
       ctx.strokeStyle=color;
@@ -273,8 +325,8 @@
       ctx.setLineDash([]);
       const ly=py+offset;
       ctx.strokeStyle=bg;ctx.lineWidth=3;
-      ctx.strokeText(label,edge-4,ly);
-      ctx.fillStyle=color;ctx.fillText(label,edge-4,ly);
+      ctx.strokeText(label,edge-(p.early?18:4),ly);
+      ctx.fillStyle=color;ctx.fillText(label,edge-(p.early?18:4),ly);
     }
     if(p.bar){
       const space=Math.max(0,14-Math.abs(y(p.entry)-y(p.stop)));
@@ -391,7 +443,7 @@
     if(view==="setup")return chart.setup.text;
     if(view==="highs")return compare(peaks,true);
     if(view==="lows")return compare(dips,false);
-    if(view==="breakout"||view==="pullback")return chart.plan.lesson;
+    if(view==="early"||view==="breakout"||view==="pullback")return chart.plan.lesson;
     if(kind==="impulse")return "Follow the line from bar "+(chart.readStart+1)+" to 36. Price pushed "+(chart.candles[35].close>chart.candles[chart.readStart].close?"up":"down")+" quickly. One strong push alone doesn’t establish a trend.";
     if(kind==="flag")return "See how the two lines lean back together after the push? That nearly parallel pause forms a flag.";
     if(kind==="pennant")return "Follow the two lines after the push. The highs fall and the lows rise, squeezing price into a pennant.";
@@ -406,7 +458,8 @@
   }
   function setView(name){
     view=name;
-    const replay=name==="breakout"||name==="pullback";
+    const replay=name==="early"||name==="breakout"||name==="pullback";
+    if(!replay)chart.plan=chart[entryMode];
     if(replay)displayPlan(name);
     for(const b of tabs.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.view===name));
     lesson.textContent=coachText();
@@ -419,8 +472,9 @@
       const tip=document.createElement("div");
       tip.style.marginTop="6px";
       tip.textContent=info.timing;
-      if(name==="both" && chart.plan.inside)tip.textContent+=" See Replay for the entry on bar "+chart.plan.bar+".";
-      else if(name==="both" && chart.plan.earlierMiss)tip.textContent+=" "+chart.plan.earlierMiss;
+      if(name==="both" && chart.plan.inside)tip.textContent+=" Confirmed entry on bar "+chart.plan.bar+".";
+      else if(name==="both" && chart.plan.earlierMiss)tip.textContent+=" Confirmed · "+chart.plan.earlierMiss;
+      if(name==="both" && chart.early?.bar)tip.textContent+=" Early entry on bar "+chart.early.bar+".";
       lesson.appendChild(tip);
       if(name==="both" && chart.plan.blocked){
         const reason=document.createElement("strong");
@@ -501,7 +555,7 @@
     var up = style.getPropertyValue("--ok").trim();
     var down = style.getPropertyValue("--danger").trim();
     var marker = style.getPropertyValue("--accent-ink").trim();
-    var teaching=structureMode && answered && view!=="breakout" && view!=="pullback";
+    var teaching=structureMode && answered && view!=="early" && view!=="breakout" && view!=="pullback";
     var candles = teaching?chart.candles:displayedCandles();
     var min = Math.min.apply(null, candles.map(function (bar) { return bar.low; }));
     var max = Math.max.apply(null, candles.map(function (bar) { return bar.high; }));
@@ -785,8 +839,11 @@
     if(realMode) document.title=document.getElementById("game-title").textContent+" · TSC Tools";
     if(structureMode){
       tabs.querySelector("#mode-replay").dataset.view=entryMode;
+      tabs.querySelector("#mode-replay").textContent=entryMode==="pullback"?"Confirmed":"Replay";
+      tabs.querySelector("#early-replay").hidden=entryMode!=="pullback";
+      tabs.classList.toggle("compare-entries",entryMode==="pullback");
       document.getElementById("pullback-help").hidden=entryMode!=="pullback";
-      document.getElementById("structure-rules").textContent="What do the highlighted bars show at bar 36? "+(entryMode==="breakout"?"Replay checks for a close beyond the swing and a next open that holds.":"After your answer, Replay checks the marked pullback inside the chart first, then later setups if needed.")+" Only your chart read is scored.";
+      document.getElementById("structure-rules").textContent="What do the highlighted bars show at bar 36? "+(entryMode==="breakout"?"Replay checks for a close beyond the swing and a next open that holds.":"After answering, compare Early and Confirmed entries on the same chart.")+" Only your chart read is scored.";
     }
     modeButton.value = structureMode ? (entryMode==="breakout"?"trend-breakout":"pullback") : playbookMode ? "playbook" : realMode ? "breakout" : "simulated";
     round = correct = streak = 0;
@@ -965,12 +1022,12 @@
     const extra=chart.leg?"There was an impulse between bars "+(chart.leg.a+1)+" and "+(chart.leg.b+1)+". ":"";
     if(grade.points===0.5)line(selected==="mixed"?"You spotted the slowdown.":"You spotted a push.",selected==="mixed"?"The swing direction still counts until a close breaks it.":extra);
     if(chart.plan.blocked && !chart.swingGuide)line("No trade.",chart.plan.blocked);
-    for(const name of [entryMode]){
+    for(const name of (entryMode==="pullback"?["early","pullback"]:[entryMode])){
       const p=chart[name], button=document.createElement("button");
       button.className="drill-next";
       button.type="button";
       button.style.margin="6px 6px 0 0";
-      button.textContent=(name==="breakout"?"Breakout":"Pullback")+(p.blocked?" · No trade":p.bar?" · Bar "+p.bar:" · No entry");
+      button.textContent=(name==="breakout"?"Breakout":name==="early"?"Early":"Confirmed")+(p.blocked?" · No trade":p.bar?" · Bar "+p.bar:" · No entry");
       button.onclick=()=>{setView(name);guide.scrollIntoView({block:"start"});};
       feedback.appendChild(button);
     }
