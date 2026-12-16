@@ -10,6 +10,10 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    crsi: {"label":"CRSI","length":3,"source":"close","pane":true,"inputs":{"fast":2,"slow":100},"plots":[]},
+    fisher: {"label":"Fisher","length":9,"source":"hl2","pane":true,"inputs":{},"plots":["Fisher","Trigger"]},
+    psar: {"label":"SAR","length":0,"source":"","pane":false,"inputs":{"start":0.02,"increment":0.02,"maximum":0.2},"plots":[]},
+    ckstop: {"label":"CK Stop","length":10,"source":"","pane":false,"inputs":{"slow":9,"mult":1},"plots":["Short Stop","Long Stop"]},
     bbtrend: {"label":"BBTrend","length":20,"source":"close","pane":true,"inputs":{"slow":50,"mult":2},"plots":[]},
     rci: {"label":"RCI","length":9,"source":"close","pane":true,"inputs":{},"plots":[]},
     rciribbon: {"label":"RCI Ribbon","length":9,"source":"close","pane":true,"inputs":{"fast":26,"slow":52},"plots":["Short","Middle","Long"]},
@@ -78,6 +82,10 @@
   }
 
   var CATALOG = [
+    { type: "crsi", name: "Connors RSI", search: "connors rsi crsi", pane: true, blurb: "Oscillator pane" },
+    { type: "fisher", name: "Fisher Transform", search: "fisher transform fisher", pane: true, blurb: "Oscillator pane" },
+    { type: "psar", name: "Parabolic SAR", search: "parabolic sar sar", pane: false, blurb: "Trend-following price overlay" },
+    { type: "ckstop", name: "Chande Kroll Stop", search: "chande kroll stop ck stop", pane: false, blurb: "Trend-following price overlay" },
     { type: "bbtrend", name: "BBTrend", search: "bbtrend bbtrend", pane: true, blurb: "Oscillator pane" },
     { type: "rci", name: "Rank Correlation Index", search: "rank correlation index rci", pane: true, blurb: "Oscillator pane" },
     { type: "rciribbon", name: "RCI Ribbon", search: "rci ribbon rci ribbon", pane: true, blurb: "Oscillator pane" },
@@ -2924,7 +2932,7 @@
 
     function studyKey(study) {
       var p = study.params || {};
-      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || ""].join("|");
+      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || ""].join("|");
     }
 
     function fullStudy(study, all) {
@@ -4064,9 +4072,11 @@
       if (study.type === "eom") html += numField("divisor", "Divisor", p.divisor, "1", "1", "1000000000");
       var extra = extraStudy(study.type);
       if (extra && extra.inputs) {
-        var labels = { slow: study.type === "stochrsi" ? "RSI length" : "Slow length", fast: study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: study.type === "envelope" ? "Percent" : "Multiplier" };
+        var labels = { slow: study.type === "stochrsi" ? "RSI length" : "Slow length", fast: study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", start: "Start", increment: "Increment", maximum: "Maximum", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: study.type === "envelope" ? "Percent" : "Multiplier" };
         Object.keys(extra.inputs).forEach(function (key) {
-          if (key === "center") html += numField(key, labels[key], p[key], "0.01", "0", "1");
+          if (key === "start" || key === "increment" || key === "maximum") html += numField(key, labels[key], p[key], "0.01", "0.01", "1");
+          else if (key === "start" || key === "increment" || key === "maximum") study.params[key] = Math.max(0.01, Math.min(1, n));
+        else if (key === "center") html += numField(key, labels[key], p[key], "0.01", "0", "1");
           else html += numField(key, labels[key], p[key], key === "mult" ? "0.1" : "1", key === "mult" ? "0.1" : "1", key === "mult" ? "10" : "400");
         });
       }
@@ -10374,7 +10384,7 @@
     function studySig(study) {
       if(study.type==="sessionHL")return "sessions"+JSON.stringify(study.params);
       var p = study.params || {};
-      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.center == null ? "" : p.center, p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
+      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.center == null ? "" : p.center, p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
     }
 
     function lookSig(study) {
