@@ -1,14 +1,14 @@
 {
   "name": "tsc-tools-desktop",
   "version": "0.1.0",
-  "description": "TSC Tools desktop workspace with native futures data management and local replay",
+  "description": "Bundled TSC Tools trading workstation with native local data",
   "author": "Traders Support Collective",
   "private": true,
   "main": "src/main.cjs",
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.cjs",
-    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/backtest-preload.cjs && node --check ui/main.js && node --check ui/activate.js && node --check src/platform.cjs && node --check src/platform-preload.cjs",
+    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/backtest-preload.cjs && node --check ui/main.js && node --check ui/activate.js && node --check src/platform.cjs && node --check src/platform-preload.cjs && node --check src/platform-bundle.cjs",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win nsis",
     "dist:mac": "electron-builder --mac dmg"
@@ -36,10 +36,23 @@
         "from": "..",
         "to": "site",
         "filter": [
-          "backtest/**",
+          "index.html",
           "assets/**",
-          "journal/guide.js",
-          "journal/journal.js"
+          "backtest/**",
+          "calculator/**",
+          "dashboard/**",
+          "earnings/**",
+          "games/**",
+          "help/**",
+          "journal/**",
+          "meme-coins/**",
+          "meme-screener/**",
+          "news/**",
+          "settings/**",
+          "studies/**",
+          "trading-class/**",
+          "!**/*.py",
+          "!**/.git/**"
         ]
       }
     ],

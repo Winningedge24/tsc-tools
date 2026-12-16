@@ -9,6 +9,7 @@ const { makeVault } = require('./vault.cjs');
 const { createPlatform, backtestURL } = require('./platform.cjs');
 
 const UI = path.join(__dirname, '..', 'ui');
+const SITE_ROOT = () => app.isPackaged ? path.join(process.resourcesPath, 'site') : path.resolve(__dirname, '..', '..');
 const SIGNUP = 'https://databento.com/signup';
 const KEYS = 'https://databento.com/portal/keys';
 const REPLAY = 'tsc-site://local/backtest/index.html';
@@ -156,7 +157,7 @@ function localReplayURL(raw) {
 }
 function configureReplay() {
   const ses = session.fromPartition(REPLAY_PARTITION);
-  const root = app.isPackaged ? path.join(process.resourcesPath, 'site') : path.resolve(__dirname, '..', '..');
+  const root = SITE_ROOT();
   ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   ses.setPermissionCheckHandler(() => false);
   // Offline replay: no login, cloud syncing, external scripts, or legacy proxy calls.
@@ -179,7 +180,7 @@ function configureReplay() {
 function openReplay(dataset) {
   if (!dataset) {
     const existing = [...replays].find(w => !w.isDestroyed());
-    if (existing) { existing.focus(); return; }
+    if (existing) { existing.focus(); return existing; }
   }
   const win = new BrowserWindow({ title: 'TSC Tools — Local replay', width: 1440, height: 900, minWidth: 850, minHeight: 620, autoHideMenuBar: true, backgroundColor: '#101418',
     webPreferences: { ...localPrefs('backtest-preload.cjs'), partition: REPLAY_PARTITION } });
@@ -190,7 +191,9 @@ function openReplay(dataset) {
   win.webContents.on('will-redirect', (event, details) => { if (!localReplayURL(navigationURL(details) || event.url)) event.preventDefault(); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.on('closed', () => { imports.delete(id); replays.delete(win); });
+  win.webContents.on('dom-ready', () => { fs.readFile(path.join(UI,'workspace.css'),'utf8').then(css => win.webContents.insertCSS(css)).catch(() => {}); });
   win.loadURL(REPLAY).catch(() => { if (!win.isDestroyed()) win.close(); });
+  return win;
 }
 
 function registerHandlers() {
@@ -258,7 +261,7 @@ else {
     init = service.initialize().then(publish);
     configureReplay();
     registerHandlers();
-    platform = createPlatform({ openData: makeLauncher, openReplay });
+    platform = createPlatform({ openData: makeLauncher, openReplay, root: SITE_ROOT() });
     platform.show();
   }).catch(() => { dialog.showErrorBox('TSC Tools Desktop', 'Unable to initialize the desktop application.'); app.quit(); });
   app.on('activate', () => platform?.show());

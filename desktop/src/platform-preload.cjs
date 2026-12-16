@@ -8,6 +8,13 @@ function isBacktest() {
     ['/tsc-tools/backtest/', '/tsc-tools/backtest/index.html'].includes(location.pathname);
 }
 function mount() {
+  if (window.top === window && location.origin === 'https://winningedge24.github.io' && location.pathname.startsWith('/tsc-tools/')) {
+    document.documentElement.classList.add('tsc-desktop');
+    const nav = document.querySelector('.topbar-inner');
+    if (nav && !document.getElementById('tsc-desktop-edition')) {
+      const badge = document.createElement('span'); badge.id = 'tsc-desktop-edition'; badge.textContent = 'DESKTOP'; nav.append(badge);
+    }
+  }
   if (!isBacktest()) return;
   const pane = document.getElementById('src-pane-databento');
   if (!pane || document.getElementById('tsc-native-data')) return;
@@ -32,5 +39,8 @@ function mount() {
   note.textContent = 'Desktop data manager: store your key in the OS credential store, estimate costs, download locally and open an offline replay.';
   wrapper.append(button, note);
   pane.prepend(wrapper);
+}
+if (window.top === window && location.origin === 'https://winningedge24.github.io' && location.pathname.startsWith('/tsc-tools/')) {
+  try { if (localStorage.getItem('tsc-sidebar') === null) localStorage.setItem('tsc-sidebar','open'); } catch {}
 }
 window.addEventListener('DOMContentLoaded', mount, { once: true });

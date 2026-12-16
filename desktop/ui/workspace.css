@@ -1,0 +1,16 @@
+/* Desktop-only workstation density; use the shared theme palette. */
+html.tsc-desktop { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif; --bar:48px; --sidebar:218px; }
+.tsc-desktop .topbar { box-shadow:none; }
+.tsc-desktop .topbar-inner { max-width:none; }
+.tsc-desktop #site-menu { scrollbar-width:thin; }
+.tsc-desktop #site-menu .menu-link, .tsc-desktop #site-menu .menu-btn { border-radius:6px; font-size:13px; }
+.tsc-desktop .hub-card { border-radius:9px; box-shadow:none; }
+.tsc-desktop button, .tsc-desktop input, .tsc-desktop select, .tsc-desktop textarea { font-family:inherit; }
+.tsc-desktop :focus-visible { outline-offset:3px; }
+.tsc-desktop #tsc-desktop-edition { font-size:10px; letter-spacing:1.3px; font-weight:700; opacity:.65; margin-left:auto; white-space:nowrap; }
+.tsc-desktop #tsc-native-data { border:1px solid var(--line,#465461); border-radius:8px; padding:12px; margin-bottom:14px; }
+.tsc-desktop #tsc-native-data p { margin:8px 0 0; }
+.tsc-local-replay .bt-db-key > label, .tsc-local-replay .bt-db-key-note,
+.tsc-local-replay .bt-db-credit-row, .tsc-local-replay #db-credit-note, .tsc-local-replay #switch-key { display:none!important; }
+.tsc-local-replay .bt-db-key { display:flex; flex-wrap:wrap; gap:8px; }
+.tsc-local-replay #db-verify:disabled { opacity:1; cursor:default; }

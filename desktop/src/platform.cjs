@@ -3,6 +3,7 @@
 const { app, BrowserWindow, Menu, session, shell, screen, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const { installBundle } = require('./platform-bundle.cjs');
 
 const ROOT = 'https://winningedge24.github.io/tsc-tools/';
 const PARTITION = 'persist:tsc-platform';
@@ -27,7 +28,8 @@ function allowedNavigation(raw) {
   return siteURL(raw) || (!!u && AUTH_HOSTS.has(u.hostname));
 }
 
-function createPlatform({ openData, openReplay }) {
+function createPlatform({ openData, openReplay, root }) {
+  const desktopCSS = fs.readFileSync(path.join(__dirname, '..', 'ui', 'workspace.css'), 'utf8');
   let win;
   const statePath = path.join(app.getPath('userData'), 'platform-window.json');
   function readState() {
@@ -53,6 +55,7 @@ function createPlatform({ openData, openReplay }) {
     }
     const state = readState();
     const ses = session.fromPartition(PARTITION);
+    installBundle(ses, root);
     ses.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
     ses.setPermissionCheckHandler(() => false);
     win = new BrowserWindow({
@@ -71,6 +74,7 @@ function createPlatform({ openData, openReplay }) {
     current.on('close', saveState);
     current.on('closed', () => { if (win === current) win = null; });
     const wc = current.webContents;
+    wc.on('dom-ready', () => { if (siteURL(wc.getURL())) wc.insertCSS(desktopCSS).catch(() => {}); });
     wc.on('page-title-updated', (event, title) => {
       event.preventDefault();
       if (!current.isDestroyed()) current.setTitle(siteURL(wc.getURL()) ? 'TSC Tools — ' + String(title).slice(0, 80) : 'TSC Tools — Sign in');
@@ -123,6 +127,6 @@ function createPlatform({ openData, openReplay }) {
     { role: 'windowMenu' }
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
-  return { show, window: () => win };
+  return { show, navigate, window: () => win };
 }
 module.exports = { createPlatform, siteURL, backtestURL, allowedNavigation };
