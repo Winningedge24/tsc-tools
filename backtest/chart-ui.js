@@ -10,6 +10,14 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    donchian: { label: "DC", length: 20, source: "", pane: false },
+    supertrend: { label: "Supertrend", length: 10, source: "", pane: false },
+    bbpercent: { label: "BB %b", length: 20, source: "close", pane: true },
+    bbwidth: { label: "BBW", length: 20, source: "close", pane: true },
+    adx: { label: "ADX", length: 14, source: "", pane: true },
+    mfi: { label: "MFI", length: 14, source: "hlc3", pane: true },
+    nvi: { label: "NVI", length: 0, source: "", pane: true },
+    pvi: { label: "PVI", length: 0, source: "", pane: true },
     adl: { label: "ADL", length: 0, source: "", pane: true },
     obv: { label: "OBV", length: 0, source: "", pane: true },
     bop: { label: "BOP", length: 0, source: "", pane: true },
@@ -34,6 +42,14 @@
   }
 
   var CATALOG = [
+    { type: "donchian", name: "Donchian Channels", search: "donchian channels dc", pane: false, blurb: "Highest high, lowest low, and midpoint" },
+    { type: "supertrend", name: "Supertrend", search: "supertrend supertrend", pane: false, blurb: "Trend line based on ATR" },
+    { type: "bbpercent", name: "Bollinger Bands %b", search: "bollinger bands %b bb %b", pane: true, blurb: "Price position relative to the bands" },
+    { type: "bbwidth", name: "Bollinger BandWidth", search: "bollinger bandwidth bbw", pane: true, blurb: "Band width as a percentage of the basis" },
+    { type: "adx", name: "Average Directional Index", search: "average directional index adx", pane: true, blurb: "Smoothed directional trend strength" },
+    { type: "mfi", name: "Money Flow Index", search: "money flow index mfi", pane: true, blurb: "Volume-weighted price momentum" },
+    { type: "nvi", name: "Negative Volume Index", search: "negative volume index nvi", pane: true, blurb: "Cumulative return on falling-volume bars" },
+    { type: "pvi", name: "Positive Volume Index", search: "positive volume index pvi", pane: true, blurb: "Cumulative return on rising-volume bars" },
     { type: "adl", name: "Accumulation Distribution", search: "accumulation distribution adl", pane: true, blurb: "Cumulative money flow volume" },
     { type: "obv", name: "On Balance Volume", search: "on balance volume obv", pane: true, blurb: "Cumulative signed volume" },
     { type: "bop", name: "Balance of Power", search: "balance of power bop", pane: true, blurb: "Open-to-close change relative to the bar range" },
@@ -498,6 +514,9 @@
       else if (type === "dmi") params = { length: 14, smooth: 14 };
       else if (type==="sessionHL") return sessionDefaults();
       else if (extraStudy(type) && extraStudy(type).length) params.length = extraStudy(type).length;
+      if (type === "adx") params.smooth = 14;
+      if (type === "supertrend") params.mult = 3;
+      if (type === "bbpercent" || type === "bbwidth") params.mult = 2;
       if (usesSource(type)) params.source = defaultSource(type);
       params.offset = 0;
       return params;
@@ -522,7 +541,7 @@
       var color2 = study.color2;
       var color3 = study.color3;
       var signal = study.signalColor || "#9a6b12";
-      if (type === "bb" || type === "kc") {
+      if (type === "bb" || type === "kc" || type === "donchian") {
         return [makePlot("upper", "Upper", color, 1), makePlot("basis", "Basis", color, 2), makePlot("lower", "Lower", color, 1)];
       }
       if (type === "macd") {
@@ -590,7 +609,7 @@
       } else if (study.type === "volume") {
         study.color = color("up", study.color);
         study.color2 = color("down", study.color2);
-      } else if (study.type === "bb" || study.type === "kc") {
+      } else if (study.type === "bb" || study.type === "kc" || study.type === "donchian") {
         study.color = color("basis", study.color);
       } else if (study.plots && study.plots[0]) study.color = study.plots[0].color;
     }
@@ -1662,7 +1681,7 @@
         return [row ? row.volume : null];
       }
       if (point == null) return [];
-      if (study.type === "kc" || study.type === "bb") return [point.upper, point.mid, point.lower];
+      if (study.type === "kc" || study.type === "bb" || study.type === "donchian") return [point.upper, point.mid, point.lower];
       if (study.type === "macd") return [point.hist, point.macd, point.signal];
       if (study.type === "dmi") return [point.plus, point.minus, point.adx];
       if (typeof point === "number") return [point];
@@ -2582,7 +2601,7 @@
         slots[study.id] = { type: "dmi", chart: dmiPane.chart, series: [plus, minus, adx], owned: true, pane: study.id };
         return;
       }
-      if (study.type === "kc" || study.type === "bb") {
+      if (study.type === "kc" || study.type === "bb" || study.type === "donchian") {
         var upper = createLine(S.chart, study.color, 1);
         var mid = createLine(S.chart, study.color, 2);
         var lower = createLine(S.chart, study.color, 1);
@@ -3129,7 +3148,7 @@
         S.studyCache[study.id] = values || [];
         if (!values) return;
         var gen = (studyMemo[studyKey(study)] || {}).generation || 0;
-        if (study.type === "kc" || study.type === "bb") {
+        if (study.type === "kc" || study.type === "bb" || study.type === "donchian") {
           var upperPlot = plotById(study, "upper");
           var basisPlot = plotById(study, "basis");
           var lowerPlot = plotById(study, "lower");
@@ -3526,7 +3545,7 @@
 
     function partCount(study) {
       if(study.type==="sessionHL")return 0;
-      if (study.type === "kc" || study.type === "bb" || study.type === "macd" || study.type === "dmi") return 3;
+      if (study.type === "kc" || study.type === "bb" || study.type === "donchian" || study.type === "macd" || study.type === "dmi") return 3;
       return 1;
     }
 
@@ -3548,7 +3567,7 @@
       var value = cache ? cache[idx] : null;
       if (value == null) return blank;
 
-      if (study.type === "kc" || study.type === "bb") {
+      if (study.type === "kc" || study.type === "bb" || study.type === "donchian") {
         var upperPlot = plotById(study, "upper");
         var basisPlot = plotById(study, "basis");
         var lowerPlot = plotById(study, "lower");
@@ -3934,6 +3953,10 @@
         html += numField("length", "DI length", p.length, "1", "1", "200");
         html += numField("smooth", "ADX smoothing", p.smooth, "1", "1", "200");
       }
+      if (study.type === "adx") html += numField("smooth", "ADX smoothing", p.smooth, "1", "1", "200");
+      if (study.type === "supertrend" || study.type === "bbpercent" || study.type === "bbwidth") {
+        html += numField("mult", "Multiplier", p.mult, "0.1", "0.1", "10");
+      }
       if (study.type === "vwap") {
         html += '<label class="bt-ind-row"><span>Session</span><select data-vwap-mode><option value="globex"' + (S.vwapMode !== "utc" ? " selected" : "") + ">Globex 18:00 ET</option><option value=\"utc\"" + (S.vwapMode === "utc" ? " selected" : "") + ">UTC day</option></select></label>";
       }
@@ -3994,7 +4017,7 @@
       });
       var opacity = study.fillOpacity == null ? defaultFill(study.type) : study.fillOpacity;
       var pct = Math.round(opacity * 100);
-      if (study.type === "bb" || study.type === "kc") {
+      if (study.type === "bb" || study.type === "kc" || study.type === "donchian") {
         html += '<label class="bt-ind-row"><span>Band fill</span><input type="range" min="0" max="100" step="1" data-opacity="1" value="' + pct + '" aria-label="Band fill opacity"><b data-opacity-read>' + pct + "%</b></label>";
       } else if (study.type === "macd" || study.type === "volume") {
         html += '<label class="bt-ind-row"><span>Opacity</span><input type="range" min="0" max="100" step="1" data-opacity="1" value="' + pct + '" aria-label="Histogram opacity"><b data-opacity-read>' + pct + "%</b></label>";
