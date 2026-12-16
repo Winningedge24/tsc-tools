@@ -10,6 +10,15 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    adratio: { label: "A/D Ratio", length: 9, source: "", pane: true },
+    cmo: { label: "CMO", length: 9, source: "close", pane: true },
+    chop: { label: "CHOP", length: 14, source: "", pane: true },
+    efi: { label: "EFI", length: 13, source: "", pane: true },
+    lsma: { label: "LSMA", length: 25, source: "close", pane: false },
+    mcginley: { label: "McGinley", length: 14, source: "close", pane: false },
+    trix: { label: "TRIX", length: 18, source: "close", pane: true },
+    ulcer: { label: "UI", length: 14, source: "close", pane: true },
+    trendstrength: { label: "TSI", length: 14, source: "close", pane: true },
     donchian: { label: "DC", length: 20, source: "", pane: false },
     supertrend: { label: "Supertrend", length: 10, source: "", pane: false },
     bbpercent: { label: "BB %b", length: 20, source: "close", pane: true },
@@ -42,6 +51,15 @@
   }
 
   var CATALOG = [
+    { type: "adratio", name: "Advance/Decline Ratio (Bars)", search: "advance/decline ratio (bars) a/d ratio", pane: true, blurb: "Rising closes divided by falling closes" },
+    { type: "cmo", name: "Chande Momentum Oscillator", search: "chande momentum oscillator cmo", pane: true, blurb: "Balance of upward and downward price changes" },
+    { type: "chop", name: "Choppiness Index", search: "choppiness index chop", pane: true, blurb: "True range relative to the lookback high-low range" },
+    { type: "efi", name: "Elder’s Force Index", search: "elder’s force index efi", pane: true, blurb: "Exponential average of volume times price change" },
+    { type: "lsma", name: "Least Squares Moving Average", search: "least squares moving average lsma", pane: false, blurb: "Endpoint of the least-squares fit" },
+    { type: "mcginley", name: "McGinley Dynamic", search: "mcginley dynamic mcginley", pane: false, blurb: "Moving average that adapts to price changes" },
+    { type: "trix", name: "TRIX", search: "trix trix", pane: true, blurb: "Percentage change of a triple-smoothed EMA" },
+    { type: "ulcer", name: "Ulcer Index", search: "ulcer index ui", pane: true, blurb: "Root mean square of percentage drawdowns" },
+    { type: "trendstrength", name: "Trend Strength Index", search: "trend strength index tsi", pane: true, blurb: "Correlation of price with elapsed bars" },
     { type: "donchian", name: "Donchian Channels", search: "donchian channels dc", pane: false, blurb: "Highest high, lowest low, and midpoint" },
     { type: "supertrend", name: "Supertrend", search: "supertrend supertrend", pane: false, blurb: "Trend line based on ATR" },
     { type: "bbpercent", name: "Bollinger Bands %b", search: "bollinger bands %b bb %b", pane: true, blurb: "Price position relative to the bands" },
