@@ -10,6 +10,8 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    ichimoku: {"label":"Ichimoku","length":9,"source":"","pane":false,"inputs":{"slow":26,"third":52,"firstShift":26},"plots":["Conversion","Base","Leading A","Leading B","Lagging"]},
+    pivothl: {"label":"Pivot HL","length":10,"source":"","pane":false,"inputs":{"slow":10},"plots":["Pivot High","Pivot Low"]},
     maribbon: {"label":"MA Ribbon","length":20,"source":"close","pane":false,"inputs":{"second":50,"third":100,"slow":200,"ma1":0,"ma2":0,"ma3":0,"ma4":0},"plots":["MA 1","MA 2","MA 3","MA 4"]},
     macross: {"label":"MA Cross","length":9,"source":"close","pane":false,"inputs":{"slow":26},"plots":["Fast MA","Slow MA","Cross"]},
     alligator: {"label":"Alligator","length":13,"source":"hl2","pane":false,"inputs":{"fast":5,"slow":8,"firstShift":8,"secondShift":5,"thirdShift":3},"plots":["Jaw","Teeth","Lips"]},
@@ -88,6 +90,8 @@
   }
 
   var CATALOG = [
+    { type: "ichimoku", name: "Ichimoku Cloud", search: "ichimoku cloud ichimoku", pane: false, blurb: "Conversion, base, leading and lagging lines" },
+    { type: "pivothl", name: "Pivot Points High Low", search: "pivot points high low pivot hl", pane: false, blurb: "Marks swing levels once right-side bars arrive" },
     { type: "maribbon", name: "Moving Average Ribbon", search: "moving average ribbon ma ribbon", pane: false, blurb: "Moving average overlay" },
     { type: "macross", name: "MA Cross", search: "ma cross ma cross", pane: false, blurb: "Moving average overlay" },
     { type: "alligator", name: "Williams Alligator", search: "williams alligator alligator", pane: false, blurb: "Moving average overlay" },
@@ -640,7 +644,7 @@
       var extra = extraStudy(type);
       if (extra && extra.plots && extra.plots.length) {
         return extra.plots.map(function (label, i) {
-          return makePlot("output" + i, label, [color, color2, color3, "#5874b7"][i], 2, label === "Histogram");
+          return makePlot("output" + i, label, [color, color2, color3, "#5874b7", "#8c53ac"][i], 2, label === "Histogram");
         });
       }
       if (type === "bb" || type === "kc" || type === "donchian") {
@@ -1777,15 +1781,21 @@
       return cache[src];
     }
 
+    function markerPlot(plot) {
+      return plot && ["Cross", "Pivot High", "Pivot Low"].indexOf(plot.label) !== -1;
+    }
+
     function plotOffset(study, index) {
       var p = study.params || {};
       var offset = p.offset || 0;
       if (study.type === "alligator") offset += [p.firstShift, p.secondShift, p.thirdShift][index] || 0;
+      if (study.type === "ichimoku" && index >= 2) offset += Math.max(0, (p.firstShift || 26) - 1) * (index === 4 ? -1 : 1);
+      if (study.type === "pivothl") offset -= p.slow || 10;
       return offset;
     }
 
     function seriesNumbers(study, point, idx) {
-      if (study.type === "alligator") {
+      if (study.type === "alligator" || study.type === "ichimoku" || study.type === "pivothl") {
         var values = S.studyCache[study.id];
         return study.plots.map(function (_, i) {
           var row = shiftedRaw(values, idx, plotOffset(study, i));
@@ -2736,7 +2746,7 @@
         ? study.plots.map(function (plot) {
           if (plot.histogram) return chart.addHistogramSeries({ color: plot.color, priceLineVisible: false });
           var line = createLine(chart, plot.color, plot.width);
-          if (plot.label === "Cross") line.applyOptions({ lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 3 });
+          if (markerPlot(plot)) line.applyOptions({ lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 3 });
           return line;
         })
         : [createLine(chart, study.color, 2)];
@@ -2800,7 +2810,7 @@
         }
         try {
           var options = plotOptions(plot, show);
-          if (plot && plot.label === "Cross") {
+          if (markerPlot(plot)) {
             options.pointMarkersVisible = options.lineVisible;
             options.lineVisible = false;
           }
@@ -3373,12 +3383,24 @@
         }
         var extra = extraStudy(study.type);
         if (extra && extra.plots && extra.plots.length) {
+          if (study.type === "ichimoku" && show && study.fillOpacity > 0) {
+            var cloud = { color: study.color, opacity: study.fillOpacity, times: [], upper: [], lower: [] };
+            for (var cloudIndex = 0; cloudIndex < view.length; cloudIndex++) {
+              var spans = shiftedRaw(values, cloudIndex, plotOffset(study, 2));
+              if (!spans || spans[2] == null || spans[3] == null) continue;
+              cloud.times.push(view[cloudIndex].t);
+              cloud.upper.push(Math.max(spans[2], spans[3]));
+              cloud.lower.push(Math.min(spans[2], spans[3]));
+            }
+            bandMemo[study.id] = cloud;
+            S.bandFills.push(cloud);
+          }
           slot.series.forEach(function (series, i) {
             var plot = study.plots[i];
             var on = show && plot.visible !== false;
             var pick = function (value) { return value == null ? null : value[i]; };
             var shift = plotOffset(study, i);
-            commitSeries(study.id, i, series, dataLive && on, gen, on ? tailPoints(rows, values, shift, pick, null) : null, function () {
+            commitSeries(study.id, i, series, dataLive && on && shift >= 0, gen, on ? tailPoints(rows, values, shift, pick, null) : null, function () {
               return on ? panePoints(rows, values, pick, shift) : [];
             });
           });
@@ -3714,7 +3736,7 @@
       var value = cache ? cache[idx] : null;
       if (value == null) return blank;
       if (Array.isArray(value) && extraStudy(study.type)) {
-        var displayed = study.type === "alligator" ? seriesNumbers(study, value, idx + ((study.params && study.params.offset) || 0)) : value;
+        var displayed = study.type === "alligator" || study.type === "ichimoku" || study.type === "pivothl" ? seriesNumbers(study, value, idx + ((study.params && study.params.offset) || 0)) : value;
         return displayed.map(function (number, i) {
           return part(number == null ? "—" : deps.px(number), study.plots[i].color);
         });
@@ -4087,7 +4109,7 @@
     function inputsHtml(study) {
       var p = study.params || {};
       var html = "";
-      if (study.type === "ema" || study.type === "sma" || study.type === "rsi" || (extraStudy(study.type) && extraStudy(study.type).length)) html += numField("length", "Length", p.length, "1", "1", "400");
+      if (study.type === "ema" || study.type === "sma" || study.type === "rsi" || (extraStudy(study.type) && extraStudy(study.type).length)) html += numField("length", study.type === "pivothl" ? "Left bars" : study.type === "ichimoku" ? "Conversion length" : "Length", p.length, "1", "1", "400");
       if (study.type === "kc") {
         html += numField("length", "Length", p.length, "1", "1", "400");
         html += numField("mult", "Multiplier", p.mult, "0.1", "0.1", "10");
@@ -4110,7 +4132,7 @@
       if (study.type === "eom") html += numField("divisor", "Divisor", p.divisor, "1", "1", "1000000000");
       var extra = extraStudy(study.type);
       if (extra && extra.inputs) {
-        var labels = { slow: study.type === "stochrsi" ? "RSI length" : "Slow length", fast: study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", start: "Start", increment: "Increment", maximum: "Maximum", firstShift: "Jaw offset", secondShift: "Teeth offset", thirdShift: "Lips offset", second: "MA 2 length", third: "MA 3 length", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: study.type === "envelope" ? "Percent" : "Multiplier" };
+        var labels = { slow: study.type === "stochrsi" ? "RSI length" : study.type === "pivothl" ? "Right bars" : study.type === "ichimoku" ? "Base length" : "Slow length", fast: study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", start: "Start", increment: "Increment", maximum: "Maximum", firstShift: study.type === "ichimoku" ? "Displacement" : "Jaw offset", secondShift: "Teeth offset", thirdShift: "Lips offset", second: "MA 2 length", third: study.type === "ichimoku" ? "Leading span B length" : "MA 3 length", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: study.type === "envelope" ? "Percent" : "Multiplier" };
         Object.keys(extra.inputs).forEach(function (key) {
           if (/^ma[1-4]$/.test(key)) {
             var options = ["SMA", "EMA", "SMMA", "WMA", "VWMA"];
@@ -4189,7 +4211,7 @@
       });
       var opacity = study.fillOpacity == null ? defaultFill(study.type) : study.fillOpacity;
       var pct = Math.round(opacity * 100);
-      if (study.type === "bb" || study.type === "kc" || study.type === "donchian") {
+      if (study.type === "bb" || study.type === "kc" || study.type === "donchian" || study.type === "ichimoku") {
         html += '<label class="bt-ind-row"><span>Band fill</span><input type="range" min="0" max="100" step="1" data-opacity="1" value="' + pct + '" aria-label="Band fill opacity"><b data-opacity-read>' + pct + "%</b></label>";
       } else if (study.type === "macd" || study.type === "volume") {
         html += '<label class="bt-ind-row"><span>Opacity</span><input type="range" min="0" max="100" step="1" data-opacity="1" value="' + pct + '" aria-label="Histogram opacity"><b data-opacity-read>' + pct + "%</b></label>";
