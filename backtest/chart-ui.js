@@ -10,6 +10,9 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    kst: {"label":"KST","length":0,"source":"close","pane":true,"inputs":{"signal":9},"plots":["KST","Signal"]},
+    specialk: {"label":"Special K","length":0,"source":"close","pane":true,"inputs":{},"plots":[]},
+    dpo: {"label":"DPO","length":21,"source":"close","pane":true,"inputs":{},"plots":[]},
     crsi: {"label":"CRSI","length":3,"source":"close","pane":true,"inputs":{"fast":2,"slow":100},"plots":[]},
     fisher: {"label":"Fisher","length":9,"source":"hl2","pane":true,"inputs":{},"plots":["Fisher","Trigger"]},
     psar: {"label":"SAR","length":0,"source":"","pane":false,"inputs":{"start":0.02,"increment":0.02,"maximum":0.2},"plots":[]},
@@ -82,6 +85,9 @@
   }
 
   var CATALOG = [
+    { type: "kst", name: "Know Sure Thing", search: "know sure thing kst", pane: true, blurb: "Momentum oscillator" },
+    { type: "specialk", name: "Pring’s Special K", search: "pring’s special k special k", pane: true, blurb: "Momentum oscillator" },
+    { type: "dpo", name: "Detrended Price Oscillator", search: "detrended price oscillator dpo", pane: true, blurb: "Momentum oscillator" },
     { type: "crsi", name: "Connors RSI", search: "connors rsi crsi", pane: true, blurb: "Oscillator pane" },
     { type: "fisher", name: "Fisher Transform", search: "fisher transform fisher", pane: true, blurb: "Oscillator pane" },
     { type: "psar", name: "Parabolic SAR", search: "parabolic sar sar", pane: false, blurb: "Trend-following price overlay" },
@@ -2977,7 +2983,7 @@
 
     function candleSig(bar) {
       if (!bar) return "";
-      return String(bar.t) + ":" + bar.o + ":" + bar.h + ":" + bar.l + ":" + bar.c;
+      return String(bar.t) + ":" + bar.o + ":" + bar.h + ":" + bar.l + ":" + bar.c + ":" + (bar.v == null ? bar.volume : bar.v);
     }
 
     function candleOrigin(all) {
