@@ -10,6 +10,11 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    bookreversal: {"label":"RB Reversal","length":14,"source":"","pane":false,"inputs":{"fast":12,"slow":26,"signal":3,"upperLimit":80,"lowerLimit":20},"plots":["Reversal Up","Reversal Down"]},
+    bookintraday: {"label":"RB Intraday Pivots","length":0,"source":"","pane":false,"inputs":{"bookPeriod":0},"plots":["Pivot"]},
+    bookghost: {"label":"RB Ghost Pivots","length":0,"source":"","pane":false,"inputs":{},"plots":["4h","8h","Week","Month"]},
+    tradingsessions: { label: "Trading Sessions", length: 0, source: "", pane: false, inputs: {session0: 1, session1: 1, session2: 1, showAverage: 0, showRange: 0}, plots: ["Tokyo", "London", "New York"] },
+    multiperiod: { label: "HTF Charts", length: 0, source: "", pane: false, inputs: {boxPeriod: 0, boxRange: 0}, plots: ["Up", "Down"] },
     autovwap: { label: "Auto VWAP", length: 100, source: "hlc3", pane: false, inputs: {anchor: 0, bandMode: 0, mult: 1, bandTwo: 2, bandThree: 3}, plots: ["VWAP", "Upper 1", "Lower 1", "Upper 2", "Lower 2", "Upper 3", "Lower 3"] },
     autofib: {"label":"Auto Fib","length":10,"source":"","pane":false,"inputs":{"mult":3,"reverse":0},"plots":["0","0.236","0.382","0.5","0.618","0.786","1"]},
     fibext: {"label":"Auto Fib Ext","length":10,"source":"","pane":false,"inputs":{"mult":3,"reverse":0},"plots":["0","0.618","1","1.618","2","2.618"]},
@@ -111,6 +116,11 @@
   }
 
   var CATALOG = [
+    { type: "bookreversal", name: "Rob Booker Reversal", search: "rob booker reversal rb reversal", pane: false, blurb: "MACD zero crosses with stochastic filters" },
+    { type: "bookintraday", name: "Rob Booker Intraday Pivot Points", search: "rob booker intraday pivot points rb intraday pivots", pane: false, blurb: "Pivot price levels from replay bars" },
+    { type: "bookghost", name: "Rob Booker Ziv Ghost Pivots", search: "rob booker ziv ghost pivots rb ghost pivots", pane: false, blurb: "Pivot price levels from replay bars" },
+    { type: "tradingsessions", name: "Trading Sessions", search: "trading sessions tokyo london new york", pane: false, blurb: "Price-range boxes for regional trading sessions" },
+    { type: "multiperiod", name: "Multi-Time Period Charts", search: "multi time period charts htf range boxes", pane: false, blurb: "Higher-timeframe price ranges overlaid on the chart" },
     { type: "autovwap", name: "VWAP Auto Anchored", search: "vwap auto anchored", pane: false, blurb: "VWAP from a rolling extreme or calendar period" },
     { type: "autofib", name: "Auto Fib Retracement", search: "auto fib retracement auto fib", pane: false, blurb: "Calculated from confirmed replay pivots" },
     { type: "fibext", name: "Auto Fib Extension", search: "auto fib extension auto fib ext", pane: false, blurb: "Calculated from confirmed replay pivots" },
@@ -1826,7 +1836,7 @@
     }
 
     function markerPlot(plot) {
-      return plot && ["Cross", "Pivot High", "Pivot Low", "Up Fractal", "Down Fractal", "Bullish", "Bearish", "Hidden Bullish", "Hidden Bearish"].indexOf(plot.label) !== -1;
+      return plot && ["Cross", "Pivot High", "Pivot Low", "Up Fractal", "Down Fractal", "Bullish", "Bearish", "Hidden Bullish", "Hidden Bearish", "Reversal Up", "Reversal Down"].indexOf(plot.label) !== -1;
     }
 
     function plotOffset(study, index) {
@@ -2730,6 +2740,10 @@
 
     function makeSlot(study) {
       var look = theme();
+      if (study.type === "tradingsessions" || study.type === "multiperiod") {
+        slots[study.id] = { type: study.type, chart: S.chart, series: [], owned: false };
+        return;
+      }
       if (study.type === "bbbars") {
         var options = { wickVisible: false, borderVisible: false, priceLineVisible: false, lastValueVisible: false };
         var ranges = S.chart.addCandlestickSeries(Object.assign({}, options, { upColor: "#4389d9", downColor: "#4389d9" }));
@@ -2800,7 +2814,7 @@
           if (plot.histogram) return chart.addHistogramSeries({ color: plot.color, priceLineVisible: false });
           var line = createLine(chart, plot.color, plot.width);
           if (markerPlot(plot)) line.applyOptions({ lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 3 });
-          if (study.type === "pivstandard") line.applyOptions({ lineType: 1 });
+          if (study.type === "pivstandard" || study.type === "bookintraday") line.applyOptions({ lineType: 1 });
           return line;
         })
         : [createLine(chart, study.color, 2)];
@@ -3032,7 +3046,7 @@
 
     function studyKey(study) {
       var p = study.params || {};
-      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.bandMode || 0, p.bandTwo || 0, p.bandThree || 0, p.volumeMode || 0, p.reverse || 0, p.pitchType || 0, p.leftBars || 0, p.rightBars || 0, p.minimum || 0, p.showHidden || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || "", study.type === "hv" || study.type === "autovwap" ? S.tf : ""].join("|");
+      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.bandMode || 0, p.bandTwo || 0, p.bandThree || 0, p.volumeMode || 0, p.reverse || 0, p.pitchType || 0, p.bookPeriod || 0, p.upperLimit == null ? "" : p.upperLimit, p.lowerLimit == null ? "" : p.lowerLimit, p.leftBars || 0, p.rightBars || 0, p.minimum || 0, p.showHidden || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || "", study.type === "hv" || study.type === "autovwap" ? S.tf : ""].join("|");
     }
 
     function fullStudy(study, all) {
@@ -3484,6 +3498,10 @@
           slot.view=view;slot.rows=rows;return;
         }
 
+        if (study.type === "tradingsessions" || study.type === "multiperiod") {
+          slot.boxes = show ? periodBoxes(study, view, rows) : [];
+          return;
+        }
         if (study.type === "linreg") {
           paintLinearRegression(study, rows);
           return;
@@ -4414,14 +4432,29 @@
       if (study.type === "eom") html += numField("divisor", "Divisor", p.divisor, "1", "1", "1000000000");
       var extra = extraStudy(study.type);
       if (extra && extra.inputs) {
-        var labels = { slow: study.type === "stochrsi" ? "RSI length" : study.type === "pivothl" ? "Right bars" : study.type === "ichimoku" ? "Base length" : "Slow length", fast: study.type === "woodies" ? "Turbo length" : study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", smooth: "Smoothing length", atr: "ATR length", leftBars: "Pivot left", rightBars: "Pivot right", minimum: "Minimum range", start: "Start", increment: "Increment", maximum: study.type === "rsidiv" ? "Maximum range" : "Maximum", firstShift: study.type === "ichimoku" ? "Displacement" : "Jaw offset", secondShift: "Teeth offset", thirdShift: "Lips offset", second: "MA 2 length", third: study.type === "ichimoku" ? "Leading span B length" : "MA 3 length", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", bandTwo: "Band 2 multiplier", bandThree: "Band 3 multiplier", lowerMult: "Lower deviation", mult: study.type === "envelope" || study.type === "zigzag" ? "Percent" : study.type === "linreg" ? "Upper deviation" : "Multiplier" };
+        var labels = { slow: study.type === "stochrsi" ? "RSI length" : study.type === "pivothl" ? "Right bars" : study.type === "ichimoku" ? "Base length" : "Slow length", fast: study.type === "woodies" ? "Turbo length" : study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", smooth: "Smoothing length", atr: "ATR length", upperLimit: "Stochastic upper", lowerLimit: "Stochastic lower", leftBars: "Pivot left", rightBars: "Pivot right", minimum: "Minimum range", start: "Start", increment: "Increment", maximum: study.type === "rsidiv" ? "Maximum range" : "Maximum", firstShift: study.type === "ichimoku" ? "Displacement" : "Jaw offset", secondShift: "Teeth offset", thirdShift: "Lips offset", second: "MA 2 length", third: study.type === "ichimoku" ? "Leading span B length" : "MA 3 length", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", bandTwo: "Band 2 multiplier", bandThree: "Band 3 multiplier", lowerMult: "Lower deviation", mult: study.type === "envelope" || study.type === "zigzag" ? "Percent" : study.type === "linreg" ? "Upper deviation" : "Multiplier" };
         Object.keys(extra.inputs).forEach(function (key) {
-          if (key === "bandMode" || (key === "anchor" && study.type === "autovwap")) {
+          if (key === "bookPeriod") {
+            html += '<label class="bt-ind-row"><span>Period</span><select data-in="bookPeriod">' +
+              ["1 hour", "4 hours", "8 hours"].map(function (name, i) {
+                return '<option value="' + i + '"' + (p.bookPeriod === i ? " selected" : "") + ">" + name + "</option>";
+              }).join("") + "</select></label>";
+          }
+          else if (/^session[0-2]$/.test(key) || key === "showAverage" || key === "showRange" || key === "boxPeriod" || key === "boxRange") {
+            var label = key === "boxPeriod" ? "Higher timeframe" : key === "boxRange" ? "Range" : key === "showAverage" ? "Average" : key === "showRange" ? "Price range" : ["Tokyo", "London", "New York"][Number(key.slice(-1))];
+            var choices = key === "boxPeriod" ? ["Auto", "Day", "Week", "Month", "2 hours"] : key === "boxRange" ? ["High/Low", "Open/Close", "OHLC", "True range"] : ["Off", "On"];
+            html += '<label class="bt-ind-row"><span>' + label + '</span><select data-in="' + key + '">' +
+              choices.map(function (name, i) { return '<option value="' + i + '"' + (p[key] === i ? " selected" : "") + ">" + name + "</option>"; }).join("") + "</select></label>";
+          }
+          else if (key === "bandMode" || (key === "anchor" && study.type === "autovwap")) {
             var items = key === "bandMode" ? ["Standard deviation", "Percentage"] : ["Auto", "Week", "Month", "Highest high", "Lowest low", "Highest volume", "Session", "Quarter", "Year", "Decade", "Century"];
             html += '<label class="bt-ind-row"><span>' + (key === "bandMode" ? "Bands calculation" : "Anchor period") + '</span><select data-in="' + key + '">' +
               items.map(function (name, i) { return '<option value="' + i + '"' + (p[key] === i ? " selected" : "") + ">" + name + "</option>"; }).join("") + "</select></label>";
           }
-          else if (key === "pitchType") {
+          else if (/^session[0-2]$/.test(key) || key === "showAverage" || key === "showRange") study.params[key] = n === 1 ? 1 : 0;
+        else if (key === "boxPeriod" || key === "boxRange") study.params[key] = Math.max(0, Math.min(key === "boxPeriod" ? 4 : 3, Math.round(n)));
+        else if (key === "bookPeriod") study.params.bookPeriod = Math.max(0, Math.min(2, Math.round(n)));
+        else if (key === "pitchType") {
             var pitchTypes = ["Original", "Schiff", "Modified Schiff", "Inside"];
             html += '<label class="bt-ind-row"><span>Type</span><select data-in="pitchType">' +
               pitchTypes.map(function (name, i) { return '<option value="' + i + '"' + (p.pitchType === i ? " selected" : "") + ">" + name + "</option>"; }).join("") + "</select></label>";
@@ -9357,6 +9390,124 @@
         ctx.restore();
       });
     }
+    var sessionClocks = null;
+    var regionHours = [[540, 900], [480, 990], [570, 960]];
+
+    function periodBoxes(study, view, rows) {
+      var p = study.params;
+      var regional = study.type === "tradingsessions";
+      var groups = regional ? 3 : 1;
+      var open = new Array(groups);
+      var boxes = [];
+      var previous = null;
+      var period = p.boxPeriod || 0;
+      if (!period && !regional) {
+        var tf = engine.TIMEFRAMES.find(function (item) { return item.id === S.tf; });
+        var duration = tf ? tf.ms : 60000;
+        period = duration < 60000 ? 4 : duration < 86400000 ? 1 : duration < 604800000 ? 2 : 3;
+      }
+      if (regional && !sessionClocks) sessionClocks = ["Asia/Tokyo", "Europe/London", "America/New_York"].map(function (zone) {
+        return new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "numeric", year: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      });
+      for (var i = 0; i < view.length; i++) {
+        var bar = view[i];
+        if (!rows[i] || !Number.isFinite(bar.t)) continue;
+        for (var j = 0; j < groups; j++) {
+          var key;
+          if (regional) {
+            if (!p["session" + j]) continue;
+            var parts = {};
+            sessionClocks[j].formatToParts(new Date(bar.t)).forEach(function (part) { parts[part.type] = Number(part.value); });
+            var minute = parts.hour * 60 + parts.minute;
+            if (minute < regionHours[j][0] || minute >= regionHours[j][1]) {
+              open[j] = null;
+              continue;
+            }
+            key = Date.UTC(parts.year, parts.month - 1, parts.day);
+          } else if (period === 4) {
+            key = Math.floor(bar.t / 7200000);
+          } else {
+            var sessionDay = Number(engine.sessionKey(bar.t, "globex")) + 86400000;
+            var date = new Date(sessionDay);
+            key = period === 1 ? sessionDay : period === 2
+              ? Math.floor((sessionDay + 3 * 86400000) / 604800000)
+              : date.getUTCFullYear() * 12 + date.getUTCMonth();
+          }
+          var box = open[j];
+          if (!box || box.key !== key) {
+            if (!regional && box) previous = box.close;
+            box = { key: key, group: j, first: rows[i].time, last: rows[i].time, open: bar.o, close: bar.c, high: bar.h, low: bar.l, sum: 0, count: 0, previous: previous };
+            open[j] = box;
+            boxes.push(box);
+          }
+          box.last = rows[i].time;
+          box.close = bar.c;
+          box.high = Math.max(box.high, bar.h);
+          box.low = Math.min(box.low, bar.l);
+          box.sum += bar.c;
+          box.count++;
+        }
+      }
+      return boxes.slice(-500);
+    }
+
+    function paintPeriodBoxes(ctx, w, h) {
+      if (!S.candle) return;
+      var halfBar = S.chart.timeScale().options().barSpacing / 2 || 1;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, S.chart.timeScale().width() || w, h);
+      ctx.clip();
+      (S.studies || []).forEach(function (study) {
+        var slot = slots[study.id];
+        if (!slot || !slot.boxes || !studyShown(study)) return;
+        var regional = study.type === "tradingsessions";
+        var p = study.params;
+        slot.boxes.forEach(function (box) {
+          var plot = study.plots[regional ? box.group : box.close >= box.open ? 0 : 1];
+          if (!plot || plot.visible === false) return;
+          var first = barX(box.first);
+          var last = barX(box.last);
+          if (first == null || last == null || last + halfBar < 0 || first - halfBar > w) return;
+          var x = first - halfBar;
+          var width = Math.max(1, last - first + 2 * halfBar);
+          function rectangle(high, low, opacity) {
+            var top = priceY(high), bottom = priceY(low);
+            if (top == null || bottom == null) return;
+            ctx.fillStyle = withAlpha(plot.color, opacity);
+            ctx.strokeStyle = plot.color;
+            ctx.lineWidth = 1;
+            ctx.fillRect(x, top, width, Math.max(1, bottom - top));
+            ctx.strokeRect(x, top, width, Math.max(1, bottom - top));
+          }
+          var mode = p.boxRange || 0;
+          if (!regional && mode === 1) rectangle(Math.max(box.open, box.close), Math.min(box.open, box.close), 0.14);
+          else if (!regional && mode === 3 && box.previous != null) rectangle(Math.max(box.previous, box.high), Math.min(box.previous, box.low), 0.14);
+          else rectangle(box.high, box.low, 0.12);
+          if (!regional && mode === 2) rectangle(Math.max(box.open, box.close), Math.min(box.open, box.close), 0.26);
+          if (!regional) return;
+          var y = priceY(box.high);
+          if (y != null) {
+            ctx.font = "11px system-ui";
+            ctx.fillStyle = plot.color;
+            ctx.fillText(plot.label + (p.showRange ? " · " + deps.px(box.high - box.low) : ""), Math.max(2, x + 3), y - 4);
+          }
+          if (p.showAverage && box.count) {
+            var average = priceY(box.sum / box.count);
+            if (average == null) return;
+            ctx.strokeStyle = plot.color;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(x, average);
+            ctx.lineTo(x + width, average);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        });
+      });
+      ctx.restore();
+    }
+
     function paintOverlay() {
       var box = overlayContext();
       if (!box || !S.chart) return;
@@ -9364,6 +9515,7 @@
       paintHlc(box.ctx);
       paintColumns(box.ctx, box.h);
       paintSessions(box.ctx,box.w,box.h);
+      paintPeriodBoxes(box.ctx,box.w,box.h);
       paintProfile(box.ctx, box.w);
       paintTradeMarks(box.ctx, box.w, box.h);
     }
@@ -10760,9 +10912,9 @@
     }
 
     function studySig(study) {
-      if(study.type==="sessionHL")return "sessions"+JSON.stringify(study.params);
+      if(study.type==="sessionHL" || study.type==="tradingsessions" || study.type==="multiperiod")return study.type+JSON.stringify(study.params);
       var p = study.params || {};
-      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.bandMode || 0, p.bandTwo || 0, p.bandThree || 0, p.volumeMode || 0, p.reverse || 0, p.pitchType || 0, p.center == null ? "" : p.center, p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
+      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.lowerMult || "", p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.start || "", p.increment || "", p.maximum || "", p.second || "", p.third || "", p.ma1 || 0, p.ma2 || 0, p.ma3 || 0, p.ma4 || 0, p.firstShift || 0, p.secondShift || 0, p.thirdShift || 0, p.anchor || 0, p.bandMode || 0, p.bandTwo || 0, p.bandThree || 0, p.volumeMode || 0, p.reverse || 0, p.pitchType || 0, p.bookPeriod || 0, p.upperLimit == null ? "" : p.upperLimit, p.lowerLimit == null ? "" : p.lowerLimit, p.center == null ? "" : p.center, p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
     }
 
     function lookSig(study) {
