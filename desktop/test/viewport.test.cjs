@@ -1,0 +1,5 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');const {EventEmitter}=require('node:events');
+const {viewportZoom,attachDesktopViewport}=require('../src/viewport.cjs');
+test('fits a small Windows viewport to desktop CSS dimensions',()=>{const z=viewportZoom(1008,650);assert(1008/z>=1360);assert(650/z>=820);assert.equal(viewportZoom(1920,1080),1);});
+test('reapplies desktop zoom after document navigation and native resize',()=>{const win=new EventEmitter();const wc=new EventEmitter();let z=1,size=[1008,650],url='';win.webContents=wc;win.isDestroyed=wc.isDestroyed=()=>false;win.getContentSize=()=>size;wc.getURL=()=>url;wc.getZoomFactor=()=>z;wc.setZoomFactor=v=>{z=v;};attachDesktopViewport(win,u=>u.startsWith('tsc-site:'));wc.emit('dom-ready');assert.equal(z,1);url='tsc-site://local/backtest/index.html';wc.emit('did-finish-load');assert.equal(z,viewportZoom(...size));z=1;wc.emit('did-finish-load');assert.equal(z,viewportZoom(...size));size=[1600,900];win.emit('resize');assert.equal(z,1);});

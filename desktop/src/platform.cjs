@@ -28,12 +28,7 @@ function allowedNavigation(raw) {
   return siteURL(raw) || (!!u && AUTH_HOSTS.has(u.hostname));
 }
 
-function fitDesktopViewport(win) {
-  // Keep desktop layout active on compact laptop displays and CI virtual screens.
-  // Fit only on initial launch; the standard View menu can adjust zoom afterwards.
-  const [width]=win.getContentSize();
-  win.webContents.setZoomFactor(Math.max(0.72,Math.min(1,width/1360)));
-}
+const { attachDesktopViewport } = require('./viewport.cjs');
 
 function createPlatform({ openData, openReplay, root }) {
   const desktopCSS = fs.readFileSync(path.join(__dirname, '..', 'ui', 'workspace.css'), 'utf8');
@@ -73,7 +68,7 @@ function createPlatform({ openData, openReplay, root }) {
         sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, webviewTag: false }
     });
     const current = win;
-    fitDesktopViewport(current);
+    attachDesktopViewport(current, siteURL);
     current.once('ready-to-show', () => {
       if (current.isDestroyed()) return;
       if (state.maximized) current.maximize();

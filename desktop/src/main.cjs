@@ -185,12 +185,7 @@ function configureReplay() {
     } catch { return new Response(null, { status: 404 }); }
   });
 }
-function fitDesktopViewport(win) {
-  // Keep desktop layout active on compact laptop displays and CI virtual screens.
-  // Fit only on initial launch; the standard View menu can adjust zoom afterwards.
-  const [width]=win.getContentSize();
-  win.webContents.setZoomFactor(Math.max(0.72,Math.min(1,width/1360)));
-}
+const { attachDesktopViewport } = require('./viewport.cjs');
 
 function openReplay(dataset) {
   if (!dataset) {
@@ -199,7 +194,7 @@ function openReplay(dataset) {
   }
   const win = new BrowserWindow({ title: 'TSC Tools — Local replay', width: 1440, height: 900, minWidth: 850, minHeight: 620, autoHideMenuBar: true, backgroundColor: '#101418',
     webPreferences: { ...localPrefs('backtest-preload.cjs'), partition: REPLAY_PARTITION } });
-  fitDesktopViewport(win);
+  attachDesktopViewport(win, localReplayURL);
   const id = win.webContents.id;
   replays.add(win);
   if (dataset) imports.set(id, dataset);
