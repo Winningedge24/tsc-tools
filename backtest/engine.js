@@ -1898,6 +1898,58 @@
     };
   }
 
+  function exitAndVolumeStep(type, p) {
+    var defaults = { chandelier: 22, klinger: 34, relvolidx: 10 };
+    if (!Object.prototype.hasOwnProperty.call(defaults, type)) return null;
+    function period(value, fallback) {
+      return Math.max(1, Math.min(400, Math.round(Number(value)) || fallback));
+    }
+    var length = period(p.length, defaults[type]);
+    if (type === "chandelier") {
+      var atrStep = extraStudyStep("atr", { length: length });
+      var factor = p.mult == null ? 3 : p.mult;
+      return function (state, bar) {
+        var atr = atrStep(state && state.atr, bar);
+        var rows = state ? state.rows.slice(Math.max(0, state.rows.length - length + 1)) : [];
+        var row = barHLC(bar);
+        rows.push(row);
+        if (atr.out == null) return { atr: atr, rows: rows, out: null };
+        var high = Math.max.apply(null, rows.map(function (item) { return item.h; }));
+        var low = Math.min.apply(null, rows.map(function (item) { return item.l; }));
+        return { atr: atr, rows: rows, out: [high - factor * atr.out, low + factor * atr.out] };
+      };
+    }
+    if (type === "klinger") {
+      var slowLength = period(p.slow, 55);
+      var signalLength = period(p.signal, 13);
+      return function (state, bar) {
+        var row = barHLC(bar);
+        var typical = row.h + row.l + row.c;
+        var range = row.h - row.l;
+        var trend = state && typical > state.typical ? 1 : -1;
+        var cumulative = state ? (trend === state.trend ? state.cumulative : state.range) + range : range;
+        var rawVolume = bar.v == null ? bar.volume : bar.v;
+        var force = state && cumulative > 0 && rawVolume != null
+          ? Number(rawVolume) * Math.abs(2 * (range / cumulative - 1)) * trend * 100 : null;
+        var fast = emaApply(length, state && state.fast, force);
+        var slow = emaApply(slowLength, state && state.slow, force);
+        var main = fast.out == null || slow.out == null ? null : fast.out - slow.out;
+        var signal = emaApply(signalLength, state && state.signal, main);
+        return { typical: typical, range: range, trend: trend, cumulative: cumulative, fast: fast, slow: slow, signal: signal, out: [main, signal.out] };
+      };
+    }
+    var smoothing = period(p.smooth, 14);
+    return function (state, bar) {
+      var price = sourcePrice(bar, p.source || "close");
+      var bands = bbApply(length, 1, state && state.bands, price);
+      var deviation = bands.out ? bands.out.upper - bands.out.mid : null;
+      var up = emaApply(smoothing, state && state.up, deviation == null ? null : price > (state && state.price) ? deviation : 0);
+      var down = emaApply(smoothing, state && state.down, deviation == null ? null : price <= (state && state.price) ? deviation : 0);
+      var total = up.out + down.out;
+      return { price: price, bands: bands, up: up, down: down, out: total ? 100 * up.out / total : null };
+    };
+  }
+
   function makeIndicator(type, params) {
     var p = params || {};
     var stepFn = null;
@@ -1923,7 +1975,7 @@
     } else if (type === "dmi") {
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p) || volumeAndRangeStep(type, p) || oscillatorStudyStep(type, p) || compositeStudyStep(type, p) || adaptiveStudyStep(type, p) || comparisonStudyStep(type, p) || stopAndMomentumStep(type, p) || rateCompositeStep(type, p) || movingAverageStudyStep(type, p) || structureStudyStep(type, p) || exitAndVolumeStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
