@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="../assets/site.css?v=19">
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
-  <link rel="stylesheet" href="backtest.css?v=113">
+  <link rel="stylesheet" href="backtest.css?v=114">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
 </head>
@@ -464,8 +464,13 @@
             </button>
             <div class="bt-menu" id="ind-menu" hidden>
               <input id="ind-search" type="search" placeholder="Search indicators" aria-label="Search indicators" autocomplete="off">
+              <div class="bt-ind-filters" role="group" aria-label="Indicator category">
+                <button type="button" data-ind-category="builtin" aria-pressed="true" aria-controls="ind-list">Built-in<span aria-hidden="true" data-ind-count></span></button>
+                <button type="button" data-ind-category="community" aria-pressed="false" aria-controls="ind-list">Community<span aria-hidden="true" data-ind-count></span></button>
+              </div>
               <div id="ind-active"></div>
-              <div id="ind-list"></div>
+              <p id="ind-result-status" class="bt-ind-result-status" role="status"></p>
+              <div id="ind-list" aria-label="Indicator results"></div>
               <div id="ind-settings"></div>
               <div id="ind-pine"></div>
               <p class="bt-menu-note">Indicators use only bars the replay has revealed. Pine scripts run on the revealed bars.</p>
@@ -1478,7 +1483,7 @@
   <script defer src="pine.js?v=3"></script>
   <script defer src="chart-window.js?v=2"></script>
   <script defer src="data-jobs.js?v=2"></script>
-  <script defer src="chart-ui.js?v=106"></script>
+  <script defer src="chart-ui.js?v=107"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="databento.js?v=5"></script>
   <button type="button" class="bt-jump-backdrop" id="jump-backdrop" hidden aria-label="Close date and time picker"></button>
