@@ -10,6 +10,12 @@
   "use strict";
 
   var EXTRA_STUDIES = {
+    alma: {"label":"ALMA","length":9,"source":"close","pane":false,"inputs":{"sigma":6,"center":0.85},"plots":[]},
+    coppock: {"label":"Coppock","length":10,"source":"close","pane":true,"inputs":{"fast":11,"slow":14},"plots":[]},
+    mass: {"label":"Mass Index","length":10,"source":"","pane":true,"inputs":{"slow":9},"plots":[]},
+    rvi: {"label":"RVI","length":10,"source":"","pane":true,"inputs":{},"plots":["RVI","Signal"]},
+    smi: {"label":"SMI","length":10,"source":"","pane":true,"inputs":{"fast":3,"signal":3},"plots":["SMI","EMA"]},
+    kama: {"label":"KAMA","length":10,"source":"close","pane":false,"inputs":{"fast":2,"slow":30},"plots":[]},
     temaerg: {"label":"SMI Ergodic","length":5,"source":"close","pane":true,"inputs":{"slow":20,"signal":5},"plots":["SMI","Signal"]},
     smiemaosc: {"label":"SMI Ergodic Osc","length":5,"source":"close","pane":true,"inputs":{"slow":20,"signal":5},"plots":[]},
     tsi: {"label":"TSI","length":13,"source":"close","pane":true,"inputs":{"slow":25,"signal":13},"plots":["TSI","Signal"]},
@@ -67,6 +73,12 @@
   }
 
   var CATALOG = [
+    { type: "alma", name: "Arnaud Legoux Moving Average", search: "arnaud legoux moving average alma", pane: false, blurb: "Moving average overlay" },
+    { type: "coppock", name: "Coppock Curve", search: "coppock curve coppock", pane: true, blurb: "Oscillator pane" },
+    { type: "mass", name: "Mass Index", search: "mass index mass index", pane: true, blurb: "Oscillator pane" },
+    { type: "rvi", name: "Relative Vigor Index", search: "relative vigor index rvi", pane: true, blurb: "Oscillator pane" },
+    { type: "smi", name: "Stochastic Momentum Index", search: "stochastic momentum index smi", pane: true, blurb: "Oscillator pane" },
+    { type: "kama", name: "Kaufman's Adaptive Moving Average", search: "kaufman's adaptive moving average kama", pane: false, blurb: "Moving average overlay" },
     { type: "temaerg", name: "SMI Ergodic Indicator", search: "smi ergodic indicator smi ergodic", pane: true, blurb: "Oscillator pane" },
     { type: "smiemaosc", name: "SMI Ergodic Oscillator", search: "smi ergodic oscillator smi ergodic osc", pane: true, blurb: "Oscillator pane" },
     { type: "tsi", name: "True Strength Index", search: "true strength index tsi", pane: true, blurb: "Oscillator pane" },
@@ -2902,7 +2914,7 @@
 
     function studyKey(study) {
       var p = study.params || {};
-      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.source || "", p.offset || 0, S.vwapMode || ""].join("|");
+      return [study.id, study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.center == null ? "" : p.center, p.source || "", p.offset || 0, S.vwapMode || ""].join("|");
     }
 
     function fullStudy(study, all) {
@@ -4042,9 +4054,10 @@
       if (study.type === "eom") html += numField("divisor", "Divisor", p.divisor, "1", "1", "1000000000");
       var extra = extraStudy(study.type);
       if (extra && extra.inputs) {
-        var labels = { slow: study.type === "stochrsi" ? "RSI length" : "Slow length", fast: study.type === "ultosc" ? "Middle length" : "K smoothing", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: "Percent" };
+        var labels = { slow: study.type === "stochrsi" ? "RSI length" : "Slow length", fast: study.type === "ultosc" ? "Middle length" : study.type === "stoch" || study.type === "stochrsi" ? "K smoothing" : "Fast length", center: "Offset within window", sigma: "Sigma", signal: study.type === "stoch" || study.type === "stochrsi" ? "D smoothing" : "Signal length", mult: "Percent" };
         Object.keys(extra.inputs).forEach(function (key) {
-          html += numField(key, labels[key], p[key], key === "mult" ? "0.1" : "1", key === "mult" ? "0.1" : "1", key === "mult" ? "10" : "400");
+          if (key === "center") html += numField(key, labels[key], p[key], "0.01", "0", "1");
+          else html += numField(key, labels[key], p[key], key === "mult" ? "0.1" : "1", key === "mult" ? "0.1" : "1", key === "mult" ? "10" : "400");
         });
       }
       if (study.type === "adx") html += numField("smooth", "ADX smoothing", p.smooth, "1", "1", "200");
@@ -4169,6 +4182,7 @@
         var n = Number(target.value);
         if (!isFinite(n)) return false;
         if (key === "offset") study.params.offset = clampOffset(n);
+        else if (key === "center") study.params.center = Math.max(0, Math.min(1, n));
         else if (key === "regular") study.params.regular = n === 1 ? 1 : 0;
         else if (key === "mult") {
           if (n < 0.1) n = 0.1;
@@ -10350,7 +10364,7 @@
     function studySig(study) {
       if(study.type==="sessionHL")return "sessions"+JSON.stringify(study.params);
       var p = study.params || {};
-      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
+      return [study.type, p.length || "", p.atr || "", p.mult == null ? "" : p.mult, p.fast || "", p.slow || "", p.signal || "", p.smooth || "", p.divisor || "", p.sigma || "", p.center == null ? "" : p.center, p.source || "", p.offset || 0, p.regular === 1 ? 1 : 0].join("|");
     }
 
     function lookSig(study) {
