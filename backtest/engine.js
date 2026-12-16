@@ -1250,6 +1250,90 @@
     };
   }
 
+
+  function replayStudyStep(type, p) {
+    var defaults = {"adratio":9,"cmo":9,"chop":14,"efi":13,"lsma":25,"mcginley":14,"trix":18,"ulcer":14,"trendstrength":14};
+    if (!Object.prototype.hasOwnProperty.call(defaults, type)) return null;
+    var length = Math.max(1, Math.min(400, Math.round(Number(p.length)) || defaults[type]));
+    var source = p.source || "close";
+    if (type === "efi") {
+      return function (state, bar) {
+        var close = sourcePrice(bar, "close");
+        var volume = bar.v == null ? bar.volume : bar.v;
+        var average = emaApply(length, state && state.average, state && volume != null ? (close - state.close) * volume : null);
+        return { close: close, average: average, out: average.out };
+      };
+    }
+    if (type === "trix") {
+      return function (state, bar) {
+        var first = emaApply(length, state && state.first, sourcePrice(bar, source));
+        var second = emaApply(length, state && state.second, first.out);
+        var third = emaApply(length, state && state.third, second.out);
+        var previous = state && state.third.out;
+        return { first: first, second: second, third: third, out: previous && third.out != null ? 100 * (third.out - previous) / previous : null };
+      };
+    }
+    if (type === "mcginley") {
+      return function (state, bar) {
+        var price = sourcePrice(bar, source);
+        var previous = state && state.out;
+        var ratio = previous ? price / previous : 0;
+        return { out: ratio ? previous + (price - previous) / (length * Math.pow(ratio, 4)) : price };
+      };
+    }
+    return function (state, bar) {
+      var hlc = barHLC(bar);
+      var price = Number(sourcePrice(bar, source));
+      var previous = state && state.price;
+      var change = state ? price - previous : null;
+      var range = state ? Math.max(hlc.h - hlc.l, Math.abs(hlc.h - previous), Math.abs(hlc.l - previous)) : hlc.h - hlc.l;
+      var history = state ? state.history.slice(Math.max(0, state.history.length - length + 1)) : [];
+      history.push({ price: price, change: change, high: hlc.h, low: hlc.l, range: range });
+      var out = null;
+      var drawdowns = null;
+      if (type === "ulcer") {
+        var peak = Math.max.apply(null, history.map(function (point) { return point.price; }));
+        var drawdown = history.length === length && peak !== 0 ? 100 * (price - peak) / peak : null;
+        drawdowns = smaApply(length, state && state.drawdowns, drawdown == null ? NaN : drawdown * drawdown);
+        if (drawdowns.out != null) out = Math.sqrt(drawdowns.out);
+      } else if (history.length === length) {
+        if (type === "adratio" || type === "cmo") {
+          var up = 0;
+          var down = 0;
+          history.forEach(function (point) {
+            if (point.change > 0) up += type === "adratio" ? 1 : point.change;
+            if (point.change < 0) down += type === "adratio" ? 1 : -point.change;
+          });
+          if (history[0].change != null) {
+            if (type === "adratio") out = down ? up / down : null;
+            else if (up + down) out = 100 * (up - down) / (up + down);
+          }
+        } else if (type === "chop") {
+          var high = Math.max.apply(null, history.map(function (point) { return point.high; }));
+          var low = Math.min.apply(null, history.map(function (point) { return point.low; }));
+          var ranges = history.reduce(function (sum, point) { return sum + point.range; }, 0);
+          if (high > low && length > 1) out = 100 * Math.log(ranges / (high - low)) / Math.log(length);
+        } else {
+          var center = (length - 1) / 2;
+          var mean = history.reduce(function (sum, point) { return sum + point.price; }, 0) / length;
+          var covariance = 0;
+          var priceVariance = 0;
+          var timeVariance = 0;
+          history.forEach(function (point, i) {
+            var dt = i - center;
+            var dp = point.price - mean;
+            covariance += dt * dp;
+            priceVariance += dp * dp;
+            timeVariance += dt * dt;
+          });
+          if (type === "lsma") out = timeVariance ? mean + center * covariance / timeVariance : mean;
+          else if (timeVariance && priceVariance) out = covariance / Math.sqrt(timeVariance * priceVariance);
+        }
+      }
+      return { price: price, history: history, drawdowns: drawdowns, out: Number.isFinite(out) ? out : null };
+    };
+  }
+
   function makeIndicator(type, params) {
     var p = params || {};
     var stepFn = null;
@@ -1275,7 +1359,7 @@
     } else if (type === "dmi") {
       stepFn = function (state, bar) { return dmiApply(p.length || 14, p.smooth || 14, state, bar); };
     }
-    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p);
+    if (!stepFn) stepFn = extraStudyStep(type, p) || additionalStudyStep(type, p) || candleStudyStep(type, p) || replayStudyStep(type, p);
     if (!stepFn) return null;
     var state = null;
     var prior = null;
