@@ -4910,25 +4910,85 @@
       touch();
     }
 
+    var indicatorCategory = "builtin";
+    var indicatorAliases = {
+      adl: "accumulation distribution money flow",
+      atr: "average true range volatility",
+      bb: "bbands bollinger band volatility",
+      bbwidth: "bbw bandwidth bollinger squeeze",
+      bbpercent: "percent b bollinger band position",
+      dmi: "di plus di minus directional movement adx",
+      ema: "exponential moving average ma",
+      macd: "moving average convergence divergence signal histogram",
+      macrossstrategy: "moving average price cross",
+      ma2cross: "moving average two line crossover",
+      obv: "on balance volume",
+      relvoltime: "rvol relative volume time cumulative",
+      rsi: "relative strength index overbought oversold",
+      sessionHL: "session highs and lows session high low london tokyo new york",
+      sma: "simple moving average ma",
+      stoch: "stochastic k d oscillator",
+      stochrsi: "stochastic rsi stoch rsi",
+      vwap: "volume weighted average price",
+      vwma: "volume weighted moving average",
+      wma: "weighted moving average ma"
+    };
+
+    function indicatorSearchText(value) {
+      return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+    }
+
+    var searchableIndicators = CATALOG.map(function (item) {
+      var name = indicatorSearchText(item.name);
+      var aliases = indicatorSearchText([item.search, indicatorAliases[item.type], item.type].join(" "));
+      return { item: item, name: name, aliases: aliases, description: indicatorSearchText(item.blurb) };
+    });
+
+    function matchingIndicators(filter) {
+      var query = indicatorSearchText(filter);
+      var terms = query ? query.split(" ") : [];
+      return searchableIndicators.map(function (entry) {
+        var haystack = entry.name + " " + entry.aliases + " " + entry.description;
+        if (!terms.every(function (term) { return haystack.includes(term); })) return null;
+        var score = !query ? 0 : entry.name === query ? 4 : entry.name.startsWith(query) ? 3
+          : terms.every(function (term) { return entry.name.includes(term); }) ? 2
+          : entry.aliases.includes(query) ? 1 : 0;
+        return { item: entry.item, score: score };
+      }).filter(Boolean).sort(function (a, b) {
+        return b.score - a.score || a.item.name.localeCompare(b.item.name);
+      }).map(function (entry) { return entry.item; });
+    }
+
     function renderCatalog(filter) {
       var host = $("ind-list");
-      if (!host) return;
-      var q = String(filter || "").trim().toLowerCase();
-      var html = "";
-      var communityStarted = false;
-      CATALOG.forEach(function (item) {
-        var hay = (item.name + " " + item.blurb + " " + item.search).toLowerCase();
-        if (q && hay.indexOf(q) === -1) return;
-        var count = 0;
-        S.studies.forEach(function (study) { if (study.type === item.type) count++; });
-        var badge = count ? '<em class="bt-cat-count">' + count + "</em>" : "";
-        if (item.community && !communityStarted) {
-          html += '<p class="bt-menu-kicker">Community indicators</p>';
-          communityStarted = true;
-        }
-        html += '<button type="button" class="bt-cat" data-add="' + item.type + '"><span class="bt-cat-line"><span>' + deps.esc(item.name) + badge + '</span><b class="bt-cat-add">+ Add</b></span><small>' + deps.esc(item.blurb) + "</small></button>";
+      var menu = $("ind-menu");
+      if (!host || !menu) return;
+      var matches = matchingIndicators(filter);
+      var categories = { builtin: [], community: [] };
+      matches.forEach(function (item) { categories[item.community ? "community" : "builtin"].push(item); });
+      menu.querySelectorAll("[data-ind-category]").forEach(function (button) {
+        var category = button.getAttribute("data-ind-category");
+        button.setAttribute("aria-pressed", category === indicatorCategory ? "true" : "false");
+        var count = button.querySelector("[data-ind-count]");
+        if (count) count.textContent = String(categories[category].length);
       });
-      host.innerHTML = html || '<p class="bt-cat-empty">No matching indicator.</p>';
+      var results = categories[indicatorCategory];
+      var counts = Object.create(null);
+      S.studies.forEach(function (study) { counts[study.type] = (counts[study.type] || 0) + 1; });
+      host.innerHTML = results.map(function (item) {
+        var count = counts[item.type];
+        var badge = count ? '<em class="bt-cat-count">' + count + "</em>" : "";
+        return '<button type="button" class="bt-cat" data-add="' + item.type + '"><span class="bt-cat-line"><span>' +
+          deps.esc(item.name) + badge + '</span><b class="bt-cat-add">+ Add</b></span><small>' +
+          deps.esc(item.blurb) + "</small></button>";
+      }).join("");
+      if (!results.length) {
+        var other = indicatorCategory === "builtin" ? "Community" : "Built-in";
+        host.innerHTML = '<p class="bt-cat-empty">' + (matches.length ? "Matching indicators are in " + other + "." : "No matching indicators.") + "</p>";
+      }
+      var status = $("ind-result-status");
+      if (status) status.textContent = results.length + (results.length === 1 ? " matching indicator" : " matching indicators");
       renderActiveStudies();
     }
 
@@ -10501,11 +10561,41 @@
       var ind = $("ind-btn");
       if (ind) ind.addEventListener("click", function () { setMenu($("ind-menu").hidden); });
       var search = $("ind-search");
-      if (search) search.addEventListener("input", function () { renderCatalog(search.value); });
+      if (search) {
+        search.addEventListener("input", function () { renderCatalog(search.value); });
+        search.addEventListener("keydown", function (event) {
+          if (event.isComposing || (event.key !== "ArrowDown" && event.key !== "Enter")) return;
+          var first = list && list.querySelector("[data-add]");
+          if (!first || (event.key === "Enter" && !indicatorSearchText(search.value))) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (event.key === "Enter") first.click();
+          else first.focus();
+        });
+      }
       var list = $("ind-list");
       var indMenu = $("ind-menu");
       if (indMenu) {
+        indMenu.addEventListener("keydown", function (event) {
+          if (!list || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+          var options = Array.from(list.querySelectorAll("[data-add]"));
+          var index = options.indexOf(event.target);
+          if (index < 0) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (event.key === "ArrowUp" && index === 0 && search) search.focus();
+          else {
+            var next = options[index + (event.key === "ArrowDown" ? 1 : -1)];
+            if (next) next.focus();
+          }
+        });
         indMenu.addEventListener("click", function (event) {
+          var category = event.target.closest ? event.target.closest("[data-ind-category]") : null;
+          if (category && indMenu.contains(category)) {
+            indicatorCategory = category.getAttribute("data-ind-category");
+            renderCatalog(search ? search.value : "");
+            return;
+          }
           var active = event.target.closest ? event.target.closest("[data-ind-act]") : null;
           if (active && indMenu.contains(active)) {
             event.preventDefault();
@@ -10518,8 +10608,14 @@
           }
           var btn = event.target.closest ? event.target.closest("[data-add]") : null;
           if (!btn || !list || !list.contains(btn)) return;
-          addStudy(btn.getAttribute("data-add"));
+          var type = btn.getAttribute("data-add");
+          var restoreFocus = document.activeElement === btn;
+          addStudy(type);
           renderCatalog(search ? search.value : "");
+          if (restoreFocus) {
+            var next = list.querySelector('[data-add="' + type + '"]');
+            if (next) next.focus();
+          }
         });
       }
       document.addEventListener("click", function (event) {
