@@ -35,7 +35,12 @@ function installBundle(ses, root) {
   if (configured.has(ses)) return;
   ses.protocol.handle('https', async req => {
     const route = resolveAsset(root, req.url);
-    const network = () => ses.fetch(req, { bypassCustomProtocolHandlers:true });
+    // Let Chromium follow navigation redirects so the address, origin, and
+    // callback fragment change together during Discord sign-in.
+    const network = () => ses.fetch(req, {
+      bypassCustomProtocolHandlers: true,
+      redirect: req.mode === 'navigate' || req.destination === 'document' || req.headers.get('sec-fetch-mode') === 'navigate' ? 'manual' : req.redirect
+    });
     if (!route) return network();
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response(null,{status:405});
     if (route.denied) return new Response(null,{status:403});
