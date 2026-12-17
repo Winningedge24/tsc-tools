@@ -127,9 +127,11 @@
     return "";
   }
 
-  function replayEntry(read,direct){
+  function replayEntry(read,direct,selected){
+    const trend=selected==="up" || selected==="down" ? selected : read.answer;
+    const direction=trend==="up"?1:trend==="down"?-1:0;
     const bars=read.candles, future=read.future, end=bars[bars.length-1].close;
-    if(!direct)return emaReplay(read);
+    if(!direct)return emaReplay(read,direction);
     const kind=read.answer, range=kind==="mixed", impulse=kind==="impulse";
     let up=kind==="up", high,low;
     if(kind==="up" || kind==="down"){
@@ -145,6 +147,9 @@
     const plan={high,low,side:range?0:up?1:-1};
     const blocked=tradeBlock(read);
     if(blocked)return {...plan,blocked};
+    if(direction && plan.side!==direction){
+      return {...plan,side:0,blocked:"No breakout setup in your selected direction."};
+    }
     const pass=(reason,eventBar)=>Object.assign(plan,{reason,eventBar});
     if(!(high>low))return pass("unclear");
     let broken=!range && (up?end>high:end<low);
@@ -210,7 +215,7 @@
     }
     return levels;
   }
-  function emaReplay(read){
+  function emaReplay(read,direction){
     // Noise is a no-trade round, even if a trend appears during the reveal.
     if(read.answer==="mixed"){
       const section=read.candles.slice(read.focusIndex);
@@ -231,6 +236,7 @@
       const level=levels[j], prev=bars[j-1], b=bars[j];
       if(level==null || levels[j-1]==null)continue;
       const s=Math.sign(level-levels[j-1]);
+      if(direction && s!==direction)continue;
       if(!s || s*(prev.close-levels[j-1])<=0)continue;
       if(s*(b.open-level)<0 || s*((s>0?b.low:b.high)-level)>0)continue;
       const snapshot=history.structure(bars.slice(0,j),true), rising=s>0;
@@ -255,8 +261,8 @@
     }
     return {side:0,ema:true,lesson:miss};
   }
-  function showReplay(){
-    chart.plan=chart[entryMode]=replayEntry(chart,entryMode==="breakout");
+  function showReplay(selected){
+    chart.plan=chart[entryMode]=replayEntry(chart,entryMode==="breakout",selected);
   }
   function tradeResult(bars,p){
     const result=(status,text)=>({status,text});
@@ -977,7 +983,7 @@
 
   function explainRead(selected,grade) {
     chart.swingGuide=swingLesson(chart);
-    showReplay();
+    showReplay(selected);
     const plan=chart.plan;
     plan.result=tradeResult(chart.candles.concat(chart.future),plan);
     replayStats(!!selected);
