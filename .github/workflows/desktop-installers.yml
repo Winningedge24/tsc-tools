@@ -32,6 +32,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
+      - name: Set desktop build version
+        run: npm version 0.1.${{ github.run_number }} --no-git-tag-version
       - run: npm run check
       - run: npm test
       - run: npm run dist -- --${{ matrix.target }} --${{ matrix.arch }} --publish never
@@ -52,3 +54,20 @@ jobs:
             desktop/dist/*.exe
             desktop/dist/*.dmg
           if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/desktop-app' && always() && !cancelled()
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: TSC-Tools-win-x64
+      - name: Publish tested Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "desktop-v0.1.$GITHUB_RUN_NUMBER" *.exe --target "$GITHUB_SHA" --title "TSC Tools Desktop 0.1.$GITHUB_RUN_NUMBER" --notes "Windows x64 installer" --latest=false
