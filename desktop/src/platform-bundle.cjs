@@ -30,8 +30,18 @@ function resolveAsset(root, raw) {
   if (!type) return { denied:true };
   return { file, type, relative, live: /^(earnings|news|meme-coins|meme-screener)\/data\//.test(relative) && /\.json$/i.test(relative) };
 }
+// Deliver desktop sizing before the first layout, including on sidebar navigation.
+function desktopDocument(html, css) {
+  return html.replace(/<html\b[^>]*>/i, tag => {
+    if (/\sclass\s*=/i.test(tag)) {
+      return tag.replace(/(\sclass\s*=\s*["'])/i, '$1tsc-desktop ');
+    }
+    return tag.slice(0, -1) + ' class="tsc-desktop">';
+  }).replace(/<\/head>/i, () => '<style id="tsc-workspace">' + css + '</style></head>');
+}
+
 const configured = new WeakSet();
-function installBundle(ses, root) {
+function installBundle(ses, root, desktopCSS) {
   if (configured.has(ses)) return;
   ses.protocol.handle('https', async req => {
     const route = resolveAsset(root, req.url);
@@ -48,7 +58,10 @@ function installBundle(ses, root) {
       try { const res = await network(); if (res.ok) return res; } catch {}
     }
     try {
-      const bytes = await fs.readFile(route.file);
+      let bytes = await fs.readFile(route.file);
+      if (route.type === MIME['.html'] && desktopCSS) {
+        bytes = desktopDocument(bytes.toString('utf8'), desktopCSS);
+      }
       return new Response(req.method === 'HEAD' ? null : bytes, {headers:{'Content-Type':route.type,
         'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','X-TSC-Desktop-Bundle':'1'}});
     } catch { return new Response(null,{status:404}); }
