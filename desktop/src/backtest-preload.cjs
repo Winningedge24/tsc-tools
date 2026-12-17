@@ -44,6 +44,16 @@ window.addEventListener('load', async () => {
   ['switch-key', 'db-help', 'db-keys-link', 'db-credit-note'].forEach(hide);
   document.documentElement.classList.add('tsc-desktop','tsc-local-replay');
   installDesktopChrome();
+  if (!get('tsc-local-profile')) {
+    const profile = document.createElement('a');
+    profile.id = 'tsc-local-profile';
+    profile.className = 'tsc-local-profile';
+    profile.href = new URL('/#dashboard', location.href).href;
+    profile.title = 'Open profile in the desktop workspace';
+    profile.setAttribute('aria-label', profile.title);
+    profile.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg>';
+    document.body.append(profile);
+  }
   document.addEventListener('click', e => {
     const a = e.target?.closest?.('a[href]');
     if (!e.isTrusted || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || !a) return;
@@ -59,7 +69,7 @@ window.addEventListener('load', async () => {
   if (home) {
     const note = document.createElement('p');
     note.className = 'note';
-    note.textContent = 'Local replay • Native data downloads and sessions stay on this device. Cloud backtesting is available separately from the Workspace menu.';
+    note.textContent = 'Local replay • Native data downloads and sessions stay on this device. Cloud backtesting is available separately from the File menu.';
     home.prepend(note);
   }
   try {
