@@ -188,7 +188,76 @@ function createPlatform({ openData, openReplay, root }) {
     { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { role: 'windowMenu' }
   ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
+  function renderMenu() {
+    Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
+  }
+  renderMenu();
+
+  let updateShown = false;
+  async function checkForUpdate() {
+    if (updateShown) return;
+    const repo = 'Winningedge24/tsc-tools';
+    const response = await fetch('https://api.github.com/repos/' + repo + '/releases?per_page=100', {
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) return;
+    const installed = /^0\.1\.(\d+)$/.exec(app.getVersion());
+    if (!installed) return;
+    let newest = Number(installed[1]);
+    let installer;
+    for (const release of await response.json()) {
+      const match = /^desktop-v0\.1\.(\d+)$/.exec(release.tag_name);
+      if (!match || release.draft || release.prerelease || Number(match[1]) <= newest) continue;
+      const prefix = 'https://github.com/' + repo + '/releases/download/' + release.tag_name + '/';
+      const asset = release.assets.find(item => item.state === 'uploaded' &&
+        item.browser_download_url.startsWith(prefix) && /\.exe$/i.test(item.name) &&
+        /^sha256:[a-f0-9]{64}$/.test(item.digest));
+      if (!asset) continue;
+      newest = Number(match[1]);
+      installer = asset;
+    }
+    if (!installer) return;
+    let busy = false;
+    async function install(item) {
+      if (busy) return;
+      busy = true;
+      item.enabled = false;
+      try {
+        const download = await fetch(installer.browser_download_url, { signal: AbortSignal.timeout(300000) });
+        if (!download.ok) throw new Error('Download failed');
+        const bytes = Buffer.from(await download.arrayBuffer());
+        const hash = require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+        if (bytes.length !== installer.size || 'sha256:' + hash !== installer.digest) {
+          throw new Error('Installer verification failed');
+        }
+        const result = await dialog.showMessageBox({
+          type: 'question', message: 'Install TSC Tools 0.1.' + newest + '?',
+          detail: 'Save your work first. TSC Tools will close to run the Windows installer.',
+          buttons: ['Install and close', 'Later'], cancelId: 1, defaultId: 1
+        });
+        if (result.response !== 0) return;
+        const folder = await fs.promises.mkdtemp(path.join(app.getPath('temp'), 'tsc-update-'));
+        const file = path.join(folder, 'TSC-Setup.exe');
+        await fs.promises.writeFile(file, bytes, { flag: 'wx' });
+        const error = await shell.openPath(file);
+        if (error) throw new Error(error);
+        app.quit();
+      } catch {
+        dialog.showErrorBox('TSC Tools', 'Could not download, verify or open the installer. Please try Update again.');
+      } finally {
+        busy = false;
+        item.enabled = true;
+      }
+    }
+    updateShown = true;
+    menu.push({ label: 'Update to 0.1.' + newest, click: install });
+    renderMenu();
+  }
+  if (process.platform === 'win32' && app.isPackaged && !process.argv.includes('--desktop-smoke')) {
+    const refresh = () => checkForUpdate().catch(() => {});
+    refresh();
+    setInterval(refresh, 30 * 60 * 1000).unref();
+  }
   return { show, navigate, window: () => win };
 }
 module.exports = { createPlatform, siteURL, backtestURL, allowedNavigation };
