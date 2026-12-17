@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Practice reading swing highs and lows in a price-action classification game.">
+  <title>Signal Rush · TSC Tools</title>
+  <script>try{var root=document.documentElement;root.dataset.theme=localStorage.getItem("tsc-bt-theme")==="dark"?"dark":"light";if(localStorage.getItem("tsc-sidebar")!=="open")root.classList.add("tsc-sidebar-collapsed");if(sessionStorage.getItem("tsc-nav-transition")==="1")root.classList.add("tsc-nav-on")}catch(error){}</script>
+  <link rel="stylesheet" href="../assets/site.css?v=19">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=8">
+  <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
+  <link rel="stylesheet" href="game.css?v=18">
+  <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
+  <script defer src="../backtest/store.js?v=25"></script>
+  <script defer blocking="render" src="../assets/site-nav.js?v=38"></script>
+  <script defer src="../assets/journal-badge.js?v=3"></script>
+  <link rel="stylesheet" href="swings.css?v=1">
+<style>
+#rush{max-width:1120px;margin:auto;padding:24px;color:#edf3ff;font:15px system-ui}
+#rush *{box-sizing:border-box}
+#rush .arena{background:radial-gradient(ellipse at top right,#232447,transparent 48%),#0b111d;border-radius:24px;padding:clamp(15px,3vw,32px);box-shadow:0 18px 60px #0002}
+#rush .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#rush a,#rush small,#rush summary{color:#a4afc7;font-size:13px}
+#rush h1{color:white;font-size:clamp(28px,3vw,42px);letter-spacing:-1.8px;margin:12px 0}
+#rush em{font-style:normal;color:#4ceabe}
+#rush .numbers{display:flex;gap:10px;flex-wrap:wrap}
+#rush .numbers b{padding:10px 13px;border:1px solid #ffffff18;background:#ffffff08;border-radius:12px;color:#d8c6ff}
+#rush .screen{margin:18px 0;background:#101827;border:1px solid #263247;border-radius:19px;padding:16px 12px}
+#rush canvas{display:block;width:100%;height:clamp(260px,38vh,460px);margin-top:12px}
+#rush .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:15px 0}
+#rush button{cursor:pointer;border-radius:14px;font:700 15px system-ui;padding:12px 17px;border:1px solid #ffffff22;background:#26223c;color:#d6caff;transition:transform .18s,opacity .18s}
+#rush button:hover:enabled{transform:translateY(-3px);border-color:currentColor}
+#rush button:disabled{cursor:default}
+#rush .rush-choice{font-size:clamp(15px,1.5vw,20px);padding:17px 4px}
+#rush .rush-choice small{display:block;font-weight:500;margin-top:5px;color:inherit;opacity:.8}
+#rush .rush-choice:first-child{background:#0e332d;color:#50efba}
+#rush .rush-choice:last-child{background:#361e2b;color:#ff8899}
+#rush .right{border-color:currentColor;box-shadow:0 0 21px #52e8c121}
+#rush .dim{opacity:.42}
+#rush .coach{padding:16px;background:#151e2e;border-radius:15px}
+#rush .coach div{flex:1;min-width:190px}
+#rush p{color:#b2bdd3;line-height:1.55;margin:5px 0;font-size:14px}
+#rush #rush-next{color:#09271d;background:#50efba}
+#rush #rush-next[hidden],#rush #rush-hint[hidden]{display:none}
+#rush .metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:22px 0}
+#rush .metrics strong{display:block;font-size:22px;margin-top:3px}
+#rush summary{cursor:pointer}
+@media(max-width:800px){#rush{padding:8px}#rush .metrics{grid-template-columns:repeat(3,1fr)}#rush .pick{gap:5px}#rush .rush-choice small{font-size:11px}}
+</style></head>
+<body data-page="games">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0f5c56"/>
+          <path d="M8 22.5 V11.5 L16 8 L24 11.5 V22.5 L16 26 Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M16 8 V26" stroke="#fff" stroke-width="1.8"/>
+          <path d="M11 16.5 H14.2 M17.8 15 H21" stroke="#d7f3ef" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span>TSC Tools</span>
+      </a>
+      <nav id="site-menu" class="site-menu" aria-label="Primary">
+        <a class="menu-link journal-drawer" href="../journal/?nav=36" data-nav="journal">Journal</a>
+        <a class="menu-link" href="../" data-nav="hub">Dashboard</a>
+        <a class="menu-link" href="../news/" data-nav="news">News</a>
+        <a class="menu-link" id="courses-btn" href="../trading-class/">Trading Academy</a>
+        <a class="menu-link" href="../studies/" data-nav="studies">Strategy Studies</a>
+        <a class="menu-link" href="../trading-class/#/glossary">Dictionary</a>
+        <a class="menu-link" href="../trading-class/#/progress">My Progress</a>
+        <div class="menu-item menu-more">
+          <button type="button" class="menu-btn" id="more-btn" aria-expanded="false" aria-controls="more-panel">
+            Tools
+          </button>
+          <div id="more-panel" class="submenu" hidden>
+            <a href="../calculator/" data-nav="calculator">Position calculator</a>
+            <a href="../backtest/" data-nav="backtest">Replay backtest</a>
+            <a href="../meme-screener/" data-nav="tape">Hype Tape</a>
+            <a href="../meme-coins/" data-nav="pit">Meme Pit</a>
+          </div>
+        </div>
+      </nav>
+      <a class="journal-nav" href="../journal/?nav=36" data-nav="journal">Journal<span class="journal-nav-count" id="journal-nav-count" hidden></span></a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle-box" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="sr-only" id="nav-toggle-label">Open menu</span>
+      </button>
+    </div>
+  </header>
+  <div class="nav-backdrop" id="nav-backdrop" hidden></div>
+  <main class="wrap" id="content"><div id="rush"><div class="arena">
+<div class="row"><a href="./">← All games</a><small id="rush-mode">Connecting…</small></div>
+<div class="row"><h1>Signal <em>Rush</em></h1><div class="numbers">
+<b>Score <span id="rush-score">0</span></b><b>✦ <span id="rush-credits">0</span></b><b>🔥 <span id="rush-streak">0</span></b></div></div>
+<div class="row"><strong>Noise or Trend? · EMA 9</strong><em id="rush-award"></em></div>
+<div class="screen"><div class="row"><small>Simulated MNQ · 5 min　 <span style="color:#bf9dff">━ EMA 9</span></small><em id="rush-status">Loading</em></div>
+<canvas id="rush-chart" aria-label="Candlesticks with the nine-period EMA"></canvas></div>
+<div class="pick"><button disabled class="rush-choice" value="1">↗ Uptrend<small>1 · Long</small></button><button disabled class="rush-choice" value="0">≈ Noise<small>2 · Stay out</small></button><button disabled class="rush-choice" value="-1">↘ Downtrend<small>3 · Short</small></button></div>
+<div class="coach row" aria-live="polite"><span style="font-size:30px">🦝</span><div><strong id="rush-title">Bandit · Your coach</strong><p id="rush-coach">Preparing the chart…</p></div><button disabled id="rush-hint">✧ Hint</button><button hidden id="rush-next">Next chart →</button></div>
+<div class="metrics"><div><small>Trade win rate</small><strong id="rush-rate">—</strong></div><div><small>Wins</small><strong id="rush-wins">—</strong></div><div><small>Losses</small><strong id="rush-losses">—</strong></div><div><small>Net result</small><strong id="rush-net">—</strong></div><div><small>Accuracy</small><strong id="rush-accuracy">—</strong></div><div><small>Charts</small><strong id="rush-reads">—</strong></div></div>
+<details><summary>Scoring &amp; trade rules · Best streak <span id="rush-best">0</span></summary>
+<p>Read 36 candles, then reveal 12. A correct read scores 100 points and one credit. A winning trade earns another 50 points and one credit. Practice credits stay on this device. Account credits share a global supply of 121,626.</p>
+<p>Gold dots mark local highs and lows. Uptrend looks for a long at the previous EMA from above. Downtrend looks for a short from below. Noise skips the trade. The target and stop are each 8 points (1R) away. If both are touched in one bar the stop takes priority. On the entry candle a target requires a confirming close.</p>
+<p>Trade win rate uses wins divided by wins plus losses. Open trades and missed entries are excluded. Accuracy measures all chart reads. Simulated results exclude fees and slippage.</p></details>
+</div></div></main><script>
+(()=>{
+'use strict';
+const el=id=>document.getElementById('rush-'+id);
+const canvas=el('chart'), ctx=canvas.getContext('2d');
+const choices=[...document.querySelectorAll('.rush-choice')];
+const names=['Downtrend','Noise','Uptrend'];
+const fmt=n=>(n/4).toFixed(2);
+const initial=()=>({score:0,credits:0,hits:0,reads:0,wins:0,losses:0,streak:0,best:0});
+let stats=initial(), chart, cloud, key, ready=false, epoch=0, authId, frame, revealed=0, result, hint=false;
+function practice(){
+ const trend=Math.floor(Math.random()*3)-1, phase=Math.random()*6, drift=4+Math.random()*3;
+ const prices=[];
+ for(let i=1;i<=36;i++) prices.push(Math.round(85600+trend*drift*i+27*Math.sin(i*.61+phase)+Math.random()*16-8));
+ for(let i=36;i<48;i++) prices.push(prices[i-1]+Math.round(Math.random()*56-28+trend*2));
+ return {prices,trend};
+}
+function averages(prices){
+ const line=[prices[0]];
+ for(let i=1;i<prices.length;i++) line.push(.8*line[i-1]+.2*prices[i]);
+ return line;
+}
+function simulate({prices,trend},pick){
+ const line=averages(prices);
+ let entry=null,atbar=null,outcome='none';
+ if(pick && trend) for(let i=36;i<48;i++){
+   const open=prices[i-1],close=prices[i],high=Math.max(open,close)+4,low=Math.min(open,close)-4;
+   if(entry===null){
+     const level=Math.round(line[i-1]);
+     if((open-line[i-1])*pick<=0 || level<low || level>high)continue;
+     entry=level;atbar=i+1;outcome='open';
+   }
+   if((pick===1?entry-low:high-entry)>=32){outcome='loss';break}
+   if((pick===1?high-entry:entry-low)>=32 && (i+1>atbar || (close-entry)*pick>=32)){outcome='win';break}
+ }
+ return {prices,trend,pick,entry,atbar,outcome,reward:Number(pick===trend)+Number(outcome==='win')};
+}
+function renderStats(){
+ for(const name of ['score','credits','wins','losses','streak','best','reads'])el(name).textContent=stats[name].toLocaleString();
+ const rate=(n,total)=>total?(100*n/total).toFixed(1)+'%':'—';
+ el('rate').textContent=rate(stats.wins,stats.wins+stats.losses);
+ el('accuracy').textContent=rate(stats.hits,stats.reads);
+ el('net').textContent=(stats.wins-stats.losses)+'R';
+}
+function draw(){
+ if(!chart)return;
+ const w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio||1;
+ if(!w)return;
+ canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr);
+ const prices=chart.prices.slice(0,36+revealed),line=averages(prices);
+ const levels=result?.entry!=null && result.atbar<=prices.length?[result.entry-32,result.entry+32]:[];
+ const lo=Math.min(...prices,...levels)-22,hi=Math.max(...prices,...levels)+22;
+ const step=(w-83)/48,x=i=>12+(i+.5)*step,y=v=>18+(hi-v)/(hi-lo)*(h-43);
+ function stroke(x1,y1,x2,y2,color,size=1){
+   ctx.strokeStyle=color;ctx.lineWidth=size;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+ }
+ ctx.font='11px monospace';ctx.textBaseline='middle';
+ for(let i=0;i<6;i++){
+   const v=lo+(hi-lo)*i/5;
+   stroke(8,y(v),w-65,y(v),'#202c40');ctx.fillStyle='#8f9fba';ctx.fillText(fmt(v),w-62,y(v));
+ }
+ const edge=x(35.5);
+ ctx.fillStyle='#a996ff0c';ctx.fillRect(edge,0,w-edge-67,h);
+ ctx.setLineDash([4,5]);stroke(edge,4,edge,h-12,'#716797');ctx.setLineDash([]);
+ if(!revealed){ctx.fillStyle='#a79dd1';ctx.textAlign='center';ctx.fillText('+12 bars',edge+step*6,h/2)}
+ prices.forEach((c,i)=>{
+   const o=prices[i-1]??c,color=c>=o?'#45edb9':'#ff788c';
+   stroke(x(i),y(Math.max(c,o)+4),x(i),y(Math.min(c,o)-4),color);
+   stroke(x(i),y(o),x(i),y(c)+.3,color,step*.62);
+   if(i)stroke(x(i-1),y(line[i-1]),x(i),y(line[i]),'#b99aff',2);
+   if((hint||revealed===12)&&i>=2&&i<34){
+     const near=prices.slice(i-2,i+3);
+     const sign=c===Math.max(...near)?1:c===Math.min(...near)?-1:0;
+     if(sign){ctx.fillStyle='#ffd17b';ctx.beginPath();ctx.arc(x(i),y(c+4*sign)-sign*8,3,0,Math.PI*2);ctx.fill()}
+   }
+ });
+ if(levels.length){
+   ctx.textAlign='right';
+   for(const [offset,label,color] of [[0,'Entry','#eee'],[32,'TP','#45edb9'],[-32,'SL','#ff788c']]){
+     const v=result.entry+offset*result.pick;
+     stroke(x(result.atbar-1),y(v),w-68,y(v),color,1.5);
+     ctx.fillStyle=color;ctx.fillText(label+' '+fmt(v),x(result.atbar-1)-5,y(v));
+   }
+ }
+}
+function lock(value){
+ ready=!value;
+ choices.forEach(b=>b.disabled=value);
+ el('hint').disabled=value;
+}
+function start(){
+ chart=cloud?stats:practice();result=null;revealed=0;hint=false;
+ el('next').hidden=true;el('hint').hidden=false;
+ el('title').textContent='What do you see?';
+ el('coach').textContent='Compare the peaks and dips. Is price stepping higher, lower, or moving sideways?';
+ el('award').textContent='';el('status').textContent='YOUR MOVE';
+ choices.forEach(b=>b.classList.remove('right','dim'));
+ renderStats();draw();lock(false);
+}
+function finish(){
+ const {trend,pick,outcome,reward}=result,correct=trend===pick;
+ stats.reads++;stats.hits+=Number(correct);stats.streak=correct?stats.streak+1:0;
+ stats.best=Math.max(stats.best,stats.streak);
+ stats.score+=100*Number(correct)+50*Number(outcome==='win');
+ stats.credits+=reward;
+ if(outcome==='win')stats.wins++;
+ if(outcome==='loss')stats.losses++;
+ if(!cloud)try{localStorage.setItem(key,JSON.stringify(stats))}catch{el('mode').textContent='Practice · session only'}
+ renderStats();
+ choices.forEach(b=>b.classList.add(+b.value===trend?'right':'dim'));
+ el('award').textContent=reward?'+'+reward+(cloud?' credit':' practice credit')+(reward===1?'':'s'):'';
+ el('award').animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:350});
+ el('title').textContent=(correct?'Great read! ':'Look again · ')+names[trend+1];
+ const explanation=['Lower highs and lower lows.','Overlapping swings. Sit this one out.','Higher highs and higher lows.'][trend+1];
+ const outcomeText={win:'Target hit · +1R',loss:'Stop hit · −1R',open:'Unresolved after 12 bars',none:'No entry'}[outcome];
+ el('coach').textContent=explanation+' '+(result.entry!=null?(pick>0?'Long':'Short')+' at '+fmt(result.entry)+'. ':'')+outcomeText+'.';
+ el('status').textContent=outcomeText;el('next').hidden=false;el('hint').hidden=true;
+}
+async function answer(pick){
+ if(!ready)return;
+ lock(true);const token=epoch;
+ el('status').textContent='REPLAY';
+ try{
+   const response=cloud?await cloud.rpc('signal_rush',{p_ticket:chart.ticket,p_pick:pick}):{data:simulate(chart,pick)};
+   if(token!==epoch)return;
+   if(response.error)throw response.error;
+   result=response.data;chart=result;
+   const time=performance.now();
+   function reveal(now){
+     revealed=matchMedia('(prefers-reduced-motion: reduce)').matches?12:Math.min(12,Math.floor((now-time)/110));
+     draw();
+     if(revealed===12)finish();else frame=requestAnimationFrame(reveal);
+   }
+   frame=requestAnimationFrame(reveal);
+ }catch{
+   el('status').textContent='Retry';el('coach').textContent='Could not confirm this read. Retry to recover the result.';lock(false);
+ }
+}
+async function connect(user,client){
+ const id=user?.id||'guest';
+ if(id===authId)return;
+ authId=id;const token=++epoch;
+ cancelAnimationFrame(frame);lock(true);cloud=null;key='tsc-rush-practice-'+id;
+ el('next').hidden=true;
+ if(user&&client){
+   try{
+     const response=await client.rpc('signal_rush');
+     if(token!==epoch)return;
+     if(!response.error&&response.data){cloud=client;stats=response.data}
+   }catch{}
+ }
+ if(token!==epoch)return;
+ if(!cloud){
+   stats=initial();
+   try{Object.assign(stats,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
+ }
+ el('mode').textContent=cloud?'Account synced · 121,626 global cap':'Practice credits · saved locally';
+ start();
+}
+el('next').onclick=async()=>{
+ if(!cloud)return start();
+ const token=epoch;el('next').disabled=true;
+ try{
+   const response=await cloud.rpc('signal_rush');
+   if(token!==epoch)return;
+   if(response.error)throw response.error;
+   stats=response.data;start();
+ }catch{el('coach').textContent='Connection interrupted. Try Next chart again.'}
+ finally{el('next').disabled=false}
+};
+el('hint').onclick=()=>{hint=true;draw();el('coach').textContent='Gold dots mark turning points. Compare the last two peaks and the last two dips. Look for agreement.'};
+choices.forEach(b=>b.onclick=()=>answer(Number(b.value)));
+document.addEventListener('keydown',event=>{
+ if(event.repeat||event.target.matches('input,textarea,select,[contenteditable]'))return;
+ if(['1','2','3'].includes(event.key))choices[Number(event.key)-1].click();
+ if(event.key==='Enter'&&!el('next').hidden){event.preventDefault();el('next').click()}
+});
+new ResizeObserver(draw).observe(canvas);
+document.addEventListener('tsc-auth',e=>connect(e.detail.user,e.detail.client));
+setTimeout(()=>{if(authId===undefined)connect(null,null)},1500);
+})();
+</script></body></html>
