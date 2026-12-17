@@ -193,17 +193,52 @@ function createPlatform({ openData, openReplay, root }) {
   renderMenu();
 
   let announcedBuild = 0;
+  const repo = 'Winningedge24/tsc-tools';
+  const cacheFile = path.join(app.getPath('userData'), 'desktop-releases-v1.json');
+  let lastCheck = 0;
+  let checking = false;
+  let releaseCache;
   async function checkForUpdate() {
-    const repo = 'Winningedge24/tsc-tools';
-    const response = await fetch('https://api.github.com/repos/' + repo + '/releases?per_page=100', {
-      signal: AbortSignal.timeout(15000)
-    });
-    if (!response.ok) return;
+    if (checking || Date.now() - lastCheck < 120000) return;
+    checking = true;
+    lastCheck = Date.now();
+    try {
+      if (!releaseCache) {
+        const raw = await fs.promises.readFile(cacheFile, 'utf8').catch(() => '');
+        try { releaseCache = JSON.parse(raw); } catch { releaseCache = null; }
+        if (!Array.isArray(releaseCache?.releases)) releaseCache = { releases: [] };
+        const age = Date.now() - releaseCache.checkedAt;
+        if (age >= 0 && age < 120000) {
+          lastCheck = releaseCache.checkedAt;
+          await offerUpdate(releaseCache.releases);
+          return;
+        }
+      }
+      const headers = {};
+      if (releaseCache.etag) headers['If-None-Match'] = releaseCache.etag;
+      const response = await fetch('https://api.github.com/repos/' + repo + '/releases?per_page=5', {
+        headers, signal: AbortSignal.timeout(8000)
+      });
+      if (response.status === 304) {
+        await offerUpdate(releaseCache.releases);
+        return;
+      }
+      if (!response.ok) return;
+      const releases = await response.json();
+      if (!Array.isArray(releases)) return;
+      releaseCache = { releases, etag: response.headers.get('etag'), checkedAt: Date.now() };
+      fs.promises.writeFile(cacheFile, JSON.stringify(releaseCache)).catch(() => {});
+      await offerUpdate(releases);
+    } finally {
+      checking = false;
+    }
+  }
+  async function offerUpdate(releases) {
     const installed = /^0\.1\.(\d+)$/.exec(app.getVersion());
     if (!installed) return;
     let newest = Number(installed[1]);
     let installer;
-    for (const release of await response.json()) {
+    for (const release of releases) {
       const match = /^desktop-v0\.1\.(\d+)$/.exec(release.tag_name);
       if (!match || release.draft || release.prerelease || Number(match[1]) <= newest) continue;
       const prefix = 'https://github.com/' + repo + '/releases/download/' + release.tag_name + '/';
@@ -266,7 +301,8 @@ function createPlatform({ openData, openReplay, root }) {
   if (process.platform === 'win32' && app.isPackaged && !process.argv.includes('--desktop-smoke')) {
     const refresh = () => checkForUpdate().catch(() => {});
     refresh();
-    setInterval(refresh, 30 * 60 * 1000).unref();
+    app.on('browser-window-focus', refresh);
+    setInterval(refresh, 5 * 60 * 1000).unref();
   }
   return { show, navigate, window: () => win };
 }
