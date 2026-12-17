@@ -57,7 +57,7 @@ function createPlatform({ openData, openReplay, root }) {
     }
     const state = readState();
     const ses = session.fromPartition(PARTITION);
-    installBundle(ses, root);
+    installBundle(ses, root, desktopCSS);
     ses.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
     ses.setPermissionCheckHandler(() => false);
     win = new BrowserWindow({
@@ -136,7 +136,6 @@ function createPlatform({ openData, openReplay, root }) {
         if (error.code !== 'ERR_ABORTED') finish(null);
       });
     }
-    wc.on('dom-ready', () => { if (siteURL(wc.getURL())) wc.insertCSS(desktopCSS).catch(() => {}); });
     wc.on('page-title-updated', (event, title) => {
       event.preventDefault();
       if (!current.isDestroyed()) current.setTitle(siteURL(wc.getURL()) ? 'TSC Tools — ' + String(title).slice(0, 80) : 'TSC Tools — Sign in');
