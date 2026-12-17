@@ -77,7 +77,7 @@ function createPlatform({ openData, openReplay, root }) {
     current.on('close', saveState);
     current.on('closed', () => { if (win === current) win = null; });
     const wc = current.webContents;
-    let signingIn = false;
+    let authWindow;
     let authRecoveryOpen = false;
     function recoverSignIn() {
       if (authRecoveryOpen || current.isDestroyed()) return;
@@ -86,7 +86,6 @@ function createPlatform({ openData, openReplay, root }) {
         type: 'warning', title: 'TSC Tools', message: 'Discord sign-in could not finish.',
         detail: 'Return to the workspace and try Discord sign-in again.', buttons: ['Return to workspace']
       }).then(() => {
-        signingIn = false;
         if (!current.isDestroyed()) current.loadURL(DASHBOARD).catch(() => {});
       }).catch(() => {}).finally(() => { authRecoveryOpen = false; });
     }
@@ -94,47 +93,72 @@ function createPlatform({ openData, openReplay, root }) {
       const url = httpsURL(raw);
       return !!url && AUTH_HOSTS.has(url.hostname);
     }
-    wc.on('did-navigate', (_event, url) => {
-      if (siteURL(url)) signingIn = false;
-      else if (authURL(url)) signingIn = true;
-    });
+    // Keep OAuth redirects and Discord resources on Chromium's native HTTPS stack.
+    function startSignIn(url) {
+      if (authWindow) return authWindow.focus();
+      const login = new BrowserWindow({
+        parent: current, modal: true, width: 940, height: 780,
+        title: 'Sign in with Discord', autoHideMenuBar: true,
+        webPreferences: {
+          partition: 'tsc-discord', sandbox: true, contextIsolation: true,
+          nodeIntegration: false, webSecurity: true
+        }
+      });
+      authWindow = login;
+      login.on('closed', () => { authWindow = undefined; });
+      const page = login.webContents;
+      page.session.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
+      page.setWindowOpenHandler(() => ({ action: 'deny' }));
+      let finished = false;
+      function finish(callback) {
+        if (finished || login.isDestroyed()) return;
+        finished = true;
+        setImmediate(() => {
+          if (!login.isDestroyed()) login.destroy();
+          if (current.isDestroyed()) return;
+          if (callback) current.loadURL(callback).catch(recoverSignIn);
+          else recoverSignIn();
+        });
+      }
+      function guard(event, details, _inPlace, mainFrame) {
+        if (mainFrame === false || event.isMainFrame === false) return;
+        const target = typeof details === 'string' ? details : details?.url || event.url;
+        if (authURL(target)) return;
+        event.preventDefault();
+        finish(siteURL(target) ? target : null);
+      }
+      page.on('will-navigate', guard);
+      page.on('will-redirect', guard);
+      page.on('did-fail-load', (_event, code, _description, _url, mainFrame) => {
+        if (mainFrame && code !== -3) finish(null);
+      });
+      login.loadURL(url).catch(error => {
+        if (error.code !== 'ERR_ABORTED') finish(null);
+      });
+    }
     wc.on('dom-ready', () => { if (siteURL(wc.getURL())) wc.insertCSS(desktopCSS).catch(() => {}); });
     wc.on('page-title-updated', (event, title) => {
       event.preventDefault();
       if (!current.isDestroyed()) current.setTitle(siteURL(wc.getURL()) ? 'TSC Tools — ' + String(title).slice(0, 80) : 'TSC Tools — Sign in');
     });
-    wc.on('will-navigate', (event, details) => {
+    function routeNavigation(event, details, external) {
       const url = typeof details === 'string' ? details : details?.url || event.url;
-      if (allowedNavigation(url)) {
-        if (authURL(url)) signingIn = true;
-        return;
-      }
+      if (siteURL(url)) return;
       event.preventDefault();
-      if (signingIn) recoverSignIn();
-      else if (httpsURL(url)) shell.openExternal(url).catch(() => {});
-    });
-    wc.on('will-redirect', (event, details) => {
-      const url = typeof details === 'string' ? details : details?.url || event.url;
-      if (allowedNavigation(url)) {
-        if (authURL(url)) signingIn = true;
-        return;
-      }
-      event.preventDefault();
-      if (signingIn) recoverSignIn();
-    });
+      if (authURL(url)) startSignIn(url);
+      else if (external && httpsURL(url)) shell.openExternal(url).catch(() => {});
+    }
+    wc.on('will-navigate', (event, details) => routeNavigation(event, details, true));
+    wc.on('will-redirect', (event, details) => routeNavigation(event, details, false));
     wc.setWindowOpenHandler(({url}) => {
-      if (allowedNavigation(url)) {
-        if (authURL(url)) signingIn = true;
-        current.loadURL(url).catch(() => {});
-      }
-      else if (signingIn) recoverSignIn();
+      if (authURL(url)) startSignIn(url);
+      else if (siteURL(url)) current.loadURL(url).catch(() => {});
       else if (httpsURL(url)) shell.openExternal(url).catch(() => {});
       return { action: 'deny' };
     });
     wc.on('did-fail-load', (_event, code, _description, _url, mainFrame) => {
       if (!mainFrame || code === -3 || current.isDestroyed()) return;
       current.show();
-      if (signingIn) { recoverSignIn(); return; }
       dialog.showMessageBox(current, { type: 'warning', title: 'TSC Tools', message: 'Could not load your workspace.',
         detail: 'Check your internet connection. Local replay and cached data are still available.',
         buttons: ['Retry', 'Open local replay', 'Close'], defaultId: 0, cancelId: 2 })
