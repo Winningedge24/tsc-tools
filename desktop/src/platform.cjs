@@ -193,9 +193,8 @@ function createPlatform({ openData, openReplay, root }) {
   }
   renderMenu();
 
-  let updateShown = false;
+  let announcedBuild = 0;
   async function checkForUpdate() {
-    if (updateShown) return;
     const repo = 'Winningedge24/tsc-tools';
     const response = await fetch('https://api.github.com/repos/' + repo + '/releases?per_page=100', {
       signal: AbortSignal.timeout(15000)
@@ -216,7 +215,7 @@ function createPlatform({ openData, openReplay, root }) {
       newest = Number(match[1]);
       installer = asset;
     }
-    if (!installer) return;
+    if (!installer || newest <= announcedBuild) return;
     let busy = false;
     async function install(item) {
       if (busy) return;
@@ -249,9 +248,21 @@ function createPlatform({ openData, openReplay, root }) {
         item.enabled = true;
       }
     }
-    updateShown = true;
-    menu.push({ label: 'Update to 0.1.' + newest, click: install });
+    announcedBuild = newest;
+    const id = 'desktop-update';
+    const button = { id, label: 'Update to 0.1.' + newest, click: install };
+    const index = menu.findIndex(item => item.id === id);
+    if (index < 0) menu.push(button);
+    else menu[index] = button;
     renderMenu();
+    const choice = await dialog.showMessageBox({
+      type: 'info', title: 'TSC Tools', message: 'Update available',
+      detail: 'TSC Tools 0.1.' + newest + ' is available. You’re running ' + app.getVersion() + '.',
+      buttons: ['Download update', 'Later'], defaultId: 0, cancelId: 1
+    });
+    if (choice.response === 0 && announcedBuild === newest) {
+      await install(Menu.getApplicationMenu().getMenuItemById(id));
+    }
   }
   if (process.platform === 'win32' && app.isPackaged && !process.argv.includes('--desktop-smoke')) {
     const refresh = () => checkForUpdate().catch(() => {});
