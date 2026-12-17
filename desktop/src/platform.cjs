@@ -176,8 +176,7 @@ function createPlatform({ openData, openReplay, root }) {
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
     { label: 'File', submenu: [
       { label: 'Dashboard', accelerator: 'CmdOrCtrl+1', click: () => navigate(DASHBOARD) },
-      { label: 'Backtesting (local)', accelerator: 'CmdOrCtrl+2', click: () => openReplay() },
-      { label: 'Cloud backtesting', click: () => navigate(ROOT + 'backtest/') },
+      { label: 'Backtesting', accelerator: 'CmdOrCtrl+2', click: () => navigate(ROOT + 'backtest/') },
       { label: 'Trading journal', accelerator: 'CmdOrCtrl+3', click: () => navigate(ROOT + 'journal/') },
       { label: 'Trading Academy', click: () => navigate(ROOT + 'trading-class/') },
       { label: 'Trading games', click: () => navigate(ROOT + 'games/') },
