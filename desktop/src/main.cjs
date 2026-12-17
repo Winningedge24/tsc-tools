@@ -192,8 +192,9 @@ function openReplay(dataset) {
     const existing = [...replays].find(w => !w.isDestroyed());
     if (existing) { existing.focus(); return existing; }
   }
-  const win = new BrowserWindow({ title: 'TSC Tools — Local replay', width: 1440, height: 900, minWidth: 850, minHeight: 620, autoHideMenuBar: true, backgroundColor: '#101418',
+  const win = new BrowserWindow({ title: 'TSC Tools — Local replay', width: 1440, height: 900, minWidth: 850, minHeight: 620, autoHideMenuBar: false, backgroundColor: '#101418',
     webPreferences: { ...localPrefs('backtest-preload.cjs'), partition: REPLAY_PARTITION } });
+  if (process.platform !== 'darwin') win.setMenuBarVisibility(true);
   attachDesktopViewport(win, localReplayURL);
   const id = win.webContents.id;
   replays.add(win);
