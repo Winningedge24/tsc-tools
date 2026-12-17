@@ -77,6 +77,27 @@ function createPlatform({ openData, openReplay, root }) {
     current.on('close', saveState);
     current.on('closed', () => { if (win === current) win = null; });
     const wc = current.webContents;
+    let signingIn = false;
+    let authRecoveryOpen = false;
+    function recoverSignIn() {
+      if (authRecoveryOpen || current.isDestroyed()) return;
+      authRecoveryOpen = true;
+      dialog.showMessageBox(current, {
+        type: 'warning', title: 'TSC Tools', message: 'Discord sign-in could not finish.',
+        detail: 'Return to the workspace and try Discord sign-in again.', buttons: ['Return to workspace']
+      }).then(() => {
+        signingIn = false;
+        if (!current.isDestroyed()) current.loadURL(DASHBOARD).catch(() => {});
+      }).catch(() => {}).finally(() => { authRecoveryOpen = false; });
+    }
+    function authURL(raw) {
+      const url = httpsURL(raw);
+      return !!url && AUTH_HOSTS.has(url.hostname);
+    }
+    wc.on('did-navigate', (_event, url) => {
+      if (siteURL(url)) signingIn = false;
+      else if (authURL(url)) signingIn = true;
+    });
     wc.on('dom-ready', () => { if (siteURL(wc.getURL())) wc.insertCSS(desktopCSS).catch(() => {}); });
     wc.on('page-title-updated', (event, title) => {
       event.preventDefault();
@@ -84,22 +105,36 @@ function createPlatform({ openData, openReplay, root }) {
     });
     wc.on('will-navigate', (event, details) => {
       const url = typeof details === 'string' ? details : details?.url || event.url;
-      if (allowedNavigation(url)) return;
+      if (allowedNavigation(url)) {
+        if (authURL(url)) signingIn = true;
+        return;
+      }
       event.preventDefault();
-      if (httpsURL(url)) shell.openExternal(url).catch(() => {});
+      if (signingIn) recoverSignIn();
+      else if (httpsURL(url)) shell.openExternal(url).catch(() => {});
     });
     wc.on('will-redirect', (event, details) => {
       const url = typeof details === 'string' ? details : details?.url || event.url;
-      if (!allowedNavigation(url)) event.preventDefault();
+      if (allowedNavigation(url)) {
+        if (authURL(url)) signingIn = true;
+        return;
+      }
+      event.preventDefault();
+      if (signingIn) recoverSignIn();
     });
     wc.setWindowOpenHandler(({url}) => {
-      if (allowedNavigation(url)) current.loadURL(url).catch(() => {});
+      if (allowedNavigation(url)) {
+        if (authURL(url)) signingIn = true;
+        current.loadURL(url).catch(() => {});
+      }
+      else if (signingIn) recoverSignIn();
       else if (httpsURL(url)) shell.openExternal(url).catch(() => {});
       return { action: 'deny' };
     });
     wc.on('did-fail-load', (_event, code, _description, _url, mainFrame) => {
       if (!mainFrame || code === -3 || current.isDestroyed()) return;
       current.show();
+      if (signingIn) { recoverSignIn(); return; }
       dialog.showMessageBox(current, { type: 'warning', title: 'TSC Tools', message: 'Could not load your workspace.',
         detail: 'Check your internet connection. Local replay and cached data are still available.',
         buttons: ['Retry', 'Open local replay', 'Close'], defaultId: 0, cancelId: 2 })
