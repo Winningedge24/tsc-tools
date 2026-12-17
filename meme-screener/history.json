@@ -3374,6 +3374,111 @@
           "stage": "peak_frenzy"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-17T07:00:41-08:00",
+      "mentions": {
+        "MRNA": {
+          "mentions": 45,
+          "stage": "early_buzz"
+        },
+        "CBRS": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 803,
+          "stage": "cooling_off"
+        },
+        "MU": {
+          "mentions": 278,
+          "stage": "heating_up"
+        },
+        "MSTR": {
+          "mentions": 58,
+          "stage": "heating_up"
+        },
+        "PUMP": {
+          "mentions": 8,
+          "stage": "early_buzz"
+        },
+        "AMD": {
+          "mentions": 67,
+          "stage": "cooling_off"
+        },
+        "GOOG": {
+          "mentions": 50,
+          "stage": "cooling_off"
+        },
+        "ET": {
+          "mentions": 43,
+          "stage": "peak_frenzy"
+        },
+        "HOOD": {
+          "mentions": 8,
+          "stage": "early_buzz"
+        },
+        "USAR": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "SNDK": {
+          "mentions": 31,
+          "stage": "peak_frenzy"
+        },
+        "GOOGL": {
+          "mentions": 34,
+          "stage": "cooling_off"
+        },
+        "GLP": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "INTC": {
+          "mentions": 19,
+          "stage": "peak_frenzy"
+        },
+        "RKLB": {
+          "mentions": 19,
+          "stage": "peak_frenzy"
+        },
+        "NBIS": {
+          "mentions": 19,
+          "stage": "peak_frenzy"
+        },
+        "ORCL": {
+          "mentions": 19,
+          "stage": "cooling_off"
+        },
+        "API": {
+          "mentions": 13,
+          "stage": "peak_frenzy"
+        },
+        "AMZN": {
+          "mentions": 13,
+          "stage": "cooling_off"
+        },
+        "AVGO": {
+          "mentions": 11,
+          "stage": "cooling_off"
+        },
+        "MSFT": {
+          "mentions": 12,
+          "stage": "cooling_off"
+        },
+        "ASTS": {
+          "mentions": 10,
+          "stage": "cooling_off"
+        },
+        "CRWV": {
+          "mentions": 10,
+          "stage": "cooling_off"
+        },
+        "BB": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        }
+      }
     }
   ]
 }
