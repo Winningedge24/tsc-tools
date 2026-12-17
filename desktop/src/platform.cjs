@@ -150,7 +150,7 @@ function createPlatform({ openData, openReplay, root }) {
   }
   const menu = [
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
-    { label: 'Workspace', submenu: [
+    { label: 'File', submenu: [
       { label: 'Dashboard', accelerator: 'CmdOrCtrl+1', click: () => navigate(DASHBOARD) },
       { label: 'Backtesting (local)', accelerator: 'CmdOrCtrl+2', click: () => openReplay() },
       { label: 'Cloud backtesting', click: () => navigate(ROOT + 'backtest/') },
