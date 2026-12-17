@@ -57,6 +57,45 @@
   var deck, round, correct, streak, answered, chart;
   var priceFormat = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+  // One distance for both sides of the 1:1 simulated order. Blank retains swing stops.
+  function parsePullbackDistance(value){
+    if(typeof value!=="string")return undefined;
+    if(!value.trim())return null;
+    const n=Number(value), cents=Math.round(n*100);
+    if(!Number.isFinite(n) || n<0.01 || n>1000000 || Math.abs(n*100-cents)>1e-6)return undefined;
+    return cents/100;
+  }
+  function pullbackStatsKey(distance){
+    return "tsc-replay-v3-pullback"+(distance==null?"":"-fixed-"+distance);
+  }
+  const pullbackRisk=document.getElementById("pullback-risk");
+  const pullbackPoints=document.getElementById("pullback-points");
+  const pullbackPreference="tsc-pullback-risk-points";
+  let pullbackDistance=null;
+  try{
+    const savedDistance=parsePullbackDistance(localStorage.getItem(pullbackPreference)||"");
+    if(savedDistance!==undefined)pullbackDistance=savedDistance;
+  }catch(error){ /* keep the session setting */ }
+  pullbackPoints.value=pullbackDistance==null?"":String(pullbackDistance);
+  function savePullbackDistance(report){
+    const distance=parsePullbackDistance(pullbackPoints.value);
+    const valid=!pullbackPoints.validity.badInput && distance!==undefined;
+    pullbackPoints.setCustomValidity(valid?"":"Enter a distance from 0.01 to 1,000,000 points, with up to two decimals, or leave blank for automatic.");
+    if(!valid){
+      if(report)pullbackPoints.reportValidity();
+      return false;
+    }
+    pullbackDistance=distance;
+    try{
+      if(distance==null)localStorage.removeItem(pullbackPreference);
+      else localStorage.setItem(pullbackPreference,String(distance));
+    }catch(error){ /* keep the session setting */ }
+    if(chart && structureMode && entryMode==="pullback" && !answered)replayStats(false);
+    return true;
+  }
+  pullbackPoints.addEventListener("input",()=>pullbackPoints.setCustomValidity(""));
+  pullbackPoints.addEventListener("change",()=>savePullbackDistance(true));
+
   // Freeze levels at the decision close. Process the reveal chronologically.
   function swingLesson(read){
     if(read.answer!=="up" && read.answer!=="down")return null;
@@ -204,11 +243,15 @@
       if(!pivot || (!active && !fresh)){
         miss="Bar "+(j+1)+" touched EMA 9 before a qualifying trend or continuation break.";continue;
       }
-      const stop=pivot.price, risk=s*(level-stop);
-      if(!(risk>0))continue;
+      const swingRisk=s*(level-pivot.price);
+      if(!(swingRisk>0))continue;
+      const fixed=read.riskPoints!=null;
+      const risk=fixed?read.riskPoints:swingRisk;
+      const stop=fixed?level-s*risk:pivot.price;
+      const target=level+s*risk;
       return {high:highs.at(-1)?.price,low:lows.at(-1)?.price,side:s,ema:true,
-        entry:level,stop,target:level+s*risk,bar:j+1,inside:j<read.candles.length,
-        lesson:"After the final structure dot at bar "+(last.bar+1)+" was confirmed, bar "+(j+1)+" touched "+(rising?"rising EMA 9 from above":"falling EMA 9 from below")+" at "+priceFormat.format(level)+". The stop uses the prior confirmed "+(rising?"low":"high")+". The target is one risk unit away."};
+        entry:level,stop,target,bar:j+1,inside:j<read.candles.length,risk,
+        lesson:"After the final structure dot at bar "+(last.bar+1)+" was confirmed, bar "+(j+1)+" touched "+(rising?"rising EMA 9 from above":"falling EMA 9 from below")+" at "+priceFormat.format(level)+". "+(fixed?"Your stop and target are each "+priceFormat.format(risk)+" points from entry (1:1).":"The stop uses the prior confirmed "+(rising?"low":"high")+". The target is one risk unit away.")};
     }
     return {side:0,ema:true,lesson:miss};
   }
@@ -257,8 +300,9 @@
     const box=document.getElementById("replay-record");
     box.hidden=!structureMode;
     if(!structureMode)return;
-    // Keep earlier EMA results intact, but do not mix them into the new rule statistics.
-    const key=entryMode==="pullback"?"tsc-replay-v3-pullback":"tsc-replay-v1-"+entryMode;
+    // Keep automatic and each fixed-distance configuration in separate records.
+    const distance=answered?chart.riskPoints:pullbackDistance;
+    const key=entryMode==="pullback"?pullbackStatsKey(distance):"tsc-replay-v1-"+entryMode;
     let saved=!unsaved.has(key),log=memoryLog.get(key)||{};
     try{log=Object.assign({},JSON.parse(localStorage.getItem(key)||"{}"),log);}catch(e){saved=false;}
     const plan=chart.plan, bars=chart.candles.concat(chart.future);
@@ -275,7 +319,7 @@
     for(const r of entries)counts[r.status]++;
     const done=counts.win+counts.loss;
     const rate=done?(100*counts.win/done).toFixed(1)+"%":"—";
-    const mode=entryMode==="pullback"?"EMA 9":"Breakout";
+    const mode=entryMode==="pullback"?"EMA 9 · "+(distance==null?"Swing stop":priceFormat.format(distance)+" pt TP/SL"):"Breakout";
     document.getElementById("record-title").textContent=mode+" · "+counts.win+(counts.win===1?" win · ":" wins · ")+counts.loss+(counts.loss===1?" loss · ":" losses · ")+rate+" win rate";
     document.getElementById("record-info").textContent=counts.win+" profitable out of "+done+(done===1?" decided trade. ":" decided trades. ")+counts.open+" open · "+counts.unclear+" uncertain · "+counts.none+" no entry. "+(saved?"Saved on this device.":"Storage unavailable. Session only.");
     const list=document.getElementById("record-list");
@@ -299,7 +343,7 @@
 
     if(p.bar){
       const levels=document.createElement("div");
-      levels.textContent="Stop "+fmt(p.stop)+" · Target "+fmt(p.target)+" (1R)";
+      levels.textContent="Stop "+fmt(p.stop)+" · Target "+fmt(p.target)+" (1R)"+(p.ema?" · "+fmt(p.risk)+" points each":"");
       replayBox.appendChild(levels);
       const result=document.createElement("div");
       result.textContent=outcomeNames[p.result.status]+" · "+p.result.text+" Entry candle opens "+stamp(chart.candles.concat(chart.future)[p.bar-1].time)+".";
@@ -735,6 +779,7 @@
     tabs.hidden=lesson.hidden=true;
     view="both";
     answered = false;
+    pullbackPoints.disabled=false;
     chart = realMode ? history.chart(realData, deck[round]) : model.buildChart(deck[round], level, Math.random);
     if(structureMode && entryMode==="pullback")chart.ema=emaLevels(realData.candles,chart.cutoff);
     canvas.setAttribute("aria-label", "Candlestick chart for round " + (round + 1));
@@ -788,6 +833,7 @@
     level = selection;
     deck = structureMode ? history.structureDeck(realData, Math.random) : realMode ? history.deck(realData, Math.random, playbookMode) : model.deckFor(level, Math.random);
     levelControls.hidden = realMode;
+    pullbackRisk.hidden=!structureMode || entryMode!=="pullback";
     rules.hidden = !realMode || playbookMode || structureMode;
     document.getElementById("structure-rules").hidden = !structureMode;
     document.getElementById("structure-help").hidden = !structureMode;
@@ -799,7 +845,7 @@
       tabs.querySelector("#mode-replay").dataset.view=entryMode;
       tabs.querySelector("#mode-replay").textContent=entryMode==="pullback"?"EMA 9":"Replay";
       document.getElementById("pullback-help").hidden=entryMode!=="pullback";
-      document.getElementById("structure-rules").textContent="What do the highlighted bars show at bar 36? "+(entryMode==="breakout"?"Replay checks for a close beyond the swing and a next open that holds.":"Orange line · EMA 9 at the previous close. After answering, check the first qualifying touch.")+" Only your chart read is scored.";
+      document.getElementById("structure-rules").textContent="What do the highlighted bars show at bar 36? "+(entryMode==="breakout"?"Replay checks for a close beyond the swing and a next open that holds.":"Orange line · EMA 9 at the previous close. Noise rounds never generate trades. After answering, check the first qualifying touch.")+" Only your chart read is scored.";
     }
     modeButton.value = structureMode ? (entryMode==="breakout"?"trend-breakout":"pullback") : playbookMode ? "playbook" : realMode ? "breakout" : "simulated";
     round = correct = streak = 0;
@@ -1024,6 +1070,11 @@
 
   function answer(choice) {
     if (answered) return;
+    if(structureMode && entryMode==="pullback"){
+      if(!savePullbackDistance(true))return;
+      chart.riskPoints=pullbackDistance;
+      pullbackPoints.disabled=true;
+    }
     answered = true;
     skipReveal.disabled = true;
     var selected = choice ? choice.dataset.answer : "";

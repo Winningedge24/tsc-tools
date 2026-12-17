@@ -99,7 +99,7 @@
 
 .drill-level label { font-weight: 700; }
 .drill-level small { color: var(--muted); }
-.drill-level select {
+.drill-level select, .drill-level input[type="number"] {
   min-height: 40px;
   max-width: 100%;
   padding: 5px 9px;
@@ -200,3 +200,8 @@
 #record-list li{padding:5px 0;border-top:1px solid var(--line-strong)}
 #record-list:empty::after{content:"Answer a chart to start your record."}
 #bar-time,#candle-data td{white-space:nowrap}
+
+#pullback-points { width: 144px; min-width: 0; }
+#pullback-points:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+#pullback-points:disabled { opacity: .7; cursor: default; }
+#pullback-points-help { flex: 1 1 100%; }
