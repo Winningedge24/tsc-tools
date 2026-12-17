@@ -49,8 +49,7 @@ html.tsc-desktop[data-theme="light"] {
 .tsc-desktop .tsc-workstation-brand { display:flex;align-items:center;gap:9px;flex:none;padding:2px 7px 15px;border-bottom:1px solid var(--line);margin-bottom:9px;color:var(--ink);font-size:15px;font-weight:700;letter-spacing:-.03em; }
 .tsc-desktop .tsc-workstation-brand svg,.tsc-desktop .tsc-workstation-brand img { width:28px;height:28px;flex:none; }
 .tsc-desktop .tsc-workstation-label { font-size:10px;font-weight:650;letter-spacing:.15em;color:var(--muted); }
-.tsc-desktop .tsc-desktop-context { color:var(--muted);font-size:11px;letter-spacing:.025em;white-space:nowrap;margin-left:4px; }
-.tsc-desktop .tsc-desktop-context::before { content:"";display:inline-block;background:var(--accent);width:6px;height:6px;border-radius:50%;margin-right:7px;vertical-align:1px; }
+.tsc-desktop .topbar-inner .tsc-desktop-context { display:none !important; }
 .tsc-desktop .wrap { max-width:none;padding:18px 22px 24px; }
 .tsc-desktop .page-intro h1,.tsc-desktop .bt-home h1,.tsc-desktop .bt-create h1 { font-size:23px;letter-spacing:-.025em;line-height:1.2; }
 .tsc-desktop .page-intro { margin-bottom:16px; }
