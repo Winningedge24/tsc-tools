@@ -111,3 +111,24 @@ html.tsc-desktop[data-theme="light"] {
   html.tsc-desktop body.bt-mode-replay .bt-dock td,html.tsc-desktop body.bt-mode-replay .bt-dock th { padding:5px 8px; }
   html.tsc-desktop body.bt-mode-replay .bt-split::before { opacity:.55; }
 }
+
+.tsc-local-replay #site-menu { padding-bottom: 60px; }
+.tsc-local-replay .tsc-local-profile {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 110;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.tsc-local-replay .tsc-local-profile:hover,
+.tsc-local-replay .tsc-local-profile:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
