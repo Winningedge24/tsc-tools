@@ -14,7 +14,8 @@ const { ipcRenderer, contextBridge } = require('electron');
   }
 })();
 contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
-  openTopstepX: () => ipcRenderer.invoke('tsc:platform-open-topstepx')
+  openTopstepX: () => ipcRenderer.invoke('tsc:platform-open-topstepx'),
+  quotes: symbols => ipcRenderer.invoke('tsc:platform-quotes', Array.isArray(symbols) ? symbols.slice(0, 40).map(String) : []),
 }));
 const updaterBridge = Object.freeze({
   getState: () => ipcRenderer.invoke('tsc:updater-state'),

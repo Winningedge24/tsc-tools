@@ -514,3 +514,76 @@ html.tsc-desktop.tp-desktop.tsc-mac .topbar-inner { padding-left: 96px !importan
 html.tsc-desktop.tp-desktop .topbar-inner .nav-toggle { position:absolute; left:14px; top:50%; transform:translateY(-50%); }
 html.tsc-desktop.tp-desktop .tp-cc-tick { height:92px; }
 html.tsc-desktop.tp-desktop .tp-tv-sq { height:126px; }
+
+/* ---------- Watchlist native table, column menu, ticker/chart symbol controls (dark only) ---------- */
+html.tsc-desktop.tp-desktop .tp-cc-tickers { grid-template-columns:repeat(4,minmax(0,1fr)) 34px; }
+html.tsc-desktop.tp-desktop .tp-cc-tick-native { display:flex; flex-direction:column; justify-content:center; gap:3px; padding:9px 14px; text-align:left; cursor:pointer; border:1px solid rgba(139,92,246,.2); border-radius:12px; color:#e8eaf6; font:inherit; min-width:0; overflow:hidden; }
+html.tsc-desktop.tp-desktop .tp-cc-tick-native:hover { border-color:rgba(34,211,238,.45); }
+html.tsc-desktop.tp-desktop .tp-cc-tick-native.on { border-color:rgba(34,211,238,.6); box-shadow:inset 0 0 0 1px rgba(34,211,238,.25); }
+html.tsc-desktop.tp-desktop .tp-cc-tick-top { display:flex; align-items:baseline; justify-content:space-between; gap:8px; min-width:0; }
+html.tsc-desktop.tp-desktop .tp-cc-tick-label { font-size:12px; font-weight:700; color:#d9dcf5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+html.tsc-desktop.tp-desktop .tp-cc-tick-sym { font-size:10px; color:#7f84ad; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex-shrink:1; min-width:0; }
+html.tsc-desktop.tp-desktop .tp-cc-tick-price { font-size:19px; font-weight:750; color:#f5f6ff; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.15; }
+html.tsc-desktop.tp-desktop .tp-cc-tick-chg { font-size:11.5px; font-weight:650; color:#a5a9d6; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html.tsc-desktop.tp-desktop .tp-cc-tick-edit { align-self:stretch; border-radius:10px; background:#101327; border:1px dashed rgba(139,92,246,.4); color:#c4b5fd; font-size:15px; cursor:pointer; display:grid; place-items:center; padding:0; }
+html.tsc-desktop.tp-desktop .tp-cc-tick-edit:hover { border-color:#22d3ee; color:#67e8f9; background:#151936; }
+html.tsc-desktop.tp-desktop .is-up { color:#34d399 !important; }
+html.tsc-desktop.tp-desktop .is-down { color:#f87171 !important; }
+
+/* Chart symbol switcher */
+html.tsc-desktop.tp-desktop .tp-cc-symswitch { position:relative; display:inline-flex; }
+html.tsc-desktop.tp-desktop .tp-cc-symbtn { display:inline-flex; align-items:center; gap:7px; padding:4px 9px; border-radius:7px; background:#13172d; border:1px solid rgba(139,92,246,.3); color:#f5f6ff; cursor:pointer; font:inherit; }
+html.tsc-desktop.tp-desktop .tp-cc-symbtn:hover { border-color:rgba(34,211,238,.55); }
+html.tsc-desktop.tp-desktop .tp-cc-symbtn strong { color:#f5f6ff; font-size:13.5px; font-weight:750; letter-spacing:.01em; }
+html.tsc-desktop.tp-desktop .tp-cc-symcaret { color:#67e8f9; font-size:11px; }
+html.tsc-desktop.tp-desktop .tp-cc-sympop, html.tsc-desktop.tp-desktop .tp-wl-colsmenu { position:absolute; z-index:60; background:#0d0f1e; border:1px solid rgba(139,92,246,.42); border-radius:11px; box-shadow:0 18px 44px rgba(0,0,0,.6); color:#e8eaf6; padding:10px; }
+html.tsc-desktop.tp-desktop .tp-cc-sympop[hidden], html.tsc-desktop.tp-desktop .tp-wl-colsmenu[hidden] { display:none; }
+html.tsc-desktop.tp-desktop .tp-cc-sympop { top:calc(100% + 6px); left:0; width:290px; }
+html.tsc-desktop.tp-desktop .tp-cc-symform { display:flex; gap:6px; }
+html.tsc-desktop.tp-desktop .tp-cc-syminput { flex:1; min-width:0; height:32px; padding:0 9px; border-radius:7px; background:#13172d !important; border:1px solid rgba(139,92,246,.36); color:#f5f6ff !important; font:500 12.5px/1 inherit; color-scheme:dark; }
+html.tsc-desktop.tp-desktop .tp-cc-syminput::placeholder { color:#7f84ad; }
+html.tsc-desktop.tp-desktop .tp-cc-syminput:focus { outline:none; border-color:#22d3ee; }
+html.tsc-desktop.tp-desktop .tp-cc-symload { height:32px; padding:0 12px; border-radius:7px; background:linear-gradient(90deg,#6d28d9,#7c3aed 60%,#0891b2); border:1px solid rgba(34,211,238,.45); color:#fff; font:650 12px/1 inherit; cursor:pointer; }
+html.tsc-desktop.tp-desktop .tp-cc-symerr { margin:6px 0 0; color:#fda4af; font-size:11.5px; }
+html.tsc-desktop.tp-desktop .tp-cc-pophead { margin:9px 0 6px; font-size:10.5px; font-weight:750; letter-spacing:.08em; text-transform:uppercase; color:#8b90b8; }
+html.tsc-desktop.tp-desktop .tp-cc-symquick { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+
+/* Watchlist table */
+html.tsc-desktop.tp-desktop .tp-cc-watch { position:relative; }
+html.tsc-desktop.tp-desktop .tp-cc-watch-tools { display:flex; align-items:center; gap:6px; }
+html.tsc-desktop.tp-desktop .tp-wl-colswrap { position:relative; display:inline-flex; }
+html.tsc-desktop.tp-desktop .tp-wl-colsbtn { font-size:13px; }
+html.tsc-desktop.tp-desktop .tp-wl-colsmenu { top:calc(100% + 6px); right:0; width:196px; padding:8px 8px 10px; }
+html.tsc-desktop.tp-desktop .tp-wl-colsmenu .tp-cc-pophead { margin:2px 4px 6px; }
+html.tsc-desktop.tp-desktop .tp-wl-sep { margin-top:8px !important; padding-top:8px; border-top:1px solid rgba(139,92,246,.2); }
+html.tsc-desktop.tp-desktop .tp-wl-opt { display:flex; align-items:center; gap:9px; padding:6px 7px; border-radius:7px; color:#e2e5f7; font-size:12.5px; font-weight:550; cursor:pointer; background:transparent; }
+html.tsc-desktop.tp-desktop .tp-wl-opt:hover { background:#171b38; }
+html.tsc-desktop.tp-desktop .tp-wl-opt input { position:absolute; opacity:0; width:1px; height:1px; pointer-events:none; }
+html.tsc-desktop.tp-desktop .tp-wl-box { width:16px; height:16px; border-radius:4px; border:1px solid rgba(139,92,246,.55); background:#13172d; display:inline-grid; place-items:center; flex-shrink:0; }
+html.tsc-desktop.tp-desktop .tp-wl-opt input:checked + .tp-wl-box { background:linear-gradient(135deg,#7c3aed,#0891b2); border-color:rgba(34,211,238,.6); }
+html.tsc-desktop.tp-desktop .tp-wl-opt input:checked + .tp-wl-box::after { content:""; width:8px; height:4.5px; border-left:2px solid #fff; border-bottom:2px solid #fff; transform:translateY(-1px) rotate(-45deg); }
+html.tsc-desktop.tp-desktop .tp-wl-radio { width:16px; height:16px; border-radius:50%; border:1px solid rgba(139,92,246,.55); background:#13172d; display:inline-grid; place-items:center; flex-shrink:0; }
+html.tsc-desktop.tp-desktop .tp-wl-opt input:checked + .tp-wl-radio::after { content:""; width:8px; height:8px; border-radius:50%; background:#22d3ee; }
+html.tsc-desktop.tp-desktop .tp-wl-opt input:focus-visible + span { outline:2px solid #22d3ee; outline-offset:1px; }
+html.tsc-desktop.tp-desktop .tp-wl-table { flex:1; min-height:290px; display:flex; flex-direction:column; border-radius:8px; overflow:hidden; background:#0b0d1a; border:1px solid rgba(139,92,246,.14); }
+html.tsc-desktop.tp-desktop .tp-wl-cols-head, html.tsc-desktop.tp-desktop .tp-wl-row { display:grid; align-items:center; gap:8px; padding:0 10px; min-width:0; }
+html.tsc-desktop.tp-desktop .tp-wl-cols-head { height:32px; border-bottom:1px solid rgba(139,92,246,.18); background:#0d0f1e; color:#8b90b8; font-size:11px; font-weight:650; }
+html.tsc-desktop.tp-desktop .tp-wl-rows { flex:1; overflow-y:auto; overflow-x:hidden; }
+html.tsc-desktop.tp-desktop .tp-wl-row { width:100%; height:42px; border:0; border-bottom:1px solid rgba(139,92,246,.1); background:transparent; color:#e8eaf6; font:inherit; text-align:left; cursor:pointer; }
+html.tsc-desktop.tp-desktop .tp-wl-row:hover { background:#13172d; }
+html.tsc-desktop.tp-desktop .tp-wl-row.on { background:linear-gradient(90deg,rgba(109,40,217,.32),rgba(8,145,178,.18)); box-shadow:inset 2px 0 0 #22d3ee; }
+html.tsc-desktop.tp-desktop .tp-wl-name, html.tsc-desktop.tp-desktop .tp-wl-h-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+html.tsc-desktop.tp-desktop .tp-wl-name { font-size:12.5px; font-weight:700; color:#f1f2fb; }
+html.tsc-desktop.tp-desktop .tp-wl-num, html.tsc-desktop.tp-desktop .tp-wl-h-num { text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; font-variant-numeric:tabular-nums; }
+html.tsc-desktop.tp-desktop .tp-wl-num { font-size:12.5px; font-weight:600; color:#dfe2f5; }
+html.tsc-desktop.tp-desktop .tp-wl-last { font-weight:700; }
+
+/* Crypto presets + CoinMarketCap link */
+html.tsc-desktop.tp-desktop .tp-crypto-presets { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:2px 0; }
+html.tsc-desktop.tp-desktop .tp-crypto-presets-label { font-size:11px; font-weight:700; color:#8b90b8; margin-right:2px; }
+html.tsc-desktop.tp-desktop .tp-crypto-preset { padding:3px 8px; border-radius:6px; background:#13172d; border:1px solid rgba(139,92,246,.3); color:#c7cae6; font:650 11px/1.2 inherit; cursor:pointer; }
+html.tsc-desktop.tp-desktop .tp-crypto-preset:hover { border-color:rgba(34,211,238,.55); color:#fff; }
+html.tsc-desktop.tp-desktop .tp-crypto-cmc { margin-left:auto; font-size:11px; font-weight:650; color:#67e8f9; text-decoration:none; white-space:nowrap; }
+html.tsc-desktop.tp-desktop .tp-crypto-cmc:hover { text-decoration:underline; }
+html.tsc-desktop.tp-desktop .tp-modal-rowactions { display:inline-flex; align-items:center; gap:8px; }
+html.tsc-desktop.tp-desktop .tp-modal-rowlabel { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

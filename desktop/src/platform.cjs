@@ -6,6 +6,7 @@ const { createUpdater } = require('./updater.cjs');
 const path = require('node:path');
 const fs = require('node:fs');
 const { installBundle } = require('./platform-bundle.cjs');
+const { createQuoteService } = require('./quotes.cjs');
 
 const ROOT = 'https://winningedge24.github.io/tsc-tools/';
 const PARTITION = 'persist:tsc-platform';
@@ -286,6 +287,16 @@ function createPlatform({ openData, openReplay, root }) {
     login.loadURL(TOPSTEPX_LOGIN).catch(() => {});
     return { ok: true, reused: false };
   }
+  // Live watchlist / ticker quotes (TradingView public quote stream), fetched here so the
+  // page never needs cross-origin access. Returns the last good values if offline.
+  const getQuotes = createQuoteService();
+  ipcMain.removeHandler('tsc:platform-quotes');
+  ipcMain.handle('tsc:platform-quotes', (event, symbols) => {
+    const frame = event.senderFrame;
+    if (!win || win.isDestroyed() || event.sender !== win.webContents || !frame || frame.frameTreeNodeId !== event.sender.mainFrame.frameTreeNodeId || !siteURL(frame.url)) throw new Error('Not available from this page.');
+    if (!Array.isArray(symbols)) return { ok: false, error: 'bad-request', quotes: {} };
+    return getQuotes(symbols.slice(0, 40).filter(s => typeof s === 'string'));
+  });
   ipcMain.removeHandler('tsc:platform-open-topstepx');
   ipcMain.handle('tsc:platform-open-topstepx', event => {
     const frame = event.senderFrame;
