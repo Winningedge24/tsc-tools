@@ -2596,6 +2596,8 @@
           }
         });
       }
+      var labels = loadQuickLabels();
+      list.forEach(function (c) { if (labels[c.platformKey]) c.name = labels[c.platformKey]; });
       return list;
     }
 
@@ -2869,10 +2871,135 @@
       drawer.textContent = "";
       drawer.classList.remove("tp-add-bar");
       loginDrawer = null;
+      panelSettings = null;
       addBtn.classList.remove("is-open");
       saveBtn.classList.remove("is-open");
       if (typeof renderHotkeys === "function") renderHotkeys();
       scheduleBoundsSync(true);
+    }
+
+    // ---- Panel Settings & rename (gear on panel headers; double-click / right-click / pencil on Quick Launch pills) ----
+    var panelSettings = null; // { tabId, key, fromQuickLaunch, error }
+
+    function panelSettingsTab() {
+      if (!panelSettings) return null;
+      if (panelSettings.tabId) return state.tabs.find(function (t) { return t.id === panelSettings.tabId; }) || null;
+      return state.tabs.find(function (t) { return t.platformKey === panelSettings.key; }) || null;
+    }
+    function currentDisplayName(key, tab) {
+      var labels = loadQuickLabels();
+      if (labels[key]) return labels[key];
+      var q = loadQuickLaunch().find(function (x) { return x.key === key; });
+      if (q) return q.name;
+      return (tab && (tab.name || tab.title)) || defaultNameForKey(key, tab);
+    }
+    function setPanelSettingsError(msg) {
+      if (!panelSettings) return;
+      panelSettings.error = msg || "";
+      var e = drawer.querySelector(".tp-ps-err");
+      if (e) { e.textContent = panelSettings.error; e.hidden = !panelSettings.error; }
+    }
+    function commitPanelSettingsName(reset) {
+      if (!panelSettings) return;
+      var ps = panelSettings;
+      var tab = panelSettingsTab();
+      var key = ps.key;
+      var name;
+      if (reset) {
+        name = resetPlatformDisplayName(key, tab);
+      } else {
+        var inp = drawer.querySelector(".tp-ps-name");
+        var r = setPlatformDisplayName(key, inp ? inp.value : "", tab);
+        if (!r.ok) { setPanelSettingsError(r.error); if (inp) inp.focus(); return; }
+        name = r.name;
+      }
+      closeDrawer();
+      renameOpenTabsForKey(key, name, tab ? tab.id : null);
+    }
+    function renderPanelSettings() {
+      if (!panelSettings) return;
+      var ps = panelSettings;
+      var tab = panelSettingsTab();
+      var key = ps.key;
+      drawer.textContent = "";
+      drawer.classList.remove("tp-add-bar");
+      var row = el("div", "tp-ws-drawer-row tp-ps-row");
+      var title = el("span", "tp-ws-drawer-label tp-ps-title");
+      title.appendChild(el("span", "tp-ps-gear-ico", "⚙"));
+      title.appendChild(el("span", "", ps.fromQuickLaunch ? "Rename Quick Launch" : "Panel Settings"));
+      row.appendChild(title);
+      var host = hostOf(urlForKey(key, tab));
+      var badge = el("span", "tp-ps-badge");
+      var bInfo = platformBadgeInfo(tab || { platformKey: key, name: currentDisplayName(key, tab) });
+      badge.appendChild(el("i", "tp-pb-badge " + bInfo.cls, bInfo.text));
+      badge.appendChild(el("span", "", host || key));
+      badge.title = "Platform key: " + key + (host ? " · " + host : "");
+      row.appendChild(badge);
+
+      var form = el("form", "tp-ws-drawer-form tp-ps-form");
+      var lab = el("label", "tp-ps-lbl", "Display name");
+      var inp = el("input", "tp-ws-drawer-in tp-ps-name");
+      inp.type = "text";
+      inp.maxLength = DISPLAY_NAME_MAX;
+      inp.autocomplete = "off";
+      inp.spellcheck = false;
+      inp.value = currentDisplayName(key, tab);
+      inp.setAttribute("aria-label", "Display name");
+      lab.htmlFor = inp.id = "tp-ps-name-in";
+      inp.addEventListener("input", function () { setPanelSettingsError(""); });
+      form.appendChild(lab);
+      form.appendChild(inp);
+      var save = el("button", "tp-ws-drawer-cta tp-ps-save", "Save Name");
+      save.type = "submit";
+      form.appendChild(save);
+      var def = defaultNameForKey(key, tab);
+      var labels = loadQuickLabels();
+      if (labels[key] && labels[key] !== def) {
+        var reset = el("button", "tp-ws-drawer-pill tp-ps-reset", "Reset");
+        reset.type = "button";
+        reset.title = "Restore default name: " + def;
+        reset.addEventListener("click", function () { commitPanelSettingsName(true); });
+        form.appendChild(reset);
+      }
+      var cancel = el("button", "tp-ws-drawer-pill tp-ps-cancel", "Cancel");
+      cancel.type = "button";
+      cancel.addEventListener("click", closeDrawer);
+      form.appendChild(cancel);
+      form.addEventListener("submit", function (e) { e.preventDefault(); commitPanelSettingsName(false); });
+      inp.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") { e.preventDefault(); closeDrawer(); }
+      });
+      row.appendChild(form);
+      var err = el("span", "tp-ws-drawer-err tp-ps-err", ps.error || "");
+      err.hidden = !ps.error;
+      row.appendChild(err);
+      row.appendChild(el("span", "tp-ps-hint", "Updates this panel and its Quick Launch button. Saved logins stay linked."));
+      var cls = el("button", "tp-ws-drawer-close", "×");
+      cls.type = "button";
+      cls.title = "Close";
+      cls.addEventListener("click", closeDrawer);
+      row.appendChild(cls);
+      drawer.appendChild(row);
+    }
+    function openPanelSettings(opts) {
+      var key = String(opts.key || "").toLowerCase();
+      if (!key) return;
+      if (activeDrawer === "settings" && panelSettings && panelSettings.key === key && (panelSettings.tabId || null) === (opts.tabId || null)) {
+        closeDrawer(); renderGrid(); return;
+      }
+      if (activeDrawer) closeDrawer();
+      panelSettings = { tabId: opts.tabId || null, key: key, fromQuickLaunch: !!opts.fromQuickLaunch, error: "" };
+      activeDrawer = "settings";
+      addBtn.classList.remove("is-open");
+      saveBtn.classList.remove("is-open");
+      renderPanelSettings();
+      drawer.hidden = false;
+      lastGridSig = "";
+      renderGrid();
+      if (typeof renderHotkeys === "function") renderHotkeys();
+      scheduleBoundsSync(true);
+      var inp = drawer.querySelector(".tp-ps-name");
+      if (inp) { inp.focus(); inp.select(); }
     }
 
     // ---- Browser-style "+ Add" flow: URL bar -> live single-pane preview -> name -> Save to Quick Launch ----
@@ -3438,6 +3565,16 @@
         ctrls.appendChild(keyB);
       }
 
+      // Panel settings & rename (gear) — directly beside the Saved Logins key.
+      var gearOpen = activeDrawer === "settings" && !!panelSettings && panelSettings.tabId === tab.id;
+      var gearB = el("button", "tp-ws-ctrl tp-ws-pane-gear" + (gearOpen ? " is-on" : ""));
+      gearB.type = "button";
+      gearB.title = "Panel settings & rename";
+      gearB.setAttribute("aria-label", "Panel settings & rename");
+      gearB.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+      gearB.addEventListener("click", function (e) { e.stopPropagation(); openPanelSettings({ tabId: tab.id, key: tab.platformKey || loginKeyFor(tab) }); });
+      ctrls.appendChild(gearB);
+
       // Independent per-panel Zoom controls (50% - 150%)
       var zoomPct = Math.round((tab.zoom || 1) * 100);
       var zoomWrap = el("span", "tp-ws-zoom");
@@ -3581,7 +3718,7 @@
       var sig = (addFlow ? "ADD|" : "") + mode + "|" + (state.maximizedTabId || "") + "|" + (state.activeTabId || "") + "|" +
         panels.map(function (t) {
           return t.id + ":" + (t.loading ? 1 : 0) + ":" + (t.detached ? 1 : 0) + ":" + (t.error ? t.error.code : 0) + ":" + Math.round((t.zoom || 1) * 100);
-        }).join(",") + "|L:" + savedLoginKeysSig() + "|D:" + (activeDrawer === "logins" && loginDrawer ? loginDrawer.tabId : "");
+        }).join(",") + "|L:" + savedLoginKeysSig() + "|D:" + (activeDrawer === "logins" && loginDrawer ? loginDrawer.tabId : "") + "|S:" + (activeDrawer === "settings" && panelSettings ? (panelSettings.tabId || "ql") : "");
 
       // Avoid rebuilding DOM if only ratios changed on disk while same panels are mounted
       if (sig === lastGridSig && grid.childNodes.length) {
@@ -3594,6 +3731,7 @@
 
       if (addFlow && !panels.length) {
         var ph = el("div", "tp-ws-pane is-empty tp-add-placeholder");
+        ph.style.flex = "1 1 0%"; // full-width Add stage (no leftover column width)
         var phHead = el("div", "tp-ws-pane-head");
         phHead.appendChild(el("span", "tp-ws-pane-empty-lbl", addFlow.busy ? "Opening…" : "New platform"));
         ph.appendChild(phHead);
@@ -3736,7 +3874,7 @@
           if (removed.indexOf(k) !== -1) return;
           push({ key: k, name: String(c.name).slice(0, 24), url: safeHttps(c.url), custom: true });
         });
-        return out;
+        return out; // labels applied by the loadQuickLaunch wrapper
       }
       defaultQuickLaunch().forEach(push);
       savedCustomPlatforms().forEach(function (c, idx) {
@@ -3744,11 +3882,104 @@
       });
       return out;
     }
+    var _loadQuickLaunchRaw = loadQuickLaunch;
+    loadQuickLaunch = function () {
+      var labels = loadQuickLabels();
+      return _loadQuickLaunchRaw().map(function (q) {
+        q.origName = q.name;
+        if (labels[q.key]) q.name = labels[q.key];
+        return q;
+      });
+    };
+
+    // ---- Custom Quick Launch / panel display names (built-in + custom), keyed by platform key ----
+    // Keys/URLs never change, so Saved Logins, hotkeys and sessions stay bound to the same site.
+    var QUICK_LABELS_KEY = "tp-quick-launch-labels-v1";
+    var DISPLAY_NAME_MAX = 24;
+    function loadQuickLabels() {
+      var raw = readJSON(QUICK_LABELS_KEY);
+      var out = {};
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+        Object.keys(raw).forEach(function (k) {
+          if (!/^[a-z0-9-]{1,40}$/.test(k) || typeof raw[k] !== "string") return;
+          var n = raw[k].trim().replace(/\s+/g, " ").slice(0, DISPLAY_NAME_MAX);
+          if (n) out[k] = n;
+        });
+      }
+      return out;
+    }
+    function cleanDisplayName(v) { return String(v || "").trim().replace(/\s+/g, " ").slice(0, DISPLAY_NAME_MAX); }
+    function defaultNameForKey(key, tab) {
+      var b = builtinChoice(key);
+      if (b) return b.name;
+      var raw = _loadQuickLaunchRaw().find(function (q) { return q.key === key; });
+      if (raw) return raw.name;
+      var list = savedCustomPlatforms();
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i].name && customPlatformKey(list[i], i) === key) return String(list[i].name).slice(0, 24);
+      }
+      return (tab && (tab.name || tab.title)) || "Platform";
+    }
+    function urlForKey(key, tab) {
+      var b = builtinChoice(key);
+      if (b) return b.url;
+      var q = _loadQuickLaunchRaw().find(function (x) { return x.key === key; });
+      return (q && q.url) || (tab && (tab.url || tab.initialUrl)) || "";
+    }
+    function hostOf(url) { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
+    // Rename (or reset when name is empty/default) a platform everywhere: label store, open panels, dock.
+    function setPlatformDisplayName(key, name, tab) {
+      var labels = loadQuickLabels();
+      var def = defaultNameForKey(key, tab);
+      var clean = cleanDisplayName(name);
+      if (!clean) return { ok: false, error: "Enter a name." };
+      if (clean === def) delete labels[key]; else labels[key] = clean;
+      writeJSON(QUICK_LABELS_KEY, labels);
+      return { ok: true, name: clean === def ? def : clean };
+    }
+    function resetPlatformDisplayName(key, tab) {
+      var labels = loadQuickLabels();
+      delete labels[key];
+      writeJSON(QUICK_LABELS_KEY, labels);
+      return defaultNameForKey(key, tab);
+    }
+    function renameOpenTabsForKey(key, name, extraTabId) {
+      var ids = (state.tabs || []).filter(function (t) { return t.platformKey === key && t.name !== name; }).map(function (t) { return t.id; });
+      if (extraTabId && ids.indexOf(extraTabId) === -1) {
+        var et = (state.tabs || []).find(function (t) { return t.id === extraTabId; });
+        if (et && et.name !== name) ids.push(extraTabId);
+      }
+      if (typeof api.renameTab !== "function" || !ids.length) {
+        lastGridSig = ""; renderGrid(); renderDock();
+        return Promise.resolve();
+      }
+      return Promise.all(ids.map(function (id) { return Promise.resolve(api.renameTab(id, name)).catch(function () { return null; }); })).then(function (rs) {
+        var last = null;
+        rs.forEach(function (r) { if (r && (r.state || Array.isArray(r.tabs))) last = r; });
+        lastGridSig = "";
+        if (last) paint(last); else { renderGrid(); renderDock(); }
+      });
+    }
+    // Restored / reopened panels pick up the persisted custom display name.
+    var nameSyncInFlight = {};
+    function syncOpenTabNames() {
+      if (typeof api.renameTab !== "function") return;
+      var labels = loadQuickLabels();
+      (state.tabs || []).forEach(function (t) {
+        var want = t.platformKey && labels[t.platformKey];
+        if (!want || t.name === want || nameSyncInFlight[t.id] === want) return;
+        nameSyncInFlight[t.id] = want;
+        Promise.resolve(api.renameTab(t.id, want)).then(function (r) {
+          delete nameSyncInFlight[t.id];
+          if (r && r.ok !== false) { lastGridSig = ""; paint(r); }
+        }, function () { delete nameSyncInFlight[t.id]; });
+      });
+    }
     function saveQuickLaunch(items, removed) {
       var prev = readJSON(QUICK_LAUNCH_KEY);
       var rem = removed || (prev && Array.isArray(prev.removed) ? prev.removed : []);
       writeJSON(QUICK_LAUNCH_KEY, {
-        items: items.map(function (q) { return { key: q.key, name: q.name, url: q.url, custom: !!q.custom }; }),
+        items: items.map(function (q) { return { key: q.key, name: q.origName || q.name, url: q.url, custom: !!q.custom }; }),
         removed: rem
       });
     }
@@ -3819,7 +4050,7 @@
     function wireDockDrag(node, key) {
       node.setAttribute("draggable", "true");
       node.addEventListener("dragstart", function (e) {
-        if (e.target && e.target.closest && e.target.closest(".tp-ws-dock-remove")) { e.preventDefault(); return; }
+        if (e.target && e.target.closest && e.target.closest(".tp-ws-dock-remove, .tp-ws-dock-edit")) { e.preventDefault(); return; }
         qlDragKey = key;
         dockDragging = true;
         node.classList.add("is-dragging");
@@ -3883,7 +4114,7 @@
         b.type = "button";
         b.setAttribute("data-ql-key", q.key);
         var base = existing ? (existing.minimized ? "Restore minimized " + item.name : "Focus " + item.name) : ("Open " + item.name);
-        b.title = base + (priority ? " · Panel slot " + (idx + 1) : "") + " · Drag to reorder";
+        b.title = base + (priority ? " · Panel slot " + (idx + 1) : "") + " · Drag to reorder · Double-click or right-click to rename";
         if (priority) {
           var slot = el("span", "tp-ws-dock-slot", String(idx + 1));
           slot.title = "Panel slot " + (idx + 1);
@@ -3892,6 +4123,17 @@
         b.appendChild(el("i", "tp-pb-badge " + item.cls, item.badge));
         b.appendChild(el("span", "", item.name));
         if (existing && existing.minimized) b.appendChild(el("span", "tp-ws-dock-min", "Minimized"));
+        var ed = el("span", "tp-ws-dock-edit", "✎");
+        ed.title = "Rename " + item.name;
+        ed.setAttribute("role", "button");
+        ed.setAttribute("aria-label", "Rename " + item.name);
+        ed.addEventListener("click", function (e) {
+          e.stopPropagation();
+          e.preventDefault();
+          openPanelSettings({ tabId: null, key: q.key, fromQuickLaunch: true });
+        });
+        ed.addEventListener("dblclick", function (e) { e.stopPropagation(); e.preventDefault(); });
+        b.appendChild(ed);
         if (q.custom) {
           var rm = el("span", "tp-ws-dock-remove", "×");
           rm.title = "Remove " + item.name + " from Quick Launch";
@@ -3903,10 +4145,22 @@
           });
           b.appendChild(rm);
         }
-        b.addEventListener("click", function () {
+        b.addEventListener("click", function (e) {
           if (qlSuppressClick) return;
+          if (e && e.detail > 1) return; // second click of a double-click (rename) — don't re-switch
           // Move the clicked platform into the active panel's slot.
           openChoice(item, false, true);
+        });
+        b.addEventListener("dblclick", function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (qlSuppressClick) return;
+          openPanelSettings({ tabId: null, key: q.key, fromQuickLaunch: true });
+        });
+        b.addEventListener("contextmenu", function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          openPanelSettings({ tabId: null, key: q.key, fromQuickLaunch: true });
         });
         wireDockDrag(b, q.key);
         pills.appendChild(b);
@@ -3992,6 +4246,8 @@
       popoutBtn.disabled = !state.tabs.some(function (t) { return !t.minimized && !t.detached; });
 
       if (addFlow) syncAddFlowFromState();
+      if (activeDrawer === "settings" && panelSettings && panelSettings.tabId && !state.tabs.some(function (t) { return t.id === panelSettings.tabId; })) closeDrawer();
+      syncOpenTabNames();
       renderGrid();
       renderDock();
       renderHotkeys();

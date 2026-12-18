@@ -1133,3 +1133,30 @@ html.tsc-desktop.tp-desktop .topbar-inner:has(.tp-macro-alert:not([hidden])) .tp
 html.tsc-desktop.tp-desktop .topbar-inner:has(.tp-macro-alert:not([hidden])) .tp-macro-alert { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0 9px; }
 html.tsc-desktop.tp-desktop .topbar-inner:has(.tp-macro-alert:not([hidden])) .tp-macro-alert-text { font-size: 11.5px; min-width: 0; letter-spacing: 0; }
 @media (max-width: 1280px) { html.tsc-desktop.tp-desktop .tp-macro-alert { max-width: 100%; } }
+
+/* Panel settings & rename (gear beside the Saved Logins key) + Quick Launch rename */
+html.tsc-desktop.tp-desktop .tp-ws-ctrl.tp-ws-pane-gear { color: #9aa0c3; }
+html.tsc-desktop.tp-desktop .tp-ws-ctrl.tp-ws-pane-gear:hover { color: #a5f3fc; }
+html.tsc-desktop.tp-desktop .tp-ws-ctrl.tp-ws-pane-gear svg { display: block; }
+html.tsc-desktop.tp-desktop .tp-ws-ctrl.tp-ws-pane-gear.is-on { color: #c4b5fd; background: #1a1440; border-color: rgba(168, 85, 247, .55); }
+html.tsc-desktop.tp-desktop .tp-ps-row { gap: 8px; }
+html.tsc-desktop.tp-desktop .tp-ps-title { display: inline-flex; align-items: center; gap: 6px; color: #c4b5fd; }
+html.tsc-desktop.tp-desktop .tp-ps-gear-ico { font-size: 13px; color: #a5f3fc; }
+html.tsc-desktop.tp-desktop .tp-ps-badge {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px 0 4px; border-radius: 999px;
+  border: 1px solid rgba(139, 92, 246, .28); background: #0a0c18; color: #c7cbe6; font: 600 11.5px/1 inherit;
+}
+html.tsc-desktop.tp-desktop .tp-ps-lbl { font-size: 11.5px; font-weight: 650; color: #9aa0c3; }
+html.tsc-desktop.tp-desktop .tp-ws-drawer-in.tp-ps-name { width: 190px; background: #070812; color: #f1f2fb; }
+html.tsc-desktop.tp-desktop .tp-ws-drawer-in.tp-ps-name:focus { outline: none; border-color: rgba(34, 211, 238, .6); box-shadow: 0 0 0 2px rgba(34, 211, 238, .16); }
+html.tsc-desktop.tp-desktop .tp-ws-drawer-pill.tp-ps-reset,
+html.tsc-desktop.tp-desktop .tp-ws-drawer-pill.tp-ps-cancel { padding: 0 10px; background: #13172d; color: #c7cbe6; }
+html.tsc-desktop.tp-desktop .tp-ws-drawer-pill.tp-ps-reset:hover { border-color: rgba(34, 211, 238, .55); color: #a5f3fc; }
+html.tsc-desktop.tp-desktop .tp-ps-hint { font-size: 11px; color: #7d83a8; }
+html.tsc-desktop.tp-desktop .tp-ws-dock-edit {
+  display: none; align-items: center; justify-content: center; width: 15px; height: 15px; margin-right: -4px;
+  border-radius: 4px; font-size: 10px; line-height: 1; color: #a5a9cc; background: rgba(139, 92, 246, .16);
+}
+html.tsc-desktop.tp-desktop .tp-ws-dock-pill:hover .tp-ws-dock-edit,
+html.tsc-desktop.tp-desktop .tp-ws-dock-pill:focus-visible .tp-ws-dock-edit { display: inline-flex; }
+html.tsc-desktop.tp-desktop .tp-ws-dock-edit:hover { color: #fff; background: rgba(34, 211, 238, .32); }
