@@ -2395,6 +2395,7 @@
 
     hkEdit.addEventListener("click", function () {
       if (activeDrawer === "hotkeys") { closeDrawer(); renderHotkeys(); return; }
+      if (activeDrawer) closeDrawer();
       activeDrawer = "hotkeys";
       renderHotkeysDrawer();
       drawer.hidden = false;
@@ -2471,24 +2472,38 @@
 
     // ---- OS-encrypted Saved Logins (main process safeStorage; decrypted values never reach this page) ----
     var loginsApi = window.tscTradePortal && window.tscTradePortal.logins && typeof window.tscTradePortal.logins.list === "function" ? window.tscTradePortal.logins : null;
-    var savedLogins = {}; // platformKey -> { label, usernameHint, hasUsername, hasPassword }
+    var savedLogins = {}; // platformKey -> [{ id, label, accountLabel, usernameHint, hasUsername, hasPassword, updatedAt }]
     var loginsAvailable = true;
-    var loginDrawer = null; // { tabId, platformKey, name, editing, confirmDelete, status, statusKind }
+    var loginDrawer = null; // { tabId, platformKey, name, selectedId, editing: false|"new"|"update", confirmDelete, status, statusKind }
 
     function loginKeyFor(tab) {
       return String((tab && (tab.platformKey || tab.id)) || "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
     }
-    function savedLoginKeysSig() { return Object.keys(savedLogins).sort().join(","); }
+    function savedLoginKeysSig() {
+      return Object.keys(savedLogins).sort().map(function (k) { return k + ":" + savedLogins[k].map(function (e) { return e.id; }).join("+"); }).join(",");
+    }
+    function loginsFor(key) { return (key && savedLogins[key]) || []; }
+    function selectedLogin(ctx) {
+      var list = loginsFor(ctx.platformKey);
+      if (!list.length) return null;
+      return list.find(function (e) { return e.id === ctx.selectedId; }) || list[0];
+    }
+    function loginAccountName(e, idx) {
+      return (e && e.accountLabel) || ("Account " + (idx + 1));
+    }
 
     function refreshSavedLogins() {
       if (!loginsApi) return Promise.resolve();
       return Promise.resolve(loginsApi.list()).then(function (res) {
         var next = {};
         if (res && Array.isArray(res.entries)) {
-          res.entries.forEach(function (e) { if (e && typeof e.platformKey === "string") next[e.platformKey] = e; });
+          res.entries.forEach(function (e) {
+            if (!e || typeof e.platformKey !== "string") return;
+            (next[e.platformKey] = next[e.platformKey] || []).push(e);
+          });
         }
         loginsAvailable = !res || res.available !== false;
-        var changed = Object.keys(next).sort().join(",") !== savedLoginKeysSig();
+        var changed = Object.keys(next).sort().map(function (k) { return k + ":" + next[k].map(function (e) { return e.id; }).join("+"); }).join(",") !== savedLoginKeysSig();
         savedLogins = next;
         if (changed) { lastGridSig = ""; paint(); }
       }, function () {});
@@ -2519,44 +2534,85 @@
       if (!loginDrawer) return;
       var ctx = loginDrawer;
       drawer.textContent = "";
-      var saved = savedLogins[ctx.platformKey] || null;
+      drawer.classList.remove("tp-add-bar");
+      var list = loginsFor(ctx.platformKey);
+      var saved = selectedLogin(ctx);
+      if (saved) ctx.selectedId = saved.id;
+      var savedIdx = saved ? list.indexOf(saved) : -1;
       var row = el("div", "tp-ws-drawer-row tp-sl-row");
       var title = el("span", "tp-ws-drawer-label tp-sl-title");
       title.appendChild(el("span", "tp-sl-key-ico", "🔑"));
-      title.appendChild(el("span", "", ctx.name + " · Saved Login"));
+      title.appendChild(el("span", "", ctx.name + " · Saved Login" + (list.length > 1 ? "s" : "")));
       row.appendChild(title);
       row.appendChild(el("span", "tp-sl-pill", "Encrypted by OS"));
 
+      var showForm = !saved || !!ctx.editing;
       if (!loginsApi) {
         row.appendChild(el("span", "tp-ws-drawer-err", "Saved Logins are only available in the TradePortal desktop app."));
+        showForm = false;
       } else if (!loginsAvailable) {
         row.appendChild(el("span", "tp-ws-drawer-err", "OS credential encryption is unavailable on this device."));
-      } else if (saved && !ctx.editing) {
+        showForm = false;
+      } else {
+        if (list.length) {
+          var sel = el("div", "tp-sl-accounts");
+          sel.setAttribute("role", "tablist");
+          sel.setAttribute("aria-label", "Saved accounts for " + ctx.name);
+          list.forEach(function (e, idx) {
+            var pill = el("button", "tp-sl-acct-pill" + (saved && e.id === saved.id ? " is-on" : ""));
+            pill.type = "button";
+            pill.setAttribute("role", "tab");
+            pill.setAttribute("aria-selected", saved && e.id === saved.id ? "true" : "false");
+            pill.appendChild(el("span", "tp-sl-acct-name", loginAccountName(e, idx)));
+            if (e.usernameHint) pill.appendChild(el("span", "tp-sl-acct-hint", e.usernameHint));
+            pill.title = loginAccountName(e, idx) + (e.usernameHint ? " · " + e.usernameHint : "");
+            pill.addEventListener("click", function () {
+              ctx.selectedId = e.id; ctx.editing = false; ctx.confirmDelete = false; ctx.status = "";
+              renderLoginsDrawer();
+            });
+            sel.appendChild(pill);
+          });
+          row.appendChild(sel);
+        }
+        if (!(ctx.editing === "new")) {
+          row.appendChild(loginBtn("+ Add Login", "is-add", function () {
+            ctx.editing = "new"; ctx.confirmDelete = false; ctx.status = "";
+            renderLoginsDrawer();
+            var f = drawer.querySelector(".tp-sl-label-in") || drawer.querySelector("input");
+            if (f) f.focus();
+          }, "Save another account for " + ctx.name));
+        }
+      }
+
+      if (loginsApi && loginsAvailable && saved && !ctx.editing) {
         var acct = el("span", "tp-sl-account");
-        acct.appendChild(el("span", "tp-sl-account-lbl", "Account:"));
+        acct.appendChild(el("span", "tp-sl-account-lbl", loginAccountName(saved, savedIdx) + ":"));
         acct.appendChild(el("span", "tp-sl-account-val", saved.usernameHint || (saved.hasUsername ? "Saved" : "(no email saved)")));
         if (!saved.hasPassword) acct.appendChild(el("span", "tp-sl-account-lbl", "· no password saved"));
         row.appendChild(acct);
 
         function typeIt(field) {
-          setLoginStatus("Typing…", "");
-          Promise.resolve(loginsApi.type(ctx.tabId, ctx.platformKey, field)).then(function (res) {
+          setLoginStatus(field === "both" ? "Typing email + password…" : "Typing…", "");
+          Promise.resolve(loginsApi.type(ctx.tabId, ctx.platformKey, field, saved.id)).then(function (res) {
             var err = loginResultError(res, "Could not type into the panel.");
             if (err) setLoginStatus(err, "warn");
-            else setLoginStatus((field === "password" ? "Password" : "Email") + " typed into " + ctx.name, "ok");
+            else setLoginStatus((field === "both" ? "Email + password" : field === "password" ? "Password" : "Email") + " typed into " + ctx.name, "ok");
           }, function () { setLoginStatus("Could not type into the panel.", "warn"); });
         }
         function copyIt(field) {
-          Promise.resolve(loginsApi.copy(ctx.platformKey, field)).then(function (res) {
+          Promise.resolve(loginsApi.copy(ctx.platformKey, field, saved.id)).then(function (res) {
             var err = loginResultError(res, "Could not copy.");
             if (err) setLoginStatus(err, "warn");
             else setLoginStatus(field === "password" ? "Password copied — clears in 20s" : "Email copied", "ok");
           }, function () { setLoginStatus("Could not copy.", "warn"); });
         }
+        var typeBoth = loginBtn("Type Both", "is-type is-both", function () { typeIt("both"); }, "Click inside the site's email box first, then click Type Both — types email, presses Tab, then types the password");
         var typeEmail = loginBtn("Type Email", "is-type", function () { typeIt("username"); }, "Click inside the site's email box first, then click Type Email");
         var typePass = loginBtn("Type Password", "is-type", function () { typeIt("password"); }, "Click inside the site's password box first, then click Type Password");
+        typeBoth.disabled = !(saved.hasUsername && saved.hasPassword);
         typeEmail.disabled = !saved.hasUsername;
         typePass.disabled = !saved.hasPassword;
+        row.appendChild(typeBoth);
         row.appendChild(typeEmail);
         row.appendChild(typePass);
         var copyEmail = loginBtn("Copy Email", "", function () { copyIt("username"); });
@@ -2565,13 +2621,14 @@
         copyPass.disabled = !saved.hasPassword;
         row.appendChild(copyEmail);
         row.appendChild(copyPass);
-        row.appendChild(loginBtn("Update", "", function () { ctx.editing = true; ctx.confirmDelete = false; ctx.status = ""; renderLoginsDrawer(); }));
+        row.appendChild(loginBtn("Update", "", function () { ctx.editing = "update"; ctx.confirmDelete = false; ctx.status = ""; renderLoginsDrawer(); }));
         if (ctx.confirmDelete) {
           row.appendChild(loginBtn("Confirm Delete", "is-danger", function () {
-            Promise.resolve(loginsApi.delete(ctx.platformKey)).then(function (res) {
+            Promise.resolve(loginsApi.delete(ctx.platformKey, saved.id)).then(function (res) {
               var err = loginResultError(res, "Could not delete the saved login.");
               if (err) { setLoginStatus(err, "warn"); return; }
               ctx.confirmDelete = false;
+              ctx.selectedId = null;
               refreshSavedLogins().then(function () { renderLoginsDrawer(); setLoginStatus("Saved login deleted", "ok"); });
             }, function () { setLoginStatus("Could not delete the saved login.", "warn"); });
           }));
@@ -2579,9 +2636,16 @@
         } else {
           row.appendChild(loginBtn("Delete", "is-danger", function () { ctx.confirmDelete = true; renderLoginsDrawer(); }));
         }
-      } else {
+      } else if (showForm && loginsApi && loginsAvailable) {
+        var isUpdate = ctx.editing === "update" && !!saved;
         var form = el("form", "tp-ws-drawer-form tp-sl-form");
         form.setAttribute("autocomplete", "off");
+        if (list.length) form.appendChild(el("span", "tp-sl-form-lbl", isUpdate ? "Update " + loginAccountName(saved, savedIdx) : "New account"));
+        var labelIn = el("input", "tp-ws-drawer-in tp-sl-in tp-sl-label-in");
+        labelIn.type = "text"; labelIn.placeholder = "Account label (optional, e.g. Funded #1)"; labelIn.maxLength = 40;
+        labelIn.setAttribute("autocomplete", "off");
+        labelIn.setAttribute("aria-label", "Account label");
+        if (isUpdate && saved.accountLabel) labelIn.value = saved.accountLabel;
         var userIn = el("input", "tp-ws-drawer-in tp-sl-in");
         userIn.type = "text"; userIn.placeholder = "Email / Username"; userIn.spellcheck = false;
         userIn.setAttribute("autocomplete", "off");
@@ -2595,7 +2659,7 @@
         var cancelB = el("button", "tp-ws-drawer-pill tp-sl-btn", "Cancel");
         cancelB.type = "button";
         cancelB.addEventListener("click", function () {
-          if (saved) { ctx.editing = false; ctx.status = ""; renderLoginsDrawer(); }
+          if (list.length) { ctx.editing = false; ctx.status = ""; renderLoginsDrawer(); }
           else closeDrawer();
         });
         form.addEventListener("submit", function (e) {
@@ -2603,15 +2667,19 @@
           var u = userIn.value.trim(), p = passIn.value;
           if (!u && !p) { setLoginStatus("Enter an email/username or password.", "warn"); return; }
           saveB.disabled = true;
-          Promise.resolve(loginsApi.save({ platformKey: ctx.platformKey, label: ctx.name, username: u, password: p })).then(function (res) {
+          var payload = { platformKey: ctx.platformKey, label: ctx.name, accountLabel: labelIn.value.trim(), username: u, password: p };
+          if (isUpdate) payload.id = saved.id;
+          Promise.resolve(loginsApi.save(payload)).then(function (res) {
             saveB.disabled = false;
             var err = loginResultError(res, "Could not save the encrypted login.");
             if (err) { setLoginStatus(err, "warn"); return; }
-            userIn.value = ""; passIn.value = "";
+            userIn.value = ""; passIn.value = ""; labelIn.value = "";
+            if (res.entry && res.entry.id) ctx.selectedId = res.entry.id;
             ctx.editing = false;
             refreshSavedLogins().then(function () { renderLoginsDrawer(); setLoginStatus("Saved — encrypted by your OS", "ok"); });
           }, function () { saveB.disabled = false; setLoginStatus("Could not save the encrypted login.", "warn"); });
         });
+        form.appendChild(labelIn);
         form.appendChild(userIn);
         form.appendChild(passIn);
         form.appendChild(saveB);
@@ -2628,17 +2696,18 @@
       cls.addEventListener("click", closeDrawer);
       row.appendChild(cls);
       drawer.appendChild(row);
-      if (!saved || ctx.editing) {
-        drawer.appendChild(el("div", "tp-sl-note", "Stored only on this computer, encrypted with Windows Credential Manager / macOS Keychain. Never synced to the cloud."));
-      } else {
-        drawer.appendChild(el("div", "tp-sl-note", "Tip: Click inside the site's email or password box first, then click Type."));
+      if (showForm) {
+        drawer.appendChild(el("div", "tp-sl-note", "Stored only on this computer, encrypted with Windows Credential Manager / macOS Keychain. Never synced to the cloud. Re-enter the email and password when updating a login."));
+      } else if (saved && loginsApi && loginsAvailable) {
+        drawer.appendChild(el("div", "tp-sl-note", "Click inside the site's email box first, then click Type Both (or use Type Email / Type Password separately for 2-screen logins)."));
       }
     }
 
     function openLoginsDrawer(tab) {
       var key = loginKeyFor(tab);
       if (loginDrawer && activeDrawer === "logins" && loginDrawer.tabId === tab.id) { closeDrawer(); return; }
-      loginDrawer = { tabId: tab.id, platformKey: key, name: tab.name || tab.title || "Platform", editing: false, confirmDelete: false, status: "", statusKind: "" };
+      if (activeDrawer && activeDrawer !== "logins") closeDrawer();
+      loginDrawer = { tabId: tab.id, platformKey: key, name: tab.name || tab.title || "Platform", selectedId: null, editing: false, confirmDelete: false, status: "", statusKind: "" };
       activeDrawer = "logins";
       addBtn.classList.remove("is-open");
       saveBtn.classList.remove("is-open");
@@ -2653,9 +2722,11 @@
 
     function closeDrawer() {
       if (!activeDrawer) return;
+      if (activeDrawer === "add" && addFlow) cancelAddFlow(true);
       activeDrawer = null;
       drawer.hidden = true;
       drawer.textContent = "";
+      drawer.classList.remove("tp-add-bar");
       loginDrawer = null;
       addBtn.classList.remove("is-open");
       saveBtn.classList.remove("is-open");
@@ -2663,49 +2734,252 @@
       scheduleBoundsSync(true);
     }
 
-    function renderAddDrawer() {
+    // ---- Browser-style "+ Add" flow: URL bar -> live single-pane preview -> name -> Save to Quick Launch ----
+    var addFlow = null; // { tabId, key, url, name, nameTouched, error, busy, prevActiveTabId }
+
+    function normalizeAddUrl(raw) {
+      var v = String(raw || "").trim();
+      if (!v) return null;
+      if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) v = "https://" + v.replace(/^\/+/, "");
+      var safe = safeHttps(v);
+      if (!safe) return null;
+      try { if (!new URL(safe).hostname.includes(".")) return null; } catch (e) { return null; }
+      return safe;
+    }
+    function domainShortName(url) {
+      try {
+        var parts = new URL(url).hostname.toLowerCase().replace(/^www\./, "").split(".");
+        var base = parts.length > 2 && /^(co|com|org|net)$/.test(parts[parts.length - 2]) ? parts[parts.length - 3] : parts[parts.length - 2];
+        base = base || parts[0] || "Site";
+        return (base.charAt(0).toUpperCase() + base.slice(1)).slice(0, 24);
+      } catch (e) { return "Site"; }
+    }
+    function suggestAddName(tab, url) {
+      var t = tab && typeof tab.title === "string" ? tab.title.trim() : "";
+      if (t && !/^https?:\/\//i.test(t) && !/^about:/i.test(t)) {
+        var seg = t.split(/\s+[|\-–—:·]\s+/)[0].trim();
+        if (seg.length >= 2) return seg.slice(0, 24);
+      }
+      return domainShortName(url);
+    }
+    function addFlowTab() {
+      return addFlow && addFlow.tabId ? (state.tabs.find(function (t) { return t.id === addFlow.tabId; }) || null) : null;
+    }
+
+    function openAddFlow() {
+      if (activeDrawer === "add" && addFlow) { closeDrawer(); return; }
+      if (activeDrawer) closeDrawer();
+      addFlow = { tabId: null, key: "", url: "", name: "", nameTouched: false, error: "", busy: false, prevActiveTabId: state.activeTabId || null };
+      activeDrawer = "add";
+      renderAddFlow();
+      drawer.hidden = false;
+      addBtn.classList.add("is-open");
+      saveBtn.classList.remove("is-open");
+      lastGridSig = "";
+      renderGrid();
+      scheduleBoundsSync(true);
+      var inp = drawer.querySelector(".tp-add-url");
+      if (inp) inp.focus();
+    }
+
+    // Close the temporary preview tab (if opened) and restore the previously active panel.
+    function cancelAddFlow(fromCloseDrawer) {
+      var f = addFlow;
+      addFlow = null;
+      if (!f) return;
+      var chain = Promise.resolve();
+      if (f.tabId) chain = chain.then(function () { return api.closeTab(f.tabId); });
+      if (f.prevActiveTabId && f.prevActiveTabId !== f.tabId) {
+        chain = chain.then(function () {
+          if (state.tabs.some(function (t) { return t.id === f.prevActiveTabId; })) return api.activateTab(f.prevActiveTabId);
+        });
+      }
+      chain.then(function (r) {
+        lastGridSig = "";
+        paint(r && r.state ? r : null);
+      }, function () { lastGridSig = ""; paint(); });
+      if (!fromCloseDrawer) {
+        activeDrawer = null;
+        drawer.hidden = true;
+        drawer.textContent = "";
+        addBtn.classList.remove("is-open");
+      }
+    }
+
+    function setAddError(msg) {
+      if (!addFlow) return;
+      addFlow.error = msg || "";
+      var e = drawer.querySelector(".tp-add-err");
+      if (e) e.textContent = addFlow.error;
+    }
+
+    function goAddUrl() {
+      if (!addFlow || addFlow.busy) return;
+      var inp = drawer.querySelector(".tp-add-url");
+      var safe = normalizeAddUrl(inp ? inp.value : addFlow.url);
+      if (!safe) { setAddError("Enter a valid website, e.g. apex.com or https://trader.tradovate.com"); return; }
+      var f = addFlow;
+      f.busy = true;
+      f.error = "";
+      f.url = safe;
+      var taken = BUILTIN_KEYS.concat(savedCustomPlatforms().map(function (c, i) { return customPlatformKey(c, i); }));
+      loadQuickLaunch().forEach(function (q) { if (taken.indexOf(q.key) === -1) taken.push(q.key); });
+      state.tabs.forEach(function (t) { if (t.platformKey && taken.indexOf(t.platformKey) === -1) taken.push(t.platformKey); });
+      f.key = stableCustomKey(safe, taken);
+      f.name = domainShortName(safe);
+      f.nameTouched = false;
+      renderAddFlow();
+      lastGridSig = "";
+      renderGrid();
+      Promise.resolve(api.openTab({ platformKey: f.key, name: f.name, url: safe, newTab: true, activate: true })).then(function (r) {
+        if (addFlow !== f) { // cancelled while opening
+          if (r && r.ok && r.tab) Promise.resolve(api.closeTab(r.tab.id)).catch(function () {});
+          return;
+        }
+        f.busy = false;
+        if (!r || !r.ok || !r.tab) { f.tabId = null; renderAddFlow(); setAddError((r && r.error) || "Could not open that site."); return; }
+        f.tabId = r.tab.id;
+        paint(r);
+        syncAddFlowFromState();
+        renderAddFlow();
+        var n = drawer.querySelector(".tp-add-name");
+        if (n) { n.focus(); n.select(); }
+      }, function () {
+        if (addFlow !== f) return;
+        f.busy = false; renderAddFlow(); setAddError("Could not open that site.");
+      });
+    }
+
+    // Called on every paint: if the preview tab vanished, leave Add mode; otherwise refresh
+    // the suggested name when the page title arrives (unless the user typed their own).
+    function syncAddFlowFromState() {
+      if (!addFlow || !addFlow.tabId) return;
+      var tab = addFlowTab();
+      if (!tab) {
+        addFlow = null;
+        if (activeDrawer === "add") {
+          activeDrawer = null; drawer.hidden = true; drawer.textContent = "";
+          addBtn.classList.remove("is-open");
+        }
+        lastGridSig = "";
+        return;
+      }
+      if (!addFlow.nameTouched) {
+        var sug = suggestAddName(tab, addFlow.url);
+        if (sug && sug !== addFlow.name) {
+          addFlow.name = sug;
+          var n = drawer.querySelector(".tp-add-name");
+          if (n && (document.activeElement !== n || !n.value)) n.value = sug;
+        }
+      }
+      var st = drawer.querySelector(".tp-add-status");
+      if (st) st.textContent = tab.loading ? "Loading " + domainShortName(addFlow.url) + "…" : (tab.error ? "This page couldn't load inside TradePortal — you can still save it." : "Page loaded — name it, then save.");
+    }
+
+    function saveAddFlow() {
+      if (!addFlow || !addFlow.tabId || addFlow.busy) return;
+      var f = addFlow;
+      var n = drawer.querySelector(".tp-add-name");
+      var nm = String((n && n.value) || f.name || "").trim().slice(0, 24);
+      if (!nm) { setAddError("Enter a name for this site."); return; }
+      f.busy = true;
+      var list = savedCustomPlatforms();
+      list.push({ name: nm, url: f.url, key: f.key });
+      writeJSON(PLATFORMS_KEY, list);
+      addToQuickLaunch({ key: f.key, name: nm, url: f.url, custom: true });
+      var tabId = f.tabId;
+      var rename = typeof api.renameTab === "function" ? api.renameTab(tabId, nm) : Promise.resolve(null);
+      Promise.resolve(rename).catch(function () {}).then(function () {
+        // Show the new panel where the previously active panel sat, so it is visible in 2/3/4-pane layouts too.
+        // Prefer the previously active panel if it is on screen; otherwise the first visible slot.
+        var shown = state.maximizedTabId ? [] : state.tabs.filter(function (t) { return !t.minimized; }).slice(0, visibleSlotCount());
+        if (state.maximizedTabId || state.layout === "single") shown = visiblePanels().filter(function (t) { return t.id !== tabId; });
+        var prevTab = shown.find(function (t) { return t.id === f.prevActiveTabId; }) || shown[0] || null;
+        var prev = prevTab ? prevTab.id : null;
+        if (prev && prev !== tabId && typeof api.swapTabs === "function") {
+          return Promise.resolve(api.swapTabs(tabId, prev)).catch(function () {});
+        }
+      }).then(function () {
+        return api.activateTab(tabId);
+      }).then(function (r) {
+        if (addFlow === f) addFlow = null;
+        activeDrawer = null;
+        drawer.hidden = true;
+        drawer.textContent = "";
+        drawer.classList.remove("tp-add-bar");
+        addBtn.classList.remove("is-open");
+        lastGridSig = "";
+        paint(r && r.state ? r : null);
+        renderDock();
+        scheduleBoundsSync(true);
+      }, function () { f.busy = false; setAddError("Could not save this site."); });
+    }
+
+    function renderAddFlow() {
+      if (!addFlow) return;
+      var f = addFlow;
+      var keepUrl = drawer.querySelector(".tp-add-url");
+      var typedUrl = keepUrl ? keepUrl.value : f.url;
       drawer.textContent = "";
-      var row = el("div", "tp-ws-drawer-row");
-      row.appendChild(el("span", "tp-ws-drawer-label", "Add platform:"));
-      allPlatformChoices().forEach(function (item) {
-        var b = el("button", "tp-ws-drawer-pill");
-        b.type = "button";
-        b.appendChild(el("i", "tp-pb-badge " + item.cls, item.badge));
-        b.appendChild(el("span", "", item.name));
-        b.addEventListener("click", function () { openChoice(item, true); });
-        row.appendChild(b);
-      });
+      drawer.classList.add("tp-add-bar");
+      var bar = el("div", "tp-add-row");
+      var brand = el("span", "tp-add-brand");
+      brand.appendChild(el("span", "tp-add-brand-ico", "+"));
+      brand.appendChild(el("span", "", "Add platform"));
+      bar.appendChild(brand);
 
-      var form = el("form", "tp-ws-drawer-form");
-      var nmIn = el("input", "tp-ws-drawer-in");
-      nmIn.placeholder = "Custom name";
-      nmIn.maxLength = 24;
-      var urlIn = el("input", "tp-ws-drawer-in is-url");
-      urlIn.placeholder = "https://platform.example.com";
-      urlIn.type = "url";
-      var go = el("button", "tp-ws-drawer-cta", "Add & Open");
-      go.type = "submit";
-      var err = el("span", "tp-ws-drawer-err", "");
-      form.appendChild(nmIn);
-      form.appendChild(urlIn);
-      form.appendChild(go);
-      form.appendChild(err);
-      form.addEventListener("submit", function (e) {
-        e.preventDefault();
-        var nm = nmIn.value.trim().slice(0, 24);
-        var safe = safeHttps(urlIn.value);
-        if (!nm || !safe) { err.textContent = "Valid name & https:// URL required"; return; }
-        var added = addCustomPlatform(nm, safe);
-        openChoice(added, true);
-      });
-      row.appendChild(form);
-
-      var cls = el("button", "tp-ws-drawer-close", "×");
-      cls.type = "button";
-      cls.title = "Close";
-      cls.addEventListener("click", closeDrawer);
-      row.appendChild(cls);
-      drawer.appendChild(row);
+      if (!f.tabId) {
+        var form = el("form", "tp-add-form");
+        var urlIn = el("input", "tp-add-in tp-add-url");
+        urlIn.type = "text";
+        urlIn.placeholder = "Type a website address, e.g. apex.com or https://trader.tradovate.com";
+        urlIn.spellcheck = false;
+        urlIn.setAttribute("autocomplete", "off");
+        urlIn.setAttribute("aria-label", "Website address");
+        urlIn.value = typedUrl || "";
+        urlIn.addEventListener("input", function () { f.url = urlIn.value; setAddError(""); });
+        var go = el("button", "tp-add-btn is-primary", f.busy ? "Opening…" : "Go");
+        go.type = "submit";
+        go.disabled = f.busy;
+        form.appendChild(el("span", "tp-add-step", "1"));
+        form.appendChild(urlIn);
+        form.appendChild(go);
+        form.addEventListener("submit", function (e) { e.preventDefault(); goAddUrl(); });
+        bar.appendChild(form);
+      } else {
+        var addr = el("span", "tp-add-addr");
+        addr.title = f.url;
+        addr.appendChild(el("span", "tp-add-lock", "🔒"));
+        addr.appendChild(el("span", "tp-add-addr-txt", f.url));
+        bar.appendChild(addr);
+        var nf = el("form", "tp-add-form");
+        nf.appendChild(el("span", "tp-add-step", "2"));
+        nf.appendChild(el("label", "tp-add-lbl", "Name this site"));
+        var nameIn = el("input", "tp-add-in tp-add-name");
+        nameIn.type = "text";
+        nameIn.maxLength = 24;
+        nameIn.placeholder = "Site name";
+        nameIn.setAttribute("autocomplete", "off");
+        nameIn.value = f.name || "";
+        nameIn.addEventListener("input", function () { f.nameTouched = true; f.name = nameIn.value; setAddError(""); });
+        var save = el("button", "tp-add-btn is-primary", "Save to Quick Launch");
+        save.type = "submit";
+        nf.appendChild(nameIn);
+        nf.appendChild(save);
+        nf.addEventListener("submit", function (e) { e.preventDefault(); saveAddFlow(); });
+        bar.appendChild(nf);
+      }
+      var cancel = el("button", "tp-add-btn", "Cancel");
+      cancel.type = "button";
+      cancel.addEventListener("click", function () { closeDrawer(); });
+      bar.appendChild(cancel);
+      drawer.appendChild(bar);
+      var foot = el("div", "tp-add-foot");
+      var status = el("span", "tp-add-status", !f.tabId ? "Press Enter or click Go — the site opens live below, then you name it." : "");
+      foot.appendChild(status);
+      foot.appendChild(el("span", "tp-add-err", f.error || ""));
+      drawer.appendChild(foot);
+      if (f.tabId) syncAddFlowFromState();
     }
 
     function renderSaveDrawer() {
@@ -2772,18 +3046,11 @@
       drawer.appendChild(row);
     }
 
-    addBtn.addEventListener("click", function () {
-      if (activeDrawer === "add") { closeDrawer(); return; }
-      activeDrawer = "add";
-      renderAddDrawer();
-      drawer.hidden = false;
-      addBtn.classList.add("is-open");
-      saveBtn.classList.remove("is-open");
-      scheduleBoundsSync(true);
-    });
+    addBtn.addEventListener("click", function () { openAddFlow(); });
 
     saveBtn.addEventListener("click", function () {
       if (activeDrawer === "save") { closeDrawer(); return; }
+      if (activeDrawer) closeDrawer();
       activeDrawer = "save";
       renderSaveDrawer();
       drawer.hidden = false;
@@ -2886,6 +3153,10 @@
     }
 
     function visiblePanels() {
+      if (addFlow) {
+        var pv = addFlowTab();
+        return pv ? [pv] : [];
+      }
       if (state.maximizedTabId) {
         var m = state.tabs.find(function (t) { return t.id === state.maximizedTabId && !t.minimized; });
         return m ? [m] : [];
@@ -3015,7 +3286,7 @@
 
       if (loginsApi) {
         var lk = loginKeyFor(tab);
-        var hasLogin = !!savedLogins[lk];
+        var hasLogin = loginsFor(lk).length > 0;
         var keyOpen = activeDrawer === "logins" && !!loginDrawer && loginDrawer.tabId === tab.id;
         var keyB = el("button", "tp-ws-ctrl tp-ws-pane-key" + (hasLogin ? " has-login" : "") + (keyOpen ? " is-on" : ""));
         keyB.type = "button";
@@ -3165,8 +3436,8 @@
 
     function renderGrid() {
       var panels = visiblePanels();
-      var mode = state.maximizedTabId ? "single" : state.layout;
-      var sig = mode + "|" + (state.maximizedTabId || "") + "|" + (state.activeTabId || "") + "|" +
+      var mode = addFlow ? "single" : (state.maximizedTabId ? "single" : state.layout);
+      var sig = (addFlow ? "ADD|" : "") + mode + "|" + (state.maximizedTabId || "") + "|" + (state.activeTabId || "") + "|" +
         panels.map(function (t) {
           return t.id + ":" + (t.loading ? 1 : 0) + ":" + (t.detached ? 1 : 0) + ":" + (t.error ? t.error.code : 0) + ":" + Math.round((t.zoom || 1) * 100);
         }).join(",") + "|L:" + savedLoginKeysSig() + "|D:" + (activeDrawer === "logins" && loginDrawer ? loginDrawer.tabId : "");
@@ -3180,7 +3451,17 @@
       stageNodesByTabId = {};
       grid.textContent = "";
 
-      if (mode === "single") {
+      if (addFlow && !panels.length) {
+        var ph = el("div", "tp-ws-pane is-empty tp-add-placeholder");
+        var phHead = el("div", "tp-ws-pane-head");
+        phHead.appendChild(el("span", "tp-ws-pane-empty-lbl", addFlow.busy ? "Opening…" : "New platform"));
+        ph.appendChild(phHead);
+        var phBody = el("div", "tp-ws-empty-body");
+        phBody.appendChild(el("p", "tp-ws-empty-title", addFlow.busy ? "Opening the site…" : "Type a website address above and press Enter"));
+        phBody.appendChild(el("p", "tp-add-placeholder-sub", "The page loads live here. Once it opens, give it a name and click Save to Quick Launch."));
+        ph.appendChild(phBody);
+        grid.appendChild(ph);
+      } else if (mode === "single") {
         var p0 = buildPaneCard(panels[0] || null, 0);
         p0.style.flex = "1 1 0%";
         grid.appendChild(p0);
@@ -3501,8 +3782,8 @@
       addPill.title = "Add a platform to Quick Launch";
       addPill.addEventListener("click", function () {
         if (activeDrawer === "add") { closeDrawer(); return; }
-        activeDrawer = "add";
-        renderAddDrawer();
+        openAddFlow();
+        return;
         drawer.hidden = false;
         addBtn.classList.add("is-open");
         saveBtn.classList.remove("is-open");
@@ -3569,6 +3850,7 @@
       });
       popoutBtn.disabled = !state.tabs.some(function (t) { return !t.minimized && !t.detached; });
 
+      if (addFlow) syncAddFlowFromState();
       renderGrid();
       renderDock();
       renderHotkeys();

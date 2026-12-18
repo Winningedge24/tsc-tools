@@ -1006,6 +1006,22 @@ function createPlatformBrowser(options = {}) {
     return { ok: true, state: getState() };
   }
 
+  // Lightweight rename used by the browser-style "+ Add" flow once the user names a new site.
+  function renameTab(tabId, name) {
+    if (!restored) restoreTabs();
+    const tab = tabs.find(t => t.id === tabId);
+    if (!tab) return { ok: false, error: 'Tab not found.' };
+    const clean = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').slice(0, 60) : '';
+    if (!clean) return { ok: false, error: 'Enter a name.' };
+    tab.name = clean;
+    if (tab.detachedWindow && !tab.detachedWindow.isDestroyed() && typeof tab.detachedWindow.setTitle === 'function') {
+      try { tab.detachedWindow.setTitle(clean); } catch {}
+    }
+    scheduleSave();
+    broadcast();
+    return { ok: true, tab: serializeTab(tab), state: getState() };
+  }
+
   function goBack(tabId) {
     const tab = findTab(tabId);
     if (!tab || !tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed()) {
@@ -1419,6 +1435,7 @@ function createPlatformBrowser(options = {}) {
     showWorkspace,
     hideTabs,
     closeTab,
+    renameTab,
     goBack,
     goForward,
     reload,

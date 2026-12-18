@@ -10,7 +10,10 @@ const path = require('node:path');
 
 const UNAVAILABLE = 'OS credential encryption is unavailable on this device.';
 const PASSWORD_CLIPBOARD_MS = 20000;
-const MAX_ENTRIES = 64;
+const MAX_ENTRIES = 256;
+const MAX_PER_PLATFORM = 20;
+const BOTH_TAB_DELAY_MS = 30;
+const BOTH_PASSWORD_DELAY_MS = 40;
 
 function sanitizeLoginKey(raw) {
   const cleaned = String(raw || '')
@@ -54,6 +57,36 @@ function createSavedLogins(options = {}) {
     catch { return false; }
   }
 
+  // Store layout (v2): entries[platformKey] = [{ id, label, accountLabel, username, password, updatedAt }]
+  // where username/password are base64 safeStorage ciphertext. Legacy v1 files stored one
+  // object per platformKey ({ label, username, password, updatedAt }); those are read as a
+  // 1-item array (id "legacy") and rewritten as arrays on the next save/delete.
+  let idCounter = 0;
+  function newId() {
+    idCounter = (idCounter + 1) % 1000000;
+    return 'lg-' + Date.now().toString(36) + '-' + idCounter.toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  }
+  function sanitizeEntryId(raw) {
+    return typeof raw === 'string' ? raw.trim().slice(0, 64) : '';
+  }
+  function cleanAccountLabel(raw) {
+    return typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ').slice(0, 40) : '';
+  }
+  function normalizeEntry(v, fallbackId) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const username = typeof v.username === 'string' ? v.username : '';
+    const password = typeof v.password === 'string' ? v.password : '';
+    if (!username && !password) return null;
+    return {
+      id: typeof v.id === 'string' && v.id.trim() ? v.id.trim().slice(0, 64) : fallbackId,
+      label: typeof v.label === 'string' ? v.label.slice(0, 80) : '',
+      accountLabel: cleanAccountLabel(v.accountLabel),
+      username,
+      password,
+      updatedAt: typeof v.updatedAt === 'string' ? v.updatedAt : null
+    };
+  }
+
   function readStore() {
     try {
       const data = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -61,7 +94,19 @@ function createSavedLogins(options = {}) {
       const out = Object.create(null);
       for (const [k, v] of Object.entries(entries)) {
         const key = sanitizeLoginKey(k);
-        if (key && v && typeof v === 'object') out[key] = v;
+        if (!key || !v || typeof v !== 'object') continue;
+        const list = [];
+        const seen = new Set();
+        const raw = Array.isArray(v) ? v : [v];
+        raw.forEach((item, i) => {
+          const e = normalizeEntry(item, Array.isArray(v) ? ('entry-' + (i + 1)) : 'legacy');
+          if (!e) return;
+          while (seen.has(e.id)) e.id = e.id.slice(0, 56) + '-' + (i + 1);
+          seen.add(e.id);
+          list.push(e);
+        });
+        if (!list.length) continue;
+        out[key] = (out[key] || []).concat(list);
       }
       return out;
     } catch { return Object.create(null); }
@@ -71,7 +116,7 @@ function createSavedLogins(options = {}) {
     const dir = path.dirname(file);
     fs.mkdirSync(dir, { recursive: true });
     const tmp = file + '.' + process.pid + '.' + Date.now() + '.tmp';
-    const payload = JSON.stringify({ version: 1, entries }, null, 2);
+    const payload = JSON.stringify({ version: 2, entries }, null, 2);
     try {
       fs.writeFileSync(tmp, payload, { mode: 0o600 });
       try { fs.chmodSync(tmp, 0o600); } catch {}
@@ -90,26 +135,40 @@ function createSavedLogins(options = {}) {
     return safeStorage.decryptString(Buffer.from(String(b64), 'base64'));
   }
 
-  function list() {
-    const entries = readStore();
-    const canDecrypt = isAvailable();
-    return Object.keys(entries).map(platformKey => {
-      const e = entries[platformKey];
-      let hint = '';
-      if (canDecrypt && typeof e.username === 'string' && e.username) {
-        try { hint = maskUsername(decrypt(e.username)); } catch { hint = ''; }
-      }
-      return {
-        platformKey,
-        label: typeof e.label === 'string' ? e.label.slice(0, 80) : platformKey,
-        usernameHint: hint,
-        hasUsername: typeof e.username === 'string' && !!e.username,
-        hasPassword: typeof e.password === 'string' && !!e.password,
-        updatedAt: typeof e.updatedAt === 'string' ? e.updatedAt : null
-      };
-    });
+  function totalEntries(store) {
+    return Object.values(store).reduce((n, list) => n + list.length, 0);
   }
 
+  function describe(platformKey, e, canDecrypt) {
+    let hint = '';
+    if (canDecrypt && e.username) {
+      try { hint = maskUsername(decrypt(e.username)); } catch { hint = ''; }
+    }
+    return {
+      id: e.id,
+      platformKey,
+      label: e.label || platformKey,
+      accountLabel: e.accountLabel || '',
+      usernameHint: hint,
+      hasUsername: !!e.username,
+      hasPassword: !!e.password,
+      updatedAt: e.updatedAt
+    };
+  }
+
+  function list() {
+    const store = readStore();
+    const canDecrypt = isAvailable();
+    const out = [];
+    for (const platformKey of Object.keys(store)) {
+      for (const e of store[platformKey]) out.push(describe(platformKey, e, canDecrypt));
+    }
+    return out;
+  }
+
+  // save({ id?, platformKey, label, accountLabel?, username, password })
+  // - id omitted: adds a new account for that platform.
+  // - id given: updates that account in place.
   function save(input) {
     if (!isAvailable()) return { ok: false, error: UNAVAILABLE };
     const src = input && typeof input === 'object' ? input : {};
@@ -120,42 +179,93 @@ function createSavedLogins(options = {}) {
     if (!username && !password) return { ok: false, error: 'Enter an email/username or password to save.' };
     if (username.length > 320 || password.length > 512) return { ok: false, error: 'That login is too long to save.' };
     const label = typeof src.label === 'string' && src.label.trim() ? src.label.trim().slice(0, 80) : platformKey;
+    const accountLabel = cleanAccountLabel(src.accountLabel);
+    const wantId = sanitizeEntryId(src.id);
+    let savedId = '';
     try {
-      const entries = readStore();
-      if (!entries[platformKey] && Object.keys(entries).length >= MAX_ENTRIES) return { ok: false, error: 'Too many saved logins.' };
-      entries[platformKey] = {
-        label,
-        username: username ? encrypt(username) : '',
-        password: password ? encrypt(password) : '',
-        updatedAt: new Date().toISOString()
-      };
-      writeStore(entries);
+      const store = readStore();
+      const listFor = store[platformKey] || [];
+      if (wantId) {
+        const idx = listFor.findIndex(e => e.id === wantId);
+        if (idx === -1) return { ok: false, error: 'That saved login no longer exists.' };
+        listFor[idx] = {
+          id: wantId,
+          label,
+          accountLabel: src.accountLabel === undefined ? listFor[idx].accountLabel : accountLabel,
+          username: username ? encrypt(username) : '',
+          password: password ? encrypt(password) : '',
+          updatedAt: new Date().toISOString()
+        };
+        savedId = wantId;
+      } else {
+        if (totalEntries(store) >= MAX_ENTRIES) return { ok: false, error: 'Too many saved logins.' };
+        if (listFor.length >= MAX_PER_PLATFORM) return { ok: false, error: 'Too many saved logins for this platform.' };
+        savedId = newId();
+        listFor.push({
+          id: savedId,
+          label,
+          accountLabel,
+          username: username ? encrypt(username) : '',
+          password: password ? encrypt(password) : '',
+          updatedAt: new Date().toISOString()
+        });
+      }
+      store[platformKey] = listFor;
+      writeStore(store);
     } catch {
       return { ok: false, error: 'Could not save the encrypted login.' };
     }
-    return { ok: true, entry: list().find(e => e.platformKey === platformKey) || null };
+    return { ok: true, entry: list().find(e => e.platformKey === platformKey && e.id === savedId) || null };
   }
 
-  function remove(platformKey) {
+  // remove(platformKey, entryId): deletes that account; entryId omitted deletes the platform's first account.
+  function remove(platformKey, entryId) {
     const key = sanitizeLoginKey(platformKey);
     if (!key) return { ok: false, error: 'Choose a platform.' };
-    const entries = readStore();
-    if (!Object.prototype.hasOwnProperty.call(entries, key)) return { ok: true, removed: false };
-    delete entries[key];
-    try { writeStore(entries); } catch { return { ok: false, error: 'Could not delete the saved login.' }; }
+    const store = readStore();
+    const listFor = Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null;
+    if (!listFor || !listFor.length) return { ok: true, removed: false };
+    const wantId = sanitizeEntryId(entryId);
+    const idx = wantId ? listFor.findIndex(e => e.id === wantId) : 0;
+    if (idx === -1) return { ok: true, removed: false };
+    listFor.splice(idx, 1);
+    if (!listFor.length) delete store[key];
+    try { writeStore(store); } catch { return { ok: false, error: 'Could not delete the saved login.' }; }
     return { ok: true, removed: true };
   }
 
-  function readField(platformKey, field) {
-    if (field !== 'username' && field !== 'password') return { error: 'Choose email or password.' };
-    if (!isAvailable()) return { error: UNAVAILABLE };
+  function pickEntry(platformKey, entryId) {
     const key = sanitizeLoginKey(platformKey);
-    const entry = key ? readStore()[key] : null;
-    if (!entry) return { error: 'No saved login for this platform.' };
+    const listFor = key ? readStore()[key] : null;
+    if (!listFor || !listFor.length) return { error: 'No saved login for this platform.' };
+    const wantId = sanitizeEntryId(entryId);
+    const entry = wantId ? listFor.find(e => e.id === wantId) : listFor[0];
+    if (!entry) return { error: 'That saved login no longer exists.' };
+    return { entry, platformKey: key };
+  }
+
+  function decryptField(entry, field) {
     const blob = entry[field];
-    if (typeof blob !== 'string' || !blob) return { error: field === 'password' ? 'No password saved for this platform.' : 'No email saved for this platform.' };
-    try { return { value: decrypt(blob), platformKey: key }; }
+    if (typeof blob !== 'string' || !blob) return { error: field === 'password' ? 'No password saved for this login.' : 'No email saved for this login.' };
+    try { return { value: decrypt(blob) }; }
     catch { return { error: 'Could not decrypt the saved login.' }; }
+  }
+
+  function readField(platformKey, field, entryId) {
+    if (field !== 'username' && field !== 'password' && field !== 'both') return { error: 'Choose email or password.' };
+    if (!isAvailable()) return { error: UNAVAILABLE };
+    const picked = pickEntry(platformKey, entryId);
+    if (picked.error) return picked;
+    if (field === 'both') {
+      const u = decryptField(picked.entry, 'username');
+      if (u.error) return u;
+      const p = decryptField(picked.entry, 'password');
+      if (p.error) return p;
+      return { username: u.value, password: p.value, platformKey: picked.platformKey, id: picked.entry.id };
+    }
+    const got = decryptField(picked.entry, field);
+    if (got.error) return got;
+    return { value: got.value, platformKey: picked.platformKey, id: picked.entry.id };
   }
 
   function cancelPendingClear() {
@@ -177,18 +287,26 @@ function createSavedLogins(options = {}) {
     pendingClear = entry;
   }
 
-  function copyField(platformKey, field) {
-    const got = readField(platformKey, field);
+  function copyField(platformKey, field, entryId) {
+    const got = readField(platformKey, field, entryId);
     if (got.error) return { ok: false, error: got.error };
     try { clipboard.writeText(got.value); } catch { return { ok: false, error: 'Could not copy to the clipboard.' }; }
     if (field === 'password') scheduleClear(got.value);
     else cancelPendingClear();
-    return { ok: true, field, platformKey: got.platformKey, clearsInMs: field === 'password' ? clipboardClearMs : 0 };
+    return { ok: true, field, platformKey: got.platformKey, id: got.id, clearsInMs: field === 'password' ? clipboardClearMs : 0 };
   }
 
-  async function typeField(tabId, platformKey, field) {
+  const wait = ms => ms > 0 ? new Promise(resolve => setTimer(resolve, ms)) : Promise.resolve();
+
+  function sendTabKey(wc) {
+    if (typeof wc.sendInputEvent !== 'function') throw new Error('no native input');
+    wc.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' });
+    wc.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
+  }
+
+  async function typeField(tabId, platformKey, field, entryId) {
     if (typeof tabId !== 'string' || !tabId) return { ok: false, error: 'Choose a target panel.' };
-    const got = readField(platformKey, field);
+    const got = readField(platformKey, field, entryId);
     if (got.error) return { ok: false, error: got.error };
     const lookup = () => {
       const t = getTypingTarget(tabId) || { error: 'Target panel is not open.' };
@@ -199,6 +317,7 @@ function createSavedLogins(options = {}) {
     };
     let target = lookup();
     if (target.error) return { ok: false, error: target.error };
+    if (field === 'both' && typeof target.wc.sendInputEvent !== 'function') return { ok: false, error: 'Typing into the target panel is unavailable.' };
     try {
       const host = target.window;
       if (host && !host.isDestroyed()) {
@@ -206,15 +325,28 @@ function createSavedLogins(options = {}) {
         if (typeof host.focus === 'function') host.focus();
       }
       if (typeof target.wc.focus === 'function') target.wc.focus();
-      if (focusDelayMs > 0) await new Promise(resolve => setTimer(resolve, focusDelayMs));
+      await wait(focusDelayMs);
       target = lookup();
       if (target.error) return { ok: false, error: target.error };
       // Native text insertion into the field the user focused inside the site (no JS/DOM injection).
-      await target.wc.insertText(got.value);
+      if (field === 'both') {
+        // Email -> native Tab (moves focus to the password box on normal login forms) -> Password.
+        await target.wc.insertText(got.username);
+        await wait(BOTH_TAB_DELAY_MS);
+        target = lookup();
+        if (target.error) return { ok: false, error: target.error };
+        sendTabKey(target.wc);
+        await wait(BOTH_PASSWORD_DELAY_MS);
+        target = lookup();
+        if (target.error) return { ok: false, error: target.error };
+        await target.wc.insertText(got.password);
+      } else {
+        await target.wc.insertText(got.value);
+      }
     } catch {
       return { ok: false, error: 'Could not type into the target panel.' };
     }
-    return { ok: true, tabId, field, platformKey: got.platformKey };
+    return { ok: true, tabId, field, platformKey: got.platformKey, id: got.id };
   }
 
   function dispose() { cancelPendingClear(); }
