@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const {asset,validItem,canDraw,mergePage,dashboardSkin,wallpaper,previewAsset}=require('../../assets/rift.js');
+const {asset,validItem,canDraw,mergePage,dashboardSkin,wallpaper,skinArt,appearance,previewAsset}=require('../../assets/rift.js');
 const {desktopDocument,resolveAsset}=require('../src/platform-bundle.cjs');
 const root=path.resolve(__dirname,'../..');
 const item={id:'cosmic-huss',name:'Cosmic Huss',asset_version:1,accent:'#b66afa'};
@@ -55,15 +55,27 @@ test('every approved art layer is present and the initial cloud asset budget is 
  assert.equal(manifest.ids.length,7);
  const total=manifest.files.reduce((n,f)=>n+fs.statSync(path.join(root,'rift-art',f.path)).size,0);
  assert.ok(total<2*1024*1024);
- assert.equal(manifest.files.length,31);
+ assert.equal(manifest.files.length,35);
  for(const id of manifest.ids)for(const layer of ['frame','ornament','avatar','preview'])assert.ok(fs.existsSync(path.join(root,'rift-art',id,'v1',layer+'.webp')));
 });
 
 test('Liquidated alone receives the cloud dashboard wallpaper and new preview',()=>{
  const skin={...item,id:'liquidated'};
  assert.equal(dashboardSkin(skin),true);assert.equal(dashboardSkin(item),false);
- assert.match(wallpaper(skin),/liquidated\/v1\/wallpaper\.webp$/);
+ assert.match(wallpaper(skin),/liquidated\/v1\/wallpaper-hq\.webp$/);
  assert.equal(wallpaper({...skin,asset_version:2}),'');assert.equal(wallpaper(item),'');
- assert.equal(previewAsset(skin),wallpaper(skin));assert.equal(previewAsset(item),asset(item,'preview'));
- assert.ok(fs.existsSync(path.join(root,'rift-art/liquidated/v1/wallpaper.webp')));
+ assert.equal(previewAsset(skin),skinArt(skin,"preview-hq"));assert.equal(previewAsset(item),asset(item,'preview'));
+ assert.ok(fs.existsSync(path.join(root,'rift-art/liquidated/v1/wallpaper-hq.webp')));
+});
+
+
+test('Liquidated preferences default on; other skins are unchanged',()=>{
+ const skin={...item,id:'liquidated'};
+ assert.deepEqual(appearance(null),{premium:true,animated:true});
+ assert.deepEqual(appearance({premium:false,animated:false}),{premium:false,animated:false});
+ for(const k of ['widget-frame','title','wallpaper-hq','preview-hq']){assert.match(skinArt(skin,k),new RegExp(k+'\\.webp$'));assert.equal(skinArt(item,k),'');}
+ const sql=fs.readFileSync(path.join(root,'supabase/migrations/0012_rift_appearance.sql'),'utf8');
+ assert.match(sql,/foreign key\(owner,cosmetic_id\) references public.rift_ownership/);
+ assert.match(sql,/e.owner=uid and e.cosmetic_id='liquidated'/);
+ assert.match(sql,/revoke all on public.rift_appearance from public,anon,authenticated/);
 });

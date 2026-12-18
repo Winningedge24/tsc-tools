@@ -165,6 +165,26 @@
       "path": "liquidated/v1/wallpaper.webp",
       "bytes": 65642,
       "sha256": "366fff85dec5215ac618016c8d94d1a3d34820fa5073defbf33c7351f80d1fa2"
+    },
+    {
+      "path": "liquidated/v1/wallpaper-hq.webp",
+      "bytes": 199860,
+      "sha256": "2061c26e3c17996240cfa41da3436b17f6dcd02841ace6e73925a071f5b01de7"
+    },
+    {
+      "path": "liquidated/v1/widget-frame.webp",
+      "bytes": 53890,
+      "sha256": "75e905ec9d0a54a4dc5cc44843f6608721ed18aa833e07231d7684621116bcde"
+    },
+    {
+      "path": "liquidated/v1/title.webp",
+      "bytes": 147506,
+      "sha256": "cdb4a1ff20c0ff8f4d9b715e46420aa07b99607023389c7a618214105d967120"
+    },
+    {
+      "path": "liquidated/v1/preview-hq.webp",
+      "bytes": 146918,
+      "sha256": "f6d9c94ad40f907f4c020b01def17af049984964f35fea0c704c25693a17f7a7"
     }
   ]
 }

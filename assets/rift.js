@@ -17,8 +17,10 @@
   }
   // Only Liquidated has opted into a full dashboard skin; other releases retain their frames.
   function dashboardSkin(item) { return item && item.id==="liquidated" && item.asset_version===1; }
-  function wallpaper(item) { return dashboardSkin(item) ? BASE+"liquidated/v1/wallpaper.webp" : ""; }
-  function previewAsset(item) { return wallpaper(item)||asset(item,"preview"); }
+  function skinArt(item,kind) { return dashboardSkin(item)&&["wallpaper-hq","widget-frame","title","preview-hq"].includes(kind)?BASE+"liquidated/v1/"+kind+".webp":""; }
+  function wallpaper(item) { return skinArt(item,"wallpaper-hq"); }
+  function appearance(value) { return {premium:!value||value.premium!==false,animated:!value||value.animated!==false}; }
+  function previewAsset(item) { return skinArt(item,"preview-hq")||asset(item,"preview"); }
   function validItem(item) {
     return !!(item && typeof item.name === "string" && asset(item, "frame") && /^#[0-9a-f]{6}$/i.test(item.accent));
   }
@@ -39,6 +41,7 @@
     var previewing=false, previewTimer=null;
     var equippedId=null, equippedVersion=null, frame=null, ornament=null, avatarObserver=null, activeAvatar=null;
     var channel=null, lastSync=0, catalogMore=false, ownedMore=false;
+    var skinMotion=null,skinTitle=null,appearanceSaving=false;
     try { channel=new win.BroadcastChannel("tp-rift-account"); } catch (_) {}
     function node(tag,cls,txt) { var n=doc.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n; }
     function message(text) { if(shop) $("rift-status").textContent=text||""; }
@@ -63,22 +66,37 @@
       try { if(id) win.sessionStorage.setItem("tp-rift-pending:"+uid,id);else win.sessionStorage.removeItem("tp-rift-pending:"+uid); } catch (_) {}
     }
     function clearVisuals() {
-      html.classList.remove("tp-rift-equipped","tp-rift-liquidated");html.style.removeProperty("--rift-accent");html.style.removeProperty("--rift-frame");html.style.removeProperty("--rift-wallpaper");
+      html.classList.remove("tp-rift-equipped","tp-rift-liquidated","tp-rift-premium","tp-rift-animated");["--rift-accent","--rift-frame","--rift-wallpaper","--rift-widget-frame"].forEach(function(v){html.style.removeProperty(v);});
+      if(skinMotion)skinMotion.remove();skinMotion=null;
+      if(skinTitle)skinTitle.remove();skinTitle=null;
       if(frame) frame.remove();frame=null;
       if(ornament) ornament.remove();ornament=null;
       if(activeAvatar) { activeAvatar.classList.remove("rift-avatar-equipped");activeAvatar.style.removeProperty("--rift-avatar");activeAvatar=null; }
       equippedId=null;equippedVersion=null;
     }
+    function applyAppearance(item) {
+      var prefs=appearance(state&&state.appearance);
+      html.classList.toggle("tp-rift-premium",prefs.premium);
+      html.classList.toggle("tp-rift-animated",prefs.animated);
+      if(prefs.premium)html.style.setProperty("--rift-widget-frame",'url("'+skinArt(item,"widget-frame")+'")');
+      else html.style.removeProperty("--rift-widget-frame");
+      if(prefs.animated&&!skinMotion){
+        skinMotion=node("div","rift-skin-motion");skinMotion.setAttribute("aria-hidden","true");
+        skinMotion.append(node("div","rift-smoke"),node("div","rift-lava-glow"),node("div","rift-embers"));
+        doc.body.prepend(skinMotion);
+      }else if(!prefs.animated&&skinMotion){skinMotion.remove();skinMotion=null;}
+    }
     function decorate(item) {
       if(!validItem(item)) { clearVisuals();return; }
-      if(equippedId===item.id&&equippedVersion===item.asset_version) { attachArtwork(item);return; }
+      if(equippedId===item.id&&equippedVersion===item.asset_version) { if(dashboardSkin(item))applyAppearance(item);attachArtwork(item);return; }
       clearVisuals();
       equippedId=item.id;equippedVersion=item.asset_version;
       html.classList.add("tp-rift-equipped");
       html.style.setProperty("--rift-accent",item.accent);
       if(dashboardSkin(item)) {
         html.classList.add("tp-rift-liquidated");
-        if(doc.body.dataset.page==="home")html.style.setProperty("--rift-wallpaper",'url("'+wallpaper(item)+'")');
+        html.style.setProperty("--rift-wallpaper",'url("'+wallpaper(item)+'"),url("'+BASE+'liquidated/v1/wallpaper.webp")');
+        applyAppearance(item);
       }else{
         html.style.setProperty("--rift-frame",'url("'+asset(item,"frame")+'")');
         frame=node("div","rift-equipped-frame");frame.setAttribute("aria-hidden","true");doc.body.appendChild(frame);
@@ -89,6 +107,15 @@
       // The character is only in the dashboard greeting's own flex safe zone.
       // Third-party trading panes and chart drawing controls are untouched.
       var host=doc.querySelector(".tp-cc-hello");
+      if(dashboardSkin(item)){
+        var titleHost=host||doc.querySelector("#site-menu .tsc-workstation-brand");
+        if(titleHost&&(!skinTitle||!skinTitle.isConnected||skinTitle.parentNode!==titleHost)){
+          if(skinTitle)skinTitle.remove();
+          skinTitle=node("div","rift-skin-title"+(host?"":" rift-skin-title-compact"));
+          var titleImg=node("img");titleImg.alt="Liquidated 1/1";titleImg.decoding="async";titleImg.src=skinArt(item,"title");
+          skinTitle.appendChild(titleImg);titleHost.appendChild(skinTitle);
+        }
+      }
       if(host&&!dashboardSkin(item)&&(!ornament||!ornament.isConnected)) {
         ornament=node("img","rift-equipped-ornament");ornament.alt="";ornament.decoding="async";ornament.src=asset(item,"ornament");host.appendChild(ornament);
       }
@@ -120,7 +147,7 @@
       if(owned) {
         var eq=state&&state.equipped&&state.equipped.id===item.id;
         var b=node("button","rift-secondary",eq?"Equipped":"Equip");
-        b.type="button";b.disabled=!!eq||busy;b.addEventListener("click",function(){equip(item.id);});
+        b.type="button";b.disabled=!!eq||busy||appearanceSaving;b.addEventListener("click",function(){equip(item.id);});
         el.appendChild(b);
       }else{
         var text=item.owned?"Owned by you":item.claimed?"Claimed":item.published?"Available":"Coming soon";
@@ -134,10 +161,14 @@
       $("rift-balance").textContent=state?String(s.credits):"—";
       $("rift-remaining").textContent=state?String(s.remaining):"—";
       $("rift-retrieve").textContent=pendingId?"Recover retrieval":("Retrieve cosmetic · "+(state?s.price:100)+" credits");
-      $("rift-retrieve").disabled=busy||revealing||previewing||!auth||!(pendingId||canDraw(state,false));
+      $("rift-retrieve").disabled=busy||appearanceSaving||revealing||previewing||!auth||!(pendingId||canDraw(state,false));
       $("rift-preview").disabled=busy||revealing||previewing;
       $("rift-skip").hidden=!revealing&&!previewing;
-      $("rift-unequip").disabled=busy||!s.equipped;
+      $("rift-unequip").disabled=busy||appearanceSaving||!s.equipped;
+      var controls=$("rift-appearance"),prefs=appearance(s.appearance);
+      controls.hidden=!auth||!dashboardSkin(s.equipped);
+      $("rift-premium").checked=prefs.premium;$("rift-animated").checked=prefs.animated;
+      $("rift-premium").disabled=$("rift-animated").disabled=busy||appearanceSaving;
       $("rift-hint").textContent=pendingId?"An earlier retrieval may have completed. Recover it before starting another.":
         (!s.enabled&&state?"The collection will open when artwork is published.":"One random eligible collectible. Equal odds; no duplicates. Earned credits only.");
       var catalog=$("rift-catalog"),inv=$("rift-owned");
@@ -148,7 +179,7 @@
       $("rift-more-catalog").hidden=!catalogMore;$("rift-more-owned").hidden=!ownedMore;
     }
     async function refresh(force,more) {
-      if(!auth||syncing||(!force && Date.now()-lastSync<5000)) return;
+      if(!auth||syncing||appearanceSaving||(!force && Date.now()-lastSync<5000)) return;
       var s=session(),serial=++syncSerial;syncing=true;activeSync=serial;
       try {
         var params={p_full:shop};
@@ -172,7 +203,7 @@
       var next=detail&&detail.user&&detail.user.id&&detail.client?{user:detail.user,client:detail.client}:null;
       if(auth&&next&&auth.user.id===next.user.id&&auth.client===next.client) { refresh(false); return; }
       if(previewing)stopPreview();
-      epoch++;activeSync=++syncSerial;syncing=false;auth=next;state=null;lastSync=0;busy=false;revealing=false;result=null;
+      epoch++;activeSync=++syncSerial;syncing=false;auth=next;state=null;lastSync=0;busy=false;appearanceSaving=false;revealing=false;result=null;
       pendingId=null;pendingUid=null;catalogMore=false;ownedMore=false;
       if(revealTimer) win.clearTimeout(revealTimer);revealTimer=null;
       clearVisuals();
@@ -187,7 +218,7 @@
       if(auth) refresh(true);
     }
     function confirmDraw() {
-      if(busy||revealing||previewing||!auth) return;
+      if(busy||appearanceSaving||revealing||previewing||!auth) return;
       if(pendingId) { draw(); return; }
       if(!canDraw(state,false)) return;
       $("rift-confirm-copy").textContent="Spend "+state.price+" earned credits for one random available cosmetic. "+state.remaining+" eligible item"+(state.remaining===1?"":"s")+". Each has equal odds; an owned cosmetic cannot be drawn again.";
@@ -277,12 +308,12 @@
       }
     }
     async function equip(id) {
-      var s=session();if(!s||busy)return;
+      var s=session();if(!s||busy||appearanceSaving)return;
       busy=true;render();
       try {
         var data=await rpc(s,"rift_equip",{p_cosmetic_id:id});
         if(!same(s))return;
-        if(state)state.equipped=data.equipped;else state=data;
+        if(state){state.equipped=data.equipped;state.appearance=data.appearance;}else state=data;
         decorate(data.equipped);broadcast();
         if(shop&&$("rift-result").open)$("rift-result").close();
         message(id?"Cosmetic equipped across your desktop sessions.":"Default interface restored.");
@@ -290,7 +321,21 @@
       }catch(e){if(same(s))message(e.message||"Could not equip cosmetic.");}
       finally{if(same(s)){busy=false;render();}}
     }
+    async function saveAppearance() {
+      var s=session();if(!s||busy||appearanceSaving||!state||!dashboardSkin(state.equipped))return;
+      var prefs={p_premium:$("rift-premium").checked,p_animated:$("rift-animated").checked};
+      appearanceSaving=true;activeSync=++syncSerial;syncing=false;render();
+      try {
+        var data=await rpc(s,"rift_set_appearance",prefs);
+        if(!same(s))return;
+        state.appearance=appearance(data);decorate(state.equipped);broadcast();
+        message("Appearance saved across your desktop sessions.");
+      }catch(e){if(same(s))message("Appearance could not be saved. Please try again.");}
+      finally{if(same(s)){appearanceSaving=false;render();}}
+    }
     if(shop) {
+      $("rift-premium").addEventListener("change",saveAppearance);
+      $("rift-animated").addEventListener("change",saveAppearance);
       $("rift-portal").style.setProperty("--portal-art",'url("'+BASE+'portal/v1/backdrop.webp")');
       $("rift-hand").src=BASE+"portal/v1/hand.webp";
       for(var i=0;i<18;i++){var p=node("i");p.style.setProperty("--angle",(i*137.5%360)+"deg");p.style.setProperty("--delay",(i%6)*70+"ms");p.style.setProperty("--travel",(70+i%5*25)+"px");$("rift-particles").appendChild(p);}
@@ -312,8 +357,8 @@
     win.addEventListener("focus",function(){refresh(true);});
     win.addEventListener("pageshow",function(){refresh(true);});
     function updateMotionVisibility(){html.classList.toggle("rift-motion-paused",doc.hidden);}
-    if(shop)updateMotionVisibility();
-    doc.addEventListener("visibilitychange",function(){if(shop)updateMotionVisibility();if(doc.hidden&&previewing)stopPreview();if(doc.hidden&&revealing)finishReveal();else if(!doc.hidden)refresh(true);});
+    updateMotionVisibility();
+    doc.addEventListener("visibilitychange",function(){updateMotionVisibility();if(doc.hidden&&previewing)stopPreview();if(doc.hidden&&revealing)finishReveal();else if(!doc.hidden)refresh(true);});
     if(channel)channel.onmessage=function(e){if(auth&&e.data&&e.data.uid===auth.user.id)refresh(true);};
     // Poll only while visible, allowing another computer's equipped change to appear.
     var interval=win.setInterval(function(){if(!doc.hidden)refresh(false);},30000);
@@ -322,5 +367,6 @@
       win.clearInterval(interval);if(revealTimer)win.clearTimeout(revealTimer);if(previewTimer)win.clearTimeout(previewTimer);if(channel)channel.close();if(avatarObserver)avatarObserver.disconnect();
     });
   }
-  return {asset:asset,validItem:validItem,canDraw:canDraw,mergePage:mergePage,dashboardSkin:dashboardSkin,wallpaper:wallpaper,previewAsset:previewAsset,mount:mount};
+  return {asset:asset,validItem:validItem,canDraw:canDraw,mergePage:mergePage,dashboardSkin:dashboardSkin,wallpaper:wallpaper,skinArt:skinArt,appearance:appearance,previewAsset:previewAsset,mount:mount};
 });
+

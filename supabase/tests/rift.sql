@@ -45,6 +45,23 @@ begin
  if has_function_privilege('anon','public.rift_draw(uuid)','EXECUTE') then raise exception 'anon may draw'; end if;
  perform set_config('request.jwt.claim.sub',a::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+ -- Preference writes must not affect ownership, credits or other accounts.
+ update public.rift_catalog set published=(id='liquidated');
+ first_receipt:=public.rift_draw(gen_random_uuid());
+ if first_receipt->'item'->>'id'<>'liquidated' then raise exception 'wrong liquidated claim'; end if;
+ state:=public.rift_equip('liquidated');
+ if state->'appearance' is distinct from '{"premium":true,"animated":true}'::jsonb then raise exception 'wrong defaults'; end if;
+ perform public.rift_set_appearance(false,false);
+ if public.rift_state()->'appearance' is distinct from '{"premium":false,"animated":false}'::jsonb then raise exception 'preferences not synced'; end if;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated')::text,true);
+ failed:=false;
+ begin perform public.rift_set_appearance(true,true); exception when raise_exception then failed:=true; end;
+ if not failed then raise exception 'unowned preference write'; end if;
+ if public.rift_state()->'appearance' is distinct from '{"premium":true,"animated":true}'::jsonb then raise exception 'preferences leaked'; end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+ if public.rift_equip('liquidated')->'appearance' is distinct from '{"premium":false,"animated":false}'::jsonb then raise exception 'preferences did not survive equip'; end if;
  state:=public.rift_equip(null);
  if state->'equipped'<>'null'::jsonb then raise exception 'unequip failed'; end if;
 end $$;

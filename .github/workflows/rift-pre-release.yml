@@ -27,6 +27,7 @@ jobs:
           path: |
             /tmp/rift-browser-preview.png
             /tmp/rift-liquidated-dashboard.png
+            /tmp/rift-liquidated-thin.png
           if-no-files-found: warn
   windows:
     runs-on: windows-latest
@@ -59,3 +60,4 @@ jobs:
           name: Rift-Windows-test-installer
           path: desktop/dist/*.exe
           if-no-files-found: error
+
