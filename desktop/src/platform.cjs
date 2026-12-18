@@ -7,6 +7,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { installBundle } = require('./platform-bundle.cjs');
 const { createQuoteService } = require('./quotes.cjs');
+const { createSymbolService } = require('./symbols.cjs');
 const tv = require('./tradingview.cjs');
 const { createPlatformBrowser } = require('./platform-browser.cjs');
 const { createSavedLogins } = require('./saved-logins.cjs');
@@ -421,6 +422,24 @@ function createPlatform({ openData, openReplay, root }) {
     if (!win || win.isDestroyed() || event.sender !== win.webContents || !frame || frame.frameTreeNodeId !== event.sender.mainFrame.frameTreeNodeId || !siteURL(frame.url)) throw new Error('Not available from this page.');
     if (!Array.isArray(symbols)) return { ok: false, error: 'bad-request', quotes: {} };
     return getQuotes(symbols.slice(0, 40).filter(s => typeof s === 'string'));
+  });
+  // Plain ticker / company name -> TradingView symbol (Edit Watchlist search + auto-resolve).
+  const symbolService = createSymbolService();
+  const symbolSenderOk = event => {
+    const frame = event.senderFrame;
+    return !!win && !win.isDestroyed() && event.sender === win.webContents && !!frame && frame.frameTreeNodeId === event.sender.mainFrame.frameTreeNodeId && !!siteURL(frame.url);
+  };
+  ipcMain.removeHandler('tsc:platform-symbol-search');
+  ipcMain.handle('tsc:platform-symbol-search', (event, query) => {
+    if (!symbolSenderOk(event)) throw new Error('Not available from this page.');
+    if (typeof query !== 'string') return { ok: false, error: 'bad-request', results: [] };
+    return symbolService.search(query.slice(0, 60));
+  });
+  ipcMain.removeHandler('tsc:platform-symbol-resolve');
+  ipcMain.handle('tsc:platform-symbol-resolve', (event, query) => {
+    if (!symbolSenderOk(event)) throw new Error('Not available from this page.');
+    if (typeof query !== 'string') return { ok: false, error: 'bad-request' };
+    return symbolService.resolve(query.slice(0, 60));
   });
   ipcMain.removeHandler('tsc:platform-open-topstepx');
   ipcMain.handle('tsc:platform-open-topstepx', event => {
