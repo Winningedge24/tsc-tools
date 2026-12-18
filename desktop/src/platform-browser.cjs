@@ -1321,6 +1321,18 @@ function createPlatformBrowser(options = {}) {
     return { ok: true, tabId, accelerator: parsed.accelerator };
   }
 
+  // Resolve a panel's WebContents + host window for native Saved Login typing.
+  function getTypingTarget(tabId) {
+    if (typeof tabId !== 'string' || !tabId) return { error: 'Choose a target panel.' };
+    const tab = tabs.find(t => t.id === tabId);
+    if (!tab) return { error: 'Target panel is not open.' };
+    if (tab.error) return { error: 'Target panel failed to load.' };
+    if (!tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed()) return { error: 'Target panel is not loaded.' };
+    const detachedOk = tab.detached && tab.detachedWindow && !tab.detachedWindow.isDestroyed();
+    if (!tab.attached && !detachedOk) return { error: 'Target panel is not visible.' };
+    return { wc: tab.view.webContents, window: detachedOk ? tab.detachedWindow : getWindow(), platformKey: tab.platformKey, tabId: tab.id };
+  }
+
   // Write every used platform session's cookies + DOM storage to disk so broker
   // logins survive restarts. Safe no-op when the session API is unavailable.
   function flushSessions() {
@@ -1411,6 +1423,7 @@ function createPlatformBrowser(options = {}) {
     goForward,
     reload,
     sendHotkey,
+    getTypingTarget,
     setBounds,
     setPanelBounds,
     setLayout,

@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, session, shell, screen, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, session, shell, screen, dialog, ipcMain, safeStorage, clipboard } = require('electron');
 const { spawn } = require('node:child_process');
 const { createUpdater } = require('./updater.cjs');
 const path = require('node:path');
@@ -9,6 +9,7 @@ const { installBundle } = require('./platform-bundle.cjs');
 const { createQuoteService } = require('./quotes.cjs');
 const tv = require('./tradingview.cjs');
 const { createPlatformBrowser } = require('./platform-browser.cjs');
+const { createSavedLogins } = require('./saved-logins.cjs');
 
 const ROOT = 'https://winningedge24.github.io/tsc-tools/';
 const PARTITION = 'persist:tsc-platform';
@@ -88,7 +89,7 @@ function createPlatform({ openData, openReplay, root }) {
       if (state.maximized) current.maximize();
       current.show();
     });
-    current.on('close', () => { saveState(); platformBrowser.dispose(); });
+    current.on('close', () => { saveState(); platformBrowser.dispose(); savedLogins.dispose(); });
     current.on('closed', () => { if (win === current) win = null; });
     const wc = current.webContents;
     let authWindow;
@@ -461,6 +462,33 @@ function createPlatform({ openData, openReplay, root }) {
     'tsc:browser-reorder-tabs': ids => platformBrowser.reorderTabs(Array.isArray(ids) ? ids.filter(id => typeof id === 'string').slice(0, 64).map(id => id.slice(0, 64)) : []),
     'tsc:browser-send-hotkey': opts => platformBrowser.sendHotkey(opts && typeof opts.tabId === 'string' ? opts.tabId : '', opts && typeof opts.accelerator === 'string' ? opts.accelerator.slice(0, 48) : '')
   };
+  // OS-encrypted Saved Logins (safeStorage). Decrypted values never leave the main process:
+  // they are only copied to the clipboard or typed natively into the focused site field.
+  const savedLogins = createSavedLogins({
+    safeStorage,
+    clipboard,
+    file: path.join(app.getPath('userData'), 'saved-logins.json'),
+    getTypingTarget: tabId => platformBrowser.getTypingTarget(tabId)
+  });
+  const loginHandlers = {
+    'tsc:logins-list': () => ({ ok: true, available: savedLogins.isAvailable(), entries: savedLogins.list() }),
+    'tsc:logins-save': input => savedLogins.save(input && typeof input === 'object' ? {
+      platformKey: typeof input.platformKey === 'string' ? input.platformKey.slice(0, 60) : '',
+      label: typeof input.label === 'string' ? input.label.slice(0, 80) : '',
+      username: typeof input.username === 'string' ? input.username.slice(0, 400) : '',
+      password: typeof input.password === 'string' ? input.password.slice(0, 600) : ''
+    } : {}),
+    'tsc:logins-delete': platformKey => savedLogins.remove(typeof platformKey === 'string' ? platformKey.slice(0, 60) : ''),
+    'tsc:logins-copy': opts => savedLogins.copyField(opts && typeof opts.platformKey === 'string' ? opts.platformKey.slice(0, 60) : '', opts && typeof opts.field === 'string' ? opts.field : ''),
+    'tsc:logins-type': opts => savedLogins.typeField(opts && typeof opts.tabId === 'string' ? opts.tabId.slice(0, 64) : '', opts && typeof opts.platformKey === 'string' ? opts.platformKey.slice(0, 60) : '', opts && typeof opts.field === 'string' ? opts.field : '')
+  };
+  for (const [channel, fn] of Object.entries(loginHandlers)) {
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, (event, arg) => {
+      if (!fromTradePortal(event)) throw new Error('Not available from this page.');
+      return fn(arg);
+    });
+  }
   for (const [channel, fn] of Object.entries(browserHandlers)) {
     ipcMain.removeHandler(channel);
     ipcMain.handle(channel, (event, arg) => {

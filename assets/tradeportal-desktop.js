@@ -2405,6 +2405,7 @@
     });
 
     document.body.appendChild(host);
+    refreshSavedLogins();
 
     var state = {
       tabs: [],
@@ -2468,11 +2469,194 @@
       })).then(paint, function () {});
     }
 
+    // ---- OS-encrypted Saved Logins (main process safeStorage; decrypted values never reach this page) ----
+    var loginsApi = window.tscTradePortal && window.tscTradePortal.logins && typeof window.tscTradePortal.logins.list === "function" ? window.tscTradePortal.logins : null;
+    var savedLogins = {}; // platformKey -> { label, usernameHint, hasUsername, hasPassword }
+    var loginsAvailable = true;
+    var loginDrawer = null; // { tabId, platformKey, name, editing, confirmDelete, status, statusKind }
+
+    function loginKeyFor(tab) {
+      return String((tab && (tab.platformKey || tab.id)) || "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+    }
+    function savedLoginKeysSig() { return Object.keys(savedLogins).sort().join(","); }
+
+    function refreshSavedLogins() {
+      if (!loginsApi) return Promise.resolve();
+      return Promise.resolve(loginsApi.list()).then(function (res) {
+        var next = {};
+        if (res && Array.isArray(res.entries)) {
+          res.entries.forEach(function (e) { if (e && typeof e.platformKey === "string") next[e.platformKey] = e; });
+        }
+        loginsAvailable = !res || res.available !== false;
+        var changed = Object.keys(next).sort().join(",") !== savedLoginKeysSig();
+        savedLogins = next;
+        if (changed) { lastGridSig = ""; paint(); }
+      }, function () {});
+    }
+
+    function loginBtn(label, cls, fn, title) {
+      var b = el("button", "tp-ws-drawer-pill tp-sl-btn" + (cls ? " " + cls : ""), label);
+      b.type = "button";
+      if (title) b.title = title;
+      b.addEventListener("click", function (e) { e.stopPropagation(); fn(); });
+      return b;
+    }
+
+    function setLoginStatus(text, kind) {
+      if (!loginDrawer) return;
+      loginDrawer.status = text || "";
+      loginDrawer.statusKind = kind || "";
+      var s = drawer.querySelector(".tp-sl-status");
+      if (s) { s.textContent = loginDrawer.status; s.className = "tp-sl-status" + (kind ? " is-" + kind : ""); }
+    }
+
+    function loginResultError(res, fallback) {
+      if (res && res.ok) return "";
+      return (res && res.error) || fallback;
+    }
+
+    function renderLoginsDrawer() {
+      if (!loginDrawer) return;
+      var ctx = loginDrawer;
+      drawer.textContent = "";
+      var saved = savedLogins[ctx.platformKey] || null;
+      var row = el("div", "tp-ws-drawer-row tp-sl-row");
+      var title = el("span", "tp-ws-drawer-label tp-sl-title");
+      title.appendChild(el("span", "tp-sl-key-ico", "🔑"));
+      title.appendChild(el("span", "", ctx.name + " · Saved Login"));
+      row.appendChild(title);
+      row.appendChild(el("span", "tp-sl-pill", "Encrypted by OS"));
+
+      if (!loginsApi) {
+        row.appendChild(el("span", "tp-ws-drawer-err", "Saved Logins are only available in the TradePortal desktop app."));
+      } else if (!loginsAvailable) {
+        row.appendChild(el("span", "tp-ws-drawer-err", "OS credential encryption is unavailable on this device."));
+      } else if (saved && !ctx.editing) {
+        var acct = el("span", "tp-sl-account");
+        acct.appendChild(el("span", "tp-sl-account-lbl", "Account:"));
+        acct.appendChild(el("span", "tp-sl-account-val", saved.usernameHint || (saved.hasUsername ? "Saved" : "(no email saved)")));
+        if (!saved.hasPassword) acct.appendChild(el("span", "tp-sl-account-lbl", "· no password saved"));
+        row.appendChild(acct);
+
+        function typeIt(field) {
+          setLoginStatus("Typing…", "");
+          Promise.resolve(loginsApi.type(ctx.tabId, ctx.platformKey, field)).then(function (res) {
+            var err = loginResultError(res, "Could not type into the panel.");
+            if (err) setLoginStatus(err, "warn");
+            else setLoginStatus((field === "password" ? "Password" : "Email") + " typed into " + ctx.name, "ok");
+          }, function () { setLoginStatus("Could not type into the panel.", "warn"); });
+        }
+        function copyIt(field) {
+          Promise.resolve(loginsApi.copy(ctx.platformKey, field)).then(function (res) {
+            var err = loginResultError(res, "Could not copy.");
+            if (err) setLoginStatus(err, "warn");
+            else setLoginStatus(field === "password" ? "Password copied — clears in 20s" : "Email copied", "ok");
+          }, function () { setLoginStatus("Could not copy.", "warn"); });
+        }
+        var typeEmail = loginBtn("Type Email", "is-type", function () { typeIt("username"); }, "Click inside the site's email box first, then click Type Email");
+        var typePass = loginBtn("Type Password", "is-type", function () { typeIt("password"); }, "Click inside the site's password box first, then click Type Password");
+        typeEmail.disabled = !saved.hasUsername;
+        typePass.disabled = !saved.hasPassword;
+        row.appendChild(typeEmail);
+        row.appendChild(typePass);
+        var copyEmail = loginBtn("Copy Email", "", function () { copyIt("username"); });
+        var copyPass = loginBtn("Copy Password (20s)", "", function () { copyIt("password"); }, "Copies for 20 seconds, then clears the clipboard");
+        copyEmail.disabled = !saved.hasUsername;
+        copyPass.disabled = !saved.hasPassword;
+        row.appendChild(copyEmail);
+        row.appendChild(copyPass);
+        row.appendChild(loginBtn("Update", "", function () { ctx.editing = true; ctx.confirmDelete = false; ctx.status = ""; renderLoginsDrawer(); }));
+        if (ctx.confirmDelete) {
+          row.appendChild(loginBtn("Confirm Delete", "is-danger", function () {
+            Promise.resolve(loginsApi.delete(ctx.platformKey)).then(function (res) {
+              var err = loginResultError(res, "Could not delete the saved login.");
+              if (err) { setLoginStatus(err, "warn"); return; }
+              ctx.confirmDelete = false;
+              refreshSavedLogins().then(function () { renderLoginsDrawer(); setLoginStatus("Saved login deleted", "ok"); });
+            }, function () { setLoginStatus("Could not delete the saved login.", "warn"); });
+          }));
+          row.appendChild(loginBtn("Keep", "", function () { ctx.confirmDelete = false; renderLoginsDrawer(); }));
+        } else {
+          row.appendChild(loginBtn("Delete", "is-danger", function () { ctx.confirmDelete = true; renderLoginsDrawer(); }));
+        }
+      } else {
+        var form = el("form", "tp-ws-drawer-form tp-sl-form");
+        form.setAttribute("autocomplete", "off");
+        var userIn = el("input", "tp-ws-drawer-in tp-sl-in");
+        userIn.type = "text"; userIn.placeholder = "Email / Username"; userIn.spellcheck = false;
+        userIn.setAttribute("autocomplete", "off");
+        userIn.setAttribute("aria-label", ctx.name + " email or username");
+        var passIn = el("input", "tp-ws-drawer-in tp-sl-in");
+        passIn.type = "password"; passIn.placeholder = "Password";
+        passIn.setAttribute("autocomplete", "new-password");
+        passIn.setAttribute("aria-label", ctx.name + " password");
+        var saveB = el("button", "tp-ws-drawer-cta tp-sl-save", "Save Encrypted");
+        saveB.type = "submit";
+        var cancelB = el("button", "tp-ws-drawer-pill tp-sl-btn", "Cancel");
+        cancelB.type = "button";
+        cancelB.addEventListener("click", function () {
+          if (saved) { ctx.editing = false; ctx.status = ""; renderLoginsDrawer(); }
+          else closeDrawer();
+        });
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var u = userIn.value.trim(), p = passIn.value;
+          if (!u && !p) { setLoginStatus("Enter an email/username or password.", "warn"); return; }
+          saveB.disabled = true;
+          Promise.resolve(loginsApi.save({ platformKey: ctx.platformKey, label: ctx.name, username: u, password: p })).then(function (res) {
+            saveB.disabled = false;
+            var err = loginResultError(res, "Could not save the encrypted login.");
+            if (err) { setLoginStatus(err, "warn"); return; }
+            userIn.value = ""; passIn.value = "";
+            ctx.editing = false;
+            refreshSavedLogins().then(function () { renderLoginsDrawer(); setLoginStatus("Saved — encrypted by your OS", "ok"); });
+          }, function () { saveB.disabled = false; setLoginStatus("Could not save the encrypted login.", "warn"); });
+        });
+        form.appendChild(userIn);
+        form.appendChild(passIn);
+        form.appendChild(saveB);
+        form.appendChild(cancelB);
+        row.appendChild(form);
+      }
+
+      var status = el("span", "tp-sl-status" + (ctx.statusKind ? " is-" + ctx.statusKind : ""), ctx.status || "");
+      status.setAttribute("role", "status");
+      row.appendChild(status);
+      var cls = el("button", "tp-ws-drawer-close", "×");
+      cls.type = "button";
+      cls.title = "Close";
+      cls.addEventListener("click", closeDrawer);
+      row.appendChild(cls);
+      drawer.appendChild(row);
+      if (!saved || ctx.editing) {
+        drawer.appendChild(el("div", "tp-sl-note", "Stored only on this computer, encrypted with Windows Credential Manager / macOS Keychain. Never synced to the cloud."));
+      } else {
+        drawer.appendChild(el("div", "tp-sl-note", "Tip: Click inside the site's email or password box first, then click Type."));
+      }
+    }
+
+    function openLoginsDrawer(tab) {
+      var key = loginKeyFor(tab);
+      if (loginDrawer && activeDrawer === "logins" && loginDrawer.tabId === tab.id) { closeDrawer(); return; }
+      loginDrawer = { tabId: tab.id, platformKey: key, name: tab.name || tab.title || "Platform", editing: false, confirmDelete: false, status: "", statusKind: "" };
+      activeDrawer = "logins";
+      addBtn.classList.remove("is-open");
+      saveBtn.classList.remove("is-open");
+      renderLoginsDrawer();
+      drawer.hidden = false;
+      if (typeof renderHotkeys === "function") renderHotkeys();
+      scheduleBoundsSync(true);
+      refreshSavedLogins().then(function () { if (activeDrawer === "logins") renderLoginsDrawer(); });
+      var first = drawer.querySelector("input");
+      if (first) first.focus();
+    }
+
     function closeDrawer() {
       if (!activeDrawer) return;
       activeDrawer = null;
       drawer.hidden = true;
       drawer.textContent = "";
+      loginDrawer = null;
       addBtn.classList.remove("is-open");
       saveBtn.classList.remove("is-open");
       if (typeof renderHotkeys === "function") renderHotkeys();
@@ -2829,6 +3013,19 @@
         return b;
       }
 
+      if (loginsApi) {
+        var lk = loginKeyFor(tab);
+        var hasLogin = !!savedLogins[lk];
+        var keyOpen = activeDrawer === "logins" && !!loginDrawer && loginDrawer.tabId === tab.id;
+        var keyB = el("button", "tp-ws-ctrl tp-ws-pane-key" + (hasLogin ? " has-login" : "") + (keyOpen ? " is-on" : ""));
+        keyB.type = "button";
+        keyB.title = hasLogin ? "Saved login for " + (tab.name || "this panel") : "Save a login for " + (tab.name || "this panel");
+        keyB.setAttribute("aria-label", keyB.title);
+        keyB.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3"/><path d="m16 7 3 3"/><path d="m14 9 2.5 2.5"/></svg>';
+        keyB.addEventListener("click", function (e) { e.stopPropagation(); openLoginsDrawer(tab); });
+        ctrls.appendChild(keyB);
+      }
+
       // Independent per-panel Zoom controls (50% - 150%)
       var zoomPct = Math.round((tab.zoom || 1) * 100);
       var zoomWrap = el("span", "tp-ws-zoom");
@@ -2972,7 +3169,7 @@
       var sig = mode + "|" + (state.maximizedTabId || "") + "|" + (state.activeTabId || "") + "|" +
         panels.map(function (t) {
           return t.id + ":" + (t.loading ? 1 : 0) + ":" + (t.detached ? 1 : 0) + ":" + (t.error ? t.error.code : 0) + ":" + Math.round((t.zoom || 1) * 100);
-        }).join(",");
+        }).join(",") + "|L:" + savedLoginKeysSig() + "|D:" + (activeDrawer === "logins" && loginDrawer ? loginDrawer.tabId : "");
 
       // Avoid rebuilding DOM if only ratios changed on disk while same panels are mounted
       if (sig === lastGridSig && grid.childNodes.length) {

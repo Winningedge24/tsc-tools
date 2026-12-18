@@ -978,3 +978,38 @@ test('dispose flushes storage for every used platform partition and tolerates se
   const m3 = pb.createPlatformBrowser({ getWindow: () => null, electron: { ...mock2.electron, session: undefined } });
   assert.doesNotThrow(() => m3.dispose());
 });
+
+test('Saved Logins: preload & IPC wiring, getTypingTarget, panel key button + inline drawer', () => {
+  const preload = fs.readFileSync(path.join(__dirname, '..', 'src', 'platform-preload.cjs'), 'utf8');
+  for (const ch of ['tsc:logins-list', 'tsc:logins-save', 'tsc:logins-delete', 'tsc:logins-copy', 'tsc:logins-type']) assert.ok(preload.includes(ch), ch);
+  assert.match(preload, /logins: Object\.freeze\(\{/);
+  const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'platform.cjs'), 'utf8');
+  for (const ch of ['tsc:logins-list', 'tsc:logins-save', 'tsc:logins-delete', 'tsc:logins-copy', 'tsc:logins-type']) assert.ok(main.includes("'" + ch + "':"), ch);
+  assert.match(main, /saved-logins\.json/);
+  assert.match(main, /savedLogins\.dispose\(\)/);
+  assert.doesNotMatch(main, /setUsePlainTextEncryption/);
+  const store = fs.readFileSync(path.join(__dirname, '..', 'src', 'saved-logins.cjs'), 'utf8');
+  assert.doesNotMatch(store, /executeJavaScript|insertCSS|setUsePlainTextEncryption/);
+  assert.match(store, /insertText/);
+
+  const mock = createMockElectron();
+  const mainWin = new mock.MockBrowserWindow();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-logins-target-'));
+  const manager = pb.createPlatformBrowser({ getWindow: () => mainWin, stateFile: path.join(tmpDir, 'platform-tabs.json'), electron: mock.electron, chromeVersion: '134.0.0.0' });
+  const t1 = manager.openTab({ platformKey: 'topstepx', name: 'TopstepX', url: 'https://www.topstepx.com/login' }).tab;
+  manager.setPanelBounds({ [t1.id]: { x: 232, y: 142, width: 650, height: 700 } });
+  const target = manager.getTypingTarget(t1.id);
+  assert.equal(target.platformKey, 'topstepx');
+  assert.equal(target.window, mainWin);
+  assert.ok(target.wc);
+  assert.ok(manager.getTypingTarget('nope').error);
+  manager.dispose();
+
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'tradeportal-desktop.js'), 'utf8');
+  assert.match(ui, /tp-ws-pane-key/);
+  assert.match(ui, /Encrypted by OS/);
+  assert.match(ui, /Save Encrypted/);
+  assert.match(ui, /Copy Password \(20s\)/);
+  const css = fs.readFileSync(path.join(__dirname, '..', 'ui', 'workspace.css'), 'utf8');
+  assert.match(css, /\.tp-ws-pane-key/);
+});
