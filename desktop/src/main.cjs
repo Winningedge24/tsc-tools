@@ -6,6 +6,7 @@ const fs = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
 const { DataError, HistoricalClient, LocalCache, DataService, rangeParams } = require('./databento.cjs');
 const { makeVault } = require('./vault.cjs');
+const { desktopDocument } = require('./platform-bundle.cjs');
 const { createPlatform, backtestURL, siteURL } = require('./platform.cjs');
 
 const UI = path.join(__dirname, '..', 'ui');
@@ -71,7 +72,7 @@ function publish() {
 
 function makeLauncher() {
   if (launcher && !launcher.isDestroyed()) { launcher.focus(); return; }
-  launcher = new BrowserWindow({ title: 'TSC Tools — Futures Data Manager', width: 1040, height: 760, minWidth: 720, minHeight: 620, backgroundColor: '#101820', autoHideMenuBar: true, webPreferences: localPrefs('preload.cjs') });
+  launcher = new BrowserWindow({ title: 'TSC Tools — Futures Data Manager', width: 1040, height: 760, minWidth: 720, minHeight: 620, backgroundColor: '#090a10', autoHideMenuBar: true, webPreferences: localPrefs('preload.cjs') });
   localPage(launcher, 'index.html').load().catch(() => {});
   launcher.on('closed', () => { launcher = null; });
 }
@@ -97,7 +98,7 @@ function navigationURL(details) { return typeof details === 'string' ? details :
 
 function showActivation(parent = launcher) {
   if (activation && !activation.isDestroyed()) { activation.focus(); return activation; }
-  const win = new BrowserWindow({ parent, modal: true, title: 'Activate Futures Data — TSC Tools', width: 1050, height: 780, minWidth: 770, minHeight: 560, backgroundColor: '#101820', autoHideMenuBar: true, webPreferences: localPrefs('preload.cjs') });
+  const win = new BrowserWindow({ parent, modal: true, title: 'Activate Futures Data — TSC Tools', width: 1050, height: 780, minWidth: 770, minHeight: 560, backgroundColor: '#090a10', autoHideMenuBar: true, webPreferences: localPrefs('preload.cjs') });
   activation = win;
   const portalSession = session.fromPartition(PORTAL_PARTITION);
   // Permit a user-initiated sanitized clipboard write (the official Copy icon).
@@ -181,7 +182,10 @@ function configureReplay() {
       if (!target.startsWith(root + path.sep)) return new Response(null, { status: 403 });
       const headers = { 'Content-Type': MIME[path.extname(target).toLowerCase()] || 'application/octet-stream',
         'Content-Security-Policy': "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'" };
-      return new Response(await fs.readFile(target), { headers });
+      let bytes = await fs.readFile(target);
+      // Same pre-paint desktop markup as the main workspace (classes + obsidian background + desktop CSS).
+      if (/\.html$/i.test(target)) bytes = Buffer.from(desktopDocument(bytes.toString('utf8'), await fs.readFile(path.join(UI, 'workspace.css'), 'utf8')));
+      return new Response(bytes, { headers });
     } catch { return new Response(null, { status: 404 }); }
   });
 }
@@ -192,9 +196,11 @@ function openReplay(dataset) {
     const existing = [...replays].find(w => !w.isDestroyed());
     if (existing) { existing.focus(); return existing; }
   }
-  const win = new BrowserWindow({ title: 'TSC Tools — Local replay', width: 1440, height: 900, minWidth: 850, minHeight: 620, autoHideMenuBar: false, backgroundColor: '#101418',
+  const win = new BrowserWindow({ title: 'TradePortal — Local replay', width: 1440, height: 900, minWidth: 850, minHeight: 620, autoHideMenuBar: true, backgroundColor: '#090a10',
+    titleBarStyle: 'hidden',
+    ...(process.platform === 'win32' ? { titleBarOverlay: { color: '#0b0d1a', symbolColor: '#e2e8f0', height: 56 } } : {}),
     webPreferences: { ...localPrefs('backtest-preload.cjs'), partition: REPLAY_PARTITION } });
-  if (process.platform !== 'darwin') win.setMenuBarVisibility(true);
+  win.setMenuBarVisibility(false);
   attachDesktopViewport(win, localReplayURL);
   const id = win.webContents.id;
   replays.add(win);

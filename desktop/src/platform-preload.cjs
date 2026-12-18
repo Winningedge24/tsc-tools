@@ -1,9 +1,33 @@
 'use strict';
 
 const { ipcRenderer, contextBridge } = require('electron');
+// Apply desktop classes before the first paint (preloads run before page scripts),
+// so sidebar navigation never flashes legacy colours before the TradePortal skin loads.
+(function earlyDesktopClasses() {
+  const root = document.documentElement;
+  if (!root) { document.addEventListener('readystatechange', earlyDesktopClasses, { once: true }); return; }
+  root.classList.add('tsc-desktop');
+  if (location.protocol === 'tsc-site:' || (location.origin === 'https://winningedge24.github.io' && location.pathname.startsWith('/tsc-tools/'))) {
+    root.classList.add('tp-desktop');
+    if (process.platform === 'win32') root.classList.add('tsc-win');
+    else if (process.platform === 'darwin') root.classList.add('tsc-mac');
+  }
+})();
 contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
   openTopstepX: () => ipcRenderer.invoke('tsc:platform-open-topstepx')
 }));
+const updaterBridge = Object.freeze({
+  getState: () => ipcRenderer.invoke('tsc:updater-state'),
+  check: options => ipcRenderer.invoke('tsc:updater-check', { force: !options || options.force !== false }),
+  install: () => ipcRenderer.invoke('tsc:updater-install'),
+  onStatus: callback => {
+    if (typeof callback !== 'function') return () => {};
+    const handler = (_event, state) => { try { callback(state); } catch {} };
+    ipcRenderer.on('tsc:updater-status', handler);
+    return () => ipcRenderer.removeListener('tsc:updater-status', handler);
+  }
+});
+contextBridge.exposeInMainWorld('tscDesktop', Object.freeze({ updater: updaterBridge }));
 function loadTradePortal() {
   if (window.top !== window || document.getElementById('tp-desktop-script')) return;
   const brand = document.querySelector('a.brand');
@@ -12,13 +36,15 @@ function loadTradePortal() {
   if (base.pathname.endsWith('index.html')) base.pathname = base.pathname.slice(0, -'index.html'.length);
   const s = document.createElement('script');
   s.id = 'tp-desktop-script';
-  s.src = new URL('assets/tradeportal-desktop.js?v=1', base).href;
+  s.src = new URL('assets/tradeportal-desktop.js?v=2', base).href;
   (document.head || document.documentElement).appendChild(s);
 }
 
 function installDesktopChrome() {
   const root=document.documentElement;
   root.classList.add('tsc-desktop');
+  if(process.platform==='win32') root.classList.add('tsc-win');
+  else if(process.platform==='darwin') root.classList.add('tsc-mac');
   const brand=document.querySelector('.brand');
   const menu=document.getElementById('site-menu');
   if(brand && menu && !menu.querySelector('.tsc-workstation-brand')) {

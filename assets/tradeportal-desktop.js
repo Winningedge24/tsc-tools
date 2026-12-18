@@ -441,17 +441,149 @@
     }
   }
 
+  /* ---------- In-app updater: top-bar Update button + Fortnite-style download bar ---------- */
+  var UPD_ICON = {
+    download: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 19h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M19.8 4.5v4.2h-4.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  };
+  function mb(bytes) { return (Math.max(0, Number(bytes) || 0) / 1048576).toFixed(1); }
+  function updaterUI() {
+    var api = window.tscDesktop && window.tscDesktop.updater;
+    if (!api || !root.classList.contains("tsc-desktop")) return;
+    var bar = document.querySelector(".topbar-inner");
+    if (!bar || document.getElementById("tp-update-btn")) return;
+    var btn = el("button", "tp-update-btn");
+    btn.type = "button"; btn.id = "tp-update-btn";
+    var icon = el("span", "tp-update-ico");
+    var label = el("span", "tp-update-label", "Check updates");
+    btn.appendChild(icon); btn.appendChild(label);
+    var tools = bar.querySelector(".tp-topbar-tools");
+    if (tools) tools.insertBefore(btn, tools.firstChild); else bar.appendChild(btn);
+
+    var dock = el("div", "tp-update-dock");
+    dock.id = "tp-update-dock"; dock.hidden = true;
+    dock.setAttribute("role", "status"); dock.setAttribute("aria-live", "polite");
+    var head = el("div", "tp-update-head");
+    var badge = el("span", "tp-update-badge", "");
+    var stage = el("span", "tp-update-stage", "");
+    var pct = el("span", "tp-update-pct", "");
+    head.appendChild(badge); head.appendChild(stage); head.appendChild(pct);
+    var track = el("div", "tp-update-track");
+    track.setAttribute("role", "progressbar");
+    track.setAttribute("aria-valuemin", "0"); track.setAttribute("aria-valuemax", "100");
+    var fill = el("div", "tp-update-fill");
+    track.appendChild(fill);
+    var meta = el("div", "tp-update-meta");
+    var sizes = el("span", "tp-update-sizes", "");
+    var speed = el("span", "tp-update-speed", "");
+    meta.appendChild(sizes); meta.appendChild(speed);
+    var errText = el("span", "tp-update-error", "");
+    var retry = el("button", "tp-update-retry", "Retry");
+    retry.type = "button";
+    var errRow = el("div", "tp-update-errrow");
+    errRow.appendChild(errText); errRow.appendChild(retry);
+    dock.appendChild(head); dock.appendChild(track); dock.appendChild(meta); dock.appendChild(errRow);
+    var topbarEl = document.querySelector(".topbar") || bar;
+    topbarEl.insertAdjacentElement("afterend", dock);
+
+    var state = null;
+    var flashTimer = null;
+    function version(v) { return v ? "v" + v : ""; }
+    function paint(next) {
+      if (!next || typeof next !== "object") return;
+      state = next;
+      if (next.supported === false) { btn.hidden = true; dock.hidden = true; return; }
+      btn.hidden = false;
+      var st = next.status || "idle";
+      var latest = version(next.latestVersion);
+      var busy = st === "downloading" || st === "verifying" || st === "installing";
+      var percent = Math.max(0, Math.min(100, Number(next.percent) || 0));
+      btn.classList.toggle("is-available", st === "available");
+      btn.classList.toggle("is-busy", busy || st === "checking");
+      btn.disabled = busy;
+      btn.setAttribute("aria-busy", busy || st === "checking" ? "true" : "false");
+      icon.innerHTML = st === "available" || busy ? UPD_ICON.download : UPD_ICON.refresh;
+      if (st === "available") label.textContent = "Update " + latest;
+      else if (st === "checking") label.textContent = "Checking\u2026";
+      else if (st === "downloading") label.textContent = "Updating " + Math.floor(percent) + "%\u2026";
+      else if (st === "verifying") label.textContent = "Verifying\u2026";
+      else if (st === "installing") label.textContent = "Installing\u2026";
+      else if (st === "error") label.textContent = next.latestVersion ? "Retry update" : "Check updates";
+      else label.textContent = "v" + next.currentVersion;
+      btn.title = st === "available" ? "Download and install TradePortal " + latest + " now"
+        : busy ? "Updating TradePortal" : "Check for TradePortal updates (running v" + next.currentVersion + ")";
+
+      var showDock = busy || st === "error";
+      dock.hidden = !showDock;
+      dock.classList.toggle("is-error", st === "error");
+      dock.classList.toggle("is-busy", busy);
+      root.classList.toggle("tp-update-docked", showDock);
+      if (!showDock) return;
+      errRow.hidden = st !== "error";
+      track.hidden = st === "error";
+      meta.hidden = st === "error";
+      if (st === "error") {
+        badge.textContent = next.latestVersion ? "Update to " + latest + " failed" : "Update check failed";
+        stage.textContent = ""; pct.textContent = "";
+        errText.textContent = next.error || "Something went wrong while updating. Please retry.";
+        return;
+      }
+      badge.textContent = "Updating TradePortal to " + latest;
+      if (st === "downloading") {
+        stage.textContent = "Downloading\u2026";
+        pct.textContent = Math.floor(percent) + "%";
+        sizes.textContent = mb(next.downloadedBytes) + " MB / " + mb(next.totalBytes) + " MB";
+        speed.textContent = next.bytesPerSecond > 0 ? (next.bytesPerSecond / 1048576).toFixed(1) + " MB/s" : "";
+      } else if (st === "verifying") {
+        stage.textContent = "Verifying integrity\u2026"; pct.textContent = "100%";
+        sizes.textContent = mb(next.totalBytes || next.downloadedBytes) + " MB / " + mb(next.totalBytes || next.downloadedBytes) + " MB";
+        speed.textContent = "SHA-256 check";
+      } else {
+        stage.textContent = "Installing & restarting\u2026"; pct.textContent = "100%";
+        sizes.textContent = "TradePortal will close and reopen on " + latest + ".";
+        speed.textContent = "";
+      }
+      var shown = st === "downloading" ? percent : 100;
+      fill.style.width = shown + "%";
+      track.setAttribute("aria-valuenow", String(Math.floor(shown)));
+      dock.classList.toggle("is-indeterminate", st !== "downloading");
+    }
+    btn.addEventListener("click", function () {
+      if (!state || btn.disabled) return;
+      clearTimeout(flashTimer);
+      if (state.status === "available" || (state.status === "error" && state.latestVersion)) {
+        Promise.resolve(api.install()).then(paint, function () {});
+      } else {
+        Promise.resolve(api.check({ force: true })).then(function (s) {
+          paint(s);
+          if (s && s.status === "up-to-date") {
+            label.textContent = "Up to date";
+            flashTimer = setTimeout(function () { paint(state); }, 2500);
+          }
+        }, function () {});
+      }
+    });
+    retry.addEventListener("click", function () {
+      if (!state) return;
+      var p = state.latestVersion ? api.install() : api.check({ force: true });
+      Promise.resolve(p).then(paint, function () {});
+    });
+    if (typeof api.onStatus === "function") api.onStatus(paint);
+    Promise.resolve(api.getState()).then(paint, function () {});
+  }
+
   function boot() {
     try { brand(); } catch (e) {}
     try { topbar(); } catch (e) {}
     try { sidebarUtils(); } catch (e) {}
     try { dashboard(); } catch (e) {}
     try { journalImport(); } catch (e) {}
+    try { updaterUI(); } catch (e) {}
     // Sidebar/account footer and workstation brand are built by other scripts; re-apply once they settle.
     var tries = 0;
     var t = setInterval(function () {
       tries++;
-      brand(); sidebarUtils(); journalImport();
+      brand(); sidebarUtils(); journalImport(); updaterUI();
       if (tries > 20) clearInterval(t);
     }, 250);
   }
