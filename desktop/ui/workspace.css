@@ -1125,4 +1125,11 @@ html.tsc-desktop.tp-desktop .topbar-inner:has(.tp-macro-alert:not([hidden])) .tp
 html.tsc-desktop.tp-desktop .topbar-inner:has(.tp-macro-alert:not([hidden])) .tp-search .tp-search-input,
 html.tsc-desktop.tp-desktop .topbar-inner:has(.tp-macro-alert:not([hidden])) .tp-search .tp-kbd { display: none; }
 html.tsc-desktop.tp-desktop .tp-search .tp-search-input { min-width: 0; }
-@media (max-width: 1280px) { html.tsc-desktop.tp-desktop .tp-macro-alert { max-width: 380px; } }
+/* When the alert is visible: compact spacing so Check updates never runs into the window controls. */
+html.tsc-desktop.tp-desktop .topbar-inner:has(.tp-macro-alert:not([hidden])) { gap: 8px; }
+html.tsc-desktop.tp-desktop .topbar-inner:has(.tp-macro-alert:not([hidden])) .tp-topbar-tools { gap: 6px; flex-shrink: 1; min-width: 0; }
+html.tsc-desktop.tp-desktop .topbar-inner:has(.tp-macro-alert:not([hidden])) .tp-top-pill { padding: 0 8px; gap: 5px; }
+html.tsc-desktop.tp-desktop .topbar-inner:has(.tp-macro-alert:not([hidden])) .tp-update-btn { flex-shrink: 0; padding: 0 10px; }
+html.tsc-desktop.tp-desktop .topbar-inner:has(.tp-macro-alert:not([hidden])) .tp-macro-alert { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0 9px; }
+html.tsc-desktop.tp-desktop .topbar-inner:has(.tp-macro-alert:not([hidden])) .tp-macro-alert-text { font-size: 11.5px; min-width: 0; letter-spacing: 0; }
+@media (max-width: 1280px) { html.tsc-desktop.tp-desktop .tp-macro-alert { max-width: 100%; } }
