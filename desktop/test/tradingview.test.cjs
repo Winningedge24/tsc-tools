@@ -46,7 +46,11 @@ test('desktop wiring: persistent partition, webview guard, preload API', () => {
   const preload = fs.readFileSync(path.join(__dirname, '..', 'src', 'platform-preload.cjs'), 'utf8');
   for (const fn of ['openTradingViewLogin', 'getTradingViewStatus', 'signOutTradingView']) assert.ok(preload.includes(fn), fn);
   const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'tradeportal-desktop.js'), 'utf8');
-  assert.match(ui, /partition", "persist:tradingview"/);
+  // Dashboard chart is public-only: no embedded "My TradingView" <webview> / chart-mode toggle.
+  assert.doesNotMatch(ui, /createElement("webview")/);
+  assert.doesNotMatch(ui, /tp-cc-tvmode|My TradingView|tp-chart-mode-v1/);
+  const browser = fs.readFileSync(path.join(__dirname, '..', 'src', 'platform-browser.cjs'), 'utf8');
+  assert.ok(browser.includes("if (key === 'tradingview') return tv.TV_PARTITION;"));
   assert.match(ui, /TradingView Login/);
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8'), /tradeportal-desktop\.js/);
 });

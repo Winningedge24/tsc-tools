@@ -588,36 +588,12 @@ html.tsc-desktop.tp-desktop .tp-crypto-cmc:hover { text-decoration:underline; }
 html.tsc-desktop.tp-desktop .tp-modal-rowactions { display:inline-flex; align-items:center; gap:8px; }
 html.tsc-desktop.tp-desktop .tp-modal-rowlabel { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
-/* Synced TradingView: sidebar entry + Public | My TradingView chart toggle (desktop only) */
+/* Synced TradingView: sidebar entry status dot (desktop only) */
 html.tsc-desktop.tp-desktop .tp-side-tv .tp-side-tv-dot { width:7px; height:7px; border-radius:50%; margin-left:auto; flex:none; background:#3b3f63; box-shadow:none; }
 html.tsc-desktop.tp-desktop .tp-side-tv.is-synced .tp-side-tv-dot { background:#34d399; box-shadow:0 0 8px rgba(52,211,153,.75); }
 html.tsc-desktop.tp-desktop .tp-side-tv.is-synced span { color:#a7f3d0; }
 html.tsc-desktop.tp-desktop .tp-cc-chart-right { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-left:auto; }
-html.tsc-desktop.tp-desktop .tp-cc-tvmode { display:inline-flex; padding:2px; gap:2px; border-radius:8px; background:#0d0f1e; border:1px solid rgba(139,92,246,.32); }
-html.tsc-desktop.tp-desktop .tp-cc-tvmode[hidden], html.tsc-desktop.tp-desktop .tp-cc-tf[hidden] { display:none; }
-html.tsc-desktop.tp-desktop .tp-cc-tvmode-btn { display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border:0; border-radius:6px; font:600 11.5px/1 inherit; color:#a5a9d6; background:#13172d; cursor:pointer; white-space:nowrap; }
-html.tsc-desktop.tp-desktop .tp-cc-tvmode-btn:hover { color:#fff; background:#1a1e3a; }
-html.tsc-desktop.tp-desktop .tp-cc-tvmode-btn.on { color:#fff; background:linear-gradient(90deg,#6d28d9,#7c3aed 60%,#0891b2); box-shadow:0 0 12px rgba(124,58,237,.4); }
-html.tsc-desktop.tp-desktop .tp-cc-tvmode-dot { width:6px; height:6px; border-radius:50%; background:#3b3f63; }
-html.tsc-desktop.tp-desktop .tp-cc-tvmode-btn.is-synced .tp-cc-tvmode-dot { background:#34d399; box-shadow:0 0 7px rgba(52,211,153,.8); }
-html.tsc-desktop.tp-desktop .tp-cc-mine-tools { display:flex; align-items:center; justify-content:flex-end; gap:6px; margin:-2px 0 6px; }
-html.tsc-desktop.tp-desktop .tp-cc-mine-tools[hidden], html.tsc-desktop.tp-cc-mine-card[hidden], html.tsc-desktop.tp-desktop .tp-cc-mine-card[hidden], html.tsc-desktop .tp-tv-chart[hidden] { display:none; }
-html.tsc-desktop.tp-desktop .tp-cc-mine-badge { margin-right:auto; font-size:11px; font-weight:650; color:#a7f3d0; }
-html.tsc-desktop.tp-desktop .tp-cc-mine-tool { padding:3px 8px; border-radius:6px; font:600 11px/1.2 inherit; color:#c4b5fd; background:#13172d; border:1px solid rgba(139,92,246,.3); cursor:pointer; }
-html.tsc-desktop.tp-desktop .tp-cc-mine-tool:hover { color:#fff; border-color:rgba(34,211,238,.5); }
 html.tsc-desktop.tp-desktop .tp-cc-chart-wrap { position:relative; }
-html.tsc-desktop.tp-desktop webview.tp-tv-mine { display:flex; width:100%; height:100%; min-height:365px; background:#0b0d1a; }
-html.tsc-desktop.tp-desktop .tp-cc-mine-card { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:18px; background:radial-gradient(120% 100% at 50% 0%, #131634 0%, #0b0d1a 60%, #070812 100%); }
-html.tsc-desktop.tp-desktop .tp-cc-mine-inner { display:flex; flex-direction:column; align-items:center; text-align:center; gap:10px; max-width:380px; padding:22px 24px; border-radius:14px; background:#0d0f1e; border:1px solid rgba(139,92,246,.38); box-shadow:0 0 28px rgba(124,58,237,.18); }
-html.tsc-desktop.tp-desktop .tp-cc-mine-icon { display:flex; align-items:center; justify-content:center; width:42px; height:42px; border-radius:12px; color:#67e8f9; background:#13172d; border:1px solid rgba(34,211,238,.35); }
-html.tsc-desktop.tp-desktop .tp-cc-mine-icon svg { width:22px; height:22px; }
-html.tsc-desktop.tp-desktop .tp-cc-mine-inner h3 { margin:0; color:#f5f6ff; font-size:15px; font-weight:750; }
-html.tsc-desktop.tp-desktop .tp-cc-mine-inner p { margin:0; color:#b9bde0; font-size:12.5px; line-height:1.5; }
-html.tsc-desktop.tp-desktop .tp-cc-mine-signin { padding:9px 18px; border-radius:9px; font:700 12.5px/1 inherit; color:#fff; background:linear-gradient(90deg,#7c3aed,#6d28d9 55%,#0891b2); border:1px solid rgba(34,211,238,.5); box-shadow:0 0 16px rgba(124,58,237,.45); cursor:pointer; }
-html.tsc-desktop.tp-desktop .tp-cc-mine-signin:hover { filter:brightness(1.12); }
-html.tsc-desktop.tp-desktop .tp-cc-mine-signin:disabled { opacity:.6; cursor:progress; }
-html.tsc-desktop.tp-desktop .tp-cc-mine-back { padding:2px; border:0; background:transparent; color:#a5a9d6; font:600 11.5px/1.2 inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
-html.tsc-desktop.tp-desktop .tp-cc-mine-back:hover { color:#67e8f9; }
 
 /* Native Multi-Panel Trading Workspace (desktop only, Photo 3 obsidian-dark design) */
 html.tsc-desktop.tp-desktop.tp-browser-active,
