@@ -13,6 +13,8 @@ const URL='https://uerrtweedpjnputjvjub.supabase.co';
 const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
 const publish=process.argv.includes('--publish');
 const open=process.argv.includes('--open');
+const skinsOnly=process.argv.includes('--skins-only');
+if(skinsOnly&&open)throw Error('Cannot open the drop in skins-only mode');
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const entries=[];
 if(open&&!publish)throw Error('--open requires --publish');
@@ -36,7 +38,7 @@ async function checked(url,options){
   if(!r.ok)throw Error('Cloud request failed: '+r.status+' '+(await r.text()).slice(0,200));
   return r;
 }
-for(const e of entries){
+for(const e of entries.filter(e=>!skinsOnly||(!e.path.startsWith("liquidated/")&&/\/(wallpaper-hq|widget-frame|preview-hq)\.webp$/.test(e.path)))){
   const path='/storage/v1/object/rift-art/'+e.path;
   // Immutable versioned paths. Re-running never overwrites approved art.
   const existing=await fetch(URL+'/storage/v1/object/public/rift-art/'+e.path);
@@ -49,6 +51,7 @@ for(const e of entries){
   }
   console.log('Verified',e.path);
 }
+if(skinsOnly){console.log("New founder skin assets verified. Catalog and drop unchanged.");process.exit(0);}
 for(const id of manifest.ids){
   const digest=hash(entries.filter(e=>e.path.startsWith(id+'/v'+manifest.version+'/')&&!e.path.endsWith('/preview.webp')&&!/\/(wallpaper(?:-hq)?|widget-frame|title|preview-hq)\.webp$/.test(e.path)).map(e=>e.digest).join(':'));
   const r=await checked('/rest/v1/rift_catalog?id=eq.'+id+'&asset_version=eq.'+manifest.version,{

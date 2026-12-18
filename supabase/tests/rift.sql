@@ -62,6 +62,14 @@ begin
  perform set_config('request.jwt.claim.sub',a::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
  if public.rift_equip('liquidated')->'appearance' is distinct from '{"premium":false,"animated":false}'::jsonb then raise exception 'preferences did not survive equip'; end if;
+ -- Separate preference rows for each equipped founder skin.
+ state:=public.rift_equip('cosmic-huss');
+ if state->'appearance' is distinct from '{"premium":true,"animated":true}'::jsonb then raise exception 'preferences crossed skins'; end if;
+ perform public.rift_set_appearance(false,true);
+ if public.rift_state()->'appearance' is distinct from '{"premium":false,"animated":true}'::jsonb then raise exception 'founder preference write failed'; end if;
+ if public.rift_equip('liquidated')->'appearance' is distinct from '{"premium":false,"animated":false}'::jsonb then raise exception 'liquidated preferences changed'; end if;
+ if public.rift_equip('cosmic-huss')->'appearance' is distinct from '{"premium":false,"animated":true}'::jsonb then raise exception 'founder preferences not retained'; end if;
+ if (select name from public.rift_catalog where id='starlight-muse') <> 'Waifu' then raise exception 'waifu display name not updated'; end if;
  state:=public.rift_equip(null);
  if state->'equipped'<>'null'::jsonb then raise exception 'unequip failed'; end if;
 end $$;

@@ -9,7 +9,7 @@ const root=path.resolve(__dirname,'..');
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage']});
  const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
  const fixtureItem={id:'cosmic-huss',name:'Cosmic Huss',edition:'The Celestial King',accent:'#b66afa',asset_version:1,exclusive:true,published:true};
- const catalog=['cosmic-huss','67-glitch','black-diamond','sakura','liquidated','starlight-muse','dink-dynasty'].map((id,i)=>({...fixtureItem,id,name:['Cosmic Huss','67','Black Diamond','Sakura','Liquidated','Starlight Muse','Dink Dynasty'][i]}));
+ const catalog=['cosmic-huss','67-glitch','black-diamond','sakura','liquidated','starlight-muse','dink-dynasty'].map((id,i)=>({...fixtureItem,id,name:['Cosmic Huss','67','Black Diamond','Sakura','Liquidated','Waifu','Dink Dynasty'][i]}));
  const server={credits:300,owned:[],equipped:null,receipts:new Map(),unknownOnce:true,drawCalls:0,enabled:false,appearance:{premium:true,animated:true}};
  const initialUid='11111111-aaaa-4000-8000-111111111111';
  const snapshot=uid=>({credits:uid===initialUid?server.credits:0,bank_returned:0,price:100,enabled:server.enabled,remaining:7-server.owned.length,
@@ -27,7 +27,7 @@ const root=path.resolve(__dirname,'..');
      return {data};
    }
    if(name==='rift_set_appearance'){
-     if(uid!==initialUid||server.equipped?.id!=='liquidated')return {error:{message:'not owned'}};
+     if(uid!==initialUid||!server.equipped)return {error:{message:'not owned'}};
      server.appearance={premium:args.p_premium,animated:args.p_animated};return {data:server.appearance};
    }
    if(name==='rift_equip'){server.equipped=server.owned.find(x=>x.id===args.p_cosmetic_id)||null;return {data:snapshot(uid)};}
@@ -155,11 +155,32 @@ const root=path.resolve(__dirname,'..');
  await page.evaluate(()=>window.testSetAccount(null));
  await page.waitForFunction(()=>!document.documentElement.classList.contains('tp-rift-liquidated'));
  assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundImage.includes('wallpaper-hq.webp')),false);
- server.equipped={...fixtureItem,ownership_id:'test-ownership'};
- await page.evaluate(uid=>window.testSetAccount(uid),initialUid);
- await page.waitForFunction(()=>document.querySelector('.rift-equipped-frame'));
- assert.equal(await page.locator('html').evaluate(e=>e.classList.contains('tp-rift-liquidated')),false);
- console.log('Liquidated dashboard wallpaper, opaque chart, signout cleanup, and other cosmetics unchanged passed.');
+ // All new skins share appearance controls, have distinct wallpaper and motion, and leave chart colors intact.
+ server.appearance={premium:true,animated:true};
+ for(const skin of catalog.filter(x=>x.id!=='liquidated')){
+   server.equipped={...skin,ownership_id:'test-ownership'};
+   await page.goto('https://winningedge24.github.io/tsc-tools/skin-test.html');
+   await page.waitForFunction(id=>document.documentElement.dataset.riftSkin===id,skin.id);
+   assert.equal(await page.locator('.rift-equipped-frame').count(),0);
+   assert.match(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundImage),new RegExp(skin.id+'/v1/wallpaper-hq'));
+   assert.match(await page.locator('.tp-cc-card').first().evaluate(e=>getComputedStyle(e,'::after').borderImageSource),new RegExp(skin.id+'/v1/widget-frame'));
+   assert.equal(await page.locator('.rift-skin-title-text').textContent(),skin.name);
+   await page.waitForFunction(()=>document.querySelector('.rift-skin-motion')?.getAnimations({subtree:true}).filter(a=>a.playState==='running').length===3);
+   assert.equal(await page.locator('.tp-cc-chart-wrap').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(14, 14, 20)');
+   await page.screenshot({path:'/tmp/rift-'+skin.id+'-dashboard.png'});
+   await page.goto('https://winningedge24.github.io/tsc-tools/games/rift.html');
+   await page.click('[data-rift-tab="inventory"]');
+   await page.waitForFunction(()=>document.documentElement.classList.contains('tp-rift-premium'));
+   await page.uncheck('#rift-premium');await page.waitForFunction(()=>!document.documentElement.classList.contains('tp-rift-premium'));
+   await page.uncheck('#rift-animated');await page.waitForFunction(()=>!document.documentElement.classList.contains('tp-rift-animated'));
+   await page.goto('https://winningedge24.github.io/tsc-tools/skin-other.html');
+   await page.waitForFunction(id=>document.documentElement.dataset.riftSkin===id,skin.id);
+   assert.equal(await page.locator('.rift-skin-motion').count(),0);
+   assert.equal(await page.locator('.tp-cc-card').first().evaluate(e=>getComputedStyle(e,'::after').borderImageSource),'none');
+   assert.match(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundImage),new RegExp(skin.id+'/v1/wallpaper-hq'));
+   await page.evaluate(()=>window.testSetAccount(null));await page.waitForFunction(()=>!document.documentElement.dataset.riftSkin);
+   server.appearance={premium:true,animated:true};
+ }
+ console.log('All 7 founder skins: native wallpaper, opaque charts, independent border and motion toggles, account cleanup passed.');
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});
-

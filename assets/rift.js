@@ -15,9 +15,11 @@
     if (!item || !ID.test(item.id) || !FILES.includes(kind) || !Number.isInteger(item.asset_version) || item.asset_version < 1) return "";
     return BASE + item.id + "/v" + item.asset_version + "/" + kind + ".webp";
   }
-  // Only Liquidated has opted into a full dashboard skin; other releases retain their frames.
-  function dashboardSkin(item) { return item && item.id==="liquidated" && item.asset_version===1; }
-  function skinArt(item,kind) { return dashboardSkin(item)&&["wallpaper-hq","widget-frame","title","preview-hq"].includes(kind)?BASE+"liquidated/v1/"+kind+".webp":""; }
+  // Founders retain stable ownership IDs; the displayed name may change.
+  var FOUNDERS=["cosmic-huss","67-glitch","black-diamond","liquidated","sakura","starlight-muse","dink-dynasty"];
+  function dashboardSkin(item) { return !!(item && FOUNDERS.includes(item.id) && item.asset_version===1); }
+  function displayName(item) { return item.id==="starlight-muse"?"Waifu":item.name; }
+  function skinArt(item,kind) { return dashboardSkin(item)&&(["wallpaper-hq","widget-frame","preview-hq"].includes(kind)||(kind==="title"&&item.id==="liquidated"))?BASE+item.id+"/v1/"+kind+".webp":""; }
   function wallpaper(item) { return skinArt(item,"wallpaper-hq"); }
   function appearance(value) { return {premium:!value||value.premium!==false,animated:!value||value.animated!==false}; }
   function previewAsset(item) { return skinArt(item,"preview-hq")||asset(item,"preview"); }
@@ -66,7 +68,8 @@
       try { if(id) win.sessionStorage.setItem("tp-rift-pending:"+uid,id);else win.sessionStorage.removeItem("tp-rift-pending:"+uid); } catch (_) {}
     }
     function clearVisuals() {
-      html.classList.remove("tp-rift-equipped","tp-rift-liquidated","tp-rift-premium","tp-rift-animated");["--rift-accent","--rift-frame","--rift-wallpaper","--rift-widget-frame"].forEach(function(v){html.style.removeProperty(v);});
+      html.classList.remove("tp-rift-equipped","tp-rift-skin","tp-rift-liquidated","tp-rift-premium","tp-rift-animated");["--rift-accent","--rift-frame","--rift-wallpaper","--rift-widget-frame"].forEach(function(v){html.style.removeProperty(v);});
+      delete html.dataset.riftSkin;
       if(skinMotion)skinMotion.remove();skinMotion=null;
       if(skinTitle)skinTitle.remove();skinTitle=null;
       if(frame) frame.remove();frame=null;
@@ -94,8 +97,10 @@
       html.classList.add("tp-rift-equipped");
       html.style.setProperty("--rift-accent",item.accent);
       if(dashboardSkin(item)) {
-        html.classList.add("tp-rift-liquidated");
-        html.style.setProperty("--rift-wallpaper",'url("'+wallpaper(item)+'"),url("'+BASE+'liquidated/v1/wallpaper.webp")');
+        html.classList.add("tp-rift-skin");
+        html.dataset.riftSkin=item.id;
+        if(item.id==="liquidated")html.classList.add("tp-rift-liquidated");
+        html.style.setProperty("--rift-wallpaper",'url("'+wallpaper(item)+'")'+(item.id==="liquidated"?',url("'+BASE+'liquidated/v1/wallpaper.webp")':""));
         applyAppearance(item);
       }else{
         html.style.setProperty("--rift-frame",'url("'+asset(item,"frame")+'")');
@@ -112,8 +117,13 @@
         if(titleHost&&(!skinTitle||!skinTitle.isConnected||skinTitle.parentNode!==titleHost)){
           if(skinTitle)skinTitle.remove();
           skinTitle=node("div","rift-skin-title"+(host?"":" rift-skin-title-compact"));
-          var titleImg=node("img");titleImg.alt="Liquidated 1/1";titleImg.decoding="async";titleImg.src=skinArt(item,"title");
-          skinTitle.appendChild(titleImg);titleHost.appendChild(skinTitle);
+          if(item.id==="liquidated"){
+            var titleImg=node("img");titleImg.alt="Liquidated 1/1";titleImg.decoding="async";titleImg.src=skinArt(item,"title");
+            skinTitle.appendChild(titleImg);
+          }else{
+            skinTitle.append(node("span","rift-skin-title-text",displayName(item)),node("span","rift-skin-title-edition","1/1"));
+          }
+          titleHost.appendChild(skinTitle);
         }
       }
       if(host&&!dashboardSkin(item)&&(!ornament||!ornament.isConnected)) {
@@ -139,10 +149,10 @@
     }
     function card(item,owned) {
       var el=node("article","rift-item"),pic=node("img","rift-preview");
-      pic.alt=item.name+" cosmetic preview";pic.loading="lazy";pic.decoding="async";
+      pic.alt=displayName(item)+" cosmetic preview";pic.loading="lazy";pic.decoding="async";
       if(item.published!==false||owned) pic.src=previewAsset(item);
       el.appendChild(pic);
-      var details=node("div","rift-item-details"),title=node("strong","rift-item-name",item.name),label=node("span","rift-edition",item.exclusive?"1/1":"Standard");
+      var details=node("div","rift-item-details"),title=node("strong","rift-item-name",displayName(item)),label=node("span","rift-edition",item.exclusive?"1/1":"Standard");
       details.append(title,label);el.appendChild(details);
       if(owned) {
         var eq=state&&state.equipped&&state.equipped.id===item.id;
@@ -273,7 +283,7 @@
       if(revealTimer)win.clearTimeout(revealTimer);revealTimer=null;revealing=false;
       $("rift-portal").classList.remove("is-drawing","is-revealing");
       $("rift-reward").style.removeProperty("background-image");
-      $("rift-result-name").textContent=result.name;$("rift-result-edition").textContent=result.edition;
+      $("rift-result-name").textContent=displayName(result);$("rift-result-edition").textContent=result.edition;
       $("rift-result-rarity").textContent=result.exclusive?"1/1 · Exclusive":"Collectible";
       $("rift-result-id").textContent="Ownership ID: "+result.ownership_id;
       $("rift-result-image").src=previewAsset(result);

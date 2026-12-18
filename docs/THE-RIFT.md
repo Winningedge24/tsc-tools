@@ -3,7 +3,7 @@
 This feature is desktop-only. The existing TradePortals homepage, account auth,
 credit ledger, chart widgets, native trading workspace and profile remain the
 sources of truth. The seven design previews are **Cosmic Huss**, **67: Glitch in
-the Universe**, **Black Diamond**, **Liquidated**, **Sakura**, **Starlight Muse**
+the Universe**, **Black Diamond**, **Liquidated**, **Sakura**, **Waifu**
 and **Dink Dynasty** (revised smiling champion).
 
 ## Deployment gate (do not merge a live drop without these checks)
@@ -88,3 +88,20 @@ each account still receives at most one copy of that design. Catalog and
 inventory RPCs use keyset pagination, 50 entries at a time; no library of
 10,000 images is downloaded upfront. Future theme creation is intentional
 art direction, not automatically recoloring the exclusive artworks.
+
+## Founders premium upgrade
+All seven founders share the native full-page skin renderer. The new migration
+`0014_rift_founders_skins.sql` extends the existing per-owner, per-cosmetic
+preference table and renames the display label to Waifu, preserving the stable
+`starlight-muse` ID, ownership, inventory, price, and supply. New artwork is
+only additive under each existing v1 cloud path; existing published assets
+remain unchanged. The art-only wallpaper and transparent widget cutouts are
+compiled with `scripts/build-rift-skins.mjs`. The total cloud manifest is
+under 5 MiB and only equipped art is loaded on native pages; no wallpaper
+video or per-frame JavaScript is used. Three bounded compositor animations
+pause on hidden pages and honor reduced motion. Disable premium borders or
+motion independently from the inventory.
+Before releasing: apply migration 0014, publish and verify the new files with
+`node scripts/publish-rift-art.mjs --publish --skins-only`, and run the
+Rift renderer and packaged desktop CI. This upload mode does not modify
+catalog publication, prices, ownership, digests, or drop availability.

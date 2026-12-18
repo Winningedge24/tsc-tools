@@ -185,6 +185,96 @@
       "path": "liquidated/v1/preview-hq.webp",
       "bytes": 146918,
       "sha256": "f6d9c94ad40f907f4c020b01def17af049984964f35fea0c704c25693a17f7a7"
+    },
+    {
+      "path": "cosmic-huss/v1/wallpaper-hq.webp",
+      "bytes": 186202,
+      "sha256": "2ca36776d71dba842a101870c5edba2de67b02fcace944cd99c900be210a1db0"
+    },
+    {
+      "path": "cosmic-huss/v1/widget-frame.webp",
+      "bytes": 22250,
+      "sha256": "084bd55e638d1ddb715c3325833ef94c4e80373ad4aa1c34d17c5a8b25c7039f"
+    },
+    {
+      "path": "cosmic-huss/v1/preview-hq.webp",
+      "bytes": 141692,
+      "sha256": "1021b9d3dd42b283bf83deb592471590f64c9360fa76d250b3b63b24f297d548"
+    },
+    {
+      "path": "67-glitch/v1/wallpaper-hq.webp",
+      "bytes": 162334,
+      "sha256": "eedc4654758a76b1d69dd9ecd976a9f027907d846c0b2efde1c6841d215ba95f"
+    },
+    {
+      "path": "67-glitch/v1/widget-frame.webp",
+      "bytes": 19014,
+      "sha256": "cd6fd037b990d219d1df8ca65d894181dad1b5ec368dbbc77be44ad5f94a9439"
+    },
+    {
+      "path": "67-glitch/v1/preview-hq.webp",
+      "bytes": 119248,
+      "sha256": "01024f399c8d00a5b60d90390243074d737c02ffc4cf0b4de30bebc0a3d85908"
+    },
+    {
+      "path": "black-diamond/v1/wallpaper-hq.webp",
+      "bytes": 120074,
+      "sha256": "52f2ed9926bae413d3bdeae01426ff2e651dd15cbe973d3738e3086e5b684ad8"
+    },
+    {
+      "path": "black-diamond/v1/widget-frame.webp",
+      "bytes": 15116,
+      "sha256": "6cdffa9e385ab3b99a541f36df931968cf5b18f3d3b3c780543c9b59a1eb65e6"
+    },
+    {
+      "path": "black-diamond/v1/preview-hq.webp",
+      "bytes": 112070,
+      "sha256": "0eb45195ba064b9611c7d5ce68d23b0a48e6592425f8b157a7647739c1e98d9d"
+    },
+    {
+      "path": "sakura/v1/wallpaper-hq.webp",
+      "bytes": 182582,
+      "sha256": "8f00776a0d28ad1ee2f9edf314eee749e34c773d711c914f822b210860309f0c"
+    },
+    {
+      "path": "sakura/v1/widget-frame.webp",
+      "bytes": 17734,
+      "sha256": "c4dfdbee01231e45a9c32836ea4e8fca12bb31843619954b576e200f397c13d4"
+    },
+    {
+      "path": "sakura/v1/preview-hq.webp",
+      "bytes": 124862,
+      "sha256": "0166f903228c7cc42859159233beb9a793a6530789a2908dba44975f346b702b"
+    },
+    {
+      "path": "starlight-muse/v1/wallpaper-hq.webp",
+      "bytes": 189638,
+      "sha256": "f6ab10a07e1fc8e58c3a5ff1021724ea19880544ee6349f036ff6096cdcd1cd7"
+    },
+    {
+      "path": "starlight-muse/v1/widget-frame.webp",
+      "bytes": 19318,
+      "sha256": "e996352fb05f4149a8674acba82b6c06185336a6357062937d903a9f268054a4"
+    },
+    {
+      "path": "starlight-muse/v1/preview-hq.webp",
+      "bytes": 80618,
+      "sha256": "aaccadfe151056b0facbc032edebe8cb3bb179ae86e7f807b05daf9235bfc885"
+    },
+    {
+      "path": "dink-dynasty/v1/wallpaper-hq.webp",
+      "bytes": 152554,
+      "sha256": "53ae5426435f1412dfacb20b962d4b0d0a99137f9d8e4a35f569183ad62f3198"
+    },
+    {
+      "path": "dink-dynasty/v1/widget-frame.webp",
+      "bytes": 19700,
+      "sha256": "409c6942d102eeaa07d20dcac7c1859c4feface9f2b4efa0dc825ca33876fb11"
+    },
+    {
+      "path": "dink-dynasty/v1/preview-hq.webp",
+      "bytes": 140118,
+      "sha256": "0f1931abadaf6688489c9ab810b1cb28f3c4b40543bfbecc71b96bc3c4bf3117"
     }
   ]
 }
