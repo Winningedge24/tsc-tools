@@ -71,6 +71,8 @@ contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
     saveNamedLayout: name => ipcRenderer.invoke('tsc:browser-save-layout', typeof name === 'string' ? name.slice(0, 48) : ''),
     applySavedLayout: id => ipcRenderer.invoke('tsc:browser-apply-layout', typeof id === 'string' ? id.slice(0, 64) : ''),
     deleteSavedLayout: id => ipcRenderer.invoke('tsc:browser-delete-layout', typeof id === 'string' ? id.slice(0, 64) : ''),
+    swapTabs: (tabIdA, tabIdB) => ipcRenderer.invoke('tsc:browser-swap-tabs', { tabIdA: typeof tabIdA === 'string' ? tabIdA.slice(0, 64) : '', tabIdB: typeof tabIdB === 'string' ? tabIdB.slice(0, 64) : '' }),
+    reorderTabs: ids => ipcRenderer.invoke('tsc:browser-reorder-tabs', Array.isArray(ids) ? ids.filter(id => typeof id === 'string').slice(0, 64).map(id => id.slice(0, 64)) : []),
     sendHotkey: (tabId, accelerator) => ipcRenderer.invoke('tsc:browser-send-hotkey', { tabId: typeof tabId === 'string' ? tabId.slice(0, 64) : '', accelerator: typeof accelerator === 'string' ? accelerator.slice(0, 48) : '' }),
     onState: callback => {
       if (typeof callback !== 'function') return () => {};

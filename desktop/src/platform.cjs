@@ -457,6 +457,8 @@ function createPlatform({ openData, openReplay, root }) {
     'tsc:browser-save-layout': name => platformBrowser.saveNamedLayout(typeof name === 'string' ? name : ''),
     'tsc:browser-apply-layout': id => platformBrowser.applySavedLayout(typeof id === 'string' ? id : ''),
     'tsc:browser-delete-layout': id => platformBrowser.deleteSavedLayout(typeof id === 'string' ? id : ''),
+    'tsc:browser-swap-tabs': opts => platformBrowser.swapTabs(opts && typeof opts.tabIdA === 'string' ? opts.tabIdA : '', opts && typeof opts.tabIdB === 'string' ? opts.tabIdB : ''),
+    'tsc:browser-reorder-tabs': ids => platformBrowser.reorderTabs(Array.isArray(ids) ? ids.filter(id => typeof id === 'string').slice(0, 64).map(id => id.slice(0, 64)) : []),
     'tsc:browser-send-hotkey': opts => platformBrowser.sendHotkey(opts && typeof opts.tabId === 'string' ? opts.tabId : '', opts && typeof opts.accelerator === 'string' ? opts.accelerator.slice(0, 48) : '')
   };
   for (const [channel, fn] of Object.entries(browserHandlers)) {

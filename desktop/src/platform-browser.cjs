@@ -1321,8 +1321,74 @@ function createPlatformBrowser(options = {}) {
     return { ok: true, tabId, accelerator: parsed.accelerator };
   }
 
+  // Write every used platform session's cookies + DOM storage to disk so broker
+  // logins survive restarts. Safe no-op when the session API is unavailable.
+  function flushSessions() {
+    if (!session || typeof session.fromPartition !== 'function') return [];
+    const flushed = [];
+    for (const partition of Array.from(configuredPartitions)) {
+      try {
+        const ses = session.fromPartition(partition);
+        if (!ses) continue;
+        if (typeof ses.flushStorageData === 'function') {
+          const r = ses.flushStorageData();
+          if (r && typeof r.catch === 'function') r.catch(() => {});
+        }
+        if (ses.cookies && typeof ses.cookies.flushStore === 'function') {
+          const r = ses.cookies.flushStore();
+          if (r && typeof r.catch === 'function') r.catch(() => {});
+        }
+        flushed.push(partition);
+      } catch {}
+    }
+    return flushed;
+  }
+
+  // Swap two panels' positions in the layout without touching their WebContentsViews.
+  function swapTabs(tabIdA, tabIdB) {
+    if (!restored) restoreTabs();
+    const a = typeof tabIdA === 'string' ? tabs.find(t => t.id === tabIdA) : null;
+    const b = typeof tabIdB === 'string' ? tabs.find(t => t.id === tabIdB) : null;
+    if (!a || !b) return { ok: false, error: 'Tab not found.', state: getState() };
+    if (a !== b) {
+      const i = tabs.indexOf(a);
+      const j = tabs.indexOf(b);
+      tabs[i] = b;
+      tabs[j] = a;
+      saveTabsNow();
+      syncViewVisibility();
+      broadcast();
+    }
+    return { ok: true, state: getState() };
+  }
+
+  // Reorder panels: listed ids first (in the given order), then every other tab in its
+  // previous relative order. No WebContentsView is destroyed, recreated, or reloaded.
+  function reorderTabs(orderedIds) {
+    if (!restored) restoreTabs();
+    const ids = Array.isArray(orderedIds) ? orderedIds.filter(id => typeof id === 'string') : [];
+    const picked = [];
+    for (const id of ids) {
+      const t = tabs.find(x => x.id === id);
+      if (t && !picked.includes(t)) picked.push(t);
+    }
+    if (!picked.length) return { ok: false, error: 'No matching tabs.', state: getState() };
+    const rest = tabs.filter(t => !picked.includes(t));
+    const next = picked.concat(rest);
+    const changed = next.some((t, i) => t !== tabs[i]);
+    if (changed) {
+      tabs.length = 0;
+      for (const t of next) tabs.push(t);
+      saveTabsNow();
+      syncViewVisibility();
+      broadcast();
+    }
+    return { ok: true, changed, state: getState() };
+  }
+
   function dispose() {
     saveTabsNow();
+    flushSessions();
     while (tabs.length) {
       const tab = tabs.pop();
       destroyTabView(tab);
@@ -1359,6 +1425,9 @@ function createPlatformBrowser(options = {}) {
     applySavedLayout,
     deleteSavedLayout,
     saveTabsNow,
+    swapTabs,
+    reorderTabs,
+    flushSessions,
     dispose
   };
 }
