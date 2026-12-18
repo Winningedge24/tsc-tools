@@ -97,7 +97,7 @@
 #hof .idx.br{bottom:6px;right:9px;transform:rotate(180deg)}
 #hof .idx.red,#hof .idx.red i{color:#fb7185}
 #hof .cname{position:absolute;top:8px;left:34px;right:34px;text-align:center;font:800 10.5px system-ui;letter-spacing:2px;color:#b9a6f0}
-#hof .ctime{position:absolute;bottom:8px;left:34px;font:10px ui-monospace,monospace;color:#7f83ad}
+#hof .ctime{white-space:nowrap;position:absolute;bottom:8px;left:34px;font:10px ui-monospace,monospace;color:#7f83ad}
 #hof .pcard canvas{display:block;width:100%;height:100%}
 #hof .legmeta{position:absolute;top:7px;right:34px;font:700 10px system-ui;color:#8f93bd;letter-spacing:1px}
 
@@ -146,6 +146,10 @@
 #hof .short{background:linear-gradient(180deg,#451527,#2a0c18);border:1px solid #b0415f;color:#fda4af}
 #hof .hit{background:linear-gradient(180deg,#2c1d59,#1a1138);border:1px solid #8b5cf6;color:#ddd6fe}
 #hof .fold{background:linear-gradient(180deg,#0f2c3c,#0a1c28);border:1px solid #2aa7c4;color:#a5f3fc}
+#hof .skipn{background:linear-gradient(180deg,#1d2230,#10131c);border:1px solid #6b7280;color:#d1d5db}
+#hof .actions button.skipn{min-width:200px}
+#hof .toast{position:absolute;z-index:6;left:50%;top:46%;transform:translate(-50%,-50%);max-width:520px;padding:12px 20px;border-radius:14px;background:#0b0f14f2;border:1px solid #c9a24d99;color:#f1e3b8;font:700 14px system-ui;text-align:center;box-shadow:0 16px 40px #000c,0 0 24px #d4af3722;pointer-events:none}
+#hof .toast.smart{border-color:#34d39999;color:#a7f3d0}
 #hof .deal{background:linear-gradient(180deg,#3a2c12,#221a0a);border:1px solid #c9a24d;color:#f1e3b8;min-width:260px}
 #hof .status{display:flex;justify-content:center;gap:10px;align-items:center;margin-bottom:10px;min-height:26px}
 #hof .pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font:750 12.5px system-ui;background:#101126;border:1px solid #3b3470;color:#ddd6fe}
@@ -165,7 +169,7 @@
 #hof .debrief li.bad{border-left-color:#fb7185}
 #hof .debrief li.warn{border-left-color:#fbbf24}
 #hof .debrief li.info{border-left-color:#22d3ee}
-#hof .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px}
+#hof .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:14px}
 #hof .stats div{padding:7px 11px;border-radius:12px;background:#0b0c16;border:1px solid #2a2742;color:#a7a9cf;font-size:11.5px}
 #hof .stats strong{display:block;color:#f4f1ff;font-size:16px;margin-top:1px}
 #hof details{margin-top:10px;padding:9px 14px;border-radius:14px;background:#0b0c16;border:1px solid #2a2742;color:#c9c7ea;font-size:13px}
@@ -292,7 +296,8 @@
 
       <div class="rail" id="hof-rail">
         <div class="status"><span class="pill" id="hof-pnl" hidden></span><button class="skipbtn" id="hof-skip" hidden>Skip ⏩</button></div>
-        <div class="actions" id="hof-entry"><button class="long" id="hof-long">↗ HIT LONG<small>L · enter long at Card 2 close</small></button><button class="short" id="hof-short">↘ HIT SHORT<small>S · enter short at Card 2 close</small></button></div>
+        <div class="actions" id="hof-entry"><button class="long" id="hof-long">↗ HIT LONG<small>L · enter long at Card 2 close</small></button><button class="short" id="hof-short">↘ HIT SHORT<small>S · enter short at Card 2 close</small></button><button class="skipn" id="hof-skipnoise">⊘ SKIP · NOISE<small>X / P · Skip · No Trade · 0 credits</small></button></div>
+        <div class="toast" id="hof-toast" role="status" hidden></div>
         <div class="actions" id="hof-decide" hidden><button class="hit" id="hof-hit">HIT (+12 BARS)<small id="hof-hit-note"></small></button><button class="fold" id="hof-fold">FOLD<small id="hof-fold-note"></small></button></div>
         <div class="actions" id="hof-nextdeal" hidden><button class="deal" id="hof-next">♠ DEAL NEW HAND</button></div>
       </div></div>
@@ -308,6 +313,7 @@
         <div>Early cuts<strong id="hof-st-cuts">0</strong></div>
         <div>Runners pressed<strong id="hof-st-runners">0</strong></div>
         <div>Discipline score<strong id="hof-st-disc">—</strong></div>
+        <div>Smart skips<strong id="hof-st-skips">0</strong></div>
         <div>Net credits<strong id="hof-st-net">0</strong></div>
       </div>
 
@@ -333,7 +339,7 @@ const desktop=true; /* credits wallet is used whenever it is present (desktop bu
 const wallet=()=>window.TscCredits||null;
 const savedKey='tsc-games-historical-dataset';
 let data=[],pool=[],source='',file=null,hand=null,epoch=0,authId=null,cloud=null,frame=0,animShown=0,skipAnim=false,busy=false,handSeq=0,step=0;
-let session={hands:0,cuts:0,runners:0,redDecisions:0,net:0};
+let session={hands:0,cuts:0,runners:0,redDecisions:0,net:0,skips:0,smartSkips:0};
 const uid=()=>authId&&authId!=='guest'?authId:null;
 const halfKey=()=>'tsc-hit-or-fold-quarters-v1:'+(uid()||'guest');
 let mode='beginner',modeChosen=false,csvReady=false,scenBag=[];
@@ -373,18 +379,21 @@ function renderCredits(){
  el('st-hands').textContent=session.hands;
  el('st-cuts').textContent=session.cuts;
  el('st-runners').textContent=session.runners;
+ el('st-skips').textContent=session.smartSkips||0;
  el('st-disc').textContent=session.redDecisions?Math.round(100*session.cuts/session.redDecisions)+'%':'—';
  el('st-net').textContent=E.fmt(session.net);
 }
 
+const LEFT_GUTTER=66; // fits full 5-digit prices such as 21458.52 at 10.5–11px monospace
+function sharedNow(){return E.sharedScale(hand.bars,animShown,animShown>0&&hand.side?[hand.entry]:[])}
 function setupCtx(){return hand?hand.bars.slice(0,E.SETUP_BARS):[]}
 let kp=null, fullEma=[];
 function drawCard(canvas,from,to){
  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio||1;if(!w||!hand)return;
  canvas.width=w*dpr;canvas.height=h*dpr;const c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
  const setup=setupCtx(),bars=setup.slice(from,to),n=bars.length;
- const lo=Math.min(...bars.map(b=>b.low)),hi=Math.max(...bars.map(b=>b.high)),pad=(hi-lo)*.16||1;
- const L=lo-pad,H=hi+pad,left=54,right=6,step=Math.max(4,(w-right-left-4)/n),x=i=>left+4+(i+.5)*step,y=v=>10+(H-v)/(H-L)*(h-26);
+ const sc=sharedNow();
+ const L=sc.lo,H=sc.hi,left=LEFT_GUTTER,right=6,step=Math.max(4,(w-right-left-4)/n),x=i=>left+4+(i+.5)*step,y=v=>10+(H-v)/(H-L)*(h-26);
  c.clearRect(0,0,w,h);c.font='11px ui-monospace,monospace';c.textBaseline='middle';
  for(let i=0;i<4;i++){const v=L+(H-L)*i/3;c.strokeStyle='#1c1d3a';c.beginPath();c.moveTo(left,y(v));c.lineTo(w-right,y(v));c.stroke();c.fillStyle='#8b8db8';c.textAlign='right';c.fillText(v.toFixed(2),left-5,y(v))}
  for(const lv of kp.levels){if(lv.price<L||lv.price>H)continue;c.setLineDash([5,4]);c.strokeStyle=lv.kind==='resistance'?'#fb718599':'#34d39999';c.lineWidth=1.2;c.beginPath();c.moveTo(left,y(lv.price));c.lineTo(w-right,y(lv.price));c.stroke();c.setLineDash([]);c.fillStyle=lv.kind==='resistance'?'#fb7185':'#34d399';c.textAlign='right';c.fillText(lv.kind==='resistance'?'R':'S',left-5,y(lv.price)-8)}
@@ -413,8 +422,8 @@ function drawLeg(canvas,leg,count){
  const start=E.SETUP_BARS+(leg-1)*E.LEG_BARS,prev=hand.bars[start-1];
  const legBars=hand.bars.slice(start,start+E.LEG_BARS),shownBars=legBars.slice(0,Math.max(0,count));
  const pool=legBars.concat([prev]);
- const lo=Math.min(...pool.map(b=>b.low),hand.entry),hi=Math.max(...pool.map(b=>b.high),hand.entry),pad=(hi-lo)*.14||1;
- const L=lo-pad,H=hi+pad,left=54,right=6,n=12,step=Math.max(4,(w-right-left-4)/n),x=i=>left+4+(i+.5)*step,y=v=>10+(H-v)/(H-L)*(h-24);
+ const sc=sharedNow();
+ const L=sc.lo,H=sc.hi,left=LEFT_GUTTER,right=6,n=12,step=Math.max(4,(w-right-left-4)/n),x=i=>left+4+(i+.5)*step,y=v=>10+(H-v)/(H-L)*(h-24);
  c.clearRect(0,0,w,h);c.font='10.5px ui-monospace,monospace';c.textBaseline='middle';
  for(let i=0;i<4;i++){const v=L+(H-L)*i/3;c.strokeStyle='#1c1d3a';c.beginPath();c.moveTo(left,y(v));c.lineTo(w-right,y(v));c.stroke();c.fillStyle='#9a9dc6';c.textAlign='right';c.fillText(v.toFixed(2),left-5,y(v))}
  // entry line across the card
@@ -438,6 +447,7 @@ function drawReveal(shown){
   if(leg>1)legCanvas(leg);
   drawLeg(legCanvas(leg),leg,Math.min(E.LEG_BARS,shown-(leg-1)*E.LEG_BARS));
  }
+ updateBadges();
 }
 function resetLegCards(){
  el('extra-cards').replaceChildren();
@@ -485,15 +495,36 @@ function nextScenario(){
 function deal(){
  if(mode==='beginner'){
   const key=nextScenario(),sc=E.beginnerScenario(key,1+Math.floor(Math.random()*100000));
-  hand=E.newHand('b'+Date.now().toString(36)+'-'+(++handSeq),sc.bars,'beginner',key);
+  hand=E.newHand('b'+Date.now().toString(36)+'-'+(++handSeq),sc.bars,'beginner',key);step=300000;
   return showDealt('Beginner chart · '+sc.name);
  }
  if(!data.length)throw Error('Load a CSV for Live Tape, or switch to Beginner Charts.');
  if(!pool.length){const w=E.windows(data);pool=w.pool.slice();step=w.step}
  if(!pool.length)throw Error('This CSV needs at least 72 consecutive bars. Choose a longer dataset.');
- const i=Math.floor(Math.random()*pool.length),start=pool[i];pool[i]=pool[pool.length-1];pool.pop();
- hand=E.newHand('h'+Date.now().toString(36)+'-'+(++handSeq),data.slice(start,start+E.WINDOW),'live');
+ let bars=null;
+ while(pool.length&&!bars){
+  const i=Math.floor(Math.random()*pool.length),start=pool[i];pool[i]=pool[pool.length-1];pool.pop();
+  const candidate=data.slice(start,start+E.WINDOW);
+  if(E.validHandWindow(candidate,step))bars=candidate;
+ }
+ if(!bars)throw Error('This CSV needs at least 72 consecutive bars with no session gaps. Choose a longer dataset.');
+ hand=E.newHand('h'+Date.now().toString(36)+'-'+(++handSeq),bars,'live');
  showDealt();
+}
+function handStep(){return step||E.inferStep(hand.bars)||300000}
+function updateBadges(){
+ if(!hand)return;
+ const st=handStep();
+ el('c1').textContent=E.cardBadge(hand.bars,0,12,st);el('c2').textContent=E.cardBadge(hand.bars,12,24,st);
+ const legs=Math.max(1,Math.ceil(animShown/E.LEG_BARS));
+ for(let leg=1;leg<=Math.min(legs,E.MAX_LEGS);leg++){
+  const card=leg===1?el('reveal'):document.getElementById('hof-legcard-'+(leg+2));
+  if(!card)continue;
+  let b=card.querySelector('.cbadge');
+  if(!b){b=document.createElement('span');b.className='ctime cbadge';card.querySelector('.face.front').appendChild(b)}
+  const from=E.SETUP_BARS+(leg-1)*E.LEG_BARS;
+  b.textContent=E.cardBadge(hand.bars,from,from+E.LEG_BARS,st);
+ }
 }
 function showDealt(label){
  hand.wager=0;hand.practice=true;
@@ -502,7 +533,7 @@ function showDealt(label){
  fullEma=E.ema(hand.bars.map(b=>b.close),9);
  animShown=0;
  resetLegCards();el('settle').hidden=true;el('decide').hidden=true;el('nextdeal').hidden=true;el('entry').hidden=false;el('pnl').hidden=true;el('skip').hidden=true;
- el('c1').textContent=tstr(hand.bars[0].time)+' UTC';el('c2').textContent=tstr(hand.bars[12].time)+' UTC';
+ updateBadges();
  el('hand-label').textContent='Your move · pick a wager, then Hit Long or Hit Short';
  renderChips();renderCredits();redraw();
 }
@@ -557,6 +588,22 @@ async function afterLeg(){
  el('hand-label').textContent=d.state+' · Hit or Fold?';
  if(!hand.practice&&E.color(hand)==='red'&&!hand.countedRed){hand.countedRed=true;session.redDecisions++;saveSession()}
 }
+let toastTimer=0;
+function showToast(msg,smart){
+ const t=el('toast');t.textContent=msg;t.classList.toggle('smart',!!smart);t.hidden=false;
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true},2600);
+}
+function skipNoise(){
+ if(!hand||hand.phase!=='deal'||busy)return;
+ const before=balance();
+ const r=E.skipResult(hand);
+ session.skips=(session.skips||0)+1;if(r.smart)session.smartSkips=(session.smartSkips||0)+1;
+ saveSession();renderCredits();
+ showToast(r.message,r.smart);
+ try{deal()}catch(e){el('hand-label').textContent=e.message}
+ if(balance()!==before)console.warn('Skip must not change credits');
+}
+el('skipnoise').onclick=skipNoise;
 async function fold(){
  if(!hand||hand.phase!=='decide'||busy)return;busy=true;
  try{E.fold(hand);el('decide').hidden=true;await finish()}finally{busy=false}
@@ -664,7 +711,7 @@ el('skip').onclick=()=>{skipAnim=true};
 document.addEventListener('keydown',ev=>{
  if(el('panel').hidden||ev.repeat||ev.target.matches('input,textarea,select,[contenteditable]'))return;
  const k=ev.key.toLowerCase();
- if(hand&&hand.phase==='deal'){if(k==='l')el('long').click();if(k==='s')el('short').click();if(/^[0-5]$/.test(k)){const b=el('chips').children[+k];if(b&&!b.disabled)b.click()}}
+ if(hand&&hand.phase==='deal'){if(k==='l')el('long').click();if(k==='s')el('short').click();if(k==='x'||k==='p')el('skipnoise').click();if(/^[0-5]$/.test(k)){const b=el('chips').children[+k];if(b&&!b.disabled)b.click()}}
  else if(hand&&hand.phase==='decide'){if(k==='h')el('hit').click();if(k==='f')el('fold').click()}
  else if(hand&&hand.phase==='reveal'&&k===' '){skipAnim=true}
  if(ev.key==='Enter'&&!el('settle').hidden){ev.preventDefault();el('next').click()}

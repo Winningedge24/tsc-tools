@@ -315,3 +315,72 @@ test('UI: Hit or Fold page, engine, mode toggle, dark styling, Games card', () =
   assert.doesNotMatch(html, /background:\s*(#fff\b|#ffffff\b|white\b)/i);
   assert.match(read('games', 'index.html'), /href="hit-or-fold\.html"/);
 });
+
+// ---------- Timeframe continuity, shared scale, Skip · Noise ----------
+test('live windows reject session/overnight gaps anywhere across Card 1, Card 2 and the reveal cards', () => {
+  const bars = barsFrom(ramp(200, 100, 0.5));
+  const clean = E.windows(bars);
+  assert.ok(clean.pool.length > 0);
+  for (const start of clean.pool) assert.ok(E.validHandWindow(bars.slice(start, start + 72), clean.step));
+  // inject a 60-minute overnight gap at index 100
+  const gapped = bars.map((b, i) => ({ ...b, time: b.time + (i >= 100 ? 3600000 : 0) }));
+  const w = E.windows(gapped);
+  for (const start of w.pool) {
+    const win = gapped.slice(start, start + 72);
+    assert.ok(!(start < 100 && start + 72 > 100), 'window spanning the gap must be rejected');
+    assert.ok(E.validHandWindow(win, w.step));
+  }
+  assert.equal(E.contiguous(gapped, 300000, 95, 105), false);
+  assert.equal(E.contiguous(gapped, 300000, 101, 150), true);
+});
+
+test('every Beginner scenario is one continuous 5m timeframe across all cards', () => {
+  for (const k of E.SCENARIO_KEYS) {
+    const s = E.beginnerScenario(k, 5);
+    assert.ok(E.validHandWindow(s.bars, 300000), k);
+    for (let c = 0; c < 6; c++) assert.equal(s.bars.slice(c * 12, c * 12 + 12).length, 12);
+  }
+});
+
+test('card badges show the exact timeframe and contiguous ranges', () => {
+  const bars = barsFrom(ramp(72, 100, 0.5));
+  const b1 = E.cardBadge(bars, 0, 12, 300000), b2 = E.cardBadge(bars, 12, 24, 300000), b3 = E.cardBadge(bars, 24, 36, 300000);
+  assert.match(b1, /^5m · \d\d:\d\d–\d\d:\d\d UTC$/);
+  const end = s => s.split('–')[1].replace(' UTC',''), start = s => s.split('–')[0].split(' · ')[1];
+  assert.equal(end(b1), start(b2));
+  assert.equal(end(b2), start(b3));
+});
+
+test('shared Y-axis scale covers Card 1 + Card 2 (and revealed cards) together', () => {
+  const s = E.beginnerScenario('pullback_long', 3);
+  const setup = E.sharedScale(s.bars, 0);
+  const all = s.bars.slice(0, 24);
+  assert.ok(setup.lo <= Math.min(...all.map(b => b.low)) && setup.hi >= Math.max(...all.map(b => b.high)));
+  const c1 = s.bars.slice(0, 12), c2 = s.bars.slice(12, 24);
+  // both cards map a price to the same relative height because they use the same lo/hi
+  const rel = v => (setup.hi - v) / (setup.hi - setup.lo);
+  assert.ok(rel(c1[11].close) >= 0 && rel(c2[0].open) <= 1);
+  const revealed = E.sharedScale(s.bars, 12, [s.bars[23].close]);
+  const withReveal = s.bars.slice(0, 36);
+  assert.ok(revealed.lo <= Math.min(...withReveal.map(b => b.low)) && revealed.hi >= Math.max(...withReveal.map(b => b.high)));
+  const html = read('games', 'hit-or-fold.html');
+  assert.match(html, /function sharedNow\(\)\{return E\.sharedScale/);
+  assert.doesNotMatch(html, /const lo=Math\.min\(\.\.\.bars\.map\(b=>b\.low\)\)/);
+  assert.match(html, /LEFT_GUTTER=66/);
+});
+
+test('Skip · Noise: zero credit delta, smart-skip detection on chop/extended, neutral on clean setups', () => {
+  const chop = E.skipResult({ bars: E.beginnerScenario('chop', 3).bars });
+  assert.equal(chop.delta, 0); assert.equal(chop.smart, true); assert.match(chop.message, /Good pass — choppy noise/);
+  const ext = E.skipResult({ bars: E.beginnerScenario('extended_up', 3).bars });
+  assert.equal(ext.delta, 0); assert.equal(ext.smart, true);
+  const clean = E.skipResult({ bars: E.beginnerScenario('pullback_long', 3).bars });
+  assert.equal(clean.delta, 0); assert.equal(clean.smart, false); assert.equal(clean.message, 'Passed — dealing a fresh hand.');
+  const html = read('games', 'hit-or-fold.html');
+  assert.match(html, /id="hof-skipnoise"/);
+  assert.match(html, /SKIP · NOISE/);
+  assert.match(html, /k==='x'\|\|k==='p'/);
+  const skipFn = html.slice(html.indexOf('function skipNoise(){'), html.indexOf("el('skipnoise').onclick"));
+  assert.doesNotMatch(skipFn, /applyHalf/);
+  assert.match(skipFn, /deal\(\)/);
+});
