@@ -80,8 +80,9 @@ jobs:
           node -e '
             const fs = require("fs");
             const [version, tag, name, size, sha256, repo] = process.argv.slice(1);
-            const manifest = { version, tag_name: tag, name, size: Number(size), sha256,
-              url: "https://github.com/" + repo + "/releases/download/" + tag + "/" + encodeURIComponent(name) };
+            const assetName = name.replace(/\s+/g, ".");
+            const manifest = { version, tag_name: tag, name: assetName, size: Number(size), sha256,
+              url: "https://github.com/" + repo + "/releases/download/" + tag + "/" + encodeURIComponent(assetName) };
             fs.writeFileSync("latest.json", JSON.stringify(manifest, null, 2) + "\n");
           ' "0.1.$GITHUB_RUN_NUMBER" "$tag" "$exe" "$(stat -c%s "$exe")" "$(sha256sum "$exe" | cut -d" " -f1)" "$GH_REPO"
           cat latest.json
