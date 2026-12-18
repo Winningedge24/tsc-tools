@@ -283,6 +283,9 @@ function createPlatformBrowser(options = {}) {
   let ratios = { col: 0.56, leftRow: 0.5, rightRow: 0.5 };
   let legacyBounds = { x: 224, y: 136, width: 1000, height: 700 };
   let panelBounds = {};
+  // True once the renderer has sent a per-panel bounds map via setPanelBounds. An empty
+  // explicit map means "no panel should be shown" (e.g. + Add step 1), NOT the legacy fallback.
+  let panelBoundsExplicit = false;
   let saveTimer = null;
   let restored = false;
 
@@ -665,7 +668,7 @@ function createPlatformBrowser(options = {}) {
       const m = tabs.find(t => t.id === maximizedTabId && !t.minimized && !t.detached && !t.error);
       return m ? new Set([m.id]) : new Set();
     }
-    const hasExplicitMap = Object.keys(panelBounds).length > 0;
+    const hasExplicitMap = panelBoundsExplicit;
     if (hasExplicitMap) {
       const out = new Set();
       for (const t of tabs) {
@@ -916,6 +919,7 @@ function createPlatformBrowser(options = {}) {
       if (n && n.width > 0 && n.height > 0) clean[id] = n;
     }
     panelBounds = clean;
+    panelBoundsExplicit = true;
     syncViewVisibility();
     return { ok: true, count: Object.keys(clean).length };
   }
@@ -925,6 +929,7 @@ function createPlatformBrowser(options = {}) {
     if (!next) return { ok: false, error: 'Invalid bounds.' };
     legacyBounds = next;
     panelBounds = {};
+    panelBoundsExplicit = false;
     syncViewVisibility();
     return { ok: true, bounds: next };
   }

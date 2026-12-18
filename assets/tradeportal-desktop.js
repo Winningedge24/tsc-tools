@@ -3731,6 +3731,7 @@
 
       if (addFlow && !panels.length) {
         var ph = el("div", "tp-ws-pane is-empty tp-add-placeholder");
+        ph.style.flex = "1 1 0%"; // full-width Add stage (no leftover column width)
         var phHead = el("div", "tp-ws-pane-head");
         phHead.appendChild(el("span", "tp-ws-pane-empty-lbl", addFlow.busy ? "Opening…" : "New platform"));
         ph.appendChild(phHead);
