@@ -162,7 +162,6 @@
     return w;
   }
   /* ---------- Synced TradingView (persistent persist:tradingview session) ---------- */
-  var TV_MODE_KEY = "tp-chart-mode-v1";
   var TV_CHART_HOME = "https://www.tradingview.com/chart/";
   var tvState = { signedIn: false, known: false, listeners: [] };
   function tvBridge() {
@@ -1107,7 +1106,6 @@
     function updateChart() {
       symCode.textContent = activeSymbol;
       if (chartFrame.getAttribute("src") !== tvAdvancedChartUrl(activeSymbol, activeInterval)) chartFrame.src = tvAdvancedChartUrl(activeSymbol, activeInterval);
-      if (typeof renderChartMode === "function") renderChartMode();
       tfBar.querySelectorAll("button").forEach(function (b) {
         b.classList.toggle("on", b.getAttribute("data-iv") === activeInterval);
       });
@@ -1126,118 +1124,14 @@
       b.addEventListener("click", function () { activeInterval = tf.iv; updateChart(); });
       tfBar.appendChild(b);
     });
-    // Public | My TradingView segmented toggle (desktop only, persisted)
-    var modeBar = el("div", "tp-cc-tvmode");
-    modeBar.setAttribute("role", "tablist");
-    modeBar.setAttribute("aria-label", "Chart source");
-    var modePublic = el("button", "tp-cc-tvmode-btn", "Public");
-    var modeMine = el("button", "tp-cc-tvmode-btn", "My TradingView");
-    [modePublic, modeMine].forEach(function (b) { b.type = "button"; b.setAttribute("role", "tab"); modeBar.appendChild(b); });
-    modeMine.appendChild(el("i", "tp-cc-tvmode-dot"));
-    var chartMode = readJSON(TV_MODE_KEY) === "mine" ? "mine" : "public";
-    var mineView = null;
-    var mineSrc = "";
-    var mineCard = el("div", "tp-cc-mine-card");
-    mineCard.hidden = true;
-    var mineInner = el("div", "tp-cc-mine-inner");
-    var mineIcon = el("div", "tp-cc-mine-icon");
-    mineIcon.appendChild(svg(ICON.tv));
-    mineInner.appendChild(mineIcon);
-    mineInner.appendChild(el("h3", "", "My TradingView"));
-    mineInner.appendChild(el("p", "", "Sign in once to sync your TradingView indicators, drawings, layouts, and paid live data."));
-    var mineSignIn = el("button", "tp-cc-mine-signin", "Sign In to TradingView");
-    mineSignIn.type = "button";
-    mineSignIn.addEventListener("click", function () { openTradingViewLogin(mineSignIn); });
-    mineInner.appendChild(mineSignIn);
-    var mineBack = el("button", "tp-cc-mine-back", "Switch back to Public Chart");
-    mineBack.type = "button";
-    mineBack.addEventListener("click", function () { setChartMode("public"); });
-    mineInner.appendChild(mineBack);
-    mineCard.appendChild(mineInner);
-    var mineTools = el("div", "tp-cc-mine-tools");
-    mineTools.hidden = true;
-    var mineBadge = el("span", "tp-cc-mine-badge", "TradingView: Synced");
-    var minePop = el("button", "tp-cc-mine-tool", "Pop Out ↗");
-    minePop.type = "button";
-    minePop.title = "Open your synced TradingView in its own window";
-    minePop.addEventListener("click", function () { openTradingViewLogin(null, { chart: true, symbol: activeSymbol, interval: activeInterval }); });
-    var mineOut = el("button", "tp-cc-mine-tool", "Sign out");
-    mineOut.type = "button";
-    mineOut.title = "Sign out of TradingView inside TradePortal";
-    mineOut.addEventListener("click", function () {
-      var b = tvBridge();
-      if (b && typeof b.signOutTradingView === "function") Promise.resolve(b.signOutTradingView()).then(function () { tvSetSignedIn(false); }, function () {});
-    });
-    mineTools.appendChild(mineBadge);
-    mineTools.appendChild(minePop);
-    mineTools.appendChild(mineOut);
-
-    function removeMineView() {
-      if (mineView && mineView.parentNode) mineView.parentNode.removeChild(mineView);
-      mineView = null;
-      mineSrc = "";
-    }
-    function renderChartMode() {
-      var mine = chartMode === "mine";
-      modePublic.classList.toggle("on", !mine);
-      modeMine.classList.toggle("on", mine);
-      modePublic.setAttribute("aria-selected", String(!mine));
-      modeMine.setAttribute("aria-selected", String(mine));
-      modeMine.classList.toggle("is-synced", tvState.signedIn);
-      modeBar.hidden = !tvBridge();
-      tfBar.hidden = mine;
-      if (!mine) {
-        chartFrame.hidden = false;
-        mineCard.hidden = true;
-        mineTools.hidden = true;
-        removeMineView();
-        return;
-      }
-      chartFrame.hidden = true;
-      if (!tvState.signedIn) {
-        mineCard.hidden = false;
-        mineTools.hidden = true;
-        removeMineView();
-        return;
-      }
-      mineCard.hidden = true;
-      mineTools.hidden = false;
-      var url = tvChartUrl(activeSymbol, activeInterval);
-      if (!mineView) {
-        mineView = document.createElement("webview");
-        mineView.className = "tp-tv-mine";
-        mineView.setAttribute("partition", "persist:tradingview");
-        mineView.setAttribute("allowpopups", "true");
-        mineView.setAttribute("src", url);
-        mineSrc = url;
-        chartWrap.appendChild(mineView);
-      } else if (mineSrc !== url) {
-        mineSrc = url;
-        try { if (typeof mineView.loadURL === "function" && mineView.getWebContentsId) mineView.loadURL(url); else mineView.setAttribute("src", url); }
-        catch (e) { mineView.setAttribute("src", url); }
-      }
-    }
-    function setChartMode(mode) {
-      chartMode = mode === "mine" ? "mine" : "public";
-      writeJSON(TV_MODE_KEY, chartMode);
-      if (chartMode === "mine") tvRefreshStatus().then(renderChartMode, renderChartMode);
-      renderChartMode();
-    }
-    modePublic.addEventListener("click", function () { setChartMode("public"); });
-    modeMine.addEventListener("click", function () { setChartMode("mine"); });
-    tvOnStatus(function () { renderChartMode(); });
 
     chartHead.appendChild(symLabel);
     var headRight = el("div", "tp-cc-chart-right");
-    headRight.appendChild(modeBar);
     headRight.appendChild(tfBar);
     chartHead.appendChild(headRight);
     chartWrap.appendChild(chartFrame);
-    chartWrap.appendChild(mineCard);
     chartPane.appendChild(chartHead);
-    chartPane.appendChild(mineTools);
     chartPane.appendChild(chartWrap);
-    renderChartMode();
 
     // Watchlist right pane (native dark table: no iframe, no horizontal scroll)
     var watchPane = el("div", "tp-cc-watch");
