@@ -1,0 +1,317 @@
+'use strict';
+// Run: cd desktop && npm test   (also: node --test desktop/test/hit-or-fold.test.cjs)
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const root = path.join(__dirname, '..', '..');
+// Always normalize Windows CRLF so multi-line checks behave the same on every OS.
+const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8').replace(/\r\n/g, '\n');
+const E = require(path.join(root, 'games', 'hit-or-fold-engine.js'));
+
+// Build a 72-bar hand from a list of closes; wicks are small unless overridden.
+function barsFrom(closes, wick = 0.5) {
+  return closes.map((c, i) => { const o = i ? closes[i - 1] : c; return { time: 1767623400000 + i * 300000, open: o, high: Math.max(o, c) + wick, low: Math.min(o, c) - wick, close: c, volume: 1 }; });
+}
+function ramp(n, from, step) { return Array.from({ length: n }, (_, i) => from + step * (i + 1)); }
+// setup 24 flat-ish bars ending at 100, then legs defined by the caller.
+function handWith(future, side, wager, mode) {
+  const setup = Array.from({ length: 24 }, (_, i) => 100 + (i % 2 ? 0.5 : -0.5));
+  const closes = setup.concat(future);
+  while (closes.length < 72) closes.push(closes[closes.length - 1]);
+  const h = E.newHand('t', barsFrom(closes), mode || 'live');
+  h.wager = wager; h.practice = wager === 0;
+  E.enter(h, side);
+  return h;
+}
+const flat = v => Array(12).fill(v);
+
+test('9 EMA uses alpha 0.2 and matches a manual calculation', () => {
+  const line = E.ema([10, 12, 11, 13], 9);
+  assert.equal(line[0], 10);
+  assert.ok(Math.abs(line[1] - (12 * 0.2 + 10 * 0.8)) < 1e-12);
+  assert.ok(Math.abs(line[2] - (11 * 0.2 + line[1] * 0.8)) < 1e-12);
+});
+
+test('key points mark swing highs/lows with HH/HL labels and support/resistance', () => {
+  const closes = [100, 102, 104, 106, 104, 102, 103, 105, 108, 110, 108, 106, 107, 109, 112, 114, 112, 110, 109, 111, 113, 112, 111, 110];
+  const kp = E.keyPoints(barsFrom(closes));
+  assert.ok(kp.marks.some(m => m.above), 'has swing highs');
+  assert.ok(kp.marks.some(m => !m.above), 'has swing lows');
+  assert.ok(kp.marks.every(m => typeof m.label === 'string' && m.label));
+  assert.ok(kp.levels.some(l => l.kind === 'resistance'));
+  assert.ok(kp.levels.some(l => l.kind === 'support'));
+  assert.ok(Array.isArray(kp.emaTouches));
+});
+
+test('windows only use consecutive bars and need 72 bars', () => {
+  const bars = barsFrom(ramp(100, 100, 1));
+  assert.equal(E.windows(bars).pool.length, 100 - 72 + 1);
+  assert.equal(E.windows(bars.slice(0, 71)).pool.length, 0);
+});
+
+test('no-wager practice: +1 credit on fold or after hits, never a penalty', () => {
+  let h = handWith(flat(95), 1, 0);
+  E.afterReveal(h); assert.equal(h.phase, 'decide');
+  E.fold(h); assert.equal(h.net, 1); assert.equal(h.returned, 1);
+  h = handWith(flat(95), 1, 0);
+  E.afterReveal(h); E.hit(h); E.afterReveal(h); assert.equal(h.phase, 'decide');
+  E.fold(h); assert.equal(h.net, 1); assert.equal(h.outcome, 'practice');
+});
+
+test('red Fold cuts the loss in half (-2.5 on 5) and returns half the wager', () => {
+  const h = handWith(flat(96), 1, 5);
+  E.afterReveal(h); assert.equal(E.color(h), 'red');
+  assert.match(E.describe(h).fold, /−2\.5/);
+  E.fold(h);
+  assert.equal(h.outcome, 'cut'); assert.equal(h.net, -2.5); assert.equal(h.returned, 2.5); assert.equal(h.earlyCut, true);
+});
+
+test('red Hit that stays red is a full bust (-5 on 5)', () => {
+  const h = handWith(flat(96).concat(flat(94)), 1, 5);
+  E.afterReveal(h); E.hit(h); E.afterReveal(h);
+  assert.equal(h.outcome, 'bust'); assert.equal(h.net, -5); assert.equal(h.returned, 0);
+});
+
+test('red Hit that recovers green offers the base win, Fold locks +0.5x', () => {
+  const h = handWith(flat(96).concat(flat(104)), 1, 5);
+  E.afterReveal(h); E.hit(h); E.afterReveal(h);
+  assert.equal(h.phase, 'decide'); assert.equal(h.greenLegs, 1);
+  E.fold(h); assert.equal(h.net, 2.5); assert.equal(h.returned, 7.5);
+});
+
+test('green Fold locks +0.5x (+2.5 on 5, 7.5 total back)', () => {
+  const h = handWith(flat(104), 1, 5);
+  E.afterReveal(h); assert.equal(E.color(h), 'green');
+  E.fold(h); assert.equal(h.outcome, 'win'); assert.equal(h.net, 2.5); assert.equal(h.returned, 7.5);
+});
+
+test('green Hit stacks +0.5x per green leg up to the +7.5 profit cap, then auto max win', () => {
+  const h = handWith(ramp(48, 100, 1), 1, 5);
+  E.afterReveal(h); assert.equal(h.greenLegs, 1);
+  E.hit(h); assert.equal(h.beStop, true); E.afterReveal(h);
+  assert.equal(h.phase, 'decide'); assert.equal(E.profitFor(h), 5);
+  E.hit(h); E.afterReveal(h);
+  assert.equal(h.outcome, 'max'); assert.equal(h.net, 7.5); assert.equal(h.returned, 12.5);
+});
+
+test('green Hit that reverses through entry is stopped at breakeven (0 net, wager back)', () => {
+  const h = handWith(flat(104).concat(flat(99)), 1, 5);
+  E.afterReveal(h); E.hit(h); E.afterReveal(h);
+  assert.equal(h.outcome, 'breakeven'); assert.equal(h.net, 0); assert.equal(h.returned, 5);
+});
+
+test('short side mirrors long: green when price falls', () => {
+  const h = handWith(flat(95), -1, 4);
+  E.afterReveal(h); assert.equal(E.color(h), 'green');
+  E.fold(h); assert.equal(h.net, 2);
+});
+
+test('odd wagers keep exact halves (wager 3: red fold -1.5, green fold +1.5)', () => {
+  let h = handWith(flat(96), 1, 3); E.afterReveal(h); E.fold(h); assert.equal(h.net, -1.5);
+  h = handWith(flat(104), 1, 3); E.afterReveal(h); E.fold(h); assert.equal(h.net, 1.5);
+});
+
+test('wager validation: 0..5 live, capped by balance', () => {
+  const h = E.newHand('v', barsFrom(ramp(72, 100, 0.1)), 'live');
+  assert.throws(() => E.placeWager(h, 6, 100));
+  assert.throws(() => E.placeWager(h, 3, 2));
+  assert.equal(E.placeWager(h, 0, 0).practice, true);
+});
+
+// ---------- Beginner Charts ----------
+test('Beginner Charts: deterministic textbook scenarios with 72 bars each', () => {
+  assert.ok(E.SCENARIO_KEYS.length >= 5);
+  for (const k of E.SCENARIO_KEYS) {
+    const a = E.beginnerScenario(k, 7), b = E.beginnerScenario(k, 7);
+    assert.equal(a.bars.length, 72, k);
+    assert.deepEqual(a.bars, b.bars, k + ' deterministic');
+    for (const bar of a.bars) assert.ok(bar.high >= Math.max(bar.open, bar.close) && bar.low <= Math.min(bar.open, bar.close), k + ' valid OHLC');
+  }
+});
+
+test('Beginner Charts: each archetype shows its textbook follow-through', () => {
+  const move = (k, idx) => { const s = E.beginnerScenario(k, 3); return s.bars[idx].close - s.bars[23].close; };
+  assert.ok(move('pullback_long', 35) > 0);
+  assert.ok(move('bounce_short', 35) < 0);
+  assert.ok(move('extended_up', 35) < 0, 'chasing an extended up leg snaps back');
+  assert.ok(move('extended_down', 35) > 0);
+  assert.ok(move('resistance_reject', 35) < 0);
+  assert.ok(move('support_bounce', 35) > 0);
+});
+
+function beginnerHand(key, side, wager, seed = 3) {
+  const s = E.beginnerScenario(key, seed);
+  const h = E.newHand('b', s.bars, 'beginner', key);
+  E.placeWager(h, wager, 100);
+  E.enter(h, side);
+  return h;
+}
+
+test('Beginner: wager is capped at 1 credit', () => {
+  const h = E.newHand('b', E.beginnerScenario('chop', 1).bars, 'beginner', 'chop');
+  assert.throws(() => E.placeWager(h, 2, 100));
+  assert.equal(E.placeWager(h, 1, 100).wager, 1);
+});
+
+test('Beginner: no wager earns +0.25 per completed hand, no penalty', () => {
+  const h = beginnerHand('extended_up', 1, 0);
+  E.afterReveal(h); E.fold(h);
+  assert.equal(h.outcome, 'practice'); assert.equal(h.net, 0.25); assert.equal(h.returned, 0.25);
+});
+
+test('Beginner: base win +0.5 on a 1-credit wager', () => {
+  const h = beginnerHand('pullback_long', 1, 1);
+  E.afterReveal(h); assert.equal(E.color(h), 'green');
+  E.fold(h); assert.equal(h.net, 0.5); assert.equal(h.returned, 1.5);
+});
+
+test('Beginner: green Hit stacks to a strict +1.0 profit cap', () => {
+  const h = beginnerHand('pullback_long', 1, 1);
+  E.afterReveal(h); assert.equal(E.profitFor(h), 0.5);
+  E.hit(h); E.afterReveal(h); // second green leg reaches the +1.0 cap -> auto max win
+  assert.ok(h.settled); assert.ok(h.net <= 1); assert.equal(h.net, 1);
+});
+
+test('Beginner: red Fold = -0.5, red Hit bust = -1.0', () => {
+  let h = beginnerHand('extended_up', 1, 1);
+  E.afterReveal(h); assert.equal(E.color(h), 'red');
+  E.fold(h); assert.equal(h.outcome, 'cut'); assert.equal(h.net, -0.5); assert.equal(h.returned, 0.5);
+  h = beginnerHand('extended_up', 1, 1);
+  E.afterReveal(h); E.hit(h); E.afterReveal(h);
+  assert.equal(h.outcome, 'bust'); assert.equal(h.net, -1); assert.equal(h.returned, 0);
+});
+
+test('Beginner: green Hit reversal stops at breakeven', () => {
+  const s = E.beginnerScenario('pullback_long', 3);
+  const bars = s.bars.map(b => ({ ...b }));
+  for (let i = 36; i < 48; i++) { bars[i].low = Math.min(bars[i].low, bars[23].close - 1); }
+  const h = E.newHand('b', bars, 'beginner', 'pullback_long');
+  E.placeWager(h, 1, 10); E.enter(h, 1); E.afterReveal(h); E.hit(h); E.afterReveal(h);
+  assert.equal(h.outcome, 'breakeven'); assert.equal(h.net, 0); assert.equal(h.returned, 1);
+});
+
+// ---------- fractional credits ----------
+test('quarter-chip ledger keeps 0.25/0.5 precision on an integer wallet', () => {
+  let wallet = 10, q = 0;
+  const apply = amt => { const r = E.splitQuarters(amt, q); wallet += r.whole; q = r.quarters; return wallet + q / 4; };
+  assert.equal(apply(0.25), 10.25);
+  assert.equal(apply(0.25), 10.5);
+  assert.equal(apply(0.25), 10.75);
+  assert.equal(apply(0.25), 11); assert.equal(q, 0);
+  // escrow 5, red fold returns 2.5
+  assert.equal(apply(-5), 6);
+  assert.equal(apply(2.5), 8.5); assert.equal(Number.isInteger(wallet), true);
+  // escrow 1 with only quarters? balance 8.5, escrow fine
+  assert.equal(apply(-1), 7.5);
+  // escrow that dips into saved quarters borrows one credit and keeps the rest
+  q = 1; wallet = 0; // 0.25 available
+  const r = E.splitQuarters(-1, q); assert.equal(r.whole, -1); assert.equal(r.quarters, 1);
+  for (const amt of [0.25, 0.5, 0.75, -0.25, -0.5, 2.5, 7.5, -5, 12.5]) {
+    for (let qq = 0; qq < 4; qq++) {
+      const s = E.splitQuarters(amt, qq);
+      assert.ok(Number.isInteger(s.whole)); assert.ok(s.quarters >= 0 && s.quarters <= 3);
+      assert.equal(s.whole + s.quarters / 4, qq / 4 + amt);
+    }
+  }
+});
+
+test('shared credits really are integers (tsc-credits.js floors balances)', () => {
+  const src = read('assets', 'tsc-credits.js');
+  assert.match(src, /function int\(n\) \{ n = Math\.floor\(Number\(n\)\)/);
+  assert.match(read('supabase', 'signal-rush.sql'), /credits int/);
+  const mig = read('supabase', 'migrations', '0012_hit_or_fold_credits.sql');
+  assert.match(mig, /p_delta int/);
+});
+
+function loadWallet() {
+  const m = new Map();
+  const win = { localStorage: { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) },
+    addEventListener() {}, dispatchEvent() {}, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o && o.detail; } },
+    document: { readyState: 'complete', documentElement: { classList: { contains: () => false } }, addEventListener() {}, querySelector: () => null } };
+  win.window = win; vm.createContext(win);
+  vm.runInContext(read('assets', 'tsc-credits.js'), win);
+  return win.TscCredits;
+}
+
+test('credits persistence: whole deltas go through the shared wallet idempotently', () => {
+  const w = loadWallet();
+  w.earn(10);
+  let q = 0;
+  const apply = (amt, id) => { const s = E.splitQuarters(amt, q); if (s.whole) w.applyDelta({ id: 'hof:' + id, delta: s.whole, reason: 'hit-or-fold' }); q = s.quarters; return w.get() + q / 4; };
+  assert.equal(apply(-5, 'h1:escrow'), 5);
+  assert.equal(apply(-5, 'h1:escrow'), 5, 'repeat escrow ignored');
+  assert.equal(apply(2.5, 'h1:settle'), 7.5);
+  assert.equal(apply(0.25, 'b1:settle'), 7.75);
+  assert.equal(apply(0.25, 'b2:settle'), 8);
+  assert.equal(w.get(), 8);
+});
+
+// ---------- Trade Debrief ----------
+function settled(closesFuture, side, wager, setupCloses, outcomeFn) {
+  const closes = setupCloses.concat(closesFuture);
+  while (closes.length < 72) closes.push(closes[closes.length - 1]);
+  const h = E.newHand('d', barsFrom(closes), 'live');
+  h.wager = wager; h.practice = wager === 0;
+  E.enter(h, side); E.afterReveal(h);
+  outcomeFn(h);
+  return h;
+}
+const keys = h => E.debrief(h).map(d => d.key);
+
+test('debrief flags a trend / 9 EMA mismatch', () => {
+  const setup = ramp(24, 120, -1); // steady decline, falling EMA, close below it
+  const h = settled(flat(setup[23] - 3), 1, 5, setup, x => E.fold(x));
+  assert.ok(keys(h).includes('trend'), JSON.stringify(E.debrief(h)));
+  assert.match(E.debrief(h).find(d => d.key === 'trend').text, /below a falling 9 EMA/);
+});
+
+test('debrief flags an extended impulse entry', () => {
+  const setup = ramp(16, 100, 0.3).concat(ramp(8, 105, 6));
+  const h = settled(flat(setup[23] - 5), 1, 5, setup, x => E.fold(x));
+  assert.ok(keys(h).includes('extended'), JSON.stringify(E.debrief(h)));
+});
+
+test('debrief flags choppy / noisy ranges', () => {
+  const setup = Array.from({ length: 24 }, (_, i) => 100 + (i % 2 ? 3 : -3));
+  const h = settled(flat(96), 1, 5, setup, x => E.fold(x));
+  assert.ok(keys(h).includes('chop'), JSON.stringify(E.debrief(h)));
+});
+
+test('debrief flags longing right under resistance', () => {
+  const s = E.beginnerScenario('resistance_reject', 3);
+  const h = E.newHand('d', s.bars, 'live');
+  h.wager = 5; E.enter(h, 1); E.afterReveal(h);
+  if (h.phase === 'decide') E.fold(h);
+  assert.ok(keys(h).includes('level'), JSON.stringify(E.debrief(h)));
+});
+
+test('debrief gives Fold/Hit discipline feedback', () => {
+  let h = handWith(flat(96), 1, 5); E.afterReveal(h); E.fold(h);
+  assert.match(E.debrief(h).find(d => d.key === 'discipline').text, /Disciplined cut/);
+  h = handWith(flat(96).concat(flat(94)), 1, 5); E.afterReveal(h); E.hit(h); E.afterReveal(h);
+  assert.match(E.debrief(h).find(d => d.key === 'discipline').text, /cost the full 5-credit wager/);
+  h = handWith(flat(104).concat(flat(99)), 1, 5); E.afterReveal(h); E.hit(h); E.afterReveal(h);
+  assert.match(E.debrief(h).find(d => d.key === 'discipline').text, /breakeven stop protected/);
+  h = handWith(ramp(12, 100, 1), 1, 5); E.afterReveal(h); E.fold(h);
+  assert.match(E.debrief(h).find(d => d.key === 'win').text, /Clean win/);
+  for (const x of [h]) assert.ok(E.debrief(x).length <= 3);
+});
+
+test('Beginner debrief leads with the scenario lesson', () => {
+  const h = beginnerHand('chop', 1, 0);
+  E.afterReveal(h); E.fold(h);
+  const d = E.debrief(h);
+  assert.equal(d[0].key, 'scenario'); assert.match(d[0].text, /Choppy/); assert.ok(d.length <= 3);
+});
+
+test('UI: Hit or Fold page, engine, mode toggle, dark styling, Games card', () => {
+  const html = read('games', 'hit-or-fold.html');
+  assert.match(html, /hit-or-fold-engine\.js/);
+  assert.match(html, /history\.js/);
+  assert.match(html, /backtest\/store\.js/);
+  assert.match(html, /Live Tape \(CSV\)/);
+  assert.match(html, /Beginner Charts/);
+  assert.match(html, /TRADE DEBRIEF/);
+  assert.match(html, /splitQuarters/);
+  assert.match(html, /hit_or_fold_credit_delta/);
+  assert.doesNotMatch(html, /background:\s*(#fff\b|#ffffff\b|white\b)/i);
+  assert.match(read('games', 'index.html'), /href="hit-or-fold\.html"/);
+});

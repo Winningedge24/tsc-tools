@@ -74,7 +74,7 @@ test('Liquidated preferences default on; other skins are unchanged',()=>{
  assert.deepEqual(appearance(null),{premium:true,animated:true});
  assert.deepEqual(appearance({premium:false,animated:false}),{premium:false,animated:false});
  for(const k of ['widget-frame','title','wallpaper-hq','preview-hq']){assert.match(skinArt(skin,k),new RegExp(k+'\\.webp$'));assert.equal(skinArt(item,k),'');}
- const sql=fs.readFileSync(path.join(root,'supabase/migrations/0012_rift_appearance.sql'),'utf8');
+ const sql=fs.readFileSync(path.join(root,'supabase/migrations/0013_rift_appearance.sql'),'utf8');
  assert.match(sql,/foreign key\(owner,cosmetic_id\) references public.rift_ownership/);
  assert.match(sql,/e.owner=uid and e.cosmetic_id='liquidated'/);
  assert.match(sql,/revoke all on public.rift_appearance from public,anon,authenticated/);
