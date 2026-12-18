@@ -50,32 +50,36 @@ test('exclusive claim SQL is transactional, server-priced, idempotent, ownership
  assert.match(sql,/order by random\(\) limit 1/);
  assert.match(sql,/revoke all on public.rift_drop,public.rift_catalog,public.rift_ownership,public.rift_equipped from public,anon,authenticated/i);
 });
-test('every approved art layer is present and the initial cloud asset budget is below 2 MiB',()=>{
+test('every approved art layer is present and the complete cloud asset budget is below 5 MiB',()=>{
  const manifest=require('../../rift-art/manifest.json');
  assert.equal(manifest.ids.length,7);
  const total=manifest.files.reduce((n,f)=>n+fs.statSync(path.join(root,'rift-art',f.path)).size,0);
- assert.ok(total<2*1024*1024);
- assert.equal(manifest.files.length,35);
+ assert.ok(total<5*1024*1024);
+ assert.equal(manifest.files.length,53);
  for(const id of manifest.ids)for(const layer of ['frame','ornament','avatar','preview'])assert.ok(fs.existsSync(path.join(root,'rift-art',id,'v1',layer+'.webp')));
 });
 
-test('Liquidated alone receives the cloud dashboard wallpaper and new preview',()=>{
- const skin={...item,id:'liquidated'};
- assert.equal(dashboardSkin(skin),true);assert.equal(dashboardSkin(item),false);
- assert.match(wallpaper(skin),/liquidated\/v1\/wallpaper-hq\.webp$/);
- assert.equal(wallpaper({...skin,asset_version:2}),'');assert.equal(wallpaper(item),'');
- assert.equal(previewAsset(skin),skinArt(skin,"preview-hq"));assert.equal(previewAsset(item),asset(item,'preview'));
- assert.ok(fs.existsSync(path.join(root,'rift-art/liquidated/v1/wallpaper-hq.webp')));
+test('all seven founder skins resolve their own cloud artwork; unknown designs use their normal frames',()=>{
+ const ids=require('../../rift-art/manifest.json').ids;
+ for(const id of ids){
+   const skin={...item,id};
+   assert.equal(dashboardSkin(skin),true);
+   for(const k of ['wallpaper-hq','widget-frame','preview-hq']){
+     assert.ok(skinArt(skin,k).endsWith('/'+id+'/v1/'+k+'.webp'));
+     assert.ok(fs.existsSync(path.join(root,'rift-art',id,'v1',k+'.webp')));
+   }
+   assert.equal(previewAsset(skin),skinArt(skin,'preview-hq'));
+ }
+ assert.equal(dashboardSkin({...item,id:'unknown'}),false);
+ assert.equal(wallpaper({...item,asset_version:2}),'');
+ assert.equal(previewAsset({...item,id:'unknown'}),asset({...item,id:'unknown'},'preview'));
 });
-
-
-test('Liquidated preferences default on; other skins are unchanged',()=>{
- const skin={...item,id:'liquidated'};
+test('appearance defaults on and updates are gated by current equipped ownership',()=>{
  assert.deepEqual(appearance(null),{premium:true,animated:true});
  assert.deepEqual(appearance({premium:false,animated:false}),{premium:false,animated:false});
- for(const k of ['widget-frame','title','wallpaper-hq','preview-hq']){assert.match(skinArt(skin,k),new RegExp(k+'\\.webp$'));assert.equal(skinArt(item,k),'');}
- const sql=fs.readFileSync(path.join(root,'supabase/migrations/0013_rift_appearance.sql'),'utf8');
- assert.match(sql,/foreign key\(owner,cosmetic_id\) references public.rift_ownership/);
- assert.match(sql,/e.owner=uid and e.cosmetic_id='liquidated'/);
- assert.match(sql,/revoke all on public.rift_appearance from public,anon,authenticated/);
+ const sql=fs.readFileSync(path.join(root,'supabase/migrations/0014_rift_founders_skins.sql'),'utf8');
+ assert.match(sql,/e.owner=uid and e.cosmetic_id in/);
+ assert.match(sql,/values\(uid,equipped_id,p_premium,p_animated\)/);
+ assert.match(sql,/name='Waifu'.*id='starlight-muse'/);
+ assert.match(sql,/revoke all on function public.rift_set_appearance/);
 });
