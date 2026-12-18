@@ -483,3 +483,104 @@ test('Workspace polish: main.cjs enables dark nativeTheme and OverlayScrollbar b
   const pbSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'platform-browser.cjs'), 'utf8');
   assert.doesNotMatch(pbSrc, /insertCSS|executeJavaScript/, 'no injection into third-party sites');
 });
+
+test('Order Hotkeys: parseAccelerator normalizes modifiers and keys and rejects invalid shortcuts', () => {
+  const p = pb.parseAccelerator;
+  assert.equal(typeof p, 'function');
+  assert.deepEqual(p('Shift+B'), { accelerator: 'Shift+B', keyCode: 'B', modifiers: ['shift'], char: 'B' });
+  assert.deepEqual(p('shift + s'), { accelerator: 'Shift+S', keyCode: 'S', modifiers: ['shift'], char: 'S' });
+  assert.deepEqual(p('Ctrl+Shift+F'), { accelerator: 'Ctrl+Shift+F', keyCode: 'F', modifiers: ['control', 'shift'], char: null });
+  assert.deepEqual(p('Alt+X'), { accelerator: 'Alt+X', keyCode: 'X', modifiers: ['alt'], char: null });
+  assert.deepEqual(p('b'), { accelerator: 'B', keyCode: 'B', modifiers: [], char: 'b' });
+  assert.deepEqual(p('7'), { accelerator: '7', keyCode: '7', modifiers: [], char: '7' });
+  assert.equal(p('F1').keyCode, 'F1');
+  assert.equal(p('f12').accelerator, 'F12');
+  assert.equal(p('Escape').keyCode, 'Escape');
+  assert.deepEqual(p('Space'), { accelerator: 'Space', keyCode: 'Space', modifiers: [], char: ' ' });
+  assert.deepEqual(p('Shift+Space').modifiers, ['shift']);
+  for (const bad of ['', '   ', null, undefined, 42, 'Shift+', 'Ctrl+Shift', 'Bogus', 'F25', 'Shift+Shift+B', 'Ctrl+A+B', 'javascript:alert(1)', '<script>']) {
+    assert.equal(p(bad), null, 'should reject ' + JSON.stringify(bad));
+  }
+});
+
+test('Order Hotkeys: sendHotkey focuses the target panel and dispatches native keyDown/char/keyUp without reloads or script injection', () => {
+  const mock = createMockElectron();
+  const mainWin = new mock.MockBrowserWindow();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-hotkeys-test-'));
+  const manager = pb.createPlatformBrowser({
+    getWindow: () => mainWin,
+    stateFile: path.join(tmpDir, 'platform-tabs.json'),
+    electron: mock.electron,
+    chromeVersion: '134.0.0.0'
+  });
+  const t1 = manager.openTab({ platformKey: 'topstepx', name: 'TopstepX', url: 'https://www.topstepx.com/login' }).tab;
+  const t2 = manager.openTab({ platformKey: 'tradingview', name: 'TradingView', url: 'https://www.tradingview.com/chart/' }).tab;
+  manager.setLayout('three');
+  manager.setPanelBounds({
+    [t1.id]: { x: 232, y: 142, width: 650, height: 700 },
+    [t2.id]: { x: 890, y: 142, width: 530, height: 340 }
+  });
+
+  const wc1 = mock.createdViews[0].webContents;
+  const wc2 = mock.createdViews[1].webContents;
+  for (const wc of [wc1, wc2]) {
+    wc.events = [];
+    wc.focused = 0;
+    wc.injected = 0;
+    wc.focus = () => { wc.focused += 1; };
+    wc.sendInputEvent = ev => { wc.events.push(JSON.parse(JSON.stringify(ev))); };
+    wc.executeJavaScript = () => { wc.injected += 1; return Promise.resolve(); };
+    wc.insertCSS = () => { wc.injected += 1; return Promise.resolve(''); };
+  }
+  const loadsBefore = [wc1.loadCount, wc2.loadCount, wc1.reloaded, wc2.reloaded];
+
+  const res = manager.sendHotkey(t1.id, 'Shift+B');
+  assert.deepEqual(res, { ok: true, tabId: t1.id, accelerator: 'Shift+B' });
+  assert.equal(wc1.focused, 1);
+  assert.deepEqual(wc1.events, [
+    { type: 'keyDown', keyCode: 'B', modifiers: ['shift'] },
+    { type: 'char', keyCode: 'B', modifiers: ['shift'] },
+    { type: 'keyUp', keyCode: 'B', modifiers: ['shift'] }
+  ]);
+  assert.equal(wc2.events.length, 0, 'other panels must not receive the keystroke');
+
+  wc1.events = [];
+  assert.equal(manager.sendHotkey(t1.id, 'ctrl+shift+f').accelerator, 'Ctrl+Shift+F');
+  assert.deepEqual(wc1.events.map(e => e.type), ['keyDown', 'keyUp'], 'no char event with Ctrl/Alt/Meta');
+  assert.deepEqual(wc1.events[0].modifiers, ['control', 'shift']);
+
+  wc1.events = [];
+  manager.sendHotkey(t1.id, 'q');
+  assert.deepEqual(wc1.events[1], { type: 'char', keyCode: 'q', modifiers: [] });
+
+  wc2.events = [];
+  assert.equal(manager.sendHotkey(t2.id, 'F5').ok, true);
+  assert.deepEqual(wc2.events.map(e => e.type), ['keyDown', 'keyUp']);
+
+  // Rejections
+  assert.equal(manager.sendHotkey(t1.id, '').ok, false);
+  assert.equal(manager.sendHotkey(t1.id, 'NotAKey').ok, false);
+  assert.equal(manager.sendHotkey('tab-missing', 'Shift+B').ok, false);
+  assert.equal(manager.sendHotkey('', 'Shift+B').ok, false);
+  assert.equal(manager.sendHotkey(undefined, 'Shift+B').ok, false);
+
+  assert.equal(wc1.injected + wc2.injected, 0, 'never injects JS/CSS into broker pages');
+  assert.deepEqual([wc1.loadCount, wc2.loadCount, wc1.reloaded, wc2.reloaded], loadsBefore, 'sending hotkeys never reloads views');
+
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'platform-browser.cjs'), 'utf8');
+  const fn = src.slice(src.indexOf('function sendHotkey('), src.indexOf('function dispose() {'));
+  assert.ok(fn.includes('sendInputEvent'));
+  assert.doesNotMatch(fn, /executeJavaScript|insertCSS|\.click\(/);
+  manager.dispose();
+});
+
+test('Order Hotkeys: preload & IPC wiring for tsc:browser-send-hotkey', () => {
+  const preload = fs.readFileSync(path.join(__dirname, '..', 'src', 'platform-preload.cjs'), 'utf8');
+  const platform = fs.readFileSync(path.join(__dirname, '..', 'src', 'platform.cjs'), 'utf8');
+  assert.match(preload, /sendHotkey: \(tabId, accelerator\) => ipcRenderer\.invoke\('tsc:browser-send-hotkey'/);
+  assert.match(platform, /'tsc:browser-send-hotkey': opts => platformBrowser\.sendHotkey/);
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'tradeportal-desktop.js'), 'utf8');
+  assert.match(ui, /api\.sendHotkey\(target\.id, combo\)/);
+  assert.match(ui, /var hotkeysArmed = false;/);
+  assert.match(ui, /host\.insertBefore\(hkBar, dock\)/);
+});

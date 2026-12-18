@@ -456,7 +456,8 @@ function createPlatform({ openData, openReplay, root }) {
     'tsc:browser-minimize': tabId => platformBrowser.toggleMinimize(typeof tabId === 'string' ? tabId : undefined),
     'tsc:browser-save-layout': name => platformBrowser.saveNamedLayout(typeof name === 'string' ? name : ''),
     'tsc:browser-apply-layout': id => platformBrowser.applySavedLayout(typeof id === 'string' ? id : ''),
-    'tsc:browser-delete-layout': id => platformBrowser.deleteSavedLayout(typeof id === 'string' ? id : '')
+    'tsc:browser-delete-layout': id => platformBrowser.deleteSavedLayout(typeof id === 'string' ? id : ''),
+    'tsc:browser-send-hotkey': opts => platformBrowser.sendHotkey(opts && typeof opts.tabId === 'string' ? opts.tabId : '', opts && typeof opts.accelerator === 'string' ? opts.accelerator.slice(0, 48) : '')
   };
   for (const [channel, fn] of Object.entries(browserHandlers)) {
     ipcMain.removeHandler(channel);

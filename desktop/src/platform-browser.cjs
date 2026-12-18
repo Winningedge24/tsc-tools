@@ -171,6 +171,91 @@ function defaultNameForUrl(rawUrl) {
   try { return new URL(rawUrl).hostname.replace(/^www\./i, ''); } catch { return 'Platform'; }
 }
 
+// --- Order Hotkeys: safe keyboard-shortcut parsing for native keystroke dispatch ---
+const HOTKEY_MODIFIERS = {
+  shift: 'shift',
+  ctrl: 'control', control: 'control',
+  alt: 'alt', option: 'alt',
+  meta: 'meta', cmd: 'meta', command: 'meta', super: 'meta', win: 'meta'
+};
+const HOTKEY_NAMED_KEYS = {
+  escape: { keyCode: 'Escape' }, esc: { keyCode: 'Escape' },
+  space: { keyCode: 'Space', char: ' ' }, spacebar: { keyCode: 'Space', char: ' ' },
+  enter: { keyCode: 'Enter', char: '\r' }, return: { keyCode: 'Enter', char: '\r' },
+  tab: { keyCode: 'Tab', char: '\t' },
+  backspace: { keyCode: 'Backspace' }, delete: { keyCode: 'Delete' }, del: { keyCode: 'Delete' },
+  insert: { keyCode: 'Insert' }, home: { keyCode: 'Home' }, end: { keyCode: 'End' },
+  pageup: { keyCode: 'PageUp' }, pagedown: { keyCode: 'PageDown' },
+  up: { keyCode: 'Up' }, down: { keyCode: 'Down' }, left: { keyCode: 'Left' }, right: { keyCode: 'Right' },
+  arrowup: { keyCode: 'Up' }, arrowdown: { keyCode: 'Down' }, arrowleft: { keyCode: 'Left' }, arrowright: { keyCode: 'Right' },
+  plus: { keyCode: 'Plus', char: '+' }, minus: { keyCode: '-', char: '-' },
+  comma: { keyCode: ',', char: ',' }, period: { keyCode: '.', char: '.' }, slash: { keyCode: '/', char: '/' },
+  semicolon: { keyCode: ';', char: ';' }, quote: { keyCode: "'", char: "'" },
+  bracketleft: { keyCode: '[', char: '[' }, bracketright: { keyCode: ']', char: ']' },
+  backslash: { keyCode: '\\', char: '\\' }, backquote: { keyCode: '`', char: '`' }
+};
+const HOTKEY_PUNCT = new Set(['-', '=', ',', '.', '/', ';', "'", '[', ']', '\\', '`']);
+const HOTKEY_MOD_ORDER = ['control', 'alt', 'shift', 'meta'];
+const HOTKEY_MOD_LABEL = { control: 'Ctrl', alt: 'Alt', shift: 'Shift', meta: 'Meta' };
+
+function parseAccelerator(raw) {
+  if (typeof raw !== 'string') return null;
+  const text = raw.trim();
+  if (!text || text.length > 48) return null;
+  // Split on '+' but keep a literal '+' key ("Ctrl++", "Shift+Plus").
+  const parts = [];
+  let buf = '';
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '+' && buf.trim() !== '') { parts.push(buf.trim()); buf = ''; }
+    else buf += ch;
+  }
+  if (buf.trim() !== '') parts.push(buf.trim());
+  else if (text.endsWith('+') && text.length > 1 && text[text.length - 2] === '+') parts.push('+');
+  if (!parts.length) return null;
+  const keyToken = parts.pop();
+  const modifiers = [];
+  for (const part of parts) {
+    let mod = HOTKEY_MODIFIERS[part.toLowerCase()];
+    if (!mod && /^(commandorcontrol|cmdorctrl)$/i.test(part)) mod = process.platform === 'darwin' ? 'meta' : 'control';
+    if (!mod || modifiers.includes(mod)) return null;
+    modifiers.push(mod);
+  }
+  modifiers.sort((a, b) => HOTKEY_MOD_ORDER.indexOf(a) - HOTKEY_MOD_ORDER.indexOf(b));
+
+  const lower = keyToken.toLowerCase();
+  let key = null;
+  let label = null;
+  if (/^[a-z]$/.test(lower)) {
+    key = { keyCode: lower.toUpperCase(), char: lower };
+    label = lower.toUpperCase();
+  } else if (/^[0-9]$/.test(lower)) {
+    key = { keyCode: lower, char: lower };
+    label = lower;
+  } else if (/^f([1-9]|1[0-9]|2[0-4])$/.test(lower)) {
+    key = { keyCode: lower.toUpperCase() };
+    label = lower.toUpperCase();
+  } else if (HOTKEY_NAMED_KEYS[lower]) {
+    key = HOTKEY_NAMED_KEYS[lower];
+    label = key.keyCode === 'Plus' ? '+' : key.keyCode;
+  } else if (keyToken === '+') {
+    key = { keyCode: 'Plus', char: '+' };
+    label = '+';
+  } else if (keyToken.length === 1 && HOTKEY_PUNCT.has(keyToken)) {
+    key = { keyCode: keyToken, char: keyToken };
+    label = keyToken;
+  }
+  if (!key) return null;
+
+  const hasCommandModifier = modifiers.some(m => m === 'control' || m === 'alt' || m === 'meta');
+  let charText = null;
+  if (!hasCommandModifier && typeof key.char === 'string') {
+    charText = /^[a-z]$/.test(key.char) && modifiers.includes('shift') ? key.char.toUpperCase() : key.char;
+  }
+  const accelerator = modifiers.map(m => HOTKEY_MOD_LABEL[m]).concat([label]).join('+');
+  return { accelerator, keyCode: key.keyCode, modifiers, char: charText };
+}
+
 function createPlatformBrowser(options = {}) {
   const electronApi = options.electron || require('electron');
   const { WebContentsView, BrowserWindow, session, shell } = electronApi;
@@ -1093,6 +1178,41 @@ function createPlatformBrowser(options = {}) {
     return { ok: true, state: getState() };
   }
 
+  // Focus the target panel and dispatch native keyboard input events (no JS/CSS injection).
+  function sendHotkey(tabId, accelerator) {
+    if (typeof tabId !== 'string' || !tabId) return { ok: false, error: 'Choose a target panel.' };
+    const parsed = parseAccelerator(accelerator);
+    if (!parsed) return { ok: false, error: 'Invalid keyboard shortcut.' };
+    const tab = tabs.find(t => t.id === tabId);
+    if (!tab) return { ok: false, error: 'Target panel is not open.' };
+    if (tab.error) return { ok: false, error: 'Target panel failed to load.' };
+    if (!tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed()) {
+      return { ok: false, error: 'Target panel is not loaded.' };
+    }
+    const detachedOk = tab.detached && tab.detachedWindow && !tab.detachedWindow.isDestroyed();
+    if (!tab.attached && !detachedOk) return { ok: false, error: 'Target panel is not attached.' };
+    const wc = tab.view.webContents;
+    if (typeof wc.sendInputEvent !== 'function') return { ok: false, error: 'Keyboard input is unavailable.' };
+    if (tab.loading || (typeof wc.isLoading === 'function' && wc.isLoading())) {
+      return { ok: false, error: 'Target panel is still loading.' };
+    }
+    try {
+      if (detachedOk && typeof tab.detachedWindow.focus === 'function') tab.detachedWindow.focus();
+      else {
+        const win = getWindow();
+        if (win && !win.isDestroyed() && typeof win.focus === 'function') win.focus();
+      }
+      if (typeof wc.focus === 'function') wc.focus();
+      const modifiers = parsed.modifiers.slice();
+      wc.sendInputEvent({ type: 'keyDown', keyCode: parsed.keyCode, modifiers });
+      if (parsed.char !== null) wc.sendInputEvent({ type: 'char', keyCode: parsed.char, modifiers });
+      wc.sendInputEvent({ type: 'keyUp', keyCode: parsed.keyCode, modifiers });
+    } catch (err) {
+      return { ok: false, error: (err && err.message) || 'Could not send the keyboard shortcut.' };
+    }
+    return { ok: true, tabId: tab.id, accelerator: parsed.accelerator };
+  }
+
   function dispose() {
     saveTabsNow();
     while (tabs.length) {
@@ -1116,6 +1236,7 @@ function createPlatformBrowser(options = {}) {
     goBack,
     goForward,
     reload,
+    sendHotkey,
     setBounds,
     setPanelBounds,
     setLayout,
@@ -1151,5 +1272,6 @@ module.exports = {
   normalizeLayoutMode,
   slotCountForLayout,
   normalizeRatios,
+  parseAccelerator,
   createPlatformBrowser
 };
