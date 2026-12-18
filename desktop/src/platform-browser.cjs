@@ -709,6 +709,50 @@ function createPlatformBrowser(options = {}) {
     }
   }
 
+  // Tabs that occupy grid slots, in slot order (matches renderer visiblePanels():
+  // non-minimized tabs, detached ones included since they keep their slot as a placeholder).
+  function slotTabs() {
+    return tabs.filter(t => !t.minimized);
+  }
+
+  function effectiveSlotCount() {
+    return maximizedTabId ? 1 : slotCountForLayout(layout);
+  }
+
+  function currentActiveSlotTab() {
+    const slots = slotTabs();
+    if (!slots.length) return null;
+    if (maximizedTabId) {
+      const m = slots.find(t => t.id === maximizedTabId);
+      if (m) return m;
+    }
+    const count = effectiveSlotCount();
+    // Single pane shows activeTabId wherever it sits; multi-pane slots are the first `count`.
+    const shown = count === 1 ? slots : slots.slice(0, count);
+    return shown.find(t => t.id === activeTabId) || shown[0];
+  }
+
+  // Existing (already open) platform clicked in Quick Launch: swap it with the active panel.
+  function swapExistingIntoActiveSlot(existing) {
+    if (existing.detached) return; // popped out: keep detached focus behavior
+    const active = currentActiveSlotTab();
+    if (!active || active === existing) return;
+    const i = tabs.indexOf(existing);
+    const j = tabs.indexOf(active);
+    if (i < 0 || j < 0) return;
+    tabs[i] = active;
+    tabs[j] = existing;
+    if (maximizedTabId) maximizedTabId = existing.id;
+  }
+
+  // Returns the tabs index to insert a brand-new panel at, or -1 to append.
+  function activeSlotIndexForReplace() {
+    const slots = slotTabs();
+    if (slots.length < effectiveSlotCount()) return -1; // empty slot available: fill it
+    const active = currentActiveSlotTab();
+    return active ? tabs.indexOf(active) : -1;
+  }
+
   function openTab(input = {}) {
     if (!restored) restoreTabs();
     const url = normalizePlatformUrl(input.url);
@@ -720,12 +764,16 @@ function createPlatformBrowser(options = {}) {
       : defaultNameForUrl(url);
     const activate = input.activate !== false;
 
+    const replaceActive = input.replaceActive === true;
+
     if (!input.newTab) {
       const existing = tabs.find(t => (input.tabId && t.id === input.tabId) || t.platformKey === platformKey);
       if (existing) {
         existing.minimized = false;
+        if (replaceActive && activate) swapExistingIntoActiveSlot(existing);
         if (activate) activateTab(existing.id);
         else { scheduleSave(); broadcast(); }
+        if (replaceActive) saveTabsNow();
         return { ok: true, reused: true, tab: serializeTab(existing), state: getState() };
       }
     }
@@ -755,7 +803,12 @@ function createPlatformBrowser(options = {}) {
       attached: false,
       detachedWindow: null
     };
-    tabs.push(tab);
+    // Quick Launch "replace active slot": when every visible slot is full, put the new
+    // panel where the active panel sits (the displaced panel stays open, just moves right).
+    // When an empty slot exists, append normally so the empty slot gets filled.
+    const insertAt = replaceActive && activate ? activeSlotIndexForReplace() : -1;
+    if (insertAt >= 0) tabs.splice(insertAt, 0, tab);
+    else tabs.push(tab);
     scheduleSave();
 
     if (activate) {

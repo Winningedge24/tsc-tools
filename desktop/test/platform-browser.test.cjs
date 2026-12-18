@@ -711,3 +711,137 @@ test('Order Hotkeys: preload & IPC wiring for tsc:browser-send-hotkey', () => {
   assert.match(ui, /var hotkeysArmed = false;/);
   assert.match(ui, /host\.insertBefore\(hkBar, dock\)/);
 });
+
+function makeReplaceActiveManager() {
+  const mock = createMockElectron();
+  const mainWin = new mock.MockBrowserWindow();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-pb-swap-'));
+  const stateFile = path.join(tmpDir, 'platform-tabs.json');
+  const manager = pb.createPlatformBrowser({
+    getWindow: () => mainWin,
+    stateFile,
+    electron: mock.electron,
+    chromeVersion: '134.0.0.0'
+  });
+  return { mock, manager, stateFile };
+}
+const P = {
+  topstepx: { platformKey: 'topstepx', name: 'TopstepX', url: 'https://www.topstepx.com/login' },
+  tradingview: { platformKey: 'tradingview', name: 'TradingView', url: 'https://www.tradingview.com/chart/' },
+  tradovate: { platformKey: 'tradovate', name: 'Tradovate', url: 'https://trader.tradovate.com' },
+  ninjatrader: { platformKey: 'ninjatrader', name: 'NinjaTrader', url: 'https://account.ninjatrader.com' }
+};
+const keys = st => st.tabs.map(t => t.platformKey);
+const activeKey = st => (st.tabs.find(t => t.id === st.activeTabId) || {}).platformKey;
+
+test('Quick Launch replaceActive: off-screen platform swaps into the active slot (2 columns)', () => {
+  const { mock, manager, stateFile } = makeReplaceActiveManager();
+  manager.openTab(P.topstepx);
+  const tv = manager.openTab(P.tradingview).tab;
+  manager.openTab(P.tradovate);
+  manager.setLayout('two');
+  manager.activateTab(tv.id);
+  const loads = mock.createdViews.map(v => v.webContents.loadCount);
+  const views = mock.createdViews.length;
+
+  const res = manager.openTab({ ...P.tradovate, replaceActive: true });
+  assert.equal(res.reused, true);
+  assert.deepEqual(keys(res.state), ['topstepx', 'tradovate', 'tradingview']);
+  assert.equal(activeKey(res.state), 'tradovate');
+  assert.equal(mock.createdViews.length, views);
+  assert.deepEqual(mock.createdViews.map(v => v.webContents.loadCount), loads);
+  assert.equal(mock.createdViews.reduce((n, v) => n + v.webContents.reloaded, 0), 0);
+  const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  assert.deepEqual(saved.tabs.map(t => t.platformKey), ['topstepx', 'tradovate', 'tradingview']);
+  assert.equal(saved.activeTabId, res.state.activeTabId);
+  manager.dispose();
+});
+
+test('Quick Launch replaceActive: already-visible platform swaps slots with the active panel', () => {
+  const { mock, manager } = makeReplaceActiveManager();
+  const ts = manager.openTab(P.topstepx).tab;
+  manager.openTab(P.tradingview);
+  manager.openTab(P.tradovate);
+  manager.setLayout('two');
+  manager.activateTab(ts.id); // left slot active
+  const loads = mock.createdViews.map(v => v.webContents.loadCount);
+
+  let st = manager.openTab({ ...P.tradingview, replaceActive: true }).state;
+  assert.deepEqual(keys(st), ['tradingview', 'topstepx', 'tradovate']);
+  assert.equal(activeKey(st), 'tradingview');
+
+  // Clicking the already-active platform keeps it focused and in place.
+  st = manager.openTab({ ...P.tradingview, replaceActive: true }).state;
+  assert.deepEqual(keys(st), ['tradingview', 'topstepx', 'tradovate']);
+  assert.equal(activeKey(st), 'tradingview');
+
+  assert.deepEqual(mock.createdViews.map(v => v.webContents.loadCount), loads);
+  manager.dispose();
+});
+
+test('Quick Launch replaceActive: minimized platform is unminimized and swapped into the active slot', () => {
+  const { manager } = makeReplaceActiveManager();
+  manager.openTab(P.topstepx);
+  const tv = manager.openTab(P.tradingview).tab;
+  const td = manager.openTab(P.tradovate).tab;
+  manager.setLayout('two');
+  manager.toggleMinimize(td.id);
+  manager.activateTab(tv.id);
+  const res = manager.openTab({ ...P.tradovate, replaceActive: true });
+  const tdAfter = res.state.tabs.find(t => t.id === td.id);
+  assert.equal(tdAfter.minimized, false);
+  assert.equal(keys(res.state)[1], 'tradovate');
+  assert.equal(activeKey(res.state), 'tradovate');
+  manager.dispose();
+});
+
+test('Quick Launch replaceActive: unopened platform with full slots is inserted at the active slot, displaced stays open', () => {
+  const { mock, manager } = makeReplaceActiveManager();
+  manager.openTab(P.topstepx);
+  const tv = manager.openTab(P.tradingview).tab;
+  manager.openTab(P.tradovate);
+  manager.setLayout('two');
+  manager.activateTab(tv.id);
+  const loads = mock.createdViews.map(v => v.webContents.loadCount);
+
+  const res = manager.openTab({ ...P.ninjatrader, replaceActive: true });
+  assert.equal(res.reused, false);
+  assert.deepEqual(keys(res.state), ['topstepx', 'ninjatrader', 'tradingview', 'tradovate']);
+  assert.equal(activeKey(res.state), 'ninjatrader');
+  assert.equal(res.state.tabs.length, 4);
+  assert.deepEqual(mock.createdViews.slice(0, 3).map(v => v.webContents.loadCount), loads);
+
+  // Single pane: new platform replaces the shown (active) panel.
+  manager.setLayout('single');
+  const ts = res.state.tabs.find(t => t.platformKey === 'topstepx');
+  manager.activateTab(ts.id);
+  manager.closeTab(res.state.tabs.find(t => t.platformKey === 'ninjatrader').id);
+  const r2 = manager.openTab({ ...P.ninjatrader, replaceActive: true });
+  assert.equal(activeKey(r2.state), 'ninjatrader');
+  assert.equal(keys(r2.state)[keys(r2.state).indexOf('ninjatrader') + 1], 'topstepx');
+  manager.dispose();
+});
+
+test('Quick Launch replaceActive: unopened platform fills an empty slot instead of replacing the only panel', () => {
+  const { manager } = makeReplaceActiveManager();
+  const ts = manager.openTab(P.topstepx).tab;
+  manager.setLayout('two');
+  manager.activateTab(ts.id);
+  const res = manager.openTab({ ...P.tradingview, replaceActive: true });
+  assert.deepEqual(keys(res.state), ['topstepx', 'tradingview']);
+  assert.equal(activeKey(res.state), 'tradingview');
+
+  // Without replaceActive (other entry points) behavior is unchanged: append at end.
+  manager.setLayout('four');
+  const r2 = manager.openTab(P.tradovate);
+  assert.deepEqual(keys(r2.state), ['topstepx', 'tradingview', 'tradovate']);
+  manager.dispose();
+});
+
+test('Quick Launch replaceActive: preload & dock wiring', () => {
+  const preload = fs.readFileSync(path.join(__dirname, '..', 'src', 'platform-preload.cjs'), 'utf8');
+  assert.match(preload, /replaceActive: opts\.replaceActive === true/);
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'tradeportal-desktop.js'), 'utf8');
+  assert.match(ui, /openChoice\(item, false, true\);/);
+  assert.match(ui, /replaceActive: !!replaceActive/);
+});

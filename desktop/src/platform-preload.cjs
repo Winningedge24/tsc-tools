@@ -33,7 +33,8 @@ contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
       name: typeof opts.name === 'string' ? opts.name.slice(0, 80) : undefined,
       url: typeof opts.url === 'string' ? opts.url.slice(0, 2048) : '',
       newTab: !!opts.newTab,
-      activate: opts.activate !== false
+      activate: opts.activate !== false,
+      replaceActive: opts.replaceActive === true
     } : {}),
     activateTab: tabId => ipcRenderer.invoke('tsc:browser-activate', typeof tabId === 'string' ? tabId : ''),
     closeTab: tabId => ipcRenderer.invoke('tsc:browser-close', typeof tabId === 'string' ? tabId : ''),

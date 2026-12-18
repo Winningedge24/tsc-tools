@@ -2549,14 +2549,15 @@
       return list;
     }
 
-    function openChoice(item, newTab) {
+    function openChoice(item, newTab, replaceActive) {
       closeDrawer();
       setTradeOpen(true);
       Promise.resolve(api.openTab({
         platformKey: item.platformKey,
         name: item.name,
         url: item.url,
-        newTab: !!newTab
+        newTab: !!newTab,
+        replaceActive: !!replaceActive
       })).then(paint, function () {});
     }
 
@@ -3075,11 +3076,8 @@
         b.appendChild(el("span", "", item.name));
         if (existing && existing.minimized) b.appendChild(el("span", "tp-ws-dock-min", "Minimized"));
         b.addEventListener("click", function () {
-          if (existing) {
-            Promise.resolve(api.activateTab(existing.id)).then(paint, function () {});
-          } else {
-            openChoice(item, false);
-          }
+          // Move the clicked platform into the active panel's slot.
+          openChoice(item, false, true);
         });
         pills.appendChild(b);
       });
