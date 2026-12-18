@@ -37,7 +37,7 @@ function desktopDocument(html, css) {
       return tag.replace(/(\sclass\s*=\s*["'])/i, '$1tsc-desktop ');
     }
     return tag.slice(0, -1) + ' class="tsc-desktop">';
-  }).replace(/<\/head>/i, () => '<style id="tsc-workspace">' + css + '</style></head>');
+  }).replace(/<\/head>/i, () => '<script src="/tsc-tools/assets/tsc-credits.js?v=1"></script><style id="tsc-workspace">' + css + '</style></head>');
 }
 
 const configured = new WeakSet();
