@@ -459,6 +459,7 @@ function createPlatform({ openData, openReplay, root }) {
     'tsc:browser-apply-layout': id => platformBrowser.applySavedLayout(typeof id === 'string' ? id : ''),
     'tsc:browser-delete-layout': id => platformBrowser.deleteSavedLayout(typeof id === 'string' ? id : ''),
     'tsc:browser-swap-tabs': opts => platformBrowser.swapTabs(opts && typeof opts.tabIdA === 'string' ? opts.tabIdA : '', opts && typeof opts.tabIdB === 'string' ? opts.tabIdB : ''),
+    'tsc:browser-rename': opts => platformBrowser.renameTab(opts && typeof opts.tabId === 'string' ? opts.tabId.slice(0, 64) : '', opts && typeof opts.name === 'string' ? opts.name.slice(0, 60) : ''),
     'tsc:browser-reorder-tabs': ids => platformBrowser.reorderTabs(Array.isArray(ids) ? ids.filter(id => typeof id === 'string').slice(0, 64).map(id => id.slice(0, 64)) : []),
     'tsc:browser-send-hotkey': opts => platformBrowser.sendHotkey(opts && typeof opts.tabId === 'string' ? opts.tabId : '', opts && typeof opts.accelerator === 'string' ? opts.accelerator.slice(0, 48) : '')
   };
@@ -473,14 +474,18 @@ function createPlatform({ openData, openReplay, root }) {
   const loginHandlers = {
     'tsc:logins-list': () => ({ ok: true, available: savedLogins.isAvailable(), entries: savedLogins.list() }),
     'tsc:logins-save': input => savedLogins.save(input && typeof input === 'object' ? {
+      ...(typeof input.id === 'string' && input.id ? { id: input.id.slice(0, 64) } : {}),
       platformKey: typeof input.platformKey === 'string' ? input.platformKey.slice(0, 60) : '',
       label: typeof input.label === 'string' ? input.label.slice(0, 80) : '',
+      ...(typeof input.accountLabel === 'string' ? { accountLabel: input.accountLabel.slice(0, 40) } : {}),
       username: typeof input.username === 'string' ? input.username.slice(0, 400) : '',
       password: typeof input.password === 'string' ? input.password.slice(0, 600) : ''
     } : {}),
-    'tsc:logins-delete': platformKey => savedLogins.remove(typeof platformKey === 'string' ? platformKey.slice(0, 60) : ''),
-    'tsc:logins-copy': opts => savedLogins.copyField(opts && typeof opts.platformKey === 'string' ? opts.platformKey.slice(0, 60) : '', opts && typeof opts.field === 'string' ? opts.field : ''),
-    'tsc:logins-type': opts => savedLogins.typeField(opts && typeof opts.tabId === 'string' ? opts.tabId.slice(0, 64) : '', opts && typeof opts.platformKey === 'string' ? opts.platformKey.slice(0, 60) : '', opts && typeof opts.field === 'string' ? opts.field : '')
+    'tsc:logins-delete': arg => arg && typeof arg === 'object'
+      ? savedLogins.remove(typeof arg.platformKey === 'string' ? arg.platformKey.slice(0, 60) : '', typeof arg.entryId === 'string' ? arg.entryId.slice(0, 64) : '')
+      : savedLogins.remove(typeof arg === 'string' ? arg.slice(0, 60) : ''),
+    'tsc:logins-copy': opts => savedLogins.copyField(opts && typeof opts.platformKey === 'string' ? opts.platformKey.slice(0, 60) : '', opts && typeof opts.field === 'string' ? opts.field : '', opts && typeof opts.entryId === 'string' ? opts.entryId.slice(0, 64) : ''),
+    'tsc:logins-type': opts => savedLogins.typeField(opts && typeof opts.tabId === 'string' ? opts.tabId.slice(0, 64) : '', opts && typeof opts.platformKey === 'string' ? opts.platformKey.slice(0, 60) : '', opts && typeof opts.field === 'string' ? opts.field : '', opts && typeof opts.entryId === 'string' ? opts.entryId.slice(0, 64) : '')
   };
   for (const [channel, fn] of Object.entries(loginHandlers)) {
     ipcMain.removeHandler(channel);

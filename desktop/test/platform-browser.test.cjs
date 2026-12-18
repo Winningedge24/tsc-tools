@@ -1013,3 +1013,51 @@ test('Saved Logins: preload & IPC wiring, getTypingTarget, panel key button + in
   const css = fs.readFileSync(path.join(__dirname, '..', 'ui', 'workspace.css'), 'utf8');
   assert.match(css, /\.tp-ws-pane-key/);
 });
+
+test('renameTab renames an open panel, persists the name, and rejects empty names / unknown tabs', () => {
+  const { manager, stateFile } = makeReplaceActiveManager();
+  const t1 = manager.openTab({ platformKey: 'apex-site', name: 'Apex', url: 'https://apex.example.com' }).tab;
+  const views = manager.getState().tabs.length;
+  const r = manager.renameTab(t1.id, '  Apex   Trader  ');
+  assert.equal(r.ok, true);
+  assert.equal(r.tab.name, 'Apex Trader');
+  assert.equal(manager.getState().tabs.find(t => t.id === t1.id).name, 'Apex Trader');
+  assert.equal(manager.getState().tabs.length, views);
+  manager.saveTabsNow();
+  const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  assert.ok(JSON.stringify(saved).includes('Apex Trader'), 'renamed tab persisted');
+  assert.equal(manager.renameTab(t1.id, '   ').ok, false);
+  assert.equal(manager.renameTab('missing', 'X').ok, false);
+  assert.equal(manager.renameTab(t1.id, 'x'.repeat(90)).tab.name.length, 60);
+  manager.dispose();
+});
+
+test('Browser-style + Add flow & multi-account Saved Logins wiring (preload, IPC, renderer, CSS)', () => {
+  const preload = fs.readFileSync(path.join(__dirname, '..', 'src', 'platform-preload.cjs'), 'utf8');
+  assert.match(preload, /renameTab: \(tabId, name\) => ipcRenderer\.invoke\('tsc:browser-rename'/);
+  assert.match(preload, /field: field === 'password' \|\| field === 'both' \? field : 'username'/);
+  assert.match(preload, /entryId: typeof entryId === 'string'/);
+  const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'platform.cjs'), 'utf8');
+  assert.match(main, /'tsc:browser-rename':/);
+
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'tradeportal-desktop.js'), 'utf8');
+  assert.doesNotMatch(ui, /renderAddDrawer/);
+  assert.match(ui, /addBtn\.addEventListener\("click", function \(\) \{ openAddFlow\(\); \}\)/);
+  assert.match(ui, /function normalizeAddUrl/);
+  assert.match(ui, /"Save to Quick Launch"/);
+  assert.match(ui, /"Name this site"/);
+  assert.match(ui, /api\.renameTab\(tabId, nm\)/);
+  assert.match(ui, /newTab: true, activate: true/);
+  assert.match(ui, /function cancelAddFlow/);
+  assert.match(ui, /tp-add-placeholder/);
+  assert.match(ui, /"Type Both"/);
+  assert.match(ui, /"\+ Add Login"/);
+  assert.match(ui, /tp-sl-acct-pill/);
+  assert.match(ui, /loginsApi\.type\(ctx\.tabId, ctx\.platformKey, field, saved\.id\)/);
+  assert.match(ui, /Click inside the site's email box first, then click Type Both \(or use Type Email \/ Type Password separately for 2-screen logins\)\./);
+
+  const css = fs.readFileSync(path.join(__dirname, '..', 'ui', 'workspace.css'), 'utf8');
+  assert.match(css, /\.tp-ws-drawer\.tp-add-bar/);
+  assert.match(css, /\.tp-sl-acct-pill/);
+  assert.match(css, /\.is-both/);
+});

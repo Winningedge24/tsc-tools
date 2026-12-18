@@ -28,20 +28,27 @@ contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
   logins: Object.freeze({
     list: () => ipcRenderer.invoke('tsc:logins-list'),
     save: input => ipcRenderer.invoke('tsc:logins-save', input && typeof input === 'object' ? {
+      ...(typeof input.id === 'string' && input.id ? { id: input.id.slice(0, 64) } : {}),
       platformKey: typeof input.platformKey === 'string' ? input.platformKey.slice(0, 60) : '',
       label: typeof input.label === 'string' ? input.label.slice(0, 80) : '',
+      ...(typeof input.accountLabel === 'string' ? { accountLabel: input.accountLabel.slice(0, 40) } : {}),
       username: typeof input.username === 'string' ? input.username.slice(0, 400) : '',
       password: typeof input.password === 'string' ? input.password.slice(0, 600) : ''
     } : {}),
-    delete: platformKey => ipcRenderer.invoke('tsc:logins-delete', typeof platformKey === 'string' ? platformKey.slice(0, 60) : ''),
-    copy: (platformKey, field) => ipcRenderer.invoke('tsc:logins-copy', {
+    delete: (platformKey, entryId) => ipcRenderer.invoke('tsc:logins-delete', {
       platformKey: typeof platformKey === 'string' ? platformKey.slice(0, 60) : '',
-      field: field === 'password' ? 'password' : 'username'
+      entryId: typeof entryId === 'string' ? entryId.slice(0, 64) : ''
     }),
-    type: (tabId, platformKey, field) => ipcRenderer.invoke('tsc:logins-type', {
+    copy: (platformKey, field, entryId) => ipcRenderer.invoke('tsc:logins-copy', {
+      platformKey: typeof platformKey === 'string' ? platformKey.slice(0, 60) : '',
+      field: field === 'password' ? 'password' : 'username',
+      entryId: typeof entryId === 'string' ? entryId.slice(0, 64) : ''
+    }),
+    type: (tabId, platformKey, field, entryId) => ipcRenderer.invoke('tsc:logins-type', {
       tabId: typeof tabId === 'string' ? tabId.slice(0, 64) : '',
       platformKey: typeof platformKey === 'string' ? platformKey.slice(0, 60) : '',
-      field: field === 'password' ? 'password' : 'username'
+      field: field === 'password' || field === 'both' ? field : 'username',
+      entryId: typeof entryId === 'string' ? entryId.slice(0, 64) : ''
     })
   }),
   browser: Object.freeze({
@@ -57,6 +64,7 @@ contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
     } : {}),
     activateTab: tabId => ipcRenderer.invoke('tsc:browser-activate', typeof tabId === 'string' ? tabId : ''),
     closeTab: tabId => ipcRenderer.invoke('tsc:browser-close', typeof tabId === 'string' ? tabId : ''),
+    renameTab: (tabId, name) => ipcRenderer.invoke('tsc:browser-rename', { tabId: typeof tabId === 'string' ? tabId.slice(0, 64) : '', name: typeof name === 'string' ? name.slice(0, 60) : '' }),
     hideTabs: () => ipcRenderer.invoke('tsc:browser-hide'),
     goBack: tabId => ipcRenderer.invoke('tsc:browser-back', typeof tabId === 'string' ? tabId : undefined),
     goForward: tabId => ipcRenderer.invoke('tsc:browser-forward', typeof tabId === 'string' ? tabId : undefined),
