@@ -102,6 +102,12 @@
     } catch (e) { return null; }
   }
 
+  // Stable key for a saved custom platform: legacy entries keep their index key
+  // ("custom-N") so existing logins stay attached; newer entries store their own key.
+  function customPlatformKey(c, idx) {
+    return c && typeof c.key === "string" && /^[a-z0-9-]{1,40}$/.test(c.key) ? c.key : "custom-" + idx;
+  }
+
   function openExternalUrl(url) {
     var safe = safeHttps(url);
     if (!safe) return;
@@ -904,7 +910,7 @@
       platBar.textContent = "";
       platBar.appendChild(el("span", "tp-cc-plat-label", "Trading platforms"));
       var all = DEFAULT_PLATFORMS.concat(loadCustomPlatforms().map(function (c, idx) {
-        return { id: "custom-" + idx, name: c.name, badge: String(c.name).slice(0, 2).toUpperCase(), cls: "pl-custom", url: c.url, custom: true };
+        return { id: customPlatformKey(c, idx), name: c.name, badge: String(c.name).slice(0, 2).toUpperCase(), cls: "pl-custom", url: c.url, custom: true };
       }));
       all.forEach(function (pl) {
         var btn = el("button", "tp-cc-plat" + (pl.active ? " is-active" : ""));
@@ -949,7 +955,14 @@
             var safe = safeHttps(urlIn.value);
             if (!nm || !safe) { err.textContent = "Enter a name and a valid https:// URL."; return; }
             var list = loadCustomPlatforms();
-            list.push({ name: nm, url: safe });
+            var taken = DEFAULT_PLATFORMS.map(function (p) { return p.id; }).concat(list.map(function (c, i) { return customPlatformKey(c, i); }));
+            var host = "";
+            try { host = new URL(safe).hostname.toLowerCase().replace(/^www\./, "").replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40); } catch (e2) {}
+            var base = host || "custom";
+            if (DEFAULT_PLATFORMS.some(function (p) { return p.id === base; }) || base === "topstep") base += "-site";
+            var key = base, n = 2;
+            while (taken.indexOf(key) !== -1) { key = base.slice(0, 36) + "-" + n; n++; }
+            list.push({ name: nm, url: safe, key: key });
             writeJSON(PLATFORMS_KEY, list);
             renderPlatforms();
             close();
@@ -2436,7 +2449,7 @@
       if (Array.isArray(custom)) {
         custom.forEach(function (c, idx) {
           if (c && c.name && safeHttps(c.url)) {
-            list.push({ platformKey: "custom-" + idx, name: c.name, badge: String(c.name).slice(0, 2).toUpperCase(), cls: "pl-custom", url: c.url });
+            list.push({ platformKey: customPlatformKey(c, idx), name: c.name, badge: String(c.name).slice(0, 2).toUpperCase(), cls: "pl-custom", url: c.url });
           }
         });
       }
@@ -2498,11 +2511,8 @@
         var nm = nmIn.value.trim().slice(0, 24);
         var safe = safeHttps(urlIn.value);
         if (!nm || !safe) { err.textContent = "Valid name & https:// URL required"; return; }
-        var list = readJSON(PLATFORMS_KEY);
-        list = Array.isArray(list) ? list : [];
-        list.push({ name: nm, url: safe });
-        writeJSON(PLATFORMS_KEY, list);
-        openChoice({ platformKey: "custom-" + (list.length - 1), name: nm, url: safe }, true);
+        var added = addCustomPlatform(nm, safe);
+        openChoice(added, true);
       });
       row.appendChild(form);
 
@@ -2667,6 +2677,22 @@
       }
     }
 
+    var paneDragId = null;
+    function clearPaneDropMarks() {
+      grid.querySelectorAll(".tp-ws-pane.is-drop-target").forEach(function (n) { n.classList.remove("is-drop-target"); });
+    }
+    function swapPanels(idA, idB) {
+      if (!idA || !idB || idA === idB || typeof api.swapTabs !== "function") return;
+      // Keep whichever panel was active focused after the swap.
+      var keepActive = state.activeTabId;
+      Promise.resolve(api.swapTabs(idA, idB)).then(function (r) {
+        paint(r);
+        if (keepActive && state.activeTabId !== keepActive && state.tabs.some(function (t) { return t.id === keepActive; })) {
+          return Promise.resolve(api.activateTab(keepActive)).then(paint, function () {});
+        }
+      }, function () {});
+    }
+
     function visibleSlotCount() {
       if (state.maximizedTabId) return 1;
       if (state.layout === "single") return 1;
@@ -2730,6 +2756,54 @@
           Promise.resolve(api.activateTab(tab.id)).then(paint, function () {});
         }
       });
+      // Drag the header to swap this panel with another panel (2 / 3 / 4-pane modes).
+      var canDragPane = !state.maximizedTabId && state.layout !== "single" && !tab.detached;
+      head.setAttribute("draggable", canDragPane ? "true" : "false");
+      if (canDragPane) {
+        head.classList.add("is-draggable");
+        head.title = "Drag to swap with another panel · Double-click to expand or restore";
+      }
+      head.addEventListener("dragstart", function (e) {
+        var t = e.target;
+        if (!canDragPane || (t && t.closest && t.closest("button, input, select"))) { e.preventDefault(); return; }
+        paneDragId = tab.id;
+        head.classList.add("is-drag-source");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          try { e.dataTransfer.setData("application/x-tp-panel", tab.id); e.dataTransfer.setData("text/plain", tab.id); } catch (err) {}
+        }
+      });
+      head.addEventListener("dragend", function () {
+        paneDragId = null;
+        head.classList.remove("is-drag-source");
+        clearPaneDropMarks();
+      });
+      function paneDragOver(e) {
+        if (!paneDragId || paneDragId === tab.id || tab.detached) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+        if (!pane.classList.contains("is-drop-target")) {
+          clearPaneDropMarks();
+          pane.classList.add("is-drop-target");
+        }
+      }
+      function paneDrop(e) {
+        if (!paneDragId || paneDragId === tab.id || tab.detached) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var from = paneDragId;
+        paneDragId = null;
+        clearPaneDropMarks();
+        swapPanels(from, tab.id);
+      }
+      head.addEventListener("dragover", paneDragOver);
+      pane.addEventListener("dragover", paneDragOver);
+      head.addEventListener("dragleave", function (e) {
+        if (e.relatedTarget && pane.contains(e.relatedTarget)) return;
+        pane.classList.remove("is-drop-target");
+      });
+      head.addEventListener("drop", paneDrop);
+      pane.addEventListener("drop", paneDrop);
 
       var left = el("div", "tp-ws-pane-left");
       var bInfo = platformBadgeInfo(tab);
@@ -2971,30 +3045,291 @@
       scheduleBoundsSync(true);
     }
 
+
+    // ---- Customizable Quick Launch (ordered, drag-to-reorder; first 4 = layout priority) ----
+    var QUICK_LAUNCH_KEY = "tp-quick-launch-v1";
+    var QUICK_PRIORITY_SLOTS = 4;
+    var BUILTIN_KEYS = DEFAULT_PLATFORMS.map(function (p) { return p.id; });
+    var qlDragKey = null;
+    var qlSuppressClick = false;
+    var dockDragging = false;
+
+    function builtinChoice(key) {
+      var p = DEFAULT_PLATFORMS.find(function (x) { return x.id === key; });
+      if (!p) return null;
+      return { key: p.id, name: p.name, url: p.action === "topstepx" ? TOPSTEPX_LOGIN : p.url, custom: false };
+    }
+    function defaultQuickLaunch() {
+      return BUILTIN_KEYS.map(builtinChoice);
+    }
+    function hostSlug(url) {
+      try {
+        var h = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+        return h.replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "custom";
+      } catch (e) { return "custom"; }
+    }
+    function savedCustomPlatforms() {
+      var arr = readJSON(PLATFORMS_KEY);
+      return Array.isArray(arr) ? arr : [];
+    }
+    // Stable partition key for a new custom site, derived from its host (persist:platform-<slug>).
+    function stableCustomKey(url, taken) {
+      var base = hostSlug(url);
+      if (BUILTIN_KEYS.indexOf(base) !== -1 || base === "topstep") base = base + "-site";
+      var key = base, n = 2;
+      while (taken.indexOf(key) !== -1) { key = base.slice(0, 36) + "-" + n; n++; }
+      return key;
+    }
+    function addCustomPlatform(nm, safe) {
+      var list = savedCustomPlatforms();
+      var taken = BUILTIN_KEYS.concat(list.map(function (c, i) { return customPlatformKey(c, i); }));
+      loadQuickLaunch().forEach(function (q) { if (taken.indexOf(q.key) === -1) taken.push(q.key); });
+      var key = stableCustomKey(safe, taken);
+      list.push({ name: nm, url: safe, key: key });
+      writeJSON(PLATFORMS_KEY, list);
+      addToQuickLaunch({ key: key, name: nm, url: safe, custom: true });
+      return { platformKey: key, name: nm, url: safe };
+    }
+    function loadQuickLaunch() {
+      var saved = readJSON(QUICK_LAUNCH_KEY);
+      var out = [], seen = {};
+      function push(item) {
+        if (!item || seen[item.key]) return;
+        seen[item.key] = true;
+        out.push(item);
+      }
+      if (saved && Array.isArray(saved.items)) {
+        saved.items.forEach(function (it) {
+          if (!it || typeof it.key !== "string") return;
+          if (BUILTIN_KEYS.indexOf(it.key) !== -1) { push(builtinChoice(it.key)); return; }
+          var url = safeHttps(it.url);
+          if (it.custom && url && typeof it.name === "string" && it.name.trim() && /^[a-z0-9-]{1,40}$/.test(it.key)) {
+            push({ key: it.key, name: it.name.trim().slice(0, 24), url: url, custom: true });
+          }
+        });
+        // Built-ins are protected: re-add any missing default at the end.
+        BUILTIN_KEYS.forEach(function (k) { push(builtinChoice(k)); });
+        // Custom shortcuts saved elsewhere (e.g. Dashboard "+ Add") join the dock unless removed.
+        var removed = Array.isArray(saved.removed) ? saved.removed : [];
+        savedCustomPlatforms().forEach(function (c, idx) {
+          if (!c || !c.name || !safeHttps(c.url)) return;
+          var k = customPlatformKey(c, idx);
+          if (removed.indexOf(k) !== -1) return;
+          push({ key: k, name: String(c.name).slice(0, 24), url: safeHttps(c.url), custom: true });
+        });
+        return out;
+      }
+      defaultQuickLaunch().forEach(push);
+      savedCustomPlatforms().forEach(function (c, idx) {
+        if (c && c.name && safeHttps(c.url)) push({ key: customPlatformKey(c, idx), name: String(c.name).slice(0, 24), url: safeHttps(c.url), custom: true });
+      });
+      return out;
+    }
+    function saveQuickLaunch(items, removed) {
+      var prev = readJSON(QUICK_LAUNCH_KEY);
+      var rem = removed || (prev && Array.isArray(prev.removed) ? prev.removed : []);
+      writeJSON(QUICK_LAUNCH_KEY, {
+        items: items.map(function (q) { return { key: q.key, name: q.name, url: q.url, custom: !!q.custom }; }),
+        removed: rem
+      });
+    }
+    function addToQuickLaunch(item) {
+      var items = loadQuickLaunch();
+      var prev = readJSON(QUICK_LAUNCH_KEY);
+      var rem = (prev && Array.isArray(prev.removed) ? prev.removed : []).filter(function (k) { return k !== item.key; });
+      if (!items.some(function (q) { return q.key === item.key; })) items.push(item);
+      saveQuickLaunch(items, rem);
+    }
+    function removeQuickLaunchItem(key) {
+      var items = loadQuickLaunch();
+      var target = items.find(function (q) { return q.key === key; });
+      if (!target || !target.custom) return; // built-ins stay (protected)
+      var prev = readJSON(QUICK_LAUNCH_KEY);
+      var rem = (prev && Array.isArray(prev.removed) ? prev.removed : []).slice();
+      if (rem.indexOf(key) === -1) rem.push(key);
+      saveQuickLaunch(items.filter(function (q) { return q.key !== key; }), rem);
+      renderDock();
+    }
+    function quickLaunchChoice(q) {
+      var b = builtinChoice(q.key);
+      var badge = b ? DEFAULT_PLATFORMS.find(function (p) { return p.id === q.key; }) : null;
+      return {
+        platformKey: q.key,
+        name: q.name,
+        url: q.url,
+        badge: badge ? badge.badge : String(q.name || "P").slice(0, 2).toUpperCase(),
+        cls: badge ? badge.cls : "pl-custom"
+      };
+    }
+
+    // Map the Quick Launch order onto the open panels: first 4 on the left fill slots 1-4.
+    function applyQuickLaunchOrder(items) {
+      if (typeof api.reorderTabs !== "function") return Promise.resolve(null);
+      var used = {}, ids = [];
+      items.forEach(function (q) {
+        var t = state.tabs.find(function (x) { return !used[x.id] && x.platformKey === q.key; });
+        if (t) { used[t.id] = true; ids.push(t.id); }
+      });
+      if (ids.length < 2) return Promise.resolve(null);
+      var current = state.tabs.map(function (t) { return t.id; });
+      var want = ids.concat(current.filter(function (id) { return ids.indexOf(id) === -1; }));
+      if (want.join(",") === current.join(",")) return Promise.resolve(null);
+      return Promise.resolve(api.reorderTabs(ids)).then(paint, function () {});
+    }
+
+    function clearDockDropMarks() {
+      dock.querySelectorAll(".is-drop-before, .is-drop-after").forEach(function (n) {
+        n.classList.remove("is-drop-before", "is-drop-after");
+      });
+    }
+
+    function moveQuickLaunchItem(fromKey, toKey, after) {
+      var items = loadQuickLaunch();
+      var from = items.findIndex(function (q) { return q.key === fromKey; });
+      if (from < 0) return;
+      var moved = items.splice(from, 1)[0];
+      var to = toKey === null ? items.length : items.findIndex(function (q) { return q.key === toKey; });
+      if (to < 0) to = items.length;
+      else if (after) to += 1;
+      items.splice(to, 0, moved);
+      saveQuickLaunch(items);
+      renderDock();
+      applyQuickLaunchOrder(items);
+    }
+
+    function wireDockDrag(node, key) {
+      node.setAttribute("draggable", "true");
+      node.addEventListener("dragstart", function (e) {
+        if (e.target && e.target.closest && e.target.closest(".tp-ws-dock-remove")) { e.preventDefault(); return; }
+        qlDragKey = key;
+        dockDragging = true;
+        node.classList.add("is-dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          try { e.dataTransfer.setData("application/x-tp-quick-launch", key); e.dataTransfer.setData("text/plain", key); } catch (err) {}
+        }
+      });
+      node.addEventListener("dragend", function () {
+        qlDragKey = null;
+        dockDragging = false;
+        node.classList.remove("is-dragging");
+        clearDockDropMarks();
+        qlSuppressClick = true;
+        setTimeout(function () { qlSuppressClick = false; }, 0);
+      });
+      node.addEventListener("dragover", function (e) {
+        if (!qlDragKey || qlDragKey === key) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+        var r = node.getBoundingClientRect();
+        var after = e.clientX > r.left + r.width / 2;
+        clearDockDropMarks();
+        node.classList.add(after ? "is-drop-after" : "is-drop-before");
+      });
+      node.addEventListener("dragleave", function () {
+        node.classList.remove("is-drop-before", "is-drop-after");
+      });
+      node.addEventListener("drop", function (e) {
+        if (!qlDragKey || qlDragKey === key) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var r = node.getBoundingClientRect();
+        var after = e.clientX > r.left + r.width / 2;
+        var from = qlDragKey;
+        qlDragKey = null;
+        clearDockDropMarks();
+        moveQuickLaunchItem(from, key, after);
+      });
+    }
+
     function renderDock() {
+      if (dockDragging) return; // don't rebuild the dock mid-drag
       dock.textContent = "";
       var lbl = el("span", "tp-ws-dock-label");
       lbl.insertAdjacentHTML("afterbegin", WS_ICON.rocket);
       lbl.appendChild(el("span", "", "Quick Launch"));
+      lbl.title = "Drag to reorder. The first 4 on the left fill panels 1–4.";
       dock.appendChild(lbl);
       dock.appendChild(el("span", "tp-ws-dock-sep"));
 
       var pills = el("div", "tp-ws-dock-pills");
-      allPlatformChoices().forEach(function (item) {
+      var items = loadQuickLaunch();
+      items.forEach(function (q, idx) {
+        var item = quickLaunchChoice(q);
         var existing = state.tabs.find(function (t) { return t.platformKey === item.platformKey; });
-        var cls = "tp-ws-dock-pill" + (existing ? (existing.minimized ? " is-min" : " is-open") : "");
+        var priority = idx < QUICK_PRIORITY_SLOTS;
+        var cls = "tp-ws-dock-pill" + (existing ? (existing.minimized ? " is-min" : " is-open") : "") +
+          (priority ? " is-priority" : " is-extra") + (q.custom ? " is-custom" : "");
         var b = el("button", cls);
         b.type = "button";
-        b.title = existing ? (existing.minimized ? "Restore minimized " + item.name : "Focus " + item.name) : ("Open " + item.name);
+        b.setAttribute("data-ql-key", q.key);
+        var base = existing ? (existing.minimized ? "Restore minimized " + item.name : "Focus " + item.name) : ("Open " + item.name);
+        b.title = base + (priority ? " · Panel slot " + (idx + 1) : "") + " · Drag to reorder";
+        if (priority) {
+          var slot = el("span", "tp-ws-dock-slot", String(idx + 1));
+          slot.title = "Panel slot " + (idx + 1);
+          b.appendChild(slot);
+        }
         b.appendChild(el("i", "tp-pb-badge " + item.cls, item.badge));
         b.appendChild(el("span", "", item.name));
         if (existing && existing.minimized) b.appendChild(el("span", "tp-ws-dock-min", "Minimized"));
+        if (q.custom) {
+          var rm = el("span", "tp-ws-dock-remove", "×");
+          rm.title = "Remove " + item.name + " from Quick Launch";
+          rm.setAttribute("role", "button");
+          rm.addEventListener("click", function (e) {
+            e.stopPropagation();
+            e.preventDefault();
+            removeQuickLaunchItem(q.key);
+          });
+          b.appendChild(rm);
+        }
         b.addEventListener("click", function () {
+          if (qlSuppressClick) return;
           // Move the clicked platform into the active panel's slot.
           openChoice(item, false, true);
         });
+        wireDockDrag(b, q.key);
         pills.appendChild(b);
+        if (idx === QUICK_PRIORITY_SLOTS - 1) {
+          var div = el("span", "tp-ws-dock-priority-div");
+          div.title = "The first 4 on the left fill panels 1–4";
+          div.appendChild(el("span", "", "1–4"));
+          pills.appendChild(div);
+        }
       });
+
+      var addPill = el("button", "tp-ws-dock-pill tp-ws-dock-add", "+ Add");
+      addPill.type = "button";
+      addPill.title = "Add a platform to Quick Launch";
+      addPill.addEventListener("click", function () {
+        if (activeDrawer === "add") { closeDrawer(); return; }
+        activeDrawer = "add";
+        renderAddDrawer();
+        drawer.hidden = false;
+        addBtn.classList.add("is-open");
+        saveBtn.classList.remove("is-open");
+        scheduleBoundsSync(true);
+      });
+      // Dropping a dragged pill on "+ Add" moves it to the end of the dock.
+      addPill.addEventListener("dragover", function (e) {
+        if (!qlDragKey) return;
+        e.preventDefault();
+        clearDockDropMarks();
+        addPill.classList.add("is-drop-before");
+      });
+      addPill.addEventListener("dragleave", function () { addPill.classList.remove("is-drop-before"); });
+      addPill.addEventListener("drop", function (e) {
+        if (!qlDragKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var from = qlDragKey;
+        qlDragKey = null;
+        clearDockDropMarks();
+        moveQuickLaunchItem(from, null, false);
+      });
+      pills.appendChild(addPill);
+
       var hkToggle = el("button", "tp-ws-dock-pill tp-oh-dock-toggle" + (hotkeysVisible ? " is-open" : ""));
       hkToggle.type = "button";
       hkToggle.title = hotkeysVisible ? "Hide the Order Hotkeys bar" : "Show the Order Hotkeys bar";

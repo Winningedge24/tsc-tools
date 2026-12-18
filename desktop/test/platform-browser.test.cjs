@@ -864,3 +864,117 @@ test('Trading Workspace: double-click panel header toggles maximize, divider dou
   assert.match(sp, /secondEl\.style\.flex = "0\.5 1 0%";/);
   assert.match(sp, /scheduleBoundsSync\(true\);\s*Promise\.resolve\(api\.setRatios\(/);
 });
+
+function reloadCounts(mock) {
+  return mock.createdViews.map(v => v.webContents.loadCount + ':' + v.webContents.reloaded);
+}
+
+test('swapTabs swaps two panels without reloading or recreating views and saves the order', () => {
+  const { mock, manager, stateFile } = makeReplaceActiveManager();
+  const ts = manager.openTab(P.topstepx).tab;
+  manager.openTab(P.tradingview);
+  const td = manager.openTab(P.tradovate).tab;
+  manager.setLayout('three');
+  manager.activateTab(ts.id);
+  const views = mock.createdViews.length;
+  const loads = reloadCounts(mock);
+
+  const res = manager.swapTabs(ts.id, td.id);
+  assert.equal(res.ok, true);
+  assert.deepEqual(keys(res.state), ['tradovate', 'tradingview', 'topstepx']);
+  assert.equal(res.state.activeTabId, ts.id);
+  assert.equal(mock.createdViews.length, views);
+  assert.deepEqual(reloadCounts(mock), loads);
+  const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  assert.deepEqual(saved.tabs.map(t => t.platformKey), ['tradovate', 'tradingview', 'topstepx']);
+
+  assert.equal(manager.swapTabs(ts.id, 'missing').ok, false);
+  assert.deepEqual(keys(manager.getState()), ['tradovate', 'tradingview', 'topstepx']);
+  manager.dispose();
+});
+
+test('reorderTabs puts the listed tabs first in the given order and keeps extra tabs without reloads', () => {
+  const { mock, manager, stateFile } = makeReplaceActiveManager();
+  const ts = manager.openTab(P.topstepx).tab;
+  const tv = manager.openTab(P.tradingview).tab;
+  const td = manager.openTab(P.tradovate).tab;
+  const nt = manager.openTab(P.ninjatrader).tab;
+  const extra = manager.openTab({ platformKey: 'apex-example-com', name: 'Apex', url: 'https://apex.example.com' }).tab;
+  manager.setLayout('four');
+  const loads = reloadCounts(mock);
+  const views = mock.createdViews.length;
+
+  const res = manager.reorderTabs([nt.id, td.id, ts.id, tv.id]);
+  assert.equal(res.ok, true);
+  assert.deepEqual(keys(res.state), ['ninjatrader', 'tradovate', 'topstepx', 'tradingview', 'apex-example-com']);
+  assert.equal(res.state.tabs.length, 5);
+  assert.equal(res.state.tabs[4].id, extra.id);
+  assert.equal(mock.createdViews.length, views);
+  assert.deepEqual(reloadCounts(mock), loads);
+  const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  assert.deepEqual(saved.tabs.map(t => t.platformKey), ['ninjatrader', 'tradovate', 'topstepx', 'tradingview', 'apex-example-com']);
+
+  // Unknown / duplicate ids are ignored; nothing is dropped.
+  const r2 = manager.reorderTabs(['nope', tv.id, tv.id, extra.id]);
+  assert.deepEqual(keys(r2.state), ['tradingview', 'apex-example-com', 'ninjatrader', 'tradovate', 'topstepx']);
+  assert.equal(manager.reorderTabs([]).ok, false);
+  assert.equal(manager.reorderTabs('bad').ok, false);
+  assert.deepEqual(reloadCounts(mock), loads);
+  manager.dispose();
+});
+
+test('swapTabs & reorderTabs: preload & IPC wiring, renderer Quick Launch drag-reorder & panel header drag-drop', () => {
+  const preload = fs.readFileSync(path.join(__dirname, '..', 'src', 'platform-preload.cjs'), 'utf8');
+  assert.match(preload, /swapTabs: \(tabIdA, tabIdB\) => ipcRenderer\.invoke\('tsc:browser-swap-tabs'/);
+  assert.match(preload, /reorderTabs: ids => ipcRenderer\.invoke\('tsc:browser-reorder-tabs'/);
+  const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'platform.cjs'), 'utf8');
+  assert.match(main, /'tsc:browser-swap-tabs':/);
+  assert.match(main, /'tsc:browser-reorder-tabs':/);
+
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'tradeportal-desktop.js'), 'utf8');
+  assert.match(ui, /tp-quick-launch-v1/);
+  assert.match(ui, /node\.setAttribute\("draggable", "true"\)/);
+  assert.match(ui, /api\.reorderTabs\(ids\)/);
+  assert.match(ui, /tp-ws-dock-add/);
+  assert.match(ui, /tp-ws-dock-slot/);
+  assert.match(ui, /openChoice\(item, false, true\);/);
+  assert.match(ui, /head\.setAttribute\("draggable", canDragPane \? "true" : "false"\)/);
+  assert.match(ui, /pane\.classList\.add\("is-drop-target"\)/);
+  assert.match(ui, /api\.swapTabs\(idA, idB\)/);
+  assert.match(ui, /head\.addEventListener\("dblclick"/);
+
+  const css = fs.readFileSync(path.join(__dirname, '..', 'ui', 'workspace.css'), 'utf8');
+  assert.match(css, /\.tp-ws-pane\.is-drop-target/);
+  assert.match(css, /\.tp-ws-dock-pill\.is-drop-before::before/);
+});
+
+test('dispose flushes storage for every used platform partition and tolerates session errors', () => {
+  const mock = createMockElectron();
+  const flushed = [];
+  const orig = mock.electron.session.fromPartition;
+  mock.electron.session.fromPartition = partition => {
+    const ses = orig(partition);
+    if (!ses.flushStorageData) {
+      ses.flushStorageData = () => { flushed.push(partition); return Promise.resolve(); };
+      ses.cookies = { flushStore: () => Promise.resolve() };
+    }
+    return ses;
+  };
+  const mainWin = new mock.MockBrowserWindow();
+  const manager = pb.createPlatformBrowser({ getWindow: () => mainWin, electron: mock.electron, chromeVersion: '134.0.0.0' });
+  manager.openTab(P.topstepx);
+  manager.openTab({ platformKey: 'apex-example-com', name: 'Apex', url: 'https://apex.example.com' });
+  manager.dispose();
+  assert.ok(flushed.includes('persist:tsc-topstepx'));
+  assert.ok(flushed.includes('persist:platform-apex-example-com'));
+  assert.equal(pb.partitionForPlatform('apex-example-com', 'https://apex.example.com'), 'persist:platform-apex-example-com');
+
+  // Errors inside session APIs never throw out of dispose.
+  const mock2 = createMockElectron();
+  mock2.electron.session.fromPartition = () => ({ flushStorageData() { throw new Error('boom'); } });
+  const m2 = pb.createPlatformBrowser({ getWindow: () => new mock2.MockBrowserWindow(), electron: mock2.electron });
+  m2.openTab(P.tradovate);
+  assert.doesNotThrow(() => m2.dispose());
+  const m3 = pb.createPlatformBrowser({ getWindow: () => null, electron: { ...mock2.electron, session: undefined } });
+  assert.doesNotThrow(() => m3.dispose());
+});
