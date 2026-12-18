@@ -1,161 +1,6 @@
 {
   "snapshots": [
     {
-      "updated_at": "2026-12-12T15:00:31-08:00",
-      "coins": {
-        "dex:solana:FK7bc3fR8UL8uogN2u8J9yEpEbQJKR7yKsp3G8rvpump": {
-          "price": 0.0003952,
-          "volume": 377800.77,
-          "symbol": "HACKED",
-          "stage": "peak_frenzy"
-        },
-        "dex:robinhood:0x06629946F09d1ccC242a45e15836376DD45607A0": {
-          "price": 1.692e-05,
-          "volume": 40871.75,
-          "symbol": "LATCH",
-          "stage": "peak_frenzy"
-        },
-        "dex:solana:6W3H5nEzuLUpTbcMrhRfMiDPCZ4QuBmZPBkeAMzypump": {
-          "price": 7.721e-05,
-          "volume": 70797.84,
-          "symbol": "WIZARDCAT",
-          "stage": "peak_frenzy"
-        },
-        "dex:solana:EemqQ1v6bo5yb7Fpxrv2LiuWXHrRYPk9fhT7Qppip37Q": {
-          "price": 4.781e-05,
-          "volume": 77094.65,
-          "symbol": "SMH",
-          "stage": "peak_frenzy"
-        },
-        "dex:solana:98nFrkJZYBLW6g6HJJEKdLoj7tZWsCVdKcf6D74wpump": {
-          "price": 6.614e-05,
-          "volume": 332487.93,
-          "symbol": "CRAP",
-          "stage": "peak_frenzy"
-        },
-        "cg:pudgy-penguins": {
-          "price": 0.003206,
-          "volume": 52667522.0,
-          "symbol": "PENGU",
-          "stage": "cooling_off"
-        },
-        "dex:ethereum:0x32BD5bAE13951AC9A0ce5a292228aeC2879b8A49": {
-          "price": 0.001016,
-          "volume": 63598.82,
-          "symbol": "STATUS",
-          "stage": "peak_frenzy"
-        },
-        "cg:dogecoin": {
-          "price": 0.0477738,
-          "volume": 252357174.0,
-          "symbol": "DOGE",
-          "stage": "cooling_off"
-        },
-        "cg:pepe": {
-          "price": 3.54e-06,
-          "volume": 177734324.0,
-          "symbol": "PEPE",
-          "stage": "cooling_off"
-        },
-        "cg:giggle-fund": {
-          "price": 20.3,
-          "volume": 31739123.0,
-          "symbol": "GIGGLE",
-          "stage": "heating_up"
-        },
-        "cg:official-trump": {
-          "price": 0.74208,
-          "volume": 42465040.0,
-          "symbol": "TRUMP",
-          "stage": "cooling_off"
-        },
-        "dex:solana:2w8mnmUwWDXgzrEXKeFxaKroCZQgT1JZF6hSibEXpump": {
-          "price": 5.602e-05,
-          "volume": 51715.53,
-          "symbol": "RAIDB",
-          "stage": "peak_frenzy"
-        },
-        "cg:punch-2": {
-          "price": 0.00240424,
-          "volume": 12190988.0,
-          "symbol": "PUNCH",
-          "stage": "cooling_off"
-        },
-        "cg:cash-cat": {
-          "price": 0.05619,
-          "volume": 17011294.0,
-          "symbol": "CASHCAT",
-          "stage": "heating_up"
-        },
-        "cg:shiba-inu": {
-          "price": 3.23e-06,
-          "volume": 28290460.0,
-          "symbol": "SHIB",
-          "stage": "cooling_off"
-        },
-        "cg:dogwifcoin": {
-          "price": 0.112246,
-          "volume": 16291194.0,
-          "symbol": "WIF",
-          "stage": "cooling_off"
-        },
-        "cg:mog-coin": {
-          "price": 4.4766e-08,
-          "volume": 8171289.0,
-          "symbol": "MOG",
-          "stage": "cooling_off"
-        },
-        "dex:solana:2enanS4thZH5N4R93gfQdHGjp2Jkikte3JG9Zj4NbETH": {
-          "price": 3.906e-05,
-          "volume": 247209.26,
-          "symbol": "METH",
-          "stage": "cooling_off"
-        },
-        "cg:bonk": {
-          "price": 1.88e-06,
-          "volume": 10668998.0,
-          "symbol": "BONK",
-          "stage": "cooling_off"
-        },
-        "cg:gigachad-2": {
-          "price": 0.00147229,
-          "volume": 3418382.0,
-          "symbol": "GIGA",
-          "stage": "early_buzz"
-        },
-        "cg:test-3": {
-          "price": 0.00935799,
-          "volume": 5970587.0,
-          "symbol": "TST",
-          "stage": "cooling_off"
-        },
-        "cg:memecoin-2": {
-          "price": 0.00034177,
-          "volume": 7496607.0,
-          "symbol": "MEME",
-          "stage": "cooling_off"
-        },
-        "cg:ape-and-pepe": {
-          "price": 1.49e-06,
-          "volume": 8482066.0,
-          "symbol": "APEPE",
-          "stage": "cooling_off"
-        },
-        "cg:act-i-the-ai-prophecy": {
-          "price": 0.01275136,
-          "volume": 5226407.0,
-          "symbol": "ACT",
-          "stage": "cooling_off"
-        },
-        "cg:vine": {
-          "price": 0.00682581,
-          "volume": 4457863.0,
-          "symbol": "VINE",
-          "stage": "cooling_off"
-        }
-      }
-    },
-    {
       "updated_at": "2026-12-12T17:00:32-08:00",
       "coins": {
         "dex:solana:FK7bc3fR8UL8uogN2u8J9yEpEbQJKR7yKsp3G8rvpump": {
@@ -7437,6 +7282,161 @@
           "volume": 4528655.0,
           "symbol": "PNUT",
           "stage": "heating_up"
+        }
+      }
+    },
+    {
+      "updated_at": "2026-12-17T21:00:50-08:00",
+      "coins": {
+        "cg:pepe": {
+          "price": 3.75e-06,
+          "volume": 366797757.0,
+          "symbol": "PEPE",
+          "stage": "cooling_off"
+        },
+        "cg:dogecoin": {
+          "price": 0.04556217,
+          "volume": 453888869.0,
+          "symbol": "DOGE",
+          "stage": "cooling_off"
+        },
+        "cg:notcoin": {
+          "price": 0.0002948,
+          "volume": 88711940.0,
+          "symbol": "NOT",
+          "stage": "cooling_off"
+        },
+        "cg:official-trump": {
+          "price": 0.762426,
+          "volume": 114952867.0,
+          "symbol": "TRUMP",
+          "stage": "cooling_off"
+        },
+        "cg:teh-epik-duck": {
+          "price": 0.00179695,
+          "volume": 5309071.0,
+          "symbol": "EPIK",
+          "stage": "peak_frenzy"
+        },
+        "cg:vine": {
+          "price": 0.0067659,
+          "volume": 19877289.0,
+          "symbol": "VINE",
+          "stage": "heating_up"
+        },
+        "cg:dogwifcoin": {
+          "price": 0.112305,
+          "volume": 39066472.0,
+          "symbol": "WIF",
+          "stage": "cooling_off"
+        },
+        "cg:shiba-inu": {
+          "price": 3.18e-06,
+          "volume": 39667776.0,
+          "symbol": "SHIB",
+          "stage": "cooling_off"
+        },
+        "cg:fartcoin": {
+          "price": 0.067021,
+          "volume": 21232341.0,
+          "symbol": "FARTCOIN",
+          "stage": "cooling_off"
+        },
+        "cg:floki": {
+          "price": 1.523e-05,
+          "volume": 24360470.0,
+          "symbol": "FLOKI",
+          "stage": "cooling_off"
+        },
+        "dex:solana:44oR3fN9iKuuYVoDoTSsPm9wWDFGZ1BfmsnT7bAhpump": {
+          "price": 0.0002273,
+          "volume": 131064.06,
+          "symbol": "BITCAT",
+          "stage": "peak_frenzy"
+        },
+        "cg:bonk": {
+          "price": 1.91e-06,
+          "volume": 21702438.0,
+          "symbol": "BONK",
+          "stage": "cooling_off"
+        },
+        "cg:pudgy-penguins": {
+          "price": 0.00324349,
+          "volume": 19907826.0,
+          "symbol": "PENGU",
+          "stage": "cooling_off"
+        },
+        "cg:memecoin-2": {
+          "price": 0.00034941,
+          "volume": 10572866.0,
+          "symbol": "MEME",
+          "stage": "cooling_off"
+        },
+        "cg:useless-3": {
+          "price": 0.093357,
+          "volume": 9936881.0,
+          "symbol": "USELESS",
+          "stage": "cooling_off"
+        },
+        "cg:dogs-2": {
+          "price": 2.116e-05,
+          "volume": 6861258.0,
+          "symbol": "DOGS",
+          "stage": "cooling_off"
+        },
+        "cg:ordinals": {
+          "price": 2.2,
+          "volume": 8603904.0,
+          "symbol": "ORDI",
+          "stage": "cooling_off"
+        },
+        "cg:claudia-2": {
+          "price": 0.01285654,
+          "volume": 4723012.0,
+          "symbol": "CLAUDIA",
+          "stage": "early_buzz"
+        },
+        "cg:ape-and-pepe": {
+          "price": 1.71e-06,
+          "volume": 10074770.0,
+          "symbol": "APEPE",
+          "stage": "cooling_off"
+        },
+        "cg:book-of-meme": {
+          "price": 0.00043148,
+          "volume": 7295437.0,
+          "symbol": "BOME",
+          "stage": "cooling_off"
+        },
+        "cg:cash-cat": {
+          "price": 0.04829924,
+          "volume": 6744929.0,
+          "symbol": "CASHCAT",
+          "stage": "early_buzz"
+        },
+        "cg:zerebro": {
+          "price": 0.02423139,
+          "volume": 5485646.0,
+          "symbol": "ZEREBRO",
+          "stage": "early_buzz"
+        },
+        "cg:chill-guy": {
+          "price": 0.00692186,
+          "volume": 4517008.0,
+          "symbol": "CHILLGUY",
+          "stage": "cooling_off"
+        },
+        "dex:solana:4nudep46jxo3zfFX17dtVGDSrw2PGGHuVioxXLbypump": {
+          "price": 0.0002524,
+          "volume": 177233.91,
+          "symbol": "JESUS",
+          "stage": "early_buzz"
+        },
+        "cg:act-i-the-ai-prophecy": {
+          "price": 0.00776386,
+          "volume": 4147731.0,
+          "symbol": "ACT",
+          "stage": "cooling_off"
         }
       }
     }
