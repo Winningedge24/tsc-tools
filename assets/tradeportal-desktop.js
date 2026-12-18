@@ -358,6 +358,33 @@
     tools.appendChild(datePill);
     tools.appendChild(mktPill);
 
+    var alertPill = el("a", "tp-top-pill tp-macro-alert");
+    alertPill.hidden = true;
+    alertPill.setAttribute("role", "status");
+    alertPill.title = "Open the Economic Calendar";
+    alertPill.insertAdjacentHTML("afterbegin", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4M12 17.2v.1"/></svg>');
+    var alertText = el("span", "tp-macro-alert-text", "");
+    alertPill.appendChild(alertText);
+    function refreshMacroAlert() {
+      var a = null;
+      try { a = todayMacroAlert(new Date()); } catch (e) { a = null; }
+      if (!a) { alertPill.hidden = true; alertText.textContent = ""; return; }
+      alertText.textContent = a.text;
+      alertPill.title = a.text + " \u00b7 Open the Economic Calendar";
+      alertPill.setAttribute("data-kind", a.kind);
+      alertPill.hidden = false;
+    }
+    alertPill.addEventListener("click", function (e) {
+      e.preventDefault();
+      var card = document.querySelector(".tp-cc-cal");
+      if (card) { try { card.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (x) { card.scrollIntoView(); } return; }
+      try { sessionStorage.setItem("tp-open-econ-cal", "1"); } catch (x) {}
+      location.href = siteHref("");
+    });
+    refreshMacroAlert();
+    setInterval(refreshMacroAlert, 60000);
+    tools.appendChild(alertPill);
+
     bar.appendChild(search);
     bar.appendChild(tools);
     var title = document.getElementById("app-title");
@@ -535,31 +562,86 @@
     document.body.appendChild(backdrop);
   }
 
-  /* ---------- Upcoming US Macro Dates (live-filtered in PT) ---------- */
-  function upcomingMacroEvents(now) {
-    var base = now || new Date();
-    var events = [
-      // Scheduled 2026-2027 key US macro releases (UTC timestamps, rendered in PT)
+  /* ---------- Upcoming US Macro Dates (live-filtered in PT) ----------
+     Bundled schedule of officially published US release dates (no live macro feed exists in the app):
+     FOMC meetings: federalreserve.gov/monetarypolicy/fomccalendars.htm (decision 2:00 PM ET on day 2)
+     FOMC minutes:  federalreserve.gov/newsevents (2:00 PM ET)
+     CPI / PPI / Employment Situation (NFP): bls.gov release schedules (8:30 AM ET)
+     Personal Income & Outlays (Core PCE) / GDP: bea.gov release schedule (8:30 AM ET)
+     Extend this list when agencies publish later dates. */
+  var MACRO_SCHEDULE = [
+      { utc: "2026-12-23T13:30:00Z", name: "Core PCE Price Index", impact: "High" },
+      { utc: "2026-12-23T13:30:00Z", name: "US GDP (Q3 Third Estimate)", impact: "Med" },
       { utc: "2026-12-24T13:30:00Z", name: "Initial Jobless Claims", impact: "Med" },
+      { utc: "2026-12-30T19:00:00Z", name: "FOMC Minutes", impact: "High" },
       { utc: "2027-01-08T13:30:00Z", name: "Non-Farm Payrolls (NFP)", impact: "High" },
       { utc: "2027-01-13T13:30:00Z", name: "CPI Inflation Report", impact: "High" },
-      { utc: "2027-01-14T13:30:00Z", name: "PPI & Retail Sales", impact: "Med" },
+      { utc: "2027-01-14T13:30:00Z", name: "PPI Inflation Report", impact: "High" },
       { utc: "2027-01-27T19:00:00Z", name: "FOMC Rate Decision", impact: "High" },
       { utc: "2027-01-28T13:30:00Z", name: "US GDP Advance (Q4)", impact: "High" },
-      { utc: "2027-01-29T13:30:00Z", name: "Core PCE Price Index", impact: "High" },
+      { utc: "2027-01-28T13:30:00Z", name: "Core PCE Price Index", impact: "High" },
       { utc: "2027-02-05T13:30:00Z", name: "Non-Farm Payrolls (NFP)", impact: "High" },
-      { utc: "2027-02-10T13:30:00Z", name: "CPI Inflation Report", impact: "High" },
+      { utc: "2027-02-11T13:30:00Z", name: "CPI Inflation Report", impact: "High" },
+      { utc: "2027-02-12T13:30:00Z", name: "PPI Inflation Report", impact: "High" },
+      { utc: "2027-02-25T13:30:00Z", name: "Core PCE Price Index", impact: "High" },
       { utc: "2027-03-05T13:30:00Z", name: "Non-Farm Payrolls (NFP)", impact: "High" },
       { utc: "2027-03-10T12:30:00Z", name: "CPI Inflation Report", impact: "High" },
-      { utc: "2027-03-17T18:00:00Z", name: "FOMC Rate Decision", impact: "High" }
-    ];
-    // Also synthesize the next 2 Thursdays' Initial Jobless Claims (8:30 AM ET -> 13:30 UTC winter / 12:30 UTC summer)
-    var probe = new Date(base.getTime());
+      { utc: "2027-03-12T12:30:00Z", name: "PPI Inflation Report", impact: "High" },
+      { utc: "2027-03-17T18:00:00Z", name: "FOMC Rate Decision", impact: "High" },
+      { utc: "2027-03-31T12:30:00Z", name: "Core PCE Price Index", impact: "High" },
+      { utc: "2027-04-02T12:30:00Z", name: "Non-Farm Payrolls (NFP)", impact: "High" },
+      { utc: "2027-04-13T12:30:00Z", name: "CPI Inflation Report", impact: "High" },
+      { utc: "2027-04-14T12:30:00Z", name: "PPI Inflation Report", impact: "High" },
+      { utc: "2027-04-28T18:00:00Z", name: "FOMC Rate Decision", impact: "High" },
+      { utc: "2027-04-29T12:30:00Z", name: "Core PCE Price Index", impact: "High" },
+      { utc: "2027-05-07T12:30:00Z", name: "Non-Farm Payrolls (NFP)", impact: "High" },
+      { utc: "2027-05-12T12:30:00Z", name: "CPI Inflation Report", impact: "High" },
+      { utc: "2027-05-13T12:30:00Z", name: "PPI Inflation Report", impact: "High" },
+      { utc: "2027-05-27T12:30:00Z", name: "Core PCE Price Index", impact: "High" },
+      { utc: "2027-06-04T12:30:00Z", name: "Non-Farm Payrolls (NFP)", impact: "High" },
+      { utc: "2027-06-09T18:00:00Z", name: "FOMC Rate Decision", impact: "High" },
+      { utc: "2027-06-10T12:30:00Z", name: "CPI Inflation Report", impact: "High" },
+      { utc: "2027-06-11T12:30:00Z", name: "PPI Inflation Report", impact: "High" },
+      { utc: "2027-06-25T12:30:00Z", name: "Core PCE Price Index", impact: "High" },
+      { utc: "2027-07-02T12:30:00Z", name: "Non-Farm Payrolls (NFP)", impact: "High" },
+      { utc: "2027-07-14T12:30:00Z", name: "CPI Inflation Report", impact: "High" },
+      { utc: "2027-07-15T12:30:00Z", name: "PPI Inflation Report", impact: "High" },
+      { utc: "2027-07-28T18:00:00Z", name: "FOMC Rate Decision", impact: "High" },
+      { utc: "2027-07-29T12:30:00Z", name: "Core PCE Price Index", impact: "High" },
+      { utc: "2027-08-06T12:30:00Z", name: "Non-Farm Payrolls (NFP)", impact: "High" },
+      { utc: "2027-08-11T12:30:00Z", name: "CPI Inflation Report", impact: "High" },
+      { utc: "2027-08-10T12:30:00Z", name: "PPI Inflation Report", impact: "High" },
+      { utc: "2027-08-25T12:30:00Z", name: "Core PCE Price Index", impact: "High" },
+      { utc: "2027-09-03T12:30:00Z", name: "Non-Farm Payrolls (NFP)", impact: "High" },
+      { utc: "2027-09-14T12:30:00Z", name: "CPI Inflation Report", impact: "High" },
+      { utc: "2027-09-10T12:30:00Z", name: "PPI Inflation Report", impact: "High" },
+      { utc: "2027-09-15T18:00:00Z", name: "FOMC Rate Decision", impact: "High" },
+      { utc: "2027-09-30T12:30:00Z", name: "Core PCE Price Index", impact: "High" },
+      { utc: "2027-10-08T12:30:00Z", name: "Non-Farm Payrolls (NFP)", impact: "High" },
+      { utc: "2027-10-14T12:30:00Z", name: "CPI Inflation Report", impact: "High" },
+      { utc: "2027-10-15T12:30:00Z", name: "PPI Inflation Report", impact: "High" },
+      { utc: "2027-10-27T18:00:00Z", name: "FOMC Rate Decision", impact: "High" },
+      { utc: "2027-10-28T12:30:00Z", name: "Core PCE Price Index", impact: "High" },
+      { utc: "2027-11-05T13:30:00Z", name: "Non-Farm Payrolls (NFP)", impact: "High" },
+      { utc: "2027-11-10T13:30:00Z", name: "CPI Inflation Report", impact: "High" },
+      { utc: "2027-11-12T13:30:00Z", name: "PPI Inflation Report", impact: "High" },
+      { utc: "2027-11-17T19:00:00Z", name: "FOMC Rate Decision", impact: "High" },
+      { utc: "2027-11-24T13:30:00Z", name: "Core PCE Price Index", impact: "High" },
+      { utc: "2027-12-03T13:30:00Z", name: "Non-Farm Payrolls (NFP)", impact: "High" },
+      { utc: "2027-12-10T13:30:00Z", name: "CPI Inflation Report", impact: "High" },
+      { utc: "2027-12-15T13:30:00Z", name: "PPI Inflation Report", impact: "High" },
+      { utc: "2027-12-22T13:30:00Z", name: "Core PCE Price Index", impact: "High" }
+  ];
+
+  function upcomingMacroEvents(now) {
+    var base = now || new Date();
+    var events = MACRO_SCHEDULE.slice();
+    // Also synthesize the next Thursday's Initial Jobless Claims (8:30 AM ET)
     for (var i = 1; i <= 7; i++) {
-      probe = new Date(base.getTime() + i * 86400000);
+      var probe = new Date(base.getTime() + i * 86400000);
       if (probe.getUTCDay() === 4) {
         var iso = probe.toISOString().slice(0, 10) + "T13:30:00Z";
-        if (!events.some(function (ev) { return ev.name === "Initial Jobless Claims" && new Date(ev.utc).getTime() > base.getTime(); })) {
+        if (!events.some(function (ev) { return ev.name === "Initial Jobless Claims" && ev.utc.slice(0, 10) === iso.slice(0, 10); })) {
           events.push({ utc: iso, name: "Initial Jobless Claims", impact: "Med" });
         }
         break;
@@ -571,6 +653,44 @@
       return { date: d, ms: d.getTime(), name: ev.name, impact: ev.impact };
     }).filter(function (ev) { return ev.ms > nowMs; })
       .sort(function (a, b) { return a.ms - b.ms; });
+  }
+
+  function ptDayKey(d) {
+    try {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    } catch (e) { return d.toISOString().slice(0, 10); }
+  }
+
+  /* High-impact US macro event scheduled today (PT). FOMC wins when several share the day. */
+  function macroAlertKind(name) {
+    var n = String(name || "");
+    if (/\bFOMC\b|Fed Chair|Powell/i.test(n)) return "fomc";
+    if (/\bCPI\b/i.test(n)) return "cpi";
+    if (/\bNFP\b|Non-?Farm/i.test(n)) return "nfp";
+    if (/\bPPI\b/i.test(n)) return "ppi";
+    if (/\bPCE\b/i.test(n)) return "pce";
+    return null;
+  }
+
+  function todayMacroAlert(now, schedule) {
+    var base = now || new Date();
+    var today = ptDayKey(base);
+    var list = (schedule || MACRO_SCHEDULE).map(function (ev) {
+      var d = ev.date instanceof Date ? ev.date : new Date(ev.utc);
+      return { date: d, ms: d.getTime(), name: ev.name, impact: ev.impact, kind: macroAlertKind(ev.name) };
+    }).filter(function (ev) { return ev.kind && ev.impact === "High" && ptDayKey(ev.date) === today; })
+      .sort(function (a, b) { return a.ms - b.ms; });
+    if (!list.length) return null;
+    var pick = list.filter(function (ev) { return ev.kind === "fomc"; })[0] || list[0];
+    var time = formatPtEventTime(pick.date).replace(/\s+/g, " ").replace(/^0/, "") + " PT";
+    var text;
+    if (pick.kind === "fomc") {
+      var label = /minutes/i.test(pick.name) ? "FOMC minutes" : (/chair|powell/i.test(pick.name) ? pick.name : "FOMC meeting");
+      text = "Important: " + label + ". Trade with caution today \u00b7 " + (label === "FOMC meeting" ? "FOMC meeting time: " : "Time: ") + time;
+    } else {
+      text = "Important: " + pick.name + ". Trade with caution today \u00b7 Time: " + time;
+    }
+    return { name: pick.name, kind: pick.kind, date: pick.date, time: time, text: text };
   }
 
   function formatPtEventTime(d) {
@@ -2004,6 +2124,27 @@
     rocket: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5c2.2 0 4 .5 4 .5s.5 1.8.5 4c0 2.5-2.2 4.7-4.7 5.5L6 9.2C6.8 6.7 7 4.7 9.5 2.5Z"/><path d="M6 9.2 3.5 10l-.5 2.5L5.5 12l.8-2.5"/><circle cx="10.2" cy="5.8" r="1"/></svg>'
   };
 
+  /* ---------- Desktop sidebar labels: "Live Trading" + "Earnings Calendar" ---------- */
+  function sidebarLabels() {
+    var menu = document.getElementById("site-menu");
+    if (!menu) return;
+    var trade = menu.querySelector(".tp-nav-trade");
+    if (trade) {
+      var ts = trade.querySelector("span:not(.nav-ico)");
+      if (ts && ts.textContent !== "Live Trading") ts.textContent = "Live Trading";
+    }
+    var earn = menu.querySelector("a.menu-link[data-nav='earnings']");
+    if (earn) {
+      for (var i = 0; i < earn.childNodes.length; i++) {
+        var n = earn.childNodes[i];
+        if (n.nodeType === 3 && /^\s*Earnings\s*$/.test(n.nodeValue)) n.nodeValue = "Earnings Calendar";
+      }
+      var es = earn.querySelector("span:not(.nav-ico)");
+      if (es && /^\s*Earnings\s*$/.test(es.textContent)) es.textContent = "Earnings Calendar";
+      if (earn.getAttribute("title") === "Earnings") earn.setAttribute("title", "Earnings Calendar");
+    }
+  }
+
   function tradeNavItem() {
     if (!browserBridge()) return;
     var menu = document.getElementById("site-menu");
@@ -2014,9 +2155,9 @@
     var b = el("button", "menu-link tp-nav-trade");
     b.type = "button";
     b.setAttribute("data-nav", "trade");
-    b.title = "Trading platforms — multi-panel Trading Workspace";
+    b.title = "Live Trading — multi-panel Trading Workspace";
     b.insertAdjacentHTML("afterbegin", WS_ICON.sidebar);
-    b.appendChild(el("span", "", "Trading platforms"));
+    b.appendChild(el("span", "", "Live Trading"));
     b.addEventListener("click", function () { if (tradeWorkspace) tradeWorkspace.enter(); });
     anchor.parentNode.insertBefore(b, anchor.nextSibling);
   }
@@ -3908,14 +4049,26 @@
     try { topbar(); } catch (e) {}
     try { sidebarUtils(); } catch (e) {}
     try { dashboard(); } catch (e) {}
+    try {
+      if (sessionStorage.getItem("tp-open-econ-cal") === "1") {
+        sessionStorage.removeItem("tp-open-econ-cal");
+        var tries2 = 0;
+        var t2 = setInterval(function () {
+          var card = document.querySelector(".tp-cc-cal");
+          if (card) { try { card.scrollIntoView({ block: "start" }); } catch (x) {} }
+          if (card || ++tries2 > 20) clearInterval(t2);
+        }, 250);
+      }
+    } catch (e) {}
     try { journalImport(); } catch (e) {}
     try { updaterUI(); } catch (e) {}
     try { platformBrowserUI(); } catch (e) {}
     try { tradeNavItem(); } catch (e) {}
+    try { sidebarLabels(); } catch (e) {}
     var tries = 0;
     var t = setInterval(function () {
       tries++;
-      brand(); sidebarUtils(); journalImport(); updaterUI(); tradeNavItem();
+      brand(); sidebarUtils(); journalImport(); updaterUI(); tradeNavItem(); sidebarLabels();
       if (tries > 20) clearInterval(t);
     }, 250);
   }
@@ -3927,6 +4080,9 @@
     stats: stats,
     trades: trades,
     openTopstepX: openTopstepX,
-    futuresMarketStatus: futuresMarketStatus
+    futuresMarketStatus: futuresMarketStatus,
+    upcomingMacroEvents: upcomingMacroEvents,
+    todayMacroAlert: todayMacroAlert,
+    macroSchedule: MACRO_SCHEDULE
   };
 })();

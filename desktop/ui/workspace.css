@@ -1109,3 +1109,20 @@ html.tsc-desktop.tp-desktop .tp-ws-drawer-pill.tp-sl-btn.is-both {
 html.tsc-desktop.tp-desktop .tp-ws-drawer-pill.tp-sl-btn.is-both:hover:not(:disabled) { background: linear-gradient(90deg, #2a2666, #3b379a); }
 html.tsc-desktop.tp-desktop .tp-ws-drawer-in.tp-sl-label-in { width: 220px; }
 html.tsc-desktop.tp-desktop .tp-sl-form-lbl { font: 700 11px/1 inherit; color: #c4b5fd; text-transform: uppercase; letter-spacing: .05em; }
+
+/* ===== Top-bar high-impact macro event alert (next to Markets Open) — obsidian dark amber ===== */
+html.tsc-desktop.tp-desktop .tp-macro-alert {
+  gap: 7px; max-width: 640px; min-width: 0; overflow: hidden; cursor: pointer; text-decoration: none;
+  background: linear-gradient(180deg, #221809, #1c140a); border: 1px solid rgba(251, 191, 36, .45);
+  color: #fde68a; box-shadow: inset 0 0 0 1px rgba(245, 158, 11, .10), 0 0 14px rgba(245, 158, 11, .10);
+}
+html.tsc-desktop.tp-desktop .tp-macro-alert[hidden] { display: none !important; }
+html.tsc-desktop.tp-desktop .tp-macro-alert:hover { border-color: rgba(251, 191, 36, .75); background: linear-gradient(180deg, #2a1d0b, #221809); }
+html.tsc-desktop.tp-desktop .tp-macro-alert:focus-visible { outline: 2px solid rgba(251, 191, 36, .8); outline-offset: 2px; }
+html.tsc-desktop.tp-desktop .tp-macro-alert svg { width: 15px; height: 15px; color: #fbbf24; flex: none; }
+html.tsc-desktop.tp-desktop .tp-macro-alert-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 650; color: #fde68a; letter-spacing: .005em; }
+html.tsc-desktop.tp-desktop .topbar-inner:has(.tp-macro-alert:not([hidden])) .tp-search { flex: 0 0 42px; width: 42px; min-width: 42px; padding: 0; justify-content: center; cursor: pointer; }
+html.tsc-desktop.tp-desktop .topbar-inner:has(.tp-macro-alert:not([hidden])) .tp-search .tp-search-input,
+html.tsc-desktop.tp-desktop .topbar-inner:has(.tp-macro-alert:not([hidden])) .tp-search .tp-kbd { display: none; }
+html.tsc-desktop.tp-desktop .tp-search .tp-search-input { min-width: 0; }
+@media (max-width: 1280px) { html.tsc-desktop.tp-desktop .tp-macro-alert { max-width: 380px; } }
