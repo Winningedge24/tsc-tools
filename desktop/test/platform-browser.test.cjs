@@ -503,7 +503,7 @@ test('Order Hotkeys: parseAccelerator normalizes modifiers and keys and rejects 
   }
 });
 
-test('Order Hotkeys: sendHotkey focuses the target panel and dispatches native keyDown/char/keyUp without reloads or script injection', () => {
+test('Order Hotkeys: sendHotkey focuses the target panel and dispatches native modifier + keyDown/char/keyUp without reloads or script injection', async () => {
   const mock = createMockElectron();
   const mainWin = new mock.MockBrowserWindow();
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-hotkeys-test-'));
@@ -511,7 +511,8 @@ test('Order Hotkeys: sendHotkey focuses the target panel and dispatches native k
     getWindow: () => mainWin,
     stateFile: path.join(tmpDir, 'platform-tabs.json'),
     electron: mock.electron,
-    chromeVersion: '134.0.0.0'
+    chromeVersion: '134.0.0.0',
+    focusDelayMs: 0
   });
   const t1 = manager.openTab({ platformKey: 'topstepx', name: 'TopstepX', url: 'https://www.topstepx.com/login' }).tab;
   const t2 = manager.openTab({ platformKey: 'tradingview', name: 'TradingView', url: 'https://www.tradingview.com/chart/' }).tab;
@@ -534,35 +535,38 @@ test('Order Hotkeys: sendHotkey focuses the target panel and dispatches native k
   }
   const loadsBefore = [wc1.loadCount, wc2.loadCount, wc1.reloaded, wc2.reloaded];
 
-  const res = manager.sendHotkey(t1.id, 'Shift+B');
+  const res = await manager.sendHotkey(t1.id, 'Shift+B');
   assert.deepEqual(res, { ok: true, tabId: t1.id, accelerator: 'Shift+B' });
   assert.equal(wc1.focused, 1);
   assert.deepEqual(wc1.events, [
+    { type: 'keyDown', keyCode: 'Shift', modifiers: ['shift'] },
     { type: 'keyDown', keyCode: 'B', modifiers: ['shift'] },
     { type: 'char', keyCode: 'B', modifiers: ['shift'] },
-    { type: 'keyUp', keyCode: 'B', modifiers: ['shift'] }
+    { type: 'keyUp', keyCode: 'B', modifiers: ['shift'] },
+    { type: 'keyUp', keyCode: 'Shift', modifiers: [] }
   ]);
   assert.equal(wc2.events.length, 0, 'other panels must not receive the keystroke');
 
   wc1.events = [];
-  assert.equal(manager.sendHotkey(t1.id, 'ctrl+shift+f').accelerator, 'Ctrl+Shift+F');
-  assert.deepEqual(wc1.events.map(e => e.type), ['keyDown', 'keyUp'], 'no char event with Ctrl/Alt/Meta');
-  assert.deepEqual(wc1.events[0].modifiers, ['control', 'shift']);
+  assert.equal((await manager.sendHotkey(t1.id, 'ctrl+shift+f')).accelerator, 'Ctrl+Shift+F');
+  assert.deepEqual(wc1.events.map(e => e.type), ['keyDown', 'keyDown', 'keyDown', 'keyUp', 'keyUp', 'keyUp'], 'no char event with Ctrl/Alt/Meta');
+  assert.deepEqual(wc1.events.map(e => e.keyCode), ['Control', 'Shift', 'F', 'F', 'Shift', 'Control']);
+  assert.deepEqual(wc1.events.find(e => e.keyCode === 'F').modifiers, ['control', 'shift']);
 
   wc1.events = [];
-  manager.sendHotkey(t1.id, 'q');
-  assert.deepEqual(wc1.events[1], { type: 'char', keyCode: 'q', modifiers: [] });
+  await manager.sendHotkey(t1.id, 'q');
+  assert.deepEqual(wc1.events[1], { type: 'char', keyCode: 'q', modifiers: [] }, 'no modifier events without modifiers');
 
   wc2.events = [];
-  assert.equal(manager.sendHotkey(t2.id, 'F5').ok, true);
+  assert.equal((await manager.sendHotkey(t2.id, 'F5')).ok, true);
   assert.deepEqual(wc2.events.map(e => e.type), ['keyDown', 'keyUp']);
 
   // Rejections
-  assert.equal(manager.sendHotkey(t1.id, '').ok, false);
-  assert.equal(manager.sendHotkey(t1.id, 'NotAKey').ok, false);
-  assert.equal(manager.sendHotkey('tab-missing', 'Shift+B').ok, false);
-  assert.equal(manager.sendHotkey('', 'Shift+B').ok, false);
-  assert.equal(manager.sendHotkey(undefined, 'Shift+B').ok, false);
+  assert.equal((await manager.sendHotkey(t1.id, '')).ok, false);
+  assert.equal((await manager.sendHotkey(t1.id, 'NotAKey')).ok, false);
+  assert.equal((await manager.sendHotkey('tab-missing', 'Shift+B')).ok, false);
+  assert.equal((await manager.sendHotkey('', 'Shift+B')).ok, false);
+  assert.equal((await manager.sendHotkey(undefined, 'Shift+B')).ok, false);
 
   assert.equal(wc1.injected + wc2.injected, 0, 'never injects JS/CSS into broker pages');
   assert.deepEqual([wc1.loadCount, wc2.loadCount, wc1.reloaded, wc2.reloaded], loadsBefore, 'sending hotkeys never reloads views');
@@ -573,6 +577,129 @@ test('Order Hotkeys: sendHotkey focuses the target panel and dispatches native k
   assert.doesNotMatch(fn, /executeJavaScript|insertCSS|\.click\(/);
   manager.dispose();
 });
+
+test('Single pane: webContents focus / mouseDown / keyDown marks the clicked panel active without redundant broadcasts', () => {
+  const mock = createMockElectron();
+  const mainWin = new mock.MockBrowserWindow();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-pane-focus-test-'));
+  let broadcasts = 0;
+  const manager = pb.createPlatformBrowser({
+    getWindow: () => mainWin,
+    stateFile: path.join(tmpDir, 'platform-tabs.json'),
+    electron: mock.electron,
+    onStateChange: () => { broadcasts += 1; }
+  });
+  const t1 = manager.openTab({ platformKey: 'topstepx', name: 'TopstepX', url: 'https://www.topstepx.com/login' }).tab;
+  const t2 = manager.openTab({ platformKey: 'tradovate', name: 'Tradovate', url: 'https://trader.tradovate.com/' }).tab;
+  const t3 = manager.openTab({ platformKey: 'tradingview', name: 'TradingView', url: 'https://www.tradingview.com/chart/' }).tab;
+  manager.setLayout('three');
+  manager.setPanelBounds({
+    [t1.id]: { x: 0, y: 0, width: 400, height: 600 },
+    [t2.id]: { x: 400, y: 0, width: 400, height: 600 },
+    [t3.id]: { x: 800, y: 0, width: 400, height: 600 }
+  });
+  assert.equal(manager.getState().activeTabId, t3.id);
+  const wcOf = id => mock.createdViews.find(v => v.webContents === mock.createdViews.find(x => x === v).webContents && v).webContents;
+  const views = mock.createdViews;
+  const wc1 = views[0].webContents;
+  const wc2 = views[1].webContents;
+  void wcOf;
+
+  // Click inside the left panel's page
+  wc1.emit('before-input-event', {}, { type: 'mouseDown' });
+  assert.equal(manager.getState().activeTabId, t1.id, 'clicking inside a panel makes it active');
+
+  // Redundant events on the already-active panel do not re-broadcast
+  let before = broadcasts;
+  wc1.emit('focus');
+  wc1.emit('before-input-event', {}, { type: 'keyDown' });
+  wc1.emit('before-input-event', {}, { type: 'mouseUp' });
+  assert.equal(broadcasts, before, 'no redundant broadcast when already active');
+  assert.equal(manager.getState().activeTabId, t1.id);
+
+  // Focus event from another panel
+  wc2.emit('focus');
+  assert.equal(manager.getState().activeTabId, t2.id);
+
+  // Mouse move / keyUp do not switch panels
+  wc1.emit('before-input-event', {}, { type: 'mouseMove' });
+  wc1.emit('before-input-event', {}, { type: 'keyUp' });
+  assert.equal(manager.getState().activeTabId, t2.id);
+
+  // Single pane shows the panel the user just clicked
+  wc1.emit('before-input-event', {}, { type: 'mouseDown' });
+  manager.setLayout('single');
+  assert.equal(manager.getState().activeTabId, t1.id);
+  manager.dispose();
+});
+
+test('Single pane: background openTab and multi-pane restore keep slot 0 (left / top-left) as activeTabId', () => {
+  const mock = createMockElectron();
+  const mainWin = new mock.MockBrowserWindow();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-pane-slot0-test-'));
+  const manager = pb.createPlatformBrowser({
+    getWindow: () => mainWin,
+    stateFile: path.join(tmpDir, 'platform-tabs.json'),
+    electron: mock.electron
+  });
+  const a = manager.openTab({ platformKey: 'topstepx', name: 'TopstepX', url: 'https://www.topstepx.com/login', activate: false }).tab;
+  assert.equal(manager.getState().activeTabId, a.id, 'first background tab becomes slot 0');
+  const b = manager.openTab({ platformKey: 'tradovate', name: 'Tradovate', url: 'https://trader.tradovate.com/', activate: false }).tab;
+  const c = manager.openTab({ platformKey: 'tradingview', name: 'TradingView', url: 'https://www.tradingview.com/chart/', activate: false }).tab;
+  assert.equal(manager.getState().activeTabId, a.id, 'background tabs do not jump activeTabId to the last-opened tab');
+
+  for (const mode of ['two', 'three', 'four']) {
+    manager.setLayout(mode);
+    assert.equal(manager.getState().activeTabId, a.id, mode + '-pane keeps slot 0 active');
+  }
+
+  manager.showWorkspace();
+  const saved = manager.saveNamedLayout('Desk');
+  assert.equal(saved.ok, true);
+  manager.activateTab(c.id);
+  assert.equal(manager.getState().activeTabId, c.id);
+  const id = manager.getState().savedLayouts[0].id;
+  assert.equal(manager.applySavedLayout(id).ok, true);
+  assert.equal(manager.getState().layout === 'single', false);
+  assert.equal(manager.getState().activeTabId, manager.getState().tabs.find(t => !t.minimized).id, 'restored multi-pane layout makes slot 0 active');
+  void b;
+  manager.dispose();
+});
+
+test('Order Hotkeys: async sendHotkey waits for focus to settle, then dispatches modifiers in order', async () => {
+  const mock = createMockElectron();
+  const mainWin = new mock.MockBrowserWindow();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-hotkeys-async-test-'));
+  const manager = pb.createPlatformBrowser({
+    getWindow: () => mainWin,
+    stateFile: path.join(tmpDir, 'platform-tabs.json'),
+    electron: mock.electron,
+    focusDelayMs: 20
+  });
+  const t1 = manager.openTab({ platformKey: 'topstepx', name: 'TopstepX', url: 'https://www.topstepx.com/login' }).tab;
+  manager.setPanelBounds({ [t1.id]: { x: 0, y: 0, width: 600, height: 600 } });
+  const wc1 = mock.createdViews[0].webContents;
+  wc1.events = [];
+  wc1.focusedAt = null;
+  wc1.focus = () => { wc1.focusedAt = Date.now(); };
+  wc1.sendInputEvent = ev => { wc1.events.push({ ...JSON.parse(JSON.stringify(ev)), at: Date.now() }); };
+
+  const pending = manager.sendHotkey(t1.id, 'Ctrl+Alt+Shift+S');
+  assert.equal(wc1.events.length, 0, 'no key events dispatched before the focus delay');
+  const res = await pending;
+  assert.equal(res.ok, true);
+  assert.ok(wc1.events[0].at - wc1.focusedAt >= 15, 'keys are sent after the focus settle delay');
+  assert.deepEqual(wc1.events.map(e => [e.type, e.keyCode]), [
+    ['keyDown', 'Control'], ['keyDown', 'Alt'], ['keyDown', 'Shift'],
+    ['keyDown', 'S'], ['keyUp', 'S'],
+    ['keyUp', 'Shift'], ['keyUp', 'Alt'], ['keyUp', 'Control']
+  ]);
+  assert.deepEqual(wc1.events[0].modifiers, ['control']);
+  assert.deepEqual(wc1.events[3].modifiers, ['control', 'alt', 'shift']);
+  assert.deepEqual(wc1.events[7].modifiers, []);
+  manager.dispose();
+});
+
 
 test('Order Hotkeys: preload & IPC wiring for tsc:browser-send-hotkey', () => {
   const preload = fs.readFileSync(path.join(__dirname, '..', 'src', 'platform-preload.cjs'), 'utf8');

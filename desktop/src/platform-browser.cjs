@@ -197,6 +197,8 @@ const HOTKEY_NAMED_KEYS = {
 const HOTKEY_PUNCT = new Set(['-', '=', ',', '.', '/', ';', "'", '[', ']', '\\', '`']);
 const HOTKEY_MOD_ORDER = ['control', 'alt', 'shift', 'meta'];
 const HOTKEY_MOD_LABEL = { control: 'Ctrl', alt: 'Alt', shift: 'Shift', meta: 'Meta' };
+const DEFAULT_HOTKEY_FOCUS_DELAY_MS = 35;
+const HOTKEY_MOD_KEYCODE = { control: 'Control', alt: 'Alt', shift: 'Shift', meta: 'Meta' };
 
 function parseAccelerator(raw) {
   if (typeof raw !== 'string') return null;
@@ -266,6 +268,10 @@ function createPlatformBrowser(options = {}) {
   const chromeVersion = options.chromeVersion || (process.versions && process.versions.chrome) || undefined;
   const onStateChange = typeof options.onStateChange === 'function' ? options.onStateChange : null;
   const onSessionInit = typeof options.onSessionInit === 'function' ? options.onSessionInit : null;
+  // Delay between focusing the target panel and dispatching hotkey events (0 in unit tests).
+  const focusDelayMs = Number.isFinite(Number(options.focusDelayMs)) && options.focusDelayMs !== undefined
+    ? Math.max(0, Math.min(500, Number(options.focusDelayMs)))
+    : DEFAULT_HOTKEY_FOCUS_DELAY_MS;
 
   const tabs = [];
   const savedLayouts = [];
@@ -550,6 +556,14 @@ function createPlatformBrowser(options = {}) {
     const wc = view.webContents;
     wirePopupWindow(wc, tab.partition, () => tab.url);
 
+    // Clicking/typing inside a panel's page marks it as the active panel, so the
+    // highlight follows the panel in use and Single pane shows that panel.
+    wc.on('focus', () => markTabActiveFromContents(tab));
+    wc.on('before-input-event', (_event, input) => {
+      if (!input || (input.type !== 'mouseDown' && input.type !== 'keyDown')) return;
+      markTabActiveFromContents(tab);
+    });
+
     wc.on('did-start-loading', () => {
       tab.loading = true;
       tab.error = null;
@@ -621,6 +635,17 @@ function createPlatformBrowser(options = {}) {
     });
 
     return view;
+  }
+
+  function firstVisibleTab() {
+    return tabs.find(t => !t.minimized && !t.detached) || null;
+  }
+
+  function markTabActiveFromContents(tab) {
+    if (!tabs.includes(tab)) return;
+    if (activeTabId === tab.id) return; // already active: no redundant broadcast
+    activeTabId = tab.id;
+    broadcast();
   }
 
   function attachToMainWindow(tab) {
@@ -742,6 +767,12 @@ function createPlatformBrowser(options = {}) {
     } else {
       tab.lazy = true;
       tab.loading = false;
+      // Background/secondary panels never steal focus; keep (or default to) slot 0.
+      const current = activeTabId && tabs.find(t => t.id === activeTabId && !t.minimized && !t.detached);
+      if (!current) {
+        const first = firstVisibleTab();
+        activeTabId = first ? first.id : null;
+      }
     }
 
     broadcast();
@@ -1179,38 +1210,62 @@ function createPlatformBrowser(options = {}) {
   }
 
   // Focus the target panel and dispatch native keyboard input events (no JS/CSS injection).
-  function sendHotkey(tabId, accelerator) {
+  // Sends the full modifier sequence (modifier keyDown -> key keyDown/char/keyUp ->
+  // modifier keyUp) after a short focus settle delay, because some broker hotkey
+  // handlers track modifier keydown/keyup and focus can transfer a tick later.
+  async function sendHotkey(tabId, accelerator) {
     if (typeof tabId !== 'string' || !tabId) return { ok: false, error: 'Choose a target panel.' };
     const parsed = parseAccelerator(accelerator);
     if (!parsed) return { ok: false, error: 'Invalid keyboard shortcut.' };
-    const tab = tabs.find(t => t.id === tabId);
-    if (!tab) return { ok: false, error: 'Target panel is not open.' };
-    if (tab.error) return { ok: false, error: 'Target panel failed to load.' };
-    if (!tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed()) {
-      return { ok: false, error: 'Target panel is not loaded.' };
-    }
-    const detachedOk = tab.detached && tab.detachedWindow && !tab.detachedWindow.isDestroyed();
-    if (!tab.attached && !detachedOk) return { ok: false, error: 'Target panel is not attached.' };
-    const wc = tab.view.webContents;
-    if (typeof wc.sendInputEvent !== 'function') return { ok: false, error: 'Keyboard input is unavailable.' };
-    if (tab.loading || (typeof wc.isLoading === 'function' && wc.isLoading())) {
-      return { ok: false, error: 'Target panel is still loading.' };
-    }
+    const lookup = () => {
+      const tab = tabs.find(t => t.id === tabId);
+      if (!tab) return { error: 'Target panel is not open.' };
+      if (tab.error) return { error: 'Target panel failed to load.' };
+      if (!tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed()) {
+        return { error: 'Target panel is not loaded.' };
+      }
+      const detachedOk = tab.detached && tab.detachedWindow && !tab.detachedWindow.isDestroyed();
+      if (!tab.attached && !detachedOk) return { error: 'Target panel is not attached.' };
+      const wc = tab.view.webContents;
+      if (typeof wc.sendInputEvent !== 'function') return { error: 'Keyboard input is unavailable.' };
+      if (tab.loading || (typeof wc.isLoading === 'function' && wc.isLoading())) {
+        return { error: 'Target panel is still loading.' };
+      }
+      return { tab, wc, detachedOk };
+    };
+    let found = lookup();
+    if (found.error) return { ok: false, error: found.error };
     try {
+      const { tab, wc, detachedOk } = found;
       if (detachedOk && typeof tab.detachedWindow.focus === 'function') tab.detachedWindow.focus();
       else {
         const win = getWindow();
         if (win && !win.isDestroyed() && typeof win.focus === 'function') win.focus();
       }
       if (typeof wc.focus === 'function') wc.focus();
+      if (!tab.detached && activeTabId !== tab.id) {
+        activeTabId = tab.id;
+        broadcast();
+      }
+      if (focusDelayMs > 0) await new Promise(resolve => setTimeout(resolve, focusDelayMs));
+      found = lookup();
+      if (found.error) return { ok: false, error: found.error };
+      const target = found.wc;
       const modifiers = parsed.modifiers.slice();
-      wc.sendInputEvent({ type: 'keyDown', keyCode: parsed.keyCode, modifiers });
-      if (parsed.char !== null) wc.sendInputEvent({ type: 'char', keyCode: parsed.char, modifiers });
-      wc.sendInputEvent({ type: 'keyUp', keyCode: parsed.keyCode, modifiers });
+      const modCodes = modifiers.map(m => HOTKEY_MOD_KEYCODE[m]).filter(Boolean);
+      for (let i = 0; i < modCodes.length; i++) {
+        target.sendInputEvent({ type: 'keyDown', keyCode: modCodes[i], modifiers: modifiers.slice(0, i + 1) });
+      }
+      target.sendInputEvent({ type: 'keyDown', keyCode: parsed.keyCode, modifiers });
+      if (parsed.char !== null) target.sendInputEvent({ type: 'char', keyCode: parsed.char, modifiers });
+      target.sendInputEvent({ type: 'keyUp', keyCode: parsed.keyCode, modifiers });
+      for (let i = modCodes.length - 1; i >= 0; i--) {
+        target.sendInputEvent({ type: 'keyUp', keyCode: modCodes[i], modifiers: modifiers.slice(0, i) });
+      }
     } catch (err) {
       return { ok: false, error: (err && err.message) || 'Could not send the keyboard shortcut.' };
     }
-    return { ok: true, tabId: tab.id, accelerator: parsed.accelerator };
+    return { ok: true, tabId, accelerator: parsed.accelerator };
   }
 
   function dispose() {
