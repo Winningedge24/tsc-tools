@@ -488,6 +488,150 @@
     return "in " + Math.max(1, rem) + "m";
   }
 
+
+  /* ---------- Symbols, crypto normalization & quote formatting ---------- */
+  var TICKERS_KEY = "tp-ticker-strip-v1";
+  var WL_COLS_KEY = "tp-watchlist-columns-v1";
+  var CHART_SYM_KEY = "tp-chart-symbol-v1";
+  var SYMBOL_RE = /^[A-Z0-9_.-]{1,24}:[A-Z0-9_!.-]{1,32}$/;
+  var CRYPTO_BASES = ["BTC", "ETH", "SOL", "XRP", "DOGE", "PEPE", "ADA", "AVAX", "LINK", "SUI", "SHIB", "BNB",
+    "LTC", "DOT", "TRX", "TON", "MATIC", "POL", "UNI", "ATOM", "NEAR", "APT", "ARB", "OP", "HBAR", "XLM", "BCH", "ETC", "FIL", "ICP"];
+  var CRYPTO_PRESETS = ["BTC", "ETH", "SOL", "XRP", "DOGE"];
+  var CRYPTO_EXCHANGES = ["BINANCE", "COINBASE", "CRYPTO", "KUCOIN", "BYBIT", "BITSTAMP", "KRAKEN", "OKX", "BITFINEX",
+    "GEMINI", "MEXC", "GATEIO", "BITGET", "CRYPTOCAP", "BINANCEUS", "HUOBI", "HTX", "UPBIT", "BITMEX", "DERIBIT"];
+  var CRYPTO_SLUGS = { BTC: "bitcoin", ETH: "ethereum", SOL: "solana", XRP: "xrp", DOGE: "dogecoin", PEPE: "pepe", ADA: "cardano",
+    AVAX: "avalanche", LINK: "chainlink", SUI: "sui", SHIB: "shiba-inu", BNB: "bnb", LTC: "litecoin", DOT: "polkadot", TRX: "tron",
+    TON: "toncoin", MATIC: "polygon", POL: "polygon-ecosystem-token", UNI: "uniswap", ATOM: "cosmos", NEAR: "near-protocol" };
+
+  // Mirrors desktop/src/quotes.cjs: plain crypto tickers become real TradingView pairs.
+  function normalizeSymbol(raw) {
+    if (typeof raw !== "string") return null;
+    var s = raw.trim().toUpperCase().replace(/\s+/g, "");
+    if (!s || s.length > 60) return null;
+    if (s.indexOf(":") >= 0) return SYMBOL_RE.test(s) ? s : null;
+    s = s.replace(/^[$#]/, "").replace(/[\/-]/g, "");
+    if (!/^[A-Z0-9]{2,20}$/.test(s)) return null;
+    if (CRYPTO_BASES.indexOf(s) >= 0) return "BINANCE:" + s + "USDT";
+    var m = /^([A-Z0-9]+?)(USDT|USDC)$/.exec(s);
+    if (m && CRYPTO_BASES.indexOf(m[1]) >= 0) return "BINANCE:" + s;
+    m = /^([A-Z0-9]+?)USD$/.exec(s);
+    if (m && CRYPTO_BASES.indexOf(m[1]) >= 0) return "CRYPTO:" + s;
+    return null;
+  }
+  function isCryptoSymbol(sym) {
+    return typeof sym === "string" && sym.indexOf(":") > 0 && CRYPTO_EXCHANGES.indexOf(sym.split(":")[0]) >= 0;
+  }
+  function cryptoBase(sym) {
+    if (!isCryptoSymbol(sym)) return null;
+    var t = sym.split(":")[1].replace(/[!].*$/, "");
+    var m = /^([A-Z0-9]+?)(USDT|USDC|USD|BTC|ETH)$/.exec(t);
+    return m ? m[1] : t;
+  }
+  function coinMarketCapUrl(sym) {
+    var base = cryptoBase(sym);
+    if (!base) return null;
+    return CRYPTO_SLUGS[base] ? "https://coinmarketcap.com/currencies/" + CRYPTO_SLUGS[base] + "/" : "https://coinmarketcap.com/search/?q=" + encodeURIComponent(base);
+  }
+  function shortTicker(sym) { return String(sym || "").split(":").pop(); }
+  function defaultLabel(sym) {
+    var base = cryptoBase(sym);
+    return base || shortTicker(sym);
+  }
+  function trimZeros(s) { return s.indexOf(".") >= 0 ? s.replace(/0+$/, "").replace(/\.$/, "") : s; }
+  // Prices: 27,401.03 · 55.48 · 0.00000376 (sub-cent coins never collapse to 0.00)
+  function fmtPrice(n) {
+    if (typeof n !== "number" || !isFinite(n)) return "—";
+    var a = Math.abs(n);
+    if (a >= 1000) return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (a >= 1 || a === 0) return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: a >= 1 && a < 10 ? 4 : 2 }).replace(/(\.[0-9]{2,}?)0+$/, "$1");
+    if (a >= 0.01) return trimZeros(n.toFixed(5));
+    var digits = Math.min(12, Math.ceil(-Math.log(a) / Math.LN10) + 3);
+    return trimZeros(n.toFixed(digits));
+  }
+  function fmtSigned(n) {
+    if (typeof n !== "number" || !isFinite(n)) return "—";
+    var s = fmtPrice(Math.abs(n));
+    return (n > 0 ? "+" : n < 0 ? "−" : "") + s;
+  }
+  function fmtPct(n) {
+    if (typeof n !== "number" || !isFinite(n)) return "—";
+    return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(2) + "%";
+  }
+  function fmtVolume(n) {
+    if (typeof n !== "number" || !isFinite(n) || n <= 0) return "—";
+    if (n >= 1e12) return trimZeros((n / 1e12).toFixed(2)) + "T";
+    if (n >= 1e9) return trimZeros((n / 1e9).toFixed(2)) + "B";
+    if (n >= 1e6) return trimZeros((n / 1e6).toFixed(2)) + "M";
+    if (n >= 1e3) return trimZeros((n / 1e3).toFixed(1)) + "K";
+    return trimZeros(n.toFixed(2));
+  }
+  function dirClass(n) { return typeof n === "number" && n > 0 ? " is-up" : typeof n === "number" && n < 0 ? " is-down" : ""; }
+
+  /* ---------- Live quotes (via desktop main process) with offline fallback ---------- */
+  var quoteCache = {};
+  var quoteListeners = [];
+  var quoteState = { ok: null, at: 0 };
+  function onQuotes(fn) { quoteListeners.push(fn); }
+  function requestQuotes(symbols) {
+    var bridge = window.tscTradePortal;
+    var list = [];
+    symbols.forEach(function (s) { var n = normalizeSymbol(s); if (n && list.indexOf(n) < 0) list.push(n); });
+    if (!list.length) return Promise.resolve(quoteCache);
+    if (!bridge || typeof bridge.quotes !== "function") {
+      quoteState.ok = false;
+      quoteListeners.forEach(function (fn) { try { fn(); } catch (e) {} });
+      return Promise.resolve(quoteCache);
+    }
+    return bridge.quotes(list).then(function (res) {
+      var q = (res && res.quotes) || {};
+      Object.keys(q).forEach(function (k) { if (q[k] && q[k].ok) quoteCache[k] = q[k]; });
+      quoteState.ok = !!(res && res.ok);
+      quoteState.at = Date.now();
+      quoteListeners.forEach(function (fn) { try { fn(); } catch (e) {} });
+      return quoteCache;
+    }).catch(function () {
+      quoteState.ok = false;
+      quoteListeners.forEach(function (fn) { try { fn(); } catch (e) {} });
+      return quoteCache;
+    });
+  }
+
+  /* ---------- Watchlist column preferences ---------- */
+  var WL_METRICS = [
+    { id: "last", label: "Value (Last)", head: "Value" },
+    { id: "change", label: "Change", head: "Change" },
+    { id: "changePct", label: "Change %", head: "Chg %" },
+    { id: "volume", label: "Volume", head: "Volume" }
+  ];
+  function normalizeColumns(saved) {
+    var cols = { last: true, change: true, changePct: false, volume: false, display: "symbol" };
+    if (saved && typeof saved === "object") {
+      ["last", "change", "changePct", "volume"].forEach(function (k) { if (typeof saved[k] === "boolean") cols[k] = saved[k]; });
+      if (saved.display === "name" || saved.display === "symbol") cols.display = saved.display;
+    }
+    if (!cols.last && !cols.change && !cols.changePct && !cols.volume) cols.last = true;
+    return cols;
+  }
+
+  function cryptoPresetRow(onPick) {
+    var row = el("div", "tp-crypto-presets");
+    row.appendChild(el("span", "tp-crypto-presets-label", "Crypto"));
+    CRYPTO_PRESETS.forEach(function (c) {
+      var b = el("button", "tp-crypto-preset", c);
+      b.type = "button";
+      b.title = "Add " + normalizeSymbol(c);
+      b.addEventListener("click", function () { onPick(c); });
+      row.appendChild(b);
+    });
+    var cmc = el("a", "tp-crypto-cmc", "CoinMarketCap ↗");
+    cmc.href = "https://coinmarketcap.com/";
+    cmc.target = "_blank";
+    cmc.rel = "noopener noreferrer";
+    cmc.title = "Open CoinMarketCap";
+    row.appendChild(cmc);
+    return row;
+  }
+
   /* ---------- Command-Center Dashboard (desktop-only on index.html) ---------- */
   function dashboard() {
     if (!document.body || document.body.getAttribute("data-page") !== "home") return;
@@ -532,22 +676,116 @@
     }
     document.addEventListener("tsc-auth", function () { setTimeout(syncGreeting, 150); });
 
-    // 2. Top Ticker Strip (4 live TradingView Single Quote dark widgets)
+    // 2. Top Ticker Strip (native live quote cards, customizable symbols)
+    function loadTickers() {
+      var saved = readJSON(TICKERS_KEY);
+      if (Array.isArray(saved) && saved.length) {
+        var clean = [];
+        saved.forEach(function (x) {
+          var s = normalizeSymbol(x && typeof x === "object" ? x.s : x);
+          if (s && !clean.some(function (c) { return c.s === s; })) clean.push({ s: s, d: (x && x.d) || defaultLabel(s) });
+        });
+        if (clean.length) return clean.slice(0, 8);
+      }
+      return TICKER_STRIP.map(function (t) { return { s: t.symbol, d: t.label }; });
+    }
+    var tickerList = loadTickers();
     var tickers = el("section", "tp-cc-tickers");
     tickers.setAttribute("aria-label", "Live futures quotes");
-    TICKER_STRIP.forEach(function (tk) {
-      var card = el("div", "tp-cc-card tp-cc-tick");
-      var frame = document.createElement("iframe");
-      frame.className = "tp-tv-sq";
-      frame.title = tk.label + " live quote";
-      frame.srcdoc = tvSingleQuoteDoc(tk.symbol);
-      frame.loading = "eager";
-      frame.setAttribute("frameborder", "0");
-      frame.setAttribute("allowtransparency", "true");
-      frame.setAttribute("scrolling", "no");
-      card.appendChild(frame);
-      tickers.appendChild(card);
-    });
+    function renderTickers() {
+      tickers.textContent = "";
+      tickers.style.gridTemplateColumns = "repeat(" + tickerList.length + ",minmax(0,1fr)) 34px";
+      tickerList.forEach(function (tk) {
+        var card = el("button", "tp-cc-card tp-cc-tick tp-cc-tick-native");
+        card.type = "button";
+        card.title = "Chart " + tk.s;
+        card.setAttribute("data-sym", tk.s);
+        var top = el("div", "tp-cc-tick-top");
+        top.appendChild(el("span", "tp-cc-tick-label", tk.d));
+        top.appendChild(el("span", "tp-cc-tick-sym", tk.s));
+        var q = quoteCache[tk.s];
+        var price = el("div", "tp-cc-tick-price", q ? fmtPrice(q.last) : "—");
+        var chg = el("div", "tp-cc-tick-chg" + (q ? dirClass(q.change) : ""), q ? fmtSigned(q.change) + "  (" + fmtPct(q.changePct) + ")" : "Loading…");
+        card.appendChild(top);
+        card.appendChild(price);
+        card.appendChild(chg);
+        card.addEventListener("click", function () { setChartSymbol(tk.s); });
+        tickers.appendChild(card);
+      });
+      var editTick = el("button", "tp-cc-tick-edit", "⚙");
+      editTick.type = "button";
+      editTick.title = "Customize ticker strip symbols";
+      editTick.setAttribute("aria-label", "Customize ticker strip symbols");
+      editTick.addEventListener("click", openTickerEditor);
+      tickers.appendChild(editTick);
+    }
+    function openTickerEditor() {
+      openDarkModal("Customize Ticker Strip", function (body, close) {
+        var form = el("form", "tp-modal-form");
+        var l1 = el("label", "tp-modal-field");
+        l1.appendChild(el("span", "", "TradingView symbol (EXCHANGE:SYMBOL) or crypto ticker"));
+        var symIn = el("input", "tp-modal-input");
+        symIn.placeholder = "e.g. CME_MINI:NQ1!, NASDAQ:NVDA or BTC";
+        l1.appendChild(symIn);
+        var l2 = el("label", "tp-modal-field");
+        l2.appendChild(el("span", "", "Label (optional)"));
+        var lblIn = el("input", "tp-modal-input");
+        lblIn.placeholder = "e.g. NQ Futures";
+        l2.appendChild(lblIn);
+        var err = el("p", "tp-modal-err", "");
+        var actions = el("div", "tp-modal-actions");
+        var addB = el("button", "tp-modal-btn is-primary", "Add symbol");
+        addB.type = "submit";
+        var resetB = el("button", "tp-modal-btn", "Reset defaults");
+        resetB.type = "button";
+        actions.appendChild(addB);
+        actions.appendChild(resetB);
+        form.appendChild(l1); form.appendChild(l2);
+        form.appendChild(cryptoPresetRow(function (sym) { symIn.value = sym; addTicker(); }));
+        form.appendChild(err); form.appendChild(actions);
+        var listBox = el("div", "tp-modal-list");
+        function save() { writeJSON(TICKERS_KEY, tickerList); renderTickers(); refreshQuotes(); }
+        function drawList() {
+          listBox.textContent = "";
+          tickerList.forEach(function (it, idx) {
+            var row = el("div", "tp-modal-row");
+            row.appendChild(el("span", "", it.d + " (" + it.s + ")"));
+            var rm = el("button", "tp-modal-del", "Remove");
+            rm.type = "button";
+            rm.disabled = tickerList.length <= 1;
+            rm.addEventListener("click", function () {
+              if (tickerList.length <= 1) return;
+              tickerList.splice(idx, 1);
+              save(); drawList();
+            });
+            row.appendChild(rm);
+            listBox.appendChild(row);
+          });
+        }
+        function addTicker() {
+          var s = normalizeSymbol(symIn.value);
+          if (!s) { err.textContent = "Use EXCHANGE:SYMBOL (e.g. CME_MINI:NQ1!) or a crypto ticker like BTC."; return; }
+          if (tickerList.length >= 8) { err.textContent = "The ticker strip holds up to 8 symbols."; return; }
+          if (!tickerList.some(function (x) { return x.s === s; })) {
+            tickerList.push({ s: s, d: (lblIn.value.trim() || defaultLabel(s)).slice(0, 22) });
+            save(); drawList();
+          }
+          symIn.value = ""; lblIn.value = ""; err.textContent = "";
+        }
+        form.addEventListener("submit", function (e) { e.preventDefault(); addTicker(); });
+        resetB.addEventListener("click", function () {
+          tickerList = TICKER_STRIP.map(function (t) { return { s: t.symbol, d: t.label }; });
+          try { localStorage.removeItem(TICKERS_KEY); } catch (e) {}
+          renderTickers(); refreshQuotes();
+          close();
+        });
+        body.appendChild(form);
+        body.appendChild(el("h4", "tp-modal-subhead", "Current ticker symbols"));
+        drawList();
+        body.appendChild(listBox);
+        symIn.focus();
+      });
+    }
     wrap.appendChild(tickers);
 
     // 3. Main 2-column grid (68% left / 32% right)
@@ -649,23 +887,39 @@
     function loadWatchlist() {
       var saved = readJSON(WATCHLIST_KEY);
       if (Array.isArray(saved) && saved.length) {
-        var clean = saved.filter(function (x) { return x && typeof x.s === "string" && x.s.trim(); }).map(function (x) {
-          return { s: x.s.trim().toUpperCase(), d: (x.d || x.s.split(":").pop()).trim() };
+        var clean = saved.filter(function (x) { return x && typeof x.s === "string" && normalizeSymbol(x.s); }).map(function (x) {
+          var s = normalizeSymbol(x.s);
+          return { s: s, d: (x.d || defaultLabel(s)).trim() };
         });
         if (clean.length) return clean;
       }
       return DEFAULT_WATCHLIST.slice();
     }
     var watchlist = loadWatchlist();
-    var activeSymbol = watchlist[0].s;
+    var wlCols = normalizeColumns(readJSON(WL_COLS_KEY));
+    var savedChart = normalizeSymbol(readJSON(CHART_SYM_KEY));
+    var activeSymbol = savedChart || watchlist[0].s;
     var activeInterval = "15";
 
     var chartCard = el("section", "tp-cc-card tp-cc-chartcard");
     var chartPane = el("div", "tp-cc-chartpane");
     var chartHead = el("div", "tp-cc-chart-head");
     var symLabel = el("div", "tp-cc-chart-sym");
+    var symSwitch = el("div", "tp-cc-symswitch");
+    var symBtn = el("button", "tp-cc-symbtn");
+    symBtn.type = "button";
+    symBtn.title = "Change chart symbol";
+    symBtn.setAttribute("aria-haspopup", "true");
     var symCode = el("strong", "", activeSymbol);
-    symLabel.appendChild(symCode);
+    symBtn.appendChild(symCode);
+    symBtn.appendChild(el("span", "tp-cc-symcaret", "▾"));
+    var symPop = el("div", "tp-cc-sympop");
+    symPop.hidden = true;
+    symPop.setAttribute("role", "dialog");
+    symPop.setAttribute("aria-label", "Change chart symbol");
+    symSwitch.appendChild(symBtn);
+    symSwitch.appendChild(symPop);
+    symLabel.appendChild(symSwitch);
     var tfBar = el("div", "tp-cc-tf");
     var chartWrap = el("div", "tp-cc-chart-wrap");
     var chartFrame = document.createElement("iframe");
@@ -675,13 +929,89 @@
     chartFrame.setAttribute("allowtransparency", "true");
     chartFrame.setAttribute("scrolling", "no");
 
+    function setChartSymbol(sym, remember) {
+      var s = normalizeSymbol(sym);
+      if (!s) return false;
+      activeSymbol = s;
+      if (remember !== false) writeJSON(CHART_SYM_KEY, s);
+      updateChart();
+      return true;
+    }
+
+    function buildSymPop() {
+      symPop.textContent = "";
+      var form = el("form", "tp-cc-symform");
+      var input = el("input", "tp-cc-syminput");
+      input.type = "text";
+      input.placeholder = "NASDAQ:TSLA, CME_MINI:NQ1!, BTC…";
+      input.setAttribute("aria-label", "TradingView symbol or crypto ticker");
+      input.spellcheck = false;
+      var load = el("button", "tp-cc-symload", "Load");
+      load.type = "submit";
+      form.appendChild(input);
+      form.appendChild(load);
+      var err = el("p", "tp-cc-symerr", "");
+      err.hidden = true;
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (setChartSymbol(input.value)) { closeSymPop(); }
+        else { err.textContent = "Use EXCHANGE:SYMBOL (e.g. NASDAQ:TSLA) or a crypto ticker like BTC."; err.hidden = false; }
+      });
+      symPop.appendChild(form);
+      symPop.appendChild(err);
+      symPop.appendChild(el("div", "tp-cc-pophead", "Watchlist"));
+      var quick = el("div", "tp-cc-symquick");
+      watchlist.forEach(function (it) {
+        var b = el("button", "tp-cc-wl-chip" + (it.s === activeSymbol ? " on" : ""), it.d);
+        b.type = "button";
+        b.title = it.s;
+        b.addEventListener("click", function () { setChartSymbol(it.s); closeSymPop(); });
+        quick.appendChild(b);
+      });
+      symPop.appendChild(quick);
+      symPop.appendChild(el("div", "tp-cc-pophead", "Crypto"));
+      var cq = el("div", "tp-cc-symquick");
+      CRYPTO_PRESETS.forEach(function (c) {
+        var s = normalizeSymbol(c);
+        var b = el("button", "tp-cc-wl-chip" + (s === activeSymbol ? " on" : ""), c);
+        b.type = "button";
+        b.title = s;
+        b.addEventListener("click", function () { setChartSymbol(s); closeSymPop(); });
+        cq.appendChild(b);
+      });
+      var cmcUrl = coinMarketCapUrl(activeSymbol);
+      if (cmcUrl) {
+        var cmc = el("a", "tp-crypto-cmc", "CoinMarketCap ↗");
+        cmc.href = cmcUrl;
+        cmc.target = "_blank";
+        cmc.rel = "noopener noreferrer";
+        cq.appendChild(cmc);
+      }
+      symPop.appendChild(cq);
+      return input;
+    }
+    function closeSymPop() { symPop.hidden = true; symBtn.setAttribute("aria-expanded", "false"); }
+    symBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      closeColsMenu();
+      if (!symPop.hidden) { closeSymPop(); return; }
+      var input = buildSymPop();
+      symPop.hidden = false;
+      symBtn.setAttribute("aria-expanded", "true");
+      input.focus();
+    });
+    symPop.addEventListener("click", function (e) { e.stopPropagation(); });
+
     function updateChart() {
       symCode.textContent = activeSymbol;
       chartFrame.src = tvAdvancedChartUrl(activeSymbol, activeInterval);
       tfBar.querySelectorAll("button").forEach(function (b) {
         b.classList.toggle("on", b.getAttribute("data-iv") === activeInterval);
       });
-      watchChips.querySelectorAll("button").forEach(function (b) {
+      watchRows.querySelectorAll(".tp-wl-row").forEach(function (b) {
+        b.classList.toggle("on", b.getAttribute("data-sym") === activeSymbol);
+      });
+      tickers.querySelectorAll(".tp-cc-tick-native").forEach(function (b) {
         b.classList.toggle("on", b.getAttribute("data-sym") === activeSymbol);
       });
     }
@@ -699,51 +1029,145 @@
     chartPane.appendChild(chartHead);
     chartPane.appendChild(chartWrap);
 
-    // Watchlist right pane
+    // Watchlist right pane (native dark table: no iframe, no horizontal scroll)
     var watchPane = el("div", "tp-cc-watch");
     var watchHead = el("div", "tp-cc-watch-head");
     var watchTitle = el("span", "");
     watchTitle.appendChild(svg(ICON.list));
     watchTitle.appendChild(el("span", "", "Watchlist"));
+    var watchTools = el("div", "tp-cc-watch-tools");
+    var colsWrap = el("div", "tp-wl-colswrap");
+    var colsBtn = el("button", "tp-cc-plus tp-wl-colsbtn", "⚙");
+    colsBtn.type = "button";
+    colsBtn.title = "Customize watchlist columns";
+    colsBtn.setAttribute("aria-label", "Customize watchlist columns");
+    colsBtn.setAttribute("aria-haspopup", "true");
+    var colsMenu = el("div", "tp-wl-colsmenu");
+    colsMenu.hidden = true;
+    colsMenu.setAttribute("role", "menu");
+    colsWrap.appendChild(colsBtn);
+    colsWrap.appendChild(colsMenu);
     var editWlBtn = el("button", "tp-cc-plus", "+");
     editWlBtn.type = "button";
-    editWlBtn.title = "Add or edit TradingView watchlist symbols";
+    editWlBtn.title = "Add or edit watchlist symbols";
     editWlBtn.setAttribute("aria-label", "Edit Watchlist");
+    watchTools.appendChild(colsWrap);
+    watchTools.appendChild(editWlBtn);
     watchHead.appendChild(watchTitle);
-    watchHead.appendChild(editWlBtn);
+    watchHead.appendChild(watchTools);
 
-    var watchChips = el("div", "tp-cc-wl-chips");
-    var watchFrameWrap = el("div", "tp-cc-wl-framewrap");
-    var watchFrame = document.createElement("iframe");
-    watchFrame.className = "tp-tv-wl";
-    watchFrame.title = "TradingView live watchlist quotes";
-    watchFrame.setAttribute("frameborder", "0");
-    watchFrame.setAttribute("allowtransparency", "true");
-    watchFrame.setAttribute("scrolling", "no");
-    watchFrameWrap.appendChild(watchFrame);
-    var watchFoot = el("div", "tp-cc-watch-foot", "TradingView live quotes · click a symbol above to chart");
+    var watchTable = el("div", "tp-wl-table");
+    watchTable.setAttribute("role", "table");
+    var watchColsHead = el("div", "tp-wl-cols-head");
+    var watchRows = el("div", "tp-wl-rows");
+    watchTable.appendChild(watchColsHead);
+    watchTable.appendChild(watchRows);
+    var watchFoot = el("div", "tp-cc-watch-foot", "TradingView live quotes · click a row to chart");
+
+    function closeColsMenu() { colsMenu.hidden = true; colsBtn.setAttribute("aria-expanded", "false"); }
+    function saveCols() { writeJSON(WL_COLS_KEY, wlCols); renderWatchlist(); }
+
+    function metricValue(id, q) {
+      if (!q) return "—";
+      if (id === "last") return fmtPrice(q.last);
+      if (id === "change") return fmtSigned(q.change);
+      if (id === "changePct") return fmtPct(q.changePct);
+      return fmtVolume(q.volume);
+    }
+    function visibleMetrics() { return WL_METRICS.filter(function (m) { return wlCols[m.id]; }); }
+    function gridTemplate() {
+      var n = visibleMetrics().length;
+      return "minmax(0,1.3fr) repeat(" + n + ",minmax(0,1fr))";
+    }
+    function rowName(item) {
+      if (wlCols.display === "name") {
+        var q = quoteCache[item.s];
+        return (q && q.description) || item.d || shortTicker(item.s);
+      }
+      return item.d || shortTicker(item.s);
+    }
+
+    function buildColsMenu() {
+      colsMenu.textContent = "";
+      colsMenu.appendChild(el("div", "tp-cc-pophead", "Customize Columns"));
+      WL_METRICS.forEach(function (m) {
+        var lab = el("label", "tp-wl-opt");
+        var cb = el("input", "");
+        cb.type = "checkbox";
+        cb.checked = !!wlCols[m.id];
+        cb.addEventListener("change", function () {
+          var next = Object.assign({}, wlCols);
+          next[m.id] = cb.checked;
+          if (!next.last && !next.change && !next.changePct && !next.volume) { cb.checked = true; return; }
+          wlCols = next;
+          saveCols();
+        });
+        lab.appendChild(cb);
+        lab.appendChild(el("span", "tp-wl-box", ""));
+        lab.appendChild(el("span", "", m.label));
+        colsMenu.appendChild(lab);
+      });
+      colsMenu.appendChild(el("div", "tp-cc-pophead tp-wl-sep", "Symbol Display"));
+      [["symbol", "Symbol"], ["name", "Name"]].forEach(function (opt) {
+        var lab = el("label", "tp-wl-opt");
+        var rb = el("input", "");
+        rb.type = "radio";
+        rb.name = "tp-wl-display";
+        rb.checked = wlCols.display === opt[0];
+        rb.addEventListener("change", function () { if (rb.checked) { wlCols.display = opt[0]; saveCols(); } });
+        lab.appendChild(rb);
+        lab.appendChild(el("span", "tp-wl-radio", ""));
+        lab.appendChild(el("span", "", opt[1]));
+        colsMenu.appendChild(lab);
+      });
+    }
+    colsBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      closeSymPop();
+      if (!colsMenu.hidden) { closeColsMenu(); return; }
+      buildColsMenu();
+      colsMenu.hidden = false;
+      colsBtn.setAttribute("aria-expanded", "true");
+    });
+    colsMenu.addEventListener("click", function (e) { e.stopPropagation(); });
+    document.addEventListener("click", function () { closeColsMenu(); closeSymPop(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") { closeColsMenu(); closeSymPop(); } });
 
     function renderWatchlist() {
-      watchChips.textContent = "";
+      var metrics = visibleMetrics();
+      var tpl = gridTemplate();
+      watchColsHead.textContent = "";
+      watchColsHead.style.gridTemplateColumns = tpl;
+      watchColsHead.appendChild(el("span", "tp-wl-h-name", wlCols.display === "name" ? "Name" : "Name"));
+      metrics.forEach(function (m) { watchColsHead.appendChild(el("span", "tp-wl-h-num", m.head)); });
+      watchRows.textContent = "";
       watchlist.forEach(function (item) {
-        var chip = el("button", "tp-cc-wl-chip" + (item.s === activeSymbol ? " on" : ""), item.d);
-        chip.type = "button";
-        chip.title = "Chart " + item.s;
-        chip.setAttribute("data-sym", item.s);
-        chip.addEventListener("click", function () { activeSymbol = item.s; updateChart(); });
-        watchChips.appendChild(chip);
+        var q = quoteCache[item.s];
+        var row = el("button", "tp-wl-row" + (item.s === activeSymbol ? " on" : ""));
+        row.type = "button";
+        row.style.gridTemplateColumns = tpl;
+        row.title = "Chart " + item.s;
+        row.setAttribute("data-sym", item.s);
+        var name = el("span", "tp-wl-name", rowName(item));
+        row.appendChild(name);
+        metrics.forEach(function (m) {
+          var cls = "tp-wl-num" + (m.id === "last" ? " tp-wl-last" : "");
+          if ((m.id === "change" || m.id === "changePct") && q) cls += dirClass(q.change);
+          if (m.id === "last" && q) cls += dirClass(q.change);
+          row.appendChild(el("span", cls, metricValue(m.id, q)));
+        });
+        row.addEventListener("click", function () { setChartSymbol(item.s); });
+        watchRows.appendChild(row);
       });
-      watchFrame.srcdoc = tvMarketQuotesDoc(watchlist);
     }
 
     editWlBtn.addEventListener("click", function () {
-      openDarkModal("Edit TradingView Watchlist", function (body, close) {
+      openDarkModal("Edit Watchlist", function (body, close) {
         var form = el("form", "tp-modal-form");
         var l1 = el("label", "tp-modal-field");
-        l1.appendChild(el("span", "", "TradingView symbol (EXCHANGE:SYMBOL)"));
+        l1.appendChild(el("span", "", "TradingView symbol (EXCHANGE:SYMBOL) or crypto ticker"));
         var symIn = el("input", "tp-modal-input");
-        symIn.placeholder = "e.g. CME_MINI:MNQ1! or NASDAQ:TSLA";
-        symIn.required = true;
+        symIn.placeholder = "e.g. CME_MINI:MNQ1!, NASDAQ:TSLA or BTC";
         l1.appendChild(symIn);
         var l2 = el("label", "tp-modal-field");
         l2.appendChild(el("span", "", "Short label (optional)"));
@@ -759,21 +1183,31 @@
         resetB.addEventListener("click", function () {
           watchlist = DEFAULT_WATCHLIST.slice();
           writeJSON(WATCHLIST_KEY, watchlist);
-          activeSymbol = watchlist[0].s;
+          if (!watchlist.some(function (x) { return x.s === activeSymbol; })) setChartSymbol(watchlist[0].s);
           renderWatchlist();
           updateChart();
           close();
         });
         actions.appendChild(addB);
         actions.appendChild(resetB);
-        form.appendChild(l1); form.appendChild(l2); form.appendChild(err); form.appendChild(actions);
-
+        form.appendChild(l1); form.appendChild(l2);
         var listBox = el("div", "tp-modal-list");
         function drawList() {
           listBox.textContent = "";
           watchlist.forEach(function (it, idx) {
             var row = el("div", "tp-modal-row");
-            row.appendChild(el("span", "", it.d + " (" + it.s + ")"));
+            var label = el("span", "tp-modal-rowlabel", it.d + " (" + it.s + ")");
+            row.appendChild(label);
+            var right = el("span", "tp-modal-rowactions");
+            var cmcUrl = coinMarketCapUrl(it.s);
+            if (cmcUrl) {
+              var cmc = el("a", "tp-crypto-cmc", "CMC ↗");
+              cmc.href = cmcUrl;
+              cmc.target = "_blank";
+              cmc.rel = "noopener noreferrer";
+              cmc.title = "View on CoinMarketCap";
+              right.appendChild(cmc);
+            }
             var rm = el("button", "tp-modal-del", "Remove");
             rm.type = "button";
             rm.disabled = watchlist.length <= 1;
@@ -781,31 +1215,35 @@
               if (watchlist.length <= 1) return;
               watchlist.splice(idx, 1);
               writeJSON(WATCHLIST_KEY, watchlist);
-              if (!watchlist.some(function (x) { return x.s === activeSymbol; })) activeSymbol = watchlist[0].s;
+              if (!watchlist.some(function (x) { return x.s === activeSymbol; })) setChartSymbol(watchlist[0].s);
               renderWatchlist();
               updateChart();
               drawList();
             });
-            row.appendChild(rm);
+            right.appendChild(rm);
+            row.appendChild(right);
             listBox.appendChild(row);
           });
         }
-        form.addEventListener("submit", function (e) {
-          e.preventDefault();
-          var raw = symIn.value.trim().toUpperCase();
-          if (!/^[A-Z0-9_.-]+:[A-Z0-9_!.-]+$/.test(raw)) {
-            err.textContent = "Use TradingView format EXCHANGE:SYMBOL (e.g. NASDAQ:TSLA).";
+        function addSymbol() {
+          var raw = normalizeSymbol(symIn.value);
+          if (!raw) {
+            err.textContent = "Use TradingView format EXCHANGE:SYMBOL (e.g. NASDAQ:TSLA) or a crypto ticker like BTC.";
             return;
           }
-          var d = (lblIn.value.trim() || raw.split(":").pop()).slice(0, 14);
+          var d = (lblIn.value.trim() || defaultLabel(raw)).slice(0, 14);
           if (!watchlist.some(function (x) { return x.s === raw; })) {
             watchlist.push({ s: raw, d: d });
             writeJSON(WATCHLIST_KEY, watchlist);
             renderWatchlist();
+            refreshQuotes();
             drawList();
           }
           symIn.value = ""; lblIn.value = ""; err.textContent = "";
-        });
+        }
+        form.addEventListener("submit", function (e) { e.preventDefault(); addSymbol(); });
+        form.appendChild(cryptoPresetRow(function (sym) { symIn.value = sym; addSymbol(); }));
+        form.appendChild(err); form.appendChild(actions);
         body.appendChild(form);
         body.appendChild(el("h4", "tp-modal-subhead", "Current symbols"));
         drawList();
@@ -815,16 +1253,30 @@
     });
 
     watchPane.appendChild(watchHead);
-    watchPane.appendChild(watchChips);
-    watchPane.appendChild(watchFrameWrap);
+    watchPane.appendChild(watchTable);
     watchPane.appendChild(watchFoot);
 
     chartCard.appendChild(chartPane);
     chartCard.appendChild(watchPane);
     leftCol.appendChild(chartCard);
 
+    function refreshQuotes() {
+      var syms = watchlist.map(function (x) { return x.s; }).concat(tickerList.map(function (x) { return x.s; }));
+      return requestQuotes(syms);
+    }
+    onQuotes(function () {
+      renderWatchlist();
+      renderTickers();
+      watchFoot.textContent = quoteState.ok === false
+        ? (Object.keys(quoteCache).length ? "Offline · showing last quotes · click a row to chart" : "Live quotes unavailable offline · click a row to chart")
+        : "TradingView live quotes · click a row to chart";
+    });
+
+    renderTickers();
     renderWatchlist();
     updateChart();
+    refreshQuotes();
+    setInterval(function () { if (!document.hidden) refreshQuotes(); }, 20000);
 
     // 3c. Bottom Left Row: Market Sessions + Risk Calculator
     var bottomRow = el("div", "tp-cc-bottom");
