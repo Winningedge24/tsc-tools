@@ -845,3 +845,22 @@ test('Quick Launch replaceActive: preload & dock wiring', () => {
   assert.match(ui, /openChoice\(item, false, true\);/);
   assert.match(ui, /replaceActive: !!replaceActive/);
 });
+
+test('Trading Workspace: double-click panel header toggles maximize, divider double-click resets to 50/50', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'tradeportal-desktop.js'), 'utf8');
+
+  // Header double-click -> toggleMaximize, skipping double-clicks on header buttons.
+  const head = ui.slice(ui.indexOf('var head = el("div", "tp-ws-pane-head");'), ui.indexOf('var left = el("div", "tp-ws-pane-left");'));
+  assert.match(head, /head\.title = "Double-click to expand or restore";/);
+  assert.match(head, /head\.addEventListener\("dblclick"/);
+  assert.match(head, /t\.closest\("button"\)\) return;/);
+  assert.match(head, /api\.toggleMaximize\(tab\.id\)/);
+
+  // Divider double-click -> that split ratio back to 0.5, persisted, bounds re-synced.
+  const sp = ui.slice(ui.indexOf('function makeSplitter('), ui.indexOf('function renderGrid()'));
+  assert.match(sp, /sp\.addEventListener\("dblclick"/);
+  assert.match(sp, /liveRatios\[ratioKey\] = 0\.5;/);
+  assert.match(sp, /firstEl\.style\.flex = "0\.5 1 0%";/);
+  assert.match(sp, /secondEl\.style\.flex = "0\.5 1 0%";/);
+  assert.match(sp, /scheduleBoundsSync\(true\);\s*Promise\.resolve\(api\.setRatios\(/);
+});
