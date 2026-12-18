@@ -744,6 +744,132 @@
     if (m && CRYPTO_BASES.indexOf(m[1]) >= 0) return "CRYPTO:" + s;
     return null;
   }
+  /* ---------- Plain ticker auto-resolve (Edit Watchlist) ----------
+     Mirrors desktop/src/symbols.cjs built-ins so common futures / crypto / FX / metals resolve
+     instantly, even offline or without the desktop bridge. Stocks/ETFs resolve through the
+     main-process Yahoo Finance search (tscTradePortal.symbolResolve / symbolSearch). */
+  var BUILTIN_SYMBOLS = [
+    ["MNQ", "CME_MINI:MNQ1!", "Micro E-mini Nasdaq-100 Futures", "CME Futures", "MNQ1!"],
+    ["NQ", "CME_MINI:NQ1!", "E-mini Nasdaq-100 Futures", "CME Futures", "NQ1!"],
+    ["MES", "CME_MINI:MES1!", "Micro E-mini S&P 500 Futures", "CME Futures", "MES1!"],
+    ["ES", "CME_MINI:ES1!", "E-mini S&P 500 Futures", "CME Futures", "ES1!"],
+    ["MYM", "CBOT_MINI:MYM1!", "Micro E-mini Dow Futures", "CME Futures", "MYM1!"],
+    ["YM", "CBOT_MINI:YM1!", "E-mini Dow Futures", "CME Futures", "YM1!"],
+    ["M2K", "CME_MINI:M2K1!", "Micro E-mini Russell 2000 Futures", "CME Futures", ""],
+    ["RTY", "CME_MINI:RTY1!", "E-mini Russell 2000 Futures", "CME Futures", ""],
+    ["MGC", "COMEX:MGC1!", "Micro Gold Futures", "CME Futures", ""],
+    ["GC", "COMEX:GC1!", "Gold Futures", "CME Futures", ""],
+    ["SIL", "COMEX:SIL1!", "Micro Silver Futures", "CME Futures", ""],
+    ["SI", "COMEX:SI1!", "Silver Futures", "CME Futures", ""],
+    ["MCL", "NYMEX:MCL1!", "Micro WTI Crude Oil Futures", "CME Futures", ""],
+    ["CL", "NYMEX:CL1!", "Crude Oil Futures", "CME Futures", ""],
+    ["NG", "NYMEX:NG1!", "Natural Gas Futures", "CME Futures", ""],
+    ["HG", "COMEX:HG1!", "Copper Futures", "CME Futures", ""],
+    ["NAS100", "VANTAGE:NAS100FT", "Nasdaq 100", "Index", "NAS100FT NDX USTEC US100"],
+    ["SPX", "FOREXCOM:SPXUSD", "S&P 500", "Index", "SP500 SPX500 US500"],
+    ["US30", "FOREXCOM:DJI", "Dow Jones 30", "Index", "DJI DOW"],
+    ["GOLD", "OANDA:XAUUSD", "Gold Spot / US Dollar", "FX/Metals", "XAUUSD XAU"],
+    ["SILVER", "OANDA:XAGUSD", "Silver Spot / US Dollar", "FX/Metals", "XAGUSD XAG"],
+    ["DXY", "TVC:DXY", "US Dollar Index", "Index", "USDOLLAR"],
+    ["EURUSD", "OANDA:EURUSD", "Euro / US Dollar", "FX/Metals", ""],
+    ["GBPUSD", "OANDA:GBPUSD", "British Pound / US Dollar", "FX/Metals", ""],
+    ["USDJPY", "OANDA:USDJPY", "US Dollar / Japanese Yen", "FX/Metals", ""],
+    ["USDCAD", "OANDA:USDCAD", "US Dollar / Canadian Dollar", "FX/Metals", ""],
+    ["AUDUSD", "OANDA:AUDUSD", "Australian Dollar / US Dollar", "FX/Metals", ""],
+    ["NZDUSD", "OANDA:NZDUSD", "New Zealand Dollar / US Dollar", "FX/Metals", ""],
+    ["USDCHF", "OANDA:USDCHF", "US Dollar / Swiss Franc", "FX/Metals", ""],
+    ["EURJPY", "OANDA:EURJPY", "Euro / Japanese Yen", "FX/Metals", ""],
+    ["GBPJPY", "OANDA:GBPJPY", "British Pound / Japanese Yen", "FX/Metals", ""]
+  ];
+  function plainKey(raw) {
+    return String(raw || "").trim().toUpperCase().replace(/\s+/g, "").replace(/^[$#]/, "").replace(/\//g, "");
+  }
+  function builtinExact(raw) {
+    var k = plainKey(raw);
+    if (!k || k.indexOf(":") >= 0) return null;
+    var m = /^([A-Z0-9]+)-(USD|USDT)$/.exec(k);
+    if (m) k = m[1];
+    for (var i = 0; i < BUILTIN_SYMBOLS.length; i++) {
+      var b = BUILTIN_SYMBOLS[i];
+      if (b[0] === k || (b[4] && b[4].split(" ").indexOf(k) >= 0)) return { symbol: b[1], label: b[0], name: b[2], badge: b[3] };
+    }
+    return null;
+  }
+  function builtinSearch(raw) {
+    var q = String(raw || "").trim().toUpperCase();
+    if (!q) return [];
+    var compact = q.replace(/\s+/g, "");
+    var scored = [];
+    BUILTIN_SYMBOLS.forEach(function (b) {
+      var keys = [b[0]].concat(b[4] ? b[4].split(" ") : []);
+      var score = keys.indexOf(compact) >= 0 ? 3 : keys.some(function (k) { return k.indexOf(compact) === 0; }) ? 2 : (q.length >= 3 && b[2].toUpperCase().indexOf(q) >= 0 ? 1 : 0);
+      if (score) scored.push({ score: score, item: { symbol: b[1], ticker: b[0], name: b[2], badge: b[3] } });
+    });
+    scored.sort(function (a, b) { return b.score - a.score; });
+    return scored.slice(0, 8).map(function (x) { return x.item; });
+  }
+  // Synchronous resolution: explicit EXCHANGE:SYMBOL, built-ins, plain crypto. Null if a lookup is needed.
+  function resolveLocalSymbol(raw) {
+    if (typeof raw !== "string") return null;
+    var t = raw.trim();
+    if (!t) return null;
+    if (t.indexOf(":") >= 0) {
+      var ex = t.toUpperCase().replace(/\s+/g, "");
+      return SYMBOL_RE.test(ex) ? { symbol: ex, label: defaultLabel(ex) } : null;
+    }
+    var b = builtinExact(t);
+    if (b) return { symbol: b.symbol, label: b.label };
+    var n = normalizeSymbol(t);
+    if (n) return { symbol: n, label: defaultLabel(n) };
+    return null;
+  }
+  // Full async resolution (adds the main-process Yahoo lookup). Never throws.
+  function resolveSymbolAsync(raw) {
+    var local = resolveLocalSymbol(raw);
+    if (local) return Promise.resolve(local);
+    var t = String(raw || "").trim();
+    if (!t) return Promise.resolve(null);
+    var bridge = window.tscTradePortal;
+    var plain = plainKey(t);
+    var fallback = /^[A-Z][A-Z0-9.\-]{0,9}$/.test(plain) ? { symbol: plain, label: plain.slice(0, 14), unresolved: true } : null;
+    if (!bridge || typeof bridge.symbolResolve !== "function") return Promise.resolve(fallback);
+    return bridge.symbolResolve(t).then(function (res) {
+      if (res && res.ok && typeof res.symbol === "string" && res.symbol) {
+        return { symbol: res.symbol, label: String(res.label || defaultLabel(res.symbol)).slice(0, 14), unresolved: !!res.unresolved };
+      }
+      return null;
+    }).catch(function () { return fallback; });
+  }
+  function searchSymbolsAsync(raw) {
+    var t = String(raw || "").trim();
+    if (!t || t.indexOf(":") >= 0) return Promise.resolve([]);
+    var local = builtinSearch(t);
+    var bridge = window.tscTradePortal;
+    if (!bridge || typeof bridge.symbolSearch !== "function") {
+      var n = normalizeSymbol(t);
+      if (n && !local.some(function (x) { return x.symbol === n; })) local.push({ symbol: n, ticker: defaultLabel(n), name: defaultLabel(n), badge: "Crypto" });
+      return Promise.resolve(local);
+    }
+    return bridge.symbolSearch(t).then(function (res) {
+      var remote = (res && Array.isArray(res.results)) ? res.results : [];
+      var out = [];
+      local.concat(remote).forEach(function (x) {
+        if (x && typeof x.symbol === "string" && !out.some(function (y) { return y.symbol === x.symbol; })) out.push(x);
+      });
+      return out.slice(0, 8);
+    }).catch(function () { return local; });
+  }
+  // Stored watchlist symbols: full TradingView symbols, or a plain ticker saved while offline.
+  function storedSymbol(raw) {
+    var n = normalizeSymbol(raw);
+    if (n) return n;
+    if (typeof raw !== "string" || raw.indexOf(":") >= 0) return null;
+    var b = builtinExact(raw);
+    if (b) return b.symbol;
+    var p = plainKey(raw);
+    return /^[A-Z][A-Z0-9.\-]{0,9}$/.test(p) ? p : null;
+  }
+
   function isCryptoSymbol(sym) {
     return typeof sym === "string" && sym.indexOf(":") > 0 && CRYPTO_EXCHANGES.indexOf(sym.split(":")[0]) >= 0;
   }
@@ -801,7 +927,7 @@
   function requestQuotes(symbols) {
     var bridge = window.tscTradePortal;
     var list = [];
-    symbols.forEach(function (s) { var n = normalizeSymbol(s); if (n && list.indexOf(n) < 0) list.push(n); });
+    symbols.forEach(function (s) { var n = storedSymbol(s); if (n && list.indexOf(n) < 0) list.push(n); });
     if (!list.length) return Promise.resolve(quoteCache);
     if (!bridge || typeof bridge.quotes !== "function") {
       quoteState.ok = false;
@@ -1121,8 +1247,8 @@
     function loadWatchlist() {
       var saved = readJSON(WATCHLIST_KEY);
       if (Array.isArray(saved) && saved.length) {
-        var clean = saved.filter(function (x) { return x && typeof x.s === "string" && normalizeSymbol(x.s); }).map(function (x) {
-          var s = normalizeSymbol(x.s);
+        var clean = saved.filter(function (x) { return x && typeof x.s === "string" && storedSymbol(x.s); }).map(function (x) {
+          var s = storedSymbol(x.s);
           return { s: s, d: (x.d || defaultLabel(s)).trim() };
         });
         if (clean.length) return clean;
@@ -1131,7 +1257,7 @@
     }
     var watchlist = loadWatchlist();
     var wlCols = normalizeColumns(readJSON(WL_COLS_KEY));
-    var savedChart = normalizeSymbol(readJSON(CHART_SYM_KEY));
+    var savedChart = storedSymbol(readJSON(CHART_SYM_KEY));
     var activeSymbol = savedChart || watchlist[0].s;
     var activeInterval = "15";
 
@@ -1164,7 +1290,7 @@
     chartFrame.setAttribute("scrolling", "no");
 
     function setChartSymbol(sym, remember) {
-      var s = normalizeSymbol(sym);
+      var s = storedSymbol(sym);
       if (!s) return false;
       activeSymbol = s;
       if (remember !== false) writeJSON(CHART_SYM_KEY, s);
@@ -1401,11 +1527,22 @@
     editWlBtn.addEventListener("click", function () {
       openDarkModal("Edit Watchlist", function (body, close) {
         var form = el("form", "tp-modal-form");
-        var l1 = el("label", "tp-modal-field");
-        l1.appendChild(el("span", "", "TradingView symbol (EXCHANGE:SYMBOL) or crypto ticker"));
+        var l1 = el("label", "tp-modal-field tp-sym-field");
+        l1.appendChild(el("span", "", "Ticker or symbol"));
         var symIn = el("input", "tp-modal-input");
-        symIn.placeholder = "e.g. CME_MINI:MNQ1!, NASDAQ:TSLA or BTC";
+        symIn.placeholder = "e.g. TSLA, NVDA, MNQ, BTC, or Gold";
+        symIn.setAttribute("autocomplete", "off");
+        symIn.setAttribute("spellcheck", "false");
+        symIn.setAttribute("role", "combobox");
+        symIn.setAttribute("aria-autocomplete", "list");
+        symIn.setAttribute("aria-expanded", "false");
         l1.appendChild(symIn);
+        var drop = el("div", "tp-sym-drop");
+        drop.id = "tp-sym-drop";
+        drop.setAttribute("role", "listbox");
+        drop.hidden = true;
+        l1.appendChild(drop);
+        symIn.setAttribute("aria-controls", drop.id);
         var l2 = el("label", "tp-modal-field");
         l2.appendChild(el("span", "", "Short label (optional)"));
         var lblIn = el("input", "tp-modal-input");
@@ -1433,7 +1570,7 @@
           listBox.textContent = "";
           watchlist.forEach(function (it, idx) {
             var row = el("div", "tp-modal-row");
-            var label = el("span", "tp-modal-rowlabel", it.d + " (" + it.s + ")");
+            var label = el("span", "tp-modal-rowlabel", it.d + " (" + (it.s.indexOf(":") >= 0 ? it.s : it.s + " · plain") + ")");
             row.appendChild(label);
             var right = el("span", "tp-modal-rowactions");
             var cmcUrl = coinMarketCapUrl(it.s);
@@ -1462,21 +1599,110 @@
             listBox.appendChild(row);
           });
         }
-        function addSymbol() {
-          var raw = normalizeSymbol(symIn.value);
-          if (!raw) {
-            err.textContent = "Use TradingView format EXCHANGE:SYMBOL (e.g. NASDAQ:TSLA) or a crypto ticker like BTC.";
-            return;
-          }
-          var d = (lblIn.value.trim() || defaultLabel(raw)).slice(0, 14);
-          if (!watchlist.some(function (x) { return x.s === raw; })) {
-            watchlist.push({ s: raw, d: d });
+
+        /* Live dark search dropdown */
+        var results = [];
+        var hi = -1;
+        var seq = 0;
+        var debounceTimer = null;
+        function hideDrop() {
+          drop.hidden = true;
+          drop.textContent = "";
+          results = [];
+          hi = -1;
+          symIn.setAttribute("aria-expanded", "false");
+        }
+        function paintHi() {
+          Array.prototype.forEach.call(drop.children, function (c, i) { c.classList.toggle("is-active", i === hi); });
+        }
+        function drawDrop() {
+          drop.textContent = "";
+          if (!results.length) { hideDrop(); return; }
+          results.forEach(function (r, i) {
+            var opt = el("div", "tp-sym-opt" + (i === hi ? " is-active" : ""));
+            opt.setAttribute("role", "option");
+            opt.setAttribute("data-sym", r.symbol);
+            var main = el("span", "tp-sym-opt-main");
+            main.appendChild(el("span", "tp-sym-opt-ticker", r.ticker || defaultLabel(r.symbol)));
+            main.appendChild(el("span", "tp-sym-opt-name", r.name || r.symbol));
+            opt.appendChild(main);
+            opt.appendChild(el("span", "tp-sym-badge", r.badge || ""));
+            opt.addEventListener("mousedown", function (e) { e.preventDefault(); });
+            opt.addEventListener("mouseenter", function () { hi = i; paintHi(); });
+            opt.addEventListener("click", function () { pick(r); });
+            drop.appendChild(opt);
+          });
+          drop.hidden = false;
+          symIn.setAttribute("aria-expanded", "true");
+        }
+        function runSearch() {
+          var q = symIn.value.trim();
+          var mine = ++seq;
+          if (!q || q.indexOf(":") >= 0) { hideDrop(); return; }
+          searchSymbolsAsync(q).then(function (list) {
+            if (mine !== seq || symIn.value.trim() !== q || !document.body.contains(drop)) return;
+            results = list || [];
+            hi = -1;
+            drawDrop();
+          });
+        }
+        symIn.addEventListener("input", function () {
+          clearTimeout(debounceTimer);
+          err.textContent = "";
+          debounceTimer = setTimeout(runSearch, 200);
+        });
+        symIn.addEventListener("keydown", function (e) {
+          if (drop.hidden || !results.length) return;
+          if (e.key === "ArrowDown") { e.preventDefault(); hi = (hi + 1) % results.length; paintHi(); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); hi = (hi - 1 + results.length) % results.length; paintHi(); }
+          else if (e.key === "Enter" && hi >= 0) { e.preventDefault(); pick(results[hi]); }
+          else if (e.key === "Escape") { e.stopPropagation(); hideDrop(); }
+        });
+        symIn.addEventListener("blur", function () { setTimeout(hideDrop, 120); });
+
+        var busy = false;
+        function commit(sym, label) {
+          var d = (lblIn.value.trim() || label || defaultLabel(sym)).slice(0, 14);
+          // Replace an earlier plain (offline) entry of the same ticker once it resolves.
+          var plainIdx = sym.indexOf(":") >= 0 ? watchlist.findIndex(function (x) { return x.s.indexOf(":") < 0 && sym.split(":").pop().replace(/1!$/, "") === x.s; }) : -1;
+          if (plainIdx >= 0) {
+            var wasActive = watchlist[plainIdx].s === activeSymbol;
+            watchlist[plainIdx] = { s: sym, d: d };
             writeJSON(WATCHLIST_KEY, watchlist);
-            renderWatchlist();
-            refreshQuotes();
-            drawList();
+            if (wasActive) setChartSymbol(sym);
+          } else if (!watchlist.some(function (x) { return x.s === sym; })) {
+            watchlist.push({ s: sym, d: d });
+            writeJSON(WATCHLIST_KEY, watchlist);
           }
+          renderWatchlist();
+          refreshQuotes();
+          drawList();
           symIn.value = ""; lblIn.value = ""; err.textContent = "";
+          hideDrop();
+          symIn.focus();
+        }
+        function pick(r) {
+          clearTimeout(debounceTimer);
+          seq++;
+          commit(r.symbol, r.ticker || defaultLabel(r.symbol));
+        }
+        function addSymbol() {
+          if (busy) return;
+          var typed = symIn.value;
+          if (!typed.trim()) { err.textContent = "Type a ticker or name, e.g. TSLA, MNQ, BTC, or Gold."; return; }
+          busy = true;
+          addB.disabled = true;
+          clearTimeout(debounceTimer);
+          seq++;
+          resolveSymbolAsync(typed).then(function (res) {
+            busy = false;
+            addB.disabled = false;
+            if (!res) {
+              err.textContent = "Couldn't find \"" + typed.trim().slice(0, 20) + "\". Try the ticker (e.g. TSLA) or pick a search result.";
+              return;
+            }
+            commit(res.symbol, res.label);
+          });
         }
         form.addEventListener("submit", function (e) { e.preventDefault(); addSymbol(); });
         form.appendChild(cryptoPresetRow(function (sym) { symIn.value = sym; addSymbol(); }));
@@ -1488,6 +1714,28 @@
         symIn.focus();
       });
     });
+
+    // Plain tickers saved while offline: resolve them once the lookup is reachable again.
+    function upgradePlainWatchlist() {
+      var plains = watchlist.filter(function (x) { return x.s.indexOf(":") < 0; });
+      if (!plains.length || !window.tscTradePortal || typeof window.tscTradePortal.symbolResolve !== "function") return;
+      Promise.all(plains.map(function (x) {
+        return resolveSymbolAsync(x.s).then(function (res) {
+          if (!res || res.unresolved || res.symbol.indexOf(":") < 0 || res.symbol === x.s) return;
+          var idx = watchlist.indexOf(x);
+          if (idx < 0) return;
+          if (watchlist.some(function (y) { return y.s === res.symbol; })) { watchlist.splice(idx, 1); return; }
+          var wasActive = activeSymbol === x.s;
+          var keepLabel = x.d && x.d !== x.s ? x.d : res.label;
+          watchlist[idx] = { s: res.symbol, d: keepLabel };
+          if (wasActive) setChartSymbol(res.symbol);
+        });
+      })).then(function () {
+        writeJSON(WATCHLIST_KEY, watchlist);
+        renderWatchlist();
+        refreshQuotes();
+      });
+    }
 
     watchPane.appendChild(watchHead);
     watchPane.appendChild(watchTable);
@@ -1513,6 +1761,7 @@
     renderWatchlist();
     updateChart();
     refreshQuotes();
+    upgradePlainWatchlist();
     setInterval(function () { if (!document.hidden) refreshQuotes(); }, 20000);
 
     // 3c. Bottom Left Row: Market Sessions + Risk Calculator
@@ -4332,6 +4581,7 @@
   else boot();
 
   window.TPDesktop = {
+    watchlistSymbols: { resolveLocal: resolveLocalSymbol, resolve: resolveSymbolAsync, search: searchSymbolsAsync, stored: storedSymbol },
     TOPSTEPX_LOGIN: TOPSTEPX_LOGIN,
     stats: stats,
     trades: trades,

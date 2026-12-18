@@ -15,6 +15,8 @@ const { ipcRenderer, contextBridge } = require('electron');
 })();
 contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
   openTopstepX: () => ipcRenderer.invoke('tsc:platform-open-topstepx'),
+  symbolSearch: query => ipcRenderer.invoke('tsc:platform-symbol-search', typeof query === 'string' ? query.slice(0, 60) : ''),
+  symbolResolve: query => ipcRenderer.invoke('tsc:platform-symbol-resolve', typeof query === 'string' ? query.slice(0, 60) : ''),
   quotes: symbols => ipcRenderer.invoke('tsc:platform-quotes', Array.isArray(symbols) ? symbols.slice(0, 40).map(String) : []),
   openTradingViewLogin: options => ipcRenderer.invoke('tsc:open-tradingview-login', options && typeof options === 'object' ? { chart: !!options.chart, symbol: typeof options.symbol === 'string' ? options.symbol.slice(0, 60) : undefined, interval: typeof options.interval === 'string' ? options.interval.slice(0, 4) : undefined } : {}),
   getTradingViewStatus: () => ipcRenderer.invoke('tsc:tradingview-auth-status'),
