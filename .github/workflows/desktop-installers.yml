@@ -70,4 +70,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "desktop-v0.1.$GITHUB_RUN_NUMBER" *.exe --target "$GITHUB_SHA" --title "TSC Tools Desktop 0.1.$GITHUB_RUN_NUMBER" --notes "Windows x64 installer" --latest=false
+          shopt -s nullglob
+          exes=(*.exe)
+          if [ "${#exes[@]}" -ne 1 ]; then echo "Expected exactly one .exe installer, found ${#exes[@]}"; exit 1; fi
+          exe="${exes[0]}"
+          tag="desktop-v0.1.$GITHUB_RUN_NUMBER"
+          # Tiny update manifest (~300 bytes) attached to the release; the in-app updater reads it
+          # from releases/latest/download/latest.json (GitHub's CDN, no API rate limit). No git commits.
+          node -e '
+            const fs = require("fs");
+            const [version, tag, name, size, sha256, repo] = process.argv.slice(1);
+            const manifest = { version, tag_name: tag, name, size: Number(size), sha256,
+              url: "https://github.com/" + repo + "/releases/download/" + tag + "/" + encodeURIComponent(name) };
+            fs.writeFileSync("latest.json", JSON.stringify(manifest, null, 2) + "\n");
+          ' "0.1.$GITHUB_RUN_NUMBER" "$tag" "$exe" "$(stat -c%s "$exe")" "$(sha256sum "$exe" | cut -d" " -f1)" "$GH_REPO"
+          cat latest.json
+          gh release create "$tag" "$exe" latest.json --target "$GITHUB_SHA" --title "TSC Tools Desktop 0.1.$GITHUB_RUN_NUMBER" --notes "Windows x64 installer" --latest
