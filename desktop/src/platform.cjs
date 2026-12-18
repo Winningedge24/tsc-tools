@@ -447,7 +447,16 @@ function createPlatform({ openData, openReplay, root }) {
     'tsc:browser-maximize': tabId => platformBrowser.toggleMaximize(typeof tabId === 'string' ? tabId : undefined),
     'tsc:browser-detach': tabId => platformBrowser.detachTab(typeof tabId === 'string' ? tabId : undefined),
     'tsc:browser-reattach': tabId => platformBrowser.reattachTab(typeof tabId === 'string' ? tabId : undefined),
-    'tsc:browser-external': tabId => platformBrowser.openExternal(typeof tabId === 'string' ? tabId : undefined)
+    'tsc:browser-external': tabId => platformBrowser.openExternal(typeof tabId === 'string' ? tabId : undefined),
+    'tsc:browser-show': () => platformBrowser.showWorkspace(),
+    'tsc:browser-layout': mode => platformBrowser.setLayout(typeof mode === 'string' ? mode : ''),
+    'tsc:browser-ratios': next => platformBrowser.setRatios(next && typeof next === 'object' ? next : {}),
+    'tsc:browser-panel-bounds': map => platformBrowser.setPanelBounds(map && typeof map === 'object' ? map : {}),
+    'tsc:browser-zoom': opts => platformBrowser.setZoom(opts && typeof opts.tabId === 'string' ? opts.tabId : undefined, opts && opts.zoom),
+    'tsc:browser-minimize': tabId => platformBrowser.toggleMinimize(typeof tabId === 'string' ? tabId : undefined),
+    'tsc:browser-save-layout': name => platformBrowser.saveNamedLayout(typeof name === 'string' ? name : ''),
+    'tsc:browser-apply-layout': id => platformBrowser.applySavedLayout(typeof id === 'string' ? id : ''),
+    'tsc:browser-delete-layout': id => platformBrowser.deleteSavedLayout(typeof id === 'string' ? id : '')
   };
   for (const [channel, fn] of Object.entries(browserHandlers)) {
     ipcMain.removeHandler(channel);

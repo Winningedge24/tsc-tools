@@ -49,6 +49,27 @@ contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
     detachTab: tabId => ipcRenderer.invoke('tsc:browser-detach', typeof tabId === 'string' ? tabId : undefined),
     reattachTab: tabId => ipcRenderer.invoke('tsc:browser-reattach', typeof tabId === 'string' ? tabId : undefined),
     openExternal: tabId => ipcRenderer.invoke('tsc:browser-external', typeof tabId === 'string' ? tabId : undefined),
+    showWorkspace: () => ipcRenderer.invoke('tsc:browser-show'),
+    setLayout: mode => ipcRenderer.invoke('tsc:browser-layout', typeof mode === 'string' ? mode : ''),
+    setRatios: ratios => ipcRenderer.invoke('tsc:browser-ratios', ratios && typeof ratios === 'object' ? {
+      col: Number(ratios.col), leftRow: Number(ratios.leftRow), rightRow: Number(ratios.rightRow)
+    } : {}),
+    setPanelBounds: map => {
+      const clean = {};
+      if (map && typeof map === 'object') {
+        for (const [k, r] of Object.entries(map)) {
+          if (typeof k === 'string' && r && typeof r === 'object') {
+            clean[k.slice(0, 64)] = { x: Number(r.x) || 0, y: Number(r.y) || 0, width: Number(r.width) || 0, height: Number(r.height) || 0 };
+          }
+        }
+      }
+      return ipcRenderer.invoke('tsc:browser-panel-bounds', clean);
+    },
+    setZoom: (tabId, zoom) => ipcRenderer.invoke('tsc:browser-zoom', { tabId: typeof tabId === 'string' ? tabId : undefined, zoom: Number(zoom) }),
+    toggleMinimize: tabId => ipcRenderer.invoke('tsc:browser-minimize', typeof tabId === 'string' ? tabId : undefined),
+    saveNamedLayout: name => ipcRenderer.invoke('tsc:browser-save-layout', typeof name === 'string' ? name.slice(0, 48) : ''),
+    applySavedLayout: id => ipcRenderer.invoke('tsc:browser-apply-layout', typeof id === 'string' ? id.slice(0, 64) : ''),
+    deleteSavedLayout: id => ipcRenderer.invoke('tsc:browser-delete-layout', typeof id === 'string' ? id.slice(0, 64) : ''),
     onState: callback => {
       if (typeof callback !== 'function') return () => {};
       const handler = (_event, state) => { try { callback(state); } catch {} };

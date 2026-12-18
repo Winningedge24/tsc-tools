@@ -2083,23 +2083,35 @@
   }
 
 
-  /* ---------- Trade workspace: native sidebar "Trade" tab with embedded platform tabs (WebContentsView) ---------- */
+  /* ---------- Multi-Panel Trading Workspace: sidebar "Trading platforms" + independent WebContentsViews ---------- */
   var tradeWorkspace = null;
+
+  var WS_ICON = {
+    sidebar: '<svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+    single: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.6"/></svg>',
+    two: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2.5" width="5.2" height="11" rx="1.2"/><rect x="8.8" y="2.5" width="5.2" height="11" rx="1.2"/></svg>',
+    three: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2.5" width="5.6" height="11" rx="1.2"/><rect x="9.2" y="2.5" width="4.8" height="4.7" rx="1.1"/><rect x="9.2" y="8.8" width="4.8" height="4.7" rx="1.1"/></svg>',
+    four: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2.5" width="5.2" height="4.7" rx="1.1"/><rect x="8.8" y="2.5" width="5.2" height="4.7" rx="1.1"/><rect x="2" y="8.8" width="5.2" height="4.7" rx="1.1"/><rect x="8.8" y="8.8" width="5.2" height="4.7" rx="1.1"/></svg>',
+    save: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h8l2 2v9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z"/><path d="M5 2.5v3.5h5V2.5M5 10h6"/></svg>',
+    popout: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 8 8"/><path d="M7 3.5H3.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V9"/></svg>',
+    rocket: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5c2.2 0 4 .5 4 .5s.5 1.8.5 4c0 2.5-2.2 4.7-4.7 5.5L6 9.2C6.8 6.7 7 4.7 9.5 2.5Z"/><path d="M6 9.2 3.5 10l-.5 2.5L5.5 12l.8-2.5"/><circle cx="10.2" cy="5.8" r="1"/></svg>'
+  };
 
   function tradeNavItem() {
     if (!browserBridge()) return;
     var menu = document.getElementById("site-menu");
     if (!menu || menu.querySelector(".tp-nav-trade")) return;
-    var dash = menu.querySelector("a.menu-link[data-nav='home'], a.menu-link[data-nav='hub']");
-    if (!dash) return;
+    var anchor = menu.querySelector("a.menu-link[data-nav='earnings']")
+      || menu.querySelector("a.menu-link[data-nav='home'], a.menu-link[data-nav='hub']");
+    if (!anchor) return;
     var b = el("button", "menu-link tp-nav-trade");
     b.type = "button";
     b.setAttribute("data-nav", "trade");
-    b.title = "Trade — your trading platforms inside TradePortal";
-    b.insertAdjacentHTML("afterbegin", '<svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v3M7 15v6M17 3v6M17 18v3"/><rect x="4.5" y="6" width="5" height="9" rx="1.2"/><rect x="14.5" y="9" width="5" height="9" rx="1.2"/></svg>');
-    b.appendChild(el("span", "", "Trade"));
+    b.title = "Trading platforms — multi-panel Trading Workspace";
+    b.insertAdjacentHTML("afterbegin", WS_ICON.sidebar);
+    b.appendChild(el("span", "", "Trading platforms"));
     b.addEventListener("click", function () { if (tradeWorkspace) tradeWorkspace.enter(); });
-    dash.parentNode.insertBefore(b, dash.nextSibling);
+    anchor.parentNode.insertBefore(b, anchor.nextSibling);
   }
 
   function platformBrowserUI() {
@@ -2107,96 +2119,98 @@
     if (!api || document.getElementById("tp-browser-host")) return;
 
     var TRADE_OPEN_KEY = "tp-trade-open-v1";
-    var host = el("section", "tp-pb-host");
+    var MIN_PANE_W = 260;
+    var MIN_PANE_H = 180;
+
+    var host = el("section", "tp-pb-host tp-ws-host");
     host.id = "tp-browser-host";
-    host.setAttribute("aria-label", "Trade workspace");
+    host.setAttribute("aria-label", "Trading Workspace");
     host.hidden = true;
 
-    // Single slim native Trade header: segmented platform tabs, +, and quiet icon utilities
-    var tabbar = el("div", "tp-pb-tabbar");
-    var tabsWrap = el("div", "tp-pb-tabs");
-    tabsWrap.setAttribute("role", "tablist");
-    tabsWrap.setAttribute("aria-label", "Open trading platforms");
-    tabbar.appendChild(tabsWrap);
-    var addBtn = el("button", "tp-pb-add", "+");
+    // 1. Workspace Header Bar (matching Photo 3)
+    var header = el("div", "tp-ws-header");
+    var heading = el("h2", "tp-ws-heading", "Trading Workspace");
+    header.appendChild(heading);
+
+    var layoutsWrap = el("div", "tp-ws-layouts");
+    layoutsWrap.setAttribute("role", "group");
+    layoutsWrap.setAttribute("aria-label", "Workspace layout");
+    var layoutButtons = {};
+    [
+      { id: "single", label: "Single pane", icon: WS_ICON.single },
+      { id: "two", label: "2 columns", icon: WS_ICON.two },
+      { id: "three", label: "3 panes", icon: WS_ICON.three },
+      { id: "four", label: "4 panes", icon: WS_ICON.four }
+    ].forEach(function (item) {
+      var b = el("button", "tp-ws-layout-btn");
+      b.type = "button";
+      b.setAttribute("data-layout", item.id);
+      b.insertAdjacentHTML("afterbegin", item.icon);
+      b.appendChild(el("span", "", item.label));
+      b.addEventListener("click", function () {
+        Promise.resolve(api.setLayout(item.id)).then(paint, function () {});
+      });
+      layoutsWrap.appendChild(b);
+      layoutButtons[item.id] = b;
+    });
+    header.appendChild(layoutsWrap);
+
+    var actions = el("div", "tp-ws-actions");
+    var saveBtn = el("button", "tp-ws-act-btn");
+    saveBtn.type = "button";
+    saveBtn.insertAdjacentHTML("afterbegin", WS_ICON.save);
+    saveBtn.appendChild(el("span", "", "Save layout"));
+
+    var popoutBtn = el("button", "tp-ws-act-btn");
+    popoutBtn.type = "button";
+    popoutBtn.title = "Pop out focused panel into a separate window";
+    popoutBtn.insertAdjacentHTML("afterbegin", WS_ICON.popout);
+    popoutBtn.appendChild(el("span", "", "Pop out"));
+
+    var addBtn = el("button", "tp-ws-act-btn is-primary", "+ Add platform");
     addBtn.type = "button";
-    addBtn.title = "Open another platform";
-    addBtn.setAttribute("aria-label", "Open another platform");
-    tabbar.appendChild(addBtn);
 
-    var tools = el("div", "tp-pb-tools");
-    function tool(icon, label) {
-      var b = el("button", "tp-pb-tool", icon);
-      b.type = "button"; b.title = label; b.setAttribute("aria-label", label);
-      tools.appendChild(b);
-      return b;
-    }
-    var reloadBtn = tool("↻", "Reload platform");
-    var maxBtn = tool("⤢", "Expand Trade workspace");
-    var detachBtn = tool("⧉", "Pop out to separate window");
-    var extBtn = tool("↗", "Open in external browser");
-    tabbar.appendChild(tools);
-    host.appendChild(tabbar);
+    actions.appendChild(saveBtn);
+    actions.appendChild(popoutBtn);
+    actions.appendChild(addBtn);
+    header.appendChild(actions);
+    host.appendChild(header);
 
-    var picker = el("div", "tp-pb-picker");
-    picker.hidden = true;
-    host.appendChild(picker);
+    // 2. Inline Drawer (positioned ABOVE WebContentsViews so it is never covered!)
+    var drawer = el("div", "tp-ws-drawer");
+    drawer.hidden = true;
+    host.appendChild(drawer);
 
-    var stage = el("div", "tp-pb-stage");
+    // 3. Multi-Panel Grid Container
+    var grid = el("div", "tp-ws-grid");
+    host.appendChild(grid);
 
-    // Native empty state (Trade clicked with no open platforms)
-    var launcher = el("div", "tp-pb-launcher");
-    launcher.hidden = true;
-    stage.appendChild(launcher);
+    // 4. Bottom Quick Launch Dock Bar (matching Photo 3)
+    var dock = el("div", "tp-ws-dock");
+    host.appendChild(dock);
 
-    // External-browser fallback card
-    var fallbackCard = el("div", "tp-pb-card");
-    fallbackCard.hidden = true;
-    var fbInner = el("div", "tp-pb-card-inner");
-    var fbTitle = el("h3", "", "Could not load inside TradePortal");
-    var fbDesc = el("p", "tp-pb-card-desc", "");
-    var fbActions = el("div", "tp-pb-card-actions");
-    var fbRetry = el("button", "tp-pb-cta is-secondary", "Retry");
-    fbRetry.type = "button";
-    var fbExt = el("button", "tp-pb-cta is-primary", "Open in External Browser ↗");
-    fbExt.type = "button";
-    fbActions.appendChild(fbRetry);
-    fbActions.appendChild(fbExt);
-    fbInner.appendChild(fbTitle);
-    fbInner.appendChild(fbDesc);
-    fbInner.appendChild(fbActions);
-    fallbackCard.appendChild(fbInner);
-    stage.appendChild(fallbackCard);
-
-    // Popped-out status card
-    var detachedCard = el("div", "tp-pb-card");
-    detachedCard.hidden = true;
-    var dtInner = el("div", "tp-pb-card-inner");
-    var dtTitle = el("h3", "", "Platform is open in a separate window");
-    var dtDesc = el("p", "tp-pb-card-desc", "Your live session is running in its own TradePortal window. You can focus it or bring it back into the Trade workspace.");
-    var dtActions = el("div", "tp-pb-card-actions");
-    var dtFocus = el("button", "tp-pb-cta is-secondary", "Focus Window");
-    dtFocus.type = "button";
-    var dtReattach = el("button", "tp-pb-cta is-primary", "↙ Bring Back to Trade");
-    dtReattach.type = "button";
-    dtActions.appendChild(dtFocus);
-    dtActions.appendChild(dtReattach);
-    dtInner.appendChild(dtTitle);
-    dtInner.appendChild(dtDesc);
-    dtInner.appendChild(dtActions);
-    detachedCard.appendChild(dtInner);
-    stage.appendChild(detachedCard);
-
-    host.appendChild(stage);
     document.body.appendChild(host);
 
-    var state = { tabs: [], activeTabId: null, maximized: false };
-    var lastBoundsKey = "";
-    var lastActiveId = null;
+    var state = {
+      tabs: [],
+      activeTabId: null,
+      maximized: false,
+      maximizedTabId: null,
+      workspaceVisible: false,
+      layout: "three",
+      ratios: { col: 0.56, leftRow: 0.5, rightRow: 0.5 },
+      savedLayouts: []
+    };
     var tradeOpen = false;
     try { tradeOpen = sessionStorage.getItem(TRADE_OPEN_KEY) === "1"; } catch (e) {}
+    var activeDrawer = null; // null | "add" | "save"
     var savedCurrent = null;
     var savedTitle = null;
+    var lastBoundsKey = "";
+    var liveRatios = { col: 0.56, leftRow: 0.5, rightRow: 0.5 };
+    var stageNodesByTabId = {};
+    var lastGridSig = "";
+    var boundsRaf = 0;
 
     function setTradeOpen(v) {
       tradeOpen = !!v;
@@ -2204,12 +2218,12 @@
     }
 
     function platformBadgeInfo(tab) {
-      var k = String(tab.platformKey || "").toLowerCase();
+      var k = String((tab && (tab.platformKey || tab.id)) || "").toLowerCase();
       if (k === "topstepx") return { cls: "pl-topstep", text: "T" };
       if (k === "tradovate") return { cls: "pl-tradovate", text: "▲" };
       if (k === "tradingview") return { cls: "pl-tv", text: "TV" };
       if (k === "ninjatrader") return { cls: "pl-ninja", text: "NT" };
-      return { cls: "pl-custom", text: String(tab.name || "P").slice(0, 2).toUpperCase() };
+      return { cls: "pl-custom", text: String((tab && tab.name) || "P").slice(0, 2).toUpperCase() };
     }
 
     function allPlatformChoices() {
@@ -2228,88 +2242,199 @@
     }
 
     function openChoice(item, newTab) {
-      picker.hidden = true;
-      addBtn.classList.remove("is-open");
+      closeDrawer();
       setTradeOpen(true);
-      Promise.resolve(api.openTab({ platformKey: item.platformKey, name: item.name, url: item.url, newTab: !!newTab })).then(paint, function () {});
+      Promise.resolve(api.openTab({
+        platformKey: item.platformKey,
+        name: item.name,
+        url: item.url,
+        newTab: !!newTab
+      })).then(paint, function () {});
     }
 
-    function renderPicker() {
-      picker.textContent = "";
-      picker.appendChild(el("span", "tp-pb-picker-label", "Open platform:"));
+    function closeDrawer() {
+      if (!activeDrawer) return;
+      activeDrawer = null;
+      drawer.hidden = true;
+      drawer.textContent = "";
+      addBtn.classList.remove("is-open");
+      saveBtn.classList.remove("is-open");
+      scheduleBoundsSync(true);
+    }
+
+    function renderAddDrawer() {
+      drawer.textContent = "";
+      var row = el("div", "tp-ws-drawer-row");
+      row.appendChild(el("span", "tp-ws-drawer-label", "Add platform:"));
       allPlatformChoices().forEach(function (item) {
-        var b = el("button", "tp-pb-picker-item");
+        var b = el("button", "tp-ws-drawer-pill");
         b.type = "button";
-        b.appendChild(el("i", item.cls, item.badge));
+        b.appendChild(el("i", "tp-pb-badge " + item.cls, item.badge));
         b.appendChild(el("span", "", item.name));
         b.addEventListener("click", function () { openChoice(item, true); });
-        picker.appendChild(b);
+        row.appendChild(b);
       });
-      var closePicker = el("button", "tp-pb-picker-close", "×");
-      closePicker.type = "button";
-      closePicker.title = "Close";
-      closePicker.addEventListener("click", function () {
-        picker.hidden = true;
-        addBtn.classList.remove("is-open");
-        syncBounds(true);
+
+      var form = el("form", "tp-ws-drawer-form");
+      var nmIn = el("input", "tp-ws-drawer-in");
+      nmIn.placeholder = "Custom name";
+      nmIn.maxLength = 24;
+      var urlIn = el("input", "tp-ws-drawer-in is-url");
+      urlIn.placeholder = "https://platform.example.com";
+      urlIn.type = "url";
+      var go = el("button", "tp-ws-drawer-cta", "Add & Open");
+      go.type = "submit";
+      var err = el("span", "tp-ws-drawer-err", "");
+      form.appendChild(nmIn);
+      form.appendChild(urlIn);
+      form.appendChild(go);
+      form.appendChild(err);
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var nm = nmIn.value.trim().slice(0, 24);
+        var safe = safeHttps(urlIn.value);
+        if (!nm || !safe) { err.textContent = "Valid name & https:// URL required"; return; }
+        var list = readJSON(PLATFORMS_KEY);
+        list = Array.isArray(list) ? list : [];
+        list.push({ name: nm, url: safe });
+        writeJSON(PLATFORMS_KEY, list);
+        openChoice({ platformKey: "custom-" + (list.length - 1), name: nm, url: safe }, true);
       });
-      picker.appendChild(closePicker);
+      row.appendChild(form);
+
+      var cls = el("button", "tp-ws-drawer-close", "×");
+      cls.type = "button";
+      cls.title = "Close";
+      cls.addEventListener("click", closeDrawer);
+      row.appendChild(cls);
+      drawer.appendChild(row);
+    }
+
+    function renderSaveDrawer() {
+      drawer.textContent = "";
+      var row = el("div", "tp-ws-drawer-row");
+      row.appendChild(el("span", "tp-ws-drawer-label", "Workspace layouts:"));
+
+      var form = el("form", "tp-ws-drawer-form");
+      var nameIn = el("input", "tp-ws-drawer-in");
+      nameIn.placeholder = "Layout name (e.g. NY Open 3-Pane)";
+      nameIn.maxLength = 40;
+      var saveSub = el("button", "tp-ws-drawer-cta", "Save current");
+      saveSub.type = "submit";
+      form.appendChild(nameIn);
+      form.appendChild(saveSub);
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var nm = nameIn.value.trim() || ("Layout " + ((state.savedLayouts || []).length + 1));
+        Promise.resolve(api.saveNamedLayout(nm)).then(function (r) {
+          paint(r);
+          renderSaveDrawer();
+        }, function () {});
+      });
+      row.appendChild(form);
+
+      var savedWrap = el("div", "tp-ws-saved-list");
+      (state.savedLayouts || []).forEach(function (l) {
+        var chip = el("div", "tp-ws-saved-chip");
+        var apply = el("button", "tp-ws-saved-apply");
+        apply.type = "button";
+        apply.textContent = l.name + " (" + l.layout + ")";
+        apply.addEventListener("click", function () {
+          closeDrawer();
+          Promise.resolve(api.applySavedLayout(l.id)).then(paint, function () {});
+        });
+        var del = el("button", "tp-ws-saved-del", "×");
+        del.type = "button";
+        del.title = "Delete saved layout";
+        del.addEventListener("click", function () {
+          Promise.resolve(api.deleteSavedLayout(l.id)).then(function (r) {
+            paint(r);
+            renderSaveDrawer();
+          }, function () {});
+        });
+        chip.appendChild(apply);
+        chip.appendChild(del);
+        savedWrap.appendChild(chip);
+      });
+      if (savedWrap.childNodes.length) row.appendChild(savedWrap);
+
+      var resetBtn = el("button", "tp-ws-drawer-pill", "Reset splits");
+      resetBtn.type = "button";
+      resetBtn.addEventListener("click", function () {
+        liveRatios = { col: 0.56, leftRow: 0.5, rightRow: 0.5 };
+        Promise.resolve(api.setRatios(liveRatios)).then(paint, function () {});
+      });
+      row.appendChild(resetBtn);
+
+      var cls = el("button", "tp-ws-drawer-close", "×");
+      cls.type = "button";
+      cls.title = "Close";
+      cls.addEventListener("click", closeDrawer);
+      row.appendChild(cls);
+      drawer.appendChild(row);
     }
 
     addBtn.addEventListener("click", function () {
-      var show = picker.hidden;
-      if (show) renderPicker();
-      picker.hidden = !show;
-      addBtn.classList.toggle("is-open", show);
-      syncBounds(true);
+      if (activeDrawer === "add") { closeDrawer(); return; }
+      activeDrawer = "add";
+      renderAddDrawer();
+      drawer.hidden = false;
+      addBtn.classList.add("is-open");
+      saveBtn.classList.remove("is-open");
+      scheduleBoundsSync(true);
     });
 
-    function renderLauncher() {
-      launcher.textContent = "";
-      var inner = el("div", "tp-pb-launch-inner");
-      inner.appendChild(el("span", "tp-pb-launch-kicker", "Trade"));
-      inner.appendChild(el("h2", "tp-pb-launch-title", "Choose a platform to start trading"));
-      inner.appendChild(el("p", "tp-pb-launch-sub", "Your platforms open right here inside TradePortal and stay signed in between visits."));
-      var grid = el("div", "tp-pb-launch-grid");
-      allPlatformChoices().forEach(function (item) {
-        var card = el("button", "tp-pb-launch-card");
-        card.type = "button";
-        card.appendChild(el("i", "tp-pb-launch-ico " + item.cls, item.badge));
-        card.appendChild(el("span", "tp-pb-launch-name", item.name));
-        card.appendChild(el("span", "tp-pb-launch-cta", "Open →"));
-        card.addEventListener("click", function () { openChoice(item, false); });
-        grid.appendChild(card);
-      });
-      var addCard = el("button", "tp-pb-launch-card is-add");
-      addCard.type = "button";
-      addCard.appendChild(el("i", "tp-pb-launch-ico pl-custom", "+"));
-      addCard.appendChild(el("span", "tp-pb-launch-name", "Add Platform"));
-      addCard.appendChild(el("span", "tp-pb-launch-cta", "Custom link"));
-      addCard.addEventListener("click", function () {
-        renderPicker();
-        picker.hidden = false;
-        addBtn.classList.add("is-open");
-      });
-      grid.appendChild(addCard);
-      inner.appendChild(grid);
-      launcher.appendChild(inner);
-    }
+    saveBtn.addEventListener("click", function () {
+      if (activeDrawer === "save") { closeDrawer(); return; }
+      activeDrawer = "save";
+      renderSaveDrawer();
+      drawer.hidden = false;
+      saveBtn.classList.add("is-open");
+      addBtn.classList.remove("is-open");
+      scheduleBoundsSync(true);
+    });
+
+    popoutBtn.addEventListener("click", function () {
+      var target = state.tabs.find(function (t) { return t.id === state.activeTabId; })
+        || state.tabs.find(function (t) { return !t.minimized && !t.detached; });
+      if (!target) return;
+      Promise.resolve(api.detachTab(target.id)).then(paint, function () {});
+    });
 
     function syncBounds(force) {
-      var active = state.tabs.find(function (t) { return t.id === state.activeTabId; }) || null;
-      if (!tradeOpen || !active || active.detached || active.error || host.hidden) return;
-      var r = stage.getBoundingClientRect();
-      var rect = {
-        x: Math.max(0, Math.round(r.left)),
-        y: Math.max(0, Math.round(r.top)),
-        width: Math.max(0, Math.round(r.width)),
-        height: Math.max(0, Math.round(r.height))
-      };
-      if (rect.width <= 0 || rect.height <= 0) return;
-      var key = rect.x + "," + rect.y + "," + rect.width + "," + rect.height;
-      if (!force && key === lastBoundsKey) return;
-      lastBoundsKey = key;
-      Promise.resolve(api.setBounds(rect)).catch(function () {});
+      if (!tradeOpen || host.hidden) return;
+      var map = {};
+      var keys = [];
+      Object.keys(stageNodesByTabId).forEach(function (tabId) {
+        var node = stageNodesByTabId[tabId];
+        var tab = state.tabs.find(function (t) { return t.id === tabId; });
+        if (!node || !node.isConnected || !tab || tab.minimized || tab.detached || tab.error) return;
+        var r = node.getBoundingClientRect();
+        var rect = {
+          x: Math.max(0, Math.round(r.left)),
+          y: Math.max(0, Math.round(r.top)),
+          width: Math.max(0, Math.round(r.width)),
+          height: Math.max(0, Math.round(r.height))
+        };
+        if (rect.width > 0 && rect.height > 0) {
+          map[tabId] = rect;
+          keys.push(tabId + ":" + rect.x + "," + rect.y + "," + rect.width + "," + rect.height);
+        }
+      });
+      var sig = keys.sort().join("|");
+      if (!force && sig === lastBoundsKey) return;
+      lastBoundsKey = sig;
+      if (typeof api.setPanelBounds === "function") {
+        Promise.resolve(api.setPanelBounds(map)).catch(function () {});
+      }
+    }
+
+    function scheduleBoundsSync(force) {
+      if (boundsRaf) cancelAnimationFrame(boundsRaf);
+      boundsRaf = requestAnimationFrame(function () {
+        boundsRaf = 0;
+        syncBounds(!!force);
+      });
     }
 
     function paintSidebar(show) {
@@ -2329,7 +2454,7 @@
         if (trade) { trade.setAttribute("aria-current", "page"); trade.classList.add("is-active"); }
         if (title) {
           if (savedTitle === null) savedTitle = title.textContent;
-          title.textContent = "Trade";
+          title.textContent = "Trading Workspace";
         }
       } else {
         if (trade) { trade.removeAttribute("aria-current"); trade.classList.remove("is-active"); }
@@ -2338,147 +2463,377 @@
       }
     }
 
+    function visibleSlotCount() {
+      if (state.maximizedTabId) return 1;
+      if (state.layout === "single") return 1;
+      if (state.layout === "two") return 2;
+      if (state.layout === "four") return 4;
+      return 3;
+    }
+
+    function visiblePanels() {
+      if (state.maximizedTabId) {
+        var m = state.tabs.find(function (t) { return t.id === state.maximizedTabId && !t.minimized; });
+        return m ? [m] : [];
+      }
+      var activeList = state.tabs.filter(function (t) { return !t.minimized; });
+      var count = visibleSlotCount();
+      if (count === 1) {
+        var focused = activeList.find(function (t) { return t.id === state.activeTabId; }) || activeList[0];
+        return focused ? [focused] : [];
+      }
+      return activeList.slice(0, count);
+    }
+
+    function buildPaneCard(tab, slotIndex) {
+      if (!tab) {
+        var empty = el("div", "tp-ws-pane is-empty");
+        var eHead = el("div", "tp-ws-pane-head");
+        eHead.appendChild(el("span", "tp-ws-pane-empty-lbl", "Pane " + (slotIndex + 1)));
+        empty.appendChild(eHead);
+        var eBody = el("div", "tp-ws-empty-body");
+        eBody.appendChild(el("p", "tp-ws-empty-title", "Add a trading platform"));
+        var eGrid = el("div", "tp-ws-empty-pills");
+        allPlatformChoices().slice(0, 6).forEach(function (item) {
+          var b = el("button", "tp-ws-empty-pill");
+          b.type = "button";
+          b.appendChild(el("i", "tp-pb-badge " + item.cls, item.badge));
+          b.appendChild(el("span", "", item.name));
+          b.addEventListener("click", function () { openChoice(item, false); });
+          eGrid.appendChild(b);
+        });
+        eBody.appendChild(eGrid);
+        empty.appendChild(eBody);
+        return empty;
+      }
+
+      var isFocused = tab.id === state.activeTabId;
+      var isMax = state.maximizedTabId === tab.id;
+      var pane = el("div", "tp-ws-pane" + (isFocused ? " is-focused" : "") + (tab.detached ? " is-detached" : ""));
+      pane.setAttribute("data-tab-id", tab.id);
+
+      var head = el("div", "tp-ws-pane-head");
+      head.addEventListener("mousedown", function () {
+        if (state.activeTabId !== tab.id) {
+          Promise.resolve(api.activateTab(tab.id)).then(paint, function () {});
+        }
+      });
+
+      var left = el("div", "tp-ws-pane-left");
+      var bInfo = platformBadgeInfo(tab);
+      left.appendChild(el("i", "tp-pb-badge " + bInfo.cls, bInfo.text));
+      left.appendChild(el("span", "tp-ws-pane-name", tab.name || tab.title || "Platform"));
+
+      var statusCls = tab.error ? "is-err" : tab.detached ? "is-det" : tab.loading ? "is-load" : "is-ok";
+      var statusText = tab.error ? "Unavailable" : tab.detached ? "Popped out" : tab.loading ? "Loading…" : "Connected";
+      var status = el("span", "tp-ws-status " + statusCls);
+      status.appendChild(el("i", "tp-ws-dot"));
+      status.appendChild(el("span", "", statusText));
+      left.appendChild(status);
+      head.appendChild(left);
+
+      var ctrls = el("div", "tp-ws-pane-ctrls");
+      function ctrlBtn(txt, title, cls, fn) {
+        var b = el("button", "tp-ws-ctrl" + (cls ? " " + cls : ""), txt);
+        b.type = "button";
+        b.title = title;
+        b.setAttribute("aria-label", title);
+        b.addEventListener("click", function (e) { e.stopPropagation(); fn(); });
+        ctrls.appendChild(b);
+        return b;
+      }
+
+      // Independent per-panel Zoom controls (50% - 150%)
+      var zoomPct = Math.round((tab.zoom || 1) * 100);
+      var zoomWrap = el("span", "tp-ws-zoom");
+      var zOut = el("button", "tp-ws-zoom-btn", "−");
+      zOut.type = "button"; zOut.title = "Zoom out"; zOut.disabled = zoomPct <= 50;
+      zOut.addEventListener("click", function (e) {
+        e.stopPropagation();
+        Promise.resolve(api.setZoom(tab.id, Math.max(0.5, (tab.zoom || 1) - 0.1))).then(paint, function () {});
+      });
+      var zVal = el("button", "tp-ws-zoom-val", zoomPct + "%");
+      zVal.type = "button"; zVal.title = "Reset zoom to 100%";
+      zVal.addEventListener("click", function (e) {
+        e.stopPropagation();
+        Promise.resolve(api.setZoom(tab.id, 1)).then(paint, function () {});
+      });
+      var zIn = el("button", "tp-ws-zoom-btn", "+");
+      zIn.type = "button"; zIn.title = "Zoom in"; zIn.disabled = zoomPct >= 150;
+      zIn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        Promise.resolve(api.setZoom(tab.id, Math.min(1.5, (tab.zoom || 1) + 0.1))).then(paint, function () {});
+      });
+      zoomWrap.appendChild(zOut);
+      zoomWrap.appendChild(zVal);
+      zoomWrap.appendChild(zIn);
+      ctrls.appendChild(zoomWrap);
+
+      ctrlBtn("↻", "Refresh " + tab.name, tab.loading ? "is-loading" : "", function () {
+        Promise.resolve(api.reload(tab.id)).then(paint, function () {});
+      });
+      ctrlBtn("—", "Minimize " + tab.name, "", function () {
+        Promise.resolve(api.toggleMinimize(tab.id)).then(paint, function () {});
+      });
+      ctrlBtn(isMax ? "⤡" : "⤢", isMax ? "Restore multi-pane layout" : "Maximize " + tab.name, isMax ? "is-on" : "", function () {
+        Promise.resolve(api.toggleMaximize(tab.id)).then(paint, function () {});
+      });
+      ctrlBtn(tab.detached ? "↙" : "⧉", tab.detached ? "Bring back to workspace" : "Detach " + tab.name + " to window", "", function () {
+        var p = tab.detached ? api.reattachTab(tab.id) : api.detachTab(tab.id);
+        Promise.resolve(p).then(paint, function () {});
+      });
+      ctrlBtn("×", "Close " + tab.name, "is-close", function () {
+        Promise.resolve(api.closeTab(tab.id)).then(paint, function () {});
+      });
+
+      head.appendChild(ctrls);
+      pane.appendChild(head);
+
+      var stage = el("div", "tp-ws-pane-stage");
+      stageNodesByTabId[tab.id] = stage;
+
+      if (tab.error && !tab.detached) {
+        var card = el("div", "tp-pb-card");
+        var inner = el("div", "tp-pb-card-inner");
+        inner.appendChild(el("h3", "", tab.name + " couldn't load inside TradePortal"));
+        inner.appendChild(el("p", "tp-pb-card-desc", (tab.error.description || "Embedding was blocked or connection failed.") + " (" + tab.error.code + ")"));
+        var acts = el("div", "tp-pb-card-actions");
+        var rBtn = el("button", "tp-pb-cta is-secondary", "Retry");
+        rBtn.type = "button";
+        rBtn.addEventListener("click", function () { Promise.resolve(api.reload(tab.id)).then(paint, function () {}); });
+        var eBtn = el("button", "tp-pb-cta is-primary", "Open in External Browser ↗");
+        eBtn.type = "button";
+        eBtn.addEventListener("click", function () { Promise.resolve(api.openExternal(tab.id)).catch(function () {}); });
+        acts.appendChild(rBtn);
+        acts.appendChild(eBtn);
+        inner.appendChild(acts);
+        card.appendChild(inner);
+        stage.appendChild(card);
+      } else if (tab.detached) {
+        var dCard = el("div", "tp-pb-card");
+        var dInner = el("div", "tp-pb-card-inner");
+        dInner.appendChild(el("h3", "", tab.name + " is open in a separate window"));
+        dInner.appendChild(el("p", "tp-pb-card-desc", "Your live session stays synced. Focus it or bring it right back into this pane."));
+        var dActs = el("div", "tp-pb-card-actions");
+        var fBtn = el("button", "tp-pb-cta is-secondary", "Focus Window");
+        fBtn.type = "button";
+        fBtn.addEventListener("click", function () { Promise.resolve(api.activateTab(tab.id)).then(paint, function () {}); });
+        var bBtn = el("button", "tp-pb-cta is-primary", "↙ Bring Back");
+        bBtn.type = "button";
+        bBtn.addEventListener("click", function () { Promise.resolve(api.reattachTab(tab.id)).then(paint, function () {}); });
+        dActs.appendChild(fBtn);
+        dActs.appendChild(bBtn);
+        dInner.appendChild(dActs);
+        dCard.appendChild(dInner);
+        stage.appendChild(dCard);
+      }
+
+      pane.appendChild(stage);
+      return pane;
+    }
+
+    function makeSplitter(axis, ratioKey, containerEl, firstEl, secondEl) {
+      var sp = el("div", "tp-ws-split " + (axis === "v" ? "is-v" : "is-h"));
+      sp.setAttribute("role", "separator");
+      sp.setAttribute("aria-orientation", axis === "v" ? "vertical" : "horizontal");
+      sp.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        sp.classList.add("is-dragging");
+        if (sp.setPointerCapture) { try { sp.setPointerCapture(e.pointerId); } catch (err) {} }
+        var box = containerEl.getBoundingClientRect();
+        var total = axis === "v" ? box.width : box.height;
+        var minPx = axis === "v" ? MIN_PANE_W : MIN_PANE_H;
+
+        function onMove(ev) {
+          if (total <= 0) return;
+          var pos = axis === "v" ? (ev.clientX - box.left) : (ev.clientY - box.top);
+          var clampedPx = Math.max(minPx, Math.min(total - minPx, pos));
+          var ratio = Math.max(0.2, Math.min(0.8, clampedPx / total));
+          liveRatios[ratioKey] = Math.round(ratio * 1000) / 1000;
+          firstEl.style.flex = liveRatios[ratioKey] + " 1 0%";
+          secondEl.style.flex = (1 - liveRatios[ratioKey]) + " 1 0%";
+          scheduleBoundsSync(true);
+        }
+        function onUp() {
+          sp.classList.remove("is-dragging");
+          sp.removeEventListener("pointermove", onMove);
+          sp.removeEventListener("pointerup", onUp);
+          sp.removeEventListener("pointercancel", onUp);
+          Promise.resolve(api.setRatios(liveRatios)).catch(function () {});
+        }
+        sp.addEventListener("pointermove", onMove);
+        sp.addEventListener("pointerup", onUp);
+        sp.addEventListener("pointercancel", onUp);
+      });
+      return sp;
+    }
+
+    function renderGrid() {
+      var panels = visiblePanels();
+      var mode = state.maximizedTabId ? "single" : state.layout;
+      var sig = mode + "|" + (state.maximizedTabId || "") + "|" + (state.activeTabId || "") + "|" +
+        panels.map(function (t) {
+          return t.id + ":" + (t.loading ? 1 : 0) + ":" + (t.detached ? 1 : 0) + ":" + (t.error ? t.error.code : 0) + ":" + Math.round((t.zoom || 1) * 100);
+        }).join(",");
+
+      // Avoid rebuilding DOM if only ratios changed on disk while same panels are mounted
+      if (sig === lastGridSig && grid.childNodes.length) {
+        scheduleBoundsSync(false);
+        return;
+      }
+      lastGridSig = sig;
+      stageNodesByTabId = {};
+      grid.textContent = "";
+
+      if (mode === "single") {
+        var p0 = buildPaneCard(panels[0] || null, 0);
+        p0.style.flex = "1 1 0%";
+        grid.appendChild(p0);
+      } else if (mode === "two") {
+        var row2 = el("div", "tp-ws-row");
+        var c0 = buildPaneCard(panels[0] || null, 0);
+        var c1 = buildPaneCard(panels[1] || null, 1);
+        c0.style.flex = liveRatios.col + " 1 0%";
+        c1.style.flex = (1 - liveRatios.col) + " 1 0%";
+        row2.appendChild(c0);
+        row2.appendChild(makeSplitter("v", "col", row2, c0, c1));
+        row2.appendChild(c1);
+        grid.appendChild(row2);
+      } else if (mode === "three") {
+        // Photo 3 exact layout: 1 tall left pane + 2 stacked right panes
+        var row3 = el("div", "tp-ws-row");
+        var leftPane = buildPaneCard(panels[0] || null, 0);
+        var rightCol = el("div", "tp-ws-col");
+        var rTop = buildPaneCard(panels[1] || null, 1);
+        var rBot = buildPaneCard(panels[2] || null, 2);
+        leftPane.style.flex = liveRatios.col + " 1 0%";
+        rightCol.style.flex = (1 - liveRatios.col) + " 1 0%";
+        rTop.style.flex = liveRatios.rightRow + " 1 0%";
+        rBot.style.flex = (1 - liveRatios.rightRow) + " 1 0%";
+        rightCol.appendChild(rTop);
+        rightCol.appendChild(makeSplitter("h", "rightRow", rightCol, rTop, rBot));
+        rightCol.appendChild(rBot);
+        row3.appendChild(leftPane);
+        row3.appendChild(makeSplitter("v", "col", row3, leftPane, rightCol));
+        row3.appendChild(rightCol);
+        grid.appendChild(row3);
+      } else {
+        // 4 panes: 2x2 grid with independent left/right horizontal dividers and center vertical divider
+        var row4 = el("div", "tp-ws-row");
+        var lCol = el("div", "tp-ws-col");
+        var rCol = el("div", "tp-ws-col");
+        var p00 = buildPaneCard(panels[0] || null, 0);
+        var p10 = buildPaneCard(panels[2] || null, 2);
+        var p01 = buildPaneCard(panels[1] || null, 1);
+        var p11 = buildPaneCard(panels[3] || null, 3);
+        lCol.style.flex = liveRatios.col + " 1 0%";
+        rCol.style.flex = (1 - liveRatios.col) + " 1 0%";
+        p00.style.flex = liveRatios.leftRow + " 1 0%";
+        p10.style.flex = (1 - liveRatios.leftRow) + " 1 0%";
+        p01.style.flex = liveRatios.rightRow + " 1 0%";
+        p11.style.flex = (1 - liveRatios.rightRow) + " 1 0%";
+        lCol.appendChild(p00);
+        lCol.appendChild(makeSplitter("h", "leftRow", lCol, p00, p10));
+        lCol.appendChild(p10);
+        rCol.appendChild(p01);
+        rCol.appendChild(makeSplitter("h", "rightRow", rCol, p01, p11));
+        rCol.appendChild(p11);
+        row4.appendChild(lCol);
+        row4.appendChild(makeSplitter("v", "col", row4, lCol, rCol));
+        row4.appendChild(rCol);
+        grid.appendChild(row4);
+      }
+
+      scheduleBoundsSync(true);
+    }
+
+    function renderDock() {
+      dock.textContent = "";
+      var lbl = el("span", "tp-ws-dock-label");
+      lbl.insertAdjacentHTML("afterbegin", WS_ICON.rocket);
+      lbl.appendChild(el("span", "", "Quick Launch"));
+      dock.appendChild(lbl);
+      dock.appendChild(el("span", "tp-ws-dock-sep"));
+
+      var pills = el("div", "tp-ws-dock-pills");
+      allPlatformChoices().forEach(function (item) {
+        var existing = state.tabs.find(function (t) { return t.platformKey === item.platformKey; });
+        var cls = "tp-ws-dock-pill" + (existing ? (existing.minimized ? " is-min" : " is-open") : "");
+        var b = el("button", cls);
+        b.type = "button";
+        b.title = existing ? (existing.minimized ? "Restore minimized " + item.name : "Focus " + item.name) : ("Open " + item.name);
+        b.appendChild(el("i", "tp-pb-badge " + item.cls, item.badge));
+        b.appendChild(el("span", "", item.name));
+        if (existing && existing.minimized) b.appendChild(el("span", "tp-ws-dock-min", "Minimized"));
+        b.addEventListener("click", function () {
+          if (existing) {
+            Promise.resolve(api.activateTab(existing.id)).then(paint, function () {});
+          } else {
+            openChoice(item, false);
+          }
+        });
+        pills.appendChild(b);
+      });
+      dock.appendChild(pills);
+    }
+
     function paint(next) {
       if (next && typeof next === "object") {
         var s = next.state && typeof next.state === "object" ? next.state : next;
         if (Array.isArray(s.tabs)) {
           var prevActive = state.activeTabId;
-          state = { tabs: s.tabs, activeTabId: s.activeTabId || null, maximized: !!s.maximized };
-          if (state.activeTabId) {
-            lastActiveId = state.activeTabId;
-            // A platform was opened/activated (e.g. from a dashboard platform tile or login button)
-            if (state.activeTabId !== prevActive || !tradeOpen) setTradeOpen(true);
-          }
+          state = {
+            tabs: s.tabs,
+            activeTabId: s.activeTabId || null,
+            maximized: !!s.maximized,
+            maximizedTabId: s.maximizedTabId || null,
+            workspaceVisible: !!s.workspaceVisible,
+            layout: s.layout || state.layout || "three",
+            ratios: s.ratios || state.ratios,
+            savedLayouts: Array.isArray(s.savedLayouts) ? s.savedLayouts : state.savedLayouts
+          };
+          if (state.ratios) liveRatios = { col: state.ratios.col, leftRow: state.ratios.leftRow, rightRow: state.ratios.rightRow };
+          if (state.workspaceVisible && (state.activeTabId !== prevActive || !tradeOpen)) setTradeOpen(true);
         }
       }
 
-      var active = state.tabs.find(function (t) { return t.id === state.activeTabId; }) || null;
       var show = tradeOpen;
-
       host.hidden = !show;
-      host.classList.toggle("is-maximized", show && !!active && state.maximized);
       root.classList.toggle("tp-browser-active", show);
-      root.classList.toggle("tp-browser-maximized", show && !!active && state.maximized);
       paintSidebar(show);
-      if (!show) { lastBoundsKey = ""; return; }
+      if (!show) { lastBoundsKey = ""; lastGridSig = ""; return; }
 
-      tabsWrap.textContent = "";
-      state.tabs.forEach(function (tab) {
-        var item = el("div", "tp-pb-tab" + (tab.id === state.activeTabId ? " is-active" : "") + (tab.detached ? " is-detached" : ""));
-        item.setAttribute("role", "tab");
-        item.setAttribute("aria-selected", tab.id === state.activeTabId ? "true" : "false");
-        item.title = tab.name || tab.title || "Platform";
-        var hit = el("button", "tp-pb-tab-hit");
-        hit.type = "button";
-        var bInfo = platformBadgeInfo(tab);
-        hit.appendChild(el("i", "tp-pb-badge " + bInfo.cls, bInfo.text));
-        hit.appendChild(el("span", "tp-pb-tab-name", tab.name || tab.title || "Platform"));
-        if (tab.loading) hit.appendChild(el("span", "tp-pb-spin"));
-        if (tab.detached) hit.appendChild(el("span", "tp-pb-det-pill", "⧉"));
-        hit.addEventListener("click", function () {
-          picker.hidden = true;
-          addBtn.classList.remove("is-open");
-          Promise.resolve(api.activateTab(tab.id)).then(paint, function () {});
-        });
-        item.appendChild(hit);
-        if (tab.detached) {
-          var reBtn = el("button", "tp-pb-tab-action", "↙");
-          reBtn.type = "button";
-          reBtn.title = "Bring back to Trade";
-          reBtn.addEventListener("click", function (e) {
-            e.stopPropagation();
-            Promise.resolve(api.reattachTab(tab.id)).then(paint, function () {});
-          });
-          item.appendChild(reBtn);
-        }
-        var closeBtn = el("button", "tp-pb-tab-close", "×");
-        closeBtn.type = "button";
-        closeBtn.title = "Close " + (tab.name || "platform");
-        closeBtn.setAttribute("aria-label", "Close " + (tab.name || "platform"));
-        closeBtn.addEventListener("click", function (e) {
-          e.stopPropagation();
-          Promise.resolve(api.closeTab(tab.id)).then(function (r) {
-            // Keep the Trade workspace open (show the launcher) after closing the last platform
-            setTradeOpen(true);
-            paint(r);
-          }, function () {});
-        });
-        item.appendChild(closeBtn);
-        tabsWrap.appendChild(item);
+      Object.keys(layoutButtons).forEach(function (k) {
+        layoutButtons[k].classList.toggle("is-active", !state.maximizedTabId && state.layout === k);
       });
+      popoutBtn.disabled = !state.tabs.some(function (t) { return !t.minimized && !t.detached; });
 
-      var hasTools = !!active;
-      tools.hidden = !hasTools;
-      if (active) {
-        reloadBtn.disabled = active.detached;
-        reloadBtn.classList.toggle("is-loading", !!active.loading);
-        maxBtn.textContent = state.maximized ? "⤡" : "⤢";
-        maxBtn.title = state.maximized ? "Exit expanded workspace" : "Expand Trade workspace";
-        maxBtn.classList.toggle("is-on", state.maximized);
-        detachBtn.textContent = active.detached ? "↙" : "⧉";
-        detachBtn.title = active.detached ? "Bring back to Trade" : "Pop out to separate window";
-      }
-
-      var showLauncher = !active;
-      launcher.hidden = !showLauncher;
-      if (showLauncher) renderLauncher();
-      var showFallback = !!active && !!active.error && !active.detached;
-      fallbackCard.hidden = !showFallback;
-      if (showFallback) {
-        fbTitle.textContent = (active.name || "Platform") + " couldn't load inside TradePortal";
-        fbDesc.textContent = (active.error.description || "This platform blocked embedded loading or lost connection.") + " (" + active.error.code + ")";
-      }
-      detachedCard.hidden = !active || !active.detached;
-      if (active && active.detached) dtTitle.textContent = (active.name || "Platform") + " is open in a separate window";
-      if (active) requestAnimationFrame(function () { syncBounds(true); });
-      else lastBoundsKey = "";
+      renderGrid();
+      renderDock();
     }
 
     function enter() {
       setTradeOpen(true);
-      if (state.activeTabId) { paint(); return; }
-      var target = state.tabs.find(function (t) { return t.id === lastActiveId; }) || state.tabs[0];
-      if (target) Promise.resolve(api.activateTab(target.id)).then(paint, function () { paint(); });
-      else paint();
+      Promise.resolve(api.showWorkspace()).then(paint, function () { paint(); });
     }
     function leave() {
-      if (!tradeOpen && !state.activeTabId) return;
+      if (!tradeOpen && !state.workspaceVisible) return;
       setTradeOpen(false);
-      picker.hidden = true;
-      addBtn.classList.remove("is-open");
+      closeDrawer();
       Promise.resolve(api.hideTabs()).then(paint, function () { paint(); });
     }
     tradeWorkspace = { enter: enter, leave: leave, isOpen: function () { return tradeOpen; } };
 
-    reloadBtn.addEventListener("click", function () { Promise.resolve(api.reload()).then(paint, function () {}); });
-    maxBtn.addEventListener("click", function () { Promise.resolve(api.toggleMaximize()).then(paint, function () {}); });
-    detachBtn.addEventListener("click", function () {
-      var active = state.tabs.find(function (t) { return t.id === state.activeTabId; });
-      if (!active) return;
-      var p = active.detached ? api.reattachTab(active.id) : api.detachTab(active.id);
-      Promise.resolve(p).then(paint, function () {});
-    });
-    extBtn.addEventListener("click", function () { Promise.resolve(api.openExternal()).catch(function () {}); });
-    fbRetry.addEventListener("click", function () { Promise.resolve(api.reload()).then(paint, function () {}); });
-    fbExt.addEventListener("click", function () { Promise.resolve(api.openExternal()).catch(function () {}); });
-    dtFocus.addEventListener("click", function () {
-      if (state.activeTabId) Promise.resolve(api.activateTab(state.activeTabId)).then(paint, function () {});
-    });
-    dtReattach.addEventListener("click", function () {
-      if (state.activeTabId) Promise.resolve(api.reattachTab(state.activeTabId)).then(paint, function () {});
-    });
-
     if (typeof ResizeObserver === "function") {
-      new ResizeObserver(function () { syncBounds(false); }).observe(stage);
+      new ResizeObserver(function () { scheduleBoundsSync(false); }).observe(grid);
     }
-    window.addEventListener("resize", function () { syncBounds(true); });
+    window.addEventListener("resize", function () { scheduleBoundsSync(true); });
     if (typeof MutationObserver === "function") {
-      var mo = new MutationObserver(function () { requestAnimationFrame(function () { syncBounds(true); }); });
+      var mo = new MutationObserver(function () { scheduleBoundsSync(true); });
       mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
       if (document.body) mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
     }
 
-    // Any other TradePortal navigation hides the Trade workspace; platform sessions keep running in the background.
     document.addEventListener("click", function (e) {
       var t = e.target;
       if (!t || !t.closest) return;
@@ -2486,21 +2841,18 @@
       var link = t.closest("#site-menu a[href], #site-menu button.menu-btn, .topbar a[href], .tp-search-item, .tp-side-util[href]");
       if (!link) return;
       if (tradeOpen) setTradeOpen(false);
-      if (state.activeTabId) Promise.resolve(api.hideTabs()).catch(function () {});
+      closeDrawer();
+      if (state.workspaceVisible || state.activeTabId) Promise.resolve(api.hideTabs()).catch(function () {});
     }, true);
 
     if (typeof api.onState === "function") api.onState(paint);
     Promise.resolve(api.getState()).then(function (st) {
       var s = st && st.state ? st.state : st;
-      // Fresh page load: restore Trade only if the user was in Trade on this tab; otherwise start on the page itself.
-      if (!tradeOpen && s && s.activeTabId) {
-        lastActiveId = s.activeTabId;
+      if (!tradeOpen && s && s.workspaceVisible) {
         return Promise.resolve(api.hideTabs()).then(paint, function () {});
       }
-      if (tradeOpen && s && !s.activeTabId && Array.isArray(s.tabs) && s.tabs.length) {
-        state = { tabs: s.tabs, activeTabId: null, maximized: false };
-        enter();
-        return;
+      if (tradeOpen) {
+        return Promise.resolve(api.showWorkspace()).then(paint, function () { paint(st); });
       }
       paint(st);
     }, function () {});

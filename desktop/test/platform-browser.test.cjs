@@ -25,6 +25,8 @@ function createMockElectron() {
       this.history = [];
       this.historyIndex = -1;
       this.reloaded = 0;
+      this.loadCount = 0;
+      this.zoomFactor = 1;
       this.navigationHistory = {
         canGoBack: () => this.historyIndex > 0,
         canGoForward: () => this.historyIndex >= 0 && this.historyIndex < this.history.length - 1,
@@ -45,7 +47,9 @@ function createMockElectron() {
     isDestroyed() { return this.destroyed; }
     setUserAgent(ua) { this.userAgent = ua; }
     setWindowOpenHandler(fn) { this.windowOpenHandler = fn; }
+    setZoomFactor(z) { this.zoomFactor = z; }
     loadURL(url) {
+      this.loadCount += 1;
       this.history = this.history.slice(0, this.historyIndex + 1);
       this.history.push(url);
       this.historyIndex = this.history.length - 1;
@@ -304,6 +308,117 @@ test('Tab manager supports multiple simultaneous tabs, state preservation, nav c
   manager2.activateTab(restoredState.tabs[0].id);
   assert.equal(mock.createdViews.length, beforeCount + 1);
   assert.equal(manager2.getState().tabs[0].lazy, false);
+
+  manager2.dispose();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('Multi-panel Trading Workspace: simultaneous views, zero-reload layout/resize, zoom, minimize, and saved layouts', () => {
+  const mock = createMockElectron();
+  const mainWin = new mock.MockBrowserWindow();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-ws-test-'));
+  const stateFile = path.join(tmpDir, 'platform-tabs.json');
+
+  const manager = pb.createPlatformBrowser({
+    getWindow: () => mainWin,
+    stateFile,
+    electron: mock.electron,
+    chromeVersion: '134.0.0.0'
+  });
+
+  // Open 4 platforms
+  const t1 = manager.openTab({ platformKey: 'topstepx', name: 'TopstepX', url: 'https://www.topstepx.com/login' }).tab;
+  const t2 = manager.openTab({ platformKey: 'tradingview', name: 'TradingView', url: 'https://www.tradingview.com/chart/' }).tab;
+  const t3 = manager.openTab({ platformKey: 'tradovate', name: 'Tradovate', url: 'https://trader.tradovate.com' }).tab;
+  const t4 = manager.openTab({ platformKey: 'ninjatrader', name: 'NinjaTrader', url: 'https://account.ninjatrader.com' }).tab;
+
+  // Set 3-pane simultaneous bounds (Photo 3 layout)
+  manager.setLayout('three');
+  manager.setPanelBounds({
+    [t1.id]: { x: 232, y: 142, width: 650, height: 700 },
+    [t2.id]: { x: 890, y: 142, width: 530, height: 340 },
+    [t3.id]: { x: 890, y: 492, width: 530, height: 350 }
+  });
+
+  assert.equal(mock.createdViews[0].visible, true);
+  assert.equal(mock.createdViews[1].visible, true);
+  assert.equal(mock.createdViews[2].visible, true);
+  assert.equal(mock.createdViews[3].visible, false);
+  assert.deepEqual(mock.createdViews[1].bounds, { x: 890, y: 142, width: 530, height: 340 });
+
+  // Record load counts before switching layouts & dragging dividers
+  const loadsBefore = mock.createdViews.map(v => v.webContents.loadCount);
+
+  // Switch across all 4 layouts + update split ratios (clamped to [0.2, 0.8])
+  manager.setLayout('two');
+  manager.setLayout('four');
+  manager.setPanelBounds({
+    [t1.id]: { x: 232, y: 142, width: 580, height: 340 },
+    [t2.id]: { x: 820, y: 142, width: 580, height: 340 },
+    [t3.id]: { x: 232, y: 492, width: 580, height: 340 },
+    [t4.id]: { x: 820, y: 492, width: 580, height: 340 }
+  });
+  assert.equal(mock.createdViews.filter(v => v.visible).length, 4);
+
+  const rat = manager.setRatios({ col: 0.95, leftRow: 0.1, rightRow: 0.62 });
+  assert.deepEqual(rat.ratios, { col: 0.8, leftRow: 0.2, rightRow: 0.62 });
+
+  manager.setLayout('single');
+  manager.setLayout('three');
+  assert.deepEqual(mock.createdViews.map(v => v.webContents.loadCount), loadsBefore);
+
+  // Independent per-panel zoom clamping [0.5, 1.5]
+  const zLow = manager.setZoom(t2.id, 0.2);
+  assert.equal(zLow.zoom, 0.5);
+  assert.equal(mock.createdViews[1].webContents.zoomFactor, 0.5);
+  const zHigh = manager.setZoom(t2.id, 2.5);
+  assert.equal(zHigh.zoom, 1.5);
+  assert.equal(mock.createdViews[1].webContents.zoomFactor, 1.5);
+  manager.setZoom(t2.id, 0.85);
+  assert.equal(mock.createdViews[1].webContents.zoomFactor, 0.85);
+  assert.equal(mock.createdViews[0].webContents.zoomFactor, 1);
+
+  // Minimize hides view without destroying webContents; restore brings it back
+  manager.toggleMinimize(t3.id);
+  assert.equal(manager.getState().tabs.find(t => t.id === t3.id).minimized, true);
+  assert.equal(mock.createdViews[2].visible, false);
+  assert.equal(mock.createdViews[2].webContents.isDestroyed(), false);
+  manager.toggleMinimize(t3.id);
+  assert.equal(manager.getState().tabs.find(t => t.id === t3.id).minimized, false);
+  assert.equal(mock.createdViews[2].visible, true);
+
+  // Maximize hides other panels without destroying them; toggling off restores multi-pane
+  manager.toggleMaximize(t1.id);
+  assert.equal(manager.getState().maximizedTabId, t1.id);
+  assert.equal(mock.createdViews[0].visible, true);
+  assert.equal(mock.createdViews[1].visible, false);
+  assert.equal(mock.createdViews[1].webContents.isDestroyed(), false);
+  manager.toggleMaximize(t1.id);
+  assert.equal(manager.getState().maximizedTabId, null);
+  assert.equal(mock.createdViews[1].visible, true);
+
+  // Save named custom workspace layout, verify persistence & restore across restart
+  const saved = manager.saveNamedLayout('NY Open 3-Pane');
+  assert.equal(saved.ok, true);
+  assert.equal(manager.getState().savedLayouts.length, 1);
+
+  // Applying saved layout reuses existing live views (zero extra loadURL)
+  const applyRes = manager.applySavedLayout(saved.saved.id);
+  assert.equal(applyRes.ok, true);
+  assert.deepEqual(mock.createdViews.map(v => v.webContents.loadCount), loadsBefore);
+
+  manager.dispose();
+
+  // Restart with fresh manager from same stateFile
+  const mainWin2 = new mock.MockBrowserWindow();
+  const manager2 = pb.createPlatformBrowser({ getWindow: () => mainWin2, stateFile, electron: mock.electron });
+  const st2 = manager2.getState();
+  assert.equal(st2.layout, 'three');
+  assert.equal(st2.savedLayouts.length, 1);
+  assert.equal(st2.savedLayouts[0].name, 'NY Open 3-Pane');
+  assert.equal(st2.tabs.find(t => t.platformKey === 'tradingview').zoom, 0.85);
+  manager2.deleteSavedLayout(st2.savedLayouts[0].id);
+  assert.equal(manager2.getState().savedLayouts.length, 0);
 
   manager2.dispose();
   fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -7,6 +7,10 @@ const tv = require('./tradingview.cjs');
 
 const TOPSTEPX_PARTITION = 'persist:tsc-topstepx';
 const MAX_TABS = 16;
+const MAX_SAVED_LAYOUTS = 12;
+const LAYOUT_MODES = ['single', 'two', 'three', 'four'];
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 1.5;
 
 const KNOWN_PLATFORM_HOSTS = [
   { key: 'topstepx', hosts: ['topstepx.com'] },
@@ -16,36 +20,17 @@ const KNOWN_PLATFORM_HOSTS = [
 ];
 
 const AUTH_EXACT_HOSTS = new Set([
-  'accounts.google.com',
-  'accounts.youtube.com',
-  'appleid.apple.com',
-  'login.microsoftonline.com',
-  'login.live.com',
-  'x.com',
-  'twitter.com',
-  'api.twitter.com',
-  'facebook.com',
-  'www.facebook.com',
-  'linkedin.com',
-  'www.linkedin.com',
-  'github.com',
-  'discord.com',
-  'www.discord.com',
-  'challenges.cloudflare.com',
-  'hcaptcha.com',
-  'recaptcha.net'
+  'accounts.google.com', 'accounts.youtube.com', 'appleid.apple.com',
+  'login.microsoftonline.com', 'login.live.com', 'x.com', 'twitter.com',
+  'api.twitter.com', 'facebook.com', 'www.facebook.com', 'linkedin.com',
+  'www.linkedin.com', 'github.com', 'discord.com', 'www.discord.com',
+  'challenges.cloudflare.com', 'hcaptcha.com', 'recaptcha.net'
 ]);
 
 const AUTH_SUFFIX_HOSTS = [
-  '.auth0.com',
-  '.okta.com',
-  '.oktapreview.com',
-  '.b2clogin.com',
-  '.duosecurity.com',
-  '.clerk.accounts.dev',
-  '.amazoncognito.com',
-  '.onelogin.com',
-  '.pingidentity.com'
+  '.auth0.com', '.okta.com', '.oktapreview.com', '.b2clogin.com',
+  '.duosecurity.com', '.clerk.accounts.dev', '.amazoncognito.com',
+  '.onelogin.com', '.pingidentity.com'
 ];
 
 const AUTH_SUBDOMAIN_PREFIXES = ['auth.', 'login.', 'sso.', 'id.', 'oauth.', 'accounts.', 'signin.', 'identity.'];
@@ -83,11 +68,7 @@ function registrableDomain(hostname) {
 
 function sanitizePlatformKey(rawKey, url) {
   const cleaned = String(rawKey || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40);
+    .trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
   if (cleaned) {
     if (cleaned === 'topstep' || cleaned === 'topstepx') return 'topstepx';
     if (cleaned === 'tv' || cleaned === 'tradingview') return 'tradingview';
@@ -153,12 +134,41 @@ function normalizeBounds(rect) {
   return { x, y, width, height };
 }
 
+function clampZoom(raw) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 1;
+  return Math.round(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, n)) * 100) / 100;
+}
+
+function normalizeLayoutMode(raw, fallback = 'three') {
+  const s = String(raw || '').trim().toLowerCase();
+  return LAYOUT_MODES.includes(s) ? s : fallback;
+}
+
+function slotCountForLayout(mode) {
+  if (mode === 'single') return 1;
+  if (mode === 'two') return 2;
+  if (mode === 'four') return 4;
+  return 3;
+}
+
+function normalizeRatios(raw, prev) {
+  const base = prev || { col: 0.56, leftRow: 0.5, rightRow: 0.5 };
+  if (!raw || typeof raw !== 'object') return { ...base };
+  const clamp = (v, def) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return def;
+    return Math.round(Math.min(0.8, Math.max(0.2, n)) * 1000) / 1000;
+  };
+  return {
+    col: clamp(raw.col, base.col),
+    leftRow: clamp(raw.leftRow, base.leftRow),
+    rightRow: clamp(raw.rightRow, base.rightRow)
+  };
+}
+
 function defaultNameForUrl(rawUrl) {
-  try {
-    return new URL(rawUrl).hostname.replace(/^www\./i, '');
-  } catch {
-    return 'Platform';
-  }
+  try { return new URL(rawUrl).hostname.replace(/^www\./i, ''); } catch { return 'Platform'; }
 }
 
 function createPlatformBrowser(options = {}) {
@@ -173,10 +183,15 @@ function createPlatformBrowser(options = {}) {
   const onSessionInit = typeof options.onSessionInit === 'function' ? options.onSessionInit : null;
 
   const tabs = [];
+  const savedLayouts = [];
   const configuredPartitions = new Set();
   let activeTabId = null;
-  let maximized = false;
-  let bounds = { x: 224, y: 136, width: 1000, height: 700 };
+  let maximizedTabId = null;
+  let workspaceVisible = false;
+  let layout = 'three';
+  let ratios = { col: 0.56, leftRow: 0.5, rightRow: 0.5 };
+  let legacyBounds = { x: 224, y: 136, width: 1000, height: 700 };
+  let panelBounds = {};
   let saveTimer = null;
   let restored = false;
 
@@ -216,6 +231,8 @@ function createPlatformBrowser(options = {}) {
       canGoBack: !!tab.canGoBack,
       canGoForward: !!tab.canGoForward,
       detached: !!tab.detached,
+      minimized: !!tab.minimized,
+      zoom: clampZoom(tab.zoom),
       lazy: !!tab.lazy,
       error: tab.error ? { ...tab.error } : null
     };
@@ -226,7 +243,18 @@ function createPlatformBrowser(options = {}) {
     return {
       tabs: tabs.map(serializeTab),
       activeTabId,
-      maximized: !!maximized && !!activeTabId
+      maximized: !!maximizedTabId,
+      maximizedTabId,
+      workspaceVisible: !!workspaceVisible,
+      layout,
+      ratios: { ...ratios },
+      savedLayouts: savedLayouts.map(l => ({
+        id: l.id,
+        name: l.name,
+        layout: l.layout,
+        ratios: { ...l.ratios },
+        panels: l.panels.map(p => ({ ...p }))
+      }))
     };
   }
 
@@ -242,23 +270,25 @@ function createPlatformBrowser(options = {}) {
   }
 
   function saveTabsNow() {
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-    }
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     if (!stateFile) return;
     try {
       const dir = pathMod.dirname(stateFile);
       if (dir && !fsMod.existsSync(dir)) fsMod.mkdirSync(dir, { recursive: true });
       const payload = {
-        version: 1,
+        version: 2,
+        layout,
+        ratios,
         activeTabId,
         tabs: tabs.slice(0, MAX_TABS).map(t => ({
           id: t.id,
           platformKey: t.platformKey,
           name: t.name,
-          url: t.url
-        }))
+          url: t.url,
+          zoom: clampZoom(t.zoom),
+          minimized: !!t.minimized
+        })),
+        savedLayouts: savedLayouts.slice(0, MAX_SAVED_LAYOUTS)
       };
       fsMod.writeFileSync(stateFile, JSON.stringify(payload, null, 2), { mode: 0o600 });
     } catch {}
@@ -278,6 +308,8 @@ function createPlatformBrowser(options = {}) {
     try {
       if (!fsMod.existsSync(stateFile)) return 0;
       const raw = JSON.parse(fsMod.readFileSync(stateFile, 'utf8'));
+      if (raw && raw.layout) layout = normalizeLayoutMode(raw.layout, 'three');
+      if (raw && raw.ratios) ratios = normalizeRatios(raw.ratios, ratios);
       const saved = Array.isArray(raw && raw.tabs) ? raw.tabs : [];
       const seen = new Set();
       for (const item of saved.slice(0, MAX_TABS)) {
@@ -302,11 +334,31 @@ function createPlatformBrowser(options = {}) {
           canGoBack: false,
           canGoForward: false,
           detached: false,
+          minimized: !!item.minimized,
+          zoom: clampZoom(item.zoom),
           lazy: true,
           error: null,
           view: null,
           attached: false,
           detachedWindow: null
+        });
+      }
+      const layouts = Array.isArray(raw && raw.savedLayouts) ? raw.savedLayouts : [];
+      for (const l of layouts.slice(0, MAX_SAVED_LAYOUTS)) {
+        if (!l || typeof l !== 'object' || typeof l.name !== 'string' || !l.name.trim()) continue;
+        const panels = Array.isArray(l.panels) ? l.panels.filter(p => p && isAllowedPlatformUrl(p.url)).slice(0, MAX_TABS).map(p => ({
+          platformKey: sanitizePlatformKey(p.platformKey, p.url),
+          name: typeof p.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 60) : defaultNameForUrl(p.url),
+          url: normalizePlatformUrl(p.url),
+          zoom: clampZoom(p.zoom),
+          minimized: !!p.minimized
+        })) : [];
+        savedLayouts.push({
+          id: typeof l.id === 'string' && l.id.trim() ? l.id.trim().slice(0, 64) : ('layout-' + crypto.randomBytes(5).toString('hex')),
+          name: l.name.trim().slice(0, 48),
+          layout: normalizeLayoutMode(l.layout, 'three'),
+          ratios: normalizeRatios(l.ratios),
+          panels
         });
       }
       return tabs.length;
@@ -319,6 +371,13 @@ function createPlatformBrowser(options = {}) {
     const id = tabId || activeTabId;
     if (!id) return null;
     return tabs.find(t => t.id === id) || null;
+  }
+
+  function applyZoomToView(tab) {
+    if (!tab || !tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed()) return;
+    if (typeof tab.view.webContents.setZoomFactor === 'function') {
+      try { tab.view.webContents.setZoomFactor(clampZoom(tab.zoom)); } catch {}
+    }
   }
 
   function syncNavFlags(tab) {
@@ -348,10 +407,7 @@ function createPlatformBrowser(options = {}) {
           return {
             action: 'allow',
             overrideBrowserWindowOptions: {
-              width: 980,
-              height: 760,
-              autoHideMenuBar: true,
-              backgroundColor: '#070812',
+              width: 980, height: 760, autoHideMenuBar: true, backgroundColor: '#070812',
               webPreferences: platformWebPreferences(partition)
             }
           };
@@ -375,11 +431,8 @@ function createPlatformBrowser(options = {}) {
 
     if (typeof wc.on === 'function') {
       wc.on('did-create-window', child => {
-        if (child && child.webContents) {
-          wirePopupWindow(child.webContents, partition, getOpenerUrl);
-        }
+        if (child && child.webContents) wirePopupWindow(child.webContents, partition, getOpenerUrl);
       });
-
       const guardNavigation = (event, details) => {
         const target = typeof details === 'string' ? details : (details && details.url) || event.url;
         if (target === 'about:blank' || isAllowedPlatformUrl(target)) return;
@@ -412,8 +465,12 @@ function createPlatformBrowser(options = {}) {
       tab.error = null;
       broadcast();
     });
+    wc.on('did-finish-load', () => {
+      applyZoomToView(tab);
+    });
     wc.on('did-stop-loading', () => {
       tab.loading = false;
+      applyZoomToView(tab);
       syncNavFlags(tab);
       broadcast();
     });
@@ -423,6 +480,7 @@ function createPlatformBrowser(options = {}) {
         scheduleSave();
       }
       tab.error = null;
+      applyZoomToView(tab);
       syncNavFlags(tab);
       broadcast();
     });
@@ -459,6 +517,7 @@ function createPlatformBrowser(options = {}) {
       broadcast();
     });
 
+    applyZoomToView(tab);
     wc.loadURL(tab.url).catch(err => {
       if (err && err.code === 'ERR_ABORTED') return;
       tab.loading = false;
@@ -485,18 +544,51 @@ function createPlatformBrowser(options = {}) {
     return true;
   }
 
+  function visibleTabIds() {
+    if (!workspaceVisible) return new Set();
+    if (maximizedTabId) {
+      const m = tabs.find(t => t.id === maximizedTabId && !t.minimized && !t.detached && !t.error);
+      return m ? new Set([m.id]) : new Set();
+    }
+    const hasExplicitMap = Object.keys(panelBounds).length > 0;
+    if (hasExplicitMap) {
+      const out = new Set();
+      for (const t of tabs) {
+        if (t.minimized || t.detached || t.error) continue;
+        const b = panelBounds[t.id];
+        if (b && b.width > 0 && b.height > 0) out.add(t.id);
+      }
+      return out;
+    }
+    // Fallback when only legacy single-rect setBounds was called (e.g. unit tests)
+    if (activeTabId) {
+      const a = tabs.find(t => t.id === activeTabId && !t.minimized && !t.detached && !t.error);
+      return a ? new Set([a.id]) : new Set();
+    }
+    return new Set();
+  }
+
   function syncViewVisibility() {
     const win = getWindow();
     const hasMain = !!(win && !win.isDestroyed() && win.contentView);
+    const visibleIds = visibleTabIds();
+
     for (const tab of tabs) {
-      if (!tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed()) continue;
       if (tab.detached) continue;
-      const shouldShow = hasMain && tab.id === activeTabId && !tab.error && bounds.width > 0 && bounds.height > 0;
+      const shouldShow = hasMain && visibleIds.has(tab.id);
       if (shouldShow) {
-        if (!tab.attached) attachToMainWindow(tab);
-        if (typeof tab.view.setBounds === 'function') tab.view.setBounds(bounds);
-        if (typeof tab.view.setVisible === 'function') tab.view.setVisible(true);
-      } else if (tab.attached) {
+        const rect = panelBounds[tab.id] || legacyBounds;
+        if (!rect || rect.width <= 0 || rect.height <= 0) {
+          if (tab.view && tab.attached && typeof tab.view.setVisible === 'function') tab.view.setVisible(false);
+          continue;
+        }
+        if (!tab.attached || !tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed()) {
+          attachToMainWindow(tab);
+        }
+        if (tab.view && typeof tab.view.setBounds === 'function') tab.view.setBounds(rect);
+        if (tab.view && typeof tab.view.setVisible === 'function') tab.view.setVisible(true);
+        applyZoomToView(tab);
+      } else if (tab.view && tab.view.webContents && !tab.view.webContents.isDestroyed() && tab.attached) {
         if (typeof tab.view.setVisible === 'function') tab.view.setVisible(false);
       }
     }
@@ -516,13 +608,15 @@ function createPlatformBrowser(options = {}) {
     if (!input.newTab) {
       const existing = tabs.find(t => (input.tabId && t.id === input.tabId) || t.platformKey === platformKey);
       if (existing) {
+        existing.minimized = false;
         if (activate) activateTab(existing.id);
+        else { scheduleSave(); broadcast(); }
         return { ok: true, reused: true, tab: serializeTab(existing), state: getState() };
       }
     }
 
     if (tabs.length >= MAX_TABS) {
-      return { ok: false, error: 'Maximum of ' + MAX_TABS + ' open platform tabs reached.' };
+      return { ok: false, error: 'Maximum of ' + MAX_TABS + ' open platform panels reached.' };
     }
 
     const tab = {
@@ -538,6 +632,8 @@ function createPlatformBrowser(options = {}) {
       canGoBack: false,
       canGoForward: false,
       detached: false,
+      minimized: false,
+      zoom: clampZoom(input.zoom),
       lazy: false,
       error: null,
       view: null,
@@ -548,7 +644,9 @@ function createPlatformBrowser(options = {}) {
     scheduleSave();
 
     if (activate) {
+      workspaceVisible = true;
       activeTabId = tab.id;
+      maximizedTabId = null;
       attachToMainWindow(tab);
       syncViewVisibility();
     } else {
@@ -565,6 +663,9 @@ function createPlatformBrowser(options = {}) {
     const tab = tabs.find(t => t.id === tabId);
     if (!tab) return { ok: false, error: 'Tab not found.' };
 
+    tab.minimized = false;
+    workspaceVisible = true;
+
     if (tab.detached && tab.detachedWindow && !tab.detachedWindow.isDestroyed()) {
       if (typeof tab.detachedWindow.isMinimized === 'function' && tab.detachedWindow.isMinimized()) {
         tab.detachedWindow.restore();
@@ -578,6 +679,7 @@ function createPlatformBrowser(options = {}) {
     }
 
     activeTabId = tab.id;
+    if (maximizedTabId && maximizedTabId !== tab.id) maximizedTabId = null;
     attachToMainWindow(tab);
     syncViewVisibility();
     scheduleSave();
@@ -585,14 +687,103 @@ function createPlatformBrowser(options = {}) {
     return { ok: true, state: getState() };
   }
 
+  function showWorkspace() {
+    if (!restored) restoreTabs();
+    workspaceVisible = true;
+    const nonMin = tabs.filter(t => !t.minimized && !t.detached);
+    if (!activeTabId && nonMin.length) activeTabId = nonMin[0].id;
+    for (const t of nonMin.slice(0, slotCountForLayout(layout))) {
+      attachToMainWindow(t);
+    }
+    syncViewVisibility();
+    broadcast();
+    return { ok: true, state: getState() };
+  }
+
   function hideTabs() {
     if (!restored) restoreTabs();
+    workspaceVisible = false;
     activeTabId = null;
-    maximized = false;
+    maximizedTabId = null;
     syncViewVisibility();
     scheduleSave();
     broadcast();
     return { ok: true, state: getState() };
+  }
+
+  function setLayout(mode) {
+    if (!restored) restoreTabs();
+    if (!LAYOUT_MODES.includes(String(mode || '').toLowerCase())) {
+      return { ok: false, error: 'Unsupported layout mode.' };
+    }
+    layout = String(mode).toLowerCase();
+    maximizedTabId = null;
+    workspaceVisible = true;
+    const nonMin = tabs.filter(t => !t.minimized && !t.detached);
+    if (!activeTabId && nonMin.length) activeTabId = nonMin[0].id;
+    syncViewVisibility();
+    scheduleSave();
+    broadcast();
+    return { ok: true, layout, state: getState() };
+  }
+
+  function setRatios(next) {
+    ratios = normalizeRatios(next, ratios);
+    scheduleSave();
+    broadcast();
+    return { ok: true, ratios: { ...ratios }, state: getState() };
+  }
+
+  function setPanelBounds(map) {
+    if (!map || typeof map !== 'object') return { ok: false, error: 'Invalid bounds map.' };
+    const clean = {};
+    for (const [id, rect] of Object.entries(map)) {
+      const n = normalizeBounds(rect);
+      if (n && n.width > 0 && n.height > 0) clean[id] = n;
+    }
+    panelBounds = clean;
+    syncViewVisibility();
+    return { ok: true, count: Object.keys(clean).length };
+  }
+
+  function setBounds(rect) {
+    const next = normalizeBounds(rect);
+    if (!next) return { ok: false, error: 'Invalid bounds.' };
+    legacyBounds = next;
+    panelBounds = {};
+    syncViewVisibility();
+    return { ok: true, bounds: next };
+  }
+
+  function setZoom(tabId, factor) {
+    const tab = findTab(tabId);
+    if (!tab) return { ok: false, error: 'Tab not found.' };
+    tab.zoom = clampZoom(factor);
+    applyZoomToView(tab);
+    scheduleSave();
+    broadcast();
+    return { ok: true, zoom: tab.zoom, state: getState() };
+  }
+
+  function toggleMinimize(tabId) {
+    const tab = findTab(tabId);
+    if (!tab) return { ok: false, error: 'Tab not found.' };
+    tab.minimized = !tab.minimized;
+    if (tab.minimized) {
+      if (maximizedTabId === tab.id) maximizedTabId = null;
+      if (activeTabId === tab.id) {
+        const next = tabs.find(t => !t.minimized && t.id !== tab.id);
+        activeTabId = next ? next.id : null;
+      }
+    } else {
+      workspaceVisible = true;
+      activeTabId = tab.id;
+      if (!tab.detached) attachToMainWindow(tab);
+    }
+    syncViewVisibility();
+    scheduleSave();
+    broadcast();
+    return { ok: true, minimized: tab.minimized, state: getState() };
   }
 
   function destroyTabView(tab) {
@@ -626,13 +817,13 @@ function createPlatformBrowser(options = {}) {
     const idx = tabs.findIndex(t => t.id === (tabId || activeTabId));
     if (idx === -1) return { ok: false, error: 'Tab not found.' };
     const [tab] = tabs.splice(idx, 1);
+    delete panelBounds[tab.id];
     destroyTabView(tab);
 
+    if (maximizedTabId === tab.id) maximizedTabId = null;
     if (activeTabId === tab.id) {
       const next = tabs[idx] || tabs[idx - 1] || null;
       activeTabId = next ? next.id : null;
-      if (!activeTabId) maximized = false;
-      else if (!next.detached) attachToMainWindow(next);
     }
 
     syncViewVisibility();
@@ -687,22 +878,16 @@ function createPlatformBrowser(options = {}) {
     return { ok: true, state: getState() };
   }
 
-  function setBounds(rect) {
-    const next = normalizeBounds(rect);
-    if (!next) return { ok: false, error: 'Invalid bounds.' };
-    bounds = next;
-    syncViewVisibility();
-    return { ok: true, bounds };
-  }
-
   function toggleMaximize(tabId) {
     const tab = findTab(tabId);
     if (!tab) return { ok: false, error: 'No active tab.' };
-    if (activeTabId !== tab.id) activeTabId = tab.id;
-    maximized = !maximized;
+    tab.minimized = false;
+    workspaceVisible = true;
+    activeTabId = tab.id;
+    maximizedTabId = maximizedTabId === tab.id ? null : tab.id;
     syncViewVisibility();
     broadcast();
-    return { ok: true, maximized, state: getState() };
+    return { ok: true, maximized: !!maximizedTabId, maximizedTabId, state: getState() };
   }
 
   function detachTab(tabId) {
@@ -723,17 +908,15 @@ function createPlatformBrowser(options = {}) {
 
     const detachedWin = new BrowserWindow({
       title: (tab.title || tab.name) + ' — TradePortal',
-      width: 1320,
-      height: 860,
-      minWidth: 720,
-      minHeight: 500,
-      autoHideMenuBar: true,
-      backgroundColor: '#070812',
+      width: 1320, height: 860, minWidth: 720, minHeight: 500,
+      autoHideMenuBar: true, backgroundColor: '#070812',
       webPreferences: platformWebPreferences(tab.partition)
     });
 
     tab.detached = true;
+    tab.minimized = false;
     tab.detachedWindow = detachedWin;
+    if (maximizedTabId === tab.id) maximizedTabId = null;
 
     const layoutDetached = () => {
       if (detachedWin.isDestroyed() || !tab.view) return;
@@ -755,11 +938,11 @@ function createPlatformBrowser(options = {}) {
       const idx = tabs.findIndex(t => t.id === tab.id);
       if (idx !== -1) {
         tabs.splice(idx, 1);
+        delete panelBounds[tab.id];
         destroyTabView(tab);
         if (activeTabId === tab.id) {
           const next = tabs[idx] || tabs[idx - 1] || null;
           activeTabId = next ? next.id : null;
-          if (!activeTabId) maximized = false;
         }
         syncViewVisibility();
         scheduleSave();
@@ -775,21 +958,17 @@ function createPlatformBrowser(options = {}) {
   function reattachTab(tabId) {
     const tab = findTab(tabId);
     if (!tab) return { ok: false, error: 'Tab not found.' };
-    if (!tab.detached || !tab.detachedWindow) {
-      return activateTab(tab.id);
-    }
+    if (!tab.detached || !tab.detachedWindow) return activateTab(tab.id);
+
     const dw = tab.detachedWindow;
     tab.detachedWindow = null;
     tab.detached = false;
     try {
-      if (!dw.isDestroyed() && dw.contentView && tab.view) {
-        dw.contentView.removeChildView(tab.view);
-      }
+      if (!dw.isDestroyed() && dw.contentView && tab.view) dw.contentView.removeChildView(tab.view);
     } catch {}
-    try {
-      if (!dw.isDestroyed()) dw.destroy();
-    } catch {}
+    try { if (!dw.isDestroyed()) dw.destroy(); } catch {}
 
+    workspaceVisible = true;
     activeTabId = tab.id;
     attachToMainWindow(tab);
     syncViewVisibility();
@@ -808,14 +987,117 @@ function createPlatformBrowser(options = {}) {
     return { ok: true, url: tab.url };
   }
 
+  function saveNamedLayout(rawName) {
+    if (!restored) restoreTabs();
+    const name = String(rawName || '').trim().slice(0, 48);
+    if (!name) return { ok: false, error: 'Layout name is required.' };
+    const existingIdx = savedLayouts.findIndex(l => l.name.toLowerCase() === name.toLowerCase());
+    const entry = {
+      id: existingIdx !== -1 ? savedLayouts[existingIdx].id : ('layout-' + crypto.randomBytes(5).toString('hex')),
+      name,
+      layout,
+      ratios: { ...ratios },
+      panels: tabs.slice(0, MAX_TABS).map(t => ({
+        platformKey: t.platformKey,
+        name: t.name,
+        url: t.url,
+        zoom: clampZoom(t.zoom),
+        minimized: !!t.minimized
+      }))
+    };
+    if (existingIdx !== -1) savedLayouts[existingIdx] = entry;
+    else {
+      if (savedLayouts.length >= MAX_SAVED_LAYOUTS) savedLayouts.shift();
+      savedLayouts.push(entry);
+    }
+    saveTabsNow();
+    broadcast();
+    return { ok: true, saved: entry, state: getState() };
+  }
+
+  function applySavedLayout(layoutId) {
+    if (!restored) restoreTabs();
+    const entry = savedLayouts.find(l => l.id === layoutId);
+    if (!entry) return { ok: false, error: 'Saved layout not found.' };
+
+    layout = normalizeLayoutMode(entry.layout, 'three');
+    ratios = normalizeRatios(entry.ratios);
+    maximizedTabId = null;
+    workspaceVisible = true;
+
+    // Reuse already-open tabs matching platformKey so live authenticated sessions stay intact!
+    const kept = [];
+    const usedIds = new Set();
+    for (const p of entry.panels) {
+      const match = tabs.find(t => !usedIds.has(t.id) && t.platformKey === p.platformKey);
+      if (match) {
+        usedIds.add(match.id);
+        match.zoom = clampZoom(p.zoom);
+        match.minimized = !!p.minimized;
+        applyZoomToView(match);
+        kept.push(match);
+      } else if (isAllowedPlatformUrl(p.url)) {
+        kept.push({
+          id: 'tab-' + crypto.randomBytes(6).toString('hex'),
+          platformKey: sanitizePlatformKey(p.platformKey, p.url),
+          name: p.name,
+          title: p.name,
+          url: p.url,
+          initialUrl: p.url,
+          favicon: '',
+          partition: partitionForPlatform(p.platformKey, p.url),
+          loading: !p.minimized,
+          canGoBack: false,
+          canGoForward: false,
+          detached: false,
+          minimized: !!p.minimized,
+          zoom: clampZoom(p.zoom),
+          lazy: !!p.minimized,
+          error: null,
+          view: null,
+          attached: false,
+          detachedWindow: null
+        });
+      }
+    }
+
+    // Close tabs not part of the restored layout
+    for (const old of tabs) {
+      if (!usedIds.has(old.id)) {
+        delete panelBounds[old.id];
+        destroyTabView(old);
+      }
+    }
+    tabs.length = 0;
+    for (const t of kept) tabs.push(t);
+    const firstVisible = tabs.find(t => !t.minimized && !t.detached);
+    activeTabId = firstVisible ? firstVisible.id : null;
+    syncViewVisibility();
+    saveTabsNow();
+    broadcast();
+    return { ok: true, state: getState() };
+  }
+
+  function deleteSavedLayout(layoutId) {
+    if (!restored) restoreTabs();
+    const idx = savedLayouts.findIndex(l => l.id === layoutId);
+    if (idx === -1) return { ok: false, error: 'Saved layout not found.' };
+    savedLayouts.splice(idx, 1);
+    saveTabsNow();
+    broadcast();
+    return { ok: true, state: getState() };
+  }
+
   function dispose() {
     saveTabsNow();
     while (tabs.length) {
       const tab = tabs.pop();
       destroyTabView(tab);
     }
+    panelBounds = {};
     activeTabId = null;
-    maximized = false;
+    maximizedTabId = null;
+    workspaceVisible = false;
   }
 
   return {
@@ -823,16 +1105,25 @@ function createPlatformBrowser(options = {}) {
     restoreTabs,
     openTab,
     activateTab,
+    showWorkspace,
     hideTabs,
     closeTab,
     goBack,
     goForward,
     reload,
     setBounds,
+    setPanelBounds,
+    setLayout,
+    setRatios,
+    setZoom,
+    toggleMinimize,
     toggleMaximize,
     detachTab,
     reattachTab,
     openExternal,
+    saveNamedLayout,
+    applySavedLayout,
+    deleteSavedLayout,
     saveTabsNow,
     dispose
   };
@@ -841,6 +1132,9 @@ function createPlatformBrowser(options = {}) {
 module.exports = {
   TOPSTEPX_PARTITION,
   MAX_TABS,
+  LAYOUT_MODES,
+  MIN_ZOOM,
+  MAX_ZOOM,
   isAllowedPlatformUrl,
   normalizePlatformUrl,
   sanitizePlatformKey,
@@ -848,5 +1142,9 @@ module.exports = {
   platformWebPreferences,
   isAuthPopupUrl,
   normalizeBounds,
+  clampZoom,
+  normalizeLayoutMode,
+  slotCountForLayout,
+  normalizeRatios,
   createPlatformBrowser
 };
