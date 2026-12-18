@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const { installBundle } = require('./platform-bundle.cjs');
 const { createQuoteService } = require('./quotes.cjs');
 const tv = require('./tradingview.cjs');
+const { createPlatformBrowser } = require('./platform-browser.cjs');
 
 const ROOT = 'https://winningedge24.github.io/tsc-tools/';
 const PARTITION = 'persist:tsc-platform';
@@ -87,7 +88,7 @@ function createPlatform({ openData, openReplay, root }) {
       if (state.maximized) current.maximize();
       current.show();
     });
-    current.on('close', saveState);
+    current.on('close', () => { saveState(); platformBrowser.dispose(); });
     current.on('closed', () => { if (win === current) win = null; });
     const wc = current.webContents;
     let authWindow;
@@ -426,6 +427,35 @@ function createPlatform({ openData, openReplay, root }) {
     if (!win || win.isDestroyed() || event.sender !== win.webContents || !frame || frame.frameTreeNodeId !== event.sender.mainFrame.frameTreeNodeId || !siteURL(frame.url)) throw new Error('Not available from this page.');
     return openTopstepX();
   });
-  return { show, navigate, window: () => win, openTopstepX };
+  // Integrated WebContentsView tabbed browser for third-party trading platforms
+  // (TopstepX, Tradovate, NinjaTrader, TradingView, and custom platforms).
+  const platformBrowser = createPlatformBrowser({
+    getWindow: () => win,
+    stateFile: path.join(app.getPath('userData'), 'platform-tabs.json'),
+    onSessionInit: partition => { if (partition === tv.TV_PARTITION) tvSession(); }
+  });
+  const browserHandlers = {
+    'tsc:browser-state': () => platformBrowser.getState(),
+    'tsc:browser-open': opts => platformBrowser.openTab(opts && typeof opts === 'object' ? opts : {}),
+    'tsc:browser-activate': tabId => platformBrowser.activateTab(typeof tabId === 'string' ? tabId : ''),
+    'tsc:browser-close': tabId => platformBrowser.closeTab(typeof tabId === 'string' ? tabId : ''),
+    'tsc:browser-hide': () => platformBrowser.hideTabs(),
+    'tsc:browser-back': tabId => platformBrowser.goBack(typeof tabId === 'string' ? tabId : undefined),
+    'tsc:browser-forward': tabId => platformBrowser.goForward(typeof tabId === 'string' ? tabId : undefined),
+    'tsc:browser-reload': tabId => platformBrowser.reload(typeof tabId === 'string' ? tabId : undefined),
+    'tsc:browser-bounds': rect => platformBrowser.setBounds(rect),
+    'tsc:browser-maximize': tabId => platformBrowser.toggleMaximize(typeof tabId === 'string' ? tabId : undefined),
+    'tsc:browser-detach': tabId => platformBrowser.detachTab(typeof tabId === 'string' ? tabId : undefined),
+    'tsc:browser-reattach': tabId => platformBrowser.reattachTab(typeof tabId === 'string' ? tabId : undefined),
+    'tsc:browser-external': tabId => platformBrowser.openExternal(typeof tabId === 'string' ? tabId : undefined)
+  };
+  for (const [channel, fn] of Object.entries(browserHandlers)) {
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, (event, arg) => {
+      if (!fromTradePortal(event)) throw new Error('Not available from this page.');
+      return fn(arg);
+    });
+  }
+  return { show, navigate, window: () => win, openTopstepX, platformBrowser };
 }
 module.exports = { createPlatform, siteURL, backtestURL, allowedNavigation, topstepxURL, TOPSTEPX_LOGIN };

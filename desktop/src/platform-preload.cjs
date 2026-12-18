@@ -25,6 +25,37 @@ contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
     ipcRenderer.on('tsc:tradingview-status', handler);
     return () => ipcRenderer.removeListener('tsc:tradingview-status', handler);
   },
+  browser: Object.freeze({
+    getState: () => ipcRenderer.invoke('tsc:browser-state'),
+    openTab: opts => ipcRenderer.invoke('tsc:browser-open', opts && typeof opts === 'object' ? {
+      id: typeof opts.id === 'string' ? opts.id.slice(0, 60) : undefined,
+      platformKey: typeof opts.platformKey === 'string' ? opts.platformKey.slice(0, 60) : undefined,
+      name: typeof opts.name === 'string' ? opts.name.slice(0, 80) : undefined,
+      url: typeof opts.url === 'string' ? opts.url.slice(0, 2048) : '',
+      newTab: !!opts.newTab,
+      activate: opts.activate !== false
+    } : {}),
+    activateTab: tabId => ipcRenderer.invoke('tsc:browser-activate', typeof tabId === 'string' ? tabId : ''),
+    closeTab: tabId => ipcRenderer.invoke('tsc:browser-close', typeof tabId === 'string' ? tabId : ''),
+    hideTabs: () => ipcRenderer.invoke('tsc:browser-hide'),
+    goBack: tabId => ipcRenderer.invoke('tsc:browser-back', typeof tabId === 'string' ? tabId : undefined),
+    goForward: tabId => ipcRenderer.invoke('tsc:browser-forward', typeof tabId === 'string' ? tabId : undefined),
+    reload: tabId => ipcRenderer.invoke('tsc:browser-reload', typeof tabId === 'string' ? tabId : undefined),
+    setBounds: rect => ipcRenderer.invoke('tsc:browser-bounds', rect && typeof rect === 'object' ? {
+      x: Number(rect.x) || 0, y: Number(rect.y) || 0,
+      width: Number(rect.width) || 0, height: Number(rect.height) || 0
+    } : null),
+    toggleMaximize: tabId => ipcRenderer.invoke('tsc:browser-maximize', typeof tabId === 'string' ? tabId : undefined),
+    detachTab: tabId => ipcRenderer.invoke('tsc:browser-detach', typeof tabId === 'string' ? tabId : undefined),
+    reattachTab: tabId => ipcRenderer.invoke('tsc:browser-reattach', typeof tabId === 'string' ? tabId : undefined),
+    openExternal: tabId => ipcRenderer.invoke('tsc:browser-external', typeof tabId === 'string' ? tabId : undefined),
+    onState: callback => {
+      if (typeof callback !== 'function') return () => {};
+      const handler = (_event, state) => { try { callback(state); } catch {} };
+      ipcRenderer.on('tsc:browser-state', handler);
+      return () => ipcRenderer.removeListener('tsc:browser-state', handler);
+    }
+  }),
 }));
 const updaterBridge = Object.freeze({
   getState: () => ipcRenderer.invoke('tsc:updater-state'),

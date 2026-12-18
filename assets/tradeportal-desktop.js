@@ -123,11 +123,37 @@
         }
       }
     };
+    if (bridge && bridge.browser && typeof bridge.browser.openTab === "function") {
+      Promise.resolve(bridge.browser.openTab({ platformKey: "topstepx", name: "TopstepX", url: TOPSTEPX_LOGIN }))
+        .then(function (r) { done(!r || r.ok !== false); }, function () {
+          if (typeof bridge.openTopstepX === "function") {
+            Promise.resolve(bridge.openTopstepX()).then(function (r2) { done(!r2 || r2.ok !== false); }, function () { fallback(done); });
+          } else fallback(done);
+        });
+      return;
+    }
     if (bridge && typeof bridge.openTopstepX === "function") {
       Promise.resolve(bridge.openTopstepX()).then(function (r) { done(!r || r.ok !== false); }, function () { fallback(done); });
       return;
     }
     fallback(done);
+  }
+  function browserBridge() {
+    var b = window.tscTradePortal;
+    return b && b.browser && typeof b.browser.openTab === "function" ? b.browser : null;
+  }
+  function openPlatformTab(opts) {
+    var bb = browserBridge();
+    if (bb && opts && opts.url) {
+      return Promise.resolve(bb.openTab({
+        platformKey: opts.platformKey || opts.id || "",
+        name: opts.name || "",
+        url: opts.url,
+        newTab: !!opts.newTab
+      })).catch(function () { openExternalUrl(opts.url); });
+    }
+    if (opts && opts.url) openExternalUrl(opts.url);
+    return Promise.resolve({ ok: true, external: true });
   }
   function fallback(done) {
     var w = null;
@@ -187,8 +213,15 @@
       if (trigger) { trigger.disabled = false; trigger.removeAttribute("aria-busy"); }
       setTimeout(tvRefreshStatus, 400);
     };
+    var bb = browserBridge();
+    var opts = options && typeof options === "object" ? options : {};
+    if (bb && !opts.popout) {
+      var tvUrl = opts.chart || tvState.signedIn ? tvChartUrl(opts.symbol, opts.interval) : "https://www.tradingview.com/accounts/signin/";
+      Promise.resolve(bb.openTab({ platformKey: "tradingview", name: "TradingView", url: tvUrl, newTab: !!opts.newTab })).then(done, done);
+      return;
+    }
     if (b) {
-      Promise.resolve(b.openTradingViewLogin(options || {})).then(done, done);
+      Promise.resolve(b.openTradingViewLogin(opts)).then(done, done);
       return;
     }
     try { window.open(TV_CHART_HOME, "_blank", "noopener"); } catch (e) {}
@@ -882,8 +915,8 @@
         btn.appendChild(el("span", "", pl.name));
         btn.addEventListener("click", function () {
           if (pl.action === "topstepx") openTopstepX(btn);
-          else if (pl.id === "tradingview" && !pl.custom && tvBridge()) openTradingViewLogin(btn, { chart: true, symbol: activeSymbol, interval: activeInterval });
-          else openExternalUrl(pl.url);
+          else if (pl.id === "tradingview" && !pl.custom) openPlatformTab({ platformKey: "tradingview", name: "TradingView", url: tvChartUrl(activeSymbol, activeInterval) });
+          else openPlatformTab({ platformKey: pl.id, name: pl.name, url: pl.url });
         });
         platBar.appendChild(btn);
       });
@@ -2049,6 +2082,372 @@
     Promise.resolve(api.getState()).then(paint, function () {});
   }
 
+
+  /* ---------- Integrated Platform Tabbed Browser (WebContentsView) ---------- */
+  function platformBrowserUI() {
+    var api = browserBridge();
+    if (!api || document.getElementById("tp-browser-host")) return;
+
+    var host = el("section", "tp-pb-host");
+    host.id = "tp-browser-host";
+    host.setAttribute("aria-label", "Trading platform browser");
+    host.hidden = true;
+
+    // Row 1: Tab strip
+    var tabbar = el("div", "tp-pb-tabbar");
+    var homeBtn = el("button", "tp-pb-home");
+    homeBtn.type = "button";
+    homeBtn.title = "Return to TradePortal workspace (keeps tabs running in background)";
+    homeBtn.appendChild(el("span", "tp-pb-home-arrow", "←"));
+    homeBtn.appendChild(el("span", "", "TradePortal"));
+    homeBtn.addEventListener("click", function () {
+      Promise.resolve(api.hideTabs()).then(paint, function () {});
+    });
+    tabbar.appendChild(homeBtn);
+
+    var tabsWrap = el("div", "tp-pb-tabs");
+    tabsWrap.setAttribute("role", "tablist");
+    tabbar.appendChild(tabsWrap);
+
+    var addBtn = el("button", "tp-pb-add", "+");
+    addBtn.type = "button";
+    addBtn.title = "Open another platform tab";
+    addBtn.setAttribute("aria-label", "Open another platform tab");
+    tabbar.appendChild(addBtn);
+    host.appendChild(tabbar);
+
+    // Inline quick-add platform strip (positioned above WebContentsView stage so it is never clipped)
+    var picker = el("div", "tp-pb-picker");
+    picker.hidden = true;
+    host.appendChild(picker);
+
+    // Row 2: Navigation & window toolbar (shown when a platform tab is active)
+    var toolbar = el("div", "tp-pb-toolbar");
+    toolbar.hidden = true;
+
+    var navGroup = el("div", "tp-pb-group");
+    var backBtn = el("button", "tp-pb-btn", "←");
+    backBtn.type = "button"; backBtn.title = "Back"; backBtn.setAttribute("aria-label", "Back");
+    var fwdBtn = el("button", "tp-pb-btn", "→");
+    fwdBtn.type = "button"; fwdBtn.title = "Forward"; fwdBtn.setAttribute("aria-label", "Forward");
+    var reloadBtn = el("button", "tp-pb-btn", "↻");
+    reloadBtn.type = "button"; reloadBtn.title = "Refresh"; reloadBtn.setAttribute("aria-label", "Refresh");
+    navGroup.appendChild(backBtn);
+    navGroup.appendChild(fwdBtn);
+    navGroup.appendChild(reloadBtn);
+
+    var urlPill = el("div", "tp-pb-url");
+    var urlLock = el("span", "tp-pb-lock", "🔒");
+    var urlText = el("span", "tp-pb-url-text", "");
+    urlPill.appendChild(urlLock);
+    urlPill.appendChild(urlText);
+
+    var actGroup = el("div", "tp-pb-group");
+    var maxBtn = el("button", "tp-pb-btn tp-pb-btn-label", "⤢ Maximize");
+    maxBtn.type = "button"; maxBtn.title = "Expand platform across workspace";
+    var detachBtn = el("button", "tp-pb-btn tp-pb-btn-label", "⧉ Detach");
+    detachBtn.type = "button"; detachBtn.title = "Move tab into a separate window";
+    var extBtn = el("button", "tp-pb-btn tp-pb-btn-label", "↗ External");
+    extBtn.type = "button"; extBtn.title = "Open current page in your default external browser";
+    actGroup.appendChild(maxBtn);
+    actGroup.appendChild(detachBtn);
+    actGroup.appendChild(extBtn);
+
+    toolbar.appendChild(navGroup);
+    toolbar.appendChild(urlPill);
+    toolbar.appendChild(actGroup);
+    host.appendChild(toolbar);
+
+    // Row 3: Viewport stage where Electron positions the active WebContentsView
+    var stage = el("div", "tp-pb-stage");
+    stage.hidden = true;
+
+    // External-browser fallback card (shown when a platform fails/refuses embedding)
+    var fallbackCard = el("div", "tp-pb-card");
+    fallbackCard.hidden = true;
+    var fbInner = el("div", "tp-pb-card-inner");
+    var fbTitle = el("h3", "", "Could not load inside TradePortal");
+    var fbDesc = el("p", "tp-pb-card-desc", "");
+    var fbActions = el("div", "tp-pb-card-actions");
+    var fbRetry = el("button", "tp-pb-cta is-secondary", "Retry");
+    fbRetry.type = "button";
+    var fbExt = el("button", "tp-pb-cta is-primary", "Open in External Browser ↗");
+    fbExt.type = "button";
+    fbActions.appendChild(fbRetry);
+    fbActions.appendChild(fbExt);
+    fbInner.appendChild(fbTitle);
+    fbInner.appendChild(fbDesc);
+    fbInner.appendChild(fbActions);
+    fallbackCard.appendChild(fbInner);
+    stage.appendChild(fallbackCard);
+
+    // Detached-window status card
+    var detachedCard = el("div", "tp-pb-card");
+    detachedCard.hidden = true;
+    var dtInner = el("div", "tp-pb-card-inner");
+    var dtTitle = el("h3", "", "Tab is open in a separate window");
+    var dtDesc = el("p", "tp-pb-card-desc", "Your live session is running in its own TradePortal window. You can focus it or re-attach it right back into this workspace.");
+    var dtActions = el("div", "tp-pb-card-actions");
+    var dtFocus = el("button", "tp-pb-cta is-secondary", "Focus Window");
+    dtFocus.type = "button";
+    var dtReattach = el("button", "tp-pb-cta is-primary", "↙ Re-attach to Workspace");
+    dtReattach.type = "button";
+    dtActions.appendChild(dtFocus);
+    dtActions.appendChild(dtReattach);
+    dtInner.appendChild(dtTitle);
+    dtInner.appendChild(dtDesc);
+    dtInner.appendChild(dtActions);
+    detachedCard.appendChild(dtInner);
+    stage.appendChild(detachedCard);
+
+    host.appendChild(stage);
+    document.body.appendChild(host);
+
+    var state = { tabs: [], activeTabId: null, maximized: false };
+    var lastBoundsKey = "";
+
+    function platformBadgeInfo(tab) {
+      var k = String(tab.platformKey || "").toLowerCase();
+      if (k === "topstepx") return { cls: "pl-topstep", text: "T" };
+      if (k === "tradovate") return { cls: "pl-tradovate", text: "▲" };
+      if (k === "tradingview") return { cls: "pl-tv", text: "TV" };
+      if (k === "ninjatrader") return { cls: "pl-ninja", text: "NT" };
+      return { cls: "pl-custom", text: String(tab.name || "P").slice(0, 2).toUpperCase() };
+    }
+
+    function allPlatformChoices() {
+      var custom = readJSON(PLATFORMS_KEY);
+      var list = DEFAULT_PLATFORMS.map(function (p) {
+        return {
+          platformKey: p.id,
+          name: p.name,
+          badge: p.badge,
+          cls: p.cls,
+          url: p.action === "topstepx" ? TOPSTEPX_LOGIN : p.url
+        };
+      });
+      if (Array.isArray(custom)) {
+        custom.forEach(function (c, idx) {
+          if (c && c.name && safeHttps(c.url)) {
+            list.push({
+              platformKey: "custom-" + idx,
+              name: c.name,
+              badge: String(c.name).slice(0, 2).toUpperCase(),
+              cls: "pl-custom",
+              url: c.url
+            });
+          }
+        });
+      }
+      return list;
+    }
+
+    function renderPicker() {
+      picker.textContent = "";
+      picker.appendChild(el("span", "tp-pb-picker-label", "Open new tab:"));
+      allPlatformChoices().forEach(function (item) {
+        var b = el("button", "tp-pb-picker-item");
+        b.type = "button";
+        b.appendChild(el("i", item.cls, item.badge));
+        b.appendChild(el("span", "", item.name));
+        b.addEventListener("click", function () {
+          picker.hidden = true;
+          addBtn.classList.remove("is-open");
+          Promise.resolve(api.openTab({
+            platformKey: item.platformKey,
+            name: item.name,
+            url: item.url,
+            newTab: true
+          })).then(paint, function () {});
+        });
+        picker.appendChild(b);
+      });
+      var closePicker = el("button", "tp-pb-picker-close", "×");
+      closePicker.type = "button";
+      closePicker.title = "Close";
+      closePicker.addEventListener("click", function () {
+        picker.hidden = true;
+        addBtn.classList.remove("is-open");
+        syncBounds(true);
+      });
+      picker.appendChild(closePicker);
+    }
+
+    addBtn.addEventListener("click", function () {
+      var show = picker.hidden;
+      if (show) renderPicker();
+      picker.hidden = !show;
+      addBtn.classList.toggle("is-open", show);
+      syncBounds(true);
+    });
+
+    function syncBounds(force) {
+      var active = state.tabs.find(function (t) { return t.id === state.activeTabId; }) || null;
+      if (!active || active.detached || active.error || host.hidden || stage.hidden) return;
+      var r = stage.getBoundingClientRect();
+      var rect = {
+        x: Math.max(0, Math.round(r.left)),
+        y: Math.max(0, Math.round(r.top)),
+        width: Math.max(0, Math.round(r.width)),
+        height: Math.max(0, Math.round(r.height))
+      };
+      if (rect.width <= 0 || rect.height <= 0) return;
+      var key = rect.x + "," + rect.y + "," + rect.width + "," + rect.height;
+      if (!force && key === lastBoundsKey) return;
+      lastBoundsKey = key;
+      Promise.resolve(api.setBounds(rect)).catch(function () {});
+    }
+
+    function formatUrl(raw) {
+      try {
+        var u = new URL(raw);
+        var path = u.pathname && u.pathname !== "/" ? u.pathname : "";
+        return u.hostname + (path.length > 42 ? path.slice(0, 42) + "…" : path);
+      } catch (e) { return String(raw || ""); }
+    }
+
+    function paint(next) {
+      if (!next || typeof next !== "object") return;
+      var s = next.state && typeof next.state === "object" ? next.state : next;
+      if (!Array.isArray(s.tabs)) return;
+      state = {
+        tabs: s.tabs,
+        activeTabId: s.activeTabId || null,
+        maximized: !!s.maximized
+      };
+
+      var hasTabs = state.tabs.length > 0;
+      var active = state.tabs.find(function (t) { return t.id === state.activeTabId; }) || null;
+
+      host.hidden = !hasTabs;
+      host.classList.toggle("is-active", !!active);
+      host.classList.toggle("is-maximized", !!active && state.maximized);
+      root.classList.toggle("tp-browser-tabs-open", hasTabs);
+      root.classList.toggle("tp-browser-active", !!active);
+      root.classList.toggle("tp-browser-maximized", !!active && state.maximized);
+
+      homeBtn.classList.toggle("is-current", !active);
+
+      tabsWrap.textContent = "";
+      state.tabs.forEach(function (tab) {
+        var item = el("div", "tp-pb-tab" + (tab.id === state.activeTabId ? " is-active" : "") + (tab.detached ? " is-detached" : ""));
+        item.setAttribute("role", "tab");
+        item.setAttribute("aria-selected", tab.id === state.activeTabId ? "true" : "false");
+        item.title = (tab.title || tab.name) + " — " + tab.url;
+
+        var hit = el("button", "tp-pb-tab-hit");
+        hit.type = "button";
+        var bInfo = platformBadgeInfo(tab);
+        var ico = el("i", "tp-pb-badge " + bInfo.cls, bInfo.text);
+        hit.appendChild(ico);
+        hit.appendChild(el("span", "tp-pb-tab-name", tab.name || tab.title || "Platform"));
+        if (tab.loading) hit.appendChild(el("span", "tp-pb-spin"));
+        if (tab.detached) hit.appendChild(el("span", "tp-pb-det-pill", "↗"));
+        hit.addEventListener("click", function () {
+          picker.hidden = true;
+          addBtn.classList.remove("is-open");
+          Promise.resolve(api.activateTab(tab.id)).then(paint, function () {});
+        });
+        item.appendChild(hit);
+
+        if (tab.detached) {
+          var reBtn = el("button", "tp-pb-tab-action", "↙");
+          reBtn.type = "button";
+          reBtn.title = "Re-attach tab to TradePortal";
+          reBtn.addEventListener("click", function (e) {
+            e.stopPropagation();
+            Promise.resolve(api.reattachTab(tab.id)).then(paint, function () {});
+          });
+          item.appendChild(reBtn);
+        }
+
+        var closeBtn = el("button", "tp-pb-tab-close", "×");
+        closeBtn.type = "button";
+        closeBtn.title = "Close " + (tab.name || "tab");
+        closeBtn.setAttribute("aria-label", "Close " + (tab.name || "tab"));
+        closeBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          Promise.resolve(api.closeTab(tab.id)).then(paint, function () {});
+        });
+        item.appendChild(closeBtn);
+        tabsWrap.appendChild(item);
+      });
+
+      toolbar.hidden = !active;
+      stage.hidden = !active;
+
+      if (active) {
+        backBtn.disabled = !active.canGoBack || active.detached;
+        fwdBtn.disabled = !active.canGoForward || active.detached;
+        reloadBtn.disabled = active.detached;
+        reloadBtn.classList.toggle("is-loading", !!active.loading);
+        urlText.textContent = formatUrl(active.url);
+        urlPill.title = active.url;
+        maxBtn.textContent = state.maximized ? "⤡ Exit Maximize" : "⤢ Maximize";
+        maxBtn.classList.toggle("is-on", state.maximized);
+        detachBtn.textContent = active.detached ? "↙ Re-attach" : "⧉ Detach";
+
+        var showFallback = !!active.error && !active.detached;
+        fallbackCard.hidden = !showFallback;
+        if (showFallback) {
+          fbTitle.textContent = (active.name || "Platform") + " couldn't load inside TradePortal";
+          fbDesc.textContent = (active.error.description || "This platform blocked embedded loading or lost connection.") + " (" + active.error.code + ")";
+        }
+        detachedCard.hidden = !active.detached;
+        if (active.detached) {
+          dtTitle.textContent = (active.name || "Platform") + " is open in a separate window";
+        }
+        requestAnimationFrame(function () { syncBounds(true); });
+      } else {
+        lastBoundsKey = "";
+      }
+    }
+
+    backBtn.addEventListener("click", function () { Promise.resolve(api.goBack()).then(paint, function () {}); });
+    fwdBtn.addEventListener("click", function () { Promise.resolve(api.goForward()).then(paint, function () {}); });
+    reloadBtn.addEventListener("click", function () { Promise.resolve(api.reload()).then(paint, function () {}); });
+    maxBtn.addEventListener("click", function () { Promise.resolve(api.toggleMaximize()).then(paint, function () {}); });
+    detachBtn.addEventListener("click", function () {
+      var active = state.tabs.find(function (t) { return t.id === state.activeTabId; });
+      if (!active) return;
+      var p = active.detached ? api.reattachTab(active.id) : api.detachTab(active.id);
+      Promise.resolve(p).then(paint, function () {});
+    });
+    extBtn.addEventListener("click", function () { Promise.resolve(api.openExternal()).catch(function () {}); });
+    fbRetry.addEventListener("click", function () { Promise.resolve(api.reload()).then(paint, function () {}); });
+    fbExt.addEventListener("click", function () { Promise.resolve(api.openExternal()).catch(function () {}); });
+    dtFocus.addEventListener("click", function () {
+      if (state.activeTabId) Promise.resolve(api.activateTab(state.activeTabId)).then(paint, function () {});
+    });
+    dtReattach.addEventListener("click", function () {
+      if (state.activeTabId) Promise.resolve(api.reattachTab(state.activeTabId)).then(paint, function () {});
+    });
+
+    // Keep bounds in sync on resize, sidebar collapse/expand, and layout shifts
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(function () { syncBounds(false); }).observe(stage);
+    }
+    window.addEventListener("resize", function () { syncBounds(true); });
+    if (typeof MutationObserver === "function") {
+      var mo = new MutationObserver(function () { requestAnimationFrame(function () { syncBounds(true); }); });
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+      if (document.body) mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    }
+
+    // Clicking any TradePortal sidebar or topbar navigation link hides platform views so
+    // the native page appears cleanly while platform tabs stay alive in the background.
+    document.addEventListener("click", function (e) {
+      if (!state.activeTabId) return;
+      var link = e.target && e.target.closest ? e.target.closest("#site-menu a[href], .topbar a.brand, .tp-search-item, .tp-side-util[href]") : null;
+      if (link) {
+        Promise.resolve(api.hideTabs()).then(paint, function () {});
+      }
+    }, true);
+
+    if (typeof api.onState === "function") api.onState(paint);
+    Promise.resolve(api.getState()).then(paint, function () {});
+  }
+
   function boot() {
     try { brand(); } catch (e) {}
     try { topbar(); } catch (e) {}
@@ -2056,6 +2455,7 @@
     try { dashboard(); } catch (e) {}
     try { journalImport(); } catch (e) {}
     try { updaterUI(); } catch (e) {}
+    try { platformBrowserUI(); } catch (e) {}
     var tries = 0;
     var t = setInterval(function () {
       tries++;
