@@ -2083,86 +2083,73 @@
   }
 
 
-  /* ---------- Integrated Platform Tabbed Browser (WebContentsView) ---------- */
+  /* ---------- Trade workspace: native sidebar "Trade" tab with embedded platform tabs (WebContentsView) ---------- */
+  var tradeWorkspace = null;
+
+  function tradeNavItem() {
+    if (!browserBridge()) return;
+    var menu = document.getElementById("site-menu");
+    if (!menu || menu.querySelector(".tp-nav-trade")) return;
+    var dash = menu.querySelector("a.menu-link[data-nav='home'], a.menu-link[data-nav='hub']");
+    if (!dash) return;
+    var b = el("button", "menu-link tp-nav-trade");
+    b.type = "button";
+    b.setAttribute("data-nav", "trade");
+    b.title = "Trade — your trading platforms inside TradePortal";
+    b.insertAdjacentHTML("afterbegin", '<svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v3M7 15v6M17 3v6M17 18v3"/><rect x="4.5" y="6" width="5" height="9" rx="1.2"/><rect x="14.5" y="9" width="5" height="9" rx="1.2"/></svg>');
+    b.appendChild(el("span", "", "Trade"));
+    b.addEventListener("click", function () { if (tradeWorkspace) tradeWorkspace.enter(); });
+    dash.parentNode.insertBefore(b, dash.nextSibling);
+  }
+
   function platformBrowserUI() {
     var api = browserBridge();
     if (!api || document.getElementById("tp-browser-host")) return;
 
+    var TRADE_OPEN_KEY = "tp-trade-open-v1";
     var host = el("section", "tp-pb-host");
     host.id = "tp-browser-host";
-    host.setAttribute("aria-label", "Trading platform browser");
+    host.setAttribute("aria-label", "Trade workspace");
     host.hidden = true;
 
-    // Row 1: Tab strip
+    // Single slim native Trade header: segmented platform tabs, +, and quiet icon utilities
     var tabbar = el("div", "tp-pb-tabbar");
-    var homeBtn = el("button", "tp-pb-home");
-    homeBtn.type = "button";
-    homeBtn.title = "Return to TradePortal workspace (keeps tabs running in background)";
-    homeBtn.appendChild(el("span", "tp-pb-home-arrow", "←"));
-    homeBtn.appendChild(el("span", "", "TradePortal"));
-    homeBtn.addEventListener("click", function () {
-      Promise.resolve(api.hideTabs()).then(paint, function () {});
-    });
-    tabbar.appendChild(homeBtn);
-
     var tabsWrap = el("div", "tp-pb-tabs");
     tabsWrap.setAttribute("role", "tablist");
+    tabsWrap.setAttribute("aria-label", "Open trading platforms");
     tabbar.appendChild(tabsWrap);
-
     var addBtn = el("button", "tp-pb-add", "+");
     addBtn.type = "button";
-    addBtn.title = "Open another platform tab";
-    addBtn.setAttribute("aria-label", "Open another platform tab");
+    addBtn.title = "Open another platform";
+    addBtn.setAttribute("aria-label", "Open another platform");
     tabbar.appendChild(addBtn);
+
+    var tools = el("div", "tp-pb-tools");
+    function tool(icon, label) {
+      var b = el("button", "tp-pb-tool", icon);
+      b.type = "button"; b.title = label; b.setAttribute("aria-label", label);
+      tools.appendChild(b);
+      return b;
+    }
+    var reloadBtn = tool("↻", "Reload platform");
+    var maxBtn = tool("⤢", "Expand Trade workspace");
+    var detachBtn = tool("⧉", "Pop out to separate window");
+    var extBtn = tool("↗", "Open in external browser");
+    tabbar.appendChild(tools);
     host.appendChild(tabbar);
 
-    // Inline quick-add platform strip (positioned above WebContentsView stage so it is never clipped)
     var picker = el("div", "tp-pb-picker");
     picker.hidden = true;
     host.appendChild(picker);
 
-    // Row 2: Navigation & window toolbar (shown when a platform tab is active)
-    var toolbar = el("div", "tp-pb-toolbar");
-    toolbar.hidden = true;
-
-    var navGroup = el("div", "tp-pb-group");
-    var backBtn = el("button", "tp-pb-btn", "←");
-    backBtn.type = "button"; backBtn.title = "Back"; backBtn.setAttribute("aria-label", "Back");
-    var fwdBtn = el("button", "tp-pb-btn", "→");
-    fwdBtn.type = "button"; fwdBtn.title = "Forward"; fwdBtn.setAttribute("aria-label", "Forward");
-    var reloadBtn = el("button", "tp-pb-btn", "↻");
-    reloadBtn.type = "button"; reloadBtn.title = "Refresh"; reloadBtn.setAttribute("aria-label", "Refresh");
-    navGroup.appendChild(backBtn);
-    navGroup.appendChild(fwdBtn);
-    navGroup.appendChild(reloadBtn);
-
-    var urlPill = el("div", "tp-pb-url");
-    var urlLock = el("span", "tp-pb-lock", "🔒");
-    var urlText = el("span", "tp-pb-url-text", "");
-    urlPill.appendChild(urlLock);
-    urlPill.appendChild(urlText);
-
-    var actGroup = el("div", "tp-pb-group");
-    var maxBtn = el("button", "tp-pb-btn tp-pb-btn-label", "⤢ Maximize");
-    maxBtn.type = "button"; maxBtn.title = "Expand platform across workspace";
-    var detachBtn = el("button", "tp-pb-btn tp-pb-btn-label", "⧉ Detach");
-    detachBtn.type = "button"; detachBtn.title = "Move tab into a separate window";
-    var extBtn = el("button", "tp-pb-btn tp-pb-btn-label", "↗ External");
-    extBtn.type = "button"; extBtn.title = "Open current page in your default external browser";
-    actGroup.appendChild(maxBtn);
-    actGroup.appendChild(detachBtn);
-    actGroup.appendChild(extBtn);
-
-    toolbar.appendChild(navGroup);
-    toolbar.appendChild(urlPill);
-    toolbar.appendChild(actGroup);
-    host.appendChild(toolbar);
-
-    // Row 3: Viewport stage where Electron positions the active WebContentsView
     var stage = el("div", "tp-pb-stage");
-    stage.hidden = true;
 
-    // External-browser fallback card (shown when a platform fails/refuses embedding)
+    // Native empty state (Trade clicked with no open platforms)
+    var launcher = el("div", "tp-pb-launcher");
+    launcher.hidden = true;
+    stage.appendChild(launcher);
+
+    // External-browser fallback card
     var fallbackCard = el("div", "tp-pb-card");
     fallbackCard.hidden = true;
     var fbInner = el("div", "tp-pb-card-inner");
@@ -2181,16 +2168,16 @@
     fallbackCard.appendChild(fbInner);
     stage.appendChild(fallbackCard);
 
-    // Detached-window status card
+    // Popped-out status card
     var detachedCard = el("div", "tp-pb-card");
     detachedCard.hidden = true;
     var dtInner = el("div", "tp-pb-card-inner");
-    var dtTitle = el("h3", "", "Tab is open in a separate window");
-    var dtDesc = el("p", "tp-pb-card-desc", "Your live session is running in its own TradePortal window. You can focus it or re-attach it right back into this workspace.");
+    var dtTitle = el("h3", "", "Platform is open in a separate window");
+    var dtDesc = el("p", "tp-pb-card-desc", "Your live session is running in its own TradePortal window. You can focus it or bring it back into the Trade workspace.");
     var dtActions = el("div", "tp-pb-card-actions");
     var dtFocus = el("button", "tp-pb-cta is-secondary", "Focus Window");
     dtFocus.type = "button";
-    var dtReattach = el("button", "tp-pb-cta is-primary", "↙ Re-attach to Workspace");
+    var dtReattach = el("button", "tp-pb-cta is-primary", "↙ Bring Back to Trade");
     dtReattach.type = "button";
     dtActions.appendChild(dtFocus);
     dtActions.appendChild(dtReattach);
@@ -2205,6 +2192,16 @@
 
     var state = { tabs: [], activeTabId: null, maximized: false };
     var lastBoundsKey = "";
+    var lastActiveId = null;
+    var tradeOpen = false;
+    try { tradeOpen = sessionStorage.getItem(TRADE_OPEN_KEY) === "1"; } catch (e) {}
+    var savedCurrent = null;
+    var savedTitle = null;
+
+    function setTradeOpen(v) {
+      tradeOpen = !!v;
+      try { sessionStorage.setItem(TRADE_OPEN_KEY, tradeOpen ? "1" : "0"); } catch (e) {}
+    }
 
     function platformBadgeInfo(tab) {
       var k = String(tab.platformKey || "").toLowerCase();
@@ -2218,48 +2215,34 @@
     function allPlatformChoices() {
       var custom = readJSON(PLATFORMS_KEY);
       var list = DEFAULT_PLATFORMS.map(function (p) {
-        return {
-          platformKey: p.id,
-          name: p.name,
-          badge: p.badge,
-          cls: p.cls,
-          url: p.action === "topstepx" ? TOPSTEPX_LOGIN : p.url
-        };
+        return { platformKey: p.id, name: p.name, badge: p.badge, cls: p.cls, url: p.action === "topstepx" ? TOPSTEPX_LOGIN : p.url };
       });
       if (Array.isArray(custom)) {
         custom.forEach(function (c, idx) {
           if (c && c.name && safeHttps(c.url)) {
-            list.push({
-              platformKey: "custom-" + idx,
-              name: c.name,
-              badge: String(c.name).slice(0, 2).toUpperCase(),
-              cls: "pl-custom",
-              url: c.url
-            });
+            list.push({ platformKey: "custom-" + idx, name: c.name, badge: String(c.name).slice(0, 2).toUpperCase(), cls: "pl-custom", url: c.url });
           }
         });
       }
       return list;
     }
 
+    function openChoice(item, newTab) {
+      picker.hidden = true;
+      addBtn.classList.remove("is-open");
+      setTradeOpen(true);
+      Promise.resolve(api.openTab({ platformKey: item.platformKey, name: item.name, url: item.url, newTab: !!newTab })).then(paint, function () {});
+    }
+
     function renderPicker() {
       picker.textContent = "";
-      picker.appendChild(el("span", "tp-pb-picker-label", "Open new tab:"));
+      picker.appendChild(el("span", "tp-pb-picker-label", "Open platform:"));
       allPlatformChoices().forEach(function (item) {
         var b = el("button", "tp-pb-picker-item");
         b.type = "button";
         b.appendChild(el("i", item.cls, item.badge));
         b.appendChild(el("span", "", item.name));
-        b.addEventListener("click", function () {
-          picker.hidden = true;
-          addBtn.classList.remove("is-open");
-          Promise.resolve(api.openTab({
-            platformKey: item.platformKey,
-            name: item.name,
-            url: item.url,
-            newTab: true
-          })).then(paint, function () {});
-        });
+        b.addEventListener("click", function () { openChoice(item, true); });
         picker.appendChild(b);
       });
       var closePicker = el("button", "tp-pb-picker-close", "×");
@@ -2281,9 +2264,40 @@
       syncBounds(true);
     });
 
+    function renderLauncher() {
+      launcher.textContent = "";
+      var inner = el("div", "tp-pb-launch-inner");
+      inner.appendChild(el("span", "tp-pb-launch-kicker", "Trade"));
+      inner.appendChild(el("h2", "tp-pb-launch-title", "Choose a platform to start trading"));
+      inner.appendChild(el("p", "tp-pb-launch-sub", "Your platforms open right here inside TradePortal and stay signed in between visits."));
+      var grid = el("div", "tp-pb-launch-grid");
+      allPlatformChoices().forEach(function (item) {
+        var card = el("button", "tp-pb-launch-card");
+        card.type = "button";
+        card.appendChild(el("i", "tp-pb-launch-ico " + item.cls, item.badge));
+        card.appendChild(el("span", "tp-pb-launch-name", item.name));
+        card.appendChild(el("span", "tp-pb-launch-cta", "Open →"));
+        card.addEventListener("click", function () { openChoice(item, false); });
+        grid.appendChild(card);
+      });
+      var addCard = el("button", "tp-pb-launch-card is-add");
+      addCard.type = "button";
+      addCard.appendChild(el("i", "tp-pb-launch-ico pl-custom", "+"));
+      addCard.appendChild(el("span", "tp-pb-launch-name", "Add Platform"));
+      addCard.appendChild(el("span", "tp-pb-launch-cta", "Custom link"));
+      addCard.addEventListener("click", function () {
+        renderPicker();
+        picker.hidden = false;
+        addBtn.classList.add("is-open");
+      });
+      grid.appendChild(addCard);
+      inner.appendChild(grid);
+      launcher.appendChild(inner);
+    }
+
     function syncBounds(force) {
       var active = state.tabs.find(function (t) { return t.id === state.activeTabId; }) || null;
-      if (!active || active.detached || active.error || host.hidden || stage.hidden) return;
+      if (!tradeOpen || !active || active.detached || active.error || host.hidden) return;
       var r = stage.getBoundingClientRect();
       var rect = {
         x: Math.max(0, Math.round(r.left)),
@@ -2298,113 +2312,144 @@
       Promise.resolve(api.setBounds(rect)).catch(function () {});
     }
 
-    function formatUrl(raw) {
-      try {
-        var u = new URL(raw);
-        var path = u.pathname && u.pathname !== "/" ? u.pathname : "";
-        return u.hostname + (path.length > 42 ? path.slice(0, 42) + "…" : path);
-      } catch (e) { return String(raw || ""); }
+    function paintSidebar(show) {
+      tradeNavItem();
+      var trade = document.querySelector("#site-menu .tp-nav-trade");
+      var title = document.querySelector(".topbar .app-title");
+      if (show) {
+        if (savedCurrent === null) {
+          savedCurrent = [];
+          document.querySelectorAll("#site-menu [aria-current], .topbar [aria-current]").forEach(function (n) {
+            if (n !== trade) savedCurrent.push(n);
+          });
+        }
+        document.querySelectorAll("#site-menu [aria-current], .topbar [aria-current]").forEach(function (n) {
+          if (n !== trade) n.removeAttribute("aria-current");
+        });
+        if (trade) { trade.setAttribute("aria-current", "page"); trade.classList.add("is-active"); }
+        if (title) {
+          if (savedTitle === null) savedTitle = title.textContent;
+          title.textContent = "Trade";
+        }
+      } else {
+        if (trade) { trade.removeAttribute("aria-current"); trade.classList.remove("is-active"); }
+        if (savedCurrent) { savedCurrent.forEach(function (n) { if (n.isConnected) n.setAttribute("aria-current", "page"); }); savedCurrent = null; }
+        if (title && savedTitle !== null) { title.textContent = savedTitle; savedTitle = null; }
+      }
     }
 
     function paint(next) {
-      if (!next || typeof next !== "object") return;
-      var s = next.state && typeof next.state === "object" ? next.state : next;
-      if (!Array.isArray(s.tabs)) return;
-      state = {
-        tabs: s.tabs,
-        activeTabId: s.activeTabId || null,
-        maximized: !!s.maximized
-      };
+      if (next && typeof next === "object") {
+        var s = next.state && typeof next.state === "object" ? next.state : next;
+        if (Array.isArray(s.tabs)) {
+          var prevActive = state.activeTabId;
+          state = { tabs: s.tabs, activeTabId: s.activeTabId || null, maximized: !!s.maximized };
+          if (state.activeTabId) {
+            lastActiveId = state.activeTabId;
+            // A platform was opened/activated (e.g. from a dashboard platform tile or login button)
+            if (state.activeTabId !== prevActive || !tradeOpen) setTradeOpen(true);
+          }
+        }
+      }
 
-      var hasTabs = state.tabs.length > 0;
       var active = state.tabs.find(function (t) { return t.id === state.activeTabId; }) || null;
+      var show = tradeOpen;
 
-      host.hidden = !hasTabs;
-      host.classList.toggle("is-active", !!active);
-      host.classList.toggle("is-maximized", !!active && state.maximized);
-      root.classList.toggle("tp-browser-tabs-open", hasTabs);
-      root.classList.toggle("tp-browser-active", !!active);
-      root.classList.toggle("tp-browser-maximized", !!active && state.maximized);
-
-      homeBtn.classList.toggle("is-current", !active);
+      host.hidden = !show;
+      host.classList.toggle("is-maximized", show && !!active && state.maximized);
+      root.classList.toggle("tp-browser-active", show);
+      root.classList.toggle("tp-browser-maximized", show && !!active && state.maximized);
+      paintSidebar(show);
+      if (!show) { lastBoundsKey = ""; return; }
 
       tabsWrap.textContent = "";
       state.tabs.forEach(function (tab) {
         var item = el("div", "tp-pb-tab" + (tab.id === state.activeTabId ? " is-active" : "") + (tab.detached ? " is-detached" : ""));
         item.setAttribute("role", "tab");
         item.setAttribute("aria-selected", tab.id === state.activeTabId ? "true" : "false");
-        item.title = (tab.title || tab.name) + " — " + tab.url;
-
+        item.title = tab.name || tab.title || "Platform";
         var hit = el("button", "tp-pb-tab-hit");
         hit.type = "button";
         var bInfo = platformBadgeInfo(tab);
-        var ico = el("i", "tp-pb-badge " + bInfo.cls, bInfo.text);
-        hit.appendChild(ico);
+        hit.appendChild(el("i", "tp-pb-badge " + bInfo.cls, bInfo.text));
         hit.appendChild(el("span", "tp-pb-tab-name", tab.name || tab.title || "Platform"));
         if (tab.loading) hit.appendChild(el("span", "tp-pb-spin"));
-        if (tab.detached) hit.appendChild(el("span", "tp-pb-det-pill", "↗"));
+        if (tab.detached) hit.appendChild(el("span", "tp-pb-det-pill", "⧉"));
         hit.addEventListener("click", function () {
           picker.hidden = true;
           addBtn.classList.remove("is-open");
           Promise.resolve(api.activateTab(tab.id)).then(paint, function () {});
         });
         item.appendChild(hit);
-
         if (tab.detached) {
           var reBtn = el("button", "tp-pb-tab-action", "↙");
           reBtn.type = "button";
-          reBtn.title = "Re-attach tab to TradePortal";
+          reBtn.title = "Bring back to Trade";
           reBtn.addEventListener("click", function (e) {
             e.stopPropagation();
             Promise.resolve(api.reattachTab(tab.id)).then(paint, function () {});
           });
           item.appendChild(reBtn);
         }
-
         var closeBtn = el("button", "tp-pb-tab-close", "×");
         closeBtn.type = "button";
-        closeBtn.title = "Close " + (tab.name || "tab");
-        closeBtn.setAttribute("aria-label", "Close " + (tab.name || "tab"));
+        closeBtn.title = "Close " + (tab.name || "platform");
+        closeBtn.setAttribute("aria-label", "Close " + (tab.name || "platform"));
         closeBtn.addEventListener("click", function (e) {
           e.stopPropagation();
-          Promise.resolve(api.closeTab(tab.id)).then(paint, function () {});
+          Promise.resolve(api.closeTab(tab.id)).then(function (r) {
+            // Keep the Trade workspace open (show the launcher) after closing the last platform
+            setTradeOpen(true);
+            paint(r);
+          }, function () {});
         });
         item.appendChild(closeBtn);
         tabsWrap.appendChild(item);
       });
 
-      toolbar.hidden = !active;
-      stage.hidden = !active;
-
+      var hasTools = !!active;
+      tools.hidden = !hasTools;
       if (active) {
-        backBtn.disabled = !active.canGoBack || active.detached;
-        fwdBtn.disabled = !active.canGoForward || active.detached;
         reloadBtn.disabled = active.detached;
         reloadBtn.classList.toggle("is-loading", !!active.loading);
-        urlText.textContent = formatUrl(active.url);
-        urlPill.title = active.url;
-        maxBtn.textContent = state.maximized ? "⤡ Exit Maximize" : "⤢ Maximize";
+        maxBtn.textContent = state.maximized ? "⤡" : "⤢";
+        maxBtn.title = state.maximized ? "Exit expanded workspace" : "Expand Trade workspace";
         maxBtn.classList.toggle("is-on", state.maximized);
-        detachBtn.textContent = active.detached ? "↙ Re-attach" : "⧉ Detach";
-
-        var showFallback = !!active.error && !active.detached;
-        fallbackCard.hidden = !showFallback;
-        if (showFallback) {
-          fbTitle.textContent = (active.name || "Platform") + " couldn't load inside TradePortal";
-          fbDesc.textContent = (active.error.description || "This platform blocked embedded loading or lost connection.") + " (" + active.error.code + ")";
-        }
-        detachedCard.hidden = !active.detached;
-        if (active.detached) {
-          dtTitle.textContent = (active.name || "Platform") + " is open in a separate window";
-        }
-        requestAnimationFrame(function () { syncBounds(true); });
-      } else {
-        lastBoundsKey = "";
+        detachBtn.textContent = active.detached ? "↙" : "⧉";
+        detachBtn.title = active.detached ? "Bring back to Trade" : "Pop out to separate window";
       }
+
+      var showLauncher = !active;
+      launcher.hidden = !showLauncher;
+      if (showLauncher) renderLauncher();
+      var showFallback = !!active && !!active.error && !active.detached;
+      fallbackCard.hidden = !showFallback;
+      if (showFallback) {
+        fbTitle.textContent = (active.name || "Platform") + " couldn't load inside TradePortal";
+        fbDesc.textContent = (active.error.description || "This platform blocked embedded loading or lost connection.") + " (" + active.error.code + ")";
+      }
+      detachedCard.hidden = !active || !active.detached;
+      if (active && active.detached) dtTitle.textContent = (active.name || "Platform") + " is open in a separate window";
+      if (active) requestAnimationFrame(function () { syncBounds(true); });
+      else lastBoundsKey = "";
     }
 
-    backBtn.addEventListener("click", function () { Promise.resolve(api.goBack()).then(paint, function () {}); });
-    fwdBtn.addEventListener("click", function () { Promise.resolve(api.goForward()).then(paint, function () {}); });
+    function enter() {
+      setTradeOpen(true);
+      if (state.activeTabId) { paint(); return; }
+      var target = state.tabs.find(function (t) { return t.id === lastActiveId; }) || state.tabs[0];
+      if (target) Promise.resolve(api.activateTab(target.id)).then(paint, function () { paint(); });
+      else paint();
+    }
+    function leave() {
+      if (!tradeOpen && !state.activeTabId) return;
+      setTradeOpen(false);
+      picker.hidden = true;
+      addBtn.classList.remove("is-open");
+      Promise.resolve(api.hideTabs()).then(paint, function () { paint(); });
+    }
+    tradeWorkspace = { enter: enter, leave: leave, isOpen: function () { return tradeOpen; } };
+
     reloadBtn.addEventListener("click", function () { Promise.resolve(api.reload()).then(paint, function () {}); });
     maxBtn.addEventListener("click", function () { Promise.resolve(api.toggleMaximize()).then(paint, function () {}); });
     detachBtn.addEventListener("click", function () {
@@ -2423,7 +2468,6 @@
       if (state.activeTabId) Promise.resolve(api.reattachTab(state.activeTabId)).then(paint, function () {});
     });
 
-    // Keep bounds in sync on resize, sidebar collapse/expand, and layout shifts
     if (typeof ResizeObserver === "function") {
       new ResizeObserver(function () { syncBounds(false); }).observe(stage);
     }
@@ -2434,18 +2478,33 @@
       if (document.body) mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
     }
 
-    // Clicking any TradePortal sidebar or topbar navigation link hides platform views so
-    // the native page appears cleanly while platform tabs stay alive in the background.
+    // Any other TradePortal navigation hides the Trade workspace; platform sessions keep running in the background.
     document.addEventListener("click", function (e) {
-      if (!state.activeTabId) return;
-      var link = e.target && e.target.closest ? e.target.closest("#site-menu a[href], .topbar a.brand, .tp-search-item, .tp-side-util[href]") : null;
-      if (link) {
-        Promise.resolve(api.hideTabs()).then(paint, function () {});
-      }
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest(".tp-nav-trade")) return;
+      var link = t.closest("#site-menu a[href], #site-menu button.menu-btn, .topbar a[href], .tp-search-item, .tp-side-util[href]");
+      if (!link) return;
+      if (tradeOpen) setTradeOpen(false);
+      if (state.activeTabId) Promise.resolve(api.hideTabs()).catch(function () {});
     }, true);
 
     if (typeof api.onState === "function") api.onState(paint);
-    Promise.resolve(api.getState()).then(paint, function () {});
+    Promise.resolve(api.getState()).then(function (st) {
+      var s = st && st.state ? st.state : st;
+      // Fresh page load: restore Trade only if the user was in Trade on this tab; otherwise start on the page itself.
+      if (!tradeOpen && s && s.activeTabId) {
+        lastActiveId = s.activeTabId;
+        return Promise.resolve(api.hideTabs()).then(paint, function () {});
+      }
+      if (tradeOpen && s && !s.activeTabId && Array.isArray(s.tabs) && s.tabs.length) {
+        state = { tabs: s.tabs, activeTabId: null, maximized: false };
+        enter();
+        return;
+      }
+      paint(st);
+    }, function () {});
+    tradeNavItem();
   }
 
   function boot() {
@@ -2456,10 +2515,11 @@
     try { journalImport(); } catch (e) {}
     try { updaterUI(); } catch (e) {}
     try { platformBrowserUI(); } catch (e) {}
+    try { tradeNavItem(); } catch (e) {}
     var tries = 0;
     var t = setInterval(function () {
       tries++;
-      brand(); sidebarUtils(); journalImport(); updaterUI();
+      brand(); sidebarUtils(); journalImport(); updaterUI(); tradeNavItem();
       if (tries > 20) clearInterval(t);
     }, 250);
   }
