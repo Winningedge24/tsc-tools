@@ -17,7 +17,7 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
 const entries=[];
 if(open&&!publish)throw Error('--open requires --publish');
 for(const f of manifest.files){
-  if(!/^[a-z0-9-]+\/v[1-9][0-9]*\/(frame|ornament|avatar|preview|backdrop|hand)\.webp$/.test(f.path))throw Error('Invalid asset path');
+  if(!/^[a-z0-9-]+\/v[1-9][0-9]*\/(frame|ornament|avatar|preview|backdrop|hand|wallpaper)\.webp$/.test(f.path))throw Error('Invalid asset path');
   const bytes=readFileSync(resolve(root,f.path));
   if(bytes.length!==f.bytes||bytes.length>4*1024*1024||bytes.toString('ascii',8,12)!=='WEBP')throw Error('Invalid artwork '+f.path);
   if(f.sha256&&hash(bytes)!==f.sha256)throw Error('Digest mismatch '+f.path);
@@ -50,7 +50,7 @@ for(const e of entries){
   console.log('Verified',e.path);
 }
 for(const id of manifest.ids){
-  const digest=hash(entries.filter(e=>e.path.startsWith(id+'/v'+manifest.version+'/')&&!e.path.endsWith('/preview.webp')).map(e=>e.digest).join(':'));
+  const digest=hash(entries.filter(e=>e.path.startsWith(id+'/v'+manifest.version+'/')&&!e.path.endsWith('/preview.webp')&&!e.path.endsWith('/wallpaper.webp')).map(e=>e.digest).join(':'));
   const r=await checked('/rest/v1/rift_catalog?id=eq.'+id+'&asset_version=eq.'+manifest.version,{
     method:'PATCH',headers:{...auth,'Content-Type':'application/json',Prefer:'return=representation'},
     body:JSON.stringify({published:true,asset_digest:digest})});

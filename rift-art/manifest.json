@@ -160,6 +160,11 @@
       "path": "portal/v1/hand.webp",
       "bytes": 33478,
       "sha256": "d40a12232044be5d36d968720de3435926150275dce0355a37c75d5b7889327d"
+    },
+    {
+      "path": "liquidated/v1/wallpaper.webp",
+      "bytes": 65642,
+      "sha256": "366fff85dec5215ac618016c8d94d1a3d34820fa5073defbf33c7351f80d1fa2"
     }
   ]
 }

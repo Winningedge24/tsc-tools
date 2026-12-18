@@ -45,6 +45,10 @@ const root=path.resolve(__dirname,'..');
    }
    if(u.hostname!=='winningedge24.github.io')return route.abort();
    const rel=u.pathname.replace(/^\/tsc-tools\//,'');let file=path.resolve(root,rel);
+   if(rel==='skin-test.html'){
+     const template='<!doctype html><html data-theme="dark"><head><link rel="stylesheet" href="/tsc-tools/assets/site.css"></head><body data-page="home"><header class="topbar"><div class="topbar-inner">Dashboard</div></header><nav id="site-menu" class="site-menu"><a class="menu-link" aria-current="page">Dashboard</a><div class="site-auth-chip"><img class="site-auth-avatar"></div></nav><main id="dashboard" class="wrap"><section class="tp-cc-dash"><div class="tp-cc-hello"><h1>Good morning, GotFunded</h1></div><div class="tp-cc-card" style="height:82px">Market essentials</div><div class="tp-cc-card tp-cc-chartcard"><div class="tp-cc-chartpane"><div class="tp-cc-chart-wrap">Chart</div></div><div class="tp-cc-watch">Watchlist</div></div></section></main></body></html>';
+     return route.fulfill({contentType:'text/html',body:desktopDocument(template,fs.readFileSync(path.join(root,'desktop/ui/workspace.css'),'utf8'))});
+   }
    if(rel==='games/rift.html'){
      const body=fs.readFileSync(file,'utf8').replace(/<script[^>]+src="[^"]+"[^>]*><\/script>/g,'');
      const css=fs.readFileSync(path.join(root,'desktop/ui/workspace.css'),'utf8');
@@ -105,5 +109,24 @@ const root=path.resolve(__dirname,'..');
  const bounds=await page.locator('#rift-portal').boundingBox();
  assert.ok(bounds.width>0&&bounds.x+bounds.width<=851);
  console.log('Compact viewport passed.');
+ // Test account-driven skin activation and cleanup on a dashboard-shaped fixture.
+ await page.setViewportSize({width:1440,height:900});
+ server.equipped={...catalog.find(x=>x.id==='liquidated'),accent:'#f56b4b',ownership_id:'skin-test-owner'};
+ await page.goto('https://winningedge24.github.io/tsc-tools/skin-test.html');
+ await page.waitForFunction(()=>document.documentElement.classList.contains('tp-rift-liquidated'));
+ assert.equal(await page.locator('.rift-equipped-frame').count(),0);
+ assert.equal(await page.locator('.rift-equipped-ornament').count(),0);
+ const bg=await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundImage);
+ assert.match(bg,/liquidated\/v1\/wallpaper\.webp/);
+ assert.equal(await page.locator('.tp-cc-chart-wrap').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(14, 14, 20)');
+ await page.screenshot({path:'/tmp/rift-liquidated-dashboard.png'});
+ await page.evaluate(()=>window.testSetAccount(null));
+ await page.waitForFunction(()=>!document.documentElement.classList.contains('tp-rift-liquidated'));
+ assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundImage.includes('wallpaper.webp')),false);
+ server.equipped={...fixtureItem,ownership_id:'test-ownership'};
+ await page.evaluate(uid=>window.testSetAccount(uid),initialUid);
+ await page.waitForFunction(()=>document.querySelector('.rift-equipped-frame'));
+ assert.equal(await page.locator('html').evaluate(e=>e.classList.contains('tp-rift-liquidated')),false);
+ console.log('Liquidated dashboard wallpaper, opaque chart, signout cleanup, and other cosmetics unchanged passed.');
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

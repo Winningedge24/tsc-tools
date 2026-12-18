@@ -24,7 +24,9 @@ jobs:
         if: always()
         with:
           name: Rift-renderer-preview
-          path: /tmp/rift-browser-preview.png
+          path: |
+            /tmp/rift-browser-preview.png
+            /tmp/rift-liquidated-dashboard.png
           if-no-files-found: warn
   windows:
     runs-on: windows-latest
