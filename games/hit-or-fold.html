@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Hit or Fold: a blackjack-style trading risk-management game on real CSV bars.">
+  
+  <script>try{var root=document.documentElement;root.dataset.theme=localStorage.getItem("tsc-bt-theme")==="dark"?"dark":"light";if(localStorage.getItem("tsc-sidebar")!=="open")root.classList.add("tsc-sidebar-collapsed");if(sessionStorage.getItem("tsc-nav-transition")==="1")root.classList.add("tsc-nav-on")}catch(error){}</script>
+  <link rel="stylesheet" href="../assets/site.css?v=19">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=8">
+  <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
+  <link rel="stylesheet" href="game.css?v=18">
+  <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
+  <script defer src="../backtest/store.js?v=25"></script>
+  <script defer blocking="render" src="../assets/site-nav.js?v=38"></script>
+  <script defer src="../assets/journal-badge.js?v=3"></script>
+<title>Hit or Fold · TSC Tools</title>
+<link rel="stylesheet" href="swings.css?v=1">
+<style>
+#hof{max-width:1180px;margin:auto;padding:20px;color:#e8e6ff;font:15px system-ui}
+#hof *{box-sizing:border-box}
+#hof [hidden]{display:none!important}
+#hof .table{background:radial-gradient(ellipse at top right,#2a1d55,transparent 55%),radial-gradient(ellipse at bottom left,#0e2a3a55,transparent 50%),#070812;border:1px solid #2a2550;border-radius:24px;padding:clamp(14px,2.4vw,28px);box-shadow:0 18px 60px #0008}
+#hof .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#hof a{color:#a5b4fc;font-size:13px;text-decoration:none}
+#hof h1{margin:6px 0;font-size:clamp(26px,3vw,38px);letter-spacing:-1.2px;color:#f4f1ff}
+#hof h1 em{font-style:normal;color:#a855f7}
+#hof .muted{color:#a7a9cf;font-size:13px}
+#hof .numbers{display:flex;gap:8px;flex-wrap:wrap}
+#hof .numbers b{padding:8px 12px;border:1px solid #7c3aed55;background:#0d0f1e;border-radius:12px;color:#ddd6fe;font-size:13.5px}
+#hof .numbers span{color:#f5c451}
+#hof button{cursor:pointer;border-radius:12px;font:700 15px system-ui;padding:11px 16px;border:1px solid #3b3470;background:#151433;color:#ddd6fe;transition:transform .15s,border-color .15s}
+#hof button:hover:enabled{transform:translateY(-2px);border-color:#a855f7}
+#hof button:disabled{cursor:default;opacity:.45}
+#hof button:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}
+#hof select,#hof .upload{display:inline-block;max-width:100%;background:#0d0f1e;color:#e8e6ff;border:1px solid #3b3470;border-radius:10px;padding:10px 14px;margin:5px;cursor:pointer;font:14px system-ui}
+#hof select option{background:#0d0f1e;color:#e8e6ff}
+#hof .primary{background:linear-gradient(120deg,#7c3aed,#a855f7);border-color:#a855f7;color:#f8f5ff}
+#hof #hof-intro{margin-top:14px;text-align:center;border-radius:20px;padding:40px 16px 30px;background:radial-gradient(ellipse at 50% 20%,#3b1d6a88,#070812 75%);border:1px solid #2a2550}
+#hof .wordmark{font:italic 1000 clamp(34px,6vw,76px)/1 system-ui;letter-spacing:-.05em;margin:10px auto 14px;color:#f4f1ff;text-shadow:0 8px 36px #a855f766}
+#hof .wordmark em{font-style:italic;color:#22d3ee}
+#hof .felt{margin-top:14px;border-radius:22px;padding:16px;background:radial-gradient(ellipse at 50% 0%,#1a1240,#0a0b1a 70%);border:1px solid #2e2760}
+#hof .cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#hof .card{position:relative;background:linear-gradient(160deg,#11132a,#0d0f1e);border:1px solid #3b3470;border-radius:18px;padding:12px 12px 8px;box-shadow:0 10px 30px #0007, inset 0 0 0 1px #ffffff06}
+#hof .card header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+#hof .card .tag{font:800 12px system-ui;letter-spacing:1.6px;color:#c4b5fd}
+#hof .card .pip{position:absolute;right:12px;bottom:6px;font:900 18px system-ui;color:#a855f755}
+#hof canvas{display:block;width:100%;height:250px}
+#hof .reveal{margin-top:14px;background:#0d0f1e;border:1px solid #2e4a63;border-radius:18px;padding:12px}
+#hof .reveal canvas{height:290px}
+#hof .pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font:750 12.5px system-ui;background:#151433;border:1px solid #3b3470;color:#ddd6fe}
+#hof .pill.green{color:#34d399;border-color:#34d39966;background:#0b2420}
+#hof .pill.red{color:#fb7185;border-color:#fb718566;background:#2a0f1a}
+#hof .pill.flat{color:#fcd34d;border-color:#fcd34d55;background:#26200c}
+#hof .controls{margin-top:14px;display:grid;gap:12px}
+#hof .wager{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;border-radius:16px;background:#0d0f1e;border:1px solid #2a2550}
+#hof .wager .chip{min-width:64px;border-radius:999px;padding:9px 12px;background:#12102a}
+#hof .wager .chip[aria-pressed="true"]{background:#2a1d55;border-color:#a855f7;color:#f4f1ff;box-shadow:0 0 0 2px #a855f755,0 0 18px #a855f744}
+#hof .wager .chip.zero[aria-pressed="true"]{border-color:#22d3ee;box-shadow:0 0 0 2px #22d3ee66}
+#hof .actions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#hof .long{background:#0b2a22;border-color:#1f8a68;color:#6ee7b7;font-size:18px;padding:16px}
+#hof .short{background:#2e1220;border-color:#9f3450;color:#fda4af;font-size:18px;padding:16px}
+#hof .hit{background:#1f1747;border-color:#7c3aed;color:#ddd6fe;font-size:18px;padding:16px}
+#hof .fold{background:#0e2433;border-color:#22d3ee88;color:#a5f3fc;font-size:18px;padding:16px}
+#hof .actions small{display:block;font-weight:600;margin-top:4px;opacity:.85;font-size:12.5px}
+#hof .settle{margin-top:14px;padding:14px 16px;border-radius:18px;background:#0d0f1e;border:1px solid #3b3470}
+#hof .settle h2{margin:0 0 4px;font-size:20px;color:#f4f1ff}
+#hof .debrief{margin-top:12px;padding:12px 14px;border-radius:14px;background:#11102a;border:1px solid #7c3aed55}
+#hof .debrief h3{margin:0 0 8px;font-size:14px;letter-spacing:1.2px;color:#c4b5fd}
+#hof .debrief ul{margin:0;padding:0;list-style:none;display:grid;gap:7px}
+#hof .debrief li{display:flex;gap:9px;padding:8px 10px;border-radius:10px;background:#0a0b1a;border-left:3px solid #7c3aed;color:#dcd9f7;font-size:13.5px;line-height:1.45}
+#hof .debrief li.good{border-left-color:#34d399}
+#hof .debrief li.bad{border-left-color:#fb7185}
+#hof .debrief li.warn{border-left-color:#fbbf24}
+#hof .debrief li.info{border-left-color:#22d3ee}
+#hof .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px}
+#hof .stats div{padding:9px 11px;border-radius:12px;background:#0d0f1e;border:1px solid #2a2550;color:#a7a9cf;font-size:12px}
+#hof .stats strong{display:block;color:#f4f1ff;font-size:18px;margin-top:2px}
+#hof details{margin-top:12px;padding:10px 14px;border-radius:14px;background:#0d0f1e;border:1px solid #2a2550;color:#c9c7ea;font-size:13px}
+#hof details summary{cursor:pointer;font-weight:700;color:#ddd6fe}
+#hof details table{width:100%;border-collapse:collapse;margin-top:8px}
+#hof details td,#hof details th{padding:5px 6px;border-bottom:1px solid #2a2550;text-align:left;vertical-align:top}
+#hof details th{color:#a5b4fc}
+#hof .modes{display:inline-flex;gap:4px;margin:12px 0 0;padding:4px;border-radius:999px;background:#0d0f1e;border:1px solid #2a2550}
+#hof .modes button{border-radius:999px;border:1px solid transparent;background:#0d0f1e;color:#a7a9cf;padding:8px 16px;font-size:13.5px}
+#hof .modes button[aria-selected="true"]{background:#2a1d55;border-color:#a855f7;color:#f4f1ff;box-shadow:0 0 16px #a855f744}
+#hof .modes.small{margin:10px 0 4px}
+#hof .modes.small button{padding:6px 12px;font-size:12.5px}
+#hof .linkbtn{display:inline;padding:0;border:0;background:transparent;color:#a5b4fc;font:inherit;text-decoration:underline}
+#hof .scenario{margin:8px 0 4px;display:inline-block;padding:6px 12px;border-radius:999px;background:#11102a;border:1px solid #22d3ee55;color:#a5f3fc;font:700 12.5px system-ui;letter-spacing:.4px}
+#hof .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#a7a9cf}
+#hof .skipbtn{font-size:12.5px;padding:6px 10px}
+@media (prefers-reduced-motion:reduce){#hof *{transition:none!important}}
+</style>
+<script src="history.js?v=11"></script>
+<script src="hit-or-fold-engine.js?v=1"></script>
+</head>
+<body data-page="games">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0f5c56"/>
+          <path d="M8 22.5 V11.5 L16 8 L24 11.5 V22.5 L16 26 Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M16 8 V26" stroke="#fff" stroke-width="1.8"/>
+          <path d="M11 16.5 H14.2 M17.8 15 H21" stroke="#d7f3ef" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span>TSC Tools</span>
+      </a>
+      <nav id="site-menu" class="site-menu" aria-label="Primary">
+        <a class="menu-link journal-drawer" href="../journal/?nav=36" data-nav="journal">Journal</a>
+        <a class="menu-link" href="../" data-nav="hub">Dashboard</a>
+        <a class="menu-link" href="../news/" data-nav="news">News</a>
+        <a class="menu-link" id="courses-btn" href="../trading-class/">Trading Academy</a>
+        <a class="menu-link" href="../studies/" data-nav="studies">Strategy Studies</a>
+        <a class="menu-link" href="../trading-class/#/glossary">Dictionary</a>
+        <a class="menu-link" href="../trading-class/#/progress">My Progress</a>
+        <div class="menu-item menu-more">
+          <button type="button" class="menu-btn" id="more-btn" aria-expanded="false" aria-controls="more-panel">
+            Tools
+          </button>
+          <div id="more-panel" class="submenu" hidden>
+            <a href="../calculator/" data-nav="calculator">Position calculator</a>
+            <a href="../backtest/" data-nav="backtest">Replay backtest</a>
+            <a href="../meme-screener/" data-nav="tape">Hype Tape</a>
+            <a href="../meme-coins/" data-nav="pit">Meme Pit</a>
+          </div>
+        </div>
+      </nav>
+      <a class="journal-nav" href="../journal/?nav=36" data-nav="journal">Journal<span class="journal-nav-count" id="journal-nav-count" hidden></span></a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle-box" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="sr-only" id="nav-toggle-label">Open menu</span>
+      </button>
+    </div>
+  </header>
+  <div class="nav-backdrop" id="nav-backdrop" hidden></div>
+
+  <main class="wrap" id="content"><div id="hof"><div class="table">
+    <div class="row"><a href="./">← All games</a><small class="muted" id="hof-mode">Practice credits · saved locally</small></div>
+    <div class="row"><h1>Hit <em>or</em> Fold</h1><div class="numbers"><b>Credits ✦ <span id="hof-credits">0</span></b><b>Saved fraction <span id="hof-half">—</span></b><b>Net <span id="hof-net">0</span></b></div></div>
+
+    <div class="modes" role="tablist" aria-label="Hit or Fold mode">
+      <button type="button" role="tab" id="hof-mode-live" aria-selected="false">📈 Live Tape (CSV)</button>
+      <button type="button" role="tab" id="hof-mode-beginner" aria-selected="true">🎓 Beginner Charts</button>
+    </div>
+    <section id="hof-intro">
+      <div id="hof-intro-beginner">
+        <small class="muted">TRAINING MODE · TEXTBOOK CHARTS · EMA 9</small>
+        <div class="wordmark">HIT <em>OR</em> FOLD</div>
+        <p class="muted">Clean textbook charts: trend pullbacks to the 9 EMA, extended impulse legs, choppy ranges, and key-level rejections. Wager 0 or 1 credit · earn up to +1 per hand · every hand ends with a Trade Debrief.</p>
+        <button class="primary" id="hof-play-beginner">♠ Deal Beginner Charts</button>
+      </div>
+      <div id="hof-intro-live" hidden>
+      <small class="muted">BLACKJACK × SIGNAL RUSH · EMA 9 · REAL CSV BARS</small>
+      <div class="wordmark">HIT <em>OR</em> FOLD</div>
+      <p class="muted">Two chart cards are dealt from your cloud-synced CSV. Wager 0–5 credits, hit Long or Short, then decide: cut a loser early, or press a winner with a breakeven stop.</p>
+      <select id="hof-saved" aria-label="Saved dataset"><option value="">Choose saved data</option></select>
+      <label class="upload">Open CSV<input type="file" hidden id="hof-file" accept=".csv"></label>
+      <p id="hof-message" class="muted" role="status"></p>
+      <button class="primary" id="hof-play" disabled>♠ Deal me in</button>
+      <p class="muted">No CSV yet? <a href="../backtest/">Load or sync one in Backtesting</a>, open a CSV above, or play <button type="button" class="linkbtn" id="hof-to-beginner">Beginner Charts</button> right away.</p>
+      </div>
+    </section>
+
+    <section id="hof-panel" hidden>
+      <div class="scenario" id="hof-scenario" hidden></div>
+      <div class="row"><button id="hof-menu">‹ Menu</button><strong id="hof-hand-label">Hand</strong><span class="muted" id="hof-source"></span></div>
+      <div class="felt">
+        <div class="cards">
+          <div class="card"><header><span class="tag">CARD 1 · CONTEXT</span><span class="muted" id="hof-c1"></span></header><canvas id="hof-card1" aria-label="Card 1 candles with 9 EMA"></canvas><span class="pip">♠</span></div>
+          <div class="card"><header><span class="tag">CARD 2 · TRIGGER</span><span class="muted" id="hof-c2"></span></header><canvas id="hof-card2" aria-label="Card 2 candles with 9 EMA"></canvas><span class="pip">♥</span></div>
+        </div>
+        <div class="legend" style="margin-top:8px"><span style="color:#c4b5fd">━ EMA 9</span><span style="color:#fcd34d">● Swing high / low</span><span style="color:#fb7185">- - Resistance</span><span style="color:#34d399">- - Support</span><span style="color:#22d3ee">◇ 9 EMA touch</span></div>
+        <div class="reveal" id="hof-reveal" hidden>
+          <div class="row"><small class="muted">REVEALED BARS · <span id="hof-leg"></span></small><span style="display:flex;gap:8px;align-items:center"><span class="pill" id="hof-pnl"></span><button class="skipbtn" id="hof-skip" hidden>Skip ⏩</button></span></div>
+          <canvas id="hof-reveal-chart" aria-label="Revealed candles with 9 EMA and entry line"></canvas>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="wager" id="hof-wager-box"><span class="muted">Wager</span><span id="hof-chips"></span><span class="muted" id="hof-wager-note"></span></div>
+        <div class="actions" id="hof-entry"><button class="long" id="hof-long">↗ Hit Long<small>L · enter long at Card 2 close</small></button><button class="short" id="hof-short">↘ Hit Short<small>S · enter short at Card 2 close</small></button></div>
+        <div class="actions" id="hof-decide" hidden><button class="fold" id="hof-fold">Fold<small id="hof-fold-note"></small></button><button class="hit" id="hof-hit">Hit<small id="hof-hit-note"></small></button></div>
+      </div>
+
+      <div class="settle" id="hof-settle" hidden aria-live="polite">
+        <div class="row"><h2 id="hof-settle-title"></h2><span class="pill" id="hof-settle-net"></span></div>
+        <p class="muted" id="hof-settle-text"></p>
+        <div class="debrief" id="hof-debrief"><h3>🧠 TRADE DEBRIEF</h3><ul id="hof-debrief-list"></ul></div>
+        <div style="margin-top:12px"><button class="primary" id="hof-next">Deal next 2 cards →</button></div>
+      </div>
+
+      <div class="stats" aria-label="Session stats">
+        <div>Hands played<strong id="hof-st-hands">0</strong></div>
+        <div>Early cuts<strong id="hof-st-cuts">0</strong></div>
+        <div>Runners pressed<strong id="hof-st-runners">0</strong></div>
+        <div>Discipline score<strong id="hof-st-disc">—</strong></div>
+        <div>Net credits<strong id="hof-st-net">0</strong></div>
+      </div>
+
+      <details id="hof-rules"><summary>Rules &amp; payouts</summary>
+        <table>
+          <tr><th>Situation</th><th>Fold</th><th>Hit</th></tr>
+          <tr><td>No wager (0)</td><td>+1 credit, no penalty</td><td>Watch 12 more bars, still +1</td></tr>
+          <tr><td>Red after 12 bars</td><td>Cut early: lose half the wager (5 → −2.5)</td><td>Hope &amp; hold: 12 more bars, risk full wager (5 → −5 bust). If it turns green, base win +0.5×</td></tr>
+          <tr><td>Green after 12 bars</td><td>Lock +0.5× wager profit per green leg (5 → +2.5)</td><td>Press runner with stop at breakeven: +0.5× more per green leg, max +1.5× (+7.5 on 5). Reversal through entry = breakeven, wager back</td></tr>
+          <tr><td>Flat (close = entry)</td><td>Wager back, 0</td><td>12 more bars</td></tr>
+        </table>
+        <p class="muted"><strong>Beginner Charts:</strong> no wager +0.25 · wager up to 1 credit · base win +0.5 · green Hit stacks to a +1.0 profit cap (breakeven stop if it reverses) · red Fold −0.5 · red Hit bust −1.</p>
+        <p class="muted">Fractional credits (0.25 / 0.5) are saved as quarter chips on this device: 4 quarter chips = 1 credit, banked automatically. A hand ends after at most 4 rounds of 12 bars.</p>
+      </details>
+    </section>
+  </div></div></main>
+<script>
+(()=>{
+'use strict';
+const E=window.HitOrFold;
+const el=id=>document.getElementById('hof-'+id);
+const desktop=true; /* credits wallet is used whenever it is present (desktop bundle injects it) */
+const wallet=()=>window.TscCredits||null;
+const savedKey='tsc-games-historical-dataset';
+let data=[],pool=[],source='',file=null,hand=null,epoch=0,authId=null,cloud=null,frame=0,animShown=0,skipAnim=false,busy=false,handSeq=0,step=0;
+let session={hands:0,cuts:0,runners:0,redDecisions:0,net:0};
+const uid=()=>authId&&authId!=='guest'?authId:null;
+const halfKey=()=>'tsc-hit-or-fold-quarters-v1:'+(uid()||'guest');
+let mode='beginner',modeChosen=false,csvReady=false,scenBag=[];
+const pendKey=()=>'tsc-hit-or-fold-pending-v1:'+(uid()||'guest');
+const sessKey=()=>'tsc-hit-or-fold-session-v1:'+(uid()||'guest');
+const getQ=()=>{try{const v=Number(localStorage.getItem(halfKey()));return v>=1&&v<=3?Math.floor(v):0}catch{return 0}};
+const setQ=h=>{try{localStorage.setItem(halfKey(),String(h||0))}catch{}};
+const whole=()=>wallet()?wallet().get(uid()):0;
+const balance=()=>whole()+getQ()/4;
+const fmtBal=n=>(Math.round(n*4)/4).toLocaleString('en-US',{maximumFractionDigits:2});
+const saveSession=()=>{try{localStorage.setItem(sessKey(),JSON.stringify(session))}catch{}};
+const loadSession=()=>{session={hands:0,cuts:0,runners:0,redDecisions:0,net:0};try{Object.assign(session,JSON.parse(localStorage.getItem(sessKey())||'{}'))}catch{}};
+
+async function applyHalf(amount,id,reason){
+ amount=Math.round(amount*4)/4;
+ if(!amount)return;
+ const s=E.splitQuarters(amount,getQ());
+ const delta=s.whole;
+ if(delta){
+  const user=uid();
+  let done=false;
+  if(cloud&&user&&wallet()){
+   try{
+    const res=await cloud.rpc('hit_or_fold_credit_delta',{p_delta:delta,p_round_id:id,p_reason:reason});
+    if(res&&!res.error&&res.data&&res.data.credits!=null){wallet().syncFromServer(res.data.credits,res.data.bank_returned,user);done=true}
+   }catch{}
+  }
+  if(!done&&wallet())wallet().applyDelta({id:'hof:'+id,delta,reason,user});
+ }
+ setQ(s.quarters);
+ renderCredits();
+}
+function renderCredits(){
+ el('credits').textContent=fmtBal(balance());
+ el('half').textContent=getQ()?['','+0.25','+0.5','+0.75'][getQ()]:'—';
+ el('net').textContent=E.fmt(session.net);
+ el('st-hands').textContent=session.hands;
+ el('st-cuts').textContent=session.cuts;
+ el('st-runners').textContent=session.runners;
+ el('st-disc').textContent=session.redDecisions?Math.round(100*session.cuts/session.redDecisions)+'%':'—';
+ el('st-net').textContent=E.fmt(session.net);
+}
+
+function setupCtx(){return hand?hand.bars.slice(0,E.SETUP_BARS):[]}
+let kp=null, fullEma=[];
+function drawCard(canvas,from,to){
+ const w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio||1;if(!w||!hand)return;
+ canvas.width=w*dpr;canvas.height=h*dpr;const c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+ const setup=setupCtx(),bars=setup.slice(from,to),n=bars.length;
+ const lo=Math.min(...bars.map(b=>b.low)),hi=Math.max(...bars.map(b=>b.high)),pad=(hi-lo)*.16||1;
+ const L=lo-pad,H=hi+pad,right=58,step=Math.max(4,(w-right-8)/n),x=i=>8+(i+.5)*step,y=v=>10+(H-v)/(H-L)*(h-26);
+ c.clearRect(0,0,w,h);c.font='11px ui-monospace,monospace';c.textBaseline='middle';
+ for(let i=0;i<4;i++){const v=L+(H-L)*i/3;c.strokeStyle='#1c1d3a';c.beginPath();c.moveTo(4,y(v));c.lineTo(w-right+4,y(v));c.stroke();c.fillStyle='#8b8db8';c.textAlign='left';c.fillText(v.toFixed(2),w-right+8,y(v))}
+ for(const lv of kp.levels){if(lv.price<L||lv.price>H)continue;c.setLineDash([5,4]);c.strokeStyle=lv.kind==='resistance'?'#fb718599':'#34d39999';c.lineWidth=1.2;c.beginPath();c.moveTo(4,y(lv.price));c.lineTo(w-right+4,y(lv.price));c.stroke();c.setLineDash([]);c.fillStyle=lv.kind==='resistance'?'#fb7185':'#34d399';c.textAlign='left';c.fillText(lv.kind==='resistance'?'R':'S',w-right-10,y(lv.price)-7)}
+ bars.forEach((b,i)=>{const up=b.close>=b.open,col=up?'#34d399':'#fb7185';c.strokeStyle=col;c.lineWidth=1.2;c.beginPath();c.moveTo(x(i),y(b.high));c.lineTo(x(i),y(b.low));c.stroke();c.lineWidth=Math.max(3,step*.6);c.beginPath();c.moveTo(x(i),y(b.open));c.lineTo(x(i),y(b.close)+(b.close===b.open?1:0));c.stroke()});
+ c.strokeStyle='#c4b5fd';c.lineWidth=2;c.beginPath();
+ for(let i=0;i<n;i++){const g=from+i;if(i)c.lineTo(x(i),y(fullEma[g]));else c.moveTo(x(i),y(fullEma[g]))}c.stroke();
+ for(const t of kp.emaTouches){if(t<from||t>=to)continue;const xx=x(t-from),yy=y(fullEma[t]);c.strokeStyle='#22d3ee';c.lineWidth=1.5;c.beginPath();c.moveTo(xx,yy-4);c.lineTo(xx+4,yy);c.lineTo(xx,yy+4);c.lineTo(xx-4,yy);c.closePath();c.stroke()}
+ for(const m of kp.marks){if(m.bar<from||m.bar>=to)continue;const xx=x(m.bar-from),yy=y(m.price)+(m.above?-11:11);c.beginPath();c.arc(xx,yy,4.5,0,Math.PI*2);c.fillStyle='#fcd34d';c.fill();c.fillStyle='#fde68a';c.textAlign='center';c.fillText(m.label,xx,yy+(m.above?-11:11))}
+}
+function drawReveal(shown){
+ const canvas=el('reveal-chart'),w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio||1;if(!w||!hand)return;
+ canvas.width=w*dpr;canvas.height=h*dpr;const c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+ const total=E.WINDOW,end=E.SETUP_BARS+shown,bars=hand.bars.slice(0,end);
+ const lo=Math.min(...bars.map(b=>b.low),hand.entry),hi=Math.max(...bars.map(b=>b.high),hand.entry),pad=(hi-lo)*.1||1;
+ const L=lo-pad,H=hi+pad,right=62,step=Math.max(2,(w-right-8)/total),x=i=>8+(i+.5)*step,y=v=>10+(H-v)/(H-L)*(h-26);
+ c.clearRect(0,0,w,h);c.font='11px ui-monospace,monospace';c.textBaseline='middle';
+ for(let i=0;i<5;i++){const v=L+(H-L)*i/4;c.strokeStyle='#1c1d3a';c.beginPath();c.moveTo(4,y(v));c.lineTo(w-right+4,y(v));c.stroke();c.fillStyle='#8b8db8';c.textAlign='left';c.fillText(v.toFixed(2),w-right+8,y(v))}
+ c.fillStyle='#7c3aed14';c.fillRect(x(0)-step/2,6,step*12,h-14);
+ c.fillStyle='#22d3ee0f';c.fillRect(x(12)-step/2,6,step*12,h-14);
+ c.fillStyle='#a7a9cf';c.textAlign='center';c.fillText('Card 1',x(5.5),h-8);c.fillText('Card 2',x(17.5),h-8);
+ for(let k=0;k<E.MAX_LEGS;k++){const s=E.SETUP_BARS+k*12;c.setLineDash([3,4]);c.strokeStyle='#3b3470';c.beginPath();c.moveTo(x(s)-step/2,6);c.lineTo(x(s)-step/2,h-14);c.stroke();c.setLineDash([])}
+ bars.forEach((b,i)=>{const up=b.close>=b.open,col=up?'#34d399':'#fb7185';c.strokeStyle=col;c.lineWidth=1.1;c.beginPath();c.moveTo(x(i),y(b.high));c.lineTo(x(i),y(b.low));c.stroke();c.lineWidth=Math.max(2.5,step*.6);c.beginPath();c.moveTo(x(i),y(b.open));c.lineTo(x(i),y(b.close)+(b.close===b.open?1:0));c.stroke()});
+ c.strokeStyle='#c4b5fd';c.lineWidth=2;c.beginPath();bars.forEach((b,i)=>{if(i)c.lineTo(x(i),y(fullEma[i]));else c.moveTo(x(i),y(fullEma[i]))});c.stroke();
+ c.setLineDash([6,4]);c.strokeStyle='#f4f1ff';c.lineWidth=1.3;c.beginPath();c.moveTo(x(E.SETUP_BARS-1),y(hand.entry));c.lineTo(w-right+4,y(hand.entry));c.stroke();c.setLineDash([]);
+ c.fillStyle='#f4f1ff';c.textAlign='left';c.fillText('Entry',w-right+8,y(hand.entry)-9);
+ if(hand.beStop){c.fillStyle='#22d3ee';c.fillText('BE stop',x(E.SETUP_BARS)+2,y(hand.entry)+11)}
+}
+function redraw(){if(!hand)return;drawCard(el('card1'),0,12);drawCard(el('card2'),12,24);if(!el('reveal').hidden)drawReveal(animShown)}
+addEventListener('resize',redraw);
+
+function tstr(t){return new Date(t).toISOString().slice(5,16).replace('T',' ')}
+function renderChips(){
+ const box=el('chips');box.replaceChildren();
+ const cap=E.modeOf({mode}).maxWager;
+ const max=Math.min(cap,Math.floor(balance()));
+ if(hand&&hand.wager>max)hand.wager=max;
+ for(let v=0;v<=cap;v++){
+  const b=document.createElement('button');b.type='button';b.className='chip'+(v===0?' zero':'');b.textContent=v===0?'0 · No wager':String(v);
+  b.setAttribute('aria-pressed',String(hand&&hand.wager===v));b.disabled=!hand||hand.phase!=='deal'||v>max;
+  b.onclick=()=>{hand.wager=v;hand.practice=v===0;renderChips()};
+  box.appendChild(b);
+ }
+ const w=hand?hand.wager:0;
+ const pr=E.modeOf({mode}).practiceReward,cx=E.modeOf({mode}).capX;
+ el('wager-note').textContent=(mode==='beginner'?'Beginner · ':'')+(w===0?'No wager: +'+pr+' credit'+(pr===1?'':'s')+' per hand, no penalties.':w+' credit'+(w===1?'':'s')+' · win +'+(w/2)+' per green leg (max +'+(w*cx)+') · red Fold −'+(w/2)+' · bust −'+w);
+}
+function nextScenario(){
+ if(!scenBag.length){scenBag=E.SCENARIO_KEYS.slice();for(let i=scenBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[scenBag[i],scenBag[j]]=[scenBag[j],scenBag[i]]}}
+ return scenBag.pop();
+}
+function deal(){
+ if(mode==='beginner'){
+  const key=nextScenario(),sc=E.beginnerScenario(key,1+Math.floor(Math.random()*100000));
+  hand=E.newHand('b'+Date.now().toString(36)+'-'+(++handSeq),sc.bars,'beginner',key);
+  return showDealt('Beginner chart · '+sc.name);
+ }
+ if(!data.length)throw Error('Load a CSV for Live Tape, or switch to Beginner Charts.');
+ if(!pool.length){const w=E.windows(data);pool=w.pool.slice();step=w.step}
+ if(!pool.length)throw Error('This CSV needs at least 72 consecutive bars. Choose a longer dataset.');
+ const i=Math.floor(Math.random()*pool.length),start=pool[i];pool[i]=pool[pool.length-1];pool.pop();
+ hand=E.newHand('h'+Date.now().toString(36)+'-'+(++handSeq),data.slice(start,start+E.WINDOW),'live');
+ showDealt();
+}
+function showDealt(label){
+ hand.wager=0;hand.practice=true;
+ el('scenario').hidden=!label;el('scenario').textContent=label?('🎓 '+label):'';
+ kp=E.keyPoints(hand.bars.slice(0,E.SETUP_BARS));
+ fullEma=E.ema(hand.bars.map(b=>b.close),9);
+ animShown=0;
+ el('reveal').hidden=true;el('settle').hidden=true;el('decide').hidden=true;el('entry').hidden=false;el('wager-box').hidden=false;
+ el('c1').textContent=tstr(hand.bars[0].time)+' UTC';el('c2').textContent=tstr(hand.bars[12].time)+' UTC';
+ el('hand-label').textContent='Your move · pick a wager, then Hit Long or Hit Short';
+ renderChips();renderCredits();redraw();
+}
+function persistPending(){try{if(hand&&hand.escrowed&&!hand.settled)localStorage.setItem(pendKey(),JSON.stringify(hand));else localStorage.removeItem(pendKey())}catch{}}
+
+async function enter(side){
+ if(!hand||hand.phase!=='deal'||busy)return;busy=true;
+ try{
+  const w=hand.wager;
+  if(w>Math.floor(balance())){renderChips();return}
+  const r=E.enter(hand,side);
+  if(r.escrow){hand.escrowed=true;persistPending();await applyHalf(-r.escrow,hand.id+':escrow','hit-or-fold-wager')}
+  el('entry').hidden=true;el('wager-box').hidden=true;
+  el('hand-label').textContent=(side>0?'Long':'Short')+' @ '+hand.entry.toFixed(2)+(w?' · '+w+' credits wagered':' · practice');
+  await revealLeg();
+ }finally{busy=false}
+}
+function revealLeg(){
+ return new Promise(resolve=>{
+  el('reveal').hidden=false;el('skip').hidden=false;skipAnim=false;
+  const from=animShown,to=hand.revealed,t0=performance.now(),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el('leg').textContent='round '+hand.legs+' of up to '+E.MAX_LEGS;
+  function tick(now){
+   const k=reduce||skipAnim?to:Math.min(to,from+Math.floor((now-t0)/90));
+   animShown=k;drawReveal(k);paintPnl(k);
+   if(k>=to){el('skip').hidden=true;afterLeg().then(resolve);return}
+   frame=requestAnimationFrame(tick);
+  }
+  frame=requestAnimationFrame(tick);
+ });
+}
+function paintPnl(shown){
+ const p=el('pnl');
+ if(!shown){p.textContent='';return}
+ const last=hand.bars[E.SETUP_BARS+shown-1].close,pts=(last-hand.entry)*hand.side;
+ const cls=pts>0?'green':pts<0?'red':'flat';
+ p.className='pill '+cls;
+ p.textContent=(hand.side>0?'Long':'Short')+' · '+(pts>0?'+':'')+pts.toFixed(2)+' pts · '+(cls==='green'?'GREEN':cls==='red'?'RED':'FLAT')+(hand.beStop?' · BE stop on':'');
+}
+async function afterLeg(){
+ E.afterReveal(hand);
+ if(hand.settled){await finish();return}
+ persistPending();
+ const d=E.describe(hand);
+ el('decide').hidden=false;
+ el('fold').disabled=false;el('hit').disabled=!E.canHit(hand);
+ el('fold-note').textContent=d.fold.replace(/^Fold · /,'')+' · F';
+ el('hit-note').textContent=(d.hit?d.hit.replace(/^Hit · /,''):'No more bars')+' · H';
+ el('hand-label').textContent=d.state+' · Hit or Fold?';
+ if(!hand.practice&&E.color(hand)==='red'&&!hand.countedRed){hand.countedRed=true;session.redDecisions++;saveSession()}
+}
+async function fold(){
+ if(!hand||hand.phase!=='decide'||busy)return;busy=true;
+ try{E.fold(hand);el('decide').hidden=true;await finish()}finally{busy=false}
+}
+async function hit(){
+ if(!hand||hand.phase!=='decide'||busy||!E.canHit(hand))return;busy=true;
+ try{E.hit(hand);el('decide').hidden=true;persistPending();await revealLeg()}finally{busy=false}
+}
+const TITLES={practice:'Practice hand complete',cut:'Cut early · disciplined fold',bust:'Bust · full wager lost',win:'Winner · profit locked',runner:'Runner paid · profit locked',max:'MAX WIN · profit cap reached',breakeven:'Stopped at breakeven',flat:'Flat · wager returned'};
+async function finish(){
+ el('decide').hidden=true;el('skip').hidden=true;
+ const ret=hand.returned||0;
+ if(ret)await applyHalf(ret,hand.id+':settle','hit-or-fold-'+hand.outcome);
+ hand.escrowed=false;persistPending();
+ session.hands++;session.net=Math.round((session.net+hand.net)*4)/4;
+ if(hand.earlyCut)session.cuts++;
+ session.runners+=hand.runners;
+ saveSession();renderCredits();
+ el('settle').hidden=false;
+ el('settle-title').textContent=TITLES[hand.outcome]||'Hand settled';
+ const pill=el('settle-net');pill.textContent=E.fmt(hand.net)+' credit'+(Math.abs(hand.net)===1?'':'s');pill.className='pill '+(hand.net>0?'green':hand.net<0?'red':'flat');
+ el('settle-text').textContent=(hand.side>0?'Long':'Short')+' @ '+hand.entry.toFixed(2)+' · '+(hand.practice?'no wager':hand.wager+' credit wager')+' · '+hand.history.join(' → ')+' · '+hand.revealed+' bars revealed';
+ el('hand-label').textContent='Hand settled';
+ const ul=el('debrief-list');ul.replaceChildren();
+ for(const d of E.debrief(hand)){const li=document.createElement('li');li.className=d.tone;li.dataset.key=d.key;li.textContent=d.text;ul.appendChild(li)}
+ drawReveal(hand.revealed);paintPnl(hand.revealed);
+ el('next').focus({preventScroll:true});
+}
+
+async function library(){
+ const token=epoch;
+ try{
+  const store=window.TscBacktestStore;
+  const rows=await store.libraryDatasets();
+  if(token!==epoch)return;
+  const select=el('saved'),previous=select.value||localStorage.getItem(savedKey);
+  select.replaceChildren(new Option('Choose saved data',''));
+  for(const row of rows){
+   if(Number(row.barMs)>300000)continue;
+   const option=new Option(row.filename||row.symbol||row.id,row.id);
+   option.disabled=!row.onDevice&&(store.datasetAvailability(row)!=='cloud'||!store.isSignedIn());
+   select.add(option);
+  }
+  if([...select.options].some(o=>o.value===previous&&!o.disabled))select.value=previous;
+  else if(select.options.length===2&&!select.options[1].disabled)select.selectedIndex=1;
+  const any=[...select.options].some(o=>o.value&&!o.disabled);
+  if(any&&!modeChosen&&el('panel').hidden){mode='live';paintMode()}
+  el('play').disabled=false;
+ }catch{el('message').textContent='Choose a CSV to begin.';el('play').disabled=false}
+}
+async function play(){
+ const id=el('saved').value,selected=file;
+ if(!selected&&!id)return el('file').click();
+ const token=epoch;el('play').disabled=true;el('message').textContent='Reading historical candles…';
+ try{
+  const dataset=selected?null:await TscBacktestStore.ensureDataset(id);
+  const candles=selected?await PriceActionHistory.readCandles(selected):PriceActionHistory.fromDataset(dataset,true).candles;
+  if(token!==epoch)return;
+  csvReady=true;mode='live';paintMode();
+  data=candles;pool=[];source=selected?selected.name:dataset.filename||dataset.symbol||'Historical';
+  el('source').textContent=source+' · 5 min';
+  el('intro').hidden=true;el('panel').hidden=false;
+  if(!restorePending())deal();
+  el('message').textContent='';
+  if(!selected)localStorage.setItem(savedKey,id);
+ }catch(e){if(token===epoch)el('message').textContent=e.message||'Could not open this file.'}
+ finally{el('play').disabled=false}
+}
+function restorePending(){
+ if(!wallet())return false; // credits wallet not ready yet: keep the pending hand for the next check
+ let p=null;try{p=JSON.parse(localStorage.getItem(pendKey())||'null')}catch{}
+ if(!p||!p.escrowed||p.settled)return false;
+ try{localStorage.removeItem(pendKey())}catch{}
+ applyHalf(p.wager,'refund:'+p.id,'hit-or-fold-refund');
+ if(mode!=='beginner'&&!data.length)return false;
+ deal();
+ el('hand-label').textContent='Unfinished hand refunded ('+p.wager+' credits returned) · new hand dealt';
+ return true;
+}
+el('play').onclick=play;
+el('saved').onchange=()=>{file=null;el('file').value='';el('message').textContent=''};
+el('file').onchange=e=>{file=e.target.files[0];if(file)el('message').textContent=file.name};
+el('menu').onclick=()=>{cancelAnimationFrame(frame);el('panel').hidden=true;el('intro').hidden=false;paintMode()};
+function paintMode(){
+ for(const id of ['mode-live'])el(id).setAttribute('aria-selected',String(mode==='live'));
+ for(const id of ['mode-beginner'])el(id).setAttribute('aria-selected',String(mode==='beginner'));
+ el('intro-beginner').hidden=mode!=='beginner';el('intro-live').hidden=mode!=='live';
+}
+function setMode(next,start){
+ modeChosen=true;
+ if(next==='live'&&!csvReady&&!data.length){mode='live';paintMode();el('intro').hidden=false;el('panel').hidden=true;el('message').textContent='No CSV loaded yet · choose saved data or open a CSV, or play Beginner Charts.';return}
+ if(hand&&hand.escrowed&&!hand.settled){const w=hand.wager;hand.escrowed=false;persistPending();applyHalf(w,'refund:'+hand.id,'hit-or-fold-refund')}
+ cancelAnimationFrame(frame);mode=next;paintMode();
+ if(start||!el('panel').hidden){el('intro').hidden=true;el('panel').hidden=false;try{deal()}catch(e){el('hand-label').textContent=e.message}}
+}
+el('mode-live').onclick=()=>setMode('live',false);
+el('mode-beginner').onclick=()=>setMode('beginner',false);
+el('to-beginner').onclick=()=>setMode('beginner',true);
+el('play-beginner').onclick=()=>{mode='beginner';paintMode();el('intro').hidden=true;el('panel').hidden=false;if(!restorePending())deal()};
+paintMode();
+el('long').onclick=()=>enter(1);el('short').onclick=()=>enter(-1);
+el('fold').onclick=fold;el('hit').onclick=hit;
+el('next').onclick=()=>{try{deal()}catch(e){el('hand-label').textContent=e.message}};
+el('skip').onclick=()=>{skipAnim=true};
+document.addEventListener('keydown',ev=>{
+ if(el('panel').hidden||ev.repeat||ev.target.matches('input,textarea,select,[contenteditable]'))return;
+ const k=ev.key.toLowerCase();
+ if(hand&&hand.phase==='deal'){if(k==='l')el('long').click();if(k==='s')el('short').click();if(/^[0-5]$/.test(k)){const b=el('chips').children[+k];if(b&&!b.disabled)b.click()}}
+ else if(hand&&hand.phase==='decide'){if(k==='h')el('hit').click();if(k==='f')el('fold').click()}
+ else if(hand&&hand.phase==='reveal'&&k===' '){skipAnim=true}
+ if(ev.key==='Enter'&&!el('settle').hidden){ev.preventDefault();el('next').click()}
+});
+async function connect(user,client){
+ authId=user?.id||'guest';cloud=null;epoch++;
+ if(wallet())wallet().setUser(user?.id||null);
+ if(user&&client){cloud=client;el('mode').textContent='Account credits · shared across the desktop app'}
+ else el('mode').textContent='Practice credits · saved locally';
+ loadSession();renderCredits();
+ if(!hand&&restorePending()){el('intro').hidden=false;el('panel').hidden=true;el('message').textContent='Unfinished hand refunded · your wager was returned.'}
+ await library();
+}
+document.addEventListener('tsc-auth',e=>connect(e.detail.user,e.detail.client));
+window.addEventListener('DOMContentLoaded',()=>{library();window.TscBacktestStore?.onChange(()=>library())});
+setTimeout(()=>{if(authId===null)connect(null,null)},1500);
+if(wallet())wallet().onChange(()=>renderCredits());
+window.addEventListener('tsc-credits',()=>{if(!hand&&authId!==null&&restorePending()){el('intro').hidden=false;el('panel').hidden=true}});
+setTimeout(()=>{if(!hand&&restorePending()){el('intro').hidden=false;el('panel').hidden=true}},2600);
+window.addEventListener('tsc-credits',()=>renderCredits());
+window.HitOrFoldUI={deal,enter,fold,hit,setMode,get mode(){return mode},get hand(){return hand},load:(bars,name)=>{data=bars;pool=[];source=name||'test';el('source').textContent=source;el('intro').hidden=true;el('panel').hidden=false;deal()}};
+})();
+</script></body></html>
