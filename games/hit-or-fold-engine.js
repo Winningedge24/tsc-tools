@@ -50,6 +50,84 @@
     return { pool: pool, step: step };
   }
 
+  /* True when every bar in [from, to) follows the previous by exactly one interval. */
+  function contiguous(bars, step, from, to) {
+    from = from || 0; to = to == null ? bars.length : to;
+    if (!step) return false;
+    for (var i = from + 1; i < to; i++) if (bars[i].time - bars[i - 1].time !== step) return false;
+    return to - from > 0;
+  }
+  /* A dealt hand is valid only if all 72 bars share one interval with no gaps,
+     and each card holds exactly 12 bars. */
+  function validHandWindow(bars, step) {
+    if (!bars || bars.length < WINDOW) return false;
+    step = step || inferStep(bars);
+    if (!contiguous(bars, step, 0, WINDOW)) return false;
+    for (var c = 0; c < WINDOW / CARD_BARS; c++) {
+      if (bars.slice(c * CARD_BARS, (c + 1) * CARD_BARS).length !== CARD_BARS) return false;
+    }
+    return true;
+  }
+  function tfLabel(ms) {
+    if (!ms) return "";
+    if (ms % 3600000 === 0) return (ms / 3600000) + "h";
+    if (ms % 60000 === 0) return (ms / 60000) + "m";
+    return Math.round(ms / 1000) + "s";
+  }
+  function hhmm(t) { var d = new Date(t); return ("0" + d.getUTCHours()).slice(-2) + ":" + ("0" + d.getUTCMinutes()).slice(-2); }
+  /* Badge text for one card, e.g. "5m · 14:20–15:15 UTC" (end = close time of last bar). */
+  function cardBadge(bars, from, to, step) {
+    if (!bars || !bars.length || from >= bars.length) return "";
+    var last = bars[Math.min(to, bars.length) - 1];
+    return tfLabel(step) + " · " + hhmm(bars[from].time) + "–" + hhmm(last.time + (step || 0)) + " UTC";
+  }
+  /* One shared Y-axis range for every visible card so price and the 9 EMA hand off
+     at the same height from card to card. through = number of revealed bars. */
+  function sharedScale(bars, through, extra) {
+    var end = Math.min(bars.length, SETUP_BARS + Math.max(0, through || 0));
+    var lo = Infinity, hi = -Infinity;
+    for (var i = 0; i < end; i++) { lo = Math.min(lo, bars[i].low); hi = Math.max(hi, bars[i].high); }
+    (extra || []).forEach(function (v) { if (v != null && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
+    var pad = (hi - lo) * 0.12 || 1;
+    return { lo: lo - pad, hi: hi + pad };
+  }
+
+  /* Side-neutral read of the setup (Card 1 + Card 2) used by Skip · Noise. */
+  function analyzeSetup(hand) {
+    var setup = hand.bars.slice(0, SETUP_BARS), n = setup.length;
+    var line = ema(setup.map(function (b) { return b.close; }), 9);
+    var a = atr(setup, 14) || 1e-9, last = setup[n - 1];
+    var slope = (line[n - 1] - line[n - 6]) / a;
+    var crosses = 0;
+    for (var i = 1; i < n; i++) {
+      var s0 = Math.sign(setup[i - 1].close - line[i - 1]), s1 = Math.sign(setup[i].close - line[i]);
+      if (s0 && s1 && s0 !== s1) crosses++;
+    }
+    var run = 1, best = 1;
+    for (var k = n - 1; k > 0; k--) {
+      var d1 = Math.sign(setup[k].close - setup[k].open), d0 = Math.sign(setup[k - 1].close - setup[k - 1].open);
+      if (d1 && d1 === d0) { run++; best = Math.max(best, run); } else break;
+    }
+    var kp = keyPoints(setup);
+    var hs = kp.marks.filter(function (m) { return m.above; }).map(function (m) { return m.label; });
+    var ls = kp.marks.filter(function (m) { return !m.above; }).map(function (m) { return m.label; });
+    var upStruct = hs.indexOf("HH") >= 0 && ls.indexOf("HL") >= 0, dnStruct = hs.indexOf("LH") >= 0 && ls.indexOf("LL") >= 0;
+    var flat = Math.abs(slope) < 0.15;
+    var chop = (flat && crosses >= 3) || crosses >= 4 || (flat && !upStruct && !dnStruct && crosses >= 2);
+    var noStructure = !upStruct && !dnStruct;
+    var extended = best >= 4 || Math.abs(last.close - line[n - 1]) / a > 1.5;
+    var smart = chop || extended || (noStructure && flat);
+    var reason = chop ? "choppy noise around a " + (flat ? "flat" : "mixed") + " 9 EMA (" + crosses + " EMA crosses)"
+      : extended ? "an extended impulse leg with no pullback to the 9 EMA"
+      : smart ? "no clean HH/HL or LH/LL structure" : "";
+    return { smart: smart, reason: reason, chop: chop, extended: extended, noStructure: noStructure, slope: slope, crosses: crosses, run: best, upStruct: upStruct, dnStruct: dnStruct };
+  }
+  /* Skip before entering: never changes credits. */
+  function skipResult(hand) {
+    var a = analyzeSetup(hand);
+    return { delta: 0, smart: a.smart, message: a.smart ? "Good pass — " + a.reason + ". Capital protected." : "Passed — dealing a fresh hand.", analysis: a };
+  }
+
   /* Swing highs/lows (pivot strength 2) → key levels + labels. */
   function keyPoints(bars) {
     var highs = [], lows = [], s = 2;
@@ -388,6 +466,7 @@
 
   return {
     MODES: MODES, modeOf: modeOf, splitQuarters: splitQuarters, SCENARIOS: SCENARIOS, SCENARIO_KEYS: SCENARIO_KEYS, beginnerScenario: beginnerScenario,
+    contiguous: contiguous, validHandWindow: validHandWindow, tfLabel: tfLabel, cardBadge: cardBadge, sharedScale: sharedScale, analyzeSetup: analyzeSetup, skipResult: skipResult,
     atr: atr, analyzeEntry: analyzeEntry, debrief: debrief,
     CARD_BARS: CARD_BARS, SETUP_BARS: SETUP_BARS, LEG_BARS: LEG_BARS, MAX_LEGS: MAX_LEGS, WINDOW: WINDOW, MAX_WAGER: MAX_WAGER,
     ema: ema, fmt: fmt, roundHalf: roundHalf, inferStep: inferStep, windows: windows, keyPoints: keyPoints,
