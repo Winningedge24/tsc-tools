@@ -87,8 +87,9 @@ test('signal classification distinguishes bullish, bearish, and mixed accurately
   ]), 'mixed');
 });
 
-test('credit rules: -5 wrong first read, +1 probability setup call, +2 replay match, clamped at 0', () => {
+test('credit rules: -5 wrong first read, +1 only for taking an aligned setup, skip = 0, replay = 0, clamped at 0', () => {
   const bull = Engine.generateScenario({ forceSignal: 'bullish', rng: seededRng(21) });
+  const bear = Engine.generateScenario({ forceSignal: 'bearish', rng: seededRng(23) });
   const mixed = Engine.generateScenario({ forceSignal: 'mixed', rng: seededRng(22) });
 
   // Wrong first answer deducts 5 credits
@@ -97,6 +98,7 @@ test('credit rules: -5 wrong first read, +1 probability setup call, +2 replay ma
   assert.equal(wrongRead.delta, -5);
   assert.equal(wrongRead.penalty, 5);
   assert.equal(wrongRead.masteryGain, 0);
+  assert.equal(Engine.evaluateFirstRead(mixed, 'bullish').delta, -5);
 
   // Correct first answer deducts nothing and awards mastery
   const rightRead = Engine.evaluateFirstRead(bull, 'bullish');
@@ -104,24 +106,56 @@ test('credit rules: -5 wrong first read, +1 probability setup call, +2 replay ma
   assert.equal(rightRead.delta, 0);
   assert.equal(rightRead.masteryGain, 1);
 
-  // Probability setup decision: +1 for taking a normally winning setup, +1 for skipping a mixed setup
-  assert.equal(Engine.evaluateProbabilityDecision(bull, 'take').delta, 1);
-  assert.equal(Engine.evaluateProbabilityDecision(bull, 'skip').delta, 0);
-  assert.equal(Engine.evaluateProbabilityDecision(mixed, 'skip').delta, 1);
+  // +1 only when taking an aligned Bullish / Bearish setup, and that plays the visual replay
+  for (const sc of [bull, bear]) {
+    const take = Engine.evaluateProbabilityDecision(sc, 'take');
+    assert.equal(take.delta, 1);
+    assert.equal(take.playReplay, true);
+  }
+
+  // Skip Setup never earns credits and never plays out a trade
+  for (const sc of [bull, bear, mixed]) {
+    const skip = Engine.evaluateProbabilityDecision(sc, 'skip');
+    assert.equal(skip.delta, 0);
+    assert.equal(skip.playReplay, false);
+  }
   assert.equal(Engine.evaluateProbabilityDecision(mixed, 'take').delta, 0);
 
-  // Replay outcome decision: +2 when decision matches replay outcome
-  assert.equal(Engine.evaluateReplayDecision({ outcome: 'win' }, 'take').delta, 2);
-  assert.equal(Engine.evaluateReplayDecision({ outcome: 'loss' }, 'take').delta, 0);
-  assert.equal(Engine.evaluateReplayDecision({ outcome: 'loss' }, 'skip').delta, 2);
-  assert.equal(Engine.evaluateReplayDecision({ outcome: 'win' }, 'skip').delta, 0);
+  // Mixed signals never play a replay
+  assert.equal(Engine.shouldPlayReplay(mixed, 'take'), false);
+  assert.equal(Engine.shouldPlayReplay(mixed, 'skip'), false);
+  assert.equal(Engine.shouldPlayReplay(bull, 'skip'), false);
+  assert.equal(Engine.shouldPlayReplay(bull, 'take'), true);
+  assert.equal(Engine.shouldPlayReplay(bear, 'take'), true);
+
+  // Replay section awards 0 credits in every outcome
+  assert.equal(Engine.CREDIT_RULES.REPLAY_CORRECT, 0);
+  for (const outcome of ['win', 'loss']) {
+    for (const d of ['take', 'skip']) {
+      const r = Engine.evaluateReplayDecision({ outcome }, d);
+      assert.equal(r.delta, 0);
+      assert.match(r.takeaway, /0 credits/);
+      assert.doesNotMatch(r.takeaway, /\+2/);
+    }
+  }
 
   // Clamped at 0
   assert.deepEqual(Engine.applyCreditDelta(3, -5), { balance: 0, applied: -3 });
   assert.deepEqual(Engine.applyCreditDelta(0, -5), { balance: 0, applied: 0 });
   assert.deepEqual(Engine.applyCreditDelta(10, -5), { balance: 5, applied: -5 });
   assert.deepEqual(Engine.applyCreditDelta(5, 1), { balance: 6, applied: 1 });
-  assert.deepEqual(Engine.applyCreditDelta(6, 2), { balance: 8, applied: 2 });
+});
+
+test('Confluence page: mixed ends after Step 1, skip plays no replay, no +2 replay reward text or calls', () => {
+  const html = fs.readFileSync(path.resolve(__dirname, 'confluence.html'), 'utf8');
+  assert.doesNotMatch(html, /\+2 Credits replay match|\+2 replay decision|replay_decision/);
+  assert.doesNotMatch(html, /applyAccountCredit\([^)]*replay/i);
+  assert.match(html, /if \(scenario\.signal === "mixed"\)/);
+  assert.match(html, /Mixed signals mean no clear edge — disciplined traders sit out\. Ready for the next spin\./);
+  assert.match(html, /id="mixed-spin-btn"/);
+  assert.match(html, /id="skip-spin-btn"/);
+  assert.match(html, /if \(!E\.shouldPlayReplay\(scenario, step2Result\.decision\)\)/);
+  assert.match(html, /Visual replay · 0 credits/);
 });
 
 test('window.tscCredits.applyDelta enforces idempotency and clamps deductions at 0', () => {
@@ -139,8 +173,7 @@ test('window.tscCredits.applyDelta enforces idempotency and clamps deductions at
 
   const d2 = w.applyDelta({ id: 'conf-1:prob', delta: 1, reason: 'probability_read' });
   assert.equal(d2.balance, 1);
-  const d3 = w.applyDelta({ id: 'conf-1:replay', delta: 2, reason: 'replay_decision' });
-  assert.equal(d3.balance, 3);
+  
 });
 
 test('gradual indicator unlocking progresses at 5, 10, 15, and 20 mastery reads', () => {

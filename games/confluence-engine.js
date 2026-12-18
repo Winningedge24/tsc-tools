@@ -10,7 +10,8 @@
   var CREDIT_RULES = Object.freeze({
     WRONG_FIRST_READ: -5,
     PROBABILITY_CORRECT: 1,
-    REPLAY_CORRECT: 2
+    REPLAY_CORRECT: 0,
+    REPLAY_MATCH_REWARD: 0
   });
 
   var INDICATORS = Object.freeze([
@@ -554,26 +555,32 @@
 
   function evaluateProbabilityDecision(scenario, decision) {
     var normalized = String(decision || "").toLowerCase();
-    var expectedDecision = scenario.isNormallyWinningSetup ? "take" : "skip";
-    var correct = normalized === expectedDecision;
-    var delta = correct ? CREDIT_RULES.PROBABILITY_CORRECT : 0;
+    // Step 2 only exists on aligned Bullish/Bearish setups. +1 only for taking an aligned setup.
+    // Skipping never earns credits, and mixed setups never reach Step 2.
+    var aligned = scenario.signal === "bullish" || scenario.signal === "bearish";
+    var took = normalized === "take";
+    var delta = aligned && took ? CREDIT_RULES.PROBABILITY_CORRECT : 0;
+    var playReplay = aligned && took;
     var explanation;
-    if (scenario.isNormallyWinningSetup) {
-      explanation = correct
-        ? "+1 credit — Probability-wise, aligned indicators normally give a winning edge (~" + Math.round(scenario.baseWinProbability * 100) + "% win rate), so taking the setup is the disciplined call."
-        : "0 credits on probability check — When your indicators align cleanly, that's normally a high-probability setup (~" + Math.round(scenario.baseWinProbability * 100) + "%) worth taking with proper risk.";
+    if (!aligned) {
+      explanation = "Mixed signals mean no clear edge — disciplined traders sit out. Ready for the next spin.";
+    } else if (took) {
+      explanation = "+1 credit — Probability-wise, aligned indicators normally give a winning edge (~" + Math.round(scenario.baseWinProbability * 100) + "% win rate), so taking the setup is the disciplined call. Watch the visual replay below (0 credits).";
     } else {
-      explanation = correct
-        ? "+1 credit — Smart discipline! Mixed or conflicting indicators have no statistical edge, so skipping is the higher-probability decision."
-        : "0 credits on probability check — Conflicting indicators signal chop and low odds. Probability-wise, skipping mixed setups protects your account.";
+      explanation = "You skipped this aligned setup — skipping earns 0 credits, and no trade plays out. Ready for the next spin.";
     }
     return {
-      correct: correct,
-      expectedDecision: expectedDecision,
+      correct: delta > 0,
+      expectedDecision: aligned ? "take" : null,
       decision: normalized,
       delta: delta,
+      playReplay: playReplay,
       explanation: explanation
     };
+  }
+
+  function shouldPlayReplay(scenario, decision) {
+    return (scenario.signal === "bullish" || scenario.signal === "bearish") && String(decision || "").toLowerCase() === "take";
   }
 
   function generateReplay(scenario, rng) {
@@ -664,26 +671,17 @@
     };
   }
 
+  // The Live Candle Replay is a visual learning demo only: it never awards credits.
   function evaluateReplayDecision(replay, decision) {
-    var d = String(decision || "").toLowerCase();
-    var correct = (d === "take" && replay.outcome === "win") || (d === "skip" && replay.outcome === "loss");
-    var delta = correct ? CREDIT_RULES.REPLAY_CORRECT : 0;
-    var takeaway;
-    if (d === "take" && replay.outcome === "win") {
-      takeaway = "+2 credits — Target hit! Your decision matched the replay outcome.";
-    } else if (d === "skip" && replay.outcome === "loss") {
-      takeaway = "+2 credits — Great skip! Price failed on the replay and you stayed out of trouble.";
-    } else if (d === "take" && replay.outcome === "loss") {
-      takeaway = "0 replay credits — Stopped out on the replay. Remember: even good probability setups lose sometimes!";
-    } else {
-      takeaway = "0 replay credits — Price hit target while you sat out. That's okay — stick to repeatable odds, not hindsight.";
-    }
+    var takeaway = replay.outcome === "win"
+      ? "Target hit. Aligned setups win most of the time — but not always."
+      : "Stopped out. Even aligned setups lose sometimes, because indicators are tools, not guarantees.";
     return {
-      correct: correct,
-      delta: delta,
+      correct: null,
+      delta: 0,
       outcome: replay.outcome,
-      decision: d,
-      takeaway: takeaway
+      decision: String(decision || "").toLowerCase(),
+      takeaway: "Visual replay · 0 credits — " + takeaway
     };
   }
 
@@ -712,6 +710,7 @@
     generateScenario: generateScenario,
     evaluateFirstRead: evaluateFirstRead,
     evaluateProbabilityDecision: evaluateProbabilityDecision,
+    shouldPlayReplay: shouldPlayReplay,
     generateReplay: generateReplay,
     evaluateReplayDecision: evaluateReplayDecision,
     applyCreditDelta: applyCreditDelta
