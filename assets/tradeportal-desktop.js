@@ -2189,6 +2189,314 @@
     var dock = el("div", "tp-ws-dock");
     host.appendChild(dock);
 
+    // 5. Order Hotkeys bar (native keystrokes to the target panel — no API, no injection)
+    var HOTKEYS_KEY = "tp-order-hotkeys-v1";
+    var HOTKEYS_VISIBLE_KEY = "tp-order-hotkeys-visible-v1";
+    var HOTKEY_ACTIONS = [
+      { id: "buyBid", label: "Buy Bid", def: "Shift+Q", kind: "pill" },
+      { id: "buyMarket", label: "Buy Market", def: "Shift+B", kind: "buy" },
+      { id: "sellMarket", label: "Sell Market", def: "Shift+S", kind: "sell" },
+      { id: "sellAsk", label: "Sell Ask", def: "Shift+A", kind: "pill" },
+      { id: "flatten", label: "Flatten", def: "Shift+F", kind: "pill" },
+      { id: "cancelAll", label: "Cancel All", def: "Shift+C", kind: "pill" }
+    ];
+    var HK_MODS = { shift: "Shift", ctrl: "Ctrl", control: "Ctrl", alt: "Alt", option: "Alt", meta: "Meta", cmd: "Meta", command: "Meta", super: "Meta", win: "Meta", cmdorctrl: null, commandorcontrol: null };
+    var HK_NAMED = { escape: "Escape", esc: "Escape", space: "Space", spacebar: "Space", enter: "Enter", return: "Enter", tab: "Tab", backspace: "Backspace", delete: "Delete", del: "Delete", insert: "Insert", home: "Home", end: "End", pageup: "PageUp", pagedown: "PageDown", up: "Up", down: "Down", left: "Left", right: "Right", arrowup: "Up", arrowdown: "Down", arrowleft: "Left", arrowright: "Right", plus: "+", minus: "-", comma: ",", period: ".", slash: "/", semicolon: ";", quote: "'", bracketleft: "[", bracketright: "]", backslash: "\\", backquote: "`" };
+    var HK_PUNCT = "-=,./;'[]\\`";
+
+    // Mirrors the main-process parseAccelerator rules so bad combos are caught before sending.
+    function normalizeHotkey(raw) {
+      if (typeof raw !== "string") return null;
+      var text = raw.trim();
+      if (!text || text.length > 48) return null;
+      var parts = [], buf = "";
+      for (var i = 0; i < text.length; i++) {
+        var ch = text.charAt(i);
+        if (ch === "+" && buf.trim() !== "") { parts.push(buf.trim()); buf = ""; }
+        else buf += ch;
+      }
+      if (buf.trim() !== "") parts.push(buf.trim());
+      else if (text.slice(-1) === "+" && text.length > 1 && text.charAt(text.length - 2) === "+") parts.push("+");
+      if (!parts.length) return null;
+      var keyToken = parts.pop();
+      var mods = [];
+      for (var j = 0; j < parts.length; j++) {
+        var m = HK_MODS[parts[j].toLowerCase()];
+        if (m === null) m = /Mac|iPhone|iPad/.test(navigator.platform || "") ? "Meta" : "Ctrl";
+        if (!m || mods.indexOf(m) !== -1) return null;
+        mods.push(m);
+      }
+      var order = ["Ctrl", "Alt", "Shift", "Meta"];
+      mods.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
+      var lower = keyToken.toLowerCase(), label = null;
+      if (/^[a-z]$/.test(lower) || /^[0-9]$/.test(lower)) label = lower.toUpperCase();
+      else if (/^f([1-9]|1[0-9]|2[0-4])$/.test(lower)) label = lower.toUpperCase();
+      else if (HK_NAMED[lower]) label = HK_NAMED[lower];
+      else if (keyToken === "+") label = "+";
+      else if (keyToken.length === 1 && HK_PUNCT.indexOf(keyToken) !== -1) label = keyToken;
+      if (!label) return null;
+      return mods.concat([label]).join("+");
+    }
+
+    function hotkeyFromEvent(e) {
+      var k = e.key;
+      if (!k || k === "Shift" || k === "Control" || k === "Alt" || k === "Meta") return null;
+      var label;
+      if (k === " ") label = "Space";
+      else if (k === "+") label = "+";
+      else if (k.length === 1) label = k.toUpperCase();
+      else label = HK_NAMED[k.toLowerCase()] || (/^F([1-9]|1[0-9]|2[0-4])$/.test(k) ? k : null);
+      if (k === "ArrowUp") label = "Up"; else if (k === "ArrowDown") label = "Down";
+      else if (k === "ArrowLeft") label = "Left"; else if (k === "ArrowRight") label = "Right";
+      if (!label) return null;
+      var mods = [];
+      if (e.ctrlKey) mods.push("Ctrl");
+      if (e.altKey) mods.push("Alt");
+      if (e.shiftKey) mods.push("Shift");
+      if (e.metaKey) mods.push("Meta");
+      return normalizeHotkey(mods.concat([label]).join("+"));
+    }
+
+    function defaultHotkeys() {
+      var out = {};
+      HOTKEY_ACTIONS.forEach(function (a) { out[a.id] = a.def; });
+      return out;
+    }
+    function loadHotkeys() {
+      var out = defaultHotkeys();
+      var saved = readJSON(HOTKEYS_KEY);
+      if (saved && typeof saved === "object") {
+        HOTKEY_ACTIONS.forEach(function (a) {
+          var n = normalizeHotkey(saved[a.id]);
+          if (n) out[a.id] = n;
+        });
+      }
+      return out;
+    }
+    function saveHotkeys() { try { localStorage.setItem(HOTKEYS_KEY, JSON.stringify(hotkeys)); } catch (e) {} }
+
+    var hotkeys = loadHotkeys();
+    var hotkeysArmed = false; // always LOCKED on app start
+    var hotkeysVisible = true;
+    try { hotkeysVisible = localStorage.getItem(HOTKEYS_VISIBLE_KEY) !== "0"; } catch (e) {}
+    var hotkeyTargetId = null;
+    var hotkeyButtons = {};
+    var hotkeyMsgTimer = 0;
+
+    var hkBar = el("div", "tp-oh-bar");
+    hkBar.setAttribute("role", "toolbar");
+    hkBar.setAttribute("aria-label", "Order Hotkeys");
+    host.insertBefore(hkBar, dock);
+
+    var hkLeft = el("div", "tp-oh-left");
+    var hkTitle = el("span", "tp-oh-title", "Order Hotkeys");
+    var hkTargetWrap = el("label", "tp-oh-target");
+    hkTargetWrap.appendChild(el("span", "tp-oh-target-lbl", "Target:"));
+    var hkTarget = el("select", "tp-oh-select");
+    hkTarget.setAttribute("aria-label", "Target panel for order hotkeys");
+    hkTarget.addEventListener("change", function () { hotkeyTargetId = hkTarget.value || null; renderHotkeys(); });
+    hkTargetWrap.appendChild(hkTarget);
+    var hkArm = el("button", "tp-oh-arm");
+    hkArm.type = "button";
+    hkArm.setAttribute("aria-pressed", "false");
+    hkArm.appendChild(el("i", "tp-oh-arm-track")).appendChild(el("i", "tp-oh-arm-knob"));
+    var hkArmText = el("span", "tp-oh-arm-text", "LOCKED");
+    hkArm.appendChild(hkArmText);
+    hkArm.addEventListener("click", function () {
+      hotkeysArmed = !hotkeysArmed;
+      setHotkeyMsg(hotkeysArmed ? "Armed — clicks send the broker's own hotkey" : "Locked", hotkeysArmed ? "ok" : "");
+      renderHotkeys();
+    });
+    hkLeft.appendChild(hkTitle);
+    hkLeft.appendChild(hkTargetWrap);
+    hkLeft.appendChild(hkArm);
+    hkBar.appendChild(hkLeft);
+
+    var hkCenter = el("div", "tp-oh-center");
+    HOTKEY_ACTIONS.forEach(function (a) {
+      var cls = a.kind === "buy" ? "tp-oh-btn is-buy" : a.kind === "sell" ? "tp-oh-btn is-sell" : "tp-oh-btn is-pill";
+      var b = el("button", cls);
+      b.type = "button";
+      b.setAttribute("data-action", a.id);
+      b.appendChild(el("span", "tp-oh-btn-label", a.label));
+      var key = el("span", "tp-oh-key", hotkeys[a.id]);
+      b.appendChild(key);
+      b.addEventListener("click", function () { fireHotkey(a, b); });
+      hkCenter.appendChild(b);
+      hotkeyButtons[a.id] = { btn: b, key: key };
+    });
+    hkBar.appendChild(hkCenter);
+
+    var hkRight = el("div", "tp-oh-right");
+    var hkMsg = el("span", "tp-oh-msg", "");
+    hkMsg.setAttribute("role", "status");
+    var hkEdit = el("button", "tp-oh-edit", "Edit Keys");
+    hkEdit.type = "button";
+    var hkHide = el("button", "tp-oh-hide", "×");
+    hkHide.type = "button";
+    hkHide.title = "Hide Order Hotkeys bar";
+    hkHide.setAttribute("aria-label", "Hide Order Hotkeys bar");
+    hkHide.addEventListener("click", function () { setHotkeysVisible(false); });
+    hkLeft.appendChild(hkMsg);
+    hkRight.appendChild(hkEdit);
+    hkRight.appendChild(hkHide);
+    hkBar.appendChild(hkRight);
+
+    function setHotkeyMsg(text, kind) {
+      hkMsg.textContent = text || "";
+      hkMsg.className = "tp-oh-msg" + (kind ? " is-" + kind : "");
+      if (hotkeyMsgTimer) clearTimeout(hotkeyMsgTimer);
+      if (text) hotkeyMsgTimer = setTimeout(function () { hkMsg.textContent = ""; hkMsg.className = "tp-oh-msg"; }, 2600);
+    }
+
+    function setHotkeysVisible(v) {
+      hotkeysVisible = !!v;
+      try { localStorage.setItem(HOTKEYS_VISIBLE_KEY, hotkeysVisible ? "1" : "0"); } catch (e) {}
+      if (!hotkeysVisible && activeDrawer === "hotkeys") closeDrawer();
+      renderHotkeys();
+      renderDock();
+      scheduleBoundsSync(true);
+    }
+
+    function hotkeyCandidates() {
+      return state.tabs.filter(function (t) { return !t.minimized; });
+    }
+
+    function resolveHotkeyTarget() {
+      var list = hotkeyCandidates();
+      if (!list.length) return null;
+      var chosen = hotkeyTargetId && list.find(function (t) { return t.id === hotkeyTargetId; });
+      if (chosen) return chosen;
+      var ts = list.find(function (t) { return t.platformKey === "topstepx"; });
+      if (ts) return ts;
+      var active = state.activeTabId && list.find(function (t) { return t.id === state.activeTabId; });
+      return active || list[0];
+    }
+
+    function fireHotkey(action, btn) {
+      if (!hotkeysArmed) { setHotkeyMsg("Arm hotkeys to send", "warn"); return; }
+      var target = resolveHotkeyTarget();
+      if (!target) { setHotkeyMsg("Open a platform panel first", "warn"); return; }
+      if (typeof api.sendHotkey !== "function") { setHotkeyMsg("Update TradePortal to use Order Hotkeys", "warn"); return; }
+      var combo = hotkeys[action.id];
+      Promise.resolve(api.sendHotkey(target.id, combo)).then(function (res) {
+        if (res && res.ok) {
+          btn.classList.remove("is-fired");
+          void btn.offsetWidth;
+          btn.classList.add("is-fired");
+          setTimeout(function () { btn.classList.remove("is-fired"); }, 450);
+          setHotkeyMsg(action.label + " (" + combo + ") → " + (target.name || "panel"), "ok");
+        } else {
+          setHotkeyMsg((res && res.error) || "Could not send hotkey", "warn");
+        }
+      }, function () { setHotkeyMsg("Could not send hotkey", "warn"); });
+    }
+
+    function renderHotkeys() {
+      hkBar.hidden = !hotkeysVisible;
+      var list = hotkeyCandidates();
+      var target = resolveHotkeyTarget();
+      var sig = list.map(function (t) { return t.id + ":" + (t.name || ""); }).join("|") + "#" + (target ? target.id : "");
+      if (hkTarget.getAttribute("data-sig") !== sig) {
+        hkTarget.setAttribute("data-sig", sig);
+        hkTarget.textContent = "";
+        if (!list.length) {
+          var none = el("option", "", "No panels open");
+          none.value = "";
+          hkTarget.appendChild(none);
+        }
+        list.forEach(function (t) {
+          var o = el("option", "", t.name || t.title || "Platform");
+          o.value = t.id;
+          hkTarget.appendChild(o);
+        });
+      }
+      hkTarget.value = target ? target.id : "";
+      hkTarget.disabled = !list.length;
+
+      hkArm.classList.toggle("is-armed", hotkeysArmed);
+      hkArm.setAttribute("aria-pressed", hotkeysArmed ? "true" : "false");
+      hkArm.title = hotkeysArmed ? "Armed: clicking an order button sends the hotkey. Click to lock." : "Locked: click to arm order hotkeys";
+      hkArmText.textContent = hotkeysArmed ? "ARMED" : "LOCKED";
+      hkBar.classList.toggle("is-armed", hotkeysArmed);
+
+      var canSend = !!target && typeof api.sendHotkey === "function";
+      HOTKEY_ACTIONS.forEach(function (a) {
+        var ref = hotkeyButtons[a.id];
+        ref.key.textContent = hotkeys[a.id];
+        ref.btn.disabled = !hotkeysArmed || !canSend;
+        ref.btn.title = !hotkeysArmed ? "Arm hotkeys to send" : (!target ? "Open a platform panel first" : (a.label + " — sends " + hotkeys[a.id] + " to " + (target.name || "the target panel")));
+      });
+      hkEdit.classList.toggle("is-open", activeDrawer === "hotkeys");
+    }
+
+    function renderHotkeysDrawer() {
+      drawer.textContent = "";
+      var row = el("div", "tp-ws-drawer-row tp-oh-drawer-row");
+      row.appendChild(el("span", "tp-ws-drawer-label", "Order hotkeys:"));
+      row.appendChild(el("span", "tp-oh-drawer-hint", "Click a field, then press the combo (or type it)."));
+      HOTKEY_ACTIONS.forEach(function (a) {
+        var wrap = el("label", "tp-oh-field");
+        wrap.appendChild(el("span", "tp-oh-field-lbl" + (a.kind === "buy" ? " is-buy" : a.kind === "sell" ? " is-sell" : ""), a.label));
+        var inp = el("input", "tp-ws-drawer-in tp-oh-key-in");
+        inp.type = "text";
+        inp.value = hotkeys[a.id];
+        inp.spellcheck = false;
+        inp.setAttribute("aria-label", a.label + " shortcut");
+        inp.addEventListener("keydown", function (e) {
+          if (e.key === "Tab") return;
+          if (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) { inp.blur(); return; }
+          e.preventDefault();
+          e.stopPropagation();
+          var combo = hotkeyFromEvent(e);
+          if (!combo) return;
+          inp.value = combo;
+          commit(combo);
+        });
+        inp.addEventListener("change", function () {
+          var combo = normalizeHotkey(inp.value);
+          if (!combo) { inp.value = hotkeys[a.id]; setHotkeyMsg("Invalid shortcut for " + a.label, "warn"); return; }
+          inp.value = combo;
+          commit(combo);
+        });
+        function commit(combo) {
+          hotkeys[a.id] = combo;
+          saveHotkeys();
+          renderHotkeys();
+          setHotkeyMsg(a.label + " set to " + combo, "ok");
+        }
+        wrap.appendChild(inp);
+        row.appendChild(wrap);
+      });
+      var reset = el("button", "tp-ws-drawer-pill", "Reset Defaults");
+      reset.type = "button";
+      reset.addEventListener("click", function () {
+        hotkeys = defaultHotkeys();
+        saveHotkeys();
+        renderHotkeysDrawer();
+        renderHotkeys();
+        setHotkeyMsg("Hotkeys reset to defaults", "ok");
+      });
+      row.appendChild(reset);
+      var cls = el("button", "tp-ws-drawer-close", "×");
+      cls.type = "button";
+      cls.title = "Close";
+      cls.addEventListener("click", closeDrawer);
+      row.appendChild(cls);
+      drawer.appendChild(row);
+    }
+
+    hkEdit.addEventListener("click", function () {
+      if (activeDrawer === "hotkeys") { closeDrawer(); renderHotkeys(); return; }
+      activeDrawer = "hotkeys";
+      renderHotkeysDrawer();
+      drawer.hidden = false;
+      addBtn.classList.remove("is-open");
+      saveBtn.classList.remove("is-open");
+      renderHotkeys();
+      scheduleBoundsSync(true);
+    });
+
     document.body.appendChild(host);
 
     var state = {
@@ -2259,6 +2567,7 @@
       drawer.textContent = "";
       addBtn.classList.remove("is-open");
       saveBtn.classList.remove("is-open");
+      if (typeof renderHotkeys === "function") renderHotkeys();
       scheduleBoundsSync(true);
     }
 
@@ -2774,6 +3083,14 @@
         });
         pills.appendChild(b);
       });
+      var hkToggle = el("button", "tp-ws-dock-pill tp-oh-dock-toggle" + (hotkeysVisible ? " is-open" : ""));
+      hkToggle.type = "button";
+      hkToggle.title = hotkeysVisible ? "Hide the Order Hotkeys bar" : "Show the Order Hotkeys bar";
+      hkToggle.setAttribute("aria-pressed", hotkeysVisible ? "true" : "false");
+      hkToggle.appendChild(el("i", "tp-oh-dock-ico", "⌨"));
+      hkToggle.appendChild(el("span", "", "Hotkeys"));
+      hkToggle.addEventListener("click", function () { setHotkeysVisible(!hotkeysVisible); });
+      pills.appendChild(hkToggle);
       dock.appendChild(pills);
     }
 
@@ -2810,6 +3127,7 @@
 
       renderGrid();
       renderDock();
+      renderHotkeys();
     }
 
     function enter() {
