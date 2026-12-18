@@ -25,6 +25,25 @@ contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
     ipcRenderer.on('tsc:tradingview-status', handler);
     return () => ipcRenderer.removeListener('tsc:tradingview-status', handler);
   },
+  logins: Object.freeze({
+    list: () => ipcRenderer.invoke('tsc:logins-list'),
+    save: input => ipcRenderer.invoke('tsc:logins-save', input && typeof input === 'object' ? {
+      platformKey: typeof input.platformKey === 'string' ? input.platformKey.slice(0, 60) : '',
+      label: typeof input.label === 'string' ? input.label.slice(0, 80) : '',
+      username: typeof input.username === 'string' ? input.username.slice(0, 400) : '',
+      password: typeof input.password === 'string' ? input.password.slice(0, 600) : ''
+    } : {}),
+    delete: platformKey => ipcRenderer.invoke('tsc:logins-delete', typeof platformKey === 'string' ? platformKey.slice(0, 60) : ''),
+    copy: (platformKey, field) => ipcRenderer.invoke('tsc:logins-copy', {
+      platformKey: typeof platformKey === 'string' ? platformKey.slice(0, 60) : '',
+      field: field === 'password' ? 'password' : 'username'
+    }),
+    type: (tabId, platformKey, field) => ipcRenderer.invoke('tsc:logins-type', {
+      tabId: typeof tabId === 'string' ? tabId.slice(0, 64) : '',
+      platformKey: typeof platformKey === 'string' ? platformKey.slice(0, 60) : '',
+      field: field === 'password' ? 'password' : 'username'
+    })
+  }),
   browser: Object.freeze({
     getState: () => ipcRenderer.invoke('tsc:browser-state'),
     openTab: opts => ipcRenderer.invoke('tsc:browser-open', opts && typeof opts === 'object' ? {
