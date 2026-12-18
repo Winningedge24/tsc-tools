@@ -2717,6 +2717,14 @@
       pane.setAttribute("data-tab-id", tab.id);
 
       var head = el("div", "tp-ws-pane-head");
+      head.title = "Double-click to expand or restore";
+      head.addEventListener("dblclick", function (e) {
+        // Ignore double-clicks on header buttons (zoom +/-, refresh, etc.).
+        var t = e.target;
+        if (t && t.closest && t.closest("button")) return;
+        e.preventDefault();
+        Promise.resolve(api.toggleMaximize(tab.id)).then(paint, function () {});
+      });
       head.addEventListener("mousedown", function () {
         if (state.activeTabId !== tab.id) {
           Promise.resolve(api.activateTab(tab.id)).then(paint, function () {});
@@ -2868,6 +2876,18 @@
         sp.addEventListener("pointermove", onMove);
         sp.addEventListener("pointerup", onUp);
         sp.addEventListener("pointercancel", onUp);
+      });
+      sp.title = "Double-click to reset to an even split";
+      sp.addEventListener("dblclick", function (e) {
+        e.preventDefault();
+        // Autosize: reset this split back to an even 50/50.
+        liveRatios[ratioKey] = 0.5;
+        firstEl.style.flex = "0.5 1 0%";
+        secondEl.style.flex = "0.5 1 0%";
+        scheduleBoundsSync(true);
+        Promise.resolve(api.setRatios({
+          col: liveRatios.col, leftRow: liveRatios.leftRow, rightRow: liveRatios.rightRow
+        })).catch(function () {});
       });
       return sp;
     }
