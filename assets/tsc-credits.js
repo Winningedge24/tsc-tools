@@ -158,6 +158,34 @@
       save(user, ledger, { reason: reason || "earn" });
       return ledger.balance;
     },
+    /* Apply an idempotent signed delta (+1, +2, -5) for games such as Confluence. */
+    applyDelta: function (opts) {
+      opts = opts || {};
+      var user = userOf(opts.user);
+      var ledger = load(user);
+      var id = opts.id != null ? String(opts.id) : "";
+      if (id && Object.prototype.hasOwnProperty.call(ledger.scored, id)) {
+        return { repeat: true, applied: 0, balance: ledger.balance, bankReturned: ledger.bankReturned };
+      }
+      var delta = Math.trunc(Number(opts.delta) || 0);
+      var applied = 0;
+      if (delta > 0) {
+        ledger.balance += delta;
+        applied = delta;
+      } else if (delta < 0) {
+        var penalty = Math.min(Math.abs(delta), ledger.balance);
+        ledger.balance -= penalty;
+        ledger.bankReturned += penalty;
+        applied = penalty ? -penalty : 0;
+      }
+      if (id) {
+        ledger.scored[id] = { delta: applied, reason: String(opts.reason || "delta") };
+        var keys = Object.keys(ledger.scored);
+        if (keys.length > 5000) keys.slice(0, keys.length - 4000).forEach(function (k) { delete ledger.scored[k]; });
+      }
+      save(user, ledger, { reason: String(opts.reason || "delta"), delta: applied });
+      return { repeat: false, applied: applied, balance: ledger.balance, bankReturned: ledger.bankReturned };
+    },
     /* Spend for the future ecosystem store. Returns false when the balance is too low. */
     spend: function (amount, user, reason) {
       user = userOf(user);

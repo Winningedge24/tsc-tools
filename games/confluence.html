@@ -1,0 +1,1878 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Beginner visual indicator confluence trainer — read EMA, MACD, and RSI charts, learn probability and redundancy, and replay live price action.">
+  <title>Confluence · TSC Tools</title>
+  <script>try{var root=document.documentElement;root.dataset.theme=localStorage.getItem("tsc-bt-theme")==="dark"?"dark":"light";if(localStorage.getItem("tsc-sidebar")!=="open")root.classList.add("tsc-sidebar-collapsed");if(sessionStorage.getItem("tsc-nav-transition")==="1")root.classList.add("tsc-nav-on")}catch(error){}</script>
+  <link rel="stylesheet" href="../assets/site.css?v=19">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=8">
+  <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
+  <link rel="stylesheet" href="game.css?v=18">
+  <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
+  <script defer src="../backtest/store.js?v=25"></script>
+  <script defer blocking="render" src="../assets/site-nav.js?v=38"></script>
+  <script defer src="../assets/journal-badge.js?v=3"></script>
+  <style>
+    #conf {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 18px 20px 36px;
+      color: #edf2ff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    #conf * { box-sizing: border-box; }
+    #conf .arena {
+      background:
+        radial-gradient(ellipse at 85% 0%, rgba(124, 58, 237, 0.22), transparent 52%),
+        radial-gradient(ellipse at 10% 100%, rgba(34, 211, 238, 0.10), transparent 48%),
+        #0b0d1b;
+      border: 1px solid #1e2342;
+      border-radius: 22px;
+      padding: 22px 24px 26px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+    }
+    #conf .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    #conf .title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    #conf .back-link {
+      color: #9aa7c9;
+      font-size: 12.5px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: fit-content;
+    }
+    #conf .back-link:hover { color: #c4b5fd; }
+    #conf .heading-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    #conf h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.7px;
+      color: #ffffff;
+    }
+    #conf h1 em {
+      font-style: normal;
+      background: linear-gradient(90deg, #a855f7, #22d3ee);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    #conf .mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(124, 58, 237, 0.18);
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      color: #d8b4fe;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+    }
+    #conf .stats-strip {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    #conf .stat-chip {
+      background: #12152a;
+      border: 1px solid #242a4d;
+      border-radius: 12px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      color: #b7c2df;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    #conf .stat-chip strong {
+      color: #f4f7ff;
+      font-weight: 700;
+    }
+    #conf .stat-chip.credits strong {
+      color: #e9d5ff;
+    }
+
+    /* Unlock Progression Strip */
+    #conf .unlock-bar {
+      background: #101326;
+      border: 1px solid #202646;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    #conf .unlock-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: #a9b4d4;
+    }
+    #conf .unlock-head strong { color: #f1f5ff; }
+    #conf .unlock-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #1a1f3d;
+      overflow: hidden;
+      flex: 1;
+      min-width: 140px;
+      max-width: 260px;
+    }
+    #conf .unlock-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #7c3aed, #22d3ee);
+      transition: width 0.35s ease;
+    }
+    #conf .unlock-pills {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    #conf .ind-pill {
+      appearance: none;
+      background: #151933;
+      border: 1px solid #272e56;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #9ba8cc;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: default;
+      transition: border-color 0.15s, background 0.15s, color 0.15s;
+    }
+    #conf .ind-pill.starter {
+      background: rgba(124, 58, 237, 0.16);
+      border-color: rgba(168, 85, 247, 0.48);
+      color: #e9d5ff;
+    }
+    #conf .ind-pill.unlocked {
+      cursor: pointer;
+      background: #161d36;
+      border-color: rgba(34, 211, 238, 0.42);
+      color: #a5f3fc;
+    }
+    #conf .ind-pill.unlocked.active {
+      background: rgba(34, 211, 238, 0.18);
+      border-color: #22d3ee;
+      color: #ecfeff;
+    }
+    #conf .ind-pill.locked {
+      opacity: 0.58;
+      background: #0e1122;
+      border-color: #1c223f;
+      color: #7c87a8;
+    }
+    #conf .ind-pill small {
+      font-size: 10.5px;
+      opacity: 0.85;
+      font-weight: 600;
+    }
+
+    /* Visual Indicator Reels Grid */
+    #conf .reels-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    #conf .reels-grid.cols-4 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    @media (min-width: 1020px) {
+      #conf .reels-grid.cols-4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 820px) {
+      #conf .reels-grid,
+      #conf .reels-grid.cols-4 {
+        grid-template-columns: 1fr;
+      }
+    }
+    #conf .reel-card {
+      background: #111427;
+      border: 1px solid #232a4d;
+      border-radius: 16px;
+      padding: 13px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    #conf .reel-card.cond-bullish {
+      border-color: rgba(52, 211, 153, 0.48);
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.14) inset;
+    }
+    #conf .reel-card.cond-bearish {
+      border-color: rgba(248, 113, 113, 0.48);
+      box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.14) inset;
+    }
+    #conf .reel-card.cond-neutral {
+      border-color: rgba(251, 191, 36, 0.45);
+      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.12) inset;
+    }
+    #conf .reel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    #conf .reel-title {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    #conf .reel-title strong {
+      color: #ffffff;
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+    #conf .reel-title span {
+      color: #8f9bc0;
+      font-size: 11.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #conf .cond-badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      background: #1a1f3c;
+      color: #9ba8cc;
+      border: 1px solid #2b335c;
+      white-space: nowrap;
+    }
+    #conf .cond-badge.bullish {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border-color: rgba(52, 211, 153, 0.45);
+    }
+    #conf .cond-badge.bearish {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border-color: rgba(248, 113, 113, 0.45);
+    }
+    #conf .cond-badge.neutral {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, 0.45);
+    }
+    #conf .chart-frame {
+      background: #080a16;
+      border: 1px solid #1b2140;
+      border-radius: 12px;
+      padding: 6px;
+      overflow: hidden;
+    }
+    #conf .chart-frame svg {
+      display: block;
+      width: 100%;
+      height: 132px;
+    }
+    #conf .reel-explain {
+      background: #0d1022;
+      border: 1px solid #1f2547;
+      border-radius: 11px;
+      padding: 9px 11px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #cad3ee;
+    }
+    #conf .reel-explain strong {
+      display: block;
+      color: #f3f6ff;
+      font-size: 12px;
+      margin-bottom: 3px;
+    }
+    #conf .reel-hint {
+      font-size: 11.5px;
+      color: #7c87aa;
+      text-align: center;
+      padding: 4px 0 0;
+    }
+
+    /* Step Panels */
+    #conf .stage-panel {
+      background: #101326;
+      border: 1px solid #22294b;
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    #conf .stage-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    #conf .stage-step {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    #conf .step-num {
+      display: inline-grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #7c3aed, #22d3ee);
+      color: #070812;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    #conf .rule-tag {
+      font-size: 12px;
+      color: #a9b5d6;
+      background: #151a34;
+      border: 1px solid #262e57;
+      border-radius: 999px;
+      padding: 4px 11px;
+    }
+    #conf .choice-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    #conf .choice-row.two-col {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    #conf button.action-btn {
+      appearance: none;
+      cursor: pointer;
+      border-radius: 13px;
+      padding: 14px 16px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      border: 1px solid #2c3562;
+      background: #161b36;
+      color: #eef2ff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+    }
+    #conf button.action-btn small {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #9ba8cc;
+    }
+    #conf button.action-btn:hover:enabled {
+      transform: translateY(-2px);
+      border-color: #a855f7;
+      box-shadow: 0 8px 22px rgba(124, 58, 237, 0.22);
+    }
+    #conf button.action-btn:disabled {
+      cursor: default;
+      opacity: 0.55;
+      transform: none;
+    }
+    #conf button.action-btn.btn-bull {
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.18), rgba(16, 185, 129, 0.08));
+      border-color: rgba(52, 211, 153, 0.42);
+      color: #6ee7b7;
+    }
+    #conf button.action-btn.btn-bull small { color: #a7f3d0; opacity: 0.85; }
+    #conf button.action-btn.btn-bear {
+      background: linear-gradient(180deg, rgba(239, 68, 68, 0.18), rgba(239, 68, 68, 0.08));
+      border-color: rgba(248, 113, 113, 0.42);
+      color: #fca5a5;
+    }
+    #conf button.action-btn.btn-bear small { color: #fecaca; opacity: 0.85; }
+    #conf button.action-btn.btn-mixed {
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.16), rgba(245, 158, 11, 0.07));
+      border-color: rgba(251, 191, 36, 0.42);
+      color: #fde68a;
+    }
+    #conf button.action-btn.btn-mixed small { color: #fef3c7; opacity: 0.85; }
+    #conf button.action-btn.btn-primary {
+      background: linear-gradient(90deg, #6d28d9, #9333ea);
+      border-color: #a855f7;
+      color: #ffffff;
+      padding: 12px 20px;
+      flex-direction: row;
+      width: fit-content;
+    }
+    #conf button.action-btn.btn-ghost {
+      background: #141932;
+      border-color: #29325e;
+      color: #cbd5f5;
+      padding: 9px 14px;
+      font-size: 13px;
+      flex-direction: row;
+      width: fit-content;
+    }
+    #conf button.action-btn.picked-right {
+      opacity: 1 !important;
+      border-color: #34d399;
+      box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.25);
+    }
+    #conf button.action-btn.picked-wrong {
+      opacity: 1 !important;
+      border-color: #f87171;
+      box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.25);
+    }
+
+    /* Feedback, Redundancy & Replay */
+    #conf .banner {
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: #141932;
+      border: 1px solid #28315c;
+      color: #e6ecff;
+    }
+    #conf .banner.ok {
+      background: rgba(16, 185, 129, 0.13);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #a7f3d0;
+    }
+    #conf .banner.bad {
+      background: rgba(239, 68, 68, 0.13);
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+    }
+    #conf .lesson-box {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.14), rgba(34, 211, 238, 0.08));
+      border: 1px solid rgba(168, 85, 247, 0.36);
+      border-radius: 13px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    #conf .lesson-box strong {
+      color: #e9d5ff;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    #conf .lesson-box p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.48;
+      color: #d7e0fb;
+    }
+    #conf .lesson-box p.sub {
+      color: #9fb0db;
+      font-size: 12.2px;
+    }
+
+    #conf .replay-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+      gap: 14px;
+      align-items: stretch;
+    }
+    @media (max-width: 820px) {
+      #conf .replay-grid { grid-template-columns: 1fr; }
+    }
+    #conf .replay-chart-box {
+      background: #080a16;
+      border: 1px solid #1e2547;
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #conf .replay-chart-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #9aa7c9;
+    }
+    #conf .replay-chart-top strong { color: #f3f6ff; }
+    #conf .replay-chart-box svg {
+      width: 100%;
+      height: 196px;
+      display: block;
+    }
+    #conf .replay-summary {
+      background: #13172e;
+      border: 1px solid #242b52;
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    #conf .delta-pills {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    #conf .delta-pill {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid #2a335e;
+      background: #181e3b;
+      color: #cbd5f5;
+    }
+    #conf .delta-pill.plus {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #6ee7b7;
+    }
+    #conf .delta-pill.minus {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fca5a5;
+    }
+    #conf .replay-note {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #d6dff9;
+      margin: 0;
+    }
+    #conf .replay-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    #conf .unlock-toast {
+      background: linear-gradient(90deg, rgba(124, 58, 237, 0.25), rgba(34, 211, 238, 0.2));
+      border: 1px solid #22d3ee;
+      color: #ecfeff;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* ================= Neon Casino Slot Cabinet ================= */
+    #conf .sound-toggle {
+      appearance: none; cursor: pointer; font: 600 12.5px system-ui;
+      background: #12152a; border: 1px solid #242a4d; border-radius: 12px;
+      padding: 7px 12px; color: #cbd5f5; white-space: nowrap;
+    }
+    #conf .sound-toggle[aria-pressed="true"] { border-color: rgba(250, 204, 21, 0.55); color: #fde68a; background: #1a1830; }
+    #conf .slot-cabinet {
+      position: relative;
+      margin-bottom: 18px;
+      padding: 18px 20px 20px 24px;
+      border-radius: 24px;
+      background:
+        radial-gradient(ellipse at 50% -10%, rgba(168, 85, 247, 0.28), transparent 55%),
+        linear-gradient(180deg, #15102a 0%, #0b0b1c 40%, #08091a 100%);
+      border: 2px solid #3b2a6e;
+      box-shadow:
+        0 0 0 4px #0a0a18,
+        0 0 0 6px rgba(250, 204, 21, 0.35),
+        0 0 34px rgba(124, 58, 237, 0.35),
+        inset 0 0 40px rgba(124, 58, 237, 0.12);
+    }
+    #conf .slot-bulbs {
+      position: absolute; inset: 6px; border-radius: 19px; pointer-events: none;
+    }
+    #conf .slot-bulbs i {
+      position: absolute; width: 7px; height: 7px; border-radius: 50%;
+      background: #6b5a1e; box-shadow: 0 0 0 1px #2a2240;
+      animation: conf-chase 1.6s linear infinite;
+    }
+    #conf .slot-bulbs i.side { background: #3b2f66; }
+    @keyframes conf-chase {
+      0%, 22% { background: #fde047; box-shadow: 0 0 9px 2px rgba(253, 224, 71, 0.75); }
+      30%, 100% { background: #4a3d6e; box-shadow: 0 0 0 1px #2a2240; }
+    }
+    #conf .slot-marquee {
+      position: relative;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 10px 16px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #120d26, #0a0a1a);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      box-shadow: inset 0 0 18px rgba(250, 204, 21, 0.08), 0 0 14px rgba(168, 85, 247, 0.25);
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+    #conf .slot-marquee .mq-title {
+      font-size: 14px; font-weight: 900; letter-spacing: 2.4px; text-transform: uppercase;
+      background: linear-gradient(90deg, #fde047, #f59e0b 45%, #fde68a);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      white-space: nowrap;
+    }
+    #conf .slot-marquee .mq-status {
+      font-size: 12.5px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase;
+      color: #67e8f9; text-align: right; min-width: 0;
+    }
+    #conf .slot-marquee.jackpot {
+      animation: conf-jackpot 0.9s ease-in-out 3;
+    }
+    #conf .slot-marquee.jackpot .mq-status {
+      color: #fde047;
+      text-shadow: 0 0 10px rgba(253, 224, 71, 0.8), 0 0 22px rgba(168, 85, 247, 0.7);
+      font-size: 14px;
+    }
+    @keyframes conf-jackpot {
+      0%, 100% { box-shadow: inset 0 0 18px rgba(250, 204, 21, 0.08), 0 0 10px rgba(168, 85, 247, 0.25); }
+      50% { box-shadow: inset 0 0 26px rgba(250, 204, 21, 0.3), 0 0 28px rgba(250, 204, 21, 0.55); }
+    }
+    #conf .slot-body { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 14px; align-items: stretch; }
+    #conf .slot-window {
+      position: relative;
+      padding: 12px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #05060f, #0a0b1a 50%, #05060f);
+      border: 2px solid #2a2350;
+      box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(34, 211, 238, 0.18);
+    }
+    #conf .slot-cabinet .reels-grid { margin-bottom: 0; gap: 0; }
+    #conf .slot-cabinet .reel-card {
+      position: relative;
+      border-radius: 0;
+      border-width: 0 1px 0 0;
+      border-style: solid;
+      border-color: #2d2655;
+      background: linear-gradient(180deg, #0c0e1f, #10132a 50%, #0c0e1f);
+      padding: 12px 12px 12px;
+    }
+    #conf .slot-cabinet .reel-card:first-child { border-radius: 10px 0 0 10px; }
+    #conf .slot-cabinet .reel-card:last-child { border-right-width: 0; border-radius: 0 10px 10px 0; }
+    #conf .slot-cabinet .reel-card.cond-bullish,
+    #conf .slot-cabinet .reel-card.cond-bearish,
+    #conf .slot-cabinet .reel-card.cond-neutral { box-shadow: none; }
+    #conf .slot-cabinet .reel-card.lock-bullish { animation: conf-lock-green 0.7s ease-out; }
+    #conf .slot-cabinet .reel-card.lock-bearish { animation: conf-lock-red 0.7s ease-out; }
+    #conf .slot-cabinet .reel-card.lock-neutral { animation: conf-lock-amber 0.7s ease-out; }
+    @keyframes conf-lock-green { 0% { box-shadow: inset 0 0 0 2px #34d399, inset 0 0 30px rgba(52, 211, 153, 0.5); } 100% { box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.35); } }
+    @keyframes conf-lock-red { 0% { box-shadow: inset 0 0 0 2px #f87171, inset 0 0 30px rgba(248, 113, 113, 0.5); } 100% { box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.35); } }
+    @keyframes conf-lock-amber { 0% { box-shadow: inset 0 0 0 2px #fbbf24, inset 0 0 30px rgba(251, 191, 36, 0.5); } 100% { box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.3); } }
+    #conf .slot-cabinet .chart-frame {
+      position: relative;
+      height: 146px;
+      padding: 0;
+      background: radial-gradient(ellipse at 50% 50%, #0b0e20 40%, #05060e 100%);
+      border-color: #232a4d;
+      box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.7);
+    }
+    #conf .slot-cabinet .chart-frame::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+      background: linear-gradient(180deg, rgba(2, 3, 10, 0.92) 0%, rgba(2, 3, 10, 0.35) 16%, transparent 36%, transparent 64%, rgba(2, 3, 10, 0.35) 84%, rgba(2, 3, 10, 0.92) 100%);
+    }
+    #conf .reel-strip { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+    #conf .reel-face { height: 144px; display: flex; align-items: center; padding: 6px; }
+    #conf .slot-cabinet .chart-frame svg { height: 132px; }
+    #conf .reel-strip.rolling { filter: blur(1.6px) brightness(1.08); }
+    #conf .reel-card.settling .reel-strip { animation: conf-settle 0.38s cubic-bezier(.3, 1.6, .5, 1); }
+    @keyframes conf-settle { 0% { transform: translateY(-9px); } 60% { transform: translateY(4px); } 100% { transform: translateY(0); } }
+    #conf .reel-card.spinning .cond-badge { opacity: 0.6; }
+    #conf .slot-divider-glow { display: none; }
+
+    /* Spin controls + lever */
+    #conf .slot-controls {
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 8px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #120e26, #090a18);
+      border: 1px solid #2f2760;
+      box-shadow: inset 0 0 18px rgba(124, 58, 237, 0.15);
+    }
+    #conf button.spin-btn {
+      appearance: none; cursor: pointer;
+      width: 92px; height: 92px; border-radius: 50%;
+      border: 3px solid #fde047;
+      background: radial-gradient(circle at 35% 30%, #c026d3, #7c3aed 45%, #3b1278 100%);
+      color: #fff7d6;
+      font: 900 15px system-ui; letter-spacing: 1px; line-height: 1.1;
+      box-shadow: 0 6px 0 #3b1278, 0 0 22px rgba(192, 38, 211, 0.55), inset 0 2px 6px rgba(255, 255, 255, 0.18);
+      display: grid; place-items: center; text-align: center;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    #conf button.spin-btn:hover:enabled { transform: translateY(-2px); }
+    #conf button.spin-btn:active:enabled { transform: translateY(4px); box-shadow: 0 2px 0 #3b1278, 0 0 16px rgba(192, 38, 211, 0.5); }
+    #conf button.spin-btn:disabled { cursor: default; filter: saturate(0.55) brightness(0.75); }
+    #conf button.spin-btn small { display: block; font-size: 9.5px; letter-spacing: 0.6px; color: #fde68a; font-weight: 700; margin-top: 3px; }
+    #conf .lever {
+      position: relative; width: 64px; height: 150px; cursor: pointer;
+      background: transparent; border: 0; padding: 0;
+      appearance: none;
+    }
+    #conf .lever:disabled { cursor: default; }
+    #conf .lever .lever-base {
+      position: absolute; left: 50%; top: 62px; width: 30px; height: 30px; margin-left: -15px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #3a3168, #15122c 70%);
+      border: 2px solid #facc15; box-shadow: 0 0 10px rgba(250, 204, 21, 0.35);
+    }
+    #conf .lever .lever-arm {
+      position: absolute; left: 50%; top: 12px; width: 8px; height: 64px; margin-left: -4px;
+      transform-origin: 50% 100%;
+      transform: rotate(0deg);
+      border-radius: 6px;
+      background: linear-gradient(90deg, #6b7280, #e5e7eb 45%, #4b5563);
+      transition: transform 0.18s cubic-bezier(.3, .7, .4, 1);
+    }
+    #conf .lever .lever-knob {
+      position: absolute; left: 50%; top: -12px; width: 26px; height: 26px; margin-left: -13px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fb7185, #dc2626 55%, #7f1d1d);
+      border: 2px solid #fecaca;
+      box-shadow: 0 0 12px rgba(248, 113, 113, 0.6);
+    }
+    #conf .lever.pulled .lever-arm { transform: rotate(180deg); transition: transform 0.16s ease-in; }
+    #conf .lever .lever-hint {
+      position: absolute; left: 0; right: 0; bottom: -2px; text-align: center;
+      font: 700 9.5px system-ui; letter-spacing: 0.8px; color: #fde68a; text-transform: uppercase;
+    }
+
+    /* Floating credit popups + confetti */
+    #conf .fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 9990; overflow: hidden; }
+    #conf .credit-pop {
+      position: absolute; transform: translate(-50%, 0);
+      padding: 6px 12px 6px 10px; border-radius: 999px;
+      font: 900 15px system-ui; white-space: nowrap;
+      background: #14102a; border: 1px solid currentColor;
+      display: inline-flex; align-items: center; gap: 6px;
+      animation: conf-pop 1.5s ease-out forwards;
+    }
+    #conf .credit-pop::before { content: "✦"; font-size: 13px; }
+    #conf .credit-pop.plus { color: #6ee7b7; box-shadow: 0 0 16px rgba(52, 211, 153, 0.45); }
+    #conf .credit-pop.minus { color: #fca5a5; box-shadow: 0 0 16px rgba(248, 113, 113, 0.45); }
+    @keyframes conf-pop {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.7); }
+      15% { opacity: 1; transform: translate(-50%, -4px) scale(1.12); }
+      30% { transform: translate(-50%, -14px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -70px) scale(0.95); }
+    }
+    #conf .spark {
+      position: absolute; width: 7px; height: 11px; border-radius: 2px;
+      animation: conf-spark 1.25s cubic-bezier(.2, .7, .4, 1) forwards;
+    }
+    @keyframes conf-spark {
+      0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
+      100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.6); }
+    }
+    @media (max-width: 900px) {
+      #conf .slot-body { grid-template-columns: 1fr; }
+      #conf .slot-controls { flex-direction: row; }
+      #conf .lever { height: 120px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #conf .slot-bulbs i, #conf .slot-marquee.jackpot, #conf .reel-card.settling .reel-strip,
+      #conf .slot-cabinet .reel-card[class*="lock-"], #conf .credit-pop { animation: none !important; }
+      #conf .reel-strip.rolling { filter: none; }
+      #conf .lever .lever-arm { transition: none; }
+    }
+  </style>
+</head>
+<body data-page="games">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0f5c56"/>
+          <path d="M8 22.5 V11.5 L16 8 L24 11.5 V22.5 L16 26 Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M16 8 V26" stroke="#fff" stroke-width="1.8"/>
+          <path d="M11 16.5 H14.2 M17.8 15 H21" stroke="#d7f3ef" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span>TSC Tools</span>
+      </a>
+      <nav id="site-menu" class="site-menu" aria-label="Primary">
+        <a class="menu-link journal-drawer" href="../journal/?nav=36" data-nav="journal">Journal</a>
+        <a class="menu-link" href="../" data-nav="hub">Dashboard</a>
+        <a class="menu-link" href="../news/" data-nav="news">News</a>
+        <a class="menu-link" id="courses-btn" href="../trading-class/">Trading Academy</a>
+        <a class="menu-link" href="../studies/" data-nav="studies">Strategy Studies</a>
+        <a class="menu-link" href="../trading-class/#/glossary">Dictionary</a>
+        <a class="menu-link" href="../trading-class/#/progress">My Progress</a>
+        <div class="menu-item menu-more">
+          <button type="button" class="menu-btn" id="more-btn" aria-expanded="false" aria-controls="more-panel">Tools</button>
+          <div id="more-panel" class="submenu" hidden>
+            <a href="../calculator/" data-nav="calculator">Position calculator</a>
+            <a href="../backtest/" data-nav="backtest">Replay backtest</a>
+            <a href="../meme-screener/" data-nav="tape">Hype Tape</a>
+            <a href="../meme-coins/" data-nav="pit">Meme Pit</a>
+          </div>
+        </div>
+      </nav>
+      <a class="journal-nav" href="../journal/?nav=36" data-nav="journal">Journal<span class="journal-nav-count" id="journal-nav-count" hidden></span></a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle-box" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="sr-only" id="nav-toggle-label">Open menu</span>
+      </button>
+    </div>
+  </header>
+  <div class="nav-backdrop" id="nav-backdrop" hidden></div>
+
+  <main id="content">
+    <section id="conf">
+      <div class="arena">
+        <div class="top-row">
+          <div class="title-wrap">
+            <a class="back-link" href="./">← All Trading Games</a>
+            <div class="heading-line">
+              <h1><em>Confluence</em></h1>
+              <span class="mode-pill">Beginner · Visual Reels</span>
+            </div>
+          </div>
+          <div class="stats-strip">
+            <div class="stat-chip credits">✦ Credits <strong id="stat-credits">0</strong></div>
+            <div class="stat-chip">Accuracy <strong id="stat-accuracy">—</strong></div>
+            <div class="stat-chip">Streak <strong id="stat-streak">0</strong></div>
+            <div class="stat-chip">Unlocked <strong id="stat-unlocked">3 / 7</strong></div>
+            <button type="button" class="sound-toggle" id="sound-toggle" aria-pressed="false">🔇 Sound Off</button>
+          </div>
+        </div>
+
+        <div class="unlock-bar" aria-label="Indicator unlock progression">
+          <div class="unlock-head">
+            <span id="unlock-label"><strong>Starter Trio Active:</strong> Master <strong>5</strong> accurate reads to unlock <strong>Volume</strong>.</span>
+            <div class="unlock-track" aria-hidden="true"><div class="unlock-fill" id="unlock-fill"></div></div>
+          </div>
+          <div class="unlock-pills" id="unlock-pills"></div>
+        </div>
+
+        <div id="unlock-toast" class="unlock-toast" hidden></div>
+
+        <div class="slot-cabinet" id="slot-cabinet" aria-label="Confluence slot cabinet">
+          <div class="slot-bulbs" id="slot-bulbs" aria-hidden="true"></div>
+          <div class="slot-marquee" id="slot-marquee">
+            <span class="mq-title">★ Confluence Jackpot ★</span>
+            <span class="mq-status" id="mq-status">Reel status · Ready to spin</span>
+          </div>
+          <div class="slot-body">
+            <div class="slot-window">
+              <div class="reels-grid" id="reels-grid" aria-live="polite"></div>
+            </div>
+            <div class="slot-controls">
+              <button type="button" class="spin-btn" id="spin-btn" title="Spin the reels (Space)"><span>SPIN<small>SPACE</small></span></button>
+              <button type="button" class="lever" id="slot-lever" aria-label="Pull lever to spin">
+                <span class="lever-arm"><span class="lever-knob"></span></span>
+                <span class="lever-base"></span>
+                <span class="lever-hint">Pull</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 1: Signal Read -->
+        <div class="stage-panel" id="step1-panel">
+          <div class="stage-head">
+            <div class="stage-step">
+              <span class="step-num">1</span>
+              <span>What do the combined indicator charts show?</span>
+            </div>
+            <span class="rule-tag">Wrong 1st answer: −5 Credits · Keys 1 / 2 / 3</span>
+          </div>
+          <div class="choice-row" id="signal-choices">
+            <button type="button" class="action-btn btn-bull" data-signal="bullish">
+              <span>Bullish</span>
+              <small>Indicators align upward</small>
+            </button>
+            <button type="button" class="action-btn btn-bear" data-signal="bearish">
+              <span>Bearish</span>
+              <small>Indicators align downward</small>
+            </button>
+            <button type="button" class="action-btn btn-mixed" data-signal="mixed">
+              <span>Mixed</span>
+              <small>Conflicting or neutral</small>
+            </button>
+          </div>
+          <div id="step1-feedback" class="banner" hidden></div>
+          <div id="redundancy-box" class="lesson-box" hidden></div>
+        </div>
+
+        <!-- Step 2: Probability Setup Decision + Replay -->
+        <div class="stage-panel" id="step2-panel" hidden style="margin-top:14px">
+          <div class="stage-head">
+            <div class="stage-step">
+              <span class="step-num">2</span>
+              <span>Probability Check: Is this normally a winning setup?</span>
+            </div>
+            <span class="rule-tag">+1 Credit probability read · +2 Credits replay match</span>
+          </div>
+          <div class="choice-row two-col" id="prob-choices">
+            <button type="button" class="action-btn btn-bull" data-decision="take">
+              <span id="take-label">Take Setup</span>
+              <small>High-probability aligned odds</small>
+            </button>
+            <button type="button" class="action-btn btn-mixed" data-decision="skip">
+              <span>Skip Setup</span>
+              <small>Low-probability / mixed — sit out</small>
+            </button>
+          </div>
+          <div id="prob-feedback" class="banner" hidden></div>
+
+          <div class="replay-grid" id="replay-section" hidden>
+            <div class="replay-chart-box">
+              <div class="replay-chart-top">
+                <strong id="replay-title">Live Candle Replay</strong>
+                <span id="replay-status">Playing bars…</span>
+              </div>
+              <svg id="replay-svg" viewBox="0 0 480 200" role="img" aria-label="Candle replay chart"></svg>
+            </div>
+            <div class="replay-summary">
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <div class="delta-pills" id="delta-pills"></div>
+                <p class="replay-note" id="replay-takeaway"></p>
+                <p class="replay-note" id="replay-lesson" style="color:#a9b6da;font-size:12.3px"></p>
+              </div>
+              <div class="replay-actions">
+                <button type="button" class="action-btn btn-ghost" id="skip-anim-btn">Instant Replay</button>
+                <button type="button" class="action-btn btn-primary" id="next-round-btn" hidden>Spin Again →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="confluence-engine.js?v=1"></script>
+  <script>
+  (function () {
+    "use strict";
+
+    var E = window.ConfluenceEngine;
+    if (!E) return;
+
+    var STORAGE_PREFIX = "tsc-confluence-v1:";
+    var authUser = null;
+    var authClient = null;
+    var state = null;
+    var scenario = null;
+    var step1Result = null;
+    var step2Result = null;
+    var replay = null;
+    var replayResult = null;
+    var replayTimer = null;
+    var replayShownBars = 0;
+    var roundDeltas = [];
+
+    function $(id) { return document.getElementById(id); }
+    function esc(t) {
+      return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    }
+    function wallet() { return window.tscCredits || window.TscCredits || null; }
+    function userKey() { return STORAGE_PREFIX + (authUser && authUser.id ? authUser.id : "guest"); }
+
+    function loadProgress() {
+      var fallback = { mastery: 0, reads: 0, correctReads: 0, streak: 0, enabledExtras: [] };
+      try {
+        var raw = JSON.parse(localStorage.getItem(userKey()) || "null");
+        if (!raw || typeof raw !== "object") return fallback;
+        return {
+          mastery: Math.max(0, Math.floor(Number(raw.mastery) || 0)),
+          reads: Math.max(0, Math.floor(Number(raw.reads) || 0)),
+          correctReads: Math.max(0, Math.floor(Number(raw.correctReads) || 0)),
+          streak: Math.max(0, Math.floor(Number(raw.streak) || 0)),
+          enabledExtras: Array.isArray(raw.enabledExtras) ? raw.enabledExtras : []
+        };
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function saveProgress() {
+      try { localStorage.setItem(userKey(), JSON.stringify(state)); } catch (e) {}
+    }
+
+    function currentCredits() {
+      var w = wallet();
+      if (!w) return 0;
+      return w.get(authUser && authUser.id ? authUser.id : null);
+    }
+
+    async function applyAccountCredit(delta, reason, stepTag) {
+      if (!delta) return { applied: 0, balance: currentCredits() };
+      var roundStepId = scenario.roundId + ":" + stepTag;
+      var uid = authUser && authUser.id ? authUser.id : null;
+      var w = wallet();
+
+      if (authClient && uid && typeof authClient.rpc === "function") {
+        try {
+          var res = await authClient.rpc("confluence_credit_delta", {
+            p_delta: delta,
+            p_reason: reason,
+            p_round_id: roundStepId
+          });
+          if (res && !res.error && res.data && res.data.credits != null) {
+            if (w) w.syncFromServer(res.data.credits, res.data.bank_returned, uid);
+            renderStats();
+            return { applied: Number(res.data.applied) || 0, balance: Number(res.data.credits) };
+          }
+        } catch (e) {
+          // Fall back cleanly to local wallet persistence before migration or while offline.
+        }
+      }
+
+      if (w && typeof w.applyDelta === "function") {
+        var r = w.applyDelta({ id: roundStepId, delta: delta, reason: reason, user: uid });
+        renderStats();
+        return { applied: r.applied, balance: r.balance };
+      }
+      if (w) {
+        if (delta > 0) w.earn(delta, uid, reason);
+        renderStats();
+      }
+      return { applied: delta, balance: currentCredits() };
+    }
+
+    function renderStats() {
+      $("stat-credits").textContent = currentCredits().toLocaleString();
+      var acc = state.reads > 0 ? Math.round((state.correctReads / state.reads) * 100) + "%" : "—";
+      $("stat-accuracy").textContent = acc;
+      $("stat-streak").textContent = String(state.streak);
+      var prog = E.getUnlockProgress(state.mastery);
+      $("stat-unlocked").textContent = prog.unlocked.length + " / " + prog.total;
+    }
+
+    function renderUnlockBar() {
+      var prog = E.getUnlockProgress(state.mastery);
+      var activeIds = E.resolveActiveIndicatorIds(state.mastery, state.enabledExtras);
+      $("unlock-fill").style.width = prog.progressPct + "%";
+
+      if (prog.nextIndicator) {
+        $("unlock-label").innerHTML =
+          "<strong>Beginner Mastery:</strong> " +
+          prog.mastery + " accurate reads · <strong>" + prog.remaining +
+          " more</strong> to unlock <strong>" + esc(prog.nextIndicator.name) + "</strong>";
+      } else {
+        $("unlock-label").innerHTML =
+          "<strong>All 7 Indicators Unlocked!</strong> Toggle optional indicators below to expand your reel set.";
+      }
+
+      var pillsEl = $("unlock-pills");
+      pillsEl.innerHTML = E.INDICATORS.map(function (ind) {
+        var unlocked = prog.unlockedIds.indexOf(ind.id) !== -1;
+        var active = activeIds.indexOf(ind.id) !== -1;
+        if (ind.starter) {
+          return '<button type="button" class="ind-pill starter" disabled>' +
+            esc(ind.name) + ' <small>Starter</small></button>';
+        }
+        if (unlocked) {
+          return '<button type="button" class="ind-pill unlocked' + (active ? ' active' : '') + '" data-toggle-ind="' + esc(ind.id) + '">' +
+            esc(ind.name) + ' <small>' + (active ? 'ON' : 'OFF') + '</small></button>';
+        }
+        return '<button type="button" class="ind-pill locked" disabled>🔒 ' +
+          esc(ind.name) + ' <small>' + ind.unlockAt + ' reads</small></button>';
+      }).join("");
+
+      pillsEl.querySelectorAll("[data-toggle-ind]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var id = btn.getAttribute("data-toggle-ind");
+          var idx = state.enabledExtras.indexOf(id);
+          if (idx === -1) state.enabledExtras.push(id);
+          else state.enabledExtras.splice(idx, 1);
+          saveProgress();
+          renderUnlockBar();
+          if (!step1Result) startNewRound();
+        });
+      });
+    }
+
+    /* ---------------- SVG Chart Renderers for Each Reel ---------------- */
+    function mapY(val, minV, maxV, top, bottom) {
+      var span = Math.max(0.0001, maxV - minV);
+      return +(bottom - ((val - minV) / span) * (bottom - top)).toFixed(1);
+    }
+
+    function polylinePoints(arr, minV, maxV, left, right, top, bottom) {
+      var step = (right - left) / Math.max(1, arr.length - 1);
+      return arr.map(function (v, i) {
+        return (left + i * step).toFixed(1) + "," + mapY(v, minV, maxV, top, bottom);
+      }).join(" ");
+    }
+
+    function renderReelSvg(reel) {
+      var c = reel.chart;
+      var W = 280, H = 132;
+      var grid =
+        '<line x1="12" y1="30" x2="268" y2="30" stroke="#181f3d" stroke-width="1"/>' +
+        '<line x1="12" y1="66" x2="268" y2="66" stroke="#181f3d" stroke-width="1"/>' +
+        '<line x1="12" y1="102" x2="268" y2="102" stroke="#181f3d" stroke-width="1"/>';
+
+      if (c.chartType === "ema") {
+        var step = 240 / c.candles.length;
+        var bars = c.candles.map(function (bar, i) {
+          var x = 20 + i * step + step * 0.5;
+          var yH = mapY(bar.h, 5, 95, 12, 120);
+          var yL = mapY(bar.l, 5, 95, 12, 120);
+          var yO = mapY(bar.o, 5, 95, 12, 120);
+          var yC = mapY(bar.c, 5, 95, 12, 120);
+          var up = bar.c >= bar.o;
+          var col = up ? "#34d399" : "#f87171";
+          var top = Math.min(yO, yC);
+          var bh = Math.max(3, Math.abs(yC - yO));
+          return '<line x1="' + x.toFixed(1) + '" y1="' + yH + '" x2="' + x.toFixed(1) + '" y2="' + yL + '" stroke="' + col + '" stroke-width="1.4"/>' +
+            '<rect x="' + (x - 4.5).toFixed(1) + '" y="' + top.toFixed(1) + '" width="9" height="' + bh.toFixed(1) + '" rx="1.5" fill="' + col + '"/>';
+        }).join("");
+        var emaPts = c.ema.map(function (v, i) {
+          var x = 20 + i * step + step * 0.5;
+          return x.toFixed(1) + "," + mapY(v, 5, 95, 12, 120);
+        }).join(" ");
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-label="EMA chart">' +
+          grid + bars +
+          '<polyline points="' + emaPts + '" fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '<text x="14" y="18" fill="#67e8f9" font-size="10" font-weight="700">EMA 9</text>' +
+          '</svg>';
+      }
+
+      if (c.chartType === "macd") {
+        var zeroY = 66;
+        var stepM = 244 / c.hist.length;
+        var histBars = c.hist.map(function (v, i) {
+          var x = 18 + i * stepM + 3;
+          var y = mapY(v, -22, 22, 14, 118);
+          var top = Math.min(zeroY, y);
+          var h = Math.max(2, Math.abs(y - zeroY));
+          var col = v >= 0 ? "rgba(52,211,153,0.68)" : "rgba(248,113,113,0.68)";
+          return '<rect x="' + x.toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + Math.max(5, stepM - 6).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="1.5" fill="' + col + '"/>';
+        }).join("");
+        var fastPts = polylinePoints(c.fast, -22, 22, 24, 256, 14, 118);
+        var slowPts = polylinePoints(c.slow, -22, 22, 24, 256, 14, 118);
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-label="MACD chart">' +
+          grid +
+          '<line x1="12" y1="' + zeroY + '" x2="268" y2="' + zeroY + '" stroke="#475569" stroke-dasharray="4 4" stroke-width="1.2"/>' +
+          histBars +
+          '<polyline points="' + slowPts + '" fill="none" stroke="#fbbf24" stroke-width="1.9" stroke-linecap="round"/>' +
+          '<polyline points="' + fastPts + '" fill="none" stroke="#22d3ee" stroke-width="2.3" stroke-linecap="round"/>' +
+          '<text x="14" y="18" fill="#67e8f9" font-size="9.5" font-weight="700">MACD</text>' +
+          '<text x="54" y="18" fill="#fcd34d" font-size="9.5" font-weight="700">Signal</text>' +
+          '<text x="258" y="' + (zeroY - 4) + '" fill="#94a3b8" font-size="9" text-anchor="end">0</text>' +
+          '</svg>';
+      }
+
+      if (c.chartType === "rsi") {
+        var y70 = mapY(70, 10, 90, 14, 118);
+        var y50 = mapY(50, 10, 90, 14, 118);
+        var y30 = mapY(30, 10, 90, 14, 118);
+        var pts = polylinePoints(c.values, 10, 90, 22, 248, 14, 118);
+        var lastY = mapY(c.latest, 10, 90, 14, 118);
+        var strokeCol = c.latest >= 55 ? "#34d399" : c.latest <= 45 ? "#f87171" : "#a855f7";
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-label="RSI chart">' +
+          '<rect x="14" y="' + y70 + '" width="236" height="' + (y30 - y70).toFixed(1) + '" fill="rgba(124,58,237,0.08)"/>' +
+          '<line x1="14" y1="' + y70 + '" x2="250" y2="' + y70 + '" stroke="#f87171" stroke-opacity="0.55" stroke-dasharray="4 4"/>' +
+          '<line x1="14" y1="' + y50 + '" x2="250" y2="' + y50 + '" stroke="#64748b" stroke-dasharray="3 4"/>' +
+          '<line x1="14" y1="' + y30 + '" x2="250" y2="' + y30 + '" stroke="#34d399" stroke-opacity="0.55" stroke-dasharray="4 4"/>' +
+          '<text x="268" y="' + (y70 + 3) + '" fill="#fca5a5" font-size="9.5" text-anchor="end">70</text>' +
+          '<text x="268" y="' + (y50 + 3) + '" fill="#94a3b8" font-size="9.5" text-anchor="end">50</text>' +
+          '<text x="268" y="' + (y30 + 3) + '" fill="#6ee7b7" font-size="9.5" text-anchor="end">30</text>' +
+          '<polyline points="' + pts + '" fill="none" stroke="' + strokeCol + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '<circle cx="248" cy="' + lastY + '" r="4" fill="' + strokeCol + '"/>' +
+          '<text x="16" y="18" fill="#d8b4fe" font-size="10" font-weight="700">RSI ' + Math.round(c.latest) + '</text>' +
+          '</svg>';
+      }
+
+      if (c.chartType === "volume") {
+        var stepV = 244 / c.bars.length;
+        var yAvg = mapY(c.avgLine, 0, 100, 16, 120);
+        var vBars = c.bars.map(function (b, i) {
+          var x = 18 + i * stepV + 2.5;
+          var y = mapY(b.v, 0, 100, 16, 120);
+          var col = b.up ? "rgba(52,211,153,0.78)" : "rgba(248,113,113,0.78)";
+          return '<rect x="' + x.toFixed(1) + '" y="' + y + '" width="' + Math.max(5, stepV - 5).toFixed(1) + '" height="' + (120 - y).toFixed(1) + '" rx="1.5" fill="' + col + '"/>';
+        }).join("");
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-label="Volume chart">' +
+          grid + vBars +
+          '<line x1="14" y1="' + yAvg + '" x2="266" y2="' + yAvg + '" stroke="#22d3ee" stroke-dasharray="5 4" stroke-width="1.6"/>' +
+          '<text x="264" y="' + (yAvg - 4) + '" fill="#67e8f9" font-size="9.5" text-anchor="end">AVG</text>' +
+          '</svg>';
+      }
+
+      if (c.chartType === "vwap") {
+        var pPts = polylinePoints(c.price, 5, 95, 18, 262, 14, 118);
+        var vPts = polylinePoints(c.vwap, 5, 95, 18, 262, 14, 118);
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-label="VWAP chart">' +
+          grid +
+          '<polyline points="' + vPts + '" fill="none" stroke="#c084fc" stroke-width="2.4" stroke-dasharray="5 3"/>' +
+          '<polyline points="' + pPts + '" fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round"/>' +
+          '<text x="14" y="18" fill="#d8b4fe" font-size="10" font-weight="700">VWAP</text>' +
+          '</svg>';
+      }
+
+      if (c.chartType === "sr") {
+        var yRes = mapY(c.resistance, 5, 95, 14, 118);
+        var ySup = mapY(c.support, 5, 95, 14, 118);
+        var sPts = polylinePoints(c.price, 5, 95, 18, 262, 14, 118);
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-label="Support and Resistance chart">' +
+          '<rect x="12" y="' + (yRes - 7) + '" width="256" height="14" fill="rgba(248,113,113,0.16)"/>' +
+          '<rect x="12" y="' + (ySup - 7) + '" width="256" height="14" fill="rgba(52,211,153,0.16)"/>' +
+          '<line x1="12" y1="' + yRes + '" x2="268" y2="' + yRes + '" stroke="#f87171" stroke-dasharray="4 4"/>' +
+          '<line x1="12" y1="' + ySup + '" x2="268" y2="' + ySup + '" stroke="#34d399" stroke-dasharray="4 4"/>' +
+          '<polyline points="' + sPts + '" fill="none" stroke="#e2e8f0" stroke-width="2.3" stroke-linecap="round"/>' +
+          '<text x="16" y="' + (yRes - 3) + '" fill="#fca5a5" font-size="9.5" font-weight="700">RESISTANCE</text>' +
+          '<text x="16" y="' + (ySup + 12) + '" fill="#6ee7b7" font-size="9.5" font-weight="700">SUPPORT</text>' +
+          '</svg>';
+      }
+
+      // DMI / ADX
+      var pDi = polylinePoints(c.plusDi, 5, 45, 18, 262, 14, 118);
+      var mDi = polylinePoints(c.minusDi, 5, 45, 18, 262, 14, 118);
+      var adxP = polylinePoints(c.adx, 5, 45, 18, 262, 14, 118);
+      var y25 = mapY(25, 5, 45, 14, 118);
+      return '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-label="DMI chart">' +
+        grid +
+        '<line x1="14" y1="' + y25 + '" x2="266" y2="' + y25 + '" stroke="#64748b" stroke-dasharray="4 4"/>' +
+        '<polyline points="' + pDi + '" fill="none" stroke="#34d399" stroke-width="2"/>' +
+        '<polyline points="' + mDi + '" fill="none" stroke="#f87171" stroke-width="2"/>' +
+        '<polyline points="' + adxP + '" fill="none" stroke="#a855f7" stroke-width="2.2"/>' +
+        '<text x="14" y="18" fill="#6ee7b7" font-size="9.5" font-weight="700">+DI</text>' +
+        '<text x="38" y="18" fill="#fca5a5" font-size="9.5" font-weight="700">-DI</text>' +
+        '<text x="60" y="18" fill="#d8b4fe" font-size="9.5" font-weight="700">ADX</text>' +
+        '</svg>';
+    }
+
+
+    /* ================= Casino motion, lever & Web Audio SFX ================= */
+    var reduceMotion = false;
+    try { reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) {}
+    var spinning = false;
+    var spinToken = 0;
+    var spinRafs = [];
+    var spinTimers = [];
+    var SOUND_KEY = "tsc-confluence-sound";
+    var soundOn = false;
+    try { soundOn = localStorage.getItem(SOUND_KEY) === "on"; } catch (e) {}
+    var audioCtx = null;
+
+    function fxLayer() {
+      var layer = $("conf-fx");
+      if (!layer) {
+        layer = document.createElement("div");
+        layer.id = "conf-fx";
+        layer.className = "fx-layer";
+        layer.setAttribute("aria-hidden", "true");
+        $("conf").appendChild(layer);
+      }
+      return layer;
+    }
+
+    function ctx() {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        try { audioCtx = new AC(); } catch (e) { return null; }
+      }
+      if (audioCtx.state === "suspended") { try { audioCtx.resume(); } catch (e) {} }
+      return audioCtx;
+    }
+
+    function tone(freq, dur, type, gain, delay, slideTo) {
+      if (!soundOn) return;
+      var ac = ctx();
+      if (!ac) return;
+      var t0 = ac.currentTime + (delay || 0);
+      var osc = ac.createOscillator();
+      var g = ac.createGain();
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(freq, t0);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(gain || 0.06, t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(g); g.connect(ac.destination);
+      osc.start(t0); osc.stop(t0 + dur + 0.02);
+    }
+
+    var SFX = {
+      tick: function () { tone(1500 + Math.random() * 300, 0.035, "square", 0.018); },
+      lever: function () { tone(220, 0.16, "sawtooth", 0.05, 0, 90); },
+      lock: function () { tone(140, 0.14, "triangle", 0.09, 0, 60); tone(900, 0.05, "square", 0.02, 0.01); },
+      win: function () { [784, 988, 1319, 1568].forEach(function (f, i) { tone(f, 0.22, "sine", 0.06, i * 0.09); }); },
+      buzz: function () { tone(160, 0.32, "sawtooth", 0.06, 0, 95); },
+      coin: function () { tone(1319, 0.09, "square", 0.035); tone(1760, 0.2, "square", 0.035, 0.08); }
+    };
+
+    function paintSoundToggle() {
+      var b = $("sound-toggle");
+      if (!b) return;
+      b.setAttribute("aria-pressed", soundOn ? "true" : "false");
+      b.textContent = soundOn ? "🔊 Sound On" : "🔇 Sound Off";
+    }
+
+    function buildBulbs() {
+      var box = $("slot-bulbs");
+      var cab = $("slot-cabinet");
+      if (!box || !cab) return;
+      var w = cab.clientWidth || 1000, h = cab.clientHeight || 420;
+      box.style.inset = "0";
+      var out = [];
+      var nx = Math.max(6, Math.floor((w - 40) / 34));
+      var ny = Math.max(3, Math.floor((h - 40) / 34));
+      var k = 0;
+      for (var i = 0; i <= nx; i++) {
+        var x = 16 + (w - 32) * i / nx;
+        out.push('<i style="left:' + x.toFixed(1) + 'px;top:5px;animation-delay:' + (-(k++) * 0.11).toFixed(2) + 's"></i>');
+        out.push('<i style="left:' + x.toFixed(1) + 'px;bottom:5px;animation-delay:' + (-(k++) * 0.11).toFixed(2) + 's"></i>');
+      }
+      for (var j = 1; j < ny; j++) {
+        var y = 16 + (h - 32) * j / ny;
+        out.push('<i class="side" style="left:5px;top:' + y.toFixed(1) + 'px;animation-delay:' + (-(k++) * 0.11).toFixed(2) + 's"></i>');
+        out.push('<i class="side" style="right:5px;top:' + y.toFixed(1) + 'px;animation-delay:' + (-(k++) * 0.11).toFixed(2) + 's"></i>');
+      }
+      box.innerHTML = out.join("");
+    }
+
+    function creditPop(delta, anchor) {
+      if (!delta) return;
+      var layer = fxLayer();
+      var el = anchor || $("stat-credits");
+      var r = el.getBoundingClientRect();
+      var pop = document.createElement("div");
+      pop.className = "credit-pop " + (delta > 0 ? "plus" : "minus");
+      pop.textContent = (delta > 0 ? "+" : "−") + Math.abs(delta) + " Credit" + (Math.abs(delta) === 1 ? "" : "s");
+      pop.style.left = Math.round(r.left + r.width / 2) + "px";
+      pop.style.top = Math.round(r.bottom + 6) + "px";
+      layer.appendChild(pop);
+      setTimeout(function () { pop.remove(); }, 1700);
+    }
+
+    function sparkleBurst(anchor) {
+      if (reduceMotion) return;
+      var layer = fxLayer();
+      var r = (anchor || $("replay-svg")).getBoundingClientRect();
+      var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      var colors = ["#fde047", "#a855f7", "#22d3ee", "#34d399", "#f472b6"];
+      for (var i = 0; i < 26; i++) {
+        var s = document.createElement("i");
+        s.className = "spark";
+        var ang = Math.random() * Math.PI * 2;
+        var dist = 50 + Math.random() * 110;
+        s.style.left = cx + "px";
+        s.style.top = cy + "px";
+        s.style.background = colors[i % colors.length];
+        s.style.setProperty("--dx", (Math.cos(ang) * dist).toFixed(1) + "px");
+        s.style.setProperty("--dy", (Math.sin(ang) * dist - 30).toFixed(1) + "px");
+        s.style.setProperty("--rot", Math.round(Math.random() * 720 - 360) + "deg");
+        layer.appendChild(s);
+        (function (node) { setTimeout(function () { node.remove(); }, 1400); })(s);
+      }
+    }
+
+    function setMarquee(text, jackpot) {
+      var st = $("mq-status");
+      var mq = $("slot-marquee");
+      if (st) st.textContent = text;
+      if (mq) mq.classList.toggle("jackpot", !!jackpot);
+    }
+
+    function randomDecoyReel(id) {
+      var conds = ["bullish", "bearish", "neutral"];
+      var probe = E.generateScenario({ activeIds: ["ema", "macd", "rsi"] });
+      // Build a decoy chart for this indicator by asking the engine for a fresh scenario.
+      var found = probe.reels.filter(function (r) { return r.id === id; })[0];
+      if (!found) {
+        probe = E.generateScenario({ activeIds: ["ema", "macd", "rsi", id] });
+        found = probe.reels.filter(function (r) { return r.id === id; })[0];
+      }
+      return found || probe.reels[0];
+    }
+
+    function faceHtml(reel) { return '<div class="reel-face">' + renderReelSvg(reel) + "</div>"; }
+
+    function setSpinControls(disabled) {
+      ["spin-btn", "slot-lever"].forEach(function (id) { var b = $(id); if (b) b.disabled = disabled; });
+    }
+
+    function setStep1Enabled(enabled) {
+      $("signal-choices").querySelectorAll("button").forEach(function (btn) { btn.disabled = !enabled; });
+    }
+
+    function pullLeverAnim() {
+      var lv = $("slot-lever");
+      if (!lv) return;
+      lv.classList.add("pulled");
+      setTimeout(function () { lv.classList.remove("pulled"); }, reduceMotion ? 120 : 420);
+    }
+
+    function clearSpinWork() {
+      spinRafs.forEach(function (id) { cancelAnimationFrame(id); });
+      spinTimers.forEach(function (id) { clearTimeout(id); });
+      spinRafs = []; spinTimers = [];
+    }
+
+    function faceHeight() {
+      var f = document.querySelector("#reels-grid .reel-face");
+      return f ? f.getBoundingClientRect().height || 144 : 144;
+    }
+
+    function lockReel(card, reel) {
+      card.classList.remove("spinning");
+      var strip = card.querySelector(".reel-strip");
+      if (strip) {
+        strip.classList.remove("rolling");
+        strip.style.transform = "translateY(0)";
+        strip.innerHTML = faceHtml(reel);
+      }
+      card.classList.add("settling");
+      setTimeout(function () { card.classList.remove("settling"); }, 420);
+      SFX.lock();
+    }
+
+    function finishSpin(token) {
+      if (token !== spinToken) return;
+      spinning = false;
+      var revealed = !!step1Result;
+      renderReels(revealed);
+      var aligned = scenario.signal === "bullish" || scenario.signal === "bearish";
+      if (aligned) {
+        setMarquee(scenario.reels.length + "-OF-A-KIND CONFLUENCE! · ALL " + scenario.signal.toUpperCase(), true);
+      } else {
+        setMarquee("Reels locked · Mixed signals — read each chart", false);
+      }
+      if (!revealed) setStep1Enabled(true);
+      setSpinControls(false);
+      buildBulbs();
+    }
+
+    function runSpin() {
+      clearSpinWork();
+      var token = ++spinToken;
+      spinning = true;
+      setStep1Enabled(false);
+      setSpinControls(true);
+      setMarquee("Spinning reels…", false);
+      var cards = Array.prototype.slice.call($("reels-grid").querySelectorAll(".reel-card"));
+      var H = faceHeight();
+      var decoys = 10;
+
+      if (reduceMotion) {
+        cards.forEach(function (card, i) {
+          spinTimers.push(setTimeout(function () { if (token === spinToken) lockReel(card, scenario.reels[i]); }, 120 * (i + 1)));
+        });
+        spinTimers.push(setTimeout(function () { finishSpin(token); }, 120 * cards.length + 200));
+        return;
+      }
+
+      cards.forEach(function (card, i) {
+        var strip = card.querySelector(".reel-strip");
+        if (!strip) return;
+        var html = faceHtml(scenario.reels[i]);
+        for (var d = 0; d < decoys; d++) html += faceHtml(randomDecoyReel(scenario.reels[i].id));
+        strip.innerHTML = html;
+        strip.classList.add("rolling");
+        card.classList.add("spinning");
+        var start = decoys * H;
+        strip.style.transform = "translateY(" + (-start).toFixed(1) + "px)";
+        var duration = 550 + i * 400 + (cards.length > 3 && i > 2 ? (i - 2) * 60 : 0);
+        var t0 = performance.now();
+        var lastTick = 0;
+        function frame(now) {
+          if (token !== spinToken) return;
+          var p = Math.min(1, (now - t0) / duration);
+          var eased = 1 - Math.pow(1 - p, 3);
+          var y = -start * (1 - eased);
+          strip.style.transform = "translateY(" + y.toFixed(1) + "px)";
+          if (now - lastTick > 70) { lastTick = now; if (i === 0 || i === cards.length - 1) SFX.tick(); }
+          if (p < 1) {
+            spinRafs.push(requestAnimationFrame(frame));
+          } else {
+            lockReel(card, scenario.reels[i]);
+          }
+        }
+        spinRafs.push(requestAnimationFrame(frame));
+      });
+      var last = 550 + (cards.length - 1) * 400 + (cards.length > 3 ? (cards.length - 3) * 60 : 0);
+      spinTimers.push(setTimeout(function () { finishSpin(token); }, last + 460));
+    }
+
+    function pullAndSpin() {
+      if (spinning) return;
+      if (step1Result && !replayResult) return;
+      pullLeverAnim();
+      SFX.lever();
+      if (replayResult) startNewRound();
+      else runSpin();
+    }
+
+    function spinCurrentRound() {
+      if (spinning || step1Result) return;
+      pullLeverAnim();
+      SFX.lever();
+      runSpin();
+    }
+
+    function renderReels(revealed) {
+      var grid = $("reels-grid");
+      grid.className = "reels-grid" + (scenario.reels.length >= 4 ? " cols-4" : "");
+      grid.innerHTML = scenario.reels.map(function (reel) {
+        var condClass = revealed ? " cond-" + reel.condition : "";
+        var badgeHtml = revealed
+          ? '<span class="cond-badge ' + reel.condition + '">' + esc(reel.condition) + '</span>'
+          : '<span class="cond-badge">Read chart</span>';
+        var footerHtml = revealed
+          ? '<div class="reel-explain"><strong>' + esc(reel.status) + '</strong>' + esc(reel.explanation) + '</div>'
+          : '<div class="reel-hint">Inspect the chart visual, then choose Bullish, Bearish, or Mixed below.</div>';
+        return '<article class="reel-card' + condClass + '">' +
+          '<div class="reel-head">' +
+            '<div class="reel-title"><strong>' + esc(reel.name) + '</strong><span>' + esc(reel.subtitle) + '</span></div>' +
+            badgeHtml +
+          '</div>' +
+          '<div class="chart-frame"><div class="reel-strip">' + faceHtml(reel) + '</div></div>' +
+          footerHtml +
+        '</article>';
+      }).join("");
+    }
+
+    function renderReplaySvg(shownCount) {
+      var svg = $("replay-svg");
+      if (!replay) return;
+      var W = 480, H = 200;
+      var all = replay.candles;
+      var lo = Math.min(replay.sl, replay.tp, replay.entry);
+      var hi = Math.max(replay.sl, replay.tp, replay.entry);
+      all.forEach(function (c) { lo = Math.min(lo, c.l); hi = Math.max(hi, c.h); });
+      var pad = (hi - lo) * 0.12 || 2;
+      lo -= pad; hi += pad;
+
+      var yEntry = mapY(replay.entry, lo, hi, 16, 182);
+      var yTp = mapY(replay.tp, lo, hi, 16, 182);
+      var ySl = mapY(replay.sl, lo, hi, 16, 182);
+      var step = 410 / all.length;
+
+      var bars = "";
+      var limit = Math.min(shownCount, all.length);
+      for (var i = 0; i < limit; i++) {
+        var b = all[i];
+        var x = 22 + i * step + step * 0.5;
+        var yH = mapY(b.h, lo, hi, 16, 182);
+        var yL = mapY(b.l, lo, hi, 16, 182);
+        var yO = mapY(b.o, lo, hi, 16, 182);
+        var yC = mapY(b.c, lo, hi, 16, 182);
+        var up = b.c >= b.o;
+        var col = up ? "#34d399" : "#f87171";
+        var top = Math.min(yO, yC);
+        var bh = Math.max(3, Math.abs(yC - yO));
+        bars += '<line x1="' + x.toFixed(1) + '" y1="' + yH + '" x2="' + x.toFixed(1) + '" y2="' + yL + '" stroke="' + col + '" stroke-width="1.6"/>' +
+          '<rect x="' + (x - 6).toFixed(1) + '" y="' + top.toFixed(1) + '" width="12" height="' + bh.toFixed(1) + '" rx="2" fill="' + col + '"/>';
+      }
+
+      var hitMarker = "";
+      if (limit > replay.hitIndex) {
+        var hx = 22 + replay.hitIndex * step + step * 0.5;
+        var hy = replay.outcome === "win" ? yTp : ySl;
+        var hCol = replay.outcome === "win" ? "#34d399" : "#f87171";
+        var hLabel = replay.outcome === "win" ? "TP HIT" : "SL HIT";
+        hitMarker = '<circle cx="' + hx.toFixed(1) + '" cy="' + hy + '" r="6" fill="' + hCol + '" stroke="#070812" stroke-width="2"/>' +
+          '<text x="' + hx.toFixed(1) + '" y="' + (hy - 10) + '" fill="' + hCol + '" font-size="10.5" font-weight="800" text-anchor="middle">' + hLabel + '</text>';
+      }
+
+      svg.innerHTML =
+        '<line x1="16" y1="' + yTp + '" x2="438" y2="' + yTp + '" stroke="#34d399" stroke-dasharray="5 4" stroke-width="1.4"/>' +
+        '<text x="472" y="' + (yTp + 3.5) + '" fill="#6ee7b7" font-size="10" font-weight="700" text-anchor="end">TP</text>' +
+        '<line x1="16" y1="' + yEntry + '" x2="438" y2="' + yEntry + '" stroke="#94a3b8" stroke-dasharray="3 4" stroke-width="1.2"/>' +
+        '<text x="472" y="' + (yEntry + 3.5) + '" fill="#cbd5e1" font-size="10" font-weight="700" text-anchor="end">ENTRY</text>' +
+        '<line x1="16" y1="' + ySl + '" x2="438" y2="' + ySl + '" stroke="#f87171" stroke-dasharray="5 4" stroke-width="1.4"/>' +
+        '<text x="472" y="' + (ySl + 3.5) + '" fill="#fca5a5" font-size="10" font-weight="700" text-anchor="end">SL</text>' +
+        bars + hitMarker;
+    }
+
+    function renderDeltaPills() {
+      $("delta-pills").innerHTML = roundDeltas.map(function (d) {
+        var cls = d.delta > 0 ? " plus" : d.delta < 0 ? " minus" : "";
+        var prefix = d.delta > 0 ? "+" : "";
+        return '<span class="delta-pill' + cls + '">' + prefix + d.delta + " " + esc(d.label) + "</span>";
+      }).join("");
+    }
+
+    function finishReplay() {
+      if (replayTimer) { clearInterval(replayTimer); replayTimer = null; }
+      replayShownBars = replay.candles.length;
+      renderReplaySvg(replayShownBars);
+      $("skip-anim-btn").hidden = true;
+      $("next-round-btn").hidden = false;
+      setSpinControls(false);
+
+      if (replayResult) return;
+      replayResult = E.evaluateReplayDecision(replay, step2Result.decision);
+      $("replay-status").textContent = replay.outcome === "win" ? "Target Hit (Win)" : "Stopped Out / Failed";
+
+      if (replayResult.delta > 0) {
+        roundDeltas.push({ delta: replayResult.delta, label: "replay decision" });
+        applyAccountCredit(replayResult.delta, "replay_decision", "replay");
+        creditPop(replayResult.delta, $("replay-takeaway"));
+        sparkleBurst($("replay-svg"));
+        SFX.win();
+      } else {
+        roundDeltas.push({ delta: 0, label: "replay" });
+      }
+      renderDeltaPills();
+      $("replay-takeaway").textContent = replayResult.takeaway;
+      $("replay-lesson").textContent = replay.note;
+    }
+
+    async function handleStep1(choice) {
+      if (step1Result || spinning) return;
+      var beforeUnlocked = E.getUnlockedIndicators(state.mastery).length;
+      step1Result = E.evaluateFirstRead(scenario, choice);
+
+      state.reads += 1;
+      if (step1Result.correct) {
+        state.correctReads += 1;
+        state.mastery += step1Result.masteryGain;
+        state.streak += 1;
+      } else {
+        state.streak = 0;
+      }
+      saveProgress();
+
+      var afterProg = E.getUnlockProgress(state.mastery);
+      if (afterProg.unlocked.length > beforeUnlocked) {
+        var newly = afterProg.unlocked[afterProg.unlocked.length - 1];
+        var toast = $("unlock-toast");
+        toast.textContent = "Unlocked new indicator: " + newly.name + "! Click its pill above anytime to add it to your reels.";
+        toast.hidden = false;
+      }
+
+      if (step1Result.delta < 0) {
+        roundDeltas.push({ delta: step1Result.delta, label: "wrong first read" });
+        await applyAccountCredit(step1Result.delta, "wrong_first_read", "read");
+        creditPop(-5, $("step1-feedback"));
+        SFX.buzz();
+      } else {
+        SFX.coin();
+      }
+
+      // Highlight Step 1 buttons
+      $("signal-choices").querySelectorAll("button").forEach(function (btn) {
+        btn.disabled = true;
+        var sig = btn.getAttribute("data-signal");
+        if (sig === scenario.signal) btn.classList.add("picked-right");
+        else if (sig === choice && !step1Result.correct) btn.classList.add("picked-wrong");
+      });
+
+      // Reveal individual per-indicator explanations on each reel card
+      renderReels(true);
+      renderUnlockBar();
+      renderStats();
+
+      var fb = $("step1-feedback");
+      fb.className = "banner " + (step1Result.correct ? "ok" : "bad");
+      fb.innerHTML = '<span>' + esc(step1Result.message) + '</span>' +
+        (step1Result.delta < 0 ? '<span class="delta-pill minus">−5 Credits</span>' : '<span class="delta-pill plus">Mastery +1</span>');
+      fb.hidden = false;
+
+      var red = $("redundancy-box");
+      red.innerHTML =
+        '<strong>' + esc(scenario.redundancyNote.headline) + '</strong>' +
+        '<p>' + esc(scenario.redundancyNote.body) + '</p>' +
+        '<p class="sub">' + esc(scenario.redundancyNote.extra) + '</p>';
+      red.hidden = false;
+
+      // Unlock Step 2
+      $("take-label").textContent = scenario.signal === "bearish" ? "Take Short Setup" : scenario.signal === "bullish" ? "Take Long Setup" : "Take Setup";
+      $("step2-panel").hidden = false;
+    }
+
+    async function handleStep2(decision) {
+      if (!step1Result || step2Result) return;
+      step2Result = E.evaluateProbabilityDecision(scenario, decision);
+
+      $("prob-choices").querySelectorAll("button").forEach(function (btn) {
+        btn.disabled = true;
+        var d = btn.getAttribute("data-decision");
+        if (d === step2Result.expectedDecision) btn.classList.add("picked-right");
+        else if (d === decision && !step2Result.correct) btn.classList.add("picked-wrong");
+      });
+
+      setSpinControls(true);
+      if (step2Result.delta > 0) {
+        roundDeltas.push({ delta: step2Result.delta, label: "probability read" });
+        await applyAccountCredit(step2Result.delta, "probability_read", "prob");
+        creditPop(step2Result.delta, $("prob-feedback"));
+        SFX.coin();
+      } else {
+        roundDeltas.push({ delta: 0, label: "probability read" });
+      }
+
+      var pfb = $("prob-feedback");
+      pfb.className = "banner " + (step2Result.correct ? "ok" : "bad");
+      pfb.innerHTML = '<span>' + esc(step2Result.explanation) + '</span>' +
+        (step2Result.delta > 0 ? '<span class="delta-pill plus">+1 Credit</span>' : '<span class="delta-pill">0 Credits</span>');
+      pfb.hidden = false;
+
+      // Launch live candle replay
+      replay = E.generateReplay(scenario);
+      replayResult = null;
+      replayShownBars = 1;
+      $("replay-section").hidden = false;
+      $("skip-anim-btn").hidden = false;
+      $("next-round-btn").hidden = true;
+      $("replay-title").textContent = "Live Candle Replay · " + (replay.direction === "short" ? "Short Bias" : "Long Bias");
+      $("replay-status").textContent = "Replaying price action…";
+      $("replay-takeaway").textContent = "Watching how price actually plays out after the indicator snapshot…";
+      $("replay-lesson").textContent = "";
+      renderDeltaPills();
+      renderReplaySvg(replayShownBars);
+
+      replayTimer = setInterval(function () {
+        replayShownBars += 1;
+        renderReplaySvg(replayShownBars);
+        if (replayShownBars >= replay.candles.length) {
+          finishReplay();
+        }
+      }, 115);
+    }
+
+    function startNewRound(opts) {
+      if (replayTimer) { clearInterval(replayTimer); replayTimer = null; }
+      step1Result = null;
+      step2Result = null;
+      replay = null;
+      replayResult = null;
+      roundDeltas = [];
+
+      var activeIds = E.resolveActiveIndicatorIds(state.mastery, state.enabledExtras);
+      scenario = E.generateScenario(Object.assign({ activeIds: activeIds }, opts || {}));
+
+      $("unlock-toast").hidden = true;
+      $("step1-feedback").hidden = true;
+      $("redundancy-box").hidden = true;
+      $("step2-panel").hidden = true;
+      $("prob-feedback").hidden = true;
+      $("replay-section").hidden = true;
+
+      $("signal-choices").querySelectorAll("button").forEach(function (btn) {
+        btn.disabled = false;
+        btn.classList.remove("picked-right", "picked-wrong");
+      });
+      $("prob-choices").querySelectorAll("button").forEach(function (btn) {
+        btn.disabled = false;
+        btn.classList.remove("picked-right", "picked-wrong");
+      });
+
+      renderReels(false);
+      renderUnlockBar();
+      renderStats();
+      runSpin();
+    }
+
+    // Bind controls
+    $("signal-choices").querySelectorAll("button").forEach(function (btn) {
+      btn.addEventListener("click", function () { handleStep1(btn.getAttribute("data-signal")); });
+    });
+    $("prob-choices").querySelectorAll("button").forEach(function (btn) {
+      btn.addEventListener("click", function () { handleStep2(btn.getAttribute("data-decision")); });
+    });
+    $("skip-anim-btn").addEventListener("click", finishReplay);
+    $("next-round-btn").addEventListener("click", pullAndSpin);
+    $("spin-btn").addEventListener("click", pullAndSpin);
+    $("slot-lever").addEventListener("click", pullAndSpin);
+    $("sound-toggle").addEventListener("click", function () {
+      soundOn = !soundOn;
+      try { localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
+      paintSoundToggle();
+      if (soundOn) SFX.coin();
+    });
+    paintSoundToggle();
+    buildBulbs();
+    window.addEventListener("resize", buildBulbs);
+
+    document.addEventListener("keydown", function (event) {
+      if (event.repeat || event.target.matches("input,textarea,select,[contenteditable]")) return;
+      if (event.key === " " || event.code === "Space") {
+        if (event.target.closest && event.target.closest("button,a")) return;
+        event.preventDefault();
+        pullAndSpin();
+        return;
+      }
+      if (!step1Result) {
+        if (event.key === "1") handleStep1("bullish");
+        else if (event.key === "2") handleStep1("bearish");
+        else if (event.key === "3") handleStep1("mixed");
+      } else if (replayResult && event.key === "Enter") {
+        event.preventDefault();
+        pullAndSpin();
+      }
+    });
+
+    function connectAuth(user, client) {
+      authUser = user || null;
+      authClient = user && client ? client : null;
+      state = loadProgress();
+      renderUnlockBar();
+      renderStats();
+      if (!scenario) startNewRound();
+    }
+
+    document.addEventListener("tsc-auth", function (e) {
+      var d = (e && e.detail) || {};
+      connectAuth(d.user, d.client);
+    });
+
+    if (wallet()) {
+      wallet().onChange(function () { if (state) renderStats(); });
+      window.addEventListener("tsc-credits", function () { if (state) renderStats(); });
+    }
+
+    // Expose safe hook for desktop preview/testing
+    window.ConfluenceGame = {
+      startNewRound: startNewRound,
+      handleStep1: handleStep1,
+      handleStep2: handleStep2,
+      finishReplay: finishReplay,
+      pullAndSpin: pullAndSpin,
+      isSpinning: function () { return spinning; }
+    };
+
+    // Boot immediately (auth event will re-scope if signed in)
+    state = loadProgress();
+    startNewRound();
+  })();
+  </script>
+</body>
+</html>

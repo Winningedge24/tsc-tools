@@ -273,7 +273,7 @@
         seen[href + label] = 1;
         out.push({ label: label, href: href });
       });
-      [["Settings", "settings/"], ["Help", "help/"], ["Signal Rush", "games/signal-rush.html"]].forEach(function (p) {
+      [["Settings", "settings/"], ["Help", "help/"], ["Confluence", "games/confluence.html"], ["Signal Rush", "games/signal-rush.html"]].forEach(function (p) {
         var href = siteHref(p[1]);
         if (!seen[href + p[0]]) out.push({ label: p[0], href: href });
       });
