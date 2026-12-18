@@ -90,3 +90,19 @@ html.tsc-desktop.tp-rift-equipped .site-auth-chip.rift-avatar-equipped:has(.site
 @media (max-width:1000px) { .rift-columns{grid-template-columns:minmax(0,1fr)}.rift-list{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));max-height:none}.rift-stage{min-height:420px}.rift-portal{min-height:280px} }
 @media (max-width:760px) { .rift-shop{padding:14px!important}.rift-portal{min-height:220px}.rift-equipped-frame{border-width:8px 8px 12px!important}.rift-equipped-ornament{display:none!important} html.tsc-desktop.tp-rift-equipped body[data-page="home"] .tp-cc-hello{padding-right:0} }
 @media (prefers-reduced-motion:reduce) { .rift-portal *, .rift-portal *::after { animation:none!important; } }
+
+
+/* Ambient motion is scoped to the Rift collection only; the reveal styles
+   override it during retrieval and the demo. Transform/opacity keep the cost low. */
+.rift-portal:not(.is-drawing):not(.is-revealing) .rift-orbit { animation:rift-idle-orbit 9s linear infinite; }
+.rift-portal:not(.is-drawing):not(.is-revealing) .rift-card { animation:rift-idle-card 3.4s ease-in-out infinite; }
+.rift-portal:not(.is-drawing):not(.is-revealing) .rift-hand { animation:rift-idle-hand 4.8s ease-in-out infinite; }
+.rift-portal:not(.is-drawing):not(.is-revealing) .rift-depth { animation:rift-idle-depth 4s ease-in-out infinite; }
+.rift-portal:not(.is-drawing):not(.is-revealing) .rift-particles i:nth-child(-n+6) { display:block; animation:rift-idle-dust 3.5s var(--delay) ease-out infinite; }
+@keyframes rift-idle-orbit { from{transform:translate(-50%,-50%) rotate(0deg) scale(.96);opacity:.58}50%{opacity:1}to{transform:translate(-50%,-50%) rotate(360deg) scale(.96);opacity:.58} }
+@keyframes rift-idle-card { 0%,100%{transform:translate(-50%,-50%) rotate(-9deg)}50%{transform:translate(-50%,-59%) rotate(-3deg) scale(1.05)} }
+@keyframes rift-idle-hand { 0%,100%{transform:translate(-26%,28%)}50%{transform:translate(-17%,18%)} }
+@keyframes rift-idle-depth { 0%,100%{opacity:.8}50%{opacity:.28} }
+@keyframes rift-idle-dust { 0%{transform:rotate(var(--angle)) translateX(10px);opacity:0}25%{opacity:.75}100%{transform:rotate(var(--angle)) translateX(var(--travel));opacity:0} }
+html.rift-motion-paused .rift-portal * { animation-play-state:paused!important; }
+@media (prefers-reduced-motion:reduce) { .rift-portal *, .rift-portal *::after { animation:none!important; } .rift-portal:not(.is-drawing):not(.is-revealing) .rift-particles i { display:none; } }

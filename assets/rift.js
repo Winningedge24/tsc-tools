@@ -32,6 +32,7 @@
     if(win.__tpRift) return; win.__tpRift=true;
     var shop=!!$("rift-collection"), state=null, auth=null, epoch=0, busy=false, syncing=false, activeSync=0, syncSerial=0;
     var pageMode="collection", result=null, revealing=false, revealTimer=null, pendingId=null, pendingUid=null;
+    var previewing=false, previewTimer=null;
     var equippedId=null, equippedVersion=null, frame=null, ornament=null, avatarObserver=null, activeAvatar=null;
     var channel=null, lastSync=0, catalogMore=false, ownedMore=false;
     try { channel=new win.BroadcastChannel("tp-rift-account"); } catch (_) {}
@@ -94,6 +95,7 @@
       avatarObserver.observe(doc.body,{childList:true,subtree:true});
     }
     function showTab(tab) {
+      if(previewing)stopPreview();
       pageMode=tab;
       $("rift-collection").hidden=tab!=="collection";$("rift-inventory").hidden=tab!=="inventory";
       doc.querySelectorAll("[data-rift-tab]").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.riftTab===tab));});
@@ -123,8 +125,9 @@
       $("rift-balance").textContent=state?String(s.credits):"—";
       $("rift-remaining").textContent=state?String(s.remaining):"—";
       $("rift-retrieve").textContent=pendingId?"Recover retrieval":("Retrieve cosmetic · "+(state?s.price:100)+" credits");
-      $("rift-retrieve").disabled=busy||revealing||!auth||!(pendingId||canDraw(state,false));
-      $("rift-skip").hidden=!revealing;
+      $("rift-retrieve").disabled=busy||revealing||previewing||!auth||!(pendingId||canDraw(state,false));
+      $("rift-preview").disabled=busy||revealing||previewing;
+      $("rift-skip").hidden=!revealing&&!previewing;
       $("rift-unequip").disabled=busy||!s.equipped;
       $("rift-hint").textContent=pendingId?"An earlier retrieval may have completed. Recover it before starting another.":
         (!s.enabled&&state?"The collection will open when artwork is published.":"One random eligible collectible. Equal odds; no duplicates. Earned credits only.");
@@ -151,7 +154,7 @@
           else {catalogMore=data.catalog.length===50;ownedMore=data.inventory.length===50;}
         }
         state=data;lastSync=Date.now();syncBalance(data,s);decorate(data.equipped);render();
-        if(shop&&!busy&&!revealing) message(data.enabled?"": "The Rift is being prepared. No credits can be spent yet.");
+        if(shop&&!busy&&!revealing&&!previewing) message(data.enabled?"": "The Rift is being prepared. No credits can be spent yet.");
       } catch(e) {
         if(same(s)&&serial===activeSync) { if(shop) message("Cloud collection unavailable. Retry when connected."); }
       } finally { if(activeSync===serial) syncing=false; }
@@ -159,6 +162,7 @@
     function authChanged(detail) {
       var next=detail&&detail.user&&detail.user.id&&detail.client?{user:detail.user,client:detail.client}:null;
       if(auth&&next&&auth.user.id===next.user.id&&auth.client===next.client) { refresh(false); return; }
+      if(previewing)stopPreview();
       epoch++;activeSync=++syncSerial;syncing=false;auth=next;state=null;lastSync=0;busy=false;revealing=false;result=null;
       pendingId=null;pendingUid=null;catalogMore=false;ownedMore=false;
       if(revealTimer) win.clearTimeout(revealTimer);revealTimer=null;
@@ -173,13 +177,44 @@
       if(auth) refresh(true);
     }
     function confirmDraw() {
-      if(busy||revealing||!auth) return;
+      if(busy||revealing||previewing||!auth) return;
       if(pendingId) { draw(); return; }
       if(!canDraw(state,false)) return;
       $("rift-confirm-copy").textContent="Spend "+state.price+" earned credits for one random available cosmetic. "+state.remaining+" eligible item"+(state.remaining===1?"":"s")+". Each has equal odds; an owned cosmetic cannot be drawn again.";
       $("rift-confirm").showModal();
     }
     function motionReduced(){try{return win.matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(_){return false;}}
+    // An entirely local, clearly labelled preview never invokes any credit,
+    // draw, inventory, or equip RPC, even when the drop is closed or signed out.
+    function startPreview(){
+      if(!shop||busy||revealing||previewing||pageMode!=="collection")return;
+      var item=(state&&state.catalog||[]).find(function(x){return validItem(x)&&x.published;})||
+        {id:"cosmic-huss",name:"Cosmic Huss",edition:"The Celestial King",accent:"#b66afa",asset_version:1};
+      var portal=$("rift-portal"),cardEl=$("rift-card");
+      previewing=true;
+      portal.style.setProperty("--reveal-accent",item.accent);
+      portal.dataset.theme=item.id;
+      portal.classList.add("is-drawing");
+      message("Animation preview · no credits spent or collectible awarded.");
+      render();
+      function showPreviewCard(){
+        if(!previewing)return;
+        portal.classList.remove("is-drawing");
+        portal.classList.add("is-revealing");
+        cardEl.style.backgroundImage='url("'+asset(item,"preview")+'")';
+        previewTimer=win.setTimeout(stopPreview,3000);
+      }
+      if(motionReduced()||doc.hidden)showPreviewCard();
+      else previewTimer=win.setTimeout(showPreviewCard,1000);
+    }
+    function stopPreview(){
+      if(!previewing)return;
+      if(previewTimer)win.clearTimeout(previewTimer);previewTimer=null;previewing=false;
+      $("rift-portal").classList.remove("is-drawing","is-revealing");
+      $("rift-card").style.removeProperty("background-image");
+      message("Preview complete · no credits spent or collectible awarded.");
+      render();
+    }
     function reveal(item) {
       result=item;revealing=true;
       var portal=$("rift-portal");
@@ -206,7 +241,7 @@
       render();
     }
     async function draw(){
-      var s=session();if(!s||busy||revealing||(!pendingId&&!canDraw(state,false)))return;
+      var s=session();if(!s||busy||revealing||previewing||(!pendingId&&!canDraw(state,false)))return;
       var request=pendingUid===s.uid&&pendingId?pendingId:win.crypto.randomUUID();
       setPending(s.uid,request);busy=true;var started=Date.now();
       if($("rift-confirm").open)$("rift-confirm").close();
@@ -252,7 +287,8 @@
       $("rift-retrieve").addEventListener("click",confirmDraw);
       $("rift-confirm-draw").addEventListener("click",draw);
       $("rift-cancel").addEventListener("click",function(){$("rift-confirm").close();});
-      $("rift-skip").addEventListener("click",finishReveal);
+      $("rift-preview").addEventListener("click",startPreview);
+      $("rift-skip").addEventListener("click",function(){if(previewing)stopPreview();else finishReveal();});
       $("rift-save").addEventListener("click",function(){$("rift-result").close();showTab("inventory");});
       $("rift-equip-result").addEventListener("click",function(){if(result)equip(result.id);});
       $("rift-unequip").addEventListener("click",function(){equip(null);});
@@ -265,13 +301,15 @@
     if(win.__tscAuth)authChanged(win.__tscAuth);else if(shop)message("Connecting to your account…");
     win.addEventListener("focus",function(){refresh(true);});
     win.addEventListener("pageshow",function(){refresh(true);});
-    doc.addEventListener("visibilitychange",function(){if(doc.hidden&&revealing)finishReveal();else if(!doc.hidden)refresh(true);});
+    function updateMotionVisibility(){html.classList.toggle("rift-motion-paused",doc.hidden);}
+    if(shop)updateMotionVisibility();
+    doc.addEventListener("visibilitychange",function(){if(shop)updateMotionVisibility();if(doc.hidden&&previewing)stopPreview();if(doc.hidden&&revealing)finishReveal();else if(!doc.hidden)refresh(true);});
     if(channel)channel.onmessage=function(e){if(auth&&e.data&&e.data.uid===auth.user.id)refresh(true);};
     // Poll only while visible, allowing another computer's equipped change to appear.
     var interval=win.setInterval(function(){if(!doc.hidden)refresh(false);},30000);
     win.addEventListener("pagehide",function(e){
       if(e.persisted)return;
-      win.clearInterval(interval);if(revealTimer)win.clearTimeout(revealTimer);if(channel)channel.close();if(avatarObserver)avatarObserver.disconnect();
+      win.clearInterval(interval);if(revealTimer)win.clearTimeout(revealTimer);if(previewTimer)win.clearTimeout(previewTimer);if(channel)channel.close();if(avatarObserver)avatarObserver.disconnect();
     });
   }
   return {asset:asset,validItem:validItem,canDraw:canDraw,mergePage:mergePage,mount:mount};

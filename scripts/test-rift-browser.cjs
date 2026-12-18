@@ -10,9 +10,9 @@ const root=path.resolve(__dirname,'..');
  const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
  const fixtureItem={id:'cosmic-huss',name:'Cosmic Huss',edition:'The Celestial King',accent:'#b66afa',asset_version:1,exclusive:true,published:true};
  const catalog=['cosmic-huss','67-glitch','black-diamond','sakura','liquidated','starlight-muse','dink-dynasty'].map((id,i)=>({...fixtureItem,id,name:['Cosmic Huss','67','Black Diamond','Sakura','Liquidated','Starlight Muse','Dink Dynasty'][i]}));
- const server={credits:300,owned:[],equipped:null,receipts:new Map(),unknownOnce:true,drawCalls:0};
+ const server={credits:300,owned:[],equipped:null,receipts:new Map(),unknownOnce:true,drawCalls:0,enabled:false};
  const initialUid='11111111-aaaa-4000-8000-111111111111';
- const snapshot=uid=>({credits:uid===initialUid?server.credits:0,bank_returned:0,price:100,enabled:true,remaining:7-server.owned.length,
+ const snapshot=uid=>({credits:uid===initialUid?server.credits:0,bank_returned:0,price:100,enabled:server.enabled,remaining:7-server.owned.length,
   equipped:uid===initialUid?server.equipped:null,inventory:uid===initialUid?server.owned:[],
   catalog:catalog.map(x=>({...x,owned:uid===initialUid&&server.owned.some(y=>y.id===x.id),claimed:server.owned.some(y=>y.id===x.id)}))});
  await page.exposeBinding('fixtureRpc',(_source,uid,name,args)=>{
@@ -54,7 +54,25 @@ const root=path.resolve(__dirname,'..');
    return route.fulfill({path:file});
  });
  await page.goto('https://winningedge24.github.io/tsc-tools/games/rift.html');
+ await page.waitForFunction(()=>document.querySelector('#rift-catalog .rift-item'));
+ assert.equal(await page.locator('#rift-retrieve').isDisabled(),true);
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.waitForFunction(()=>document.querySelector('#rift-portal').getAnimations({subtree:true}).some(a=>a.playState==='running'));
+ await page.click('#rift-preview');
+ await page.locator('#rift-portal.is-drawing').waitFor();
+ await page.locator('#rift-portal.is-revealing').waitFor();
+ await page.waitForFunction(()=>!document.querySelector('#rift-preview').disabled);
+ assert.equal(server.drawCalls,0);assert.equal(server.credits,300);assert.equal(server.owned.length,0);
+ assert.equal(await page.locator('#rift-result').evaluate(el=>el.open),false);
+ await page.click('[data-rift-tab="inventory"]');
+ assert.equal(await page.locator('#rift-portal').evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.playState==='running').length),0);
+ await page.click('[data-rift-tab="collection"]');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.waitForFunction(()=>document.querySelector('#rift-portal').getAnimations({subtree:true}).length===0);
+ server.enabled=true;
+ await page.evaluate(uid=>window.testSetAccount(uid),initialUid);
  await page.waitForFunction(()=>document.querySelector('#rift-retrieve').disabled===false);
+ console.log('Closed-drop demo, ambient motion, reduced motion and zero credit spending passed.');
  await page.screenshot({path:'/tmp/rift-browser-preview.png'});
  await page.click('#rift-retrieve');await page.click('#rift-confirm-draw');
  await page.getByRole('button',{name:'Recover retrieval'}).waitFor();
