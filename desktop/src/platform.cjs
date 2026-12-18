@@ -7,6 +7,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { installBundle } = require('./platform-bundle.cjs');
 const { createQuoteService } = require('./quotes.cjs');
+const tv = require('./tradingview.cjs');
 
 const ROOT = 'https://winningedge24.github.io/tsc-tools/';
 const PARTITION = 'persist:tsc-platform';
@@ -77,7 +78,7 @@ function createPlatform({ openData, openReplay, root }) {
       ...(process.platform === 'win32' ? { titleBarOverlay: { color: '#0b0d1a', symbolColor: '#e2e8f0', height: 56 } } : {}),
       autoHideMenuBar: true,
       webPreferences: { partition: PARTITION, preload: path.join(__dirname, 'platform-preload.cjs'),
-        sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, webviewTag: false }
+        sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, webviewTag: true }
     });
     const current = win;
     attachDesktopViewport(current, siteURL);
@@ -166,6 +167,33 @@ function createPlatform({ openData, openReplay, root }) {
       else if (siteURL(url)) current.loadURL(url).catch(() => {});
       else if (httpsURL(url)) shell.openExternal(url).catch(() => {});
       return { action: 'deny' };
+    });
+    // Embedded "My TradingView": only a TradingView <webview> in the persist:tradingview
+    // session may attach; the guest gets no preload/Node and OAuth popups stay in that session.
+    wc.on('will-attach-webview', (event, prefs, params) => {
+      delete prefs.preload;
+      prefs.nodeIntegration = false;
+      prefs.nodeIntegrationInSubFrames = false;
+      prefs.contextIsolation = true;
+      prefs.sandbox = true;
+      prefs.webviewTag = false;
+      const src = params.src || 'about:blank';
+      if (params.partition !== tv.TV_PARTITION || !(src === 'about:blank' || tv.tradingViewPageURL(src))) event.preventDefault();
+    });
+    wc.on('did-attach-webview', (_event, guest) => {
+      guest.setUserAgent(tvUserAgent());
+      guest.setWindowOpenHandler(({ url }) => {
+        if (url === 'about:blank' || tv.tradingViewLoginURL(url)) return { action: 'allow', overrideBrowserWindowOptions: tvPopupOptions() };
+        if (httpsURL(url)) shell.openExternal(url).catch(() => {});
+        return { action: 'deny' };
+      });
+      const guardGuest = (e, details) => {
+        const url = typeof details === 'string' ? details : details?.url || e.url;
+        if (url === 'about:blank' || tv.tradingViewLoginURL(url)) return;
+        e.preventDefault();
+        if (httpsURL(url)) shell.openExternal(url).catch(() => {});
+      };
+      guest.on('will-navigate', guardGuest);
     });
     wc.on('did-fail-load', (_event, code, _description, _url, mainFrame) => {
       if (!mainFrame || code === -3 || current.isDestroyed()) return;
@@ -287,6 +315,101 @@ function createPlatform({ openData, openReplay, root }) {
     login.loadURL(TOPSTEPX_LOGIN).catch(() => {});
     return { ok: true, reused: false };
   }
+  // Synced TradingView: a persistent persist:tradingview session shared by the TradingView
+  // Login window and the dashboard "My TradingView" <webview>, so Sean's saved indicators,
+  // drawings, layouts, watchlists and paid live data stay signed in between launches.
+  let tradingViewWindow;
+  let tvSessionReady = false;
+  function tvUserAgent() {
+    return tv.cleanChromeUserAgent(session.fromPartition(tv.TV_PARTITION).getUserAgent(), process.versions.chrome);
+  }
+  function tvPopupOptions() {
+    return { autoHideMenuBar: true, backgroundColor: '#070812', webPreferences: { partition: tv.TV_PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false } };
+  }
+  function tvSession() {
+    const ses = session.fromPartition(tv.TV_PARTITION);
+    if (!tvSessionReady) {
+      tvSessionReady = true;
+      ses.setUserAgent(tv.cleanChromeUserAgent(ses.getUserAgent(), process.versions.chrome));
+      ses.cookies.on('changed', () => { broadcastTradingViewStatus(); });
+    }
+    return ses;
+  }
+  async function tradingViewStatus() {
+    let cookies = [];
+    try { cookies = await tvSession().cookies.get({}); } catch {}
+    return { signedIn: tv.tradingViewSignedIn(cookies), windowOpen: !!(tradingViewWindow && !tradingViewWindow.isDestroyed()) };
+  }
+  function broadcastTradingViewStatus() {
+    tradingViewStatus().then(status => {
+      if (win && !win.isDestroyed()) win.webContents.send('tsc:tradingview-status', status);
+    }).catch(() => {});
+  }
+  function prepareTVPage(page) {
+    page.setUserAgent(tvUserAgent());
+    page.setWindowOpenHandler(({ url }) => {
+      if (url === 'about:blank' || tv.tradingViewLoginURL(url)) return { action: 'allow', overrideBrowserWindowOptions: tvPopupOptions() };
+      if (httpsURL(url)) shell.openExternal(url).catch(() => {});
+      return { action: 'deny' };
+    });
+    page.on('did-create-window', child => prepareTVPage(child.webContents));
+    const guard = (event, details) => {
+      const url = typeof details === 'string' ? details : details?.url || event.url;
+      if (url === 'about:blank' || tv.tradingViewLoginURL(url)) return;
+      event.preventDefault();
+      if (httpsURL(url)) shell.openExternal(url).catch(() => {});
+    };
+    page.on('will-navigate', guard);
+    page.on('will-redirect', guard);
+  }
+  async function openTradingView(options) {
+    tvSession();
+    const opts = options && typeof options === 'object' ? options : {};
+    const status = await tradingViewStatus();
+    const target = opts.chart || status.signedIn ? tv.tradingViewChartURL(opts.symbol, opts.interval) : tv.TV_SIGNIN;
+    if (tradingViewWindow && !tradingViewWindow.isDestroyed()) {
+      if (tradingViewWindow.isMinimized()) tradingViewWindow.restore();
+      tradingViewWindow.show(); tradingViewWindow.focus();
+      if (opts.chart && opts.symbol) tradingViewWindow.loadURL(target).catch(() => {});
+      return { ok: true, reused: true, signedIn: status.signedIn };
+    }
+    const login = new BrowserWindow({
+      parent: win && !win.isDestroyed() ? win : undefined, width: 1360, height: 880,
+      title: 'TradingView — TradePortal', autoHideMenuBar: true, backgroundColor: '#070812',
+      webPreferences: { partition: tv.TV_PARTITION, sandbox: true, contextIsolation: true,
+        nodeIntegration: false, webSecurity: true, webviewTag: false }
+    });
+    tradingViewWindow = login;
+    login.on('closed', () => {
+      if (tradingViewWindow === login) tradingViewWindow = undefined;
+      broadcastTradingViewStatus();
+    });
+    prepareTVPage(login.webContents);
+    login.loadURL(target).catch(() => {});
+    return { ok: true, reused: false, signedIn: status.signedIn };
+  }
+  async function signOutTradingView() {
+    const ses = tvSession();
+    await ses.clearStorageData({ storages: ['cookies', 'localstorage', 'indexdb', 'serviceworkers', 'cachestorage'] });
+    if (tradingViewWindow && !tradingViewWindow.isDestroyed()) tradingViewWindow.close();
+    broadcastTradingViewStatus();
+    return { signedIn: false };
+  }
+  function fromTradePortal(event) {
+    const frame = event.senderFrame;
+    return !!win && !win.isDestroyed() && event.sender === win.webContents && !!frame && frame.frameTreeNodeId === event.sender.mainFrame.frameTreeNodeId && siteURL(frame.url);
+  }
+  for (const channel of ['tsc:open-tradingview-login', 'tsc:tradingview-auth-status', 'tsc:tradingview-sign-out']) {
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, (event, options) => {
+      if (!fromTradePortal(event)) throw new Error('Not available from this page.');
+      if (channel === 'tsc:open-tradingview-login') return openTradingView(options);
+      if (channel === 'tsc:tradingview-sign-out') return signOutTradingView();
+      tvSession();
+      return tradingViewStatus();
+    });
+  }
+
   // Live watchlist / ticker quotes (TradingView public quote stream), fetched here so the
   // page never needs cross-origin access. Returns the last good values if offline.
   const getQuotes = createQuoteService();
