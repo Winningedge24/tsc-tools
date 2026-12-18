@@ -1113,6 +1113,7 @@
         hubUser = user;
         applyHubGate(user);
         try {
+          scope.__tscAuth = { user: user, client: client };
           page.dispatchEvent(new CustomEvent("tsc-auth", { detail: { user: user, client: client } }));
         } catch (err) { /* the banner can stay on the signed-out profile */ }
         if (!login || !signed) {

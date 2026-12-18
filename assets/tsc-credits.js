@@ -1,8 +1,9 @@
 /* TSC app-wide credits (desktop app).
-   One local ledger per signed-in account (or guest) shared by every page in the
-   desktop app, so Signal Rush, future games and the ecosystem store read, earn
-   and spend from the same source. Balances are mirrored to the account on the
-   server by the game that owns them (Signal Rush uses rush_player.credits). */
+   Account-scoped in-game currency shared by every page in the desktop app.
+   When signed in to Supabase, rush_player.credits (via signal_rush_csv_v2 /
+   signal_rush_csv) is the single source of truth; localStorage only caches
+   each user's balance under tsc-credits-v1:<user.id> and keeps guest practice
+   credits strictly isolated under tsc-credits-v1:guest. */
 (function (root) {
   "use strict";
   if (root.TscCredits) return;
@@ -14,6 +15,9 @@
   var memory = {};
   var listeners = [];
   var currentUser; // undefined until auth is known
+  var authClient = null;
+  var lastRefreshAt = 0;
+  var refreshInFlight = null;
   var channel = null;
   try { channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("tsc-credits") : null; } catch (e) {}
 
@@ -40,7 +44,7 @@
     ledger.bankReturned = int(ledger.bankReturned);
     if (!ledger.scored || typeof ledger.scored !== "object") ledger.scored = {};
     if (!ledger.seeded) {
-      // Carry over Signal Rush practice credits saved before the shared wallet existed.
+      // Carry over Signal Rush legacy credits saved under the SAME scope (never cross-scope).
       var legacy = readRaw(LEGACY_RUSH + (user || "guest"));
       if (legacy && typeof legacy === "object" && int(legacy.credits) > ledger.balance) ledger.balance = int(legacy.credits);
       ledger.seeded = true;
@@ -72,27 +76,14 @@
     setUser: function (user) {
       var next = user || null;
       if (next === currentUser) return;
-      var previous = currentUser;
       currentUser = next;
-      if (next && !previous) {
-        // First sign-in on this device: move guest practice credits onto the account once.
-        var guest = load(null), account = load(next);
-        if (!account.synced && guest.balance > 0 && !guest.moved) {
-          account.balance += guest.balance;
-          account.bankReturned += guest.bankReturned;
-          Object.keys(guest.scored).forEach(function (k) { if (!account.scored[k]) account.scored[k] = guest.scored[k]; });
-          guest.moved = true; guest.balance = 0;
-          writeRaw(keyFor(null), guest);
-          save(next, account, { reason: "guest-merge" });
-          return;
-        }
-      }
+      // Keep guest practice credits strictly isolated from signed-in account credits.
       emit(next, load(next), { reason: "user" });
     },
     get: function (user) { return load(user).balance; },
     state: function (user) { var l = load(user); return { balance: l.balance, bankReturned: l.bankReturned, synced: !!l.synced }; },
     isScored: function (stamp, user) { return Object.prototype.hasOwnProperty.call(load(user).scored, String(stamp)); },
-    /* Settle one Signal Rush chart exactly once per stamp.
+    /* Settle one Signal Rush chart exactly once per stamp (local guest practice).
        reward: credits earned (0..2). wrong: the read was incorrect -> lose up to 5 credits,
        and the deducted amount goes back to the coin bank. */
     settle: function (opts) {
@@ -131,6 +122,35 @@
       else writeRaw(keyFor(user), ledger);
       return ledger.balance;
     },
+    setBalance: function (balance, user) {
+      return api.syncFromServer(balance, null, user);
+    },
+    /* Pull the signed-in user's authoritative balance from Supabase on any page. */
+    refreshFromSupabase: function (client, userId) {
+      client = client || authClient;
+      var uid = userId || currentUser;
+      if (!client || typeof client.rpc !== "function" || !uid) return Promise.resolve(null);
+      if (refreshInFlight && refreshInFlight.uid === uid) return refreshInFlight.promise;
+      lastRefreshAt = Date.now();
+      var promise = Promise.resolve()
+        .then(function () { return client.rpc("signal_rush_csv_v2"); })
+        .then(function (res) {
+          if (res && !res.error && res.data) return res;
+          return client.rpc("signal_rush_csv");
+        })
+        .then(function (res) {
+          if (!res || res.error || !res.data || res.data.credits == null) return null;
+          if (currentUser && currentUser !== uid) return null;
+          return api.syncFromServer(res.data.credits, res.data.bank_returned, uid);
+        })
+        .catch(function () { return null; })
+        .then(function (bal) {
+          if (refreshInFlight && refreshInFlight.promise === promise) refreshInFlight = null;
+          return bal;
+        });
+      refreshInFlight = { uid: uid, promise: promise };
+      return promise;
+    },
     earn: function (amount, user, reason) {
       user = userOf(user);
       var ledger = load(user);
@@ -154,6 +174,15 @@
     }
   };
   root.TscCredits = api;
+  root.tscCredits = api;
+
+  function onAuthDetail(detail) {
+    var user = detail && detail.user ? detail.user : null;
+    var client = detail && detail.client ? detail.client : null;
+    authClient = user && client ? client : null;
+    api.setUser(user && user.id ? user.id : null);
+    if (user && user.id && client) api.refreshFromSupabase(client, user.id);
+  }
 
   function external(key) {
     var user = userOf();
@@ -165,14 +194,23 @@
   }
   if (root.addEventListener) {
     root.addEventListener("storage", function (e) { if (!e.key || e.key.indexOf(PREFIX) === 0) external(e.key); });
-    root.document && root.document.addEventListener("tsc-auth", function (e) { api.setUser(e.detail && e.detail.user && e.detail.user.id); });
+    root.addEventListener("focus", function () {
+      if (currentUser && authClient && Date.now() - lastRefreshAt > 5000) api.refreshFromSupabase(authClient, currentUser);
+    });
+    if (root.document) {
+      root.document.addEventListener("tsc-auth", function (e) { onAuthDetail(e && e.detail); });
+      root.document.addEventListener("visibilitychange", function () {
+        if (!root.document.hidden && currentUser && authClient && Date.now() - lastRefreshAt > 5000) {
+          api.refreshFromSupabase(authClient, currentUser);
+        }
+      });
+    }
   }
+  if (root.__tscAuth) onAuthDetail(root.__tscAuth);
   if (channel) channel.onmessage = function (e) { external(e.data && e.data.key); };
 
   /* Desktop chrome badge. Only the desktop app marks pages with html.tsc-desktop.
-     Sits on the TOP LEFT of the TradePortal top bar, directly after the page title,
-     and follows the title as it moves (sidebar open/collapsed, window resize, macOS
-     traffic-light inset) so it never overlaps the title, hamburger or window controls. */
+     Sits on the TOP LEFT of the TradePortal top bar, never clipping next to the search bar. */
   function mountBadge() {
     var doc = root.document;
     if (!doc || !doc.documentElement.classList.contains("tsc-desktop")) return;
@@ -181,47 +219,35 @@
     var style = doc.createElement("style");
     style.id = "tsc-credit-badge-style";
     style.textContent =
-      ".tsc-credit-badge{display:inline-flex;align-items:center;gap:6px;position:absolute;top:50%;transform:translateY(-50%);left:56px;z-index:3;padding:5px 12px;border-radius:999px;border:1px solid rgba(245,196,81,.45);background:#15132a;color:#f4f1ff;font:700 12.5px var(--font,system-ui);white-space:nowrap;line-height:1.2;box-shadow:0 0 0 1px rgba(139,92,246,.18),0 4px 14px rgba(5,6,18,.45);-webkit-app-region:no-drag;pointer-events:auto;font-variant-numeric:tabular-nums}" +
-      ".tsc-credit-badge .tsc-credit-coin{color:#f5c451;font-size:13px;text-shadow:0 0 8px rgba(245,196,81,.55)}.tsc-credit-badge .tsc-credit-value{color:#fff}.tsc-credit-badge small{font-weight:600;color:#c9cdee}" +
+      ".tsc-credit-badge{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;white-space:nowrap;z-index:3;padding:5px 12px;border-radius:999px;border:1px solid rgba(34,211,238,.38);background:#151936;color:#f4f1ff;font:700 12.5px var(--font,system-ui);line-height:1.2;box-shadow:0 0 0 1px rgba(139,92,246,.2),0 4px 14px rgba(5,6,18,.45);-webkit-app-region:no-drag;pointer-events:auto;font-variant-numeric:tabular-nums}" +
+      ".tsc-credit-badge .tsc-credit-coin{color:#f5c451;font-size:13px;text-shadow:0 0 8px rgba(245,196,81,.55)}.tsc-credit-badge .tsc-credit-value{color:#a5f3fc}.tsc-credit-badge small{font-weight:600;color:#c9cdee}" +
       ".tsc-credit-badge.tsc-credit-bump{animation:tscCreditBump .45s ease-out}" +
-      "@keyframes tscCreditBump{0%{transform:translateY(-50%) scale(1)}40%{transform:translateY(-50%) scale(1.08);border-color:#f5c451}100%{transform:translateY(-50%) scale(1)}}" +
+      "@keyframes tscCreditBump{0%{transform:scale(1)}40%{transform:scale(1.08);border-color:#f5c451}100%{transform:scale(1)}}" +
       "html.tsc-desktop.tp-desktop #tsc-desktop-edition{display:none!important}" +
       "@media (prefers-reduced-motion:reduce){.tsc-credit-badge.tsc-credit-bump{animation:none}}";
     doc.head.appendChild(style);
     var badge = doc.createElement("span");
     badge.id = "tsc-credit-badge";
     badge.className = "tsc-credit-badge";
-    badge.title = "TSC credits \u00b7 in-game currency shared across the desktop app";
+    badge.title = "TSC credits · account-synced in-game currency";
     badge.setAttribute("aria-live", "polite");
-    badge.innerHTML = '<span class="tsc-credit-coin" aria-hidden="true">\u2726</span><span class="tsc-credit-value">0</span><small>Credits</small>';
-    bar.appendChild(badge);
+    badge.innerHTML = '<span class="tsc-credit-coin" aria-hidden="true">✦</span><span class="tsc-credit-value">0</span><small>Credits</small>';
 
-    function visible(node) {
-      if (!node) return null;
-      var r = node.getBoundingClientRect();
-      if (!r.width || !r.height || getComputedStyle(node).visibility === "hidden") return null;
-      return r;
-    }
-    function place() {
-      var barRect = bar.getBoundingClientRect();
-      var left = null;
-      var title = visible(doc.getElementById("app-title"));
-      if (title) left = title.right - barRect.left + 16;
-      else {
-        var edge = 12;
-        [".nav-toggle", ".topbar .brand", ".tsc-workstation-brand"].forEach(function (sel) {
-          var r = visible(doc.querySelector(sel));
-          if (r && r.left < barRect.left + barRect.width / 2) edge = Math.max(edge, r.right - barRect.left + 14);
-        });
-        left = edge;
+    function attach() {
+      var title = doc.getElementById("app-title");
+      var brand = bar.querySelector(".brand");
+      if (title && title.parentNode === bar) {
+        if (badge.previousElementSibling !== title) title.insertAdjacentElement("afterend", badge);
+      } else if (brand && brand.parentNode === bar) {
+        if (badge.previousElementSibling !== brand) brand.insertAdjacentElement("afterend", badge);
+      } else if (badge.parentNode !== bar) {
+        var tools = bar.querySelector(".tp-topbar-tools");
+        if (tools) bar.insertBefore(badge, tools);
+        else bar.appendChild(badge);
       }
-      // Never run into the right-hand tools (search, update, TopstepX).
-      var tools = doc.querySelector(".tp-topbar-tools");
-      var tr = visible(tools);
-      var maxLeft = (tr ? tr.left - barRect.left : barRect.width) - badge.offsetWidth - 12;
-      if (left > maxLeft) left = Math.max(8, maxLeft);
-      badge.style.left = Math.round(left) + "px";
     }
+    attach();
+
     var last = null;
     function paint() {
       var value = api.get();
@@ -233,27 +259,14 @@
         badge.classList.add("tsc-credit-bump");
       }
       last = value;
-      place();
+      attach();
     }
     api.onChange(paint);
     root.addEventListener(EVENT, paint);
-    root.addEventListener("resize", place);
     if (typeof MutationObserver === "function") {
-      var mo = new MutationObserver(place);
-      mo.observe(doc.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
-      mo.observe(doc.body, { attributes: true, attributeFilter: ["class"] });
-      var title = doc.getElementById("app-title");
-      if (title) mo.observe(title, { childList: true, characterData: true, subtree: true, attributes: true });
+      var mo = new MutationObserver(attach);
       mo.observe(bar, { childList: true });
     }
-    if (typeof ResizeObserver === "function") {
-      var ro = new ResizeObserver(place);
-      ro.observe(bar);
-      var t = doc.getElementById("app-title");
-      if (t) ro.observe(t);
-    }
-    var tries = 0, timer = setInterval(function () { place(); if (++tries > 24) clearInterval(timer); }, 250);
-    if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(place, function () {});
     paint();
   }
   if (root.document) {
