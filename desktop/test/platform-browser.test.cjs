@@ -78,6 +78,7 @@ function createMockElectron() {
     setBounds(b) { this.bounds = { ...b }; }
     setVisible(v) { this.visible = !!v; }
     setBackgroundColor(c) { this.bg = c; }
+    setBorderRadius(r) { this.radius = r; }
   }
 
   class MockBrowserWindow extends EventEmitter {
@@ -422,4 +423,63 @@ test('Multi-panel Trading Workspace: simultaneous views, zero-reload layout/resi
 
   manager2.dispose();
   fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('Workspace polish: created platform views get the dark #070812 background and rounded corners', () => {
+  const mock = createMockElectron();
+  const mainWin = new mock.MockBrowserWindow();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-pb-polish-'));
+  const manager = pb.createPlatformBrowser({
+    getWindow: () => mainWin,
+    stateFile: path.join(tmpDir, 'platform-tabs.json'),
+    electron: mock.electron,
+    chromeVersion: '134.0.0.0'
+  });
+  manager.openTab({ url: 'https://www.topstepx.com/' });
+  manager.openTab({ url: 'https://www.tradingview.com/chart/' });
+  manager.openTab({ url: 'https://trader.tradovate.com/' });
+  assert.ok(mock.createdViews.length >= 3, 'expected platform views to be created');
+  for (const view of mock.createdViews) {
+    assert.equal(view.bg, '#070812');
+    assert.equal(view.radius, 9);
+  }
+  manager.dispose();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('Workspace polish: views still work when setBackgroundColor/setBorderRadius are unsupported', () => {
+  const mock = createMockElectron();
+  class LegacyView extends mock.electron.WebContentsView {}
+  LegacyView.prototype.setBackgroundColor = undefined;
+  LegacyView.prototype.setBorderRadius = undefined;
+  const mainWin = new mock.MockBrowserWindow();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-pb-polish-legacy-'));
+  const manager = pb.createPlatformBrowser({
+    getWindow: () => mainWin,
+    stateFile: path.join(tmpDir, 'platform-tabs.json'),
+    electron: { ...mock.electron, WebContentsView: LegacyView },
+    chromeVersion: '134.0.0.0'
+  });
+  const res = manager.openTab({ url: 'https://www.topstepx.com/' });
+  assert.notEqual(res && res.ok, false);
+  assert.ok(mock.createdViews.length >= 1);
+  manager.dispose();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('Workspace polish: main.cjs enables dark nativeTheme and OverlayScrollbar before app ready', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.cjs'), 'utf8');
+  assert.match(src, /require\('electron'\)/);
+  assert.match(src, /nativeTheme[,}][^\n]*require\('electron'\)|\{[^}]*\bnativeTheme\b[^}]*\}\s*=\s*require\('electron'\)/);
+  const themeIdx = src.search(/nativeTheme\.themeSource\s*=\s*'dark'/);
+  const overlayIdx = src.search(/appendSwitch\('enable-features'/);
+  const readyIdx = src.indexOf('app.whenReady()');
+  assert.ok(themeIdx > 0, 'nativeTheme.themeSource = dark missing');
+  assert.ok(overlayIdx > 0, 'enable-features switch missing');
+  assert.ok(themeIdx < readyIdx && overlayIdx < readyIdx, 'polish must run before app.whenReady()');
+  assert.match(src, /getSwitchValue\('enable-features'\)/, 'existing enable-features must be preserved');
+  assert.match(src, /features\.push\('OverlayScrollbar'\)/);
+
+  const pbSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'platform-browser.cjs'), 'utf8');
+  assert.doesNotMatch(pbSrc, /insertCSS|executeJavaScript/, 'no injection into third-party sites');
 });

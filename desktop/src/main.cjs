@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, WebContentsView, ipcMain, clipboard, dialog, shell, session, protocol } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, clipboard, dialog, shell, session, protocol, nativeTheme } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
@@ -17,6 +17,17 @@ if (SMOKE) {
   // compositing for screenshots in smoke mode only; normal app GPU stays on.
   app.disableHardwareAcceleration();
 }
+// Native visual polish for embedded trading platforms (no injection into third-party sites):
+// auto-hiding overlay scrollbars replace the bright classic Windows/Chromium scrollbar,
+// and the dark theme makes prefers-color-scheme sites and native controls render dark.
+{
+  const existing = app.commandLine.hasSwitch('enable-features') ? app.commandLine.getSwitchValue('enable-features') : '';
+  const features = existing.split(',').map(f => f.trim()).filter(Boolean);
+  if (!features.includes('OverlayScrollbar')) features.push('OverlayScrollbar');
+  app.commandLine.appendSwitch('enable-features', features.join(','));
+}
+nativeTheme.themeSource = 'dark';
+
 const SITE_ROOT = () => app.isPackaged ? path.join(process.resourcesPath, 'site') : path.resolve(__dirname, '..', '..');
 const SIGNUP = 'https://databento.com/signup';
 const KEYS = 'https://databento.com/portal/keys';
