@@ -15,12 +15,6 @@ html:not(.tsc-desktop) body[data-page="rift"]::after { content:"The Rift is avai
 .rift-portal { position:relative; min-height:330px; flex:1; aspect-ratio:1.6; overflow:hidden; background:#100b25 var(--portal-art,none) center center/cover no-repeat; isolation:isolate; }
 .rift-portal::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(180deg,transparent 65%,#090716); z-index:3; }
 .rift-depth { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 50%,transparent 24%,#08041666 70%); pointer-events:none; }
-.rift-orbit { position:absolute; left:50%; top:47%; width:42%; aspect-ratio:1; transform:translate(-50%,-50%); opacity:.4; border-radius:50%; border:1px solid #b685ff55; box-shadow:0 0 34px #9252ff77,inset 0 0 25px #7b44ff44; }
-.rift-orbit::after { content:""; position:absolute; inset:6%; border-radius:50%; border:2px dashed #d1a9ff77; }
-.rift-card { position:absolute; left:50%; top:44%; transform:translate(-50%,-50%) rotate(-9deg); width:clamp(78px,14%,125px); aspect-ratio:2/3; border:2px solid #e5b8ff; border-radius:10px; display:flex; flex-direction:column; justify-content:center; align-items:center; background:linear-gradient(150deg,#43276f,#100e2a 45%,#6830a5); color:#d8b4fe; box-shadow:0 0 16px #bb66ff,0 0 52px #a152f999,inset 0 0 25px #9433ea55; z-index:2; transform-origin:center; }
-.rift-card span { font:bold 30px system-ui; letter-spacing:-.09em; }
-.rift-card small { font:700 9px system-ui; letter-spacing:.18em; }
-.rift-hand { position:absolute; bottom:-14%; left:3%; width:44%; height:auto; pointer-events:none; transform:translate(-26%,28%); opacity:.85; z-index:4; }
 .rift-particles { position:absolute; left:50%; top:46%; z-index:4; pointer-events:none; }
 .rift-particles i { display:none; position:absolute; width:5px; height:5px; background:var(--reveal-accent,#d6a9ff); border-radius:50%; box-shadow:0 0 10px currentColor; }
 .rift-controls { padding:14px 20px 18px; display:grid; justify-items:center; gap:10px; background:linear-gradient(#100c22,#0c0a16); position:relative; z-index:5; }
@@ -59,24 +53,11 @@ html:not(.tsc-desktop) body[data-page="rift"]::after { content:"The Rift is avai
 .rift-result-rarity { color:var(--reveal-accent,#d3afff); text-transform:uppercase; letter-spacing:.12em; font:700 11px system-ui; }
 .rift-id { font-size:11px; overflow-wrap:anywhere; }
 .rift-result .rift-dialog-actions { justify-content:center; }
-.rift-portal.is-drawing .rift-hand { animation:rift-reach .8s cubic-bezier(.17,.69,.25,1) forwards; }
-.rift-portal.is-drawing .rift-card { animation:rift-grab .9s ease-in-out forwards; }
-.rift-portal.is-drawing .rift-orbit { animation:rift-charge .9s ease-in-out infinite alternate; }
-.rift-portal.is-revealing .rift-hand { animation:rift-withdraw .8s ease-in forwards; }
-.rift-portal.is-revealing .rift-orbit { opacity:1; border-color:var(--reveal-accent); animation:rift-burst 1.2s ease-out forwards; }
-.rift-portal.is-revealing .rift-card { aspect-ratio:16/9; width:38%; background-size:cover; background-position:center; border-color:var(--reveal-accent); animation:rift-unveil 2.5s cubic-bezier(.13,.67,.2,1) forwards; }
-.rift-portal.is-revealing .rift-card :is(span,small) { display:none; }
 .rift-portal.is-revealing .rift-particles i { display:block; animation:rift-spark 1.1s var(--delay) ease-out both; }
 .rift-portal[data-theme="sakura"] .rift-particles i { width:12px;height:7px;border-radius:85% 10% 85% 10%; }
 .rift-portal[data-theme="dink-dynasty"] .rift-particles i { width:11px;height:11px; background:radial-gradient(circle at 40% 40%,#233a1e 12%,#c7fb3d 18%); }
 .rift-portal[data-theme="67-glitch"] .rift-particles i { border-radius:0;width:12px;height:3px; }
 .rift-portal[data-theme="liquidated"] .rift-particles i { border-radius:1px;width:4px;height:13px; }
-@keyframes rift-reach { to { transform:translate(28%,-20%) scale(1.1);opacity:1; } }
-@keyframes rift-grab { to { transform:translate(-54%,-45%) rotate(-2deg) scale(.8); } }
-@keyframes rift-charge { from{transform:translate(-50%,-50%) scale(.86) rotate(0)}to{transform:translate(-50%,-50%) scale(1.03) rotate(12deg)} }
-@keyframes rift-withdraw { from{transform:translate(28%,-20%) scale(1.1);opacity:1}to{transform:translate(-45%,46%);opacity:0} }
-@keyframes rift-burst { from{transform:translate(-50%,-50%) scale(.35);opacity:1}to{transform:translate(-50%,-50%) scale(2.7);opacity:0} }
-@keyframes rift-unveil { 0%{transform:translate(-50%,-50%) scale(.18) rotateY(95deg);opacity:0}35%{opacity:1}70%,100%{transform:translate(-50%,-50%) scale(1) rotateY(0deg);opacity:1} }
 @keyframes rift-spark { from{transform:rotate(var(--angle)) translateX(0);opacity:1}to{transform:rotate(var(--angle)) translateX(var(--travel)) rotate(210deg);opacity:0} }
 /* Static, pointer-transparent cosmetic render layers. CSS border-image uses
    fixed corner slices and responsive edges, no viewport bitmap or video loops. */
@@ -94,15 +75,47 @@ html.tsc-desktop.tp-rift-equipped .site-auth-chip.rift-avatar-equipped:has(.site
 
 /* Ambient motion is scoped to the Rift collection only; the reveal styles
    override it during retrieval and the demo. Transform/opacity keep the cost low. */
-.rift-portal:not(.is-drawing):not(.is-revealing) .rift-orbit { animation:rift-idle-orbit 9s linear infinite; }
-.rift-portal:not(.is-drawing):not(.is-revealing) .rift-card { animation:rift-idle-card 3.4s ease-in-out infinite; }
-.rift-portal:not(.is-drawing):not(.is-revealing) .rift-hand { animation:rift-idle-hand 4.8s ease-in-out infinite; }
 .rift-portal:not(.is-drawing):not(.is-revealing) .rift-depth { animation:rift-idle-depth 4s ease-in-out infinite; }
 .rift-portal:not(.is-drawing):not(.is-revealing) .rift-particles i:nth-child(-n+6) { display:block; animation:rift-idle-dust 3.5s var(--delay) ease-out infinite; }
-@keyframes rift-idle-orbit { from{transform:translate(-50%,-50%) rotate(0deg) scale(.96);opacity:.58}50%{opacity:1}to{transform:translate(-50%,-50%) rotate(360deg) scale(.96);opacity:.58} }
-@keyframes rift-idle-card { 0%,100%{transform:translate(-50%,-50%) rotate(-9deg)}50%{transform:translate(-50%,-59%) rotate(-3deg) scale(1.05)} }
-@keyframes rift-idle-hand { 0%,100%{transform:translate(-26%,28%)}50%{transform:translate(-17%,18%)} }
 @keyframes rift-idle-depth { 0%,100%{opacity:.8}50%{opacity:.28} }
 @keyframes rift-idle-dust { 0%{transform:rotate(var(--angle)) translateX(10px);opacity:0}25%{opacity:.75}100%{transform:rotate(var(--angle)) translateX(var(--travel));opacity:0} }
 html.rift-motion-paused .rift-portal * { animation-play-state:paused!important; }
 @media (prefers-reduced-motion:reduce) { .rift-portal *, .rift-portal *::after { animation:none!important; } .rift-portal:not(.is-drawing):not(.is-revealing) .rift-particles i { display:none; } }
+
+/* The painted opening remains visible. Lightweight layers add moving depth,
+   a reach into the aperture and an emerging reward, not an idle card. */
+.rift-aperture { position:absolute; left:50%; top:44%; width:40%; aspect-ratio:1.06; transform:translate(-50%,-50%); z-index:1; border-radius:50%; pointer-events:none; }
+.rift-vortex { position:absolute; inset:-14%; border-radius:50%; background:conic-gradient(from 15deg,transparent 0deg,#6433fa45 45deg,transparent 100deg,#cf68ff88 152deg,transparent 205deg,#394dff77 270deg,transparent 340deg); mask-image:radial-gradient(ellipse,transparent 25%,#000 42%,#000 57%,transparent 72%); animation:rift-vortex-turn 8s linear infinite; opacity:.8; }
+.rift-throat { position:absolute; inset:12%; border-radius:50%; background:radial-gradient(ellipse,#020108 8%,#050216 42%,#17103f55 64%,transparent 75%); }
+.rift-rim { position:absolute; inset:-22%; border-radius:50%; background:conic-gradient(transparent 0deg,#9567ff55 45deg,transparent 95deg,#5f31e399 136deg,transparent 200deg,#d778ff88 256deg,transparent 310deg); mask-image:radial-gradient(ellipse,transparent 53%,#000 59%,transparent 72%); animation:rift-vortex-turn 15s linear infinite reverse; }
+.rift-hand { position:absolute; bottom:-18%; left:6%; width:42%; height:auto; pointer-events:none; transform:translate(-22%,31%); opacity:.94; z-index:2; transform-origin:50% 80%; }
+.rift-gate { position:absolute; left:50%; top:44%; width:23%; aspect-ratio:1; transform:translate(-50%,-50%); background:radial-gradient(ellipse,#05020f 16%,#08031b 32%,#7c37ed33 52%,transparent 72%); border-radius:50%; pointer-events:none; opacity:0; z-index:3; }
+.rift-reward { position:absolute; left:50%; top:44%; width:min(46%,480px); aspect-ratio:16/9; border-radius:9px; background-position:center; background-size:cover; border:1px solid var(--reveal-accent,#e5b8ff); box-shadow:0 0 20px var(--reveal-accent,#b66afa),0 10px 45px #0009; opacity:0; visibility:hidden; transform:translate(-50%,-50%) scale(.05); pointer-events:none; z-index:4; }
+.rift-portal:not(.is-drawing):not(.is-revealing) .rift-aperture { animation:rift-portal-breathe 4s ease-in-out infinite; }
+.rift-portal:not(.is-drawing):not(.is-revealing) .rift-hand { animation:rift-hand-ready 5s ease-in-out infinite; }
+.rift-portal.is-drawing .rift-hand { animation:rift-hand-enter 1.05s cubic-bezier(.21,.72,.29,1) forwards; }
+.rift-portal.is-drawing .rift-gate { animation:rift-gate-swallow 1.05s ease-in forwards; }
+.rift-portal.is-drawing .rift-aperture { animation:rift-portal-charge .62s ease-in-out infinite alternate; }
+.rift-portal.is-drawing .rift-vortex { animation-duration:1.4s; }
+.rift-portal.is-drawing .rift-rim { animation-duration:2.4s; }
+.rift-portal.is-revealing .rift-aperture { animation:rift-portal-open 1.9s cubic-bezier(.16,.7,.24,1) both; }
+.rift-portal.is-revealing .rift-gate { animation:rift-gate-release 1.2s ease-out both; }
+.rift-portal.is-revealing .rift-hand { animation:rift-hand-pull 1.2s ease-in-out both; }
+.rift-portal.is-revealing .rift-vortex { animation-duration:1.2s; }
+.rift-portal.is-revealing .rift-reward { visibility:visible; animation:rift-reward-emerge 2.4s cubic-bezier(.2,.72,.23,1) both; }
+.rift-portal.is-revealing .rift-particles i { animation-delay:calc(.4s + var(--delay)); }
+@keyframes rift-vortex-turn { to { transform:rotate(360deg); } }
+@keyframes rift-portal-breathe { 0%,100%{transform:translate(-50%,-50%) scale(.96);opacity:.7}50%{transform:translate(-50%,-50%) scale(1.05);opacity:1} }
+@keyframes rift-hand-ready { 0%,100%{transform:translate(-22%,31%)}50%{transform:translate(-19%,27%)} }
+@keyframes rift-hand-enter { 0%{transform:translate(-22%,31%)}75%{transform:translate(19%,-18%)}100%{transform:translate(24%,-21%) scale(.99)} }
+@keyframes rift-gate-swallow { 0%,43%{opacity:0;transform:translate(-50%,-50%) scale(.6)}100%{opacity:.9;transform:translate(-50%,-50%) scale(1)} }
+@keyframes rift-portal-charge { from{transform:translate(-50%,-50%) scale(.85);opacity:.7}to{transform:translate(-50%,-50%) scale(1.07);opacity:1} }
+@keyframes rift-portal-open { 0%{transform:translate(-50%,-50%) scale(.88);opacity:1}25%{transform:translate(-50%,-50%) scale(1.4);opacity:1}65%,100%{transform:translate(-50%,-50%) scale(1.13);opacity:.85} }
+@keyframes rift-gate-release { 0%{opacity:.9;transform:translate(-50%,-50%) scale(1)}40%{opacity:.8;transform:translate(-50%,-50%) scale(1.65)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.25)} }
+@keyframes rift-hand-pull { 0%{transform:translate(24%,-21%) scale(.99);opacity:1}28%{transform:translate(20%,-17%) scale(1.04);opacity:1}100%{transform:translate(-37%,45%);opacity:0} }
+@keyframes rift-reward-emerge { 0%,20%{transform:translate(-50%,-50%) scale(.04);opacity:0}35%{transform:translate(-50%,-52%) scale(.24);opacity:1}72%,100%{transform:translate(-50%,-59%) scale(1);opacity:1} }
+@media (prefers-reduced-motion:reduce) {
+ .rift-portal.is-drawing .rift-hand { transform:translate(24%,-21%); }
+ .rift-portal.is-revealing .rift-hand { opacity:0; }
+ .rift-portal.is-revealing .rift-reward { opacity:1;transform:translate(-50%,-59%); }
+}

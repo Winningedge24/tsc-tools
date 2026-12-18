@@ -169,6 +169,7 @@
       clearVisuals();
       if(shop) {
         $("rift-portal").classList.remove("is-drawing","is-revealing");
+        $("rift-reward").style.removeProperty("background-image");
         ["rift-result","rift-confirm"].forEach(function(id){if($(id).open)$(id).close();});
         if(auth){pendingId=readPending(auth.user.id);pendingUid=auth.user.id;message("Syncing your collection…");}
         else message("Sign in to retrieve or equip cosmetics.");
@@ -190,28 +191,28 @@
       if(!shop||busy||revealing||previewing||pageMode!=="collection")return;
       var item=(state&&state.catalog||[]).find(function(x){return validItem(x)&&x.published;})||
         {id:"cosmic-huss",name:"Cosmic Huss",edition:"The Celestial King",accent:"#b66afa",asset_version:1};
-      var portal=$("rift-portal"),cardEl=$("rift-card");
+      var portal=$("rift-portal"),rewardEl=$("rift-reward");
       previewing=true;
       portal.style.setProperty("--reveal-accent",item.accent);
       portal.dataset.theme=item.id;
       portal.classList.add("is-drawing");
       message("Animation preview · no credits spent or collectible awarded.");
       render();
-      function showPreviewCard(){
+      function showPreviewReward(){
         if(!previewing)return;
         portal.classList.remove("is-drawing");
         portal.classList.add("is-revealing");
-        cardEl.style.backgroundImage='url("'+asset(item,"preview")+'")';
+        rewardEl.style.backgroundImage='url("'+asset(item,"preview")+'")';
         previewTimer=win.setTimeout(stopPreview,3000);
       }
-      if(motionReduced()||doc.hidden)showPreviewCard();
-      else previewTimer=win.setTimeout(showPreviewCard,1000);
+      if(motionReduced()||doc.hidden)showPreviewReward();
+      else previewTimer=win.setTimeout(showPreviewReward,1200);
     }
     function stopPreview(){
       if(!previewing)return;
       if(previewTimer)win.clearTimeout(previewTimer);previewTimer=null;previewing=false;
       $("rift-portal").classList.remove("is-drawing","is-revealing");
-      $("rift-card").style.removeProperty("background-image");
+      $("rift-reward").style.removeProperty("background-image");
       message("Preview complete · no credits spent or collectible awarded.");
       render();
     }
@@ -222,7 +223,7 @@
       portal.dataset.theme=item.id;
       portal.classList.remove("is-drawing");
       portal.classList.add("is-revealing");
-      var cardEl=$("rift-card");cardEl.style.backgroundImage='url("'+asset(item,"preview")+'")';
+      var rewardEl=$("rift-reward");rewardEl.style.backgroundImage='url("'+asset(item,"preview")+'")';
       render();
       if(motionReduced()||doc.hidden) finishReveal();
       else revealTimer=win.setTimeout(finishReveal,2600);
@@ -231,7 +232,7 @@
       if(!revealing||!result) return;
       if(revealTimer)win.clearTimeout(revealTimer);revealTimer=null;revealing=false;
       $("rift-portal").classList.remove("is-drawing","is-revealing");
-      $("rift-card").style.removeProperty("background-image");
+      $("rift-reward").style.removeProperty("background-image");
       $("rift-result-name").textContent=result.name;$("rift-result-edition").textContent=result.edition;
       $("rift-result-rarity").textContent=result.exclusive?"1/1 · Exclusive":"Collectible";
       $("rift-result-id").textContent="Ownership ID: "+result.ownership_id;
@@ -251,7 +252,7 @@
         if(!same(s))return;
         if(!validItem(data.item)||!data.item.ownership_id)throw new Error("Invalid receipt; recover retrieval.");
         setPending(s.uid,null);syncBalance(data,s);
-        if(!motionReduced()&&!doc.hidden&&Date.now()-started<850)await new Promise(function(resolve){win.setTimeout(resolve,850-(Date.now()-started));});
+        if(!motionReduced()&&!doc.hidden&&Date.now()-started<1200)await new Promise(function(resolve){win.setTimeout(resolve,1200-(Date.now()-started));});
         if(!same(s))return;
         if(state){state.credits=data.credits;state.inventory=mergePage(state.inventory,[data.item]);}
         busy=false;message("Collectible registered to your account.");broadcast();reveal(data.item);
