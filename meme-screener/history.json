@@ -3479,6 +3479,111 @@
           "stage": "early_buzz"
         }
       }
+    },
+    {
+      "updated_at": "2026-12-18T07:00:43-08:00",
+      "mentions": {
+        "NKE": {
+          "mentions": 35,
+          "stage": "early_buzz"
+        },
+        "NFLX": {
+          "mentions": 14,
+          "stage": "early_buzz"
+        },
+        "TE": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "GM": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "MU": {
+          "mentions": 1117,
+          "stage": "heating_up"
+        },
+        "GME": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "HBM": {
+          "mentions": 8,
+          "stage": "early_buzz"
+        },
+        "WOLF": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "JUST": {
+          "mentions": 11,
+          "stage": "early_buzz"
+        },
+        "NVDA": {
+          "mentions": 536,
+          "stage": "cooling_off"
+        },
+        "SNDK": {
+          "mentions": 62,
+          "stage": "heating_up"
+        },
+        "AMD": {
+          "mentions": 106,
+          "stage": "heating_up"
+        },
+        "TSLA": {
+          "mentions": 25,
+          "stage": "early_buzz"
+        },
+        "BB": {
+          "mentions": 15,
+          "stage": "heating_up"
+        },
+        "NBIS": {
+          "mentions": 29,
+          "stage": "heating_up"
+        },
+        "PLTR": {
+          "mentions": 10,
+          "stage": "early_buzz"
+        },
+        "RDDT": {
+          "mentions": 16,
+          "stage": "early_buzz"
+        },
+        "AAPL": {
+          "mentions": 15,
+          "stage": "early_buzz"
+        },
+        "ET": {
+          "mentions": 38,
+          "stage": "peak_frenzy"
+        },
+        "GOOGL": {
+          "mentions": 33,
+          "stage": "peak_frenzy"
+        },
+        "MRNA": {
+          "mentions": 29,
+          "stage": "cooling_off"
+        },
+        "GOOG": {
+          "mentions": 30,
+          "stage": "cooling_off"
+        },
+        "CC": {
+          "mentions": 8,
+          "stage": "early_buzz"
+        },
+        "IQ": {
+          "mentions": 9,
+          "stage": "early_buzz"
+        },
+        "MSFT": {
+          "mentions": 16,
+          "stage": "peak_frenzy"
+        }
+      }
     }
   ]
 }
