@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "drop": "founders",
+  "ids": [
+    "cosmic-huss",
+    "67-glitch",
+    "black-diamond",
+    "liquidated",
+    "sakura",
+    "starlight-muse",
+    "dink-dynasty"
+  ],
+  "files": [
+    {
+      "path": "cosmic-huss/v1/frame.webp",
+      "bytes": 23342,
+      "sha256": "3a33dbb2677c72a9eeb86999020e442b72b4f28d9e9a8546774a0b19628cf220"
+    },
+    {
+      "path": "cosmic-huss/v1/ornament.webp",
+      "bytes": 17104,
+      "sha256": "af6d2a355f7ca5d426345006b0d9999eab6eaeb488edf6ae382ef3319fee69f0"
+    },
+    {
+      "path": "cosmic-huss/v1/avatar.webp",
+      "bytes": 7248,
+      "sha256": "02aa6d0e1718a3af7a4c35c05a07bf4c44b0b5e3d14320f7164f41600513dd23"
+    },
+    {
+      "path": "cosmic-huss/v1/preview.webp",
+      "bytes": 64230,
+      "sha256": "07a58436dd28d18411cf725ccd24f5e318a5855ed3b4b41afe380773e5113080"
+    },
+    {
+      "path": "67-glitch/v1/frame.webp",
+      "bytes": 26290,
+      "sha256": "b2ee770ff781df6cb41b219aedfec55ef0089d7c9ede83da9cfee8a68703b50e"
+    },
+    {
+      "path": "67-glitch/v1/ornament.webp",
+      "bytes": 19590,
+      "sha256": "64b9f26daecaae661736570f0aff3301dbeab49d857d529ea93466bedeac2e5a"
+    },
+    {
+      "path": "67-glitch/v1/avatar.webp",
+      "bytes": 6838,
+      "sha256": "1d7c23e551d3984f6f86c7cfd36bf514d6ef68c04e67e0784669bc65b62e34bc"
+    },
+    {
+      "path": "67-glitch/v1/preview.webp",
+      "bytes": 66924,
+      "sha256": "e6849370de582f14d2069d69b53bffd9586ab01270954486624545535d59a419"
+    },
+    {
+      "path": "black-diamond/v1/frame.webp",
+      "bytes": 25794,
+      "sha256": "01904cd7e15c72c343bcee9fa3974d7582fcfac9e1f7fb28e051f8e509c50ebc"
+    },
+    {
+      "path": "black-diamond/v1/ornament.webp",
+      "bytes": 13692,
+      "sha256": "50e8a5a79f177314e937d1fdbac54a6196de330642641bd067411e6baeb2f798"
+    },
+    {
+      "path": "black-diamond/v1/avatar.webp",
+      "bytes": 7162,
+      "sha256": "41ee8dae434baddb78ba221e097302b082346c4f75ed8b16a5129d336017686a"
+    },
+    {
+      "path": "black-diamond/v1/preview.webp",
+      "bytes": 63776,
+      "sha256": "a9a9fc39126bec99bb1efb2293089f8d1b57edf19f8411405161ec7864e7c2b8"
+    },
+    {
+      "path": "liquidated/v1/frame.webp",
+      "bytes": 23788,
+      "sha256": "36f2317fd12f18d90064a7a965a2b539407879316d6f07bea9c51bb0d7369ea0"
+    },
+    {
+      "path": "liquidated/v1/ornament.webp",
+      "bytes": 13578,
+      "sha256": "39d946581fde6f5ad6ff5600bf284bdf6b755003460d7e611fc9731c90bf0d05"
+    },
+    {
+      "path": "liquidated/v1/avatar.webp",
+      "bytes": 6482,
+      "sha256": "b3371539f9e2174373165d688843e966cd8570f538e311ba7961a8f52c363819"
+    },
+    {
+      "path": "liquidated/v1/preview.webp",
+      "bytes": 62618,
+      "sha256": "6742e314e5f18851021c1314511712f95d30869a9ac761e153994772aca5d86c"
+    },
+    {
+      "path": "sakura/v1/frame.webp",
+      "bytes": 22368,
+      "sha256": "63f4714561c507f3610da04fa44d1591865c3a425b487d6a1bc8cfb096a5e57e"
+    },
+    {
+      "path": "sakura/v1/ornament.webp",
+      "bytes": 5904,
+      "sha256": "f84e249e225a2466ed783b8222c8db68494b1bbbf87b6c061f1355064d502538"
+    },
+    {
+      "path": "sakura/v1/avatar.webp",
+      "bytes": 6588,
+      "sha256": "6291ab2f8d8dd03168f86df0459edac77e25eb7ee5db24cf0b148d214ff2ad8d"
+    },
+    {
+      "path": "sakura/v1/preview.webp",
+      "bytes": 62678,
+      "sha256": "5de7d2580b5a6911c7aab0b2ec218ce43ad4eecc34aa3fe8f863bd9ed2a84892"
+    },
+    {
+      "path": "starlight-muse/v1/frame.webp",
+      "bytes": 26710,
+      "sha256": "372e769fcf6dbac974a063f33eddd35ea8660a313728c59adc09126b8343dc2e"
+    },
+    {
+      "path": "starlight-muse/v1/ornament.webp",
+      "bytes": 17492,
+      "sha256": "47c8b58fd09d9dbd0ca1bceb4fdcf352c1cda7122070181fcf9c9a31144b18ab"
+    },
+    {
+      "path": "starlight-muse/v1/avatar.webp",
+      "bytes": 6356,
+      "sha256": "12a5b12a9e4af861a927dcc498e179c73b6abc4dce1e8a4fa310c6e1d1898396"
+    },
+    {
+      "path": "starlight-muse/v1/preview.webp",
+      "bytes": 70922,
+      "sha256": "aa07ec2d4157fa3f3971f9a069ae410dc29cdae04fe87420b0ab0aba288f5923"
+    },
+    {
+      "path": "dink-dynasty/v1/frame.webp",
+      "bytes": 25378,
+      "sha256": "6784234d6d26201fe36ab5fc7a1bf24fa4f14b4ffc8cabc9997ccd3b671ee198"
+    },
+    {
+      "path": "dink-dynasty/v1/ornament.webp",
+      "bytes": 16074,
+      "sha256": "2e107a34a91ed09841fc383668ab0a8e947c676bd8579a1042b8fac873347ef9"
+    },
+    {
+      "path": "dink-dynasty/v1/avatar.webp",
+      "bytes": 7200,
+      "sha256": "696d4b4a1f56fb23081a34b653feead507f6e0efc507bbe6093aaf672c52301b"
+    },
+    {
+      "path": "dink-dynasty/v1/preview.webp",
+      "bytes": 71446,
+      "sha256": "c5f4a60a5faf705df5da6e943b8a29b1e25efea6ec846c0618fa59d35d6afa25"
+    },
+    {
+      "path": "portal/v1/backdrop.webp",
+      "bytes": 123736,
+      "sha256": "ed168c1df415e283d656e51c6eebe6156af8113f39df7d048d1f986f930a11dd"
+    },
+    {
+      "path": "portal/v1/hand.webp",
+      "bytes": 33478,
+      "sha256": "d40a12232044be5d36d968720de3435926150275dce0355a37c75d5b7889327d"
+    }
+  ]
+}

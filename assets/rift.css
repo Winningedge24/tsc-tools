@@ -1,0 +1,92 @@
+/* Desktop-only shop and static equipped skin. No animation selectors apply to
+   dashboard, journal, or trading widgets. The artwork is fetched from Supabase. */
+html.tsc-desktop .rift-shop { color:#edf0ff; max-width:none; width:auto; min-height:calc(100vh - 70px); padding:22px 24px 28px; }
+html:not(.tsc-desktop) .rift-shop { display:none; }
+html:not(.tsc-desktop) body[data-page="rift"]::after { content:"The Rift is available in the TradePortals desktop app."; display:block; margin:2rem; }
+.rift-shop [hidden] { display:none!important; }
+.rift-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:8px; flex-wrap:wrap; }
+.rift-heading h1 { margin:0; font-size:30px; letter-spacing:-.04em; color:#f8f5ff; }
+.rift-tabs { display:flex; border:1px solid #3c315f; border-radius:9px; background:#10101e; padding:3px; gap:4px; }
+.rift-tabs button { cursor:pointer; color:#bfb8d9; padding:8px 16px; border:0; border-radius:6px; background:transparent; font:600 13px system-ui; }
+.rift-tabs button[aria-pressed="true"] { color:#fff; background:linear-gradient(120deg,#5b21b6,#8b38df); }
+.rift-status { min-height:20px; margin:6px 0 12px; color:#bfb4d6; font-size:13px; }
+.rift-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,285px); gap:14px; align-items:stretch; }
+.rift-stage { position:relative; display:flex; flex-direction:column; justify-content:flex-end; background:#080814; border:1px solid #3e2c60; border-radius:15px; overflow:hidden; min-height:520px; isolation:isolate; }
+.rift-portal { position:relative; min-height:330px; flex:1; aspect-ratio:1.6; overflow:hidden; background:#100b25 var(--portal-art,none) center center/cover no-repeat; isolation:isolate; }
+.rift-portal::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(180deg,transparent 65%,#090716); z-index:3; }
+.rift-depth { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 50%,transparent 24%,#08041666 70%); pointer-events:none; }
+.rift-orbit { position:absolute; left:50%; top:47%; width:42%; aspect-ratio:1; transform:translate(-50%,-50%); opacity:.4; border-radius:50%; border:1px solid #b685ff55; box-shadow:0 0 34px #9252ff77,inset 0 0 25px #7b44ff44; }
+.rift-orbit::after { content:""; position:absolute; inset:6%; border-radius:50%; border:2px dashed #d1a9ff77; }
+.rift-card { position:absolute; left:50%; top:44%; transform:translate(-50%,-50%) rotate(-9deg); width:clamp(78px,14%,125px); aspect-ratio:2/3; border:2px solid #e5b8ff; border-radius:10px; display:flex; flex-direction:column; justify-content:center; align-items:center; background:linear-gradient(150deg,#43276f,#100e2a 45%,#6830a5); color:#d8b4fe; box-shadow:0 0 16px #bb66ff,0 0 52px #a152f999,inset 0 0 25px #9433ea55; z-index:2; transform-origin:center; }
+.rift-card span { font:bold 30px system-ui; letter-spacing:-.09em; }
+.rift-card small { font:700 9px system-ui; letter-spacing:.18em; }
+.rift-hand { position:absolute; bottom:-14%; left:3%; width:44%; height:auto; pointer-events:none; transform:translate(-26%,28%); opacity:.85; z-index:4; }
+.rift-particles { position:absolute; left:50%; top:46%; z-index:4; pointer-events:none; }
+.rift-particles i { display:none; position:absolute; width:5px; height:5px; background:var(--reveal-accent,#d6a9ff); border-radius:50%; box-shadow:0 0 10px currentColor; }
+.rift-controls { padding:14px 20px 18px; display:grid; justify-items:center; gap:10px; background:linear-gradient(#100c22,#0c0a16); position:relative; z-index:5; }
+.rift-metrics { display:flex; justify-content:center; flex-wrap:wrap; gap:20px; color:#bdb4d8; font-size:13px; }
+.rift-metrics strong { color:#fff; font-variant-numeric:tabular-nums; }
+.rift-primary,.rift-secondary { appearance:none; border-radius:8px; padding:10px 15px; cursor:pointer; font:700 13px system-ui; line-height:1.25; }
+.rift-primary { color:#fff; background:linear-gradient(125deg,#762bdb,#a335f4); border:1px solid #c297ff; box-shadow:0 0 18px #9c35e23d; }
+.rift-primary:hover:not(:disabled) { background:linear-gradient(125deg,#8939f1,#be58ff); }
+.rift-secondary { color:#d6ccef; border:1px solid #53436d; background:#171326; }
+.rift-primary:disabled,.rift-secondary:disabled { opacity:.45; cursor:default; box-shadow:none; }
+.rift-primary:focus-visible,.rift-secondary:focus-visible,.rift-tabs button:focus-visible { outline:2px solid #e1c4ff; outline-offset:2px; }
+#rift-retrieve { width:min(330px,100%); font-size:15px; padding:13px 18px; }
+.rift-hint { margin:0; font-size:11.5px; text-align:center; color:#b5aaca; }
+.rift-collection-panel { background:#121022; border:1px solid #3e315a; border-radius:14px; padding:13px; min-width:0; }
+.rift-collection-panel h2,.rift-inventory h2 { color:#f4eaff; font-size:16px; margin:0 0 13px; }
+.rift-list { display:grid; gap:9px; max-height:620px; overflow:auto; padding-right:3px; }
+.rift-item { border:1px solid #43345f; border-radius:9px; overflow:hidden; background:#101020; padding-bottom:8px; min-width:0; }
+.rift-preview { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; background:linear-gradient(135deg,#281c3e,#100e1c); border-bottom:1px solid #392955; }
+.rift-item-details { display:flex; gap:6px; align-items:center; justify-content:space-between; padding:8px 9px 3px; }
+.rift-item-name { color:#f2eef9; font-size:13px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.rift-edition { font-size:11px; color:#e2b9ff; background:#312047; border:1px solid #6d4292; padding:2px 5px; border-radius:5px; white-space:nowrap; }
+.rift-item-status { padding:0 9px; color:#a9a0c1; font-size:11px; }
+.rift-item .rift-secondary { margin:5px 9px 0; }
+.rift-inventory { background:#121022; border:1px solid #40335b; border-radius:14px; padding:18px; }
+.rift-inventory-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+.rift-inventory-heading h2 { margin:0; }
+.rift-owned-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:14px; }
+.rift-empty { color:#b4a9c9; }
+.rift-dialog { width:min(480px,calc(100vw - 40px)); padding:20px; color:#f2e8ff; border:1px solid #8250b0; border-radius:14px; background:#141021; box-shadow:0 0 45px #35135e; }
+.rift-dialog::backdrop { background:#02010acd; }
+.rift-dialog h2 { margin:0 0 10px; font-size:22px; color:#fff; }
+.rift-dialog p { color:#c7bfdb; }
+.rift-dialog-actions { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; margin-top:16px; }
+.rift-result { text-align:center; border-color:var(--reveal-accent,#c297ff); }
+.rift-result img { display:block; width:100%; border-radius:8px; margin:10px 0 16px; }
+.rift-result-rarity { color:var(--reveal-accent,#d3afff); text-transform:uppercase; letter-spacing:.12em; font:700 11px system-ui; }
+.rift-id { font-size:11px; overflow-wrap:anywhere; }
+.rift-result .rift-dialog-actions { justify-content:center; }
+.rift-portal.is-drawing .rift-hand { animation:rift-reach .8s cubic-bezier(.17,.69,.25,1) forwards; }
+.rift-portal.is-drawing .rift-card { animation:rift-grab .9s ease-in-out forwards; }
+.rift-portal.is-drawing .rift-orbit { animation:rift-charge .9s ease-in-out infinite alternate; }
+.rift-portal.is-revealing .rift-hand { animation:rift-withdraw .8s ease-in forwards; }
+.rift-portal.is-revealing .rift-orbit { opacity:1; border-color:var(--reveal-accent); animation:rift-burst 1.2s ease-out forwards; }
+.rift-portal.is-revealing .rift-card { aspect-ratio:16/9; width:38%; background-size:cover; background-position:center; border-color:var(--reveal-accent); animation:rift-unveil 2.5s cubic-bezier(.13,.67,.2,1) forwards; }
+.rift-portal.is-revealing .rift-card :is(span,small) { display:none; }
+.rift-portal.is-revealing .rift-particles i { display:block; animation:rift-spark 1.1s var(--delay) ease-out both; }
+.rift-portal[data-theme="sakura"] .rift-particles i { width:12px;height:7px;border-radius:85% 10% 85% 10%; }
+.rift-portal[data-theme="dink-dynasty"] .rift-particles i { width:11px;height:11px; background:radial-gradient(circle at 40% 40%,#233a1e 12%,#c7fb3d 18%); }
+.rift-portal[data-theme="67-glitch"] .rift-particles i { border-radius:0;width:12px;height:3px; }
+.rift-portal[data-theme="liquidated"] .rift-particles i { border-radius:1px;width:4px;height:13px; }
+@keyframes rift-reach { to { transform:translate(28%,-20%) scale(1.1);opacity:1; } }
+@keyframes rift-grab { to { transform:translate(-54%,-45%) rotate(-2deg) scale(.8); } }
+@keyframes rift-charge { from{transform:translate(-50%,-50%) scale(.86) rotate(0)}to{transform:translate(-50%,-50%) scale(1.03) rotate(12deg)} }
+@keyframes rift-withdraw { from{transform:translate(28%,-20%) scale(1.1);opacity:1}to{transform:translate(-45%,46%);opacity:0} }
+@keyframes rift-burst { from{transform:translate(-50%,-50%) scale(.35);opacity:1}to{transform:translate(-50%,-50%) scale(2.7);opacity:0} }
+@keyframes rift-unveil { 0%{transform:translate(-50%,-50%) scale(.18) rotateY(95deg);opacity:0}35%{opacity:1}70%,100%{transform:translate(-50%,-50%) scale(1) rotateY(0deg);opacity:1} }
+@keyframes rift-spark { from{transform:rotate(var(--angle)) translateX(0);opacity:1}to{transform:rotate(var(--angle)) translateX(var(--travel)) rotate(210deg);opacity:0} }
+/* Static, pointer-transparent cosmetic render layers. CSS border-image uses
+   fixed corner slices and responsive edges, no viewport bitmap or video loops. */
+html.tsc-desktop.tp-rift-equipped .rift-equipped-frame { position:fixed; inset:0; z-index:95; pointer-events:none; border-style:solid; border-width:12px 12px 25px; border-image:var(--rift-frame) 13 11 45 11 stretch; }
+html.tsc-desktop.tp-rift-equipped body[data-page="rift"] .rift-equipped-frame { display:none; }
+html.tsc-desktop.tp-rift-equipped.tp-desktop body[data-page="home"] .tp-cc-dash .tp-cc-card { border-color:var(--rift-accent)!important; box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rift-accent) 35%,transparent),0 3px 14px #0004; }
+html.tsc-desktop.tp-rift-equipped body[data-page="home"] .tp-cc-hello { position:relative; min-height:48px; padding-right:min(37%,260px); }
+html.tsc-desktop.tp-rift-equipped .rift-equipped-ornament { position:absolute; right:4px; top:0; max-width:34%; height:100%; max-height:65px; object-fit:contain; pointer-events:none; }
+html.tsc-desktop.tp-rift-equipped .site-auth-chip.rift-avatar-equipped { position:relative; }
+html.tsc-desktop.tp-rift-equipped .site-auth-chip.rift-avatar-equipped:has(.site-auth-avatar:not([hidden]))::after { content:""; position:absolute; left:2px; top:50%; width:40px;height:40px;transform:translateY(-50%);background:var(--rift-avatar) center/contain no-repeat;pointer-events:none; }
+@media (max-width:1000px) { .rift-columns{grid-template-columns:minmax(0,1fr)}.rift-list{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));max-height:none}.rift-stage{min-height:420px}.rift-portal{min-height:280px} }
+@media (max-width:760px) { .rift-shop{padding:14px!important}.rift-portal{min-height:220px}.rift-equipped-frame{border-width:8px 8px 12px!important}.rift-equipped-ornament{display:none!important} html.tsc-desktop.tp-rift-equipped body[data-page="home"] .tp-cc-hello{padding-right:0} }
+@media (prefers-reduced-motion:reduce) { .rift-portal *, .rift-portal *::after { animation:none!important; } }

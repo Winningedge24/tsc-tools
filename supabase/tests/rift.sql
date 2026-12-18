@@ -1,0 +1,51 @@
+-- Execute only against a disposable Supabase test project after all migrations.
+-- Rolls back every fixture; never intentionally run on production.
+begin;
+do $$
+declare
+ a uuid:='11111111-aaaa-4000-8000-111111111111';
+ b uuid:='22222222-bbbb-4000-8000-222222222222';
+ c uuid:='33333333-cccc-4000-8000-333333333333';
+ request uuid:='44444444-dddd-4000-8000-444444444444';
+ first_receipt jsonb;
+ retry_receipt jsonb;
+ state jsonb;
+ failed boolean;
+begin
+ if exists(select 1 from public.rift_ownership) then raise exception 'Use an empty test database'; end if;
+ update public.rift_drop set price=100,enabled=true where id='founders';
+ update public.rift_catalog set published=(id='cosmic-huss');
+ insert into public.rush_player(player,credits) values(a,200),(b,100),(c,99) on conflict(player) do update set credits=excluded.credits;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+ first_receipt:=public.rift_draw(request);
+ if first_receipt->'item'->>'id'<>'cosmic-huss' or (first_receipt->>'credits')::int<>100 then raise exception 'wrong claim'; end if;
+ retry_receipt:=public.rift_draw(request);
+ if retry_receipt->'item'->>'ownership_id'<>first_receipt->'item'->>'ownership_id' or (retry_receipt->>'credits')::int<>100 then raise exception 'retry charged twice'; end if;
+ state:=public.rift_equip('cosmic-huss');
+ if state->'equipped'->>'id' is distinct from 'cosmic-huss' then raise exception 'equip sync failed'; end if;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated')::text,true);
+ failed:=false;
+ begin perform public.rift_draw(gen_random_uuid()); exception when raise_exception then failed:=true; end;
+ if not failed then raise exception 'duplicate award'; end if;
+ if (select credits from public.rush_player where player=b)<>100 then raise exception 'sold-out draw charged'; end if;
+ failed:=false;
+ begin perform public.rift_equip('cosmic-huss'); exception when raise_exception then failed:=true; end;
+ if not failed then raise exception 'unowned item equipped'; end if;
+ state:=public.rift_state();
+ if jsonb_array_length(state->'inventory')<>0 or state->'equipped'<>'null'::jsonb then raise exception 'account data leak'; end if;
+ update public.rift_catalog set published=true where id='sakura';
+ perform set_config('request.jwt.claim.sub',c::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',c,'role','authenticated')::text,true);
+ failed:=false;
+ begin perform public.rift_draw(gen_random_uuid()); exception when raise_exception then failed:=true; end;
+ if not failed or (select credits from public.rush_player where player=c)<>99 then raise exception 'insufficient credit handling failed'; end if;
+ if has_table_privilege('authenticated','public.rift_ownership','INSERT') then raise exception 'unsafe table grant'; end if;
+ if has_function_privilege('anon','public.rift_draw(uuid)','EXECUTE') then raise exception 'anon may draw'; end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+ state:=public.rift_equip(null);
+ if state->'equipped'<>'null'::jsonb then raise exception 'unequip failed'; end if;
+end $$;
+rollback;

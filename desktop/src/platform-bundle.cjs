@@ -42,7 +42,7 @@ function desktopDocument(html, css) {
       tag = tag.slice(0, -1) + ' class="tsc-desktop tp-desktop">';
     }
     return tag + '<style id="tsc-desktop-first">html{background:#070812!important;color-scheme:dark}</style>';
-  }).replace(/<\/head>/i, () => '<script src="/tsc-tools/assets/tsc-credits.js?v=1"></script><style id="tsc-workspace">' + css + '</style></head>');
+  }).replace(/<\/head>/i, () => '<script src="/tsc-tools/assets/tsc-credits.js?v=1"></script><link rel="stylesheet" href="/tsc-tools/assets/rift.css?v=1"><script defer src="/tsc-tools/assets/rift.js?v=1"></script><style id="tsc-workspace">' + css + '</style></head>');
 }
 
 const configured = new WeakSet();
