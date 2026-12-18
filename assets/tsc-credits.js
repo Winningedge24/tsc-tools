@@ -169,34 +169,91 @@
   }
   if (channel) channel.onmessage = function (e) { external(e.data && e.data.key); };
 
-  /* Desktop chrome badge. Only the desktop app marks pages with html.tsc-desktop. */
+  /* Desktop chrome badge. Only the desktop app marks pages with html.tsc-desktop.
+     Sits on the TOP LEFT of the TradePortal top bar, directly after the page title,
+     and follows the title as it moves (sidebar open/collapsed, window resize, macOS
+     traffic-light inset) so it never overlaps the title, hamburger or window controls. */
   function mountBadge() {
     var doc = root.document;
     if (!doc || !doc.documentElement.classList.contains("tsc-desktop")) return;
     var bar = doc.querySelector(".topbar-inner");
     if (!bar || doc.getElementById("tsc-credit-badge")) return;
     var style = doc.createElement("style");
-    style.textContent = ".tsc-credit-badge{display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding:5px 11px;border-radius:999px;border:1px solid var(--line-strong,#354b46);background:var(--surface,#10191b);color:var(--ink,#e3eeeb);font:700 12.5px var(--font,system-ui);white-space:nowrap;line-height:1.2}" +
-      ".tsc-credit-badge .tsc-credit-coin{color:#f5c451;font-size:13px}.tsc-credit-badge small{font-weight:600;opacity:.75}" +
-      "html[data-theme='light'] .tsc-credit-badge{background:#e4ece9;color:#12312a}" +
-      ".tsc-credit-badge + .tsc-credit-after{margin-left:0}";
+    style.id = "tsc-credit-badge-style";
+    style.textContent =
+      ".tsc-credit-badge{display:inline-flex;align-items:center;gap:6px;position:absolute;top:50%;transform:translateY(-50%);left:56px;z-index:3;padding:5px 12px;border-radius:999px;border:1px solid rgba(245,196,81,.45);background:#15132a;color:#f4f1ff;font:700 12.5px var(--font,system-ui);white-space:nowrap;line-height:1.2;box-shadow:0 0 0 1px rgba(139,92,246,.18),0 4px 14px rgba(5,6,18,.45);-webkit-app-region:no-drag;pointer-events:auto;font-variant-numeric:tabular-nums}" +
+      ".tsc-credit-badge .tsc-credit-coin{color:#f5c451;font-size:13px;text-shadow:0 0 8px rgba(245,196,81,.55)}.tsc-credit-badge .tsc-credit-value{color:#fff}.tsc-credit-badge small{font-weight:600;color:#c9cdee}" +
+      ".tsc-credit-badge.tsc-credit-bump{animation:tscCreditBump .45s ease-out}" +
+      "@keyframes tscCreditBump{0%{transform:translateY(-50%) scale(1)}40%{transform:translateY(-50%) scale(1.08);border-color:#f5c451}100%{transform:translateY(-50%) scale(1)}}" +
+      "html.tsc-desktop.tp-desktop #tsc-desktop-edition{display:none!important}" +
+      "@media (prefers-reduced-motion:reduce){.tsc-credit-badge.tsc-credit-bump{animation:none}}";
     doc.head.appendChild(style);
     var badge = doc.createElement("span");
     badge.id = "tsc-credit-badge";
     badge.className = "tsc-credit-badge";
-    badge.title = "TSC credits · shared across the desktop app";
+    badge.title = "TSC credits \u00b7 in-game currency shared across the desktop app";
     badge.setAttribute("aria-live", "polite");
-    badge.innerHTML = '<span class="tsc-credit-coin" aria-hidden="true">✦</span><span class="tsc-credit-value">0</span><small>credits</small>';
-    var edition = doc.getElementById("tsc-desktop-edition");
-    if (edition && edition.parentElement === bar) { bar.insertBefore(badge, edition); edition.style.marginLeft = "10px"; }
-    else bar.appendChild(badge);
+    badge.innerHTML = '<span class="tsc-credit-coin" aria-hidden="true">\u2726</span><span class="tsc-credit-value">0</span><small>Credits</small>';
+    bar.appendChild(badge);
+
+    function visible(node) {
+      if (!node) return null;
+      var r = node.getBoundingClientRect();
+      if (!r.width || !r.height || getComputedStyle(node).visibility === "hidden") return null;
+      return r;
+    }
+    function place() {
+      var barRect = bar.getBoundingClientRect();
+      var left = null;
+      var title = visible(doc.getElementById("app-title"));
+      if (title) left = title.right - barRect.left + 16;
+      else {
+        var edge = 12;
+        [".nav-toggle", ".topbar .brand", ".tsc-workstation-brand"].forEach(function (sel) {
+          var r = visible(doc.querySelector(sel));
+          if (r && r.left < barRect.left + barRect.width / 2) edge = Math.max(edge, r.right - barRect.left + 14);
+        });
+        left = edge;
+      }
+      // Never run into the right-hand tools (search, update, TopstepX).
+      var tools = doc.querySelector(".tp-topbar-tools");
+      var tr = visible(tools);
+      var maxLeft = (tr ? tr.left - barRect.left : barRect.width) - badge.offsetWidth - 12;
+      if (left > maxLeft) left = Math.max(8, maxLeft);
+      badge.style.left = Math.round(left) + "px";
+    }
+    var last = null;
     function paint() {
       var value = api.get();
       badge.querySelector(".tsc-credit-value").textContent = value.toLocaleString();
       badge.setAttribute("aria-label", value.toLocaleString() + " TSC credits");
+      if (last !== null && last !== value) {
+        badge.classList.remove("tsc-credit-bump");
+        void badge.offsetWidth;
+        badge.classList.add("tsc-credit-bump");
+      }
+      last = value;
+      place();
     }
     api.onChange(paint);
     root.addEventListener(EVENT, paint);
+    root.addEventListener("resize", place);
+    if (typeof MutationObserver === "function") {
+      var mo = new MutationObserver(place);
+      mo.observe(doc.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
+      mo.observe(doc.body, { attributes: true, attributeFilter: ["class"] });
+      var title = doc.getElementById("app-title");
+      if (title) mo.observe(title, { childList: true, characterData: true, subtree: true, attributes: true });
+      mo.observe(bar, { childList: true });
+    }
+    if (typeof ResizeObserver === "function") {
+      var ro = new ResizeObserver(place);
+      ro.observe(bar);
+      var t = doc.getElementById("app-title");
+      if (t) ro.observe(t);
+    }
+    var tries = 0, timer = setInterval(function () { place(); if (++tries > 24) clearInterval(timer); }, 250);
+    if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(place, function () {});
     paint();
   }
   if (root.document) {

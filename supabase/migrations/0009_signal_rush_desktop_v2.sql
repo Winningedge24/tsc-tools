@@ -130,3 +130,74 @@ end $$;
 revoke all on function public.signal_rush_csv_v2(jsonb, int, numeric, numeric) from public, anon;
 grant execute on function public.signal_rush_csv_v2(jsonb, int, numeric, numeric) to authenticated;
 commit;
+
+-- Signal Rush leaderboard (desktop). Returns only public fields: rank, trader display
+-- name, credits, wins, decided trades and win rate, plus a "me" flag for the caller.
+-- No emails, user ids or other private data are returned. Safe to rerun.
+begin;
+create or replace function public.signal_rush_leaderboard(p_limit int default 25)
+returns jsonb language plpgsql stable security definer set search_path = pg_catalog as $$
+declare
+ uid uuid := auth.uid();
+ lim int := least(greatest(coalesce(p_limit, 25), 1), 100);
+ scored_sql text := '';
+ names_sql text := 'null::text';
+ rows jsonb;
+begin
+ if to_regclass('public.rush_player') is null then
+   return jsonb_build_object('rows', '[]'::jsonb, 'signed_in', uid is not null);
+ end if;
+ if to_regclass('public.rush_csv_log') is not null then
+   scored_sql := 'select l.player, l.stamp, l.receipt from public.rush_csv_log l';
+ end if;
+ if to_regclass('public.rush_csv_v2_log') is not null then
+   scored_sql := scored_sql || case when scored_sql = '' then '' else ' union all ' end
+     || 'select v.player, v.stamp, v.receipt from public.rush_csv_v2_log v'
+     || case when to_regclass('public.rush_csv_log') is not null then
+          ' where not exists (select 1 from public.rush_csv_log l where l.player = v.player and l.stamp = v.stamp)'
+        else '' end;
+ end if;
+ if scored_sql = '' then
+   scored_sql := 'select null::uuid as player, null::bigint as stamp, null::jsonb as receipt where false';
+ end if;
+ if to_regclass('public.profiles') is not null then
+   names_sql := '(select nullif(btrim(pr.display_name), '''') from public.profiles pr where pr.user_id = r.player)';
+ end if;
+
+ execute format($q$
+   with scored as (%s),
+   tally as (
+     select player,
+            count(*) filter (where receipt->>'outcome' = 'win') as wins,
+            count(*) filter (where receipt->>'outcome' in ('win', 'loss')) as decided
+       from scored group by player
+   ), ranked as (
+     select p.player,
+            greatest(coalesce(p.credits, 0), 0) as credits,
+            coalesce(t.wins, 0) as wins,
+            coalesce(t.decided, 0) as decided,
+            rank() over (order by greatest(coalesce(p.credits, 0), 0) desc,
+                                  coalesce(t.wins, 0) desc, p.player) as rnk
+       from public.rush_player p
+       left join tally t on t.player = p.player
+   ), named as (
+     select r.*, %s as display_name from ranked r
+   ), shown as (
+     select * from named where rnk <= $2 or player = $1
+   )
+   select coalesce(jsonb_agg(jsonb_build_object(
+            'rank', n.rnk,
+            'name', coalesce(n.display_name, 'Trader ' || upper(substr(md5(n.player::text), 1, 4))),
+            'credits', n.credits,
+            'wins', n.wins,
+            'trades', n.decided,
+            'win_rate', case when n.decided > 0 then round(100.0 * n.wins / n.decided, 1) end,
+            'me', coalesce(n.player = $1, false)
+          ) order by n.rnk), '[]'::jsonb)
+     from shown n
+ $q$, scored_sql, names_sql) into rows using uid, lim;
+ return jsonb_build_object('rows', rows, 'signed_in', uid is not null);
+end $$;
+revoke all on function public.signal_rush_leaderboard(int) from public;
+grant execute on function public.signal_rush_leaderboard(int) to anon, authenticated;
+commit;

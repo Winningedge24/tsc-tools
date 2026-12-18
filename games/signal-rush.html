@@ -58,6 +58,43 @@
 @keyframes rushBar{from{transform:scaleY(.02);opacity:0}}
 @keyframes rushTitle{from{transform:translateY(18px) scale(.93);opacity:0}}
 @media(prefers-reduced-motion:reduce){#rush *{animation:none!important}}
+
+/* TradePortal dark theme for desktop TP/SL settings and leaderboard */
+html.tp-desktop #rush #rush-settings{background:#13172d;color:#e3e5f7;border-color:rgba(139,92,246,.38)}
+html.tp-desktop #rush #rush-settings:hover:enabled{border-color:#a78bfa}
+html.tp-desktop #rush-settings-dialog{background:#101325;color:#e8eaf6;border-color:rgba(139,92,246,.38);box-shadow:0 24px 70px #000c,0 0 0 1px rgba(34,211,238,.12)}
+html.tp-desktop #rush-settings-dialog h2{color:#f1f2fb}
+html.tp-desktop #rush-settings-dialog p{color:#a5a9d6}
+html.tp-desktop #rush-settings-dialog label{color:#dfe2f7}
+html.tp-desktop #rush-settings-dialog label span{color:#9ea3cf}
+html.tp-desktop #rush-settings-dialog input{background:#0b0d1a;color:#f1f2fb;border-color:rgba(139,92,246,.35)}
+html.tp-desktop #rush-settings-dialog input:focus{outline-color:#8b5cf6}
+html.tp-desktop #rush-settings-dialog button{background:#171a36;color:#e3e5f7;border-color:rgba(139,92,246,.35)}
+html.tp-desktop #rush-settings-dialog button:hover{border-color:#a78bfa}
+html.tp-desktop #rush-settings-dialog #rush-settings-save{background:linear-gradient(90deg,#4f46e5,#9333ea);border-color:rgba(167,139,250,.6);color:#fff}
+#rush .lb{margin:6px 0 18px;border:1px solid rgba(139,92,246,.28);border-radius:16px;background:#0e1124;overflow:hidden}
+#rush .lb-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid rgba(139,92,246,.2);background:linear-gradient(90deg,rgba(79,70,229,.18),rgba(147,51,234,.10))}
+#rush .lb-head h2{margin:0;font-size:17px;color:#f1f2fb;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+#rush .lb-head h2 span{color:#f5c451}
+#rush .lb-head small{color:#a5a9d6;font-size:12.5px}
+#rush .lb-table{width:100%;border-collapse:collapse;font-size:14px;color:#e3e5f7}
+#rush .lb-table th{text-align:left;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9ea3cf;padding:10px 16px;background:#13172d;border-bottom:1px solid rgba(139,92,246,.18);white-space:nowrap}
+#rush .lb-table td{padding:10px 16px;border-bottom:1px solid rgba(139,92,246,.12);background:#0e1124;white-space:nowrap;vertical-align:middle}
+#rush .lb-table tbody tr:last-child td{border-bottom:0}
+#rush .lb-table .num{text-align:right;font-variant-numeric:tabular-nums}
+#rush .lb-table th.num{text-align:right}
+#rush .lb-rank{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:26px;padding:0 8px;border-radius:8px;background:#171a36;border:1px solid rgba(139,92,246,.28);font-weight:800;color:#c9cdee}
+#rush .lb-rank.r1{background:linear-gradient(135deg,#f5c451,#d99a1e);border-color:#f5c451;color:#2a1c00}
+#rush .lb-rank.r2{background:linear-gradient(135deg,#e2e8f0,#94a3b8);border-color:#cbd5e1;color:#1e2233}
+#rush .lb-rank.r3{background:linear-gradient(135deg,#f0a36b,#b4683a);border-color:#f0a36b;color:#2b1406}
+#rush .lb-name{font-weight:650;color:#f1f2fb;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+#rush .lb-you{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.04em;background:rgba(34,211,238,.14);border:1px solid rgba(34,211,238,.45);color:#a5f3fc;vertical-align:middle}
+#rush .lb-table tr.me td{background:#1a1740}
+#rush .lb-table tr.me td:first-child{box-shadow:inset 3px 0 0 #a78bfa}
+#rush .lb-credits{color:#f5c451;font-weight:750}
+#rush .lb-empty{padding:18px 16px;color:#a5a9d6;font-size:13.5px;background:#0e1124}
+#rush .lb-foot{padding:9px 16px;color:#8d92bb;font-size:12px;border-top:1px solid rgba(139,92,246,.16);background:#0e1124}
+html:not(.tsc-desktop) #rush-leaderboard{display:none}
 #rush #rush-settings{padding:8px 12px;border-radius:10px;background:#18263c;color:#d6caff;border:1px solid #40516b;font-size:14px}
 #rush .rush-tpsl-note{color:#a4afc7;font-size:13px}
 #rush-settings-dialog{margin:auto;border:1px solid #354b46;border-radius:16px;padding:0;background:#10191b;color:#e3eeeb;max-width:380px;width:calc(100% - 32px);box-shadow:0 24px 70px #000a}
@@ -137,7 +174,11 @@ html:not(.tsc-desktop) #rush-settings{display:none}
 <canvas id="rush-chart" aria-label="Candlesticks with the nine-period EMA"></canvas></div>
 <div class="pick"><button disabled class="rush-choice" value="1">↗ Uptrend<small>1 · Long</small></button><button disabled class="rush-choice" value="0">≈ Noise<small>2 · Stay out</small></button><button disabled class="rush-choice" value="-1">↘ Downtrend<small>3 · Short</small></button></div>
 <div class="coach row" aria-live="polite"><span style="font-size:30px">🦝</span><div><strong id="rush-title">Bandit · Your coach</strong><p id="rush-coach">Preparing the chart…</p></div><button disabled id="rush-hint">✧ Hint</button><button hidden id="rush-next">Next chart →</button></div>
-</section><div class="metrics"><div><small>Trade win rate</small><strong id="rush-rate">—</strong></div><div><small>Wins</small><strong id="rush-wins">—</strong></div><div><small>Losses</small><strong id="rush-losses">—</strong></div><div><small>Net result</small><strong id="rush-net">—</strong></div><div><small>Accuracy</small><strong id="rush-accuracy">—</strong></div><div><small>Charts</small><strong id="rush-reads">—</strong></div></div>
+</section><div class="metrics"><div><small>Trade win rate</small><strong id="rush-rate">—</strong></div><div><small>Wins</small><strong id="rush-wins">—</strong></div><div><small>Losses</small><strong id="rush-losses">—</strong></div><div><small>Net result</small><strong id="rush-net">—</strong></div><div><small>Accuracy</small><strong id="rush-accuracy">—</strong></div><div><small>Charts</small><strong id="rush-reads">—</strong></div>
+</div>
+<section class="lb" id="rush-leaderboard" aria-labelledby="rush-lb-title"><div class="lb-head"><h2 id="rush-lb-title"><span aria-hidden="true">🏆</span> Signal Rush Leaderboard</h2><small id="rush-lb-note">Ranked by credits</small></div>
+<table class="lb-table"><thead><tr><th scope="col">Rank</th><th scope="col">Trader</th><th scope="col" class="num">Credits</th><th scope="col" class="num">Wins</th><th scope="col" class="num">Win rate</th></tr></thead><tbody id="rush-lb-body"></tbody></table>
+<div class="lb-empty" id="rush-lb-empty" hidden></div><div class="lb-foot" id="rush-lb-foot"></div></section>
 <details><summary>Scoring &amp; trade rules · Best streak <span id="rush-best">0</span></summary>
 <p>Read 36 candles, then reveal 12. A correct read scores 100 points and one credit. A winning trade earns another 50 points and one credit. Practice credits stay on this device and are shared across the desktop app. In the desktop app, a wrong read loses 5 credits (or whatever is left, down to 0), and those credits return to the coin bank. Account credits share a global supply of 121,626.</p>
 <p>Gold dots mark local highs and lows. Uptrend looks for a long at the previous EMA from above. Downtrend looks for a short from below. Noise skips the trade. The target and stop are each 8 points (1R) away unless you change them in ⚙ Settings. If both are touched in one bar the stop takes priority. On the entry candle a target requires a confirming close.</p>
@@ -317,7 +358,7 @@ function finish(){
  const rr=result.tp&&result.sl?(result.tp/result.sl):1,rrText=(Math.round(rr*100)/100)+'R';
  const outcomeText={win:'Target hit · +'+rrText,loss:'Stop hit · −1R',open:'Unresolved after 12 bars',none:'No entry'}[outcome];
  el('coach').textContent=explanation+' '+(result.entry!=null?(pick>0?'Long':'Short')+' at '+fmt(result.entry)+'. ':'')+outcomeText+'.';
- el('status').textContent=result.repeat?'Replay · already scored':outcomeText;el('next').hidden=false;refreshStats().catch(()=>{});el('hint').hidden=true;if(el('settings'))el('settings').disabled=false;
+ el('status').textContent=result.repeat?'Replay · already scored':outcomeText;el('next').hidden=false;refreshStats().catch(()=>{});el('hint').hidden=true;if(el('settings'))el('settings').disabled=false;window.rushLeaderboard?.();
 }
 async function answer(pick){
  if(!ready)return;
@@ -446,6 +487,55 @@ document.addEventListener('keydown',event=>{
 });
 new ResizeObserver(draw).observe(canvas);
 if(wallet()){wallet().onChange(()=>{if(authId!==undefined)renderStats()});window.addEventListener('tsc-credits',()=>{if(authId!==undefined)renderStats()})}
+(function leaderboard(){
+ if(!desktop)return;
+ const body=el('lb-body'),empty=el('lb-empty'),foot=el('lb-foot'),note=el('lb-note');
+ if(!body)return;
+ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const localName=()=>{try{const p=JSON.parse(localStorage.getItem('tsc-profile-v1')||'null');const n=p&&(p.display_name||p.displayName||p.name);if(n&&String(n).trim())return String(n).trim().slice(0,32)}catch{}return authId&&authId!=='guest'?'You':'Guest'};
+ function localRow(message){
+   const user=authId&&authId!=='guest'?authId:null;
+   const credits=wallet()?wallet().get(user):Number(stats.credits)||0;
+   const decided=(Number(stats.wins)||0)+(Number(stats.losses)||0);
+   const rate=decided?(100*stats.wins/decided).toFixed(1)+'%':'—';
+   body.innerHTML='<tr class="me"><td><span class="lb-rank">—</span></td><td class="lb-name">'+esc(localName())+(localName()==='You'?'':'<span class="lb-you">YOU</span>')+'</td><td class="num lb-credits">✦ '+Number(credits||0).toLocaleString()+'</td><td class="num">'+(Number(stats.wins)||0).toLocaleString()+'</td><td class="num">'+rate+'</td></tr>';
+   empty.hidden=true;foot.textContent=message;
+ }
+ function renderRows(rows){
+   if(!rows.length){body.innerHTML='';empty.hidden=false;empty.textContent='No ranked traders yet. Play a chart to get on the board.';foot.textContent='';return}
+   empty.hidden=true;
+   body.innerHTML=rows.map(r=>{
+     const rank=Number(r.rank)||0,cls=rank>=1&&rank<=3?' r'+rank:'';
+     const rate=r.win_rate==null?'—':Number(r.win_rate).toFixed(1)+'%';
+     return '<tr'+(r.me?' class="me"':'')+'><td><span class="lb-rank'+cls+'">#'+rank+'</span></td><td class="lb-name">'+esc(r.name||'Trader')+(r.me?'<span class="lb-you">YOU</span>':'')+'</td><td class="num lb-credits">✦ '+(Number(r.credits)||0).toLocaleString()+'</td><td class="num">'+(Number(r.wins)||0).toLocaleString()+'</td><td class="num">'+rate+'</td></tr>';
+   }).join('');
+   foot.textContent='Top '+rows.length+' · ranked by credits, then wins';
+ }
+ let loading=false;
+ async function loadLeaderboard(){
+   if(loading)return;
+   if(authId===undefined){localRow('Loading leaderboard…');return}
+   if(!navigator.onLine){localRow('You are offline · showing your credits from this device');return}
+   if(!cloud){localRow(authId&&authId!=='guest'?'Account scoring unavailable · showing your credits from this device':'Practice mode · sign in to join the global leaderboard');return}
+   loading=true;
+   try{
+     const {data,error}=await cloud.rpc('signal_rush_leaderboard',{p_limit:25});
+     if(error||!data){
+       const missing=/signal_rush_leaderboard|PGRST202|schema cache|does not exist/i.test(String(error?.message||'')+' '+String(error?.code||''));
+       localRow(missing?'Global leaderboard unlocks after the desktop update is applied · showing your stats':'Leaderboard unavailable right now · showing your stats');
+       return;
+     }
+     renderRows(Array.isArray(data.rows)?data.rows:[]);
+   }catch{localRow('Leaderboard unavailable right now · showing your stats')}
+   finally{loading=false}
+ }
+ window.rushLeaderboard=loadLeaderboard;
+ const refresh=()=>{loadLeaderboard()};
+ if(wallet())wallet().onChange(refresh);
+ window.addEventListener('online',refresh);window.addEventListener('offline',refresh);
+ document.addEventListener('tsc-auth',()=>setTimeout(refresh,1800));
+ setTimeout(refresh,1700);
+})();
 (function settingsPanel(){
  const dialog=document.getElementById('rush-settings-dialog'),button=el('settings');
  if(!dialog||!button||!desktop)return;
