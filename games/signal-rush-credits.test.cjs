@@ -77,18 +77,66 @@ test('legacy Signal Rush practice credits seed the shared wallet once', () => {
   assert.equal(w.get(), 6);
 });
 
-test('accounts have separate balances; first sign-in carries guest credits over once', () => {
+test('accounts have strictly isolated balances; guest practice credits never mix into signed-in accounts', () => {
   const w = fresh();
   w.setUser(null);
   w.earn(4);
-  w.setUser('user-a');
   assert.equal(w.get(), 4);
+  w.setUser('user-a');
+  assert.equal(w.get(), 0, 'signed-in account starts at its own balance, not guest practice credits');
+  w.setBalance(42, 'user-a');
+  assert.equal(w.get(), 42);
   w.setUser(null);
-  assert.equal(w.get(), 0);
+  assert.equal(w.get(), 4, 'guest practice balance stays intact separately');
   w.setUser('user-b');
   assert.equal(w.get(), 0);
   w.setUser('user-a');
-  assert.equal(w.get(), 4);
+  assert.equal(w.get(), 42);
+});
+
+test('refreshFromSupabase and tsc-auth sync authoritative account balance on every page', async () => {
+  const listeners = {};
+  const store = new Map();
+  const sandbox = {
+    localStorage: {
+      getItem: k => store.has(k) ? store.get(k) : null,
+      setItem: (k, v) => { store.set(k, String(v)); },
+    },
+    addEventListener: () => {},
+    dispatchEvent: () => {},
+    CustomEvent: class CustomEvent { constructor(t, o) { this.type = t; this.detail = o && o.detail; } },
+    document: {
+      readyState: 'complete',
+      documentElement: { classList: { contains: () => false } },
+      addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
+      querySelector: () => null,
+      getElementById: () => null,
+    },
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'assets', 'tsc-credits.js'), 'utf8'), sandbox);
+  assert.equal(sandbox.tscCredits, sandbox.TscCredits, 'exposes lowercase tscCredits alias');
+
+  const seen = [];
+  sandbox.TscCredits.onChange(info => seen.push(info));
+  const rpcCalls = [];
+  const fakeClient = {
+    rpc: async (name) => {
+      rpcCalls.push(name);
+      return { data: { credits: 137, bank_returned: 15, reads: 20, hits: 14, wins: 10, losses: 4 }, error: null };
+    }
+  };
+  for (const fn of listeners['tsc-auth'] || []) {
+    fn({ detail: { user: { id: 'sean-uuid' }, client: fakeClient } });
+  }
+  await new Promise(r => setTimeout(r, 10));
+  assert.deepEqual(rpcCalls, ['signal_rush_csv_v2']);
+  assert.equal(sandbox.TscCredits.get('sean-uuid'), 137);
+  assert.equal(sandbox.TscCredits.get(), 137);
+  assert.ok(seen.some(s => s.reason === 'server' && s.balance === 137));
+
+  assert.match(html, /stats\.credits=Number\(result\.credits\)/);
+  assert.match(html, /wallet\(\)\.syncFromServer\(result\.credits,result\.bank_returned,user\)/);
 });
 
 test('server balance is the source of truth when signed in, and listeners see changes', () => {

@@ -338,13 +338,19 @@ function finish(){
  if(wallet()){
    const user=authId&&authId!=='guest'?authId:null;
    if(cloud){
-     if(result.credits!=null)wallet().syncFromServer(result.credits,result.bank_returned,user);
      penalty=Number(result.penalty)||0;
+     if(result.credits!=null){
+       stats.credits=Number(result.credits);
+       wallet().syncFromServer(result.credits,result.bank_returned,user);
+     }else{
+       stats.credits=Math.max(0,stats.credits+reward-penalty);
+       wallet().setBalance(stats.credits,user);
+     }
    }else{
      const settled=wallet().settle({stamp:chart.bars[0].time,reward,wrong:!correct,user});
      penalty=settled.penalty;stats.credits=settled.balance;
    }
- }else stats.credits+=reward;
+ }else stats.credits=Math.max(0,stats.credits+reward-(Number(result.penalty)||0));
  if(!cloud)try{localStorage.setItem(key,JSON.stringify(stats))}catch{el('mode').textContent='Practice · session only'}
  }
  renderStats();
@@ -397,7 +403,7 @@ async function answer(pick){
 async function connect(user,client){
  const id=user?.id||'guest';
  if(wallet())wallet().setUser(user?.id||null);
- if(id===authId)return;
+ if(id===authId&&(cloud||!user||!client))return;
  authId=id;el("menu").disabled=false;file=null;el("file").value="";el("saved").replaceChildren();el("message").textContent="";const token=++epoch;
  cancelAnimationFrame(frame);lock(true);cloud=null;key='tsc-rush-csv-'+id;
  el('next').hidden=true;
@@ -430,9 +436,16 @@ async function refreshStats(){
  const token=epoch;
  let {data:row,error}=desktop?await cloud.rpc('signal_rush_csv_v2'):await cloud.rpc('signal_rush_csv');
  if(desktop&&error)({data:row,error}=await cloud.rpc('signal_rush_csv'));
- if(!error && row && token===epoch && row.reads>=stats.reads){
-   Object.assign(stats,row);if(wallet())wallet().syncFromServer(row.credits,row.bank_returned,authId);
-   stats.score=stats.hits*100+stats.wins*50;
+ if(!error && row && token===epoch){
+   const uid=authId&&authId!=='guest'?authId:null;
+   if(row.credits!=null){
+     stats.credits=Number(row.credits);
+     if(wallet())wallet().syncFromServer(row.credits,row.bank_returned,uid);
+   }
+   if(row.reads>=stats.reads){
+     Object.assign(stats,row);
+     stats.score=stats.hits*100+stats.wins*50;
+   }
    renderStats();
  }
 }
