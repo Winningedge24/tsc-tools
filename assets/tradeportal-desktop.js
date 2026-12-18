@@ -76,6 +76,7 @@
   var ICON = {
     logo: '<svg class="tp-logo" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="tpLogoGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a855f7"/><stop offset=".55" stop-color="#6366f1"/><stop offset="1" stop-color="#22d3ee"/></linearGradient><linearGradient id="tpLogoFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b1440"/><stop offset="1" stop-color="#0b1a33"/></linearGradient></defs><path d="M20 2.5 35.5 11v18L20 37.5 4.5 29V11Z" fill="url(#tpLogoFill)" stroke="url(#tpLogoGrad)" stroke-width="2" stroke-linejoin="round"/><path d="M11 13h11.5" stroke="#c4b5fd" stroke-width="2.6" stroke-linecap="round"/><path d="M16.7 13v14" stroke="#c4b5fd" stroke-width="2.6" stroke-linecap="round"/><path d="M24 13v14" stroke="#67e8f9" stroke-width="2.6" stroke-linecap="round"/><path d="M24 13h3.6a3.6 3.6 0 0 1 0 7.2H24" fill="none" stroke="#67e8f9" stroke-width="2.6" stroke-linejoin="round"/></svg>',
     search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    tv: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17.5 9 7l4 7 2.5-4.5L20 17.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17.5" cy="6" r="2" fill="currentColor"/></svg>',
     topstep: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 4 11 13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
     plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
     book: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h9a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 8.5h6M8 12h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
@@ -134,6 +135,66 @@
     done(true);
     return w;
   }
+  /* ---------- Synced TradingView (persistent persist:tradingview session) ---------- */
+  var TV_MODE_KEY = "tp-chart-mode-v1";
+  var TV_CHART_HOME = "https://www.tradingview.com/chart/";
+  var tvState = { signedIn: false, known: false, listeners: [] };
+  function tvBridge() {
+    var b = window.tscTradePortal;
+    return b && typeof b.openTradingViewLogin === "function" ? b : null;
+  }
+  function tvChartUrl(symbol, interval) {
+    var sym = typeof symbol === "string" && /^[A-Z0-9_.-]{1,24}:[A-Z0-9_!.-]{1,32}$/.test(symbol) ? symbol : "VANTAGE:NAS100FT";
+    var url = TV_CHART_HOME + "?symbol=" + encodeURIComponent(sym);
+    if (interval && /^(1|3|5|15|30|60|120|240|D|W|M)$/.test(String(interval))) url += "&interval=" + encodeURIComponent(String(interval));
+    return url;
+  }
+  function tvNotify() {
+    tvState.listeners.slice().forEach(function (fn) { try { fn(tvState.signedIn); } catch (e) {} });
+    document.querySelectorAll(".tp-side-tv").forEach(function (b) {
+      b.classList.toggle("is-synced", tvState.signedIn);
+      var label = b.querySelector("span");
+      if (label) label.textContent = tvState.signedIn ? "TradingView: Synced" : "TradingView Login";
+      b.title = tvState.signedIn ? "TradingView is signed in and synced — open your TradingView" : "Sign in to TradingView to sync your indicators, drawings and layouts";
+    });
+  }
+  function tvSetSignedIn(v) {
+    var next = !!v;
+    var changed = next !== tvState.signedIn || !tvState.known;
+    tvState.signedIn = next;
+    tvState.known = true;
+    if (changed) tvNotify();
+  }
+  function tvRefreshStatus() {
+    var b = tvBridge();
+    if (!b || typeof b.getTradingViewStatus !== "function") return Promise.resolve(false);
+    return Promise.resolve(b.getTradingViewStatus()).then(function (st) { tvSetSignedIn(st && st.signedIn); return tvState.signedIn; }, function () { return tvState.signedIn; });
+  }
+  function tvOnStatus(fn) { tvState.listeners.push(fn); }
+  var tvWired = false;
+  function tvWire() {
+    if (tvWired) return;
+    tvWired = true;
+    var b = tvBridge();
+    if (b && typeof b.onTradingViewStatus === "function") b.onTradingViewStatus(function (st) { tvSetSignedIn(st && st.signedIn); });
+    window.addEventListener("focus", function () { tvRefreshStatus(); });
+    tvRefreshStatus();
+  }
+  function openTradingViewLogin(trigger, options) {
+    var b = tvBridge();
+    if (trigger) { trigger.disabled = true; trigger.setAttribute("aria-busy", "true"); }
+    var done = function () {
+      if (trigger) { trigger.disabled = false; trigger.removeAttribute("aria-busy"); }
+      setTimeout(tvRefreshStatus, 400);
+    };
+    if (b) {
+      Promise.resolve(b.openTradingViewLogin(options || {})).then(done, done);
+      return;
+    }
+    try { window.open(TV_CHART_HOME, "_blank", "noopener"); } catch (e) {}
+    done();
+  }
+
   function topstepButton(extraClass, noteId) {
     var b = el("button", "tp-btn tp-topstepx" + (extraClass ? " " + extraClass : ""));
     b.type = "button";
@@ -309,18 +370,25 @@
     var menu = document.getElementById("site-menu");
     if (!menu || menu.querySelector(".tp-side-utils")) return;
     var u = el("div", "tp-side-utils");
-    [["Settings", "settings/", ICON.settings], ["Help", "help/", ICON.help], ["TopstepX Login", null, ICON.topstep]].forEach(function (item) {
+    [["Settings", "settings/", ICON.settings], ["Help", "help/", ICON.help], ["TopstepX Login", null, ICON.topstep], ["TradingView Login", null, ICON.tv]].forEach(function (item) {
       var node;
       if (item[1]) { node = el("a", "tp-side-util"); node.href = siteHref(item[1]); }
+      else if (item[0] === "TradingView Login") {
+        node = el("button", "tp-side-util tp-side-tv"); node.type = "button";
+        node.addEventListener("click", function () { openTradingViewLogin(node); });
+      }
       else { node = el("button", "tp-side-util"); node.type = "button"; node.addEventListener("click", function () { openTopstepX(node); }); }
       node.title = item[0];
       node.setAttribute("aria-label", item[0]);
       node.appendChild(svg(item[2]));
       node.appendChild(el("span", "", item[0]));
+      if (item[0] === "TradingView Login") node.appendChild(el("i", "tp-side-tv-dot"));
       u.appendChild(node);
     });
     var account = menu.querySelector(".nav-account");
     if (account) menu.insertBefore(u, account); else menu.appendChild(u);
+    tvWire();
+    tvNotify();
   }
 
   /* ---------- Journal data (preserved for TPDesktop API & tests) ---------- */
@@ -814,6 +882,7 @@
         btn.appendChild(el("span", "", pl.name));
         btn.addEventListener("click", function () {
           if (pl.action === "topstepx") openTopstepX(btn);
+          else if (pl.id === "tradingview" && !pl.custom && tvBridge()) openTradingViewLogin(btn, { chart: true, symbol: activeSymbol, interval: activeInterval });
           else openExternalUrl(pl.url);
         });
         platBar.appendChild(btn);
@@ -1004,7 +1073,8 @@
 
     function updateChart() {
       symCode.textContent = activeSymbol;
-      chartFrame.src = tvAdvancedChartUrl(activeSymbol, activeInterval);
+      if (chartFrame.getAttribute("src") !== tvAdvancedChartUrl(activeSymbol, activeInterval)) chartFrame.src = tvAdvancedChartUrl(activeSymbol, activeInterval);
+      if (typeof renderChartMode === "function") renderChartMode();
       tfBar.querySelectorAll("button").forEach(function (b) {
         b.classList.toggle("on", b.getAttribute("data-iv") === activeInterval);
       });
@@ -1023,11 +1093,118 @@
       b.addEventListener("click", function () { activeInterval = tf.iv; updateChart(); });
       tfBar.appendChild(b);
     });
+    // Public | My TradingView segmented toggle (desktop only, persisted)
+    var modeBar = el("div", "tp-cc-tvmode");
+    modeBar.setAttribute("role", "tablist");
+    modeBar.setAttribute("aria-label", "Chart source");
+    var modePublic = el("button", "tp-cc-tvmode-btn", "Public");
+    var modeMine = el("button", "tp-cc-tvmode-btn", "My TradingView");
+    [modePublic, modeMine].forEach(function (b) { b.type = "button"; b.setAttribute("role", "tab"); modeBar.appendChild(b); });
+    modeMine.appendChild(el("i", "tp-cc-tvmode-dot"));
+    var chartMode = readJSON(TV_MODE_KEY) === "mine" ? "mine" : "public";
+    var mineView = null;
+    var mineSrc = "";
+    var mineCard = el("div", "tp-cc-mine-card");
+    mineCard.hidden = true;
+    var mineInner = el("div", "tp-cc-mine-inner");
+    var mineIcon = el("div", "tp-cc-mine-icon");
+    mineIcon.appendChild(svg(ICON.tv));
+    mineInner.appendChild(mineIcon);
+    mineInner.appendChild(el("h3", "", "My TradingView"));
+    mineInner.appendChild(el("p", "", "Sign in once to sync your TradingView indicators, drawings, layouts, and paid live data."));
+    var mineSignIn = el("button", "tp-cc-mine-signin", "Sign In to TradingView");
+    mineSignIn.type = "button";
+    mineSignIn.addEventListener("click", function () { openTradingViewLogin(mineSignIn); });
+    mineInner.appendChild(mineSignIn);
+    var mineBack = el("button", "tp-cc-mine-back", "Switch back to Public Chart");
+    mineBack.type = "button";
+    mineBack.addEventListener("click", function () { setChartMode("public"); });
+    mineInner.appendChild(mineBack);
+    mineCard.appendChild(mineInner);
+    var mineTools = el("div", "tp-cc-mine-tools");
+    mineTools.hidden = true;
+    var mineBadge = el("span", "tp-cc-mine-badge", "TradingView: Synced");
+    var minePop = el("button", "tp-cc-mine-tool", "Pop Out ↗");
+    minePop.type = "button";
+    minePop.title = "Open your synced TradingView in its own window";
+    minePop.addEventListener("click", function () { openTradingViewLogin(null, { chart: true, symbol: activeSymbol, interval: activeInterval }); });
+    var mineOut = el("button", "tp-cc-mine-tool", "Sign out");
+    mineOut.type = "button";
+    mineOut.title = "Sign out of TradingView inside TradePortal";
+    mineOut.addEventListener("click", function () {
+      var b = tvBridge();
+      if (b && typeof b.signOutTradingView === "function") Promise.resolve(b.signOutTradingView()).then(function () { tvSetSignedIn(false); }, function () {});
+    });
+    mineTools.appendChild(mineBadge);
+    mineTools.appendChild(minePop);
+    mineTools.appendChild(mineOut);
+
+    function removeMineView() {
+      if (mineView && mineView.parentNode) mineView.parentNode.removeChild(mineView);
+      mineView = null;
+      mineSrc = "";
+    }
+    function renderChartMode() {
+      var mine = chartMode === "mine";
+      modePublic.classList.toggle("on", !mine);
+      modeMine.classList.toggle("on", mine);
+      modePublic.setAttribute("aria-selected", String(!mine));
+      modeMine.setAttribute("aria-selected", String(mine));
+      modeMine.classList.toggle("is-synced", tvState.signedIn);
+      modeBar.hidden = !tvBridge();
+      tfBar.hidden = mine;
+      if (!mine) {
+        chartFrame.hidden = false;
+        mineCard.hidden = true;
+        mineTools.hidden = true;
+        removeMineView();
+        return;
+      }
+      chartFrame.hidden = true;
+      if (!tvState.signedIn) {
+        mineCard.hidden = false;
+        mineTools.hidden = true;
+        removeMineView();
+        return;
+      }
+      mineCard.hidden = true;
+      mineTools.hidden = false;
+      var url = tvChartUrl(activeSymbol, activeInterval);
+      if (!mineView) {
+        mineView = document.createElement("webview");
+        mineView.className = "tp-tv-mine";
+        mineView.setAttribute("partition", "persist:tradingview");
+        mineView.setAttribute("allowpopups", "true");
+        mineView.setAttribute("src", url);
+        mineSrc = url;
+        chartWrap.appendChild(mineView);
+      } else if (mineSrc !== url) {
+        mineSrc = url;
+        try { if (typeof mineView.loadURL === "function" && mineView.getWebContentsId) mineView.loadURL(url); else mineView.setAttribute("src", url); }
+        catch (e) { mineView.setAttribute("src", url); }
+      }
+    }
+    function setChartMode(mode) {
+      chartMode = mode === "mine" ? "mine" : "public";
+      writeJSON(TV_MODE_KEY, chartMode);
+      if (chartMode === "mine") tvRefreshStatus().then(renderChartMode, renderChartMode);
+      renderChartMode();
+    }
+    modePublic.addEventListener("click", function () { setChartMode("public"); });
+    modeMine.addEventListener("click", function () { setChartMode("mine"); });
+    tvOnStatus(function () { renderChartMode(); });
+
     chartHead.appendChild(symLabel);
-    chartHead.appendChild(tfBar);
+    var headRight = el("div", "tp-cc-chart-right");
+    headRight.appendChild(modeBar);
+    headRight.appendChild(tfBar);
+    chartHead.appendChild(headRight);
     chartWrap.appendChild(chartFrame);
+    chartWrap.appendChild(mineCard);
     chartPane.appendChild(chartHead);
+    chartPane.appendChild(mineTools);
     chartPane.appendChild(chartWrap);
+    renderChartMode();
 
     // Watchlist right pane (native dark table: no iframe, no horizontal scroll)
     var watchPane = el("div", "tp-cc-watch");

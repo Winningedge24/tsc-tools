@@ -16,6 +16,15 @@ const { ipcRenderer, contextBridge } = require('electron');
 contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
   openTopstepX: () => ipcRenderer.invoke('tsc:platform-open-topstepx'),
   quotes: symbols => ipcRenderer.invoke('tsc:platform-quotes', Array.isArray(symbols) ? symbols.slice(0, 40).map(String) : []),
+  openTradingViewLogin: options => ipcRenderer.invoke('tsc:open-tradingview-login', options && typeof options === 'object' ? { chart: !!options.chart, symbol: typeof options.symbol === 'string' ? options.symbol.slice(0, 60) : undefined, interval: typeof options.interval === 'string' ? options.interval.slice(0, 4) : undefined } : {}),
+  getTradingViewStatus: () => ipcRenderer.invoke('tsc:tradingview-auth-status'),
+  signOutTradingView: () => ipcRenderer.invoke('tsc:tradingview-sign-out'),
+  onTradingViewStatus: callback => {
+    if (typeof callback !== 'function') return () => {};
+    const handler = (_event, status) => { try { callback(status); } catch {} };
+    ipcRenderer.on('tsc:tradingview-status', handler);
+    return () => ipcRenderer.removeListener('tsc:tradingview-status', handler);
+  },
 }));
 const updaterBridge = Object.freeze({
   getState: () => ipcRenderer.invoke('tsc:updater-state'),
