@@ -931,6 +931,10 @@
           </div>
           <div id="step1-feedback" class="banner" hidden></div>
           <div id="redundancy-box" class="lesson-box" hidden></div>
+          <div id="mixed-end" class="banner" hidden style="margin-top:14px">
+            <span id="mixed-end-text">Mixed signals mean no clear edge — disciplined traders sit out. Ready for the next spin.</span>
+            <button type="button" class="action-btn btn-primary" id="mixed-spin-btn">Spin Again →</button>
+          </div>
         </div>
 
         <!-- Step 2: Probability Setup Decision + Replay -->
@@ -940,7 +944,7 @@
               <span class="step-num">2</span>
               <span>Probability Check: Is this normally a winning setup?</span>
             </div>
-            <span class="rule-tag">+1 Credit probability read · +2 Credits replay match</span>
+            <span class="rule-tag">+1 Credit for taking an aligned setup · Skip = 0 credits</span>
           </div>
           <div class="choice-row two-col" id="prob-choices">
             <button type="button" class="action-btn btn-bull" data-decision="take">
@@ -949,15 +953,19 @@
             </button>
             <button type="button" class="action-btn btn-mixed" data-decision="skip">
               <span>Skip Setup</span>
-              <small>Low-probability / mixed — sit out</small>
+              <small>Sit out · 0 credits · no replay</small>
             </button>
           </div>
           <div id="prob-feedback" class="banner" hidden></div>
+          <div id="skip-end" class="replay-actions" hidden>
+            <button type="button" class="action-btn btn-primary" id="skip-spin-btn">Spin Again →</button>
+          </div>
 
           <div class="replay-grid" id="replay-section" hidden>
             <div class="replay-chart-box">
               <div class="replay-chart-top">
                 <strong id="replay-title">Live Candle Replay</strong>
+                <span class="delta-pill" id="replay-demo-tag">Visual replay · 0 credits</span>
                 <span id="replay-status">Playing bars…</span>
               </div>
               <svg id="replay-svg" viewBox="0 0 480 200" role="img" aria-label="Candle replay chart"></svg>
@@ -996,6 +1004,7 @@
     var step2Result = null;
     var replay = null;
     var replayResult = null;
+    var roundComplete = false;
     var replayTimer = null;
     var replayShownBars = 0;
     var roundDeltas = [];
@@ -1532,10 +1541,10 @@
 
     function pullAndSpin() {
       if (spinning) return;
-      if (step1Result && !replayResult) return;
+      if (step1Result && !replayResult && !roundComplete) return;
       pullLeverAnim();
       SFX.lever();
-      if (replayResult) startNewRound();
+      if (replayResult || roundComplete) startNewRound();
       else runSpin();
     }
 
@@ -1638,18 +1647,11 @@
       setSpinControls(false);
 
       if (replayResult) return;
-      replayResult = E.evaluateReplayDecision(replay, step2Result.decision);
-      $("replay-status").textContent = replay.outcome === "win" ? "Target Hit (Win)" : "Stopped Out / Failed";
-
-      if (replayResult.delta > 0) {
-        roundDeltas.push({ delta: replayResult.delta, label: "replay decision" });
-        applyAccountCredit(replayResult.delta, "replay_decision", "replay");
-        creditPop(replayResult.delta, $("replay-takeaway"));
-        sparkleBurst($("replay-svg"));
-        SFX.win();
-      } else {
-        roundDeltas.push({ delta: 0, label: "replay" });
-      }
+      // Visual learning demo only — no credits are awarded for the replay.
+      replayResult = E.evaluateReplayDecision(replay, step2Result ? step2Result.decision : "take");
+      $("replay-status").textContent = replay.outcome === "win" ? "Target Hit · Probability demo" : "Stopped Out · Probability demo";
+      roundDeltas.push({ delta: 0, label: "visual replay · demo only" });
+      if (replay.outcome === "win") { sparkleBurst($("replay-svg")); SFX.win(); }
       renderDeltaPills();
       $("replay-takeaway").textContent = replayResult.takeaway;
       $("replay-lesson").textContent = replay.note;
@@ -1713,20 +1715,27 @@
         '<p class="sub">' + esc(scenario.redundancyNote.extra) + '</p>';
       red.hidden = false;
 
-      // Unlock Step 2
-      $("take-label").textContent = scenario.signal === "bearish" ? "Take Short Setup" : scenario.signal === "bullish" ? "Take Long Setup" : "Take Setup";
+      if (scenario.signal === "mixed") {
+        // Mixed: no Step 2, no replay, no skip reward. Round ends here.
+        $("step2-panel").hidden = true;
+        $("mixed-end").hidden = false;
+        roundComplete = true;
+        setSpinControls(false);
+        return;
+      }
+      // Unlock Step 2 (aligned Bullish / Bearish only)
+      $("take-label").textContent = scenario.signal === "bearish" ? "Take Short Setup" : "Take Long Setup";
       $("step2-panel").hidden = false;
     }
 
     async function handleStep2(decision) {
-      if (!step1Result || step2Result) return;
+      if (!step1Result || step2Result || scenario.signal === "mixed") return;
       step2Result = E.evaluateProbabilityDecision(scenario, decision);
 
       $("prob-choices").querySelectorAll("button").forEach(function (btn) {
         btn.disabled = true;
         var d = btn.getAttribute("data-decision");
-        if (d === step2Result.expectedDecision) btn.classList.add("picked-right");
-        else if (d === decision && !step2Result.correct) btn.classList.add("picked-wrong");
+        if (d === step2Result.decision && step2Result.delta > 0) btn.classList.add("picked-right");
       });
 
       setSpinControls(true);
@@ -1745,14 +1754,23 @@
         (step2Result.delta > 0 ? '<span class="delta-pill plus">+1 Credit</span>' : '<span class="delta-pill">0 Credits</span>');
       pfb.hidden = false;
 
-      // Launch live candle replay
+      if (!E.shouldPlayReplay(scenario, step2Result.decision)) {
+        // Skip Setup: 0 credits and no trade plays out.
+        $("replay-section").hidden = true;
+        $("skip-end").hidden = false;
+        roundComplete = true;
+        setSpinControls(false);
+        return;
+      }
+
+      // Launch live candle replay as a visual learning demo (0 credits)
       replay = E.generateReplay(scenario);
       replayResult = null;
       replayShownBars = 1;
       $("replay-section").hidden = false;
       $("skip-anim-btn").hidden = false;
       $("next-round-btn").hidden = true;
-      $("replay-title").textContent = "Live Candle Replay · " + (replay.direction === "short" ? "Short Bias" : "Long Bias");
+      $("replay-title").textContent = "Live Candle Replay · " + (replay.direction === "short" ? "Short Bias" : "Long Bias") + " · Probability demo";
       $("replay-status").textContent = "Replaying price action…";
       $("replay-takeaway").textContent = "Watching how price actually plays out after the indicator snapshot…";
       $("replay-lesson").textContent = "";
@@ -1774,6 +1792,7 @@
       step2Result = null;
       replay = null;
       replayResult = null;
+      roundComplete = false;
       roundDeltas = [];
 
       var activeIds = E.resolveActiveIndicatorIds(state.mastery, state.enabledExtras);
@@ -1785,6 +1804,8 @@
       $("step2-panel").hidden = true;
       $("prob-feedback").hidden = true;
       $("replay-section").hidden = true;
+      $("mixed-end").hidden = true;
+      $("skip-end").hidden = true;
 
       $("signal-choices").querySelectorAll("button").forEach(function (btn) {
         btn.disabled = false;
@@ -1810,6 +1831,8 @@
     });
     $("skip-anim-btn").addEventListener("click", finishReplay);
     $("next-round-btn").addEventListener("click", pullAndSpin);
+    $("mixed-spin-btn").addEventListener("click", pullAndSpin);
+    $("skip-spin-btn").addEventListener("click", pullAndSpin);
     $("spin-btn").addEventListener("click", pullAndSpin);
     $("slot-lever").addEventListener("click", pullAndSpin);
     $("sound-toggle").addEventListener("click", function () {
@@ -1834,7 +1857,7 @@
         if (event.key === "1") handleStep1("bullish");
         else if (event.key === "2") handleStep1("bearish");
         else if (event.key === "3") handleStep1("mixed");
-      } else if (replayResult && event.key === "Enter") {
+      } else if ((replayResult || roundComplete) && event.key === "Enter") {
         event.preventDefault();
         pullAndSpin();
       }
