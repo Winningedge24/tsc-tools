@@ -118,6 +118,7 @@ const root=path.resolve(__dirname,'..');
  assert.equal(await page.locator('.rift-equipped-ornament').count(),0);
  const bg=await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundImage);
  assert.match(bg,/liquidated\/v1\/wallpaper\.webp/);
+ assert.ok((await page.locator('body').boundingBox()).height>=900,'wallpaper should extend to the bottom of the viewport');
  assert.equal(await page.locator('.tp-cc-chart-wrap').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(14, 14, 20)');
  await page.screenshot({path:'/tmp/rift-liquidated-dashboard.png'});
  await page.evaluate(()=>window.testSetAccount(null));

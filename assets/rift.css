@@ -123,6 +123,7 @@ html.rift-motion-paused .rift-portal * { animation-play-state:paused!important; 
 /* Liquidated: a complete dashboard-only skin. No full-window frame and no
    ornament sticker. The rest of the collection keeps its existing treatments. */
 html.tsc-desktop.tp-desktop.tp-rift-liquidated body[data-page="home"] {
+ min-height:100vh !important;
  background:#100d0e var(--rift-wallpaper,none) center top / cover no-repeat fixed !important;
 }
 html.tsc-desktop.tp-desktop.tp-rift-liquidated body[data-page="home"] #dashboard { background:transparent !important; }
