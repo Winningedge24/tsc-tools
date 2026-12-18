@@ -266,3 +266,44 @@ html.tsc-desktop.tp-desktop #site-menu .site-menu-links { flex:1 1 auto; }
   html.tsc-desktop.tp-desktop .tsc-chrome-lock .brand span { display:none; }
   html.tsc-desktop.tp-desktop .tsc-chrome-lock .brand { display:none; }
 }
+
+/* ===== TradePortal in-app updater (desktop bundle only) ===== */
+.tp-desktop .tp-update-btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; flex:none; min-height:36px; padding:0 12px; border-radius:10px; border:1px solid rgba(139,92,246,.30); background:#13172d; color:#c9cdee; font:600 12.5px/1.2 inherit; white-space:nowrap; cursor:pointer; }
+.tp-desktop .tp-update-btn[hidden] { display:none; }
+.tp-desktop .tp-update-btn .tp-update-ico { display:inline-flex; }
+.tp-desktop .tp-update-btn svg { width:15px; height:15px; flex:none; }
+.tp-desktop .tp-update-btn .tp-update-label { white-space:nowrap; }
+.tp-desktop .tp-update-btn:hover { background:#1a1e3a; border-color:rgba(167,139,250,.6); color:#fff; }
+.tp-desktop .tp-update-btn.is-available { background:linear-gradient(90deg,#2563eb,#7c3aed 55%,#9333ea); border-color:rgba(167,139,250,.55); color:#fff; box-shadow:0 6px 18px rgba(99,102,241,.42), 0 0 0 1px rgba(34,211,238,.25) inset; animation:tpUpdatePulse 2.2s ease-in-out infinite; }
+.tp-desktop .tp-update-btn.is-available:hover { filter:brightness(1.1); }
+.tp-desktop .tp-update-btn.is-busy, .tp-desktop .tp-update-btn:disabled { background:#171a36; border-color:rgba(34,211,238,.38); color:#e3e5f7; cursor:progress; opacity:1; }
+@keyframes tpUpdatePulse { 0%,100% { box-shadow:0 6px 18px rgba(99,102,241,.42), 0 0 0 1px rgba(34,211,238,.25) inset; } 50% { box-shadow:0 6px 26px rgba(34,211,238,.45), 0 0 0 1px rgba(34,211,238,.55) inset; } }
+
+.tp-desktop .tp-update-dock { display:flex; flex-direction:column; gap:8px; padding:10px 18px 12px; background:#0b0d1a; border-bottom:1px solid rgba(139,92,246,.28); color:#e8eaf6; box-shadow:0 10px 26px rgba(5,6,18,.45); position:sticky; top:var(--bar,58px); z-index:49; }
+.tp-desktop .tp-update-dock[hidden], .tp-desktop .tp-update-dock [hidden] { display:none!important; }
+.tp-desktop .tp-update-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; font-size:13px; }
+.tp-desktop .tp-update-badge { display:inline-flex; align-items:center; padding:4px 10px; border-radius:999px; background:#171a36; border:1px solid rgba(139,92,246,.45); color:#f1f2fb; font-weight:700; font-size:12.5px; white-space:nowrap; }
+.tp-desktop .tp-update-stage { color:#a5f3fc; font-weight:600; white-space:nowrap; }
+.tp-desktop .tp-update-pct { margin-left:auto; font-weight:800; font-size:16px; letter-spacing:.01em; color:#fff; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.tp-desktop .tp-update-track { position:relative; height:12px; border-radius:999px; background:#171a33; border:1px solid rgba(139,92,246,.32); overflow:hidden; }
+.tp-desktop .tp-update-fill { position:relative; height:100%; width:0; border-radius:999px; background:linear-gradient(90deg,#7c3aed,#a855f7 45%,#22d3ee); box-shadow:0 0 14px rgba(124,58,237,.65), 0 0 22px rgba(34,211,238,.35); transition:width .25s ease-out; overflow:hidden; }
+.tp-desktop .tp-update-fill::after { content:""; position:absolute; inset:0; background:linear-gradient(110deg, transparent 0 35%, rgba(255,255,255,.28) 50%, transparent 65% 100%); background-size:220% 100%; animation:tpUpdateShine 1.6s linear infinite; }
+@keyframes tpUpdateShine { from { background-position:120% 0; } to { background-position:-120% 0; } }
+.tp-desktop .tp-update-dock.is-indeterminate .tp-update-fill::after { animation-duration:.9s; }
+.tp-desktop .tp-update-meta { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:12.5px; color:#b9bde0; font-variant-numeric:tabular-nums; }
+.tp-desktop .tp-update-sizes, .tp-desktop .tp-update-speed { white-space:nowrap; }
+.tp-desktop .tp-update-speed { color:#67e8f9; font-weight:600; }
+.tp-desktop .tp-update-errrow { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.tp-desktop .tp-update-error { color:#ffc9c9; font-size:13px; }
+.tp-desktop .tp-update-dock.is-error { background:#140d1c; border-bottom-color:rgba(248,113,113,.45); }
+.tp-desktop .tp-update-dock.is-error .tp-update-badge { border-color:rgba(248,113,113,.55); background:#2a1420; color:#ffe4e6; }
+.tp-desktop .tp-update-retry { min-height:32px; padding:0 16px; border-radius:8px; border:1px solid rgba(34,211,238,.45); background:#171a36; color:#f1f2fb; font:700 12.5px/1 inherit; cursor:pointer; white-space:nowrap; }
+.tp-desktop .tp-update-retry:hover { background:#1f2347; border-color:#22d3ee; }
+@media (prefers-reduced-motion: reduce) { .tp-desktop .tp-update-btn.is-available, .tp-desktop .tp-update-fill::after { animation:none; } }
+
+/* ===== Dark frameless window bar (desktop bundle only) ===== */
+html.tsc-desktop.tp-desktop .topbar { -webkit-app-region: drag; }
+html.tsc-desktop.tp-desktop .topbar :is(a, button, input, select, textarea, label, summary, kbd, [role="button"], [role="tab"], [tabindex], .tp-search, .tp-search-results) { -webkit-app-region: no-drag; }
+/* Windows draws dark minimize/maximize/close overlay buttons at the top right: keep controls clear of them. */
+html.tsc-desktop.tp-desktop.tsc-win .topbar-inner { padding-right: 150px; }
+html.tsc-desktop.tp-desktop.tsc-mac .topbar-inner { padding-left: 84px; }
