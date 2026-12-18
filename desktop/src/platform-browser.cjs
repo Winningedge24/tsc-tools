@@ -453,6 +453,11 @@ function createPlatformBrowser(options = {}) {
     if (typeof view.setBackgroundColor === 'function') {
       try { view.setBackgroundColor('#070812'); } catch {}
     }
+    // Round the view's corners to sit inside the 10px panel card radius (1px border =>
+    // 9px inner radius) so the site never paints square corners over the card frame.
+    if (typeof view.setBorderRadius === 'function') {
+      try { view.setBorderRadius(9); } catch {}
+    }
     tab.view = view;
     tab.lazy = false;
     tab.attached = false;
