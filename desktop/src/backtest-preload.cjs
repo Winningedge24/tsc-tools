@@ -1,5 +1,17 @@
 'use strict';
 const { ipcRenderer, contextBridge } = require('electron');
+
+function loadTradePortal() {
+  if (window.top !== window || document.getElementById('tp-desktop-script')) return;
+  const brand = document.querySelector('a.brand');
+  let base;
+  try { base = new URL((brand && brand.getAttribute('href')) || './', location.href); } catch { return; }
+  if (base.pathname.endsWith('index.html')) base.pathname = base.pathname.slice(0, -'index.html'.length);
+  const s = document.createElement('script');
+  s.id = 'tp-desktop-script';
+  s.src = new URL('assets/tradeportal-desktop.js?v=1', base).href;
+  (document.head || document.documentElement).appendChild(s);
+}
 const local = window.top === window && location.protocol === 'tsc-site:' && location.hostname === 'local' && ['/backtest/', '/backtest/index.html'].includes(location.pathname);
 
 function installDesktopChrome() {
@@ -10,7 +22,7 @@ function installDesktopChrome() {
   if(brand && menu && !menu.querySelector('.tsc-workstation-brand')) {
     const mark=document.createElement('div');mark.className='tsc-workstation-brand';
     const logo=brand.querySelector('svg, img'); if(logo) mark.append(logo.cloneNode(true));
-    const label=document.createElement('span');label.textContent='TSC Tools';mark.append(label);
+    const label=document.createElement('span');label.textContent='TradePortal';mark.append(label);
     menu.prepend(mark);
   }
   const bar=document.querySelector('.topbar-inner');
@@ -36,6 +48,7 @@ if (local) contextBridge.exposeInMainWorld('tscNativeReplay', Object.freeze({
 
 // This preload is installed only on the bundled offline replay window.
 // The bundled local page receives status and its requested CSV, never the API key.
+window.addEventListener('DOMContentLoaded', () => { if (document.documentElement.classList.contains('tsc-desktop') || local) loadTradePortal(); }, { once: true });
 window.addEventListener('load', async () => {
   if (location.protocol !== 'tsc-site:' || location.hostname !== 'local' ||
       !['/backtest/', '/backtest/index.html'].includes(location.pathname)) return;

@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, session, shell, screen, dialog } = require('electron');
+const { app, BrowserWindow, Menu, session, shell, screen, dialog, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { installBundle } = require('./platform-bundle.cjs');
@@ -22,6 +22,11 @@ function siteURL(raw) {
 function backtestURL(raw) {
   const u = httpsURL(raw);
   return siteURL(raw) && ['/tsc-tools/backtest/', '/tsc-tools/backtest/index.html'].includes(u.pathname);
+}
+const TOPSTEPX_LOGIN = 'https://www.topstepx.com/login';
+function topstepxURL(raw) {
+  const u = httpsURL(raw);
+  return !!u && (u.hostname === 'topstepx.com' || u.hostname.endsWith('.topstepx.com'));
 }
 function allowedNavigation(raw) {
   const u = httpsURL(raw);
@@ -61,7 +66,7 @@ function createPlatform({ openData, openReplay, root }) {
     ses.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
     ses.setPermissionCheckHandler(() => false);
     win = new BrowserWindow({
-      title: 'TSC Tools', width: 1440, height: 920, minWidth: 950, minHeight: 650,
+      title: 'TradePortal', width: 1440, height: 920, minWidth: 950, minHeight: 650,
       ...state.bounds, backgroundColor: '#101418', show: false,
       autoHideMenuBar: false,
       webPreferences: { partition: PARTITION, preload: path.join(__dirname, 'platform-preload.cjs'),
@@ -138,7 +143,7 @@ function createPlatform({ openData, openReplay, root }) {
     }
     wc.on('page-title-updated', (event, title) => {
       event.preventDefault();
-      if (!current.isDestroyed()) current.setTitle(siteURL(wc.getURL()) ? 'TSC Tools — ' + String(title).slice(0, 80) : 'TSC Tools — Sign in');
+      if (!current.isDestroyed()) current.setTitle(siteURL(wc.getURL()) ? 'TradePortal — ' + String(title).slice(0, 80) : 'TradePortal — Sign in');
     });
     function routeNavigation(event, details, external) {
       const url = typeof details === 'string' ? details : details?.url || event.url;
@@ -304,6 +309,44 @@ function createPlatform({ openData, openReplay, root }) {
     app.on('browser-window-focus', refresh);
     setInterval(refresh, 5 * 60 * 1000).unref();
   }
-  return { show, navigate, window: () => win };
+
+  // 1-click TopstepX login: a dedicated window in its own persistent session so the
+  // TopstepX sign-in and CSV downloads stay available between visits.
+  let topstepxWindow;
+  function openTopstepX() {
+    if (topstepxWindow && !topstepxWindow.isDestroyed()) {
+      if (topstepxWindow.isMinimized()) topstepxWindow.restore();
+      topstepxWindow.show(); topstepxWindow.focus();
+      return { ok: true, reused: true };
+    }
+    const login = new BrowserWindow({
+      parent: win && !win.isDestroyed() ? win : undefined, width: 1280, height: 860,
+      title: 'TopstepX — TradePortal', autoHideMenuBar: true, backgroundColor: '#070812',
+      webPreferences: { partition: 'persist:tsc-topstepx', sandbox: true, contextIsolation: true,
+        nodeIntegration: false, webSecurity: true, webviewTag: false }
+    });
+    topstepxWindow = login;
+    login.on('closed', () => { if (topstepxWindow === login) topstepxWindow = undefined; });
+    const page = login.webContents;
+    page.setWindowOpenHandler(({ url }) => {
+      if (httpsURL(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: { partition: 'persist:tsc-topstepx', sandbox: true, contextIsolation: true, nodeIntegration: false } } };
+      if (httpsURL(url)) shell.openExternal(url).catch(() => {});
+      return { action: 'deny' };
+    });
+    const guardTopstep = (event, details) => {
+      const url = typeof details === 'string' ? details : details?.url || event.url;
+      if (!httpsURL(url)) event.preventDefault();
+    };
+    page.on('will-navigate', guardTopstep);
+    login.loadURL(TOPSTEPX_LOGIN).catch(() => {});
+    return { ok: true, reused: false };
+  }
+  ipcMain.removeHandler('tsc:platform-open-topstepx');
+  ipcMain.handle('tsc:platform-open-topstepx', event => {
+    const frame = event.senderFrame;
+    if (!win || win.isDestroyed() || event.sender !== win.webContents || !frame || frame.frameTreeNodeId !== event.sender.mainFrame.frameTreeNodeId || !siteURL(frame.url)) throw new Error('Not available from this page.');
+    return openTopstepX();
+  });
+  return { show, navigate, window: () => win, openTopstepX };
 }
-module.exports = { createPlatform, siteURL, backtestURL, allowedNavigation };
+module.exports = { createPlatform, siteURL, backtestURL, allowedNavigation, topstepxURL, TOPSTEPX_LOGIN };

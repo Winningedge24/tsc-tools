@@ -1,6 +1,21 @@
 'use strict';
 
-const { ipcRenderer } = require('electron');
+const { ipcRenderer, contextBridge } = require('electron');
+contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
+  openTopstepX: () => ipcRenderer.invoke('tsc:platform-open-topstepx')
+}));
+function loadTradePortal() {
+  if (window.top !== window || document.getElementById('tp-desktop-script')) return;
+  const brand = document.querySelector('a.brand');
+  let base;
+  try { base = new URL((brand && brand.getAttribute('href')) || './', location.href); } catch { return; }
+  if (base.pathname.endsWith('index.html')) base.pathname = base.pathname.slice(0, -'index.html'.length);
+  const s = document.createElement('script');
+  s.id = 'tp-desktop-script';
+  s.src = new URL('assets/tradeportal-desktop.js?v=1', base).href;
+  (document.head || document.documentElement).appendChild(s);
+}
+
 function installDesktopChrome() {
   const root=document.documentElement;
   root.classList.add('tsc-desktop');
@@ -9,7 +24,7 @@ function installDesktopChrome() {
   if(brand && menu && !menu.querySelector('.tsc-workstation-brand')) {
     const mark=document.createElement('div');mark.className='tsc-workstation-brand';
     const logo=brand.querySelector('svg, img'); if(logo) mark.append(logo.cloneNode(true));
-    const label=document.createElement('span');label.textContent='TSC Tools';mark.append(label);
+    const label=document.createElement('span');label.textContent='TradePortal';mark.append(label);
     menu.prepend(mark);
   }
   const bar=document.querySelector('.topbar-inner');
@@ -45,4 +60,4 @@ if (window.top === window && location.origin === 'https://winningedge24.github.i
 } catch {}
 
 }
-window.addEventListener('DOMContentLoaded', mount, { once: true });
+window.addEventListener('DOMContentLoaded', () => { mount(); if (location.origin === 'https://winningedge24.github.io' && location.pathname.startsWith('/tsc-tools/')) loadTradePortal(); }, { once: true });
