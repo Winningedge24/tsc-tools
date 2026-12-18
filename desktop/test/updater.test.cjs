@@ -268,7 +268,7 @@ test('stale updater temp installers are removed on check and before a new downlo
 test('release workflow attaches a latest.json manifest and marks the desktop release as latest', () => {
   const wf = read('.github/workflows/desktop-installers.yml');
   assert.match(wf, /latest\.json/);
-  assert.match(wf, /gh release create "\$tag" "\$exe" latest\.json .* --latest\n/);
+  assert.match(wf, /gh release create "\$tag" "\$exe" latest\.json .* --latest\r?\n/);
   assert.doesNotMatch(wf, /--latest=false/);
   assert.match(wf, /sha256sum/);
 });
