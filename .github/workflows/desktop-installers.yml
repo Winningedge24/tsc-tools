@@ -36,7 +36,47 @@ jobs:
         run: npm version 0.1.${{ github.run_number }} --no-git-tag-version
       - run: npm run check
       - run: npm test
-      - run: npm run dist -- --${{ matrix.target }} --${{ matrix.arch }} --publish never
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Castlabs EVS (Widevine VMP signing client)
+        shell: bash
+        run: python -m pip install --upgrade castlabs-evs
+      - name: Package desktop installers (Castlabs EVS VMP signing when secrets are set)
+        shell: bash
+        env:
+          EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
+          EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
+          EVS_NO_ASK: '1'
+        run: |
+          set -euo pipefail
+          target="${{ matrix.target }}"
+          arch="${{ matrix.arch }}"
+          if [ -z "${EVS_ACCOUNT_NAME:-}" ] || [ -z "${EVS_PASSWD:-}" ]; then
+            echo "::warning::Castlabs EVS secrets EVS_ACCOUNT_NAME / EVS_PASSWD are not set; building WITHOUT a production Widevine VMP signature. DRM streaming (Netflix, Hulu, Disney+, Prime Video, Spotify Web) may fail in this build."
+            npm run dist -- --"$target" --"$arch" --publish never
+            exit 0
+          fi
+          # Build the unpacked app only, VMP-sign it, then create the installer from the signed app.
+          # electron-builder finishes all exe resource edits before this point, and these builds are
+          # not code-signed (CSC_IDENTITY_AUTO_DISCOVERY=false), so the VMP signature stays valid.
+          npx electron-builder --"$target" --dir --"$arch" --publish never
+          if [ "$target" = "win" ]; then
+            unpacked="dist/win-unpacked"
+          elif [ "$arch" = "arm64" ]; then
+            unpacked="dist/mac-arm64"
+          else
+            unpacked="dist/mac"
+          fi
+          test -d "$unpacked" || { echo "Unpacked app directory not found: $unpacked"; ls -la dist; exit 1; }
+          python -m castlabs_evs.vmp sign-pkg "$unpacked"
+          python -m castlabs_evs.vmp verify-pkg "$unpacked"
+          if [ "$target" = "win" ]; then
+            npx electron-builder --win nsis --x64 --prepackaged dist/win-unpacked --publish never
+          else
+            npx electron-builder --mac dmg --"$arch" --prepackaged "$unpacked" --publish never
+          fi
+          ls -la dist
       - name: Launch packaged desktop and test local session creation
         run: node scripts/smoke-packaged.cjs
         timeout-minutes: 5

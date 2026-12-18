@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, WebContentsView, ipcMain, clipboard, dialog, shell, session, protocol, nativeTheme } = require('electron');
+const { app, components, BrowserWindow, WebContentsView, ipcMain, clipboard, dialog, shell, session, protocol, nativeTheme } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
@@ -8,6 +8,7 @@ const { DataError, HistoricalClient, LocalCache, DataService, rangeParams } = re
 const { makeVault } = require('./vault.cjs');
 const { desktopDocument } = require('./platform-bundle.cjs');
 const { createPlatform, backtestURL, siteURL } = require('./platform.cjs');
+const { ensureWidevineReady } = require('./widevine.cjs');
 
 const UI = path.join(__dirname, '..', 'ui');
 const SMOKE = process.argv.includes('--desktop-smoke') && !!process.env.TSC_SMOKE_OUTPUT;
@@ -326,7 +327,10 @@ function registerHandlers() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => platform?.show());
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    // Install/verify the Widevine CDM (Castlabs ECS) before any window or platform view is created.
+    // Bounded by a timeout and never throws, so offline/slow first launches still start normally.
+    await ensureWidevineReady(components, { smoke: process.argv.includes('--desktop-smoke') });
     app.setName('TSC Tools Desktop');
     session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
