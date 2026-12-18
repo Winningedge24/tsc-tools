@@ -1,6 +1,8 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, session, shell, screen, dialog } = require('electron');
+const { app, BrowserWindow, Menu, session, shell, screen, dialog, ipcMain } = require('electron');
+const { spawn } = require('node:child_process');
+const { createUpdater } = require('./updater.cjs');
 const path = require('node:path');
 const fs = require('node:fs');
 const { installBundle } = require('./platform-bundle.cjs');
@@ -22,6 +24,11 @@ function siteURL(raw) {
 function backtestURL(raw) {
   const u = httpsURL(raw);
   return siteURL(raw) && ['/tsc-tools/backtest/', '/tsc-tools/backtest/index.html'].includes(u.pathname);
+}
+const TOPSTEPX_LOGIN = 'https://www.topstepx.com/login';
+function topstepxURL(raw) {
+  const u = httpsURL(raw);
+  return !!u && (u.hostname === 'topstepx.com' || u.hostname.endsWith('.topstepx.com'));
 }
 function allowedNavigation(raw) {
   const u = httpsURL(raw);
@@ -61,9 +68,13 @@ function createPlatform({ openData, openReplay, root }) {
     ses.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
     ses.setPermissionCheckHandler(() => false);
     win = new BrowserWindow({
-      title: 'TSC Tools', width: 1440, height: 920, minWidth: 950, minHeight: 650,
-      ...state.bounds, backgroundColor: '#101418', show: false,
-      autoHideMenuBar: false,
+      title: 'TradePortal', width: 1440, height: 920, minWidth: 950, minHeight: 650,
+      ...state.bounds, backgroundColor: '#090a10', show: false,
+      // Frameless dark title bar: the TradePortal top bar becomes the window bar, with
+      // dark native minimize/maximize/close buttons drawn by Windows on the right.
+      titleBarStyle: 'hidden',
+      ...(process.platform === 'win32' ? { titleBarOverlay: { color: '#0b0d1a', symbolColor: '#e2e8f0', height: 56 } } : {}),
+      autoHideMenuBar: true,
       webPreferences: { partition: PARTITION, preload: path.join(__dirname, 'platform-preload.cjs'),
         sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, webviewTag: false }
     });
@@ -98,7 +109,7 @@ function createPlatform({ openData, openReplay, root }) {
       if (authWindow) return authWindow.focus();
       const login = new BrowserWindow({
         parent: current, modal: true, width: 940, height: 780,
-        title: 'Sign in with Discord', autoHideMenuBar: true,
+        title: 'Sign in with Discord', autoHideMenuBar: true, backgroundColor: '#090a10',
         webPreferences: {
           partition: 'tsc-discord', sandbox: true, contextIsolation: true,
           nodeIntegration: false, webSecurity: true
@@ -138,7 +149,7 @@ function createPlatform({ openData, openReplay, root }) {
     }
     wc.on('page-title-updated', (event, title) => {
       event.preventDefault();
-      if (!current.isDestroyed()) current.setTitle(siteURL(wc.getURL()) ? 'TSC Tools — ' + String(title).slice(0, 80) : 'TSC Tools — Sign in');
+      if (!current.isDestroyed()) current.setTitle(siteURL(wc.getURL()) ? 'TradePortal — ' + String(title).slice(0, 80) : 'TradePortal — Sign in');
     });
     function routeNavigation(event, details, external) {
       const url = typeof details === 'string' ? details : details?.url || event.url;
@@ -192,118 +203,95 @@ function createPlatform({ openData, openReplay, root }) {
   }
   renderMenu();
 
-  let announcedBuild = 0;
-  const repo = 'Winningedge24/tsc-tools';
-  const cacheFile = path.join(app.getPath('userData'), 'desktop-releases-v1.json');
-  let lastCheck = 0;
-  let checking = false;
-  let releaseCache;
-  async function checkForUpdate() {
-    if (checking || Date.now() - lastCheck < 120000) return;
-    checking = true;
-    lastCheck = Date.now();
-    try {
-      if (!releaseCache) {
-        const raw = await fs.promises.readFile(cacheFile, 'utf8').catch(() => '');
-        try { releaseCache = JSON.parse(raw); } catch { releaseCache = null; }
-        if (!Array.isArray(releaseCache?.releases)) releaseCache = { releases: [] };
-        const age = Date.now() - releaseCache.checkedAt;
-        if (age >= 0 && age < 120000) {
-          lastCheck = releaseCache.checkedAt;
-          await offerUpdate(releaseCache.releases);
-          return;
-        }
+  // In-app updater: GitHub Releases discovery + streaming download with live progress.
+  // No OS confirmation dialogs; the renderer shows the Update button and download bar.
+  const updaterSupported = process.platform === 'win32' && app.isPackaged && !process.argv.includes('--desktop-smoke');
+  const updaterClients = new Set();
+  const updater = createUpdater({
+    currentVersion: app.getVersion(),
+    enabled: updaterSupported,
+    cacheFile: path.join(app.getPath('userData'), 'desktop-releases-v1.json'),
+    fsPromises: fs.promises,
+    pathModule: path,
+    cryptoModule: require('node:crypto'),
+    tempDir: () => app.getPath('temp'),
+    // Silent one-click NSIS install (per-user, no UAC/wizard); --force-run relaunches TradePortal afterwards.
+    launchInstaller: (file) => new Promise((resolve, reject) => {
+      const child = spawn(file, ['/S', '--force-run'], { detached: true, stdio: 'ignore', windowsHide: true });
+      child.once('error', reject);
+      child.once('spawn', () => { child.unref(); resolve(); });
+    }),
+    quitApp: () => setTimeout(() => app.quit(), 400),
+    broadcast: (snapshot) => {
+      for (const wc of updaterClients) {
+        if (wc.isDestroyed()) { updaterClients.delete(wc); continue; }
+        wc.send('tsc:updater-status', snapshot);
       }
-      const headers = {};
-      if (releaseCache.etag) headers['If-None-Match'] = releaseCache.etag;
-      const response = await fetch('https://api.github.com/repos/' + repo + '/releases?per_page=5', {
-        headers, signal: AbortSignal.timeout(8000)
-      });
-      if (response.status === 304) {
-        await offerUpdate(releaseCache.releases);
-        return;
-      }
-      if (!response.ok) return;
-      const releases = await response.json();
-      if (!Array.isArray(releases)) return;
-      releaseCache = { releases, etag: response.headers.get('etag'), checkedAt: Date.now() };
-      fs.promises.writeFile(cacheFile, JSON.stringify(releaseCache)).catch(() => {});
-      await offerUpdate(releases);
-    } finally {
-      checking = false;
     }
+  });
+  function fromWorkspace(event) {
+    const frame = event.senderFrame;
+    if (!frame || frame.frameTreeNodeId !== event.sender.mainFrame.frameTreeNodeId) return false;
+    if (siteURL(frame.url)) return true;
+    try { const u = new URL(frame.url); return u.protocol === 'tsc-site:' && u.hostname === 'local' && ['/backtest/', '/backtest/index.html'].includes(u.pathname); } catch { return false; }
   }
-  async function offerUpdate(releases) {
-    const installed = /^0\.1\.(\d+)$/.exec(app.getVersion());
-    if (!installed) return;
-    let newest = Number(installed[1]);
-    let installer;
-    for (const release of releases) {
-      const match = /^desktop-v0\.1\.(\d+)$/.exec(release.tag_name);
-      if (!match || release.draft || release.prerelease || Number(match[1]) <= newest) continue;
-      const prefix = 'https://github.com/' + repo + '/releases/download/' + release.tag_name + '/';
-      const asset = release.assets.find(item => item.state === 'uploaded' &&
-        item.browser_download_url.startsWith(prefix) && /\.exe$/i.test(item.name) &&
-        /^sha256:[a-f0-9]{64}$/.test(item.digest));
-      if (!asset) continue;
-      newest = Number(match[1]);
-      installer = asset;
-    }
-    if (!installer || newest <= announcedBuild) return;
-    let busy = false;
-    async function install(item) {
-      if (busy) return;
-      busy = true;
-      item.enabled = false;
-      try {
-        const download = await fetch(installer.browser_download_url, { signal: AbortSignal.timeout(300000) });
-        if (!download.ok) throw new Error('Download failed');
-        const bytes = Buffer.from(await download.arrayBuffer());
-        const hash = require('node:crypto').createHash('sha256').update(bytes).digest('hex');
-        if (bytes.length !== installer.size || 'sha256:' + hash !== installer.digest) {
-          throw new Error('Installer verification failed');
-        }
-        const result = await dialog.showMessageBox({
-          type: 'question', message: 'Install TSC Tools 0.1.' + newest + '?',
-          detail: 'Save your work first. TSC Tools will close to run the Windows installer.',
-          buttons: ['Install and close', 'Later'], cancelId: 1, defaultId: 1
-        });
-        if (result.response !== 0) return;
-        const folder = await fs.promises.mkdtemp(path.join(app.getPath('temp'), 'tsc-update-'));
-        const file = path.join(folder, 'TSC-Setup.exe');
-        await fs.promises.writeFile(file, bytes, { flag: 'wx' });
-        const error = await shell.openPath(file);
-        if (error) throw new Error(error);
-        app.quit();
-      } catch {
-        dialog.showErrorBox('TSC Tools', 'Could not download, verify or open the installer. Please try Update again.');
-      } finally {
-        busy = false;
-        item.enabled = true;
+  for (const channel of ['tsc:updater-state', 'tsc:updater-check', 'tsc:updater-install']) {
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, (event, options) => {
+      if (!fromWorkspace(event)) throw new Error('Not available from this page.');
+      if (!updaterClients.has(event.sender)) {
+        updaterClients.add(event.sender);
+        event.sender.once('destroyed', () => updaterClients.delete(event.sender));
       }
-    }
-    announcedBuild = newest;
-    const id = 'desktop-update';
-    const button = { id, label: 'Update to 0.1.' + newest, click: install };
-    const index = menu.findIndex(item => item.id === id);
-    if (index < 0) menu.push(button);
-    else menu[index] = button;
-    renderMenu();
-    const choice = await dialog.showMessageBox({
-      type: 'info', title: 'TSC Tools', message: 'Update available',
-      detail: 'TSC Tools 0.1.' + newest + ' is available. You’re running ' + app.getVersion() + '.',
-      buttons: ['Download update', 'Later'], defaultId: 0, cancelId: 1
+      if (channel === 'tsc:updater-check') return updater.check({ force: !options || options.force !== false });
+      if (channel === 'tsc:updater-install') return updater.install();
+      return updater.getState();
     });
-    if (choice.response === 0 && announcedBuild === newest) {
-      await install(Menu.getApplicationMenu().getMenuItemById(id));
-    }
   }
-  if (process.platform === 'win32' && app.isPackaged && !process.argv.includes('--desktop-smoke')) {
-    const refresh = () => checkForUpdate().catch(() => {});
+  if (updaterSupported) {
+    const refresh = () => updater.check({ force: false }).catch(() => {});
     refresh();
     app.on('browser-window-focus', refresh);
     setInterval(refresh, 5 * 60 * 1000).unref();
   }
-  return { show, navigate, window: () => win };
+
+  // 1-click TopstepX login: a dedicated window in its own persistent session so the
+  // TopstepX sign-in and CSV downloads stay available between visits.
+  let topstepxWindow;
+  function openTopstepX() {
+    if (topstepxWindow && !topstepxWindow.isDestroyed()) {
+      if (topstepxWindow.isMinimized()) topstepxWindow.restore();
+      topstepxWindow.show(); topstepxWindow.focus();
+      return { ok: true, reused: true };
+    }
+    const login = new BrowserWindow({
+      parent: win && !win.isDestroyed() ? win : undefined, width: 1280, height: 860,
+      title: 'TopstepX — TradePortal', autoHideMenuBar: true, backgroundColor: '#070812',
+      webPreferences: { partition: 'persist:tsc-topstepx', sandbox: true, contextIsolation: true,
+        nodeIntegration: false, webSecurity: true, webviewTag: false }
+    });
+    topstepxWindow = login;
+    login.on('closed', () => { if (topstepxWindow === login) topstepxWindow = undefined; });
+    const page = login.webContents;
+    page.setWindowOpenHandler(({ url }) => {
+      if (httpsURL(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: { partition: 'persist:tsc-topstepx', sandbox: true, contextIsolation: true, nodeIntegration: false } } };
+      if (httpsURL(url)) shell.openExternal(url).catch(() => {});
+      return { action: 'deny' };
+    });
+    const guardTopstep = (event, details) => {
+      const url = typeof details === 'string' ? details : details?.url || event.url;
+      if (!httpsURL(url)) event.preventDefault();
+    };
+    page.on('will-navigate', guardTopstep);
+    login.loadURL(TOPSTEPX_LOGIN).catch(() => {});
+    return { ok: true, reused: false };
+  }
+  ipcMain.removeHandler('tsc:platform-open-topstepx');
+  ipcMain.handle('tsc:platform-open-topstepx', event => {
+    const frame = event.senderFrame;
+    if (!win || win.isDestroyed() || event.sender !== win.webContents || !frame || frame.frameTreeNodeId !== event.sender.mainFrame.frameTreeNodeId || !siteURL(frame.url)) throw new Error('Not available from this page.');
+    return openTopstepX();
+  });
+  return { show, navigate, window: () => win, openTopstepX };
 }
-module.exports = { createPlatform, siteURL, backtestURL, allowedNavigation };
+module.exports = { createPlatform, siteURL, backtestURL, allowedNavigation, topstepxURL, TOPSTEPX_LOGIN };

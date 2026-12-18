@@ -32,11 +32,16 @@ function resolveAsset(root, raw) {
 }
 // Deliver desktop sizing before the first layout, including on sidebar navigation.
 function desktopDocument(html, css) {
+  // Mark the document as TradePortal desktop and paint the obsidian background
+  // before any stylesheet or inline theme script runs, so sidebar navigation
+  // never flashes the legacy colours.
   return html.replace(/<html\b[^>]*>/i, tag => {
     if (/\sclass\s*=/i.test(tag)) {
-      return tag.replace(/(\sclass\s*=\s*["'])/i, '$1tsc-desktop ');
+      tag = tag.replace(/(\sclass\s*=\s*["'])/i, '$1tsc-desktop tp-desktop ');
+    } else {
+      tag = tag.slice(0, -1) + ' class="tsc-desktop tp-desktop">';
     }
-    return tag.slice(0, -1) + ' class="tsc-desktop">';
+    return tag + '<style id="tsc-desktop-first">html{background:#070812!important;color-scheme:dark}</style>';
   }).replace(/<\/head>/i, () => '<script src="/tsc-tools/assets/tsc-credits.js?v=1"></script><style id="tsc-workspace">' + css + '</style></head>');
 }
 
@@ -68,4 +73,4 @@ function installBundle(ses, root, desktopCSS) {
   });
   configured.add(ses);
 }
-module.exports = { resolveAsset, installBundle, MIME };
+module.exports = { resolveAsset, installBundle, desktopDocument, MIME };

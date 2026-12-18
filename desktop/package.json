@@ -8,7 +8,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.cjs",
-    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/backtest-preload.cjs && node --check ui/main.js && node --check ui/activate.js && node --check src/platform.cjs && node --check src/platform-preload.cjs && node --check src/platform-bundle.cjs && node --check ../backtest/backtest.js && node --check src/smoke.cjs && node --check scripts/smoke-packaged.cjs && node --check src/viewport.cjs",
+    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/backtest-preload.cjs && node --check ui/main.js && node --check ui/activate.js && node --check src/platform.cjs && node --check src/platform-preload.cjs && node --check src/platform-bundle.cjs && node --check ../backtest/backtest.js && node --check src/smoke.cjs && node --check scripts/smoke-packaged.cjs && node --check src/viewport.cjs && node --check src/updater.cjs",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win nsis",
     "dist:mac": "electron-builder --mac dmg"
@@ -66,6 +66,11 @@
     "mac": {
       "target": "dmg",
       "category": "public.app-category.finance"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true
     }
   }
 }
