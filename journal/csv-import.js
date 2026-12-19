@@ -377,8 +377,8 @@
     var groups = {};
     var order = [];
     (fills || []).forEach(function (fill) {
-      var symbol = rootSymbol(fill.symbol);
-      if (!symbol) return;
+      var symbol = String(fill.symbol || "").trim().toUpperCase();
+      if (!rootSymbol(symbol)) return;
       if (!groups[symbol]) { groups[symbol] = []; order.push(symbol); }
       groups[symbol].push(fill);
     });
@@ -418,7 +418,7 @@
               filePnl: null,
               fees: entryFee + feePer * closed,
               tradedAt: entryTime,
-              pointValue: pointValueFor(symbol),
+              pointValue: pointValueFor(rootSymbol(symbol)),
               importSource: importSource
             });
             if (trade) trades.push(trade);
@@ -429,7 +429,7 @@
         }
       });
       lots.forEach(function (lot) {
-        if (lot.qty > 0) open.push({ symbol: symbol, qty: lot.qty, side: lot.side });
+        if (lot.qty > 0) open.push({ symbol: rootSymbol(symbol), qty: lot.qty, side: lot.side });
       });
     });
     return { trades: trades, open: open };
@@ -499,6 +499,7 @@
     records.forEach(function (row, index) {
       var fields = { importSource: preset };
       if (preset === "topstep-trades") {
+        if (!parseWhen(cell(row,headers,["ExitedAt"]))) { skipped.push("Row "+(index+2)+" has no closed exit time.");return; }
         fields.symbol = cell(row, headers, ["ContractName"]);
         fields.side = sideFrom(cell(row, headers, ["Type"]));
         fields.size = parseQty(cell(row, headers, ["Size"]));
@@ -512,6 +513,7 @@
       } else if (preset === "tradovate-performance") {
         var bought = parseWhen(cell(row, headers, ["boughtTimestamp"]));
         var sold = parseWhen(cell(row, headers, ["soldTimestamp"]));
+        if (!bought || !sold) { skipped.push("Row "+(index+2)+" has no complete buy and sell time.");return; }
         var buyPrice = parseMoney(cell(row, headers, ["buyPrice"]));
         var sellPrice = parseMoney(cell(row, headers, ["sellPrice"]));
         fields.symbol = cell(row, headers, ["symbol"]);
@@ -524,6 +526,7 @@
           fields.side = "short"; fields.entry = sellPrice; fields.exit = buyPrice; fields.tradedAt = sold || bought;
         }
       } else if (preset === "ninjatrader-trades") {
+        if (!parseWhen(cell(row,headers,["Exit time"]))) { skipped.push("Row "+(index+2)+" has no closed exit time.");return; }
         fields.symbol = cell(row, headers, ["Instrument"]);
         fields.side = sideFrom(cell(row, headers, ["Market pos."]));
         fields.size = parseQty(cell(row, headers, ["Qty"]));
@@ -539,6 +542,7 @@
           (parseMoney(cell(row, headers, ["NFA Fee"])) || 0)
         );
       } else if (preset === "rithmic-performance") {
+        if (!parseWhen(cell(row,headers,["Exit Time"]))) { skipped.push("Row "+(index+2)+" has no closed exit time.");return; }
         fields.symbol = cell(row, headers, ["Symbol", "Contract", "Instrument"]);
         fields.side = sideFrom(cell(row, headers, ["Entry Buy/Sell"]));
         fields.size = parseQty(cell(row, headers, ["Fill Size"]));
@@ -549,9 +553,16 @@
         fields.fees = parseMoney(cell(row, headers, ["Commission & Fees"])) || 0;
       }
       fields.pointValue = pointValueFor(rootSymbol(fields.symbol));
-      var trade = makeTrade(fields);
+      var trade = fields.entry == null || fields.exit == null ? null : makeTrade(fields);
       if (!trade) skipped.push("Row " + (index + 2) + " could not be read as a closed trade.");
-      else trades.push(trade);
+      else {
+        if (preset === "topstep-trades") trade.brokerId = cell(row, headers, ["Id"]);
+        else if (preset === "tradovate-performance") {
+          var buyId = cell(row, headers, ["buyFillId"]), sellId = cell(row, headers, ["sellFillId"]);
+          if (buyId && sellId) trade.brokerId = buyId + ":" + sellId;
+        }
+        trades.push(trade);
+      }
     });
     return { trades: trades, skipped: skipped };
   }
@@ -630,42 +641,61 @@
     return { trades: trades, skipped: missed, open: [], kind: "round" };
   }
 
+  // Exact column aliases only. Partition the raw rows BEFORE matching fills:
+  // two accounts can trade the same instrument in opposite directions.
+  function accountColumn(headers) {
+    var keys = (headers || []).map(function (h) { return headerKey(h).replace(/[ _#-]/g, ""); });
+    var names = ["accountid","accountnumber","accountname","account","acctid","acct"];
+    for (var i = 0; i < names.length; i++) {
+      var index = keys.indexOf(names[i]);
+      if (index >= 0) return index;
+    }
+    return -1;
+  }
+
   function parseBrokerCsv(text, options) {
     var opts = options || {};
     var pointValueFor = opts.pointValueFor || defaultPointValue;
     var probed = tableFrom(text, "");
     var presetId = opts.preset || detectPreset(probed.headers);
-    if (!presetId && opts.mapping) {
-      var mappedOnly = readMapped(probed.headers, probed.records, opts.mapping, pointValueFor);
-      return finish(mappedOnly, "", probed.headers, false);
-    }
-    if (!presetId) {
+    if (!presetId && !opts.mapping) {
       return {
-        ok: false,
-        preset: "",
-        presetLabel: "",
-        kind: "",
-        headers: probed.headers,
-        trades: [],
-        skipped: [],
-        open: [],
+        ok: false, preset: "", presetLabel: "", kind: "", headers: probed.headers,
+        trades: [], skipped: [], open: [], groups: [],
         warnings: probed.headers.length ? ["These headers are not a known export. Map the columns."] : ["This file has no header row."],
         needsMapping: probed.headers.length > 0,
-        suggestedMap: suggestMap(probed.headers),
-        signature: headerSignature(probed.headers)
+        suggestedMap: suggestMap(probed.headers), signature: headerSignature(probed.headers)
       };
     }
-    var table = tableFrom(text, presetId);
+    var table = presetId ? tableFrom(text, presetId) : probed;
     var preset = presetById(presetId);
-    var read;
-    if (opts.mapping && opts.forceMap) read = readMapped(table.headers, table.records, opts.mapping, pointValueFor);
-    else if (preset.kind === "fills") {
-      var fills = readFills(presetId, table.headers, table.records);
-      var paired = pairFills(fills.fills, presetId, pointValueFor);
-      read = { trades: paired.trades, skipped: fills.skipped, open: paired.open, kind: "fills" };
-    } else read = readRounds(presetId, table.headers, table.records, pointValueFor);
-    read.kind = preset.kind;
-    return finish(read, presetId, table.headers, false);
+    if (presetId && !preset) return finish({trades:[],skipped:["Unsupported preset."],open:[]}, "", table.headers, false);
+    var col = accountColumn(table.headers), groups = [], grouped = new Map();
+    table.records.forEach(function(row){
+      var id = col < 0 ? "" : String(row[col] == null ? "" : row[col]).trim();
+      // Oversized or invalid account names must never be silently matched.
+      if (id.length > 160 || /[\u0000-\u001f]/.test(id)) id = "";
+      if (!grouped.has(id)) { var group={accountId:id,records:[]}; grouped.set(id,group);groups.push(group); }
+      grouped.get(id).records.push(row);
+    });
+    var all = {trades:[],skipped:[],open:[],kind:preset ? preset.kind : (opts.mapping.exit ? "round" : "fills")}, details=[];
+    groups.forEach(function(group){
+      var read;
+      if (!preset || (opts.mapping && opts.forceMap)) read=readMapped(table.headers,group.records,opts.mapping,pointValueFor);
+      else if (preset.kind === "fills") {
+        var fills=readFills(presetId,table.headers,group.records);
+        var paired=pairFills(fills.fills,presetId,pointValueFor);
+        read={trades:paired.trades,skipped:fills.skipped,open:paired.open};
+      } else read=readRounds(presetId,table.headers,group.records,pointValueFor);
+      details.push({accountId:group.accountId,trades:read.trades || [],skipped:read.skipped || [],open:read.open || []});
+      all.trades=all.trades.concat(read.trades || []);
+      all.skipped=all.skipped.concat(read.skipped || []);
+      all.open=all.open.concat(read.open || []);
+    });
+    var result=finish(all,presetId || "",table.headers,false);
+    result.groups=details;
+    result.accountColumn=col>=0 ? table.headers[col] : "";
+    return result;
   }
 
   function finish(read, presetId, headers, needsMapping) {

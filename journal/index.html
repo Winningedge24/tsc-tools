@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
   <link rel="stylesheet" href="journal.css?v=17">
-  <link rel="stylesheet" href="workspace.css?v=4">
+  <link rel="stylesheet" href="workspace.css?v=5">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
 </head>
@@ -678,13 +678,33 @@
     </div>
   </dialog>
 
+  <dialog id="smart-import-dialog" class="journal-dialog tool" aria-labelledby="smart-import-title">
+    <div class="dialog-body">
+      <div class="section-head">
+        <h2 id="smart-import-title">Import trades</h2>
+        <button type="button" class="btn" id="smart-import-close">Close</button>
+      </div>
+      <div class="jw-import-drop" id="smart-import-drop">
+        <button type="button" class="btn primary" id="smart-import-pick">Choose CSV file</button>
+        <p class="note">Or drop your broker's trade report here.</p>
+      </div>
+      <section id="smart-import-native" hidden>
+        <label class="jw-import-toggle"><input type="checkbox" id="smart-import-enabled"> Auto-import downloaded trades</label>
+        <p class="note">Export a trade or performance CSV in the embedded trading browser. After you confirm an account link once, recognized closed-trade reports import when the Journal is open. Files without account IDs or reports that need review stay in the inbox.</p>
+        <div class="section-head"><h3>Download inbox</h3><button type="button" class="btn" id="smart-import-forget">Forget account links</button></div>
+        <p id="smart-import-status" class="note" role="status"></p>
+        <div id="smart-import-pending" class="jw-import-inbox"></div>
+      </section>
+    </div>
+  </dialog>
+
   <dialog id="csv-dialog" class="journal-dialog tool" aria-labelledby="csv-title">
     <div class="dialog-body">
       <div class="section-head">
         <h2 id="csv-title">Import broker CSV</h2>
         <button type="button" class="btn" id="csv-close">Close</button>
       </div>
-      <p class="note">The file stays in this browser. Nothing is uploaded. TopstepX trades or orders, Tradovate performance, NinjaTrader executions or trades, and Rithmic order history or performance are recognized from the headers. Anything else gets a column match.</p>
+      <p class="note">Recognized broker CSVs are processed locally. Saved General journal records may sync with your signed-in account; other journals stay on this device.</p>
       <div id="csv-errors" class="callout danger" role="alert" hidden></div>
       <div id="csv-map" hidden>
         <p id="csv-map-note"></p>
@@ -692,6 +712,8 @@
         <button type="button" class="btn primary" id="csv-map-apply">Preview trades</button>
       </div>
       <div id="csv-preview" hidden>
+        <div id="csv-account-routes" class="jw-import-routes"></div>
+        <label class="jw-import-toggle" id="csv-remember-label" hidden><input type="checkbox" id="csv-remember" checked> Remember these account links</label>
         <p id="csv-preview-summary"></p>
         <div class="table-wrap"><table class="trade-table" id="csv-preview-table"></table></div>
         <div class="journal-actions">
@@ -872,14 +894,15 @@
   <script defer src="../assets/supabase-config.js?v=2"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="guide.js?v=9"></script>
-  <script defer src="csv-import.js?v=9"></script>
+  <script defer src="csv-import.js?v=10"></script>
   <script defer src="journal.js?v=12"></script>
   <script defer src="accounts.js?v=1"></script>
+  <script defer src="smart-import.js?v=1"></script>
   <script defer src="capture.js?v=9"></script>
   <script defer src="sync.js?v=10"></script>
   <script defer src="dashboard.js?v=3"></script>
   <script defer src="workspace.js?v=4"></script>
-  <script defer src="journal-ui.js?v=16"></script>
+  <script defer src="journal-ui.js?v=17"></script>
   <script defer src="capture-ui.js?v=11"></script>
   <script defer src="sync-ui.js?v=11"></script>
 </body>

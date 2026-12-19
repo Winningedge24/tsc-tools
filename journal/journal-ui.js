@@ -8,6 +8,7 @@
   if (!doc.getElementById("trade-form")) return;
 
   var accounts = window.TscJournalAccounts;
+  var smartImport = window.TscJournalSmartImport;
   var activeAccount = accounts.active(window.localStorage);
   function accountKey() { return accounts.storageKey(activeAccount); }
   function balanceKey() { return accounts.balanceKey(activeAccount); }
@@ -1447,7 +1448,7 @@
         return;
       }
       var text = String(reader.result || "");
-      if (csvFile) { openCsv(text); return; }
+      if (csvFile) { if (text.length > 5000000) { showSaveError("CSV file is too large. Export a shorter date range."); return; } openCsv(text,""); return; }
       if (text.length > 5000000) {
         showImportErrors(["That file is too large."]);
         return;
@@ -1511,6 +1512,12 @@
   var guide = null;
   var importMode = "json";
   var csvParsed = null;
+  var csvNativeId = "";
+  var csvRoutes = [];
+  var downloads = window.tscTradePortal && window.tscTradePortal.journalDownloads;
+  var downloadStatus = {enabled:false,pending:[],message:""};
+  var autoBusy = false;
+  var autoSeen = new Set();
   var csvMapping = null;
   var planPick = blankPlan();
   var planTyped = false;
@@ -2228,11 +2235,30 @@
     noteDirty = true;
   });
 
-  doc.getElementById("import-csv").addEventListener("click", function () {
+  function pickBrokerFile() {
+    var dialog = doc.getElementById("smart-import-dialog");
+    if (dialog.open) dialog.close();
     importMode = "csv";
     var input = doc.getElementById("import-file");
     input.accept = ".csv,text/csv,text/plain";
     input.click();
+  }
+  doc.getElementById("import-csv").addEventListener("click", function () {
+    doc.getElementById("smart-import-dialog").showModal();
+    paintDownloadInbox();
+  });
+  doc.getElementById("smart-import-close").addEventListener("click", function(){doc.getElementById("smart-import-dialog").close();});
+  doc.getElementById("smart-import-pick").addEventListener("click",pickBrokerFile);
+  var dropZone=doc.getElementById("smart-import-drop");
+  dropZone.addEventListener("dragover",function(event){event.preventDefault();dropZone.classList.add("is-dragging");});
+  dropZone.addEventListener("dragleave",function(){dropZone.classList.remove("is-dragging");});
+  dropZone.addEventListener("drop",function(event){
+    event.preventDefault();dropZone.classList.remove("is-dragging");
+    var files=event.dataTransfer && event.dataTransfer.files;
+    if(!files || files.length!==1 || !/\.csv$/i.test(files[0].name) || files[0].size>5000000){showSaveError("Drop one CSV file under 5 MB.");return;}
+    var file=files[0],current=activeAccount;
+    doc.getElementById("smart-import-dialog").close();
+    file.text().then(function(text){if(current===activeAccount)openCsv(text,"");else showSaveError("Journal changed. Import the file again.");}).catch(function(){showSaveError("Couldn't read the CSV.");});
   });
   doc.getElementById("review-next").addEventListener("click", function () {
     doc.dispatchEvent(new CustomEvent("tsc-journal-home", { detail: { view: "picker" } }));
@@ -2296,6 +2322,7 @@
     announce("Saved");
   });
   doc.getElementById("csv-close").addEventListener("click", function () { doc.getElementById("csv-dialog").close(); });
+  doc.getElementById("csv-dialog").addEventListener("close",function(){csvNativeId="";csvParsed=null;csvRoutes=[];doc.getElementById("csv-dialog").removeAttribute("data-text");});
   doc.getElementById("csv-map-apply").addEventListener("click", function () {
     if (!csvParsed) return;
     var mapping = {};
@@ -2312,6 +2339,7 @@
     } catch (err) { /* ignore */ }
     csvParsed = api.parseBrokerCsv(csvParsed.text, { mapping: mapping });
     csvParsed.text = doc.getElementById("csv-dialog").getAttribute("data-text") || "";
+    csvRoutes = [];
     showCsvPreview();
   });
   doc.getElementById("csv-save").addEventListener("click", saveCsvTrades);
@@ -2326,7 +2354,10 @@
       return saved[signature] || null;
     } catch (err) { return null; }
   }
-  function openCsv(text) {
+  function openCsv(text,nativeId) {
+    csvNativeId = nativeId || "";
+    csvRoutes = [];
+    doc.getElementById("csv-remember").checked = true;
     var parsed = api.parseBrokerCsv(text);
     parsed.text = text;
     csvParsed = parsed;
@@ -2371,47 +2402,182 @@
     }).join("");
     if (!doc.getElementById("csv-dialog").open) doc.getElementById("csv-dialog").showModal();
   }
-  function showCsvPreview() {
-    var parsed = csvParsed;
-    var split = api.dedupeBrokerTrades(state.trades, parsed.trades);
-    csvParsed.add = split.add;
-    csvParsed.skip = split.skip;
-    doc.getElementById("csv-map").hidden = true;
-    doc.getElementById("csv-preview").hidden = false;
-    doc.getElementById("csv-map-back").hidden = parsed.preset !== "mapped" && parsed.preset !== "";
-    var label = parsed.presetLabel || "CSV";
-    doc.getElementById("csv-preview-summary").textContent =
-      label + ": " + split.add.length + " new trade" + (split.add.length === 1 ? "" : "s") +
-      (split.skip.length ? ", " + split.skip.length + " already in the journal" : "") +
-      ". Net P&L is after fees when the file has them. Each new trade is marked Needs review.";
-    var rows = parsed.trades.slice(0, 12).map(function (trade) {
-      var fresh = split.add.indexOf(trade) !== -1;
-      return "<tr><td>" + api.escapeHtml(trade.symbol) + "</td><td>" + (trade.side === "short" ? "Short" : "Long") + "</td><td>" + api.escapeHtml(String(trade.size)) + "</td><td>" + api.escapeHtml(formatMoney(trade.pnl)) + "</td><td>" + (fresh ? "New" : "Already saved") + "</td></tr>";
-    }).join("");
-    doc.getElementById("csv-preview-table").innerHTML = "<thead><tr><th>Symbol</th><th>Side</th><th>Qty</th><th>Net P&amp;L</th><th></th></tr></thead><tbody>" + rows + "</tbody>";
-    var warn = doc.getElementById("csv-errors");
-    if (parsed.warnings && parsed.warnings.length) { warn.hidden = false; warn.textContent = parsed.warnings.join(" "); }
-    else warn.hidden = true;
-    if (!doc.getElementById("csv-dialog").open) doc.getElementById("csv-dialog").showModal();
+  function registry() {return accounts.registry(window.localStorage);}
+  function paintRoutes() {
+    var parsed=csvParsed, rows=smartImport.groups(parsed), journals=registry();
+    if(csvRoutes.length!==rows.length)csvRoutes=smartImport.destinations(window.localStorage,parsed,journals,activeAccount);
+    var host=doc.getElementById("csv-account-routes");
+    host.textContent="";
+    rows.forEach(function(group,i){
+      var line=doc.createElement("div");line.className="jw-import-route";
+      var label=doc.createElement("label");label.htmlFor="csv-route-"+i;
+      label.textContent=(group.accountId || "Account not specified in file")+" · "+group.trades.length+" trade"+(group.trades.length===1?"":"s");
+      var select=doc.createElement("select");select.id="csv-route-"+i;select.setAttribute("aria-label","Journal for "+(group.accountId||"this file"));
+      var placeholder=doc.createElement("option");placeholder.value="";placeholder.textContent="Choose journal";select.append(placeholder);
+      journals.forEach(function(row){var option=doc.createElement("option");option.value=row.id;option.textContent=row.name;select.append(option);});
+      if(group.accountId){
+        var create=doc.createElement("option");create.value="__create__";create.textContent="+ Create journal for this account";select.append(create);
+      }
+      select.value=csvRoutes[i]||"";
+      select.addEventListener("change",function(){
+        if(select.value==="__create__"){
+          var id="account-"+api.createId().toLowerCase().replace(/[^a-z0-9-]/g,"");
+          var name=((parsed.presetLabel||"Trading account").split(" ")[0]+" "+group.accountId).slice(0,48);
+          try {accounts.saveName(window.localStorage,id,name);csvRoutes[i]=id;paintAccounts();paintRoutes();}
+          catch(err){select.value=csvRoutes[i]||"";showSaveError(err.message||"Couldn't create journal.");}
+        }else csvRoutes[i]=select.value;
+        updateCsvSummary();
+      });
+      line.append(label,select);host.append(line);
+    });
+    doc.getElementById("csv-remember-label").hidden=!rows.some(function(g){return !!smartImport.scope(parsed,g);});
   }
-  function saveCsvTrades() {
-    if (!csvParsed || !csvParsed.add) return;
-    var now = new Date().toISOString();
-    var made = api.materializeBrokerTrades(csvParsed.add, { now: now, createId: api.createId });
-    if (!made.trades.length) { showCsvError(made.errors.length ? made.errors : ["Nothing new to save."]); return; }
-    made.trades.forEach(function (trade) { state = api.upsertTrade(state, trade); });
-    if (!writeState()) { showSaveError("Couldn't save these trades."); return; }
-    doc.getElementById("csv-dialog").close();
-    if (made.trades[0]) focusMonth(made.trades[0].tradedAt);
-    render();
-    showSaved("Saved");
-    if (made.trades[0]) revealTrade(made.trades[0].id);
-    announce(made.trades.length + " trades imported. Review fills in the setup and the grade.");
-    if (location.hash === "#review") {
-      var next = null;
-      state.trades.forEach(function (trade) { if (!next && trade.needsReview) next = trade; });
-      if (next) openGuide(next, "setup");
+  function currentCsvPlan(){
+    return smartImport.plan(window.localStorage,csvParsed,csvRoutes,registry(),accounts,api);
+  }
+  function updateCsvSummary() {
+    var plan=currentCsvPlan(),parsed=csvParsed;
+    var label=parsed.presetLabel||"CSV";
+    var summary=doc.getElementById("csv-preview-summary"),save=doc.getElementById("csv-save");
+    summary.textContent=plan.ok ? label+": "+plan.added+" new trade"+(plan.added===1?"":"s")+
+      (plan.skipped?", "+plan.skipped+" duplicate"+(plan.skipped===1?"":"s")+" skipped":"")+
+      ". New trades are marked Needs review." : plan.error;
+    save.disabled=!plan.ok;
+    save.textContent=plan.ok && !plan.added ? "Done — already imported" : "Save to journals";
+  }
+  function showCsvPreview() {
+    var parsed=csvParsed;
+    if(!parsed.trades.length){showCsvError(parsed.warnings.length?parsed.warnings:["No closed trades were found."]);return;}
+    doc.getElementById("csv-map").hidden=true;
+    doc.getElementById("csv-preview").hidden=false;
+    doc.getElementById("csv-map-back").hidden=parsed.preset!=="mapped" && parsed.preset!=="";
+    paintRoutes();
+    updateCsvSummary();
+    var rows=[];
+    smartImport.groups(parsed).forEach(function(group){group.trades.forEach(function(trade){
+      if(rows.length>=12)return;
+      rows.push("<tr><td>"+api.escapeHtml(group.accountId||"—")+"</td><td>"+api.escapeHtml(trade.symbol)+"</td><td>"+(trade.side==="short"?"Short":"Long")+"</td><td>"+api.escapeHtml(String(trade.size))+"</td><td>"+api.escapeHtml(formatMoney(trade.pnl))+"</td></tr>");
+    });});
+    doc.getElementById("csv-preview-table").innerHTML="<thead><tr><th>Account</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Net P&amp;L</th></tr></thead><tbody>"+rows.join("")+"</tbody>";
+    var warn=doc.getElementById("csv-errors");
+    var warnings=(parsed.warnings||[]).slice();
+    if(parsed.kind==="fills")warnings.push("Verify reconstructed fills and overnight positions before saving. Closed-trade reports are safer.");
+    warn.hidden=!warnings.length;warn.textContent=warnings.join(" ");
+    if(!doc.getElementById("csv-dialog").open)doc.getElementById("csv-dialog").showModal();
+  }
+  function commitCsv(plan) {
+    var result=smartImport.commit(window.localStorage,plan,accounts,api);
+    if(result.saved.some(function(batch){return batch.id===activeAccount;})){
+      loadState();
+      render();
     }
+    if(result.saved.some(function(batch){return batch.id===accounts.GENERAL;})){
+      doc.dispatchEvent(new CustomEvent("tsc-journal-saved"));
+    }
+    if(window.TscJournalBadge)window.TscJournalBadge.paint(doc);
+    return result;
+  }
+  function importMessage(plan){
+    return plan.added+" trade"+(plan.added===1?"":"s")+" imported"+(plan.skipped?" · "+plan.skipped+" duplicate"+(plan.skipped===1?"":"s")+" skipped":"");
+  }
+  function saveCsvTrades(){
+    if(!csvParsed)return;
+    var plan=currentCsvPlan(), result=commitCsv(plan);
+    if(!result.ok){showSaveError(result.error);updateCsvSummary();return;}
+    if(doc.getElementById("csv-remember").checked){
+      try{smartImport.remember(window.localStorage,csvParsed,csvRoutes);autoSeen.clear();}
+      catch(err){showSaveError("Trades were saved, but account links could not be remembered.");}
+    }
+    var nativeId=csvNativeId;
+    csvNativeId="";
+    if(nativeId)autoSeen.add(nativeId);
+    doc.getElementById("csv-dialog").close();
+    if(nativeId && downloads)downloads.dismiss(nativeId).then(receiveDownloadStatus).catch(function(){showSaveError("Trades saved. Dismiss the completed report from the inbox.");});
+    showSaved(importMessage(plan));
+    announce(importMessage(plan));
+    var active=plan.batches.find(function(batch){return batch.id===activeAccount && batch.added;});
+    if(active){var trade=active.journal.trades[active.journal.trades.length-1];if(trade){focusMonth(trade.tradedAt);render();}}
+    processDownloadInbox();
+  }
+  function paintDownloadInbox() {
+    var section=doc.getElementById("smart-import-native");
+    section.hidden=!downloads;
+    if(!downloads)return;
+    doc.getElementById("smart-import-enabled").checked=downloadStatus.enabled;
+    var count=(downloadStatus.pending||[]).length;
+    var header=doc.getElementById("jw-import");
+    header.textContent=count?"Import trades ("+count+")":"Import trades";
+    var status=doc.getElementById("smart-import-status");
+    status.textContent=downloadStatus.message || (count?count+" report"+(count===1?"":"s")+" awaiting review.":"No pending reports.");
+    var host=doc.getElementById("smart-import-pending");host.textContent="";
+    (downloadStatus.pending||[]).forEach(function(ref){
+      var row=doc.createElement("div");row.className="jw-import-inbox-row";
+      var details=doc.createElement("div");
+      var name=doc.createElement("strong");name.textContent=ref.name;
+      var source=doc.createElement("div");source.className="note";source.textContent=ref.source;
+      details.append(name,source);
+      var review=doc.createElement("button");review.type="button";review.className="btn primary";review.textContent="Review";
+      review.addEventListener("click",function(){
+        review.disabled=true;
+        downloads.read(ref.id).then(function(file){
+          if(!file.ok){status.textContent=file.error;review.disabled=false;return;}
+          doc.getElementById("smart-import-dialog").close();openCsv(file.text,ref.id);
+        }).catch(function(){status.textContent="Couldn't read this report.";review.disabled=false;});
+      });
+      var dismiss=doc.createElement("button");dismiss.type="button";dismiss.className="btn";dismiss.textContent="Dismiss";
+      dismiss.addEventListener("click",function(){downloads.dismiss(ref.id).then(receiveDownloadStatus).catch(function(){status.textContent="Couldn't dismiss this report.";});});
+      row.append(details,review,dismiss);host.append(row);
+    });
+  }
+  function receiveDownloadStatus(status){
+    if(!status || !Array.isArray(status.pending))return;
+    downloadStatus=status;
+    paintDownloadInbox();
+    processDownloadInbox();
+  }
+  async function processDownloadInbox(){
+    if(!downloads || autoBusy || !downloadStatus.enabled || doc.querySelector("dialog[open]"))return;
+    autoBusy=true;
+    try{
+      var refs=(downloadStatus.pending||[]).slice();
+      for(var i=0;i<refs.length;i++){
+        var ref=refs[i];
+        if(autoSeen.has(ref.id))continue;
+        if(doc.querySelector("dialog[open]") || !downloadStatus.enabled)break;
+        autoSeen.add(ref.id);
+        var file=await downloads.read(ref.id);
+        if(!file.ok)continue;
+        if(doc.querySelector("dialog[open]") || !downloadStatus.enabled){autoSeen.delete(ref.id);break;}
+        var parsed=api.parseBrokerCsv(file.text);
+        // Only recognized, complete closed-trade reports with explicit, confirmed
+        // account links can be imported unattended. Everything else stays queued.
+        if(!smartImport.canAuto(window.localStorage,parsed,registry()))continue;
+        var ids=smartImport.destinations(window.localStorage,parsed,registry(),"");
+        var plan=smartImport.plan(window.localStorage,parsed,ids,registry(),accounts,api);
+        var result=commitCsv(plan);
+        if(!result.ok){showSaveError(result.error);continue;}
+        await downloads.dismiss(ref.id).then(receiveDownloadStatus);
+        showSaved(importMessage(plan));announce(importMessage(plan));
+      }
+    }catch(err){showSaveError("A downloaded report needs review. Open Import trades.");}
+    finally{autoBusy=false;
+      if(downloadStatus.enabled && !doc.querySelector("dialog[open]") && downloadStatus.pending.some(function(ref){return !autoSeen.has(ref.id);}))setTimeout(processDownloadInbox,0);
+    }
+  }
+  if(downloads){
+    doc.getElementById("smart-import-enabled").addEventListener("change",function(event){
+      var desired=event.target.checked;
+      autoSeen.clear();
+      if(!desired)downloadStatus.enabled=false;
+      downloads.setEnabled(desired).then(receiveDownloadStatus).catch(function(){paintDownloadInbox();showSaveError("Couldn't save the download import setting.");});
+    });
+    doc.getElementById("smart-import-forget").addEventListener("click",function(){
+      try{window.localStorage.removeItem(smartImport.LINK_KEY);autoSeen.clear();doc.getElementById("smart-import-status").textContent="Account links forgotten. Existing trades are unchanged.";}
+      catch(err){showSaveError("Couldn't reset account links.");}
+    });
+    doc.querySelectorAll("dialog").forEach(function(dialog){dialog.addEventListener("close",function(){setTimeout(processDownloadInbox,0);});});
+    downloads.onChange(receiveDownloadStatus);
+    // Fetch after the journal is fully initialized below.
   }
 
   function shortMoney(value) {
@@ -2755,6 +2921,7 @@
   if (!holdWrites) loadNoteIntoForm(today);
   render();
   if (!holdWrites && !coachStore().tour) openCoach();
+  if(downloads)downloads.status().then(receiveDownloadStatus).catch(function(){});
   if (location.hash === "#review") {
     if (window.TradePortalJournal) window.TradePortalJournal.show("trades");
     var reviewNode = doc.getElementById("review-banner");

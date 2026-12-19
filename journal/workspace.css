@@ -325,3 +325,18 @@ body.jw-desktop-grid .jw-account-control { flex:0 1 auto; }
 body.jw-desktop-grid .jw-account-control label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 @media (max-width:1350px) { body.jw-desktop-grid .jw-account-scope { font-size:9px; } }
 @media (max-width:768px) { .tool .jw-account-control select { width:min(100%,190px); min-height:40px; } .jw-account-control { width:100%; } }
+
+/* Compact account routing and opt-in download inbox, using the journal palette. */
+.jw-import-drop { border:1px dashed var(--line);border-radius:9px;padding:18px;text-align:center;margin-bottom:14px;background:var(--surface); }
+.jw-import-drop.is-dragging { border-color:var(--accent);background:var(--accent-soft); }
+.jw-import-drop .note { margin:8px 0 0; }
+.jw-import-toggle {display:flex;gap:9px;align-items:center;font-weight:600;line-height:1.4;margin:9px 0;color:var(--ink);}
+.tool .jw-import-toggle input {width:16px;height:16px;flex:none;accent-color:var(--accent);}
+.jw-import-inbox {display:flex;flex-direction:column;gap:6px;}
+.jw-import-inbox-row,.jw-import-route {display:flex;gap:8px;align-items:center;padding:9px;border:1px solid var(--line);background:var(--surface);border-radius:8px;min-width:0;}
+.jw-import-inbox-row>div {min-width:0;flex:1;overflow-wrap:anywhere;}
+.jw-import-inbox-row .btn {font-size:12px;padding:6px 10px;min-width:0;}
+.jw-import-routes {display:grid;gap:7px;margin-bottom:8px;}
+.jw-import-route label {flex:1;min-width:0;overflow-wrap:anywhere;}
+.tool .jw-import-route select {width:47%;max-width:230px;min-height:36px;}
+@media(max-width:540px){.jw-import-route{flex-wrap:wrap}.tool .jw-import-route select{width:100%;max-width:none}.jw-import-inbox-row{flex-wrap:wrap}.jw-import-inbox-row>div{flex-basis:100%;}}
