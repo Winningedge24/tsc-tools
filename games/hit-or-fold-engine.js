@@ -17,7 +17,7 @@
   var MAX_LEGS = 4;        // 24 + 48 = 72 bars per hand window
   var WINDOW = SETUP_BARS + LEG_BARS * MAX_LEGS;
   var MAX_WAGER = 5;
-  var PROFIT_CAP_X = 1.5;  // +7.5 profit on a 5-credit wager
+  var PROFIT_CAP = 5;      // max +5 coins profit per hand (win pays 2x, each right Hit doubles)
 
   function ema(values, period) {
     period = period || 9;
@@ -155,8 +155,8 @@
   }
 
   var MODES = {
-    live: { maxWager: 5, practiceReward: 1, capX: 1.5 },
-    beginner: { maxWager: 1, practiceReward: 0.25, capX: 1 }
+    live: { maxWager: 5, practiceReward: 1 },
+    beginner: { maxWager: 1, practiceReward: 0.25 }
   };
   function modeOf(hand) { return MODES[hand && hand.mode] || MODES.live; }
   function q(n) { return Math.round(n * 4) / 4; }
@@ -198,7 +198,10 @@
     return { escrow: hand.wager };
   }
 
-  function profitFor(hand) { return Math.min(modeOf(hand).capX * hand.wager, 0.5 * hand.greenLegs * hand.wager); }
+  /* Win pays 2x the wager; each further green leg doubles the profit; capped at +5. */
+  function profitFor(hand) { return hand.greenLegs > 0 ? Math.min(PROFIT_CAP, hand.wager * Math.pow(2, hand.greenLegs)) : 0; }
+  function nextProfitFor(hand) { return Math.min(PROFIT_CAP, hand.wager * Math.pow(2, hand.greenLegs + 1)); }
+  function atCap(hand) { return hand.greenLegs > 0 && profitFor(hand) >= PROFIT_CAP; }
 
   function settle(hand, outcome, net, returned) {
     hand.phase = "settled"; hand.settled = true; hand.outcome = outcome;
@@ -217,6 +220,7 @@
     }
     if (hand.legs === 1) {
       if (c === "green") hand.greenLegs = 1;
+      if (c === "green" && atCap(hand)) return settle(hand, "max", profitFor(hand), hand.wager + profitFor(hand));
       hand.phase = "decide";
       return hand;
     }
@@ -230,12 +234,13 @@
       }
       if (stopped || c !== "green") return settle(hand, "breakeven", 0, hand.wager);
       hand.greenLegs++;
-      if (profitFor(hand) >= modeOf(hand).capX * hand.wager || hand.legs >= MAX_LEGS) return settle(hand, "max", profitFor(hand), hand.wager + profitFor(hand));
+      if (atCap(hand)) return settle(hand, "max", profitFor(hand), hand.wager + profitFor(hand));
+      if (hand.legs >= MAX_LEGS) return settle(hand, "runner", profitFor(hand), hand.wager + profitFor(hand));
       hand.phase = "decide";
       return hand;
     }
     // Hoped & held a red/flat position.
-    if (c === "green") { hand.greenLegs = 1; hand.recovered = true; hand.phase = "decide"; return hand; }
+    if (c === "green") { hand.greenLegs = 1; hand.recovered = true; if (atCap(hand)) return settle(hand, "max", profitFor(hand), hand.wager + profitFor(hand)); hand.phase = "decide"; return hand; }
     if (c === "flat") return settle(hand, "flat", 0, hand.wager);
     return settle(hand, "bust", -hand.wager, 0);
   }
@@ -276,11 +281,11 @@
       hit: canHit(hand) ? "Hit · watch 12 more bars (practice, still +" + plain(modeOf(hand).practiceReward) + ")" : "",
     };
     if (hand.greenLegs > 0 && c === "green") {
-      var p = profitFor(hand), nxt = Math.min(modeOf(hand).capX * w, p + 0.5 * w);
+      var p = profitFor(hand), nxt = nextProfitFor(hand);
       return {
         state: "Green · " + fmt(p) + " profit",
         fold: "Fold · lock " + fmt(p),
-        hit: canHit(hand) ? "Hit · press runner, breakeven stop · up to " + fmt(nxt) : ""
+        hit: canHit(hand) ? "Hit · doubles profit to " + fmt(nxt) + ", breakeven stop" : ""
       };
     }
     if (c === "red") return {

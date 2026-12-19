@@ -283,7 +283,7 @@
 
         <svg class="arc" viewBox="0 0 860 74" aria-hidden="true">
           <defs><path id="hof-arcpath" d="M30 8 Q430 104 830 8"/></defs>
-          <text font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="15" letter-spacing="2.2" fill="#d4b56a" fill-opacity=".62"><textPath href="#hof-arcpath" startOffset="50%" text-anchor="middle">HIT OR FOLD · WIN PAYS 0.5× · BREAKEVEN ON RUNNERS · FOLD CUTS LOSS IN HALF</textPath></text>
+          <text font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="15" letter-spacing="2.2" fill="#d4b56a" fill-opacity=".62"><textPath href="#hof-arcpath" startOffset="50%" text-anchor="middle">HIT OR FOLD · WIN PAYS 2× · HITS DOUBLE · MAX +5 CAP · FOLD HALVES LOSS</textPath></text>
         </svg>
 
         <div class="betzone" id="hof-wager-box">
@@ -321,11 +321,11 @@
         <table>
           <tr><th>Situation</th><th>Fold</th><th>Hit</th></tr>
           <tr><td>No wager (0)</td><td>+1 credit, no penalty</td><td>Watch 12 more bars, still +1</td></tr>
-          <tr><td>Red after 12 bars</td><td>Cut early: lose half the wager (5 → −2.5)</td><td>Hope &amp; hold: 12 more bars, risk full wager (5 → −5 bust). If it turns green, base win +0.5×</td></tr>
-          <tr><td>Green after 12 bars</td><td>Lock +0.5× wager profit per green leg (5 → +2.5)</td><td>Press runner with stop at breakeven: +0.5× more per green leg, max +1.5× (+7.5 on 5). Reversal through entry = breakeven, wager back</td></tr>
+          <tr><td>Red after 12 bars</td><td>Cut early: lose half the wager (5 → −2.5)</td><td>Hope &amp; hold: 12 more bars, risk full wager (5 → −5 bust). If it turns green, base win 2× wager (max +5)</td></tr>
+          <tr><td>Green after 12 bars</td><td>Lock current profit: 2× wager, doubled by each green Hit, max +5 (1 → +2 → +4 → +5)</td><td>Press runner with stop at breakeven: profit doubles (max +5). Reversal through entry = breakeven, wager back. At the +5 cap the hand auto-settles as a max win</td></tr>
           <tr><td>Flat (close = entry)</td><td>Wager back, 0</td><td>12 more bars</td></tr>
         </table>
-        <p class="muted"><strong>Beginner Charts:</strong> no wager +0.25 · wager up to 1 credit · base win +0.5 · green Hit stacks to a +1.0 profit cap (breakeven stop if it reverses) · red Fold −0.5 · red Hit bust −1.</p>
+        <p class="muted"><strong>Beginner Charts:</strong> no wager +0.25 · wager up to 1 credit · same payouts: 1-coin bet wins +2, each green Hit doubles (+4 → +5 cap, breakeven stop if it reverses) · red Fold −0.5 · red Hit bust −1.</p>
         <p class="muted">Fractional credits (0.25 / 0.5) are saved as quarter chips on this device: 4 quarter chips = 1 credit, banked automatically. A hand ends after at most 4 rounds of 12 bars.</p>
       </details>
     </section>
@@ -486,7 +486,7 @@ function renderChips(){
  renderStack(key!==lastStackKey);lastStackKey=key;
  const note=el('wager-note');
  if(w===0)note.innerHTML='<b>'+(mode==='beginner'?'BEGINNER · ':'')+'FREE PLAY</b>No wager: +'+pr+' credit'+(pr===1?'':'s')+' per hand, no penalties.';
- else note.innerHTML='<b>'+(mode==='beginner'?'BEGINNER · ':'')+'BET '+w+'</b>Win pays +'+(w/2)+' per green card (max +'+(w*cx)+')<br>Fold while red: −'+(w/2)+' · Bust: −'+w;
+ else note.innerHTML='<b>'+(mode==='beginner'?'BEGINNER · ':'')+'BET '+w+'</b>Win pays +'+Math.min(5,w*2)+' · each green Hit doubles<br>2× wager · max +5 profit<br>Fold while red: −'+(w/2)+' · Bust: −'+w;
 }
 function nextScenario(){
  if(!scenBag.length){scenBag=E.SCENARIO_KEYS.slice();for(let i=scenBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[scenBag[i],scenBag[j]]=[scenBag[j],scenBag[i]]}}
