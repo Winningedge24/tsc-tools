@@ -14,6 +14,7 @@
 //   social / SSO / forgot / sign-up buttons are excluded. No Enter key is ever sent.
 
 const { isAuthPopupUrl, sanitizePlatformKey } = require('./platform-browser.cjs');
+const { createTradovateSimLauncher } = require('./tradovate-sim-launch.cjs');
 
 const RETRY_DELAYS_MS = [250, 1100];
 const FIELD_DELAY_MS = 40;
@@ -229,6 +230,11 @@ function createLoginAutoFill(options = {}) {
   const fieldDelayMs = options.fieldDelayMs !== undefined ? options.fieldDelayMs : FIELD_DELAY_MS;
   const focusSettleMs = options.focusSettleMs !== undefined ? options.focusSettleMs : FOCUS_SETTLE_MS;
   const submitDelayMs = options.submitDelayMs !== undefined ? options.submitDelayMs : SUBMIT_DELAY_MS;
+  // Tradovate: after auto-fill signs in, click "Start Simulated Trading" on the post-login picker.
+  const tradovateSim = options.tradovateSim || createTradovateSimLauncher({
+    hasAutoFill, setTimeout: setTimer, clearTimeout: clearTimer,
+    ...(options.tradovateSimOptions || {})
+  });
   const states = new Map(); // key -> state
 
   const wait = ms => ms > 0 ? new Promise(resolve => setTimer(resolve, ms)) : Promise.resolve();
@@ -323,6 +329,8 @@ function createLoginAutoFill(options = {}) {
       }
     }
     if (filledNow.length) {
+      // Only tabs where auto-fill typed a saved login start the Tradovate sim-mode watch.
+      try { tradovateSim.onAutoFilled(key, wc, panel); } catch {}
       const twoStepPending = filledNow.includes('username') && !s.filled.has('password');
       const message = submitted ? (twoStepPending ? 'Auto-filled saved email — continuing…' : STATUS_MESSAGE)
         : (twoStepPending ? 'Auto-filled saved email — click Next / Continue' : 'Auto-filled saved login — click Sign In');
@@ -338,6 +346,7 @@ function createLoginAutoFill(options = {}) {
     const s = stateFor(key);
     cancelTimers(s);
     const snap = { tabId: panel.tabId, platformKey: panel.platformKey, initialUrl: panel.initialUrl, url: panel.url };
+    try { tradovateSim.onPageEvent(key, wc); } catch {}
     for (const d of retryDelays) {
       const t = setTimer(() => { attempt(key, wc, snap).catch(() => {}); }, d);
       if (t && typeof t.unref === 'function') t.unref();
@@ -348,6 +357,7 @@ function createLoginAutoFill(options = {}) {
   function onNavigate(key, url) {
     const s = stateFor(key);
     cancelTimers(s);
+    try { tradovateSim.onPageEvent(key); } catch {}
     s.gen += 1;
     const uk = urlKey(url);
     if (s.filledUrl && s.filledUrl !== uk) { s.filledUrl = null; s.filled = new Set(); s.submitted = new Set(); }
@@ -363,11 +373,13 @@ function createLoginAutoFill(options = {}) {
     const s = states.get(key);
     if (s) { cancelTimers(s); s.gen += 1; }
     states.delete(key);
+    tradovateSim.detach(key);
   }
 
   function dispose() {
     for (const s of states.values()) { cancelTimers(s); s.gen += 1; }
     states.clear();
+    tradovateSim.dispose();
   }
 
   return { schedule, attempt, onNavigate, resetFilled, detach, dispose };
