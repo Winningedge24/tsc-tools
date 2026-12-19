@@ -11,6 +11,7 @@ const { createSymbolService } = require('./symbols.cjs');
 const tv = require('./tradingview.cjs');
 const { createPlatformBrowser } = require('./platform-browser.cjs');
 const { createSavedLogins } = require('./saved-logins.cjs');
+const { createLoginAutoFill } = require('./login-autofill.cjs');
 const { createJournalDownloads } = require('./journal-downloads.cjs');
 
 const ROOT = 'https://winningedge24.github.io/tsc-tools/';
@@ -476,8 +477,35 @@ function createPlatform({ openData, openReplay, root }) {
       return fn(arg);
     });
   }
+  // OS-encrypted Saved Logins (safeStorage). Decrypted values never leave the main process:
+  // they are only copied to the clipboard or typed natively into the focused site field.
+  const savedLogins = createSavedLogins({
+    safeStorage,
+    clipboard,
+    file: path.join(app.getPath('userData'), 'saved-logins.json'),
+    getTypingTarget: tabId => platformBrowser.getTypingTarget(tabId)
+  });
+  // Login-page auto-fill: detects an empty login form on an allowed HTTPS host and types the
+  // platform's opted-in saved login with native insertText. Never submits; never sends
+  // credentials to the renderer or into page JavaScript.
+  const loginAutoFill = createLoginAutoFill({
+    hasAutoFill: platformKey => savedLogins.hasAutoFill(platformKey),
+    getCredentials: platformKey => savedLogins.getAutoFillCredentials(platformKey),
+    notify: info => {
+      if (!win || win.isDestroyed() || !win.webContents || win.webContents.isDestroyed()) return;
+      try {
+        win.webContents.send('tsc:login-autofill-status', {
+          tabId: String(info.tabId || ''),
+          platformKey: String(info.platformKey || ''),
+          fields: Array.isArray(info.fields) ? info.fields.filter(f => f === 'username' || f === 'password') : [],
+          message: String(info.message || '')
+        });
+      } catch {}
+    }
+  });
   const platformBrowser = createPlatformBrowser({
     getWindow: () => win,
+    autoFill: loginAutoFill,
     stateFile: path.join(app.getPath('userData'), 'platform-tabs.json'),
     onSessionInit: (partition, ses) => { if (partition === tv.TV_PARTITION) tvSession(); journalDownloads.observe(ses); }
   });
@@ -509,14 +537,6 @@ function createPlatform({ openData, openReplay, root }) {
     'tsc:browser-reorder-tabs': ids => platformBrowser.reorderTabs(Array.isArray(ids) ? ids.filter(id => typeof id === 'string').slice(0, 64).map(id => id.slice(0, 64)) : []),
     'tsc:browser-send-hotkey': opts => platformBrowser.sendHotkey(opts && typeof opts.tabId === 'string' ? opts.tabId : '', opts && typeof opts.accelerator === 'string' ? opts.accelerator.slice(0, 48) : '')
   };
-  // OS-encrypted Saved Logins (safeStorage). Decrypted values never leave the main process:
-  // they are only copied to the clipboard or typed natively into the focused site field.
-  const savedLogins = createSavedLogins({
-    safeStorage,
-    clipboard,
-    file: path.join(app.getPath('userData'), 'saved-logins.json'),
-    getTypingTarget: tabId => platformBrowser.getTypingTarget(tabId)
-  });
   const loginHandlers = {
     'tsc:logins-list': () => ({ ok: true, available: savedLogins.isAvailable(), entries: savedLogins.list() }),
     'tsc:logins-save': input => savedLogins.save(input && typeof input === 'object' ? {
@@ -525,8 +545,14 @@ function createPlatform({ openData, openReplay, root }) {
       label: typeof input.label === 'string' ? input.label.slice(0, 80) : '',
       ...(typeof input.accountLabel === 'string' ? { accountLabel: input.accountLabel.slice(0, 40) } : {}),
       username: typeof input.username === 'string' ? input.username.slice(0, 400) : '',
-      password: typeof input.password === 'string' ? input.password.slice(0, 600) : ''
+      password: typeof input.password === 'string' ? input.password.slice(0, 600) : '',
+      ...(typeof input.autoFill === 'boolean' ? { autoFill: input.autoFill } : {})
     } : {}),
+    'tsc:logins-autofill': opts => savedLogins.setAutoFill(
+      opts && typeof opts.platformKey === 'string' ? opts.platformKey.slice(0, 60) : '',
+      opts && typeof opts.entryId === 'string' ? opts.entryId.slice(0, 64) : '',
+      !!opts && opts.enabled === true
+    ),
     'tsc:logins-delete': arg => arg && typeof arg === 'object'
       ? savedLogins.remove(typeof arg.platformKey === 'string' ? arg.platformKey.slice(0, 60) : '', typeof arg.entryId === 'string' ? arg.entryId.slice(0, 64) : '')
       : savedLogins.remove(typeof arg === 'string' ? arg.slice(0, 60) : ''),

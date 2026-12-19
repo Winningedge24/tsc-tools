@@ -47,8 +47,30 @@ contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
       label: typeof input.label === 'string' ? input.label.slice(0, 80) : '',
       ...(typeof input.accountLabel === 'string' ? { accountLabel: input.accountLabel.slice(0, 40) } : {}),
       username: typeof input.username === 'string' ? input.username.slice(0, 400) : '',
-      password: typeof input.password === 'string' ? input.password.slice(0, 600) : ''
+      password: typeof input.password === 'string' ? input.password.slice(0, 600) : '',
+      ...(typeof input.autoFill === 'boolean' ? { autoFill: input.autoFill } : {})
     } : {}),
+    setAutoFill: (platformKey, entryId, enabled) => ipcRenderer.invoke('tsc:logins-autofill', {
+      platformKey: typeof platformKey === 'string' ? platformKey.slice(0, 60) : '',
+      entryId: typeof entryId === 'string' ? entryId.slice(0, 64) : '',
+      enabled: enabled === true
+    }),
+    onAutoFillStatus: callback => {
+      if (typeof callback !== 'function') return () => {};
+      const handler = (_event, info) => {
+        try {
+          const i = info && typeof info === 'object' ? info : {};
+          callback({
+            tabId: typeof i.tabId === 'string' ? i.tabId : '',
+            platformKey: typeof i.platformKey === 'string' ? i.platformKey : '',
+            fields: Array.isArray(i.fields) ? i.fields.filter(f => f === 'username' || f === 'password') : [],
+            message: typeof i.message === 'string' ? i.message.slice(0, 120) : ''
+          });
+        } catch {}
+      };
+      ipcRenderer.on('tsc:login-autofill-status', handler);
+      return () => ipcRenderer.removeListener('tsc:login-autofill-status', handler);
+    },
     delete: (platformKey, entryId) => ipcRenderer.invoke('tsc:logins-delete', {
       platformKey: typeof platformKey === 'string' ? platformKey.slice(0, 60) : '',
       entryId: typeof entryId === 'string' ? entryId.slice(0, 64) : ''

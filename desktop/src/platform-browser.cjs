@@ -268,6 +268,8 @@ function createPlatformBrowser(options = {}) {
   const chromeVersion = options.chromeVersion || (process.versions && process.versions.chrome) || undefined;
   const onStateChange = typeof options.onStateChange === 'function' ? options.onStateChange : null;
   const onSessionInit = typeof options.onSessionInit === 'function' ? options.onSessionInit : null;
+  // Optional login-page auto-fill controller (login-autofill.cjs). Main-process only.
+  const autoFill = options.autoFill && typeof options.autoFill === 'object' ? options.autoFill : null;
   // Delay between focusing the target panel and dispatching hotkey events (0 in unit tests).
   const focusDelayMs = Number.isFinite(Number(options.focusDelayMs)) && options.focusDelayMs !== undefined
     ? Math.max(0, Math.min(500, Number(options.focusDelayMs)))
@@ -489,6 +491,21 @@ function createPlatformBrowser(options = {}) {
     }
   }
 
+  // Auth popups opened by a panel (e.g. an SSO window) share that panel's platform + start URL.
+  function wireAutoFillPopup(child, tab) {
+    if (!autoFill || !child || !child.webContents) return;
+    const wc = child.webContents;
+    const key = tab.id + ':popup:' + wc.id;
+    const panel = () => ({ tabId: tab.id, platformKey: tab.platformKey, initialUrl: tab.initialUrl, url: tab.url });
+    const run = () => { if (tabs.includes(tab)) autoFill.schedule(key, wc, panel()); };
+    wc.on('did-finish-load', run);
+    wc.on('did-navigate', (_e, url) => autoFill.onNavigate(key, url));
+    wc.on('did-navigate-in-page', (_e, url, isMainFrame) => { if (isMainFrame !== false) { autoFill.onNavigate(key, url); run(); } });
+    wc.on('destroyed', () => autoFill.detach(key));
+    if (typeof child.on === 'function') child.on('closed', () => autoFill.detach(key));
+    wc.on('did-create-window', grand => wireAutoFillPopup(grand, tab));
+  }
+
   function wirePopupWindow(wc, partition, getOpenerUrl) {
     const ua = cleanUserAgent(partition);
     if (ua && typeof wc.setUserAgent === 'function') {
@@ -561,6 +578,7 @@ function createPlatformBrowser(options = {}) {
 
     const wc = view.webContents;
     wirePopupWindow(wc, tab.partition, () => tab.url);
+    wc.on('did-create-window', child => wireAutoFillPopup(child, tab));
 
     // Clicking/typing inside a panel's page marks it as the active panel, so the
     // highlight follows the panel in use and Single pane shows that panel.
@@ -577,6 +595,7 @@ function createPlatformBrowser(options = {}) {
     });
     wc.on('did-finish-load', () => {
       applyZoomToView(tab);
+      if (autoFill) autoFill.schedule(tab.id, wc, { tabId: tab.id, platformKey: tab.platformKey, initialUrl: tab.initialUrl, url: tab.url });
     });
     wc.on('did-stop-loading', () => {
       tab.loading = false;
@@ -585,6 +604,7 @@ function createPlatformBrowser(options = {}) {
       broadcast();
     });
     wc.on('did-navigate', (_event, url) => {
+      if (autoFill) autoFill.onNavigate(tab.id, url);
       if (isAllowedPlatformUrl(url)) {
         tab.url = url;
         scheduleSave();
@@ -595,6 +615,10 @@ function createPlatformBrowser(options = {}) {
       broadcast();
     });
     wc.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+      if (autoFill && isMainFrame !== false) {
+        autoFill.onNavigate(tab.id, url);
+        autoFill.schedule(tab.id, wc, { tabId: tab.id, platformKey: tab.platformKey, initialUrl: tab.initialUrl, url: tab.url });
+      }
       if (isMainFrame !== false && isAllowedPlatformUrl(url)) {
         tab.url = url;
         scheduleSave();
@@ -999,6 +1023,7 @@ function createPlatformBrowser(options = {}) {
     const idx = tabs.findIndex(t => t.id === (tabId || activeTabId));
     if (idx === -1) return { ok: false, error: 'Tab not found.' };
     const [tab] = tabs.splice(idx, 1);
+    if (autoFill) autoFill.detach(tab.id);
     delete panelBounds[tab.id];
     destroyTabView(tab);
 
@@ -1069,6 +1094,8 @@ function createPlatformBrowser(options = {}) {
     if (!tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed()) {
       attachToMainWindow(tab);
     } else {
+      // Explicit user reload: allow one fresh auto-fill of the login page.
+      if (autoFill) autoFill.resetFilled(tab.id);
       tab.view.webContents.reload();
     }
     syncViewVisibility();
@@ -1425,6 +1452,7 @@ function createPlatformBrowser(options = {}) {
   function dispose() {
     saveTabsNow();
     flushSessions();
+    if (autoFill) autoFill.dispose();
     while (tabs.length) {
       const tab = tabs.pop();
       destroyTabView(tab);

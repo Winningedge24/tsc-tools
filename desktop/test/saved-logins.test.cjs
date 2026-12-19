@@ -52,7 +52,7 @@ test('save writes only OS-encrypted base64 (no plaintext email/password on disk)
 
   const list = store.list();
   assert.equal(list.length, 1);
-  assert.deepEqual(Object.keys(list[0]).sort(), ['accountLabel', 'hasPassword', 'hasUsername', 'id', 'label', 'platformKey', 'updatedAt', 'usernameHint']);
+  assert.deepEqual(Object.keys(list[0]).sort(), ['accountLabel', 'autoFill', 'hasPassword', 'hasUsername', 'id', 'label', 'platformKey', 'updatedAt', 'usernameHint']);
   assert.equal(typeof list[0].id, 'string');
   assert.equal(list[0].platformKey, 'topstepx');
   assert.equal(list[0].hasPassword, true);
