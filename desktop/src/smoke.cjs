@@ -96,7 +96,37 @@ async function run({app,workspace,openReplay,service,init}){
   // can report a slightly smaller computed CSS width than the declared 17px.
   assert(parseFloat(frame.frameWidth)>=15 && parseFloat(frame.frameWidth)<=18,'Liquidated frame must retain its premium thickness: '+frame.frameWidth);
   assert.equal(frame.thin,'none','Thin border setting must remove premium artwork');
-  await fs.writeFile(path.join(out,'journal-check.json'),JSON.stringify({status:'passed',localInsights:true,aiDisabled:true,frame,overview,interactions},null,2));
+  // A different account must be a separate workspace, not a filter on General.
+  const accountIsolation=await workspace.webContents.executeJavaScript(`(()=>{
+    const q=id=>document.getElementById(id), A=window.TscJournalAccounts, J=window.TscJournal, storage=localStorage;
+    const select=id=>{q('journal-account').value=id;q('journal-account').dispatchEvent(new Event('change',{bubbles:true}));};
+    const read=id=>J.readCached(A.storageKey(id));
+    const count=()=>q('jw-overview-trade-body').querySelectorAll('tr[data-jw-trade-id]').length;
+    const balance=value=>{q('start-balance').value=String(value);q('start-balance').dispatchEvent(new Event('change',{bubbles:true}));};
+    const note=plan=>{const now=new Date().toISOString();const result=J.normalizeNote({id:J.createId(),date:'2025-01-01',plan,review:'',createdAt:now,updatedAt:now});const detail={note:result.note,ok:false};document.dispatchEvent(new CustomEvent('tsc-journal-save-note',{detail}));return detail.ok;};
+    balance(50000);const generalNote=note('General plan');
+    select('lucid');const lucidWasEmpty=count()===0 && read('lucid').trades.length===0 && q('start-balance').value==='0';
+    balance(25000);const lucidNote=note('Lucid plan');
+    document.querySelector('[data-jw-view=trades]').click();q('load-sample').click();document.querySelector('[data-jw-view=overview]').click();
+    const lucidSample=count()===5;
+    select('topstep');const topstepEmpty=count()===0 && read('topstep').notes.length===0;
+    // Creating a custom journal must not create, delete, or relabel existing trades.
+    select('__new__');q('journal-account-name').value='Topstep 50K #2';q('journal-account-form').requestSubmit();
+    const newId=q('journal-account').value;const customEmpty=newId.startsWith('account-')&&count()===0;
+    // Simulated General cloud reconciliation must never overwrite the selected custom journal.
+    document.dispatchEvent(new CustomEvent('tsc-journal-apply',{detail:{journal:read('general')}}));
+    const remoteIsolated=count()===0;
+    select('lucid');const lucidRestored=count()===5 && q('start-balance').value==='25000';
+    select('general');const generalRestored=count()===5 && q('start-balance').value==='50000';
+    const separateNotes=read('general').notes.some(n=>n.plan==='General plan')&&read('lucid').notes.some(n=>n.plan==='Lucid plan')&&!read('lucid').notes.some(n=>n.plan==='General plan');
+    select('lucid');document.scrollingElement.scrollTop=0;
+    return {generalNote,lucidNote,lucidWasEmpty,lucidSample,topstepEmpty,customEmpty,remoteIsolated,lucidRestored,generalRestored,separateNotes,persisted:A.active(storage)==='lucid'};
+  })()`);
+  assert(Object.values(accountIsolation).every(Boolean),JSON.stringify(accountIsolation));
+  await capture(workspace,'06-journal-lucid-account');
+  await workspace.webContents.reloadIgnoringCache();
+  await wait(workspace,"document.readyState === 'complete' && document.getElementById('journal-account').value === 'lucid' && document.querySelectorAll('#jw-overview-trade-body tr[data-jw-trade-id]').length === 5");
+  await fs.writeFile(path.join(out,'journal-check.json'),JSON.stringify({status:'passed',localInsights:true,aiDisabled:true,frame,overview,interactions,accountIsolation},null,2));
   const replay=openReplay();
   await wait(replay,"document.readyState === 'complete' && !!window.tscNativeReplay && !!document.getElementById('create-open')");
   await replay.webContents.executeJavaScript("document.getElementById('create-open').click()");

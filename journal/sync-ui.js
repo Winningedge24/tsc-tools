@@ -19,6 +19,19 @@
   var localNotice = doc.getElementById("local-notice");
   var localNoticeDefault = localNotice ? localNotice.textContent : "";
 
+  function generalActive() { return doc.documentElement.dataset.journalAccount !== undefined ? doc.documentElement.dataset.journalAccount === "general" : true; }
+  function updateScope() {
+    if (localNotice) {
+      localNotice.textContent = !generalActive()
+        ? "This journal is saved only on this device. Export a separate JSON backup to keep a copy. General journal sync is unaffected."
+        : sessionUser ? "General is saved in this browser and synced to your signed-in Discord account. Export a JSON backup to keep a copy." : localNoticeDefault;
+    }
+    var status = statusNode();
+    if (status) status.hidden = !generalActive();
+    var notice = noticeNode();
+    if (notice) notice.hidden = !generalActive() || !notice.textContent;
+  }
+  doc.addEventListener("tsc-journal-account-changed", updateScope);
   function noticeNode() { return doc.getElementById("sync-notice"); }
   function statusNode() { return doc.getElementById("sync-status"); }
 
@@ -30,7 +43,7 @@
       node.textContent = "";
       return;
     }
-    node.hidden = false;
+    node.hidden = !generalActive();
     node.textContent = text;
   }
 
@@ -58,6 +71,7 @@
     setNotice(classified.notice);
   }
 
+  updateScope();
   if (!config.enabled) {
     if ((window.TSC_SUPABASE || {}).SUPABASE_ANON_KEY && sync.resolveConfig(window.TSC_SUPABASE).reason === "service-role") {
       setNotice("This page is configured with a service-role key. Remove it and paste the anon key. The journal stays in this browser.");
@@ -85,7 +99,7 @@
   }
 
   function restoreNotice() {
-    if (localNotice) localNotice.textContent = localNoticeDefault;
+    updateScope();
   }
 
   function showSignedOut() {
@@ -117,9 +131,7 @@
         avatar.hidden = true;
       }
     }
-    if (localNotice) {
-      localNotice.textContent = "A copy of this journal is saved in this browser and synced to the Discord account you signed in with. Export a JSON backup if you want a file of your own.";
-    }
+    updateScope();
   }
 
   function parseJson(key) {
@@ -133,8 +145,8 @@
   }
 
   function readJournal() {
-    var data = parseJson(api.STORAGE_KEY);
-    if (!data) return api.emptyJournal();
+    var data = api.readCached(api.STORAGE_KEY);
+    if (!data) return null;
     var result = api.validateImport(data);
     return result.ok ? result.journal : null;
   }
@@ -158,7 +170,7 @@
       try { window.localStorage.setItem("tsc-journal-balance-v1", String(clean.startingBalance)); }
       catch (err) { /* ignore */ }
       var input = doc.getElementById("start-balance");
-      if (input) input.value = String(clean.startingBalance);
+      if (input && generalActive()) input.value = String(clean.startingBalance);
     }
   }
 
@@ -178,7 +190,7 @@
   }
 
   function locked() {
-    return doc.documentElement.getAttribute("data-journal-locked") === "1";
+    return generalActive() ? doc.documentElement.getAttribute("data-journal-locked") === "1" : !readJournal();
   }
 
   function applyJournal(journal) {
@@ -451,6 +463,7 @@
           if (clearLocal) {
             try {
               window.localStorage.removeItem(api.STORAGE_KEY);
+              window.localStorage.removeItem("tsc-journal-balance-v1");
               window.localStorage.removeItem(api.CSV_MAP_KEY);
               window.localStorage.removeItem(sync.SETTINGS_KEY);
               window.localStorage.removeItem(sync.HOLD_KEY);
@@ -461,8 +474,8 @@
           lastSettings = sync.emptySettings();
           showSignedOut();
           setNotice(clearLocal
-            ? "Signed out. The copy in this browser was cleared. The cloud copy is unchanged."
-            : "Signed out. The copy in this browser was kept.");
+            ? "Signed out. General was cleared on this device. Other local journals and the cloud copy are unchanged."
+            : "Signed out. All local journals were kept.");
         });
       }).catch(function (error) {
         showFailure(error, true);

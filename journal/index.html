@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
   <link rel="stylesheet" href="journal.css?v=17">
-  <link rel="stylesheet" href="workspace.css?v=3">
+  <link rel="stylesheet" href="workspace.css?v=4">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
 </head>
@@ -62,6 +62,11 @@
     <div class="page-intro">
       <p class="level jw-legacy">Journal</p>
       <h1>Trading Journal</h1>
+      <div class="jw-account-control">
+        <label for="journal-account"><span>Journal</span></label>
+        <select id="journal-account" aria-label="Select trading journal"><option value="general">General</option></select>
+        <span id="journal-account-scope" class="jw-account-scope" hidden>On this device</span>
+      </div>
       <div class="jw-header-tools" hidden>
         <label class="sr-only" for="jw-desktop-range">Date range</label>
         <select id="jw-desktop-range" aria-label="Date range"><option value="all">All dates</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="custom">Custom range</option></select>
@@ -104,7 +109,7 @@
     <p class="sync-notice" id="sync-notice" role="status" hidden></p>
     <details class="fold" id="privacy-note" data-fold="closed" open hidden>
       <summary>About Discord sign-in</summary>
-      <p class="privacy-note">Sign-in is optional. If you sign in with Discord, this browser keeps the journal and a copy is stored for that Discord account: trades, daily notes, deletions, custom chips, CSV column maps, and the starting balance. Only that account can read and write its rows. You can still export JSON while signed in. Signing out asks whether to keep or clear the copy in this browser.</p>
+      <p class="privacy-note">Sign-in is optional. If you sign in with Discord, General syncs to that Discord account. Other journals stay on this device. General sync includes: trades, daily notes, deletions, custom chips, CSV column maps, and the starting balance. Only that account can read and write its rows. You can still export JSON while signed in. Signing out asks whether to keep or clear the copy in this browser.</p>
     </details>
 
     <details class="how-card fold" id="how-to-journal" data-phone-panel="more" data-fold="closed" open aria-labelledby="how-heading">
@@ -697,10 +702,24 @@
     </div>
   </dialog>
 
+  <dialog id="journal-account-dialog" class="journal-dialog tool" aria-labelledby="journal-account-title">
+    <form id="journal-account-form" class="dialog-body">
+      <h2 id="journal-account-title">New journal</h2>
+      <p>Create a separate journal for a firm or individual trading account. It stays on this device for now.</p>
+      <label for="journal-account-name">Journal name</label>
+      <input id="journal-account-name" type="text" maxlength="48" required placeholder="e.g. Lucid 50K #2" autocomplete="off">
+      <p id="journal-account-error" class="callout danger" role="alert" hidden></p>
+      <div class="journal-actions">
+        <button type="submit" class="btn primary" id="journal-account-save">Create journal</button>
+        <button type="button" class="btn" id="journal-account-cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="cloud-delete-dialog" class="journal-dialog tool" aria-labelledby="cloud-delete-title">
     <div class="dialog-body">
       <h2 id="cloud-delete-title">Delete cloud data?</h2>
-      <p id="cloud-delete-text">This deletes trades, daily notes, and settings stored for your Discord account. The copy in this browser stays. Another device that is still signed in can upload its copy again.</p>
+      <p id="cloud-delete-text">This deletes General journal trades, daily notes, and settings stored for your Discord account. Other journals are local and unaffected. The copy in this browser stays. Another device that is still signed in can upload its copy again.</p>
       <div class="journal-actions">
         <button type="button" class="btn danger" id="cloud-delete-confirm">Delete my cloud data</button>
         <button type="button" class="btn" id="cloud-delete-cancel">Cancel</button>
@@ -711,10 +730,10 @@
   <dialog id="signout-dialog" class="journal-dialog tool" aria-labelledby="signout-title">
     <div class="dialog-body">
       <h2 id="signout-title">Sign out</h2>
-      <p>The cloud copy stays on the Discord account. What should happen to the journal in this browser?</p>
+      <p>The cloud copy stays on the Discord account. What should happen to the General journal in this browser? Other journals stay on this device.</p>
       <div class="journal-actions">
-        <button type="button" class="btn primary" id="signout-keep">Sign out and keep this copy</button>
-        <button type="button" class="btn danger" id="signout-clear">Sign out and clear this copy</button>
+        <button type="button" class="btn primary" id="signout-keep">Sign out and keep General</button>
+        <button type="button" class="btn danger" id="signout-clear">Sign out and clear General</button>
         <button type="button" class="btn" id="signout-cancel">Cancel</button>
       </div>
     </div>
@@ -854,13 +873,14 @@
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="guide.js?v=9"></script>
   <script defer src="csv-import.js?v=9"></script>
-  <script defer src="journal.js?v=11"></script>
+  <script defer src="journal.js?v=12"></script>
+  <script defer src="accounts.js?v=1"></script>
   <script defer src="capture.js?v=9"></script>
   <script defer src="sync.js?v=10"></script>
   <script defer src="dashboard.js?v=3"></script>
-  <script defer src="workspace.js?v=3"></script>
-  <script defer src="journal-ui.js?v=15"></script>
-  <script defer src="capture-ui.js?v=10"></script>
-  <script defer src="sync-ui.js?v=10"></script>
+  <script defer src="workspace.js?v=4"></script>
+  <script defer src="journal-ui.js?v=16"></script>
+  <script defer src="capture-ui.js?v=11"></script>
+  <script defer src="sync-ui.js?v=11"></script>
 </body>
 </html>

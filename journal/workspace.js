@@ -345,6 +345,7 @@
       finally { busy=false; $("jw-ai-submit").disabled=false; }
     });
     $("jw-ai-copy").addEventListener("click",async function(){try{await win.navigator.clipboard.writeText($("jw-ai-copy-text").textContent);status("Copied.");}catch(_){status("Select and copy the response manually.");}});
+    doc.addEventListener("tsc-journal-account-changed",function(){selected="";tablePage=0;pending=null;inspect("");});
     $("jw-overview-search").addEventListener("input",function(){tablePage=0;renderOverviewTable();});
     $("jw-table-prev").addEventListener("click",function(){tablePage--;renderOverviewTable();});
     $("jw-table-next").addEventListener("click",function(){tablePage++;renderOverviewTable();});

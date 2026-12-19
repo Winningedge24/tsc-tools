@@ -74,10 +74,10 @@
     NG: 10000
   });
 
-  function readCached() {
+  function readCached(key) {
     try {
       if (typeof localStorage === "undefined") return emptyJournal();
-      var raw = localStorage.getItem(STORAGE_KEY);
+      var raw = localStorage.getItem(key || STORAGE_KEY);
       if (!raw) return emptyJournal();
       var data = JSON.parse(raw);
       if (!data || typeof data !== "object" || Array.isArray(data)) return null;
