@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Bandit's Dojo — analysis videos, chart breakdowns, and session tape from Bandit.">
+  <title>Bandit's Dojo · TSC Tools</title>
+  <script>try{var root=document.documentElement;var saved=localStorage.getItem("tsc-bt-theme");root.dataset.theme=saved==="light"?"light":"dark";if(localStorage.getItem("tsc-sidebar")!=="open")root.classList.add("tsc-sidebar-collapsed");if(sessionStorage.getItem("tsc-nav-transition")==="1")root.classList.add("tsc-nav-on")}catch(error){}</script>
+  <link rel="stylesheet" href="../assets/site.css?v=19">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=8">
+  <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
+  <link rel="stylesheet" href="dojo.css?v=1">
+  <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
+  <script defer blocking="render" src="../assets/site-nav.js?v=39"></script>
+  <script defer src="../assets/journal-badge.js?v=3"></script>
+  <script defer src="../assets/supabase-config.js?v=1"></script>
+  <script defer src="../journal/sync.js?v=1"></script>
+  <script defer src="dojo.js?v=1"></script>
+</head>
+<body data-page="dojo">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0f5c56"/>
+          <path d="M8 22.5 V11.5 L16 8 L24 11.5 V22.5 L16 26 Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M16 8 V26" stroke="#fff" stroke-width="1.8"/>
+          <path d="M11 16.5 H14.2 M17.8 15 H21" stroke="#d7f3ef" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span>TSC Tools</span>
+      </a>
+      <nav id="site-menu" class="site-menu" aria-label="Primary">
+        <a class="menu-link journal-drawer" href="../journal/?nav=36" data-nav="journal">Journal</a>
+        <a class="menu-link" href="../" data-nav="hub">Dashboard</a>
+        <a class="menu-link" href="../news/" data-nav="news">News</a>
+        <a class="menu-link" id="courses-btn" href="../trading-class/">Trading Academy</a>
+        <a class="menu-link" href="../studies/" data-nav="studies">Strategy Studies</a>
+        <a class="menu-link" href="../trading-class/#/glossary">Dictionary</a>
+        <a class="menu-link" href="../trading-class/#/progress">My Progress</a>
+        <div class="menu-item menu-more">
+          <button type="button" class="menu-btn" id="more-btn" aria-expanded="false" aria-controls="more-panel">
+            Tools
+          </button>
+          <div id="more-panel" class="submenu" hidden>
+            <a href="../calculator/" data-nav="calculator">Position calculator</a>
+            <a href="../backtest/" data-nav="backtest">Replay backtest</a>
+            <a href="../meme-screener/" data-nav="tape">Hype Tape</a>
+            <a href="../meme-coins/" data-nav="pit">Meme Pit</a>
+          </div>
+        </div>
+      </nav>
+      <a class="journal-nav" href="../journal/?nav=36" data-nav="journal">Journal</a>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span id="nav-toggle-label">Menu</span>
+      </button>
+    </div>
+  </header>
+  <div id="nav-backdrop" class="nav-backdrop" hidden></div>
+
+  <main id="content" class="wrap dojo-wrap">
+    <section class="dojo-hero" aria-label="Bandit's Dojo header">
+      <div class="dojo-hero-copy">
+        <span class="dojo-eyebrow">
+          <span class="dojo-eyebrow-dot" aria-hidden="true"></span>
+          Learn · Creator Analysis
+        </span>
+        <h1>Bandit's Dojo</h1>
+        <p class="dojo-subtitle">Analysis videos, chart breakdowns, and session tape from Bandit.</p>
+      </div>
+      <div class="dojo-hero-actions">
+        <span class="dojo-count-badge" id="dojo-count" aria-live="polite">Loading…</span>
+        <button type="button" class="dojo-btn dojo-btn-primary" id="dojo-post-btn" hidden>
+          <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg>
+          <span>Post Video</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="dojo-toolbar" aria-label="Filter analysis videos">
+      <div class="dojo-pills" id="dojo-pills" role="tablist" aria-label="Video categories"></div>
+      <label class="dojo-search-wrap" for="dojo-search">
+        <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.8"/><path d="m13.5 13.5 3.5 3.5"/></svg>
+        <input id="dojo-search" class="dojo-search" type="search" placeholder="Search titles or notes…" autocomplete="off" spellcheck="false">
+      </label>
+    </section>
+
+    <div id="dojo-error" class="dojo-banner dojo-banner-error" role="alert" hidden></div>
+
+    <section id="dojo-grid" class="dojo-grid" aria-label="Analysis videos"></section>
+
+    <section id="dojo-empty" class="dojo-empty" hidden>
+      <div class="dojo-empty-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9.5 5 2.5-5 2.5v-5Z"/></svg>
+      </div>
+      <h2 id="dojo-empty-title">First breakdowns dropping soon</h2>
+      <p id="dojo-empty-desc">Check back as Bandit adds chart breakdowns, session recaps, and trade reviews.</p>
+      <button type="button" class="dojo-btn dojo-btn-primary" id="dojo-empty-cta" hidden>+ Post your first video</button>
+      <button type="button" class="dojo-btn dojo-btn-ghost" id="dojo-clear-filters" hidden>Clear filters</button>
+    </section>
+  </main>
+
+  <!-- Inline Video Player Modal -->
+  <div id="dojo-player-modal" class="dojo-modal" role="dialog" aria-modal="true" aria-labelledby="dojo-player-title" hidden>
+    <div class="dojo-modal-backdrop" data-close-modal="player"></div>
+    <div class="dojo-modal-panel dojo-player-panel">
+      <div class="dojo-modal-head">
+        <div class="dojo-player-meta-top">
+          <span class="dojo-cat-pill" id="dojo-player-cat"></span>
+          <span class="dojo-meta-dot" aria-hidden="true">·</span>
+          <time id="dojo-player-date"></time>
+          <span class="dojo-duration-chip" id="dojo-player-duration" hidden></span>
+        </div>
+        <button type="button" class="dojo-icon-btn" id="dojo-player-close" aria-label="Close player">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg>
+        </button>
+      </div>
+      <div class="dojo-player-stage" id="dojo-player-stage"></div>
+      <div class="dojo-player-body">
+        <div class="dojo-player-title-row">
+          <h2 id="dojo-player-title"></h2>
+          <a id="dojo-player-external" class="dojo-btn dojo-btn-ghost" href="#" target="_blank" rel="noopener noreferrer">
+            <span>Open on YouTube</span>
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 13 15 5M9 5h6v6"/></svg>
+          </a>
+        </div>
+        <p id="dojo-player-notes" class="dojo-player-notes"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Owner-Only Post / Edit Video Modal -->
+  <div id="dojo-editor-modal" class="dojo-modal" role="dialog" aria-modal="true" aria-labelledby="dojo-editor-heading" hidden>
+    <div class="dojo-modal-backdrop" data-close-modal="editor"></div>
+    <div class="dojo-modal-panel dojo-editor-panel">
+      <div class="dojo-modal-head">
+        <h2 id="dojo-editor-heading">Post Analysis Video</h2>
+        <button type="button" class="dojo-icon-btn" id="dojo-editor-close" aria-label="Close editor">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg>
+        </button>
+      </div>
+      <form id="dojo-editor-form" class="dojo-form" novalidate>
+        <div class="dojo-preview-box">
+          <div class="dojo-preview-frame" id="dojo-preview-frame">
+            <img id="dojo-preview-img" alt="Video thumbnail preview" hidden>
+            <div class="dojo-preview-placeholder" id="dojo-preview-placeholder">
+              <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9.5 5 2.5-5 2.5v-5Z"/></svg>
+              <span>Paste a YouTube link to preview thumbnail</span>
+            </div>
+            <span class="dojo-preview-badge" id="dojo-preview-badge" hidden></span>
+          </div>
+        </div>
+
+        <div class="dojo-field">
+          <label for="dojo-f-url">Video URL <span class="dojo-req">*</span></label>
+          <input id="dojo-f-url" name="video_url" type="url" required placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..." autocomplete="off">
+          <p class="dojo-hint" id="dojo-url-hint">Supports YouTube (unlisted, watch, youtu.be, shorts, embed) or direct HTTPS .mp4/.webm.</p>
+        </div>
+
+        <div class="dojo-field">
+          <label for="dojo-f-title">Title <span class="dojo-req">*</span></label>
+          <input id="dojo-f-title" name="title" type="text" required maxlength="140" placeholder="e.g. MNQ NY Open Trend Continuation Breakdown">
+        </div>
+
+        <div class="dojo-field-row">
+          <div class="dojo-field">
+            <label for="dojo-f-category">Category</label>
+            <select id="dojo-f-category" name="category">
+              <option value="Chart Breakdown">Chart Breakdown</option>
+              <option value="Session Recap">Session Recap</option>
+              <option value="Trade Review">Trade Review</option>
+              <option value="Price Action">Price Action</option>
+              <option value="Risk &amp; Mindset">Risk &amp; Mindset</option>
+            </select>
+          </div>
+          <div class="dojo-field">
+            <label for="dojo-f-duration">Duration <span class="dojo-opt">(optional)</span></label>
+            <input id="dojo-f-duration" name="duration" type="text" maxlength="24" placeholder="12:40">
+          </div>
+        </div>
+
+        <div class="dojo-field">
+          <label for="dojo-f-thumb">Custom Thumbnail URL <span class="dojo-opt">(optional HTTPS override)</span></label>
+          <input id="dojo-f-thumb" name="thumbnail_url" type="url" placeholder="Auto-pulled from YouTube when left blank" autocomplete="off">
+        </div>
+
+        <div class="dojo-field">
+          <label for="dojo-f-notes">Analysis Notes <span class="dojo-opt">(optional)</span></label>
+          <textarea id="dojo-f-notes" name="notes" rows="4" maxlength="4000" placeholder="Key takeaways, timestamps, levels, or execution notes..."></textarea>
+        </div>
+
+        <p id="dojo-form-error" class="dojo-form-error" role="alert" hidden></p>
+
+        <div class="dojo-form-actions">
+          <button type="button" class="dojo-btn dojo-btn-ghost" id="dojo-editor-cancel">Cancel</button>
+          <button type="submit" class="dojo-btn dojo-btn-primary" id="dojo-editor-submit">Publish Video</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Owner-Only Delete Confirm Modal -->
+  <div id="dojo-delete-modal" class="dojo-modal" role="dialog" aria-modal="true" aria-labelledby="dojo-delete-heading" hidden>
+    <div class="dojo-modal-backdrop" data-close-modal="delete"></div>
+    <div class="dojo-modal-panel dojo-confirm-panel">
+      <h2 id="dojo-delete-heading">Delete video?</h2>
+      <p id="dojo-delete-copy" class="dojo-confirm-copy">This removes the video from Bandit's Dojo immediately.</p>
+      <p id="dojo-delete-error" class="dojo-form-error" role="alert" hidden></p>
+      <div class="dojo-form-actions">
+        <button type="button" class="dojo-btn dojo-btn-ghost" id="dojo-delete-cancel">Cancel</button>
+        <button type="button" class="dojo-btn dojo-btn-danger" id="dojo-delete-confirm">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dojo-toast" class="dojo-toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
