@@ -46,7 +46,8 @@ test('Rift frames reuse the existing premium preference and image without blocki
   assert.match(section,/data-rift-skin="liquidated"/);
   assert.match(section,/data-rift-skin="sakura"/);
   const html=fs.readFileSync(path.join(root,'journal/index.html'),'utf8');
-  for(const id of ['jw-kpis','jw-insight-preview','jw-inspector','jw-coach','jw-playbook','trade-form','day-dialog','calendar','import-csv','note-form'])assert.ok(html.includes('id="'+id+'"'),id);
+  for(const id of ['jw-kpis','jw-insight-preview','jw-inspector','jw-coach','jw-playbook','trade-form','day-dialog','calendar','import-csv'])assert.ok(html.includes('id="'+id+'"'),id);
+  assert.ok(!html.includes('id="note-form"'),'Daily notes section removed');
 });
 
 test('public journal ships without enabled AI coach',()=>{

@@ -351,7 +351,7 @@
     $("jw-table-next").addEventListener("click",function(){tablePage++;renderOverviewTable();});
     $("jw-review-prev").addEventListener("click",function(){var i=overviewRows.findIndex(function(t){return t.id===selected;});if(i>0)inspect(overviewRows[i-1].id);});
     $("jw-review-next").addEventListener("click",function(){var i=overviewRows.findIndex(function(t){return t.id===selected;});if(i>=0&&i+1<overviewRows.length)inspect(overviewRows[i+1].id);});
-    $("jw-review-add").addEventListener("click",function(){$("hero-log").click();});
+    $("jw-review-add").addEventListener("click",function(){var add=$("hero-log")||$("add-trade");if(add)add.click();});
     $("jw-overview-sample").addEventListener("click",function(){$("load-sample").click();});
     $("jw-overview-remove-sample").addEventListener("click",function(){$("remove-sample").click();});
     function toggleFilters(show){body.classList.toggle("jw-filters-open",show);var panel=doc.querySelector(".dash-filters");panel.hidden=desktopActive&&!show;if(show)panel.open=true;$("jw-desktop-filter").setAttribute("aria-expanded",String(show));}

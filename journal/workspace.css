@@ -294,7 +294,7 @@ body.jw-desktop-grid #content > .page-intro { max-width:none; width:100%; flex-w
 body.jw-desktop-grid #content > .page-intro h1 { min-height:0; margin:0; }
 body.jw-desktop-grid #content > .page-intro .hero-actions { flex:0 0 auto; margin:0; gap:6px; flex-wrap:nowrap; }
 body.jw-desktop-grid #content > .page-intro .hero-actions .btn { min-width:0; }
-html.tsc-desktop body.jw-desktop-grid #hero-log { color:white; background:var(--tp-grad,var(--accent)); border-color:var(--line-strong); }
+html.tsc-desktop body.jw-desktop-grid #hero-log-removed { color:white; background:var(--tp-grad,var(--accent)); border-color:var(--line-strong); }
 body.jw-desktop-grid details.dash-filters[hidden] { display:none!important; }
 body.jw-desktop-grid.jw-filters-open details.dash-filters:not([hidden]) { display:block; margin-bottom:8px; }
 body.jw-desktop-grid .jw-header-tools select,body.jw-desktop-grid .dash-filters select { background-repeat:no-repeat!important; background-position:right 9px center!important; }
@@ -344,7 +344,7 @@ body.jw-desktop-grid .jw-account-control label { position:absolute; width:1px; h
 /* Native dialogs need explicit centering because the shared CSS reset removes
    the user-agent dialog margins. Avoid repeated SVG arrows from theme rules. */
 @media (min-width:769px) {
-  body[data-page="journal"] :is(#smart-import-dialog,#csv-dialog) {
+  body[data-page="journal"] :is(#smart-import-dialog,#csv-dialog,#confirm-dialog) {
     position:fixed;inset:0;margin:auto!important;height:fit-content;
     width:min(760px,calc(100vw - 40px));max-width:calc(100vw - 40px);
     max-height:calc(100dvh - 40px);border-radius:12px;
@@ -371,3 +371,60 @@ body[data-page="journal"] #jw-export-platform { flex:1 1 210px;width:auto;min-wi
 .jw-export-controls .btn {flex:none;}
 .jw-export-panel p {margin:8px 0 0;line-height:1.45;}
 #jw-export-steps {font-size:13px;font-weight:600;color:var(--ink);}
+
+/* Journal header: Import trades is the primary colored action (replaces Add trade). */
+body[data-page="journal"] .hero-actions #jw-import.primary,
+html.tsc-desktop body.jw-desktop-grid .hero-actions #jw-import.primary {
+  color:#fff; background:var(--tp-grad,linear-gradient(100deg,#7c3aed,#a855f7));
+  border-color:color-mix(in srgb,var(--accent,#7c3aed) 70%,transparent);
+  box-shadow:0 0 14px color-mix(in srgb,var(--accent,#7c3aed) 35%,transparent);
+  font-weight:650;
+}
+body[data-page="journal"] .hero-actions #jw-import.primary:hover { filter:brightness(1.1); }
+
+/* Dark custom journal switcher with per-journal delete. The native select stays in
+   the DOM (synced) for scripts and tests but is visually replaced. */
+.jw-account-control { position:relative; }
+.jw-account-control select.jw-account-native {
+  position:absolute!important; width:1px!important; height:1px!important; min-height:0!important;
+  padding:0!important; margin:-1px!important; overflow:hidden!important; clip-path:inset(50%);
+  border:0!important; opacity:0; pointer-events:none;
+}
+.jw-account-picker { position:relative; display:inline-flex; min-width:0; }
+body[data-page="journal"] .jw-account-trigger {
+  display:inline-flex; align-items:center; justify-content:space-between; gap:8px;
+  width:clamp(116px,12vw,190px); min-height:34px; padding:6px 27px 6px 10px;
+  font:inherit; font-size:12px; text-align:left; cursor:pointer;
+  color:var(--ink); background-color:#0d0f1e; border:1px solid var(--line); border-radius:7px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a5adc8' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 9px center; background-size:12px 8px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+body[data-page="journal"] .jw-account-trigger:hover,
+body[data-page="journal"] .jw-account-trigger[aria-expanded="true"] { border-color:var(--line-strong); }
+.jw-account-menu {
+  position:absolute; top:calc(100% + 5px); left:0; z-index:60;
+  min-width:max(100%,210px); max-width:300px; max-height:min(60vh,420px); overflow:auto;
+  padding:5px; border:1px solid var(--line-strong); border-radius:9px;
+  background:#0d0f1e; color:var(--ink); box-shadow:0 14px 34px rgba(0,0,0,.55);
+}
+.jw-account-menu[hidden] { display:none!important; }
+.jw-account-row { display:flex; align-items:center; gap:2px; border-radius:6px; background:transparent; }
+.jw-account-row:hover { background:#161a30; }
+body[data-page="journal"] .jw-account-option {
+  flex:1 1 auto; min-width:0; min-height:32px; padding:6px 9px; border:0; border-radius:6px;
+  background:transparent; color:var(--ink); font:inherit; font-size:12.5px; text-align:left; cursor:pointer;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+body[data-page="journal"] .jw-account-option[aria-selected="true"] { color:#c4b5fd; font-weight:680; }
+body[data-page="journal"] .jw-account-option.jw-account-action { color:var(--muted); }
+.jw-account-row:has(.jw-account-action) { margin-top:4px; border-top:1px solid var(--line); border-radius:0 0 6px 6px; padding-top:3px; }
+body[data-page="journal"] .jw-account-option:focus-visible,
+body[data-page="journal"] .jw-account-delete:focus-visible { outline:2px solid #22d3ee; outline-offset:-2px; }
+body[data-page="journal"] .jw-account-delete {
+  flex:none; display:inline-flex; align-items:center; justify-content:center;
+  width:28px; height:28px; margin-right:3px; padding:0; border:0; border-radius:6px;
+  background:transparent; color:#8b93ad; cursor:pointer;
+}
+body[data-page="journal"] .jw-account-delete:hover { background:#3b1220; color:#fb7185; }
+@media (max-width:768px) { body[data-page="journal"] .jw-account-trigger { width:min(100%,190px); min-height:40px; } }
