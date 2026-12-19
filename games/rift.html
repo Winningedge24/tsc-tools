@@ -77,13 +77,32 @@
   <p id="rift-status" class="rift-status" role="status" aria-live="polite">Connecting to your account…</p>
   <section id="rift-collection" class="rift-columns" aria-label="Collectible retrieval">
     <div class="rift-stage">
-      <div class="rift-portal" id="rift-portal" aria-hidden="true">
-        <div class="rift-depth"></div>
-        <div class="rift-aperture" id="rift-aperture"><div class="rift-vortex"></div><div class="rift-throat"></div><div class="rift-rim"></div></div>
-        <div class="rift-particles" id="rift-particles"></div>
-        <div class="rift-gate"></div>
-        <div class="rift-reward" id="rift-reward"></div>
-        <img class="rift-hand" id="rift-hand" alt="">
+      <div class="rift-portal" id="rift-portal">
+        <video class="rift-pull-video" id="rift-pull-video" playsinline preload="metadata" aria-hidden="true"></video>
+        <button type="button" class="rift-sound-toggle" id="rift-sound-toggle" aria-pressed="true" title="Mute Rift sound">&#9834; Sound on</button>
+        <div class="rift-depth" aria-hidden="true"></div>
+        <div class="rift-aperture" id="rift-aperture" aria-hidden="true"><div class="rift-vortex"></div><div class="rift-rim"></div></div>
+        <div class="rift-shockwave" aria-hidden="true"><span class="rift-ring-outer"></span><span class="rift-ring-inner"></span></div>
+        <div class="rift-flash" aria-hidden="true"></div>
+        <div class="rift-particles" id="rift-particles" aria-hidden="true"></div>
+        <div class="rift-reward" id="rift-reward" role="region" aria-label="Collectible reveal">
+          <div class="rift-holo-card" id="rift-holo-card">
+            <div class="rift-holo-shimmer" aria-hidden="true"></div>
+            <span class="rift-holo-badge" id="rift-holo-badge">1/1 SKIN</span>
+            <div class="rift-holo-media">
+              <div class="rift-holo-halo" aria-hidden="true"></div>
+              <img class="rift-holo-img" id="rift-holo-img" alt="">
+            </div>
+            <div class="rift-holo-meta">
+              <strong class="rift-holo-title" id="rift-holo-title"></strong>
+              <span class="rift-holo-subtitle" id="rift-holo-subtitle"></span>
+            </div>
+            <div class="rift-holo-actions" id="rift-holo-actions">
+              <button type="button" class="rift-primary rift-holo-equip" id="rift-holo-equip">Equip</button>
+              <button type="button" class="rift-secondary rift-holo-close" id="rift-holo-close">Keep in inventory</button>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="rift-controls">
         <div class="rift-metrics"><span><strong id="rift-balance">—</strong> earned credits</span><span><strong id="rift-remaining">—</strong> available</span></div>

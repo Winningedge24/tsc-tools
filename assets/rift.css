@@ -12,7 +12,7 @@ html:not(.tsc-desktop) body[data-page="rift"]::after { content:"The Rift is avai
 .rift-status { min-height:20px; margin:6px 0 12px; color:#bfb4d6; font-size:13px; }
 .rift-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,285px); gap:14px; align-items:stretch; }
 .rift-stage { position:relative; display:flex; flex-direction:column; justify-content:flex-end; background:#080814; border:1px solid #3e2c60; border-radius:15px; overflow:hidden; min-height:520px; isolation:isolate; }
-.rift-portal { position:relative; min-height:330px; flex:1; aspect-ratio:1.6; overflow:hidden; background:#100b25 var(--portal-art,none) center center/cover no-repeat; isolation:isolate; }
+.rift-portal { position:relative; min-height:360px; flex:1; aspect-ratio:16/9; overflow:hidden; background:#080614 var(--portal-art,none) center center/cover no-repeat; isolation:isolate; }
 .rift-portal::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(180deg,transparent 65%,#090716); z-index:3; }
 .rift-depth { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 50%,transparent 24%,#08041666 70%); pointer-events:none; }
 .rift-particles { position:absolute; left:50%; top:46%; z-index:4; pointer-events:none; }
@@ -73,51 +73,231 @@ html.tsc-desktop.tp-rift-equipped .site-auth-chip.rift-avatar-equipped:has(.site
 @media (prefers-reduced-motion:reduce) { .rift-portal *, .rift-portal *::after { animation:none!important; } }
 
 
-/* Ambient motion is scoped to the Rift collection only; the reveal styles
-   override it during retrieval and the demo. Transform/opacity keep the cost low. */
-.rift-portal:not(.is-drawing):not(.is-revealing) .rift-depth { animation:rift-idle-depth 4s ease-in-out infinite; }
-.rift-portal:not(.is-drawing):not(.is-revealing) .rift-particles i:nth-child(-n+6) { display:block; animation:rift-idle-dust 3.5s var(--delay) ease-out infinite; }
-@keyframes rift-idle-depth { 0%,100%{opacity:.8}50%{opacity:.28} }
-@keyframes rift-idle-dust { 0%{transform:rotate(var(--angle)) translateX(10px);opacity:0}25%{opacity:.75}100%{transform:rotate(var(--angle)) translateX(var(--travel));opacity:0} }
-html.rift-motion-paused .rift-portal * { animation-play-state:paused!important; }
-@media (prefers-reduced-motion:reduce) { .rift-portal *, .rift-portal *::after { animation:none!important; } .rift-portal:not(.is-drawing):not(.is-revealing) .rift-particles i { display:none; } }
+/* Portal v2: full-body summoning video + living ambient aura + AAA holographic reveal.
+   Transform/opacity animations keep GPU cost low; video plays seamlessly over identical 16:9 backdrop. */
+.rift-pull-video {
+  position:absolute; inset:0; width:100%; height:100%;
+  object-fit:cover; object-position:center center;
+  opacity:0; pointer-events:none; z-index:1;
+  transition:opacity .12s ease;
+}
+.rift-portal.is-playing-video .rift-pull-video { opacity:1; }
+.rift-portal.is-playing-video .rift-aperture { opacity:0; transition:opacity .2s ease; }
 
-/* The painted opening remains visible. Lightweight layers add moving depth,
-   a reach into the aperture and an emerging reward, not an idle card. */
-.rift-aperture { position:absolute; left:50%; top:44%; width:40%; aspect-ratio:1.06; transform:translate(-50%,-50%); z-index:1; border-radius:50%; pointer-events:none; }
-.rift-vortex { position:absolute; inset:-14%; border-radius:50%; background:conic-gradient(from 15deg,transparent 0deg,#6433fa45 45deg,transparent 100deg,#cf68ff88 152deg,transparent 205deg,#394dff77 270deg,transparent 340deg); mask-image:radial-gradient(ellipse,transparent 25%,#000 42%,#000 57%,transparent 72%); animation:rift-vortex-turn 8s linear infinite; opacity:.8; }
-.rift-throat { position:absolute; inset:12%; border-radius:50%; background:radial-gradient(ellipse,#020108 8%,#050216 42%,#17103f55 64%,transparent 75%); }
-.rift-rim { position:absolute; inset:-22%; border-radius:50%; background:conic-gradient(transparent 0deg,#9567ff55 45deg,transparent 95deg,#5f31e399 136deg,transparent 200deg,#d778ff88 256deg,transparent 310deg); mask-image:radial-gradient(ellipse,transparent 53%,#000 59%,transparent 72%); animation:rift-vortex-turn 15s linear infinite reverse; }
-.rift-hand { position:absolute; bottom:-18%; left:6%; width:42%; height:auto; pointer-events:none; transform:translate(-22%,31%); opacity:.94; z-index:2; transform-origin:50% 80%; }
-.rift-gate { position:absolute; left:50%; top:44%; width:23%; aspect-ratio:1; transform:translate(-50%,-50%); background:radial-gradient(ellipse,#05020f 16%,#08031b 32%,#7c37ed33 52%,transparent 72%); border-radius:50%; pointer-events:none; opacity:0; z-index:3; }
-.rift-reward { position:absolute; left:50%; top:44%; width:min(46%,480px); aspect-ratio:16/9; border-radius:9px; background-position:center; background-size:cover; border:1px solid var(--reveal-accent,#e5b8ff); box-shadow:0 0 20px var(--reveal-accent,#b66afa),0 10px 45px #0009; opacity:0; visibility:hidden; transform:translate(-50%,-50%) scale(.05); pointer-events:none; z-index:4; }
-.rift-portal:not(.is-drawing):not(.is-revealing) .rift-aperture { animation:rift-portal-breathe 4s ease-in-out infinite; }
-.rift-portal:not(.is-drawing):not(.is-revealing) .rift-hand { animation:rift-hand-ready 5s ease-in-out infinite; }
-.rift-portal.is-drawing .rift-hand { animation:rift-hand-enter 1.05s cubic-bezier(.21,.72,.29,1) forwards; }
-.rift-portal.is-drawing .rift-gate { animation:rift-gate-swallow 1.05s ease-in forwards; }
-.rift-portal.is-drawing .rift-aperture { animation:rift-portal-charge .62s ease-in-out infinite alternate; }
-.rift-portal.is-drawing .rift-vortex { animation-duration:1.4s; }
-.rift-portal.is-drawing .rift-rim { animation-duration:2.4s; }
-.rift-portal.is-revealing .rift-aperture { animation:rift-portal-open 1.9s cubic-bezier(.16,.7,.24,1) both; }
-.rift-portal.is-revealing .rift-gate { animation:rift-gate-release 1.2s ease-out both; }
-.rift-portal.is-revealing .rift-hand { animation:rift-hand-pull 1.2s ease-in-out both; }
-.rift-portal.is-revealing .rift-vortex { animation-duration:1.2s; }
-.rift-portal.is-revealing .rift-reward { visibility:visible; animation:rift-reward-emerge 2.4s cubic-bezier(.2,.72,.23,1) both; }
-.rift-portal.is-revealing .rift-particles i { animation-delay:calc(.4s + var(--delay)); }
+.rift-portal:not(.is-drawing):not(.is-revealing) .rift-depth { animation:rift-idle-depth 4.5s ease-in-out infinite; }
+.rift-portal:not(.is-drawing):not(.is-revealing) .rift-particles i:nth-child(-n+10) {
+  display:block; animation:rift-idle-dust 4.2s var(--delay) ease-out infinite;
+}
+@keyframes rift-idle-depth { 0%,100%{opacity:.78} 50%{opacity:.34} }
+@keyframes rift-idle-dust {
+  0%{transform:rotate(var(--angle)) translateX(18px) translateY(0);opacity:0}
+  25%{opacity:.8}
+  100%{transform:rotate(var(--angle)) translateX(var(--travel)) translateY(-18px);opacity:0}
+}
+html.rift-motion-paused .rift-portal * { animation-play-state:paused!important; }
+
+/* Subtle ambient violet-cyan vortex aura over the idle backdrop only. */
+.rift-aperture {
+  position:absolute; left:50%; top:42%; width:36%; aspect-ratio:1;
+  transform:translate(-50%,-50%); z-index:2; border-radius:50%; pointer-events:none;
+}
+.rift-vortex {
+  position:absolute; inset:-14%; border-radius:50%;
+  background:conic-gradient(from 15deg,transparent 0deg,#22d3ee38 45deg,transparent 100deg,#c084fc66 160deg,transparent 220deg,#6366f155 280deg,transparent 340deg);
+  mask-image:radial-gradient(ellipse,transparent 30%,#000 46%,#000 58%,transparent 72%);
+  animation:rift-vortex-turn 9s linear infinite; opacity:.72;
+}
+.rift-rim {
+  position:absolute; inset:-22%; border-radius:50%;
+  background:conic-gradient(transparent 0deg,#a855f744 50deg,transparent 105deg,#22d3ee55 170deg,transparent 230deg,#d8b4fe44 295deg,transparent 340deg);
+  mask-image:radial-gradient(ellipse,transparent 54%,#000 60%,transparent 74%);
+  animation:rift-vortex-turn 16s linear infinite reverse;
+}
+.rift-portal:not(.is-drawing):not(.is-revealing) .rift-aperture { animation:rift-portal-breathe 4.4s ease-in-out infinite; }
+.rift-portal.is-drawing:not(.is-playing-video) .rift-aperture { animation:rift-portal-charge .62s ease-in-out infinite alternate; }
 @keyframes rift-vortex-turn { to { transform:rotate(360deg); } }
-@keyframes rift-portal-breathe { 0%,100%{transform:translate(-50%,-50%) scale(.96);opacity:.7}50%{transform:translate(-50%,-50%) scale(1.05);opacity:1} }
-@keyframes rift-hand-ready { 0%,100%{transform:translate(-22%,31%)}50%{transform:translate(-19%,27%)} }
-@keyframes rift-hand-enter { 0%{transform:translate(-22%,31%)}75%{transform:translate(19%,-18%)}100%{transform:translate(24%,-21%) scale(.99)} }
-@keyframes rift-gate-swallow { 0%,43%{opacity:0;transform:translate(-50%,-50%) scale(.6)}100%{opacity:.9;transform:translate(-50%,-50%) scale(1)} }
-@keyframes rift-portal-charge { from{transform:translate(-50%,-50%) scale(.85);opacity:.7}to{transform:translate(-50%,-50%) scale(1.07);opacity:1} }
-@keyframes rift-portal-open { 0%{transform:translate(-50%,-50%) scale(.88);opacity:1}25%{transform:translate(-50%,-50%) scale(1.4);opacity:1}65%,100%{transform:translate(-50%,-50%) scale(1.13);opacity:.85} }
-@keyframes rift-gate-release { 0%{opacity:.9;transform:translate(-50%,-50%) scale(1)}40%{opacity:.8;transform:translate(-50%,-50%) scale(1.65)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.25)} }
-@keyframes rift-hand-pull { 0%{transform:translate(24%,-21%) scale(.99);opacity:1}28%{transform:translate(20%,-17%) scale(1.04);opacity:1}100%{transform:translate(-37%,45%);opacity:0} }
-@keyframes rift-reward-emerge { 0%,20%{transform:translate(-50%,-50%) scale(.04);opacity:0}35%{transform:translate(-50%,-52%) scale(.24);opacity:1}72%,100%{transform:translate(-50%,-59%) scale(1);opacity:1} }
+@keyframes rift-portal-breathe { 0%,100%{transform:translate(-50%,-50%) scale(.95);opacity:.62} 50%{transform:translate(-50%,-50%) scale(1.05);opacity:.95} }
+@keyframes rift-portal-charge { from{transform:translate(-50%,-50%) scale(.88);opacity:.72} to{transform:translate(-50%,-50%) scale(1.1);opacity:1} }
+
+/* Expanding electric cyan-violet shockwave + luminous climax flash on reveal. */
+.rift-shockwave {
+  position:absolute; left:50%; top:46%; width:180px; height:180px;
+  transform:translate(-50%,-50%); pointer-events:none; z-index:4;
+}
+.rift-ring-outer,.rift-ring-inner {
+  position:absolute; inset:0; border-radius:50%; opacity:0;
+}
+.rift-ring-outer {
+  border:3px solid #22d3ee;
+  box-shadow:0 0 36px #22d3ee, inset 0 0 28px #a855f7;
+}
+.rift-ring-inner {
+  inset:14%; border:2px solid var(--reveal-accent,#c084fc);
+  box-shadow:0 0 28px var(--reveal-accent,#a855f7);
+}
+.rift-portal.is-revealing .rift-ring-outer { animation:rift-shockwave-expand 1.05s cubic-bezier(.12,.78,.24,1) both; }
+.rift-portal.is-revealing .rift-ring-inner { animation:rift-shockwave-expand .92s .1s cubic-bezier(.12,.78,.24,1) both; }
+@keyframes rift-shockwave-expand {
+  0%{transform:scale(.15);opacity:0}
+  18%{opacity:1}
+  100%{transform:scale(4.6);opacity:0}
+}
+
+.rift-flash {
+  position:absolute; inset:0; pointer-events:none; z-index:5; opacity:0;
+  background:radial-gradient(circle at 50% 46%,rgba(165,243,252,.78) 0%,rgba(56,189,248,.48) 22%,rgba(168,85,247,.32) 48%,transparent 76%);
+}
+.rift-portal.is-revealing .rift-flash { animation:rift-climax-flash .85s ease-out both; }
+@keyframes rift-climax-flash {
+  0%{opacity:0}
+  16%{opacity:1}
+  100%{opacity:0}
+}
+
+/* Rarity sparks bursting out of the shockwave */
+.rift-particles { position:absolute; left:50%; top:46%; z-index:5; pointer-events:none; }
+.rift-portal.is-revealing .rift-particles i {
+  display:block; width:6px; height:6px;
+  background:var(--reveal-accent,#22d3ee);
+  box-shadow:0 0 12px var(--reveal-accent,#22d3ee), 0 0 20px #a855f7;
+  animation:rift-spark-burst 1.35s var(--delay) cubic-bezier(.16,.84,.3,1) both;
+}
+.rift-portal.is-revealing .rift-particles i:nth-child(even) { background:#67e8f9; }
+.rift-portal.is-revealing .rift-particles i:nth-child(3n) { background:#c084fc; }
+@keyframes rift-spark-burst {
+  0%{transform:rotate(var(--angle)) translateX(8px) scale(.4);opacity:0}
+  15%{opacity:1}
+  100%{transform:rotate(var(--angle)) translateX(calc(var(--travel) * 2.1)) scale(1.1);opacity:0}
+}
+
+/* AAA Holographic 1-of-1 Collectible Reveal Overlay (strict dark mode) */
+.rift-reward {
+  position:absolute; inset:0; z-index:6;
+  display:flex; align-items:center; justify-content:center; padding:18px;
+  opacity:0; visibility:hidden; pointer-events:none;
+  background:radial-gradient(circle at 50% 48%,rgba(14,10,34,.52),rgba(5,4,14,.84) 72%);
+}
+.rift-portal.is-revealing .rift-reward {
+  visibility:visible; pointer-events:auto;
+  animation:rift-reward-backdrop .48s ease-out both;
+}
+@keyframes rift-reward-backdrop { from{opacity:0} to{opacity:1} }
+
+.rift-holo-card {
+  position:relative; width:min(410px,92%); padding:18px 20px 16px;
+  display:flex; flex-direction:column; align-items:center; gap:11px; text-align:center;
+  border-radius:16px; overflow:hidden;
+  background:linear-gradient(155deg,rgba(14,11,31,.96),rgba(7,10,24,.98));
+  border:1.5px solid color-mix(in srgb,var(--reveal-accent,#22d3ee) 72%,#a855f7);
+  box-shadow:
+    0 0 0 1px rgba(34,211,238,.28),
+    0 0 38px color-mix(in srgb,var(--reveal-accent,#22d3ee) 42%,transparent),
+    0 0 72px rgba(139,92,246,.34),
+    0 20px 50px rgba(0,0,0,.78);
+  transform:scale(.18) translateY(28px); opacity:0;
+}
+.rift-portal.is-revealing .rift-holo-card {
+  animation:rift-holo-burst .72s .08s cubic-bezier(.16,.88,.28,1.06) both;
+}
+@keyframes rift-holo-burst {
+  0%{transform:scale(.16) translateY(28px);opacity:0}
+  65%{transform:scale(1.03) translateY(-2px);opacity:1}
+  100%{transform:scale(1) translateY(0);opacity:1}
+}
+
+.rift-holo-shimmer {
+  position:absolute; inset:-60%; pointer-events:none;
+  background:linear-gradient(115deg,transparent 38%,rgba(103,232,249,.16) 47%,rgba(192,132,252,.22) 52%,transparent 62%);
+  transform:translateX(-70%);
+}
+.rift-portal.is-revealing .rift-holo-shimmer { animation:rift-holo-sweep 2.8s .35s ease-in-out infinite; }
+@keyframes rift-holo-sweep {
+  0%{transform:translateX(-75%)}
+  48%,100%{transform:translateX(85%)}
+}
+
+.rift-holo-badge {
+  position:relative; z-index:1;
+  display:inline-flex; align-items:center; gap:6px;
+  padding:4px 11px; border-radius:999px;
+  font:800 10.5px/1 system-ui; letter-spacing:.14em; text-transform:uppercase;
+  color:#a5f3fc; background:#091e2e;
+  border:1px solid rgba(34,211,238,.55);
+  box-shadow:0 0 16px rgba(34,211,238,.25);
+}
+.rift-portal:not(.is-pfp-reveal) .rift-holo-badge {
+  color:#e9d5ff; background:#1c1135;
+  border-color:rgba(192,132,252,.6);
+  box-shadow:0 0 16px rgba(168,85,247,.28);
+}
+
+.rift-holo-media {
+  position:relative; z-index:1; display:grid; place-items:center;
+  width:100%; margin:2px 0;
+}
+.rift-holo-halo { display:none; }
+
+/* 1/1 Dashboard Skin framed 16:9 holographic card */
+.rift-holo-img {
+  display:block; width:100%; max-width:348px; aspect-ratio:16/9; object-fit:cover;
+  border-radius:10px; background:#0b0918;
+  border:1.5px solid color-mix(in srgb,var(--reveal-accent,#c084fc) 78%,#22d3ee);
+  box-shadow:0 0 26px color-mix(in srgb,var(--reveal-accent,#a855f7) 45%,transparent), 0 10px 28px rgba(0,0,0,.65);
+}
+
+/* 1/1 Husbando / Waifu PFP circular glowing avatar + rotating cyan-violet energy halo */
+.rift-portal.is-pfp-reveal .rift-holo-card { width:min(360px,90%); padding:20px 22px 18px; }
+.rift-portal.is-pfp-reveal .rift-holo-media { width:196px; height:196px; margin:2px auto; }
+.rift-portal.is-pfp-reveal .rift-holo-halo {
+  display:block; position:absolute; inset:0; border-radius:50%; pointer-events:none;
+  background:conic-gradient(from 0deg,#22d3ee,#a855f7,#38bdf8,#e879f9,#22d3ee);
+  mask-image:radial-gradient(circle,transparent 62%,#000 66%,#000 72%,transparent 76%);
+  filter:drop-shadow(0 0 16px rgba(34,211,238,.75));
+  animation:rift-vortex-turn 4.5s linear infinite;
+}
+.rift-portal.is-pfp-reveal .rift-holo-img {
+  width:162px; height:162px; max-width:none; aspect-ratio:1;
+  border-radius:50%; object-fit:cover;
+  border:3px solid var(--reveal-accent,#22d3ee);
+  box-shadow:0 0 30px color-mix(in srgb,var(--reveal-accent,#22d3ee) 58%,transparent), 0 0 54px rgba(168,85,247,.38);
+}
+
+.rift-holo-meta {
+  position:relative; z-index:1; display:grid; gap:3px; max-width:100%;
+}
+.rift-holo-title {
+  color:#f8f5ff; font:800 19px/1.2 system-ui; letter-spacing:-.02em;
+  text-shadow:0 0 18px rgba(168,85,247,.45);
+}
+.rift-holo-subtitle {
+  color:#a5b4d4; font:500 12.5px/1.35 system-ui;
+}
+
+.rift-holo-actions {
+  position:relative; z-index:1; display:flex; align-items:center; justify-content:center;
+  gap:8px; flex-wrap:wrap; margin-top:4px;
+}
+.rift-holo-equip {
+  background:linear-gradient(125deg,#6d28d9,#0891b2);
+  border:1px solid #67e8f9; color:#ffffff;
+  box-shadow:0 0 22px rgba(34,211,238,.32);
+}
+.rift-holo-equip:hover:not(:disabled) {
+  background:linear-gradient(125deg,#7c3aed,#06b6d4);
+}
+.rift-holo-close {
+  background:#141126; color:#d6ccef; border:1px solid #4c3e6b;
+}
+.rift-holo-close:hover:not(:disabled) {
+  background:#1d1736; border-color:#7c5bb8; color:#f4f0ff;
+}
+
 @media (prefers-reduced-motion:reduce) {
- .rift-portal.is-drawing .rift-hand { transform:translate(24%,-21%); }
- .rift-portal.is-revealing .rift-hand { opacity:0; }
- .rift-portal.is-revealing .rift-reward { opacity:1;transform:translate(-50%,-59%); }
+  .rift-portal *, .rift-portal *::after { animation:none!important; transition:none!important; }
+  .rift-portal:not(.is-drawing):not(.is-revealing) .rift-particles i { display:none; }
+  .rift-portal.is-revealing .rift-reward { opacity:1; }
+  .rift-portal.is-revealing .rift-holo-card { opacity:1; transform:none; }
+  .rift-portal.is-revealing .rift-flash { opacity:0; }
 }
 
 /* Founders native-page skins. A single shared style with palette tokens. */
@@ -362,11 +542,7 @@ html.tsc-desktop.tp-desktop.tp-rift-skin[data-rift-skin="sakura"].tp-rift-premiu
 }
 .rift-pfp-grid .rift-item-pfp .rift-pfp-ring { width:64px; height:64px; grid-row:1 / 3; }
 .rift-pfp-grid .rift-item-pfp button.rift-secondary { justify-self:start; margin-top:4px; }
-.rift-portal.is-pfp-reveal .rift-reward {
-  border-radius:50%; width:176px; height:176px; aspect-ratio:1;
-  border:3px solid var(--reveal-accent,#22d3ee);
-  box-shadow:0 0 34px color-mix(in srgb,var(--reveal-accent,#a855f7) 60%,transparent);
-}
+/* Circular PFP holographic reveal styling is defined in the Portal v2 block above. */
 .rift-result.is-pfp #rift-result-image {
   width:184px; height:184px; border-radius:50%; object-fit:cover; margin:8px auto 12px; display:block;
   border:3px solid var(--reveal-accent,#22d3ee);
@@ -406,4 +582,21 @@ html.tsc-desktop.tp-desktop.tp-rift-skin.tp-rift-premium[data-rift-skin="liquida
 }
 html.tsc-desktop.tp-desktop.tp-rift-skin.tp-rift-premium[data-rift-skin="sakura"] body[data-page="journal"] :is(.jw-frame,.dash-card,#calendar,#trades-panel,#notes-panel,#equity-panel,#insights,#backup)::after {
  border-image-slice:34;
+}
+
+/* Rift sound toggle: obsidian dark pill, never a light surface. */
+.rift-sound-toggle {
+  position:absolute; top:12px; right:12px; z-index:9;
+  appearance:none; cursor:pointer; border-radius:999px; padding:6px 12px;
+  font:700 12px/1.2 system-ui; letter-spacing:.02em;
+  color:#e0f7ff; background:rgba(13,15,30,.85);
+  border:1px solid rgba(34,211,238,.55);
+  box-shadow:0 0 14px rgba(34,211,238,.22), inset 0 1px 0 rgba(168,85,247,.18);
+  backdrop-filter:blur(6px);
+}
+.rift-sound-toggle:hover { background:#0d0f1e; border-color:#67e8f9; color:#ffffff; }
+.rift-sound-toggle:focus-visible { outline:2px solid #a855f7; outline-offset:2px; }
+.rift-sound-toggle[aria-pressed="false"] {
+  color:#c4b5fd; background:rgba(13,15,30,.85); border-color:rgba(168,85,247,.55);
+  box-shadow:0 0 10px rgba(168,85,247,.18);
 }
