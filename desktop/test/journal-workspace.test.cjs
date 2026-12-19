@@ -58,3 +58,20 @@ test('public journal ships without enabled AI coach',()=>{
   const js=fs.readFileSync(path.join(root,'journal/workspace.js'),'utf8');
   assert.match(js,/if \(!AI_COACH_ENABLED \|\| !pending \|\| busy\) return/);
 });
+
+test('realized R is calculated from recorded price levels, never guessed from P&L',()=>{
+  assert.equal(w.tradeR(t(0,{entry:100,exit:104,stop:98})),2);
+  assert.equal(w.tradeR(t(0,{side:'short',entry:100,exit:96,stop:102})),2);
+  assert.equal(w.tradeR(t(0,{entry:100,exit:98,stop:98})),-1);
+  assert.equal(w.tradeR(t(0,{entry:100,exit:104,stop:102})),null);
+  assert.equal(w.tradeR(t(0,{entry:100,exit:104,stop:null})),null);
+  assert.equal(w.metrics([t(0,{entry:100,exit:104,stop:98}),t(1)]).avgR,2);
+  assert.equal(w.metrics([t(0)]).avgR,null);
+});
+test('desktop workspace provides the complete overview and preserves original journal panels',()=>{
+  const html=fs.readFileSync(path.join(root,'journal/index.html'),'utf8');
+  for(const id of ['jw-desktop-overview','jw-overview-kpis','jw-equity-slot','jw-radar-slot','jw-calendar-slot','jw-overview-table','jw-review','jw-insights-slot','jw-setup-summary','jw-daily-slot'])assert.ok(html.includes('id="'+id+'"'),id);
+  const css=fs.readFileSync(path.join(root,'journal/workspace.css'),'utf8');
+  assert.match(css,/grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
+  assert.match(css,/#jw-desktop-overview \{ display:grid; grid-template-columns:minmax\(0,1fr\) minmax\(244px,25%\)/);
+});

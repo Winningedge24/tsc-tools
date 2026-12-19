@@ -131,7 +131,7 @@
       var axis = axes[i] || { label: "", score: null };
       var scoreText = axis.score == null ? "—" : String(axis.score);
       labels += '<text class="dash-radar-label" x="' + labelAt[0].toFixed(1) + '" y="' + labelAt[1].toFixed(1) + '" text-anchor="' + anchor + '" dominant-baseline="middle"><title>' +
-        esc(axis.label + " " + scoreText) + "</title>" + esc(axis.label) + "</text>";
+        esc(axis.label + " " + scoreText) + "</title>" + esc(axis.label) + '<tspan x="' + labelAt[0].toFixed(1) + '" dy="12" class="dash-radar-score">' + esc(scoreText) + "</tspan></text>";
     }
     var scores = axes.map(function (axis) { return axis.score; });
     var hasScore = scores.some(function (score) { return score != null; });

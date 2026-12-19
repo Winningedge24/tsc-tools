@@ -2,6 +2,14 @@ name: Desktop installers
 on:
   push:
     branches: [desktop-app]
+  pull_request:
+    branches: [desktop-app]
+    paths:
+      - "journal/**"
+      - "desktop/src/smoke.cjs"
+      - "desktop/test/journal-workspace.test.cjs"
+      - "assets/rift.css"
+      - ".github/workflows/desktop-installers.yml"
   workflow_dispatch:
 permissions:
   contents: read

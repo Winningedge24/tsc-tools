@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
   <link rel="stylesheet" href="journal.css?v=17">
-  <link rel="stylesheet" href="workspace.css?v=2">
+  <link rel="stylesheet" href="workspace.css?v=3">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
 </head>
@@ -61,11 +61,16 @@
   <div class="wrap tool" id="content">
     <div class="page-intro">
       <p class="level jw-legacy">Journal</p>
-      <h1>Trading journal</h1>
+      <h1>Trading Journal</h1>
+      <div class="jw-header-tools" hidden>
+        <label class="sr-only" for="jw-desktop-range">Date range</label>
+        <select id="jw-desktop-range" aria-label="Date range"><option value="all">All dates</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="custom">Custom range</option></select>
+        <button type="button" class="btn" id="jw-desktop-filter" aria-expanded="false" aria-controls="filters">Filters</button>
+      </div>
       <p class="lede jw-legacy">Log the trade when you flatten. Journal it when you want the lesson. Educational only, not financial advice.</p>
       <div class="hero-actions">
         <button class="btn" type="button" id="jw-import">Import trades</button>
-        <button type="button" class="btn primary" id="hero-log">Log a trade</button>
+        <button type="button" class="btn primary" id="hero-log">+ Add trade</button>
         <button type="button" class="btn primary" id="hero-journal">Journal</button>
       </div>
     </div>
@@ -79,6 +84,7 @@
       <button type="button" data-jw-view="coach" aria-pressed="false">Insights</button>
       <button type="button" data-jw-view="settings" aria-pressed="false">Journal settings</button>
       <button type="button" id="jw-mode" aria-pressed="false" title="Toggle advanced analytics">Beginner view</button>
+      <div class="jw-mode-switch" hidden aria-label="Journal experience"><button type="button" data-jw-mode-target="beginner" aria-pressed="true">Beginner</button><button type="button" data-jw-mode-target="advanced" aria-pressed="false">Expert</button></div>
     </nav>
     <div class="account-bar" id="account-bar" hidden>
       <button type="button" class="btn discord" id="sign-in-discord" hidden>Sign in with Discord</button>
@@ -173,6 +179,36 @@
       <p class="note" id="filter-range-note" hidden>The start date is after the end date.</p>
     </details>
 
+    <!-- Dedicated desktop overview. Legacy chart elements are moved here only
+         while this workspace is active, keeping their handlers and IDs intact. -->
+    <div id="jw-desktop-overview" hidden>
+      <div class="jw-overview-main">
+        <div id="jw-overview-kpis" class="jw-overview-kpis"></div>
+        <div class="jw-overview-charts">
+          <div class="jw-equity-slot" id="jw-equity-slot">
+            <div class="jw-equity-tabs" role="group" aria-label="Equity chart view"><button type="button" data-jw-chart="equity" aria-pressed="true">Equity</button><button type="button" data-jw-chart="drawdown" aria-pressed="false">Drawdown</button></div>
+          </div>
+          <div id="jw-radar-slot"></div>
+          <div id="jw-calendar-slot"></div>
+        </div>
+        <section id="jw-overview-trades" class="jw-frame jw-overview-trades" aria-labelledby="jw-overview-trades-title">
+          <div class="jw-table-toolbar"><div class="jw-table-tabs"><h2 id="jw-overview-trades-title">Trades</h2><button type="button" data-jw-go="analytics">Analytics</button><button type="button" data-jw-go="playbook">Setups</button><button type="button" data-jw-go="coach">Insights</button></div>
+            <div class="jw-table-actions"><label class="sr-only" for="jw-overview-search">Search trades</label><input type="search" id="jw-overview-search" placeholder="Search trades" autocomplete="off"><button class="btn" type="button" data-jw-go="trades">All trades</button></div></div>
+          <div class="jw-overview-table-scroll"><table id="jw-overview-table" class="jw-overview-table"><caption class="sr-only">Recent closed trades — select a row to review</caption><thead><tr><th>Date</th><th>Instrument</th><th>Side</th><th>Setup</th><th>Entry</th><th>Exit</th><th>Qty</th><th>P&amp;L</th><th>R</th><th>Tags</th></tr></thead><tbody id="jw-overview-trade-body"></tbody></table></div>
+          <div class="jw-table-footer"><span id="jw-overview-count" role="status"></span><button type="button" id="jw-overview-sample" class="btn" hidden>Load sample trades</button><button type="button" id="jw-overview-remove-sample" class="btn" hidden>Remove samples</button><div class="jw-pager"><button class="btn" type="button" id="jw-table-prev" aria-label="Previous trades">‹</button><span id="jw-table-page"></span><button class="btn" type="button" id="jw-table-next" aria-label="Next trades">›</button></div></div>
+        </section>
+        <div class="jw-overview-bottom">
+          <div id="jw-insights-slot"></div>
+          <section id="jw-setup-summary" class="jw-frame"><div class="jw-panel-title"><h2>Setup performance</h2><button type="button" data-jw-go="playbook" class="jw-text-button">All setups</button></div><div id="jw-setup-bars"></div></section>
+          <div id="jw-daily-slot"></div>
+        </div>
+      </div>
+      <aside id="jw-review" class="jw-frame" aria-labelledby="jw-review-title">
+        <div class="jw-review-header"><h2 id="jw-review-title">Trade Review</h2><div class="jw-pager"><button class="btn" type="button" id="jw-review-prev" aria-label="Previous trade">‹</button><span id="jw-review-index" aria-live="polite">—</span><button class="btn" type="button" id="jw-review-next" aria-label="Next trade">›</button></div></div>
+        <div id="jw-review-empty" class="jw-review-empty"><strong>No trade selected</strong><p>Log or import a trade to review its execution and notes here.</p><button type="button" class="btn" id="jw-review-add">+ Add trade</button></div>
+        <div id="jw-review-slot"></div>
+      </aside>
+    </div>
     <div class="dash-board" id="journal-dash">
     <div id="jw-kpis" class="jw-kpis" aria-label="Performance summary" hidden></div>
     <section id="stats-panel" aria-labelledby="stats-heading" data-phone-panel="curve">
@@ -822,7 +858,7 @@
   <script defer src="capture.js?v=9"></script>
   <script defer src="sync.js?v=10"></script>
   <script defer src="dashboard.js?v=2"></script>
-  <script defer src="workspace.js?v=2"></script>
+  <script defer src="workspace.js?v=3"></script>
   <script defer src="journal-ui.js?v=15"></script>
   <script defer src="capture-ui.js?v=10"></script>
   <script defer src="sync-ui.js?v=10"></script>
