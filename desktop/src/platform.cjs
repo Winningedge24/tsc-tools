@@ -466,6 +466,8 @@ function createPlatform({ openData, openReplay, root }) {
     'tsc:journal-downloads-enable': enabled => journalDownloads.setEnabled(enabled === true),
     'tsc:journal-downloads-read': id => journalDownloads.read(id),
     'tsc:journal-downloads-dismiss': id => journalDownloads.dismiss(id),
+    // Only after a verified successful import: safely delete that downloaded CSV from disk.
+    'tsc:journal-downloads-complete': id => journalDownloads.complete(id),
     // Journal export flow: turn on download auto-catch and arm the TopstepX Export finder.
     'tsc:journal-export-start': intent => {
       const i = intent && typeof intent === 'object' ? intent : {};
@@ -482,7 +484,7 @@ function createPlatform({ openData, openReplay, root }) {
     ipcMain.removeHandler(channel);
     ipcMain.handle(channel,(event,arg)=>{
       if (!fromTradePortal(event) || !['/tsc-tools/journal/','/tsc-tools/journal/index.html'].includes(new URL(event.senderFrame.url).pathname)) throw new Error('Only the journal may access trade exports.');
-      if (channel.endsWith('-read') || channel.endsWith('-dismiss')) {
+      if (channel.endsWith('-read') || channel.endsWith('-dismiss') || channel.endsWith('-complete')) {
         if (typeof arg !== 'string' || !/^[a-f0-9]{32}$/.test(arg)) throw new Error('Invalid export reference.');
       }
       return fn(arg);
