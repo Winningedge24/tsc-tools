@@ -121,7 +121,6 @@ class JournalPageTests(unittest.TestCase):
             "filter-side",
             "trade-search",
             "trade-cards",
-            "note-form",
             "load-sample",
             "remove-sample",
         ):
@@ -631,7 +630,6 @@ class GuidedJournalTests(unittest.TestCase):
             "guide-dialog",
             "guide-progress",
             "guide-skip",
-            "daily-recap",
             "insights",
             "latest-summary",
             "add-trade-manual",
@@ -640,7 +638,6 @@ class GuidedJournalTests(unittest.TestCase):
             "csv-preview",
             "csv-map",
             "review-next",
-            "plan-guide",
         ):
             self.assertIn(f'id="{element_id}"', html)
         self.assertIn("How to journal", html)
@@ -1285,7 +1282,8 @@ class JournalSyncTests(unittest.TestCase):
 
     def test_fast_log_journal_split_and_provider_message(self) -> None:
         html = (JOURNAL / "index.html").read_text(encoding="utf-8")
-        self.assertIn('id="hero-log"', html)
+        self.assertNotIn('id="hero-log"', html)
+        self.assertIn('<button class="btn primary" type="button" id="jw-import">Import trades</button>', html)
         self.assertIn('id="hero-journal"', html)
         self.assertIn(">Log a trade<", html)
         self.assertIn(">Journal<", html)

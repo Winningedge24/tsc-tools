@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
   <link rel="stylesheet" href="journal.css?v=17">
-  <link rel="stylesheet" href="workspace.css?v=7">
+  <link rel="stylesheet" href="workspace.css?v=8">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
 </head>
@@ -63,8 +63,12 @@
       <p class="level jw-legacy">Journal</p>
       <h1>Trading Journal</h1>
       <div class="jw-account-control">
-        <label for="journal-account"><span>Journal</span></label>
-        <select id="journal-account" aria-label="Select trading journal"><option value="general">General</option></select>
+        <label for="journal-account-trigger"><span>Journal</span></label>
+        <select id="journal-account" class="jw-account-native" aria-label="Select trading journal" tabindex="-1" aria-hidden="true"><option value="general">General</option></select>
+        <div class="jw-account-picker" id="journal-account-picker">
+          <button type="button" class="jw-account-trigger" id="journal-account-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="journal-account-menu" aria-label="Select trading journal">General</button>
+          <div class="jw-account-menu" id="journal-account-menu" role="listbox" aria-label="Trading journals" hidden></div>
+        </div>
         <span id="journal-account-scope" class="jw-account-scope" hidden>On this device</span>
       </div>
       <div class="jw-header-tools" hidden>
@@ -74,8 +78,7 @@
       </div>
       <p class="lede jw-legacy">Log the trade when you flatten. Journal it when you want the lesson. Educational only, not financial advice.</p>
       <div class="hero-actions">
-        <button class="btn" type="button" id="jw-import">Import trades</button>
-        <button type="button" class="btn primary" id="hero-log">+ Add trade</button>
+        <button class="btn primary" type="button" id="jw-import">Import trades</button>
         <button type="button" class="btn primary" id="hero-journal">Journal</button>
       </div>
     </div>
@@ -417,33 +420,6 @@
       </div>
       <div class="trade-cards" id="trade-cards"></div>
       <aside id="jw-inspector" class="jw-frame" aria-label="Trade details" hidden></aside>
-    </section>
-
-    <section id="notes-panel" aria-labelledby="notes-heading" data-phone-panel="more">
-      <h2 id="notes-heading">Daily notes</h2>
-      <p class="note">A pre-market plan and a post-session review for one date. One note per day, saved with the trades.</p>
-      <article id="daily-recap" class="recap-card" aria-live="polite"></article>
-      <form id="note-form">
-        <div id="plan-guide"></div>
-        <div class="field">
-          <label for="note-date">Date</label>
-          <input id="note-date" type="date" required>
-        </div>
-        <div class="field">
-          <label for="note-plan">Pre-market plan</label>
-          <textarea id="note-plan" rows="4" maxlength="8000" placeholder="What you will trade, and what you will skip."></textarea>
-        </div>
-        <div class="field">
-          <label for="note-review">Post-session review</label>
-          <textarea id="note-review" rows="4" maxlength="8000" placeholder="What you followed, and what you would change."></textarea>
-        </div>
-        <p id="note-errors" class="callout danger" role="alert" hidden></p>
-        <div class="journal-actions">
-          <button type="submit" class="btn primary">Save note</button>
-          <button type="button" class="btn danger" id="note-delete" hidden>Delete this note</button>
-        </div>
-      </form>
-      <ul class="note-list" id="note-list"></ul>
     </section>
 
     <details class="section-fold" id="backup" data-phone-panel="more" data-fold="closed" open aria-labelledby="backup-heading">
@@ -909,14 +885,14 @@
   <script defer src="guide.js?v=9"></script>
   <script defer src="csv-import.js?v=10"></script>
   <script defer src="journal.js?v=12"></script>
-  <script defer src="accounts.js?v=1"></script>
+  <script defer src="accounts.js?v=2"></script>
   <script defer src="smart-import.js?v=1"></script>
   <script defer src="export-platforms.js?v=1"></script>
   <script defer src="capture.js?v=9"></script>
   <script defer src="sync.js?v=10"></script>
   <script defer src="dashboard.js?v=3"></script>
-  <script defer src="workspace.js?v=4"></script>
-  <script defer src="journal-ui.js?v=19"></script>
+  <script defer src="workspace.js?v=5"></script>
+  <script defer src="journal-ui.js?v=20"></script>
   <script defer src="capture-ui.js?v=11"></script>
   <script defer src="sync-ui.js?v=11"></script>
 </body>

@@ -803,7 +803,15 @@
     el.removeSample.hidden = !hasSample;
   }
 
+  // The Daily notes section was removed from the Journal page. Its handlers stay wired to an
+  // inert detached element when the markup is absent, so nothing throws; stored notes are kept.
+  function onNoteElement(target) {
+    var node = typeof target === "string" ? doc.getElementById(target) : target;
+    return node || doc.createElement("div");
+  }
+
   function renderNotes() {
+    if (!el.noteList) return; // Daily notes section removed from the page; stored notes are untouched.
     var notes = state.notes.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
     if (!notes.length) {
       el.noteList.innerHTML = '<li class="empty-state">No daily notes yet. Write today\'s plan above.</li>';
@@ -850,11 +858,13 @@
   }
 
   function syncNoteDelete() {
+    if (!el.noteDelete || !doc.getElementById("note-date")) return;
     var note = findNoteByDate(doc.getElementById("note-date").value);
     el.noteDelete.hidden = !note;
   }
 
   function loadNoteIntoForm(date) {
+    if (!doc.getElementById("note-plan") || !doc.getElementById("note-review")) { noteDirty = false; return; }
     var note = findNoteByDate(date);
     doc.getElementById("note-plan").value = note ? note.plan : "";
     doc.getElementById("note-review").value = note ? note.review : "";
@@ -1314,7 +1324,7 @@
     });
   });
 
-  doc.getElementById("note-date").addEventListener("change", function (event) {
+  onNoteElement("note-date").addEventListener("change", function (event) {
     var nextDate = event.target.value;
     var previous = event.target.getAttribute("data-current") || localDay(new Date());
     if (!noteDirty) {
@@ -1332,9 +1342,9 @@
       loadNoteIntoForm(nextDate);
     });
   });
-  doc.getElementById("note-plan").addEventListener("input", function () { noteDirty = true; planTyped = true; });
-  doc.getElementById("note-review").addEventListener("input", function () { noteDirty = true; reviewTyped = true; });
-  doc.getElementById("note-form").addEventListener("submit", function (event) {
+  onNoteElement("note-plan").addEventListener("input", function () { noteDirty = true; planTyped = true; });
+  onNoteElement("note-review").addEventListener("input", function () { noteDirty = true; reviewTyped = true; });
+  onNoteElement("note-form").addEventListener("submit", function (event) {
     event.preventDefault();
     var now = new Date().toISOString();
     var date = doc.getElementById("note-date").value;
@@ -1378,7 +1388,7 @@
     revealNote(result.note.date);
     announce("Saved");
   });
-  el.noteDelete.addEventListener("click", function () {
+  onNoteElement(el.noteDelete).addEventListener("click", function () {
     var date = doc.getElementById("note-date").value;
     var note = findNoteByDate(date);
     if (!note) return;
@@ -1393,7 +1403,7 @@
       announce("Daily note deleted.");
     });
   });
-  el.noteList.addEventListener("click", function (event) {
+  onNoteElement(el.noteList).addEventListener("click", function (event) {
     var button = event.target.closest("[data-note-date]");
     if (!button) return;
     var date = button.getAttribute("data-note-date");
@@ -2012,7 +2022,7 @@
   }
   function renderRecap() {
     var node = doc.getElementById("daily-recap");
-    if (!node) return;
+    if (!node || !doc.getElementById("note-date")) return;
     var day = doc.getElementById("note-date").value;
     var recap = api.dailyRecap(state.trades, day);
     node.innerHTML = "<h3>Daily recap</h3><p class=\"recap-text\">" + api.escapeHtml(recap.paragraph) + "</p>" +
@@ -2070,7 +2080,8 @@
     });
   }
   function applyPlanToForm() {
-    if (!planTyped) doc.getElementById("note-plan").value = planTextFromPick();
+    var planField = doc.getElementById("note-plan");
+    if (!planTyped && planField) planField.value = planTextFromPick();
   }
   function loadPlanFromNote(note) {
     planPick = blankPlan();
@@ -2200,7 +2211,7 @@
     syncPlanChips();
   }
 
-  doc.getElementById("plan-guide").addEventListener("click", function (event) {
+  onNoteElement("plan-guide").addEventListener("click", function (event) {
     var chip = event.target.closest("[data-plan-chip]");
     if (!chip) return;
     var group = chip.getAttribute("data-plan-chip");
@@ -2227,7 +2238,7 @@
       applyPlanToForm();
     });
   }
-  doc.getElementById("daily-recap").addEventListener("click", function (event) {
+  onNoteElement("daily-recap").addEventListener("click", function (event) {
     if (!event.target.closest("#use-recap")) return;
     var day = doc.getElementById("note-date").value;
     doc.getElementById("note-review").value = api.dailyRecap(state.trades, day).paragraph;
@@ -3035,6 +3046,7 @@
     journalSelect.appendChild(add);
     journalSelect.value = activeAccount;
     journalSelect.title = activeAccount === accounts.GENERAL ? "General journal" : accountName() + " — stored on this device";
+    paintAccountPicker();
     doc.documentElement.dataset.journalAccount = activeAccount;
     doc.getElementById("journal-account-scope").hidden = activeAccount === accounts.GENERAL;
     doc.dispatchEvent(new CustomEvent("tsc-journal-account-changed", {detail:{id:activeAccount}}));
@@ -3068,9 +3080,11 @@
       if (!holdWrites) el.storageError.hidden = true;
       var date = localDay(new Date());
       var noteDate = doc.getElementById("note-date");
+      if (noteDate) {
       noteDate.value = date;
       noteDate.setAttribute("data-current",date);
       loadNoteIntoForm(date);
+      }
       paintAccounts();
       render();
       announce(accountName() + " journal selected.");
@@ -3080,6 +3094,136 @@
         if (yes) switchNow(); else paintAccounts();
       });
     } else switchNow();
+  }
+
+  // Dark custom journal menu that mirrors the native #journal-account select
+  // (kept in the DOM for scripts/tests). Each non-General row has a delete button.
+  var accountPicker = doc.getElementById("journal-account-picker");
+  var accountTrigger = doc.getElementById("journal-account-trigger");
+  var accountMenu = doc.getElementById("journal-account-menu");
+
+  function paintAccountPicker() {
+    if (!accountPicker || !accountTrigger || !accountMenu) return;
+    var current = accounts.registry(window.localStorage).find(function (row) { return row.id === activeAccount; });
+    accountTrigger.textContent = current ? current.name : "General";
+    accountTrigger.title = journalSelect.title || "";
+    var wasOpen = !accountMenu.hidden;
+    accountMenu.textContent = "";
+    Array.prototype.forEach.call(journalSelect.options, function (option) {
+      var row = doc.createElement("div");
+      row.className = "jw-account-row";
+      row.setAttribute("role", "none");
+      var item = doc.createElement("button");
+      item.type = "button";
+      item.className = "jw-account-option" + (option.value.indexOf("__") === 0 ? " jw-account-action" : "");
+      item.setAttribute("role", "option");
+      item.setAttribute("data-value", option.value);
+      item.setAttribute("aria-selected", String(option.value === activeAccount));
+      item.tabIndex = -1;
+      item.textContent = option.textContent;
+      row.appendChild(item);
+      if (accounts.canRemove(window.localStorage, option.value)) {
+        var del = doc.createElement("button");
+        del.type = "button";
+        del.className = "jw-account-delete";
+        del.setAttribute("data-delete", option.value);
+        del.setAttribute("aria-label", "Delete " + option.textContent + " journal");
+        del.title = "Delete " + option.textContent + " journal";
+        del.tabIndex = -1;
+        del.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+        row.appendChild(del);
+      }
+      accountMenu.appendChild(row);
+    });
+    if (wasOpen) focusMenuItem(accountMenu.querySelector('.jw-account-option[aria-selected="true"]'));
+  }
+
+  function menuFocusables() {
+    return accountMenu ? Array.prototype.slice.call(accountMenu.querySelectorAll("button")) : [];
+  }
+  function focusMenuItem(node) {
+    if (!node && accountMenu) node = accountMenu.querySelector(".jw-account-option");
+    if (node) node.focus();
+  }
+  function openAccountMenu(focusLast) {
+    if (!accountMenu || !accountTrigger) return;
+    accountMenu.hidden = false;
+    accountTrigger.setAttribute("aria-expanded", "true");
+    var items = menuFocusables();
+    focusMenuItem(focusLast ? items[items.length - 1] : accountMenu.querySelector('.jw-account-option[aria-selected="true"]'));
+  }
+  function closeAccountMenu(refocus) {
+    if (!accountMenu || !accountTrigger) return;
+    accountMenu.hidden = true;
+    accountTrigger.setAttribute("aria-expanded", "false");
+    if (refocus) accountTrigger.focus();
+  }
+  function chooseAccountOption(value) {
+    closeAccountMenu(true);
+    journalSelect.value = value;
+    journalSelect.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function requestDeleteJournal(id) {
+    var row = accounts.registry(window.localStorage).find(function (r) { return r.id === id; });
+    closeAccountMenu(false);
+    if (!row || !accounts.canRemove(window.localStorage, id)) { paintAccounts(); return; }
+    askConfirm(
+      "Delete “" + row.name + "” journal?",
+      "This permanently deletes the “" + row.name + "” journal and all of its trades, notes, and settings from this device. This can't be undone.",
+      "Delete journal"
+    ).then(function (yes) {
+      if (!yes) { if (accountTrigger) accountTrigger.focus(); return; }
+      var wasActive = activeAccount === id, next;
+      try { next = accounts.remove(window.localStorage, id); }
+      catch (err) { paintAccounts(); showSaveError(err.message || "Couldn't delete the journal."); return; }
+      if (wasActive || activeAccount === id) {
+        // The open journal is gone: load the next journal (General) from scratch.
+        activeAccount = id;
+        noteDirty = false;
+        switchAccount(next);
+      } else {
+        paintAccounts();
+      }
+      announce(row.name + " journal deleted.");
+      if (accountTrigger) accountTrigger.focus();
+    });
+  }
+
+  if (accountPicker && accountTrigger && accountMenu) {
+    accountTrigger.addEventListener("click", function () {
+      if (accountMenu.hidden) openAccountMenu(false); else closeAccountMenu(false);
+    });
+    accountTrigger.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        openAccountMenu(event.key === "ArrowUp");
+      }
+    });
+    accountMenu.addEventListener("click", function (event) {
+      var del = event.target.closest("[data-delete]");
+      if (del) { event.preventDefault(); requestDeleteJournal(del.getAttribute("data-delete")); return; }
+      var option = event.target.closest(".jw-account-option");
+      if (option) chooseAccountOption(option.getAttribute("data-value"));
+    });
+    accountMenu.addEventListener("keydown", function (event) {
+      var items = menuFocusables(), index = items.indexOf(doc.activeElement);
+      if (event.key === "Escape") { event.preventDefault(); closeAccountMenu(true); }
+      else if (event.key === "ArrowDown") { event.preventDefault(); focusMenuItem(items[Math.min(items.length - 1, index + 1)]); }
+      else if (event.key === "ArrowUp") { event.preventDefault(); focusMenuItem(items[Math.max(0, index - 1)]); }
+      else if (event.key === "Home") { event.preventDefault(); focusMenuItem(items[0]); }
+      else if (event.key === "End") { event.preventDefault(); focusMenuItem(items[items.length - 1]); }
+      else if (event.key === "Tab") { closeAccountMenu(false); }
+      else if ((event.key === "Delete" || event.key === "Backspace") && doc.activeElement && doc.activeElement.classList.contains("jw-account-option")) {
+        var id = doc.activeElement.getAttribute("data-value");
+        if (accounts.canRemove(window.localStorage, id)) { event.preventDefault(); requestDeleteJournal(id); }
+      }
+    });
+    doc.addEventListener("click", function (event) {
+      if (!accountMenu.hidden && !accountPicker.contains(event.target)) closeAccountMenu(false);
+    });
+    doc.addEventListener("focusin", function (event) {
+      if (!accountMenu.hidden && !accountPicker.contains(event.target)) closeAccountMenu(false);
+    });
   }
 
   journalSelect.addEventListener("change", function () {
@@ -3108,8 +3252,11 @@
   paintAccounts();
   loadState();
   var today = localDay(new Date());
-  doc.getElementById("note-date").value = today;
-  doc.getElementById("note-date").setAttribute("data-current", today);
+  var initialNoteDate = doc.getElementById("note-date");
+  if (initialNoteDate) {
+    initialNoteDate.value = today;
+    initialNoteDate.setAttribute("data-current", today);
+  }
   setLocked(holdWrites);
   if (!holdWrites) loadNoteIntoForm(today);
   render();
