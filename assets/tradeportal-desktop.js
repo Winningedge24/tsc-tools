@@ -2937,6 +2937,63 @@
     function loginAccountName(e, idx) {
       return (e && e.accountLabel) || ("Account " + (idx + 1));
     }
+    function platformHasAutoFill(key) {
+      return loginsFor(key).some(function (e) { return e && e.autoFill === true; });
+    }
+    // Subtle, non-sensitive status when a panel auto-fills its saved login (never credential text).
+    if (loginsApi && typeof loginsApi.onAutoFillStatus === "function") {
+      loginsApi.onAutoFillStatus(function (info) {
+        if (!info || !info.message) return;
+        if (loginDrawer && activeDrawer === "logins" && (!info.tabId || loginDrawer.tabId === info.tabId)) {
+          setLoginStatus(info.message, "ok");
+        }
+        showAutoFillToast(info.message);
+      });
+    }
+    var autoFillToastTimer = null;
+    function showAutoFillToast(text) {
+      var t = document.getElementById("tp-sl-autofill-toast");
+      if (!t) {
+        t = el("div", "tp-sl-autofill-toast");
+        t.id = "tp-sl-autofill-toast";
+        t.setAttribute("role", "status");
+        document.body.appendChild(t);
+      }
+      t.textContent = "🔑 " + text;
+      t.classList.add("is-show");
+      if (autoFillToastTimer) clearTimeout(autoFillToastTimer);
+      autoFillToastTimer = setTimeout(function () { t.classList.remove("is-show"); }, 4500);
+    }
+    function autoFillToggle(ctx, entry) {
+      var on = entry.autoFill === true;
+      var b = el("button", "tp-sl-autofill-toggle" + (on ? " is-on" : ""));
+      b.type = "button";
+      b.setAttribute("role", "switch");
+      b.setAttribute("aria-checked", on ? "true" : "false");
+      b.title = on
+        ? "Auto-fill is on: this login is typed into " + ctx.name + "'s login page automatically. You still click Sign In."
+        : "Turn on to type this login into " + ctx.name + "'s login page automatically. You still click Sign In.";
+      var track = el("span", "tp-sl-autofill-track");
+      track.appendChild(el("span", "tp-sl-autofill-knob"));
+      b.appendChild(track);
+      b.appendChild(el("span", "tp-sl-autofill-lbl", "Auto-fill on login page"));
+      b.appendChild(el("span", "tp-sl-autofill-state", on ? "On" : "Off"));
+      b.disabled = !on && !(entry.hasUsername && entry.hasPassword);
+      b.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (typeof loginsApi.setAutoFill !== "function") { setLoginStatus("Update TradePortal to use login auto-fill.", "warn"); return; }
+        b.disabled = true;
+        Promise.resolve(loginsApi.setAutoFill(ctx.platformKey, entry.id, !on)).then(function (res) {
+          var err = loginResultError(res, "Could not update auto-fill.");
+          if (err) { b.disabled = false; setLoginStatus(err, "warn"); return; }
+          refreshSavedLogins().then(function () {
+            renderLoginsDrawer();
+            setLoginStatus(!on ? "Auto-fill on — login pages fill automatically; you click Sign In" : "Auto-fill off", "ok");
+          });
+        }, function () { b.disabled = false; setLoginStatus("Could not update auto-fill.", "warn"); });
+      });
+      return b;
+    }
 
     function refreshSavedLogins() {
       if (!loginsApi) return Promise.resolve();
@@ -3067,6 +3124,7 @@
         copyPass.disabled = !saved.hasPassword;
         row.appendChild(copyEmail);
         row.appendChild(copyPass);
+        row.appendChild(autoFillToggle(ctx, saved));
         row.appendChild(loginBtn("Update", "", function () { ctx.editing = "update"; ctx.confirmDelete = false; ctx.status = ""; renderLoginsDrawer(); }));
         if (ctx.confirmDelete) {
           row.appendChild(loginBtn("Confirm Delete", "is-danger", function () {
@@ -3100,6 +3158,15 @@
         passIn.type = "password"; passIn.placeholder = "Password";
         passIn.setAttribute("autocomplete", "new-password");
         passIn.setAttribute("aria-label", ctx.name + " password");
+        var autoWrap = el("label", "tp-sl-autofill-check");
+        var autoIn = el("input", "tp-sl-autofill-cb");
+        autoIn.type = "checkbox";
+        // New login on a platform with no auto-fill account yet: default on. Otherwise keep current state.
+        autoIn.checked = isUpdate ? saved.autoFill === true : !platformHasAutoFill(ctx.platformKey);
+        autoWrap.appendChild(autoIn);
+        autoWrap.appendChild(el("span", "tp-sl-autofill-box"));
+        autoWrap.appendChild(el("span", "tp-sl-autofill-check-lbl", "Auto-fill on login page"));
+        autoWrap.title = "Type this login into " + ctx.name + "'s login page automatically. You still click Sign In.";
         var saveB = el("button", "tp-ws-drawer-cta tp-sl-save", "Save Encrypted");
         saveB.type = "submit";
         var cancelB = el("button", "tp-ws-drawer-pill tp-sl-btn", "Cancel");
@@ -3113,7 +3180,7 @@
           var u = userIn.value.trim(), p = passIn.value;
           if (!u && !p) { setLoginStatus("Enter an email/username or password.", "warn"); return; }
           saveB.disabled = true;
-          var payload = { platformKey: ctx.platformKey, label: ctx.name, accountLabel: labelIn.value.trim(), username: u, password: p };
+          var payload = { platformKey: ctx.platformKey, label: ctx.name, accountLabel: labelIn.value.trim(), username: u, password: p, autoFill: !!autoIn.checked && !!u && !!p };
           if (isUpdate) payload.id = saved.id;
           Promise.resolve(loginsApi.save(payload)).then(function (res) {
             saveB.disabled = false;
@@ -3128,6 +3195,7 @@
         form.appendChild(labelIn);
         form.appendChild(userIn);
         form.appendChild(passIn);
+        form.appendChild(autoWrap);
         form.appendChild(saveB);
         form.appendChild(cancelB);
         row.appendChild(form);
@@ -3145,7 +3213,9 @@
       if (showForm) {
         drawer.appendChild(el("div", "tp-sl-note", "Stored only on this computer, encrypted with Windows Credential Manager / macOS Keychain. Never synced to the cloud. Re-enter the email and password when updating a login."));
       } else if (saved && loginsApi && loginsAvailable) {
-        drawer.appendChild(el("div", "tp-sl-note", "Click inside the site's email box first, then click Type Both (or use Type Email / Type Password separately for 2-screen logins)."));
+        drawer.appendChild(el("div", "tp-sl-note", (saved.autoFill
+          ? "Auto-fill on: when this panel shows its login page, the email and password are typed in automatically — you click Sign In. "
+          : "") + "Click inside the site's email box first, then click Type Both (or use Type Email / Type Password separately for 2-screen logins)."));
       }
     }
 

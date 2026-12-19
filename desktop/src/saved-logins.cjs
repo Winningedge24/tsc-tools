@@ -83,7 +83,9 @@ function createSavedLogins(options = {}) {
       accountLabel: cleanAccountLabel(v.accountLabel),
       username,
       password,
-      updatedAt: typeof v.updatedAt === 'string' ? v.updatedAt : null
+      updatedAt: typeof v.updatedAt === 'string' ? v.updatedAt : null,
+      // Login-page auto-fill opt-in. Legacy v1/v2 entries without the flag stay off.
+      autoFill: v.autoFill === true
     };
   }
 
@@ -107,6 +109,15 @@ function createSavedLogins(options = {}) {
         });
         if (!list.length) continue;
         out[key] = (out[key] || []).concat(list);
+      }
+      // Invariant: at most one auto-fill account per platform (keep the first if a file was edited).
+      for (const list of Object.values(out)) {
+        let seenAuto = false;
+        for (const e of list) {
+          if (!e.autoFill) continue;
+          if (seenAuto) e.autoFill = false;
+          seenAuto = true;
+        }
       }
       return out;
     } catch { return Object.create(null); }
@@ -152,7 +163,8 @@ function createSavedLogins(options = {}) {
       usernameHint: hint,
       hasUsername: !!e.username,
       hasPassword: !!e.password,
-      updatedAt: e.updatedAt
+      updatedAt: e.updatedAt,
+      autoFill: e.autoFill === true
     };
   }
 
@@ -166,7 +178,12 @@ function createSavedLogins(options = {}) {
     return out;
   }
 
-  // save({ id?, platformKey, label, accountLabel?, username, password })
+  // At most one auto-fill account per platform so multi-account panels never guess.
+  function clearOtherAutoFill(listFor, keepId) {
+    for (const e of listFor) if (e.id !== keepId) e.autoFill = false;
+  }
+
+  // save({ id?, platformKey, label, accountLabel?, username, password, autoFill? })
   // - id omitted: adds a new account for that platform.
   // - id given: updates that account in place.
   function save(input) {
@@ -181,6 +198,7 @@ function createSavedLogins(options = {}) {
     const label = typeof src.label === 'string' && src.label.trim() ? src.label.trim().slice(0, 80) : platformKey;
     const accountLabel = cleanAccountLabel(src.accountLabel);
     const wantId = sanitizeEntryId(src.id);
+    const autoFillGiven = typeof src.autoFill === 'boolean';
     let savedId = '';
     try {
       const store = readStore();
@@ -194,8 +212,10 @@ function createSavedLogins(options = {}) {
           accountLabel: src.accountLabel === undefined ? listFor[idx].accountLabel : accountLabel,
           username: username ? encrypt(username) : '',
           password: password ? encrypt(password) : '',
-          updatedAt: new Date().toISOString()
+          updatedAt: new Date().toISOString(),
+          autoFill: autoFillGiven ? src.autoFill : listFor[idx].autoFill === true
         };
+        if (listFor[idx].autoFill) clearOtherAutoFill(listFor, wantId);
         savedId = wantId;
       } else {
         if (totalEntries(store) >= MAX_ENTRIES) return { ok: false, error: 'Too many saved logins.' };
@@ -207,8 +227,10 @@ function createSavedLogins(options = {}) {
           accountLabel,
           username: username ? encrypt(username) : '',
           password: password ? encrypt(password) : '',
-          updatedAt: new Date().toISOString()
+          updatedAt: new Date().toISOString(),
+          autoFill: autoFillGiven ? src.autoFill : false
         });
+        if (listFor[listFor.length - 1].autoFill) clearOtherAutoFill(listFor, savedId);
       }
       store[platformKey] = listFor;
       writeStore(store);
@@ -232,6 +254,48 @@ function createSavedLogins(options = {}) {
     if (!listFor.length) delete store[key];
     try { writeStore(store); } catch { return { ok: false, error: 'Could not delete the saved login.' }; }
     return { ok: true, removed: true };
+  }
+
+  // setAutoFill(platformKey, entryId, enabled): toggles login-page auto-fill for one saved
+  // account. Enabling it turns it off for every other account on the same platform.
+  // Returns the masked list only (never decrypted values).
+  function setAutoFill(platformKey, entryId, enabled) {
+    const key = sanitizeLoginKey(platformKey);
+    if (!key) return { ok: false, error: 'Choose a platform.' };
+    const wantId = sanitizeEntryId(entryId);
+    if (!wantId) return { ok: false, error: 'Choose a saved login.' };
+    const store = readStore();
+    const listFor = Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null;
+    const entry = listFor && listFor.find(e => e.id === wantId);
+    if (!entry) return { ok: false, error: 'That saved login no longer exists.' };
+    const on = enabled === true;
+    if (on && (!entry.username || !entry.password)) {
+      return { ok: false, error: 'Auto-fill needs both an email/username and a password saved.' };
+    }
+    entry.autoFill = on;
+    if (on) clearOtherAutoFill(listFor, wantId);
+    try { writeStore(store); } catch { return { ok: false, error: 'Could not update auto-fill.' }; }
+    return { ok: true, platformKey: key, id: wantId, autoFill: on, entries: list() };
+  }
+
+  // Internal main-process only: decrypted credentials of the platform's auto-fill account.
+  // NEVER expose this over IPC. Returns null when no account opted in or decryption fails.
+  function getAutoFillCredentials(platformKey) {
+    const key = sanitizeLoginKey(platformKey);
+    if (!key || !isAvailable()) return null;
+    const listFor = readStore()[key];
+    const entry = listFor && listFor.find(e => e.autoFill === true);
+    if (!entry || !entry.username || !entry.password) return null;
+    try {
+      return { id: entry.id, platformKey: key, username: decrypt(entry.username), password: decrypt(entry.password) };
+    } catch { return null; }
+  }
+
+  // Cheap check (no decryption) used to skip probing panels without an auto-fill account.
+  function hasAutoFill(platformKey) {
+    const key = sanitizeLoginKey(platformKey);
+    const listFor = key ? readStore()[key] : null;
+    return !!(listFor && listFor.some(e => e.autoFill === true && e.username && e.password));
   }
 
   function pickEntry(platformKey, entryId) {
@@ -351,7 +415,7 @@ function createSavedLogins(options = {}) {
 
   function dispose() { cancelPendingClear(); }
 
-  return { isAvailable, list, save, remove, copyField, typeField, dispose };
+  return { isAvailable, list, save, remove, setAutoFill, getAutoFillCredentials, hasAutoFill, copyField, typeField, dispose };
 }
 
 module.exports = { createSavedLogins, sanitizeLoginKey, maskUsername, UNAVAILABLE, PASSWORD_CLIPBOARD_MS };
