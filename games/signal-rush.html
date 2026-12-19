@@ -59,19 +59,10 @@
 @keyframes rushTitle{from{transform:translateY(18px) scale(.93);opacity:0}}
 @media(prefers-reduced-motion:reduce){#rush *{animation:none!important}}
 
-/* TradePortal dark theme for desktop TP/SL settings and leaderboard */
-html.tp-desktop #rush #rush-settings{background:#13172d;color:#e3e5f7;border-color:rgba(139,92,246,.38)}
-html.tp-desktop #rush #rush-settings:hover:enabled{border-color:#a78bfa}
-html.tp-desktop #rush-settings-dialog{background:#101325;color:#e8eaf6;border-color:rgba(139,92,246,.38);box-shadow:0 24px 70px #000c,0 0 0 1px rgba(34,211,238,.12)}
-html.tp-desktop #rush-settings-dialog h2{color:#f1f2fb}
-html.tp-desktop #rush-settings-dialog p{color:#a5a9d6}
-html.tp-desktop #rush-settings-dialog label{color:#dfe2f7}
-html.tp-desktop #rush-settings-dialog label span{color:#9ea3cf}
-html.tp-desktop #rush-settings-dialog input{background:#0b0d1a;color:#f1f2fb;border-color:rgba(139,92,246,.35)}
-html.tp-desktop #rush-settings-dialog input:focus{outline-color:#8b5cf6}
-html.tp-desktop #rush-settings-dialog button{background:#171a36;color:#e3e5f7;border-color:rgba(139,92,246,.35)}
-html.tp-desktop #rush-settings-dialog button:hover{border-color:#a78bfa}
-html.tp-desktop #rush-settings-dialog #rush-settings-save{background:linear-gradient(90deg,#4f46e5,#9333ea);border-color:rgba(167,139,250,.6);color:#fff}
+/* TradePortal dark theme for the desktop fixed TP/SL pill and leaderboard */
+#rush .rush-tpsl-pill{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;background:#13172d;color:#c9cdee;border:1px solid rgba(139,92,246,.4);font:700 13px system-ui;letter-spacing:.01em;white-space:nowrap;cursor:default}
+#rush .rush-tpsl-pill b{color:#22d3ee;font-weight:800}
+html:not(.tsc-desktop) #rush .rush-tpsl-pill{display:none}
 #rush .lb{margin:6px 0 18px;border:1px solid rgba(139,92,246,.28);border-radius:16px;background:#0e1124;overflow:hidden}
 #rush .lb-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid rgba(139,92,246,.2);background:linear-gradient(90deg,rgba(79,70,229,.18),rgba(147,51,234,.10))}
 #rush .lb-head h2{margin:0;font-size:17px;color:#f1f2fb;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
@@ -95,23 +86,6 @@ html.tp-desktop #rush-settings-dialog #rush-settings-save{background:linear-grad
 #rush .lb-empty{padding:18px 16px;color:#a5a9d6;font-size:13.5px;background:#0e1124}
 #rush .lb-foot{padding:9px 16px;color:#8d92bb;font-size:12px;border-top:1px solid rgba(139,92,246,.16);background:#0e1124}
 html:not(.tsc-desktop) #rush-leaderboard{display:none}
-#rush #rush-settings{padding:8px 12px;border-radius:10px;background:#18263c;color:#d6caff;border:1px solid #40516b;font-size:14px}
-#rush .rush-tpsl-note{color:#a4afc7;font-size:13px}
-#rush-settings-dialog{margin:auto;border:1px solid #354b46;border-radius:16px;padding:0;background:#10191b;color:#e3eeeb;max-width:380px;width:calc(100% - 32px);box-shadow:0 24px 70px #000a}
-#rush-settings-dialog::backdrop{background:#000a}
-#rush-settings-dialog form{padding:20px;display:grid;gap:14px;font:14px system-ui}
-#rush-settings-dialog h2{margin:0;font-size:19px;color:#e3eeeb}
-#rush-settings-dialog p{margin:0;color:#a9bcb7;line-height:1.45}
-#rush-settings-dialog label{display:grid;gap:6px;font-weight:600;color:#d6e4e0}
-#rush-settings-dialog label span{font-weight:500;color:#92a7a3;font-size:12.5px}
-#rush-settings-dialog input{background:#0b1315;color:#e3eeeb;border:1px solid #354b46;border-radius:9px;padding:10px 12px;font:600 15px system-ui;width:100%;box-sizing:border-box}
-#rush-settings-dialog input:focus{outline:2px solid #2bb98c;outline-offset:1px}
-#rush-settings-dialog .rush-settings-error{color:#ff9a9a;min-height:18px}
-#rush-settings-dialog .rush-settings-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-#rush-settings-dialog button{cursor:pointer;border-radius:10px;font:700 14px system-ui;padding:10px 14px;border:1px solid #354b46;background:#1a2826;color:#dcebe6}
-#rush-settings-dialog #rush-settings-save{background:#0f5c46;border-color:#1f8a68;color:#d9fff1}
-#rush-settings-dialog #rush-settings-reset{margin-right:auto}
-html:not(.tsc-desktop) #rush-settings{display:none}
 </style><script defer src="history.js?v=11"></script></head>
 <body data-page="games">
   <a class="skip" href="#content">Skip to content</a>
@@ -155,7 +129,7 @@ html:not(.tsc-desktop) #rush-settings{display:none}
   </header>
   <div class="nav-backdrop" id="nav-backdrop" hidden></div>
   <main class="wrap" id="content"><div id="rush"><div class="arena">
-<div class="row"><a href="./">← All games</a><small id="rush-mode">Connecting…</small><button type="button" id="rush-settings" aria-haspopup="dialog" aria-controls="rush-settings-dialog" title="Take profit and stop loss settings">⚙ Settings · TP <span id="rush-tp-label">8</span> / SL <span id="rush-sl-label">8</span></button></div>
+<div class="row"><a href="./">← All games</a><small id="rush-mode">Connecting…</small><span class="rush-tpsl-pill" id="rush-tpsl-pill" title="Fixed take profit and stop loss for every trade">🔒 <b>25 pt TP / 25 pt SL</b> · 1:1</span></div>
 <div class="row"><h1>TSC <em>Arcade</em></h1><div class="numbers">
 <b>Score <span id="rush-score">0</span></b><b>Credits ✦ <span id="rush-credits">0</span></b><b>🔥 <span id="rush-streak">0</span></b></div></div>
 <section id="rush-intro">
@@ -180,18 +154,11 @@ html:not(.tsc-desktop) #rush-settings{display:none}
 <table class="lb-table"><thead><tr><th scope="col">Rank</th><th scope="col">Trader</th><th scope="col" class="num">Credits</th><th scope="col" class="num">Wins</th><th scope="col" class="num">Win rate</th></tr></thead><tbody id="rush-lb-body"></tbody></table>
 <div class="lb-empty" id="rush-lb-empty" hidden></div><div class="lb-foot" id="rush-lb-foot"></div></section>
 <details><summary>Scoring &amp; trade rules · Best streak <span id="rush-best">0</span></summary>
-<p>Read 36 candles, then reveal 12. A correct read scores 100 points and one credit. A winning trade earns another 50 points and one credit. Practice credits stay on this device and are shared across the desktop app. In the desktop app, a wrong read loses 5 credits (or whatever is left, down to 0), and those credits return to the coin bank. Account credits share a global supply of 121,626.</p>
-<p>Gold dots mark local highs and lows. Uptrend looks for a long at the previous EMA from above. Downtrend looks for a short from below. Noise skips the trade. The target and stop are each 8 points (1R) away unless you change them in ⚙ Settings. If both are touched in one bar the stop takes priority. On the entry candle a target requires a confirming close.</p>
+<p>Read 36 candles, then reveal what happens next. In the desktop app, Long and Short trades keep playing until the 25 pt TP or 25 pt SL is hit, and Noise reveals the next 12 bars. A correct read scores 100 points and one credit. A winning trade earns another 50 points and one credit. Practice credits stay on this device and are shared across the desktop app. In the desktop app, a wrong read loses 5 credits (or whatever is left, down to 0), and those credits return to the coin bank. Account credits share a global supply of 121,626.</p>
+<p>Gold dots mark local highs and lows. Uptrend looks for a long at the previous EMA from above. Downtrend looks for a short from below. Noise skips the trade. In the desktop app, the target and stop are fixed at 25 points each (1:1), so every trade risks 25 points to make 25. If both are touched in one bar the stop takes priority. On the entry candle a target requires a confirming close.</p>
 <p>Trade win rate uses wins divided by wins plus losses. Open trades and missed entries are excluded. Accuracy measures all chart reads. Historical replay excludes fees and slippage. Each account scores a start time once.</p></details>
 </div></div></main>
-<dialog id="rush-settings-dialog" aria-labelledby="rush-settings-title"><form method="dialog" id="rush-settings-form" novalidate>
-<h2 id="rush-settings-title">Trade settings</h2>
-<p>Set the take profit and stop loss used for every simulated trade. Values are in index points from the entry (MNQ moves in 0.25 steps). Changes apply from the next chart.</p>
-<label>Take profit (points)<input id="rush-tp-input" type="number" inputmode="decimal" min="0.25" max="500" step="0.25" required><span>Default 8 points</span></label>
-<label>Stop loss (points)<input id="rush-sl-input" type="number" inputmode="decimal" min="0.25" max="500" step="0.25" required><span>Default 8 points</span></label>
-<p class="rush-settings-error" id="rush-settings-error" role="alert"></p>
-<div class="rush-settings-actions"><button type="button" id="rush-settings-reset">Reset to 8 / 8</button><button type="button" id="rush-settings-cancel">Cancel</button><button type="submit" id="rush-settings-save">Save</button></div>
-</form></dialog><script>
+<script>
 
 (()=>{
 'use strict';
@@ -201,16 +168,17 @@ const choices=[...document.querySelectorAll('.rush-choice')];
 const names=['Downtrend','Noise','Uptrend'];
 const fmt=n=>(n/4).toFixed(2);
 const initial=()=>({score:0,credits:0,hits:0,reads:0,wins:0,losses:0,streak:0,best:0});
-let stats=initial(), chart, cloud, key, ready=false, epoch=0, authId, frame, revealed=0, result, hint=false;
+let stats=initial(), chart, cloud, key, ready=false, epoch=0, authId, frame, revealed=0, result, hint=false, revealDone=false;
 let data=[],pool=[],source='';
-const desktop=document.documentElement.classList.contains('tsc-desktop');
+const desktop=document.documentElement.classList.contains('tsc-desktop');window.__desk=desktop;
 const wallet=()=>desktop?window.TscCredits:null;
-const TPSL_KEY='tsc-rush-tpsl-v1',TP_DEFAULT=8,TP_MIN=0.25,TP_MAX=500;
-function validPoints(v){v=Number(v);if(!isFinite(v)||v<TP_MIN||v>TP_MAX)return null;return Math.round(v*4)/4}
-function loadTpSl(){try{const s=JSON.parse(localStorage.getItem(TPSL_KEY)||'null');const tp=validPoints(s?.tp),sl=validPoints(s?.sl);if(tp&&sl)return {tp,sl}}catch{}return {tp:TP_DEFAULT,sl:TP_DEFAULT}}
-let tpsl=desktop?loadTpSl():{tp:TP_DEFAULT,sl:TP_DEFAULT};
-function paintTpSl(){const a=el('tp-label'),b=el('sl-label');if(a)a.textContent=tpsl.tp;if(b)b.textContent=tpsl.sl}
-paintTpSl();
+// Fixed beginner rules in the desktop app: 25 pt TP / 25 pt SL (1:1). No custom TP/SL settings.
+// Any stale custom TP/SL saved under the old key is removed and ignored.
+const RUSH_FIXED_TP=25,RUSH_FIXED_SL=25,WEB_TP_SL=8,LEGACY_TPSL_KEY='tsc-rush-tpsl-v1';
+if(desktop)try{localStorage.removeItem(LEGACY_TPSL_KEY)}catch{}
+// Desktop trades play forward until +25 TP or -25 SL is hit (safety cap: 240 future bars or a session gap).
+const RUSH_FORWARD=240;
+const tpsl=Object.freeze(desktop?{tp:RUSH_FIXED_TP,sl:RUSH_FIXED_SL}:{tp:WEB_TP_SL,sl:WEB_TP_SL});
 function nextChart(){
  if(!pool.length){
    let run=0;
@@ -222,13 +190,28 @@ function nextChart(){
  while(pool.length){
    const index=Math.floor(Math.random()*pool.length),start=pool[index];
    pool[index]=pool.at(-1);pool.pop();
-   const bars=data.slice(start,start+48);
+   let bars=data.slice(start,start+48);
    const {marks,answer}=PriceActionHistory.structure(bars.slice(0,36),true);
    if(marks.length!==4||answer==='impulse')continue;
    const h=marks[1].price-marks[0].price,l=marks[3].price-marks[2].price;
-   let trend=h>0&&l>0?1:h<0&&l<0?-1:0;
+   let trend=h>0&&l>0?1:h<0&&l<0?-1:0,broken=false;
+   const swingTrend=trend;
    const pivot=marks[trend>0?3:1];
-   if(bars.slice(pivot.bar+1,36).some(b=>trend*(b.close-pivot.price)<0))trend=0;
+   if(desktop){
+     // Desktop: the marked swings decide the trend unless the decision bar (bar 36) itself closes through
+     // the latest higher low / lower high. An earlier dip below it that price recovered from no longer flips it to Noise.
+     if(trend&&trend*(bars[35].close-pivot.price)<0){trend=0;broken=true}
+   }else if(bars.slice(pivot.bar+1,36).some(b=>trend*(b.close-pivot.price)<0))trend=0;
+   if(desktop){
+     // Extend the tape past the old 12 future bars (up to RUSH_FORWARD bars, while 5-minute bars stay contiguous).
+     let end=start+48;
+     while(end<data.length&&end<start+36+RUSH_FORWARD&&data[end].time-data[end-1].time===300000)end++;
+     bars=data.slice(start,end);
+     const prices=bars.map(b=>b.close*4);
+     // Only deal setups where a Long and a Short entry (if either triggers) both reach +25 TP or -25 SL on the tape.
+     if(trend&&[1,-1].some(side=>simulate({prices,trend,bars},side).outcome==='open'))continue;
+     return {bars,marks,trend,swingTrend,broken,prices,setupStart:start};
+   }
    return {bars,marks,trend,prices:bars.map(b=>b.close*4)};
  }
  throw Error('Choose a longer CSV with 48 consecutive five-minute bars and two qualifying peaks and dips.');
@@ -241,18 +224,20 @@ function averages(prices){
 function simulate({prices,trend,bars},pick,rules=tpsl){
  const tpQ=Math.round(rules.tp*4),slQ=Math.round(rules.sl*4);
  const line=averages(prices);
- let entry=null,atbar=null,outcome='none';
- if(pick && trend) for(let i=36;i<48;i++){
+ let entry=null,atbar=null,outcome='none',exitbar=null;
+ const last=desktop?bars.length:48;
+ if(pick && trend) for(let i=36;i<last;i++){
    const open=bars[i].open*4,close=prices[i],high=bars[i].high*4,low=bars[i].low*4;
-   if(entry===null){
+   // Entries are only looked for in the first 12 future bars (same as the server); after that the trade plays on to TP/SL.
+   if(entry===null&&i<48){
      const level=Math.round(line[i-1]);
      if((prices[i-1]-line[i-1])*pick<=0 || (open-level)*pick<0 || level<low || level>high)continue;
      entry=level;atbar=i+1;outcome='open';
    }
-   if((pick===1?entry-low:high-entry)>=slQ){outcome='loss';break}
-   if((pick===1?high-entry:entry-low)>=tpQ && (i+1>atbar || (close-entry)*pick>=tpQ)){outcome='win';break}
+   if((pick===1?entry-low:high-entry)>=slQ){outcome='loss';exitbar=i+1;break}
+   if((pick===1?high-entry:entry-low)>=tpQ && (i+1>atbar || (close-entry)*pick>=tpQ)){outcome='win';exitbar=i+1;break}
  }
- return {prices,trend,pick,entry,atbar,outcome,tp:rules.tp,sl:rules.sl,reward:Number(pick===trend)+Number(outcome==='win')};
+ return {prices,trend,pick,entry,atbar,outcome,exitbar,tp:rules.tp,sl:rules.sl,reward:Number(pick===trend)+Number(outcome==='win')};
 }
 function renderStats(){
  for(const name of ['score','credits','wins','losses','streak','best','reads'])el(name).textContent=stats[name].toLocaleString();
@@ -272,7 +257,8 @@ function draw(){
  const levels=result?.entry!=null && result.atbar<=prices.length?[result.entry-slQ,result.entry+tpQ]:[];
  const shown=chart.bars.slice(0,prices.length);
  const lo=Math.min(...shown.map(b=>b.low*4),...levels)-22,hi=Math.max(...shown.map(b=>b.high*4),...levels)+22;
- const step=(w-83)/48,x=i=>12+(i+.5)*step,y=v=>18+(hi-v)/(hi-lo)*(h-43);
+ // Keep 48 slots (36 setup + 12 future) until more than 12 bars are revealed, then compress to fit every revealed bar.
+ const slots=Math.max(48,prices.length),step=(w-83)/slots,x=i=>12+(i+.5)*step,y=v=>18+(hi-v)/(hi-lo)*(h-43);
  function stroke(x1,y1,x2,y2,color,size=1){
    ctx.strokeStyle=color;ctx.lineWidth=size;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
  }
@@ -284,7 +270,7 @@ function draw(){
  const edge=x(35.5);
  ctx.fillStyle='#a996ff0c';ctx.fillRect(edge,0,w-edge-67,h);
  ctx.setLineDash([4,5]);stroke(edge,4,edge,h-12,'#716797');ctx.setLineDash([]);
- if(!revealed){ctx.fillStyle='#a79dd1';ctx.textAlign='center';ctx.fillText('+12 bars',edge+step*6,h/2)}
+ if(!revealed){ctx.fillStyle='#a79dd1';ctx.textAlign='center';ctx.fillText(desktop?'Plays to TP / SL':'+12 bars',edge+step*6,h/2)}
  prices.forEach((c,i)=>{
    const o=shown[i].open*4,color=c>=o?'#45edb9':'#ff788c';
    stroke(x(i),y(shown[i].high*4),x(i),y(shown[i].low*4),color);
@@ -295,10 +281,20 @@ function draw(){
    const xx=x(mark.bar),yy=y(mark.price*4)+(mark.above?-10:10);
    ctx.beginPath();ctx.arc(xx,yy,5,0,Math.PI*2);
    ctx.fillStyle='#ffd17b';ctx.fill();ctx.strokeStyle='#101827';ctx.lineWidth=2;ctx.stroke();
-   if(hint||revealed===12){
+   if(hint||revealDone){
      ctx.fillStyle='#ffd17b';ctx.textAlign='center';
      ctx.fillText(mark.above?'Peak':'Dip',xx,yy+(mark.above?-12:12));
    }
+ }
+ if(desktop&&result&&(result.outcome==='win'||result.outcome==='loss')&&revealed>0&&36+revealed>=result.exitbar){
+   // Mark the exact resolution bar where TP or SL was hit.
+   const k=result.exitbar-1,b=chart.bars[k],win=result.outcome==='win',col=win?'#45edb9':'#ff788c';
+   const top=y(b.high*4)-6,bot=y(b.low*4)+6,half=Math.max(3,step*.55);
+   ctx.save();ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.setLineDash([]);
+   ctx.strokeRect(x(k)-half,top,half*2,bot-top);
+   ctx.fillStyle=col;ctx.textAlign='center';ctx.font='bold 11px monospace';
+   ctx.fillText(win?'TP HIT':'SL HIT',Math.min(Math.max(x(k),40),w-95),Math.max(12,top-9));
+   ctx.restore();ctx.font='11px monospace';
  }
  if(levels.length){
    ctx.textAlign='right';
@@ -316,7 +312,7 @@ function lock(value){
 }
 function start(){
  chart=nextChart();
- el('time').textContent=source+' · 5 min · '+new Date(chart.bars[35].time).toISOString().slice(0,16).replace('T',' ')+' UTC';result=null;revealed=0;hint=false;
+ el('time').textContent=source+' · 5 min · '+new Date(chart.bars[35].time).toISOString().slice(0,16).replace('T',' ')+' UTC';result=null;revealed=0;hint=false;revealDone=false;
  el('next').hidden=true;el('hint').hidden=false;
  el('title').textContent='What do you see?';
  el('coach').textContent='Compare the peaks and dips. Is price stepping higher, lower, or moving sideways?';
@@ -360,44 +356,86 @@ function finish(){
  if(penalty)el('award').style.color='#ff8899';else el('award').style.color='';
  el('award').animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:350});
  el('title').textContent=(correct?'Great read! ':'Look again · ')+names[trend+1];
- const explanation=['Lower highs and lower lows.','Overlapping swings. Sit this one out.','Higher highs and higher lows.'][trend+1];
+ const swings=chart.swingTrend||0;
+ const explanation=trend?['Lower highs and lower lows.','','Higher highs and higher lows.'][trend+1]
+   :chart.broken&&swings?((swings>0?'Higher highs and higher lows, but bar 36 closed below the higher low.':'Lower highs and lower lows, but bar 36 closed above the lower high.')+' Sit this one out.')
+   :!desktop||swings?'Overlapping swings. Sit this one out.':'The marked peaks and dips do not step in the same direction. Sit this one out.';
  const rr=result.tp&&result.sl?(result.tp/result.sl):1,rrText=(Math.round(rr*100)/100)+'R';
- const outcomeText={win:'Target hit · +'+rrText,loss:'Stop hit · −1R',open:'Unresolved after 12 bars',none:'No entry'}[outcome];
+ const outcomeText={win:'Target hit · +'+rrText,loss:'Stop hit · −1R',open:desktop?'Unresolved · tape ended before TP / SL':'Unresolved after 12 bars',none:'No entry'}[outcome];
  el('coach').textContent=explanation+' '+(result.entry!=null?(pick>0?'Long':'Short')+' at '+fmt(result.entry)+'. ':'')+outcomeText+'.';
- el('status').textContent=result.repeat?'Replay · already scored':outcomeText;el('next').hidden=false;refreshStats().catch(()=>{});el('hint').hidden=true;if(el('settings'))el('settings').disabled=false;window.rushLeaderboard?.();
+ el('status').textContent=result.repeat?'Replay · already scored':outcomeText;el('next').hidden=false;refreshStats().catch(()=>{});el('hint').hidden=true;window.rushLeaderboard?.();
 }
+let rushV3=null;
+// Chart used for local replays: v2-scored desktop rounds only saw the first 12 future bars.
+function slice48(c){return {...c,bars:c.bars.slice(0,48),prices:c.prices.slice(0,48)}}
+function revealTarget(res){
+ const future=chart.bars.length-36;
+ if(!desktop)return Math.min(12,future);
+ if((res.outcome==='win'||res.outcome==='loss')&&res.exitbar)return Math.max(1,Math.min(future,res.exitbar-36));
+ if(res.outcome==='open'&&!serverTwelveLast&&res.entry!=null)return future;
+ return Math.min(12,future);
+}
+let serverTwelveLast=false;
 async function answer(pick){
  if(!ready)return;
- lock(true);el('menu').disabled=true;const token=epoch;if(el('settings'))el('settings').disabled=true;
+ lock(true);el('menu').disabled=true;const token=epoch;
  el('status').textContent='REPLAY';
  try{
-   const windowData={time:chart.bars[0].time,marks:chart.marks.map(m=>m.bar+1),
-     bars:chart.bars.map(b=>[b.open,b.high,b.low,b.close])};
+   // Score the 36 setup bars plus the 12 bars the server has always checked for entries.
+   const scored=chart.bars.slice(0,48);
+   const windowData={time:scored[0].time,marks:chart.marks.map(m=>m.bar+1),
+     bars:scored.map(b=>[b.open,b.high,b.low,b.close])};
+   // Desktop play-to-TP/SL: also send the forward tape (bars 49+) so the v3 server can follow the trade until TP or SL.
+   if(desktop&&chart.bars.length>48)windowData.forward=chart.bars.slice(48).map(b=>[b.open,b.high,b.low,b.close]);
    const rules={...tpsl},stamp=chart.bars[0].time;
    chart.rules=rules;
-   let response;
+   let response,legacyFallback=false,serverTwelve=false,localPlay=false;
    if(cloud&&desktop){
-     response=await cloud.rpc('signal_rush_csv_v2',{p_window:windowData,p_pick:pick,p_tp:rules.tp,p_sl:rules.sl});
+     if(windowData.forward&&rushV3!==false){
+       response=await cloud.rpc('signal_rush_csv_v3',{p_window:windowData,p_pick:pick,p_tp:rules.tp,p_sl:rules.sl});
+       if(response.error&&/signal_rush_csv_v3|PGRST202|schema cache/i.test(String(response.error.message||'')+String(response.error.code||''))){rushV3=false;response=null}
+       else if(!response.error)rushV3=true;
+     }
+     // v3 not applied yet: the v2 server only checks the first 12 future bars, so replay only those 12 to match its score.
+     if(!response||rushV3===false)serverTwelve=!!windowData.forward;
+     if(!response)response=await cloud.rpc('signal_rush_csv_v2',{p_window:{time:windowData.time,marks:windowData.marks,bars:windowData.bars},p_pick:pick,p_tp:rules.tp,p_sl:rules.sl});
      if(response.error&&/signal_rush_csv_v2|PGRST202|schema cache/i.test(String(response.error.message||'')+String(response.error.code||''))){
        // Migration not applied yet: fall back to the original 8/8 server rules.
        response=await cloud.rpc('signal_rush_csv',{p_window:windowData,p_pick:pick});
+       legacyFallback=true;
        if(!response.error&&response.data)response.data={...response.data,tp:8,sl:8};
      }
    }else response=cloud?await cloud.rpc('signal_rush_csv',{p_window:windowData,p_pick:pick}):{data:simulate(chart,pick,rules)};
+   if(!cloud)localPlay=true;
    if(!cloud&&!response.error&&wallet()&&wallet().isScored(stamp,authId&&authId!=='guest'?authId:null))response={data:{...response.data,repeat:true}};
    if(token!==epoch)return;
    if(response.error)throw response.error;
    result={tp:rules.tp,sl:rules.sl,...response.data};
-   if(result.repeat)result={...simulate(chart,pick),repeat:true,reward:0};
+   // Desktop rules are locked at 25/25: ignore any TP/SL echoed back from an older receipt.
+   if(desktop&&!legacyFallback)result={...result,tp:RUSH_FIXED_TP,sl:RUSH_FIXED_SL};
+   if(result.repeat&&!desktop)result={...simulate(chart,pick),repeat:true,reward:0};
+   // Receipts scored by the 12-bar servers (v2, legacy, or older repeats) only saw the first 12 future bars.
+   const twelveOnly=serverTwelve||legacyFallback||(result.repeat&&desktop&&!localPlay&&!result.play_to_exit);
+   serverTwelveLast=!!twelveOnly;
+   if(result.repeat&&twelveOnly)result={...simulate(slice48(chart),pick),repeat:true,reward:0};
+   else if(result.repeat&&desktop)result={...result,reward:0};
+   if(desktop&&result.exitbar==null){
+     // Server receipt without exitbar (v2 / legacy): locate the resolution bar with the same local rules.
+     const local=simulate(twelveOnly?slice48(chart):chart,pick,{tp:result.tp||rules.tp,sl:result.sl||rules.sl});
+     if(local.outcome===result.outcome)result.exitbar=local.exitbar;
+   }
+   const target=revealTarget(result);
    const time=performance.now();
+   // Long plays compress into roughly the same time: reveal more bars per tick when the trade runs long.
+   const perTick=110/Math.max(1,Math.ceil(target/36));
    function reveal(now){
-     revealed=matchMedia('(prefers-reduced-motion: reduce)').matches?12:Math.min(12,Math.floor((now-time)/110));
+     revealed=matchMedia('(prefers-reduced-motion: reduce)').matches?target:Math.min(target,Math.floor((now-time)/perTick));
      draw();
-     if(revealed===12)finish();else frame=requestAnimationFrame(reveal);
+     if(revealed>=target){revealDone=true;draw();finish()}else frame=requestAnimationFrame(reveal);
    }
    frame=requestAnimationFrame(reveal);
  }catch{
-   el('status').textContent='Retry';el('coach').textContent='Could not confirm this read. Retry to recover the result.';lock(false);el("menu").disabled=false;if(el('settings'))el('settings').disabled=false;
+   el('status').textContent='Retry';el('coach').textContent='Could not confirm this read. Retry to recover the result.';lock(false);el("menu").disabled=false;
  }
 }
 async function connect(user,client){
@@ -548,23 +586,6 @@ if(wallet()){wallet().onChange(()=>{if(authId!==undefined)renderStats()});window
  window.addEventListener('online',refresh);window.addEventListener('offline',refresh);
  document.addEventListener('tsc-auth',()=>setTimeout(refresh,1800));
  setTimeout(refresh,1700);
-})();
-(function settingsPanel(){
- const dialog=document.getElementById('rush-settings-dialog'),button=el('settings');
- if(!dialog||!button||!desktop)return;
- const tp=el('tp-input'),sl=el('sl-input'),err=el('settings-error');
- button.onclick=()=>{tp.value=tpsl.tp;sl.value=tpsl.sl;err.textContent='';dialog.showModal();tp.focus()};
- el('settings-cancel').onclick=()=>dialog.close();
- el('settings-reset').onclick=()=>{tp.value=TP_DEFAULT;sl.value=TP_DEFAULT;err.textContent=''};
- document.getElementById('rush-settings-form').onsubmit=event=>{
-   event.preventDefault();
-   const a=validPoints(tp.value),b=validPoints(sl.value);
-   if(a===null||b===null){err.textContent='Enter 0.25 to 500 points for both take profit and stop loss.';return}
-   tpsl={tp:a,sl:b};
-   try{localStorage.setItem(TPSL_KEY,JSON.stringify(tpsl))}catch{}
-   paintTpSl();dialog.close();
-   if(chart&&!result)draw();
- };
 })();
 document.addEventListener('tsc-auth',e=>connect(e.detail.user,e.detail.client));
 setTimeout(()=>{if(authId===undefined)connect(null,null)},1500);

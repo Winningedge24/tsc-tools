@@ -162,7 +162,7 @@ test('spend (future store) refuses to overspend', () => {
 const html = fs.readFileSync(path.join(__dirname, 'signal-rush.html'), 'utf8');
 const simSrc = html.slice(html.indexOf('function averages('), html.indexOf('function renderStats('));
 function simulate(chart, pick, rules) {
-  return new Function('chart', 'pick', 'rules', simSrc + '\nreturn simulate(chart,pick,rules);')(chart, pick, rules);
+  return new Function('chart', 'pick', 'rules', 'desktop', simSrc + '\nreturn simulate(chart,pick,rules);')(chart, pick, rules, false);
 }
 function longChart() {
   // Prices in quarter points internally (x4). Flat history, then long entry at EMA, then rise.
@@ -171,14 +171,10 @@ function longChart() {
   return { bars, trend: 1, prices: bars.map(b => b.close * 4) };
 }
 
-test('manual TP/SL validation in the page accepts 0.25..500 in quarter steps', () => {
-  const src = html.slice(html.indexOf('function validPoints('), html.indexOf('function loadTpSl('));
-  const validPoints = new Function('TP_MIN','TP_MAX',src + '\nreturn validPoints;')(0.25,500);
-  assert.equal(validPoints(8), 8); assert.equal(validPoints('2.5'), 2.5);
-  assert.equal(validPoints(0), null); assert.equal(validPoints(-3), null);
-  assert.equal(validPoints(501), null); assert.equal(validPoints('abc'), null);
-  assert.match(html, /tsc-rush-tpsl-v1/);
-  assert.match(html, /id="rush-settings"/);
+test('desktop Signal Rush locks TP/SL at 25/25 and removes the custom settings', () => {
+  assert.match(html, /RUSH_FIXED_TP=25,RUSH_FIXED_SL=25/);
+  assert.match(html, /removeItem\(LEGACY_TPSL_KEY\)/);
+  assert.doesNotMatch(html, /id="rush-settings"|rush-tp-input|rush-sl-input/);
 });
 
 test('TP/SL distances drive the simulated outcome', () => {
