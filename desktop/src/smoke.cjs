@@ -28,6 +28,39 @@ async function run({app,workspace,openReplay,service,init}){
   const bundled=await workspace.webContents.executeJavaScript("fetch(location.pathname).then(r=>r.headers.get('X-TSC-Desktop-Bundle'))");
   assert.equal(bundled,'1','Workspace must use bundled HTML');
   await capture(workspace,'01-workspace-signed-out');
+  // Test the actual bundled journal (isolated account and synthetic local sample data).
+  await workspace.loadURL('https://winningedge24.github.io/tsc-tools/journal/');
+  await wait(workspace,"document.readyState === 'complete' && document.body.classList.contains('jw-ready') && document.querySelectorAll('.jw-kpi').length === 5");
+  await workspace.webContents.executeJavaScript("if(document.getElementById('coach-dialog').open)document.getElementById('coach-skip').click(); document.querySelector('[data-jw-view=trades]').click(); document.getElementById('load-sample').click();");
+  await wait(workspace,"document.getElementById('jw-filter-scope').textContent.includes('Sample data') && !!document.querySelector('#trade-body [data-action=inspect]')");
+  await workspace.webContents.executeJavaScript("document.querySelector('#trade-body [data-action=inspect]').click()");
+  await wait(workspace,"!document.getElementById('jw-inspector').hidden && document.getElementById('jw-inspector').textContent.includes('Sample trade')");
+  await workspace.webContents.executeJavaScript("document.querySelector('[data-jw-view=coach]').click()");
+  const noAi=await workspace.webContents.executeJavaScript("document.getElementById('jw-coach').hidden && getComputedStyle(document.getElementById('insights')).display !== 'none' && [...document.querySelectorAll('[data-jw-coach-mode]')].every(e=>e.hidden)");
+  assert.equal(noAi,true,'Public journal must show calculated insights but hide AI');
+  await workspace.webContents.executeJavaScript("document.querySelector('[data-jw-view=overview]').click()");
+  await capture(workspace,'04-journal-overview-sample');
+  // Apply a synthetic frame source through the real Rift CSS state. No owned
+  // cosmetic or cloud mutation is needed to verify the widget overlay.
+  const frame=await workspace.webContents.executeJavaScript(`(()=>{
+    const root=document.documentElement, card=document.querySelector('.jw-kpi');
+    root.classList.add('tp-rift-skin','tp-rift-premium','tp-rift-liquidated');
+    root.dataset.riftSkin='liquidated';
+    root.style.setProperty('--rift-widget-frame','linear-gradient(#ffad4a,#d44726)');
+    const premium=getComputedStyle(card,'::after');
+    const result={image:premium.borderImageSource,pointer:premium.pointerEvents,frameWidth:premium.borderTopWidth};
+    root.classList.remove('tp-rift-premium');
+    result.thin=getComputedStyle(card,'::after').borderImageSource;
+    root.classList.remove('tp-rift-skin','tp-rift-liquidated');
+    delete root.dataset.riftSkin;
+    root.style.removeProperty('--rift-widget-frame');
+    return result;
+  })()`);
+  assert.match(frame.image,/linear-gradient/,'Premium widget frame missing');
+  assert.equal(frame.pointer,'none','Premium frame must not intercept clicks');
+  assert.equal(frame.frameWidth,'17px','Liquidated frame must use its premium slice');
+  assert.equal(frame.thin,'none','Thin border setting must remove premium artwork');
+  await fs.writeFile(path.join(out,'journal-check.json'),JSON.stringify({status:'passed',localInsights:true,aiDisabled:true,frame},null,2));
   const replay=openReplay();
   await wait(replay,"document.readyState === 'complete' && !!window.tscNativeReplay && !!document.getElementById('create-open')");
   await replay.webContents.executeJavaScript("document.getElementById('create-open').click()");
@@ -48,7 +81,7 @@ async function run({app,workspace,openReplay,service,init}){
   await replay.webContents.executeJavaScript("(()=>{for(let i=0;i<65;i++){const step=document.getElementById('step');if(step && !step.disabled)step.click();}})()");
   await fs.writeFile(path.join(out,'viewport.json'),JSON.stringify({contentSize:replay.getContentSize(),zoom:replay.webContents.getZoomFactor(),renderer:await replay.webContents.executeJavaScript("({width:innerWidth,height:innerHeight,chart:document.getElementById('chart').getBoundingClientRect().toJSON(),theme:document.documentElement.dataset.theme})")},null,2));
   await capture(replay,'03-replay-test-fixture');
-  await fs.writeFile(path.join(out,'result.json'),JSON.stringify({status:'passed',workspace:'bundled',replay:'mock Databento fixture',liveAuth:false,liveBilling:false},null,2));
+  await fs.writeFile(path.join(out,'result.json'),JSON.stringify({status:'passed',workspace:'bundled',journal:'sample data, insights, inspector, Rift CSS and AI release gate',replay:'mock Databento fixture',liveAuth:false,liveBilling:false},null,2));
   app.exit(0);
 }
 module.exports={run,client,vault};

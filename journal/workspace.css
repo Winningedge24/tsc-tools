@@ -1,0 +1,121 @@
+/* TradePortal Journal — shared palette, native density, no fixed skin artwork.
+   Premium frame rendering is handled by Rift's existing appearance classes. */
+body[data-page="journal"] .jw-nav[hidden],
+body[data-page="journal"] .jw-topfilters[hidden],
+body[data-page="journal"] [hidden] { display:none!important; }
+.jw-nav, .jw-topfilters { display:none; }
+.jw-kpis { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
+.jw-frame { min-width:0; position:relative; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:12px; }
+.jw-kpi { padding:15px 16px; display:flex; flex-direction:column; gap:7px; min-height:112px; }
+.jw-kpi h3 { font-size:12px; font-weight:650; color:var(--muted); margin:0; }
+.jw-kpi strong { font-size:clamp(19px,1.7vw,27px); line-height:1.16; font-weight:720; letter-spacing:-.04em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.jw-kpi p.note { font-size:11px; margin:0; line-height:1.35; }
+.jw-insight { border-top:1px solid var(--line); padding:11px 0; }
+.jw-insight:first-child { border-top:0; }
+.jw-insight h3 { font-size:13px; font-weight:660; color:var(--ink); margin:0 0 4px; overflow-wrap:anywhere; }
+.jw-insight p { margin:0; font-size:12px; color:var(--muted); line-height:1.5; overflow-wrap:anywhere; }
+.jw-status { color:var(--accent-ink); font-size:12px; font-weight:650; }
+.jw-check { display:flex; align-items:center; gap:8px; margin:8px 0; color:var(--ink); font-size:13px; }
+.tool .jw-check input { width:auto; flex:none; accent-color:var(--accent); }
+#jw-ai-form { max-width:740px; }
+#jw-ai-form .field { margin-bottom:12px; }
+#jw-ai-preview, #jw-ai-result { border-top:1px solid var(--line); margin-top:18px; padding-top:16px; }
+#jw-ai-payload { max-height:250px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--bg); color:var(--ink); border:1px solid var(--line); padding:12px; border-radius:9px; font:12px/1.45 monospace; }
+#jw-ai-copy-text, .jw-reflection { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6; }
+#jw-inspector { padding:16px; margin:16px 0 0; }
+.jw-inspector-pnl { font-size:26px; font-weight:700; margin:8px 0 18px; }
+.jw-detail-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:12px 0 18px; }
+.jw-detail-grid dt { font-size:11px; color:var(--muted); }
+.jw-detail-grid dd { margin:4px 0 0; font-size:14px; color:var(--ink); font-weight:600; overflow-wrap:anywhere; }
+.jw-setup-table { min-width:650px; font-variant-numeric:tabular-nums; }
+.jw-setup-table td,.jw-setup-table th { padding:10px 12px; text-align:left; border-bottom:1px solid var(--line); }
+.jw-setup-table td { overflow-wrap:anywhere; }
+.jw-setup-table th { color:var(--muted); font-size:12px; }
+#jw-insight-preview .dash-card-h { align-items:center; }
+#jw-insight-preview .dash-card-h .btn { font-size:11px; padding:5px 9px; min-height:30px; }
+#trade-body tr[data-trade-id] { cursor:pointer; }
+#trade-body tr[data-trade-id]:hover { background:var(--accent-soft); }
+@media(max-width:768px) {
+  body.jw-ready .jw-kpis, body.jw-ready #jw-insight-preview,body.jw-ready #jw-import { display:none; }
+  .jw-detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(min-width:769px) {
+  body.jw-ready[data-page="journal"] #content.wrap { max-width:1700px; width:auto; background:transparent; border:0; box-shadow:none; }
+  body.jw-ready #content > .page-intro { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin:0 0 12px; padding:0; }
+  body.jw-ready #content > .page-intro h1 { margin:0; font-size:27px; font-weight:680; letter-spacing:-.04em; }
+  body.jw-ready #content > .page-intro .hero-actions { display:flex; flex-wrap:wrap; gap:7px; margin:0; }
+  body.jw-ready .jw-legacy { display:none; }
+  body.jw-ready .jw-nav { display:flex; flex-wrap:wrap; gap:3px; align-items:center; border-bottom:1px solid var(--line); margin-bottom:13px; padding-bottom:5px; }
+  .jw-nav button,.jw-periods button { border:0; background:transparent; color:var(--muted); font:inherit; font-weight:600; font-size:12px; border-radius:7px; padding:9px 12px; cursor:pointer; }
+  .jw-nav button:hover,.jw-periods button:hover { background:var(--accent-soft); color:var(--ink); }
+  .jw-nav button[aria-pressed="true"] { color:var(--accent-ink); background:var(--accent-soft); }
+  .jw-nav #jw-mode { margin-left:auto; border:1px solid var(--line-strong); }
+  .jw-topfilters { display:flex; justify-content:space-between; align-items:center; gap:12px; color:var(--muted); font-size:12px; margin-bottom:8px; }
+  .jw-periods { display:flex; border:1px solid var(--line); border-radius:8px; padding:2px; background:var(--surface); }
+  .jw-periods button { padding:5px 10px; }
+  body.jw-ready .dash-filters { background:transparent; border:0; box-shadow:none; padding:0; margin:0 0 16px; }
+  body.jw-ready .dash-filters .filter-bar { margin:0; gap:8px; }
+  body.jw-ready .filter-bar .field { flex:1 1 110px; }
+  body.jw-ready .filter-bar label { font-size:11px; color:var(--muted); }
+  body.jw-ready .filter-bar :is(input,select) { min-height:34px; padding:6px 9px; font-size:12px; }
+  body.jw-ready #journal-dash { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:12px; }
+  body.jw-ready #journal-dash .dash-row { display:contents; }
+  body.jw-ready #journal-dash :is(#stats-panel,#jw-kpis) { grid-column:1/-1; }
+  body.jw-ready #stats-panel { background:transparent; border:0; padding:0; box-shadow:none; margin:0; }
+  body.jw-ready #stats-scope { margin:4px 0 0; }
+  body.jw-ready #journal-dash .dash-card,body.jw-ready #calendar,body.jw-ready :is(#equity-panel,#insights,#trades-panel,#notes-panel,#jw-playbook,#jw-coach) { margin:0; border-radius:12px; background:var(--surface); border:1px solid var(--line); box-shadow:none; min-width:0; padding:15px 16px; }
+  body.jw-ready .dash-card-h :is(h2,h3),body.jw-ready #content :is(#equity-panel,#insights,#trades-panel,#notes-panel,#jw-playbook,#jw-coach) h2 { text-transform:none; letter-spacing:-.015em; font-size:15px; font-weight:650; color:var(--ink); margin:0 0 6px; }
+  body.jw-ready #journal-dash .dash-stat { min-height:124px; }
+  body.jw-ready #calendar { height:auto; }
+  body.jw-ready #calendar .cal-nav { flex-wrap:wrap; gap:5px; }
+  body.jw-ready #calendar .cal-day { min-height:65px; padding:5px; }
+  body.jw-ready #calendar .cal-pnl { font-size:12px; }
+  body.jw-ready #calendar .cal-meta { font-size:10px; }
+  body.jw-ready #cum-card { grid-column:span 8; }
+  body.jw-ready #jw-insight-preview { grid-column:span 4; }
+  body.jw-ready #calendar { grid-column:span 8; }
+  body.jw-ready #recent-card { grid-column:span 4; }
+  body.jw-ready #journal-dash #daily-card,body.jw-ready #journal-dash #drawdown-card { grid-column:span 6; }
+  body.jw-ready #journal-dash #balance-card { grid-column:span 6; }
+  body.jw-ready #journal-dash :is(#tsc-card,#progress-card) { grid-column:span 3; }
+  /* The journal is navigated as distinct workspaces. Legacy IDs and handlers
+     stay mounted, preserving imports, dialogs, chart interactions and sync. */
+  body.jw-ready:not([data-jw-view="overview"]) #jw-insight-preview { display:none; }
+  body.jw-ready:not([data-jw-view="overview"]):not([data-jw-view="analytics"]) #jw-kpis { display:none; }
+  body.jw-ready:not([data-jw-view="overview"]):not([data-jw-view="analytics"]):not([data-jw-view="daily"]) #journal-dash { display:none; }
+  body.jw-ready[data-jw-view="overview"] #journal-dash :is(#stats-panel,#tsc-card,#progress-card,#daily-card,#balance-card,#drawdown-card) { display:none; }
+  body.jw-ready[data-jw-view="overview"] #cum-card { order:1; }
+  body.jw-ready[data-jw-view="overview"] #jw-insight-preview { order:2; }
+  body.jw-ready[data-jw-view="overview"] #calendar { order:3; }
+  body.jw-ready[data-jw-view="overview"] #recent-card { order:4; }
+  body.jw-ready[data-jw-view="analytics"] #journal-dash :is(#calendar,#recent-card) { display:none; }
+  body.jw-ready[data-jw-view="analytics"] #cum-card { grid-column:span 6; }
+  body.jw-ready[data-jw-view="analytics"][data-jw-mode="beginner"] #journal-dash :is(#stats-panel,#tsc-card,#progress-card,#balance-card) { display:none; }
+  body.jw-ready[data-jw-view="daily"] #journal-dash > :not(.dash-row),
+  body.jw-ready[data-jw-view="daily"] #journal-dash .dash-row > :not(#calendar) { display:none; }
+  body.jw-ready[data-jw-view="daily"] #calendar { grid-column:1/-1; }
+  body.jw-ready:not([data-jw-view="analytics"]) #equity-panel { display:none; }
+  body.jw-ready:not([data-jw-view="trades"]) #trades-panel,
+  body.jw-ready:not([data-jw-view="daily"]) #notes-panel,
+  body.jw-ready:not([data-jw-view="playbook"]) #jw-playbook,
+  body.jw-ready:not([data-jw-view="coach"]) #jw-coach,
+  body.jw-ready:not([data-jw-view="coach"]):not([data-jw-view="analytics"]) #insights,
+  body.jw-ready:not([data-jw-view="settings"]) :is(#backup,#local-fold,#privacy-note,#how-to-journal,#backup-banner) { display:none; }
+  body.jw-ready[data-jw-view="coach"] #jw-coach { margin-top:12px; }
+  body.jw-ready[data-jw-view="settings"] :is(.jw-topfilters,.dash-filters) { display:none; }
+  body.jw-ready[data-jw-view="daily"] :is(.jw-topfilters,.dash-filters) { display:none; }
+  body.jw-ready #account-bar { padding:0; margin:0 0 10px; background:transparent; border:0; }
+  body.jw-ready #account-bar .btn { font-size:12px; }
+  body.jw-ready .page-foot { margin-top:18px; }
+  body.jw-ready #trades-panel .trade-table th,body.jw-ready #trades-panel .trade-table td { padding:8px 9px; font-size:12px; }
+  body.jw-ready #trades-panel .row-actions .btn { font-size:11px; min-height:28px; padding:4px 8px; }
+  body.jw-ready #trades-panel .section-head { flex-wrap:wrap; gap:10px; }
+  body.jw-ready .cal-summary { gap:5px; }
+  body.jw-ready .cal-chip { min-width:0; padding:6px; }
+}
+@media(min-width:769px) and (max-width:1150px) {
+  body.jw-ready #journal-dash :is(#cum-card,#jw-insight-preview,#calendar,#recent-card) { grid-column:1/-1; }
+  .jw-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  body.jw-ready #journal-dash :is(#tsc-card,#progress-card) { grid-column:span 6; }
+}
+.jw-periods button[aria-pressed="true"] { background:var(--accent-soft); color:var(--accent-ink); }

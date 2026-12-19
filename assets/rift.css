@@ -308,3 +308,34 @@ html[data-rift-skin="dink-dynasty"] .rift-embers {animation:rift-star-drift 12s 
 html.tsc-desktop.tp-desktop.tp-rift-skin[data-theme] { background:var(--bg)!important; }
 html.tsc-desktop.tp-desktop.tp-rift-skin #site-menu [aria-current="page"] .nav-ico {color:white!important}
 html.tsc-desktop.tp-desktop.tp-rift-skin[data-rift-skin="sakura"].tp-rift-premium .tp-cc-dash :is(.tp-cc-card,.tp-cc-earn-strip)::after {border-image-slice:34}
+
+/* Journal workspace shares the equipped founder skin, including both border modes.
+   Decorative frames sit above the panel edge only; controls and charts stay clickable. */
+html.tsc-desktop.tp-desktop.tp-rift-skin body[data-page="journal"].jw-ready #content.wrap {
+ background:transparent!important; border-color:transparent!important;
+}
+html.tsc-desktop.tp-desktop.tp-rift-skin body[data-page="journal"] :is(.jw-frame,.dash-card,#calendar,#trades-panel,#notes-panel,#equity-panel,#insights,#backup) {
+ background:color-mix(in srgb,var(--surface) 91%,transparent)!important;
+ border-color:var(--line-strong)!important; box-shadow:none!important;
+}
+html.tsc-desktop.tp-desktop.tp-rift-skin body[data-page="journal"] :is(.jw-nav button[aria-pressed="true"],.jw-periods button:hover) {
+ background:var(--tp-grad)!important; color:#fff!important;
+}
+html.tsc-desktop.tp-desktop.tp-rift-skin body[data-page="journal"] :is(.cal-day,.equity-frame,.jw-periods) {
+ background:var(--bg); border-color:var(--line);
+}
+html.tsc-desktop.tp-desktop.tp-rift-skin body[data-page="journal"] .cal-day.is-win { background:var(--ok-bg); color:var(--ok); }
+html.tsc-desktop.tp-desktop.tp-rift-skin body[data-page="journal"] .cal-day.is-loss { background:var(--danger-bg); color:var(--danger); }
+html.tsc-desktop.tp-desktop.tp-rift-skin.tp-rift-premium body[data-page="journal"] :is(.jw-frame,.dash-card,#calendar,#trades-panel,#notes-panel,#equity-panel,#insights,#backup) {
+ position:relative;
+}
+html.tsc-desktop.tp-desktop.tp-rift-skin.tp-rift-premium body[data-page="journal"] :is(.jw-frame,.dash-card,#calendar,#trades-panel,#notes-panel,#equity-panel,#insights,#backup)::after {
+ content:""; position:absolute; inset:-2px; pointer-events:none; z-index:2;
+ border:13px solid transparent; border-image:var(--rift-widget-frame,none) 24 stretch;
+}
+html.tsc-desktop.tp-desktop.tp-rift-skin.tp-rift-premium[data-rift-skin="liquidated"] body[data-page="journal"] :is(.jw-frame,.dash-card,#calendar,#trades-panel,#notes-panel,#equity-panel,#insights,#backup)::after {
+ border-image-slice:105; border-width:17px;
+}
+html.tsc-desktop.tp-desktop.tp-rift-skin.tp-rift-premium[data-rift-skin="sakura"] body[data-page="journal"] :is(.jw-frame,.dash-card,#calendar,#trades-panel,#notes-panel,#equity-panel,#insights,#backup)::after {
+ border-image-slice:34;
+}
