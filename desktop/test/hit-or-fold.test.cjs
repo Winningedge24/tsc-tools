@@ -70,43 +70,50 @@ test('red Hit that stays red is a full bust (-5 on 5)', () => {
   assert.equal(h.outcome, 'bust'); assert.equal(h.net, -5); assert.equal(h.returned, 0);
 });
 
-test('red Hit that recovers green offers the base win, Fold locks +0.5x', () => {
-  const h = handWith(flat(96).concat(flat(104)), 1, 5);
+test('red Hit that recovers green pays the 2x base win (wager 5 -> capped +5, auto max)', () => {
+  let h = handWith(flat(96).concat(flat(104)), 1, 5);
   E.afterReveal(h); E.hit(h); E.afterReveal(h);
-  assert.equal(h.phase, 'decide'); assert.equal(h.greenLegs, 1);
-  E.fold(h); assert.equal(h.net, 2.5); assert.equal(h.returned, 7.5);
+  assert.equal(h.greenLegs, 1);
+  assert.equal(h.outcome, 'max'); assert.equal(h.net, 5); assert.equal(h.returned, 10);
+  h = handWith(flat(96).concat(flat(104)), 1, 1);
+  E.afterReveal(h); E.hit(h); E.afterReveal(h);
+  assert.equal(h.phase, 'decide');
+  E.fold(h); assert.equal(h.net, 2); assert.equal(h.returned, 3);
 });
 
-test('green Fold locks +0.5x (+2.5 on 5, 7.5 total back)', () => {
-  const h = handWith(flat(104), 1, 5);
+test('green Fold locks 2x wager (wager 2 -> +4)', () => {
+  const h = handWith(flat(104), 1, 2);
   E.afterReveal(h); assert.equal(E.color(h), 'green');
-  E.fold(h); assert.equal(h.outcome, 'win'); assert.equal(h.net, 2.5); assert.equal(h.returned, 7.5);
+  E.fold(h); assert.equal(h.outcome, 'win'); assert.equal(h.net, 4); assert.equal(h.returned, 6);
 });
 
-test('green Hit stacks +0.5x per green leg up to the +7.5 profit cap, then auto max win', () => {
-  const h = handWith(ramp(48, 100, 1), 1, 5);
+test('green Hit doubles profit up to the +5 cap, then auto max win (wager 5 is capped on leg 1)', () => {
+  let h = handWith(ramp(48, 100, 1), 1, 5);
   E.afterReveal(h); assert.equal(h.greenLegs, 1);
+  assert.equal(h.outcome, 'max'); assert.equal(h.net, 5); assert.equal(h.returned, 10);
+  h = handWith(ramp(48, 100, 1), 1, 1);
+  E.afterReveal(h); assert.equal(E.profitFor(h), 2);
   E.hit(h); assert.equal(h.beStop, true); E.afterReveal(h);
-  assert.equal(h.phase, 'decide'); assert.equal(E.profitFor(h), 5);
+  assert.equal(h.phase, 'decide'); assert.equal(E.profitFor(h), 4);
   E.hit(h); E.afterReveal(h);
-  assert.equal(h.outcome, 'max'); assert.equal(h.net, 7.5); assert.equal(h.returned, 12.5);
+  assert.equal(h.outcome, 'max'); assert.equal(h.net, 5); assert.equal(h.returned, 6);
 });
 
 test('green Hit that reverses through entry is stopped at breakeven (0 net, wager back)', () => {
-  const h = handWith(flat(104).concat(flat(99)), 1, 5);
+  const h = handWith(flat(104).concat(flat(99)), 1, 1);
   E.afterReveal(h); E.hit(h); E.afterReveal(h);
-  assert.equal(h.outcome, 'breakeven'); assert.equal(h.net, 0); assert.equal(h.returned, 5);
+  assert.equal(h.outcome, 'breakeven'); assert.equal(h.net, 0); assert.equal(h.returned, 1);
 });
 
 test('short side mirrors long: green when price falls', () => {
   const h = handWith(flat(95), -1, 4);
   E.afterReveal(h); assert.equal(E.color(h), 'green');
-  E.fold(h); assert.equal(h.net, 2);
+  assert.equal(h.outcome, 'max'); assert.equal(h.net, 5); // 4 x 2 = 8 -> capped +5
 });
 
-test('odd wagers keep exact halves (wager 3: red fold -1.5, green fold +1.5)', () => {
+test('odd wagers keep exact halves on red Fold (wager 3 -> -1.5); green wager 3 hits the +5 cap', () => {
   let h = handWith(flat(96), 1, 3); E.afterReveal(h); E.fold(h); assert.equal(h.net, -1.5);
-  h = handWith(flat(104), 1, 3); E.afterReveal(h); E.fold(h); assert.equal(h.net, 1.5);
+  h = handWith(flat(104), 1, 3); E.afterReveal(h); assert.equal(h.outcome, 'max'); assert.equal(h.net, 5);
 });
 
 test('wager validation: 0..5 live, capped by balance', () => {
@@ -157,17 +164,19 @@ test('Beginner: no wager earns +0.25 per completed hand, no penalty', () => {
   assert.equal(h.outcome, 'practice'); assert.equal(h.net, 0.25); assert.equal(h.returned, 0.25);
 });
 
-test('Beginner: base win +0.5 on a 1-credit wager', () => {
+test('Beginner: base win +2 on a 1-credit wager (2x)', () => {
   const h = beginnerHand('pullback_long', 1, 1);
   E.afterReveal(h); assert.equal(E.color(h), 'green');
-  E.fold(h); assert.equal(h.net, 0.5); assert.equal(h.returned, 1.5);
+  E.fold(h); assert.equal(h.net, 2); assert.equal(h.returned, 3);
 });
 
-test('Beginner: green Hit stacks to a strict +1.0 profit cap', () => {
+test('Beginner: green Hit doubles +2 -> +4, then +5 cap', () => {
   const h = beginnerHand('pullback_long', 1, 1);
-  E.afterReveal(h); assert.equal(E.profitFor(h), 0.5);
-  E.hit(h); E.afterReveal(h); // second green leg reaches the +1.0 cap -> auto max win
-  assert.ok(h.settled); assert.ok(h.net <= 1); assert.equal(h.net, 1);
+  E.afterReveal(h); assert.equal(E.profitFor(h), 2);
+  E.hit(h); E.afterReveal(h);
+  assert.equal(h.phase, 'decide'); assert.equal(E.profitFor(h), 4);
+  E.hit(h); E.afterReveal(h); // 8 -> capped +5, auto max win
+  assert.equal(h.outcome, 'max'); assert.equal(h.net, 5);
 });
 
 test('Beginner: red Fold = -0.5, red Hit bust = -1.0', () => {
@@ -288,9 +297,9 @@ test('debrief gives Fold/Hit discipline feedback', () => {
   assert.match(E.debrief(h).find(d => d.key === 'discipline').text, /Disciplined cut/);
   h = handWith(flat(96).concat(flat(94)), 1, 5); E.afterReveal(h); E.hit(h); E.afterReveal(h);
   assert.match(E.debrief(h).find(d => d.key === 'discipline').text, /cost the full 5-credit wager/);
-  h = handWith(flat(104).concat(flat(99)), 1, 5); E.afterReveal(h); E.hit(h); E.afterReveal(h);
+  h = handWith(flat(104).concat(flat(99)), 1, 1); E.afterReveal(h); E.hit(h); E.afterReveal(h);
   assert.match(E.debrief(h).find(d => d.key === 'discipline').text, /breakeven stop protected/);
-  h = handWith(ramp(12, 100, 1), 1, 5); E.afterReveal(h); E.fold(h);
+  h = handWith(ramp(12, 100, 1), 1, 1); E.afterReveal(h); E.fold(h);
   assert.match(E.debrief(h).find(d => d.key === 'win').text, /Clean win/);
   for (const x of [h]) assert.ok(E.debrief(x).length <= 3);
 });
@@ -383,4 +392,56 @@ test('Skip · Noise: zero credit delta, smart-skip detection on chop/extended, n
   const skipFn = html.slice(html.indexOf('function skipNoise(){'), html.indexOf("el('skipnoise').onclick"));
   assert.doesNotMatch(skipFn, /applyHalf/);
   assert.match(skipFn, /deal\(\)/);
+});
+
+// ---------- 2x payout, doubling Hits, +5 max profit cap ----------
+test('2x base win and doubling per green Hit, capped at +5, for wagers 1..5', () => {
+  const expect = { 1: [2, 4, 5], 2: [4, 5, 5], 3: [5, 5, 5], 4: [5, 5, 5], 5: [5, 5, 5] };
+  for (const w of [1, 2, 3, 4, 5]) {
+    for (let k = 1; k <= 3; k++) {
+      const h = handWith(ramp(48, 100, 1), 1, w);
+      E.afterReveal(h);
+      for (let leg = 2; leg <= k && !h.settled; leg++) { E.hit(h); E.afterReveal(h); }
+      const want = expect[w][k - 1];
+      if (!h.settled) E.fold(h);
+      assert.equal(h.net, want, `wager ${w} green legs ${k}`);
+      assert.equal(h.returned, w + want);
+      assert.ok(h.net <= 5);
+    }
+  }
+});
+
+test('wagers 3, 4, 5 auto-settle at the +5 cap on the first green card', () => {
+  for (const w of [3, 4, 5]) {
+    const h = handWith(flat(104), 1, w);
+    E.afterReveal(h);
+    assert.equal(h.outcome, 'max', 'wager ' + w); assert.equal(h.net, 5);
+  }
+  for (const w of [1, 2]) {
+    const h = handWith(flat(104), 1, w);
+    E.afterReveal(h);
+    assert.equal(h.phase, 'decide', 'wager ' + w);
+  }
+});
+
+test('free wager (0) keeps +1 per hand with no penalty under the 2x rules', () => {
+  let h = handWith(flat(104), 1, 0); E.afterReveal(h); E.fold(h); assert.equal(h.net, 1);
+  h = handWith(flat(96), 1, 0); E.afterReveal(h); E.fold(h); assert.equal(h.net, 1);
+});
+
+test('loss rules unchanged: red Fold halves, red Hit bust, green Hit reversal = breakeven', () => {
+  for (const w of [1, 2, 3, 4, 5]) {
+    let h = handWith(flat(96), 1, w); E.afterReveal(h); E.fold(h); assert.equal(h.net, -w / 2);
+    h = handWith(flat(96).concat(flat(94)), 1, w); E.afterReveal(h); E.hit(h); E.afterReveal(h); assert.equal(h.net, -w);
+  }
+  const h = handWith(flat(104).concat(flat(99)), 1, 1);
+  E.afterReveal(h); E.hit(h); E.afterReveal(h);
+  assert.equal(h.outcome, 'breakeven'); assert.equal(h.net, 0); assert.equal(h.returned, 1);
+});
+
+test('no UI or engine copy still mentions 0.5x wins or +7.5', () => {
+  const html = read('games', 'hit-or-fold.html'), eng = read('games', 'hit-or-fold-engine.js');
+  assert.match(html, /WIN PAYS 2× · HITS DOUBLE · MAX \+5 CAP · FOLD HALVES LOSS/);
+  assert.doesNotMatch(html, /0\.5×|\+7\.5|\+1\.5×/);
+  assert.doesNotMatch(eng, /PROFIT_CAP_X|capX/);
 });
