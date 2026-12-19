@@ -143,7 +143,7 @@ function loadTradePortal() {
   if (base.pathname.endsWith('index.html')) base.pathname = base.pathname.slice(0, -'index.html'.length);
   const s = document.createElement('script');
   s.id = 'tp-desktop-script';
-  s.src = new URL('assets/tradeportal-desktop.js?v=2', base).href;
+  s.src = new URL('assets/tradeportal-desktop.js?v=3', base).href;
   (document.head || document.documentElement).appendChild(s);
 }
 

@@ -2299,7 +2299,8 @@
       try {
         var result = await exportCatalog.open(p.id, browser, function (url) { window.open(url, "_blank", "noopener,noreferrer"); });
         if (!result.ok) throw new Error(result.error);
-        if (!embedded) exportMessage("Platform opened in a new tab. Download the CSV and return here to choose it.");
+        if (embedded) doc.dispatchEvent(new CustomEvent("tsc-journal-export-ready", { detail: { id: p.id } }));
+        else exportMessage("Platform opened in a new tab. Download the CSV and return here to choose it.");
       } catch (err) {
         if (embedded) {
           doc.dispatchEvent(new CustomEvent("tsc-journal-export-guide", { detail: null }));

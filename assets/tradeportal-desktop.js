@@ -2488,7 +2488,10 @@
     exportGuide.appendChild(exportCopy);
     exportGuide.appendChild(exportReturn);
     host.appendChild(exportGuide);
+    var exportGuideId = null;
     function setExportGuide(platform) {
+      exportGuideId = platform ? platform.id : null;
+      exportReturn.disabled = !!platform;
       exportGuide.hidden = !platform;
       exportLabel.textContent = platform ? platform.tabName + " · Export trades" : "";
       exportSteps.textContent = platform ? platform.steps : "";
@@ -2499,10 +2502,26 @@
       var platform = catalog && event.detail && catalog.get(event.detail.id);
       setExportGuide(platform && platform.url ? platform : null);
     });
+    // Wait for the opening and maximizing IPC commands to finish before the
+    // user can return. Refresh the renderer even if a native notification is late.
+    document.addEventListener("tsc-journal-export-ready", function (event) {
+      var id = event.detail && event.detail.id;
+      if (!id || id !== exportGuideId) return;
+      Promise.resolve(api.getState()).then(function (s) {
+        if (exportGuideId !== id) return;
+        paint(s);
+        exportReturn.disabled = false;
+      }, function () {
+        if (exportGuideId === id) exportReturn.disabled = false;
+      });
+    });
     exportReturn.addEventListener("click", function () {
+      if (exportReturn.disabled || !exportGuideId) return;
       exportReturn.disabled = true;
       Promise.resolve(leave()).then(function () {
         document.dispatchEvent(new CustomEvent("tsc-journal-export-return"));
+      }, function () {
+        exportSteps.textContent = "Couldn't return to the Journal. Please try again.";
       }).finally(function () { exportReturn.disabled = false; });
     });
 
@@ -2842,6 +2861,8 @@
       savedLayouts: []
     };
     var tradeOpen = false;
+    var leavingTrade = false;
+    var lastStateRevision = -1;
     try { tradeOpen = sessionStorage.getItem(TRADE_OPEN_KEY) === "1"; } catch (e) {}
     var activeDrawer = null; // null | "add" | "save"
     var savedCurrent = null;
@@ -3339,9 +3360,9 @@
       if (!f) return;
       var chain = Promise.resolve();
       if (f.tabId) chain = chain.then(function () { return api.closeTab(f.tabId); });
-      if (f.prevActiveTabId && f.prevActiveTabId !== f.tabId) {
+      if (!leavingTrade && f.prevActiveTabId && f.prevActiveTabId !== f.tabId) {
         chain = chain.then(function () {
-          if (state.tabs.some(function (t) { return t.id === f.prevActiveTabId; })) return api.activateTab(f.prevActiveTabId);
+          if (!leavingTrade && state.tabs.some(function (t) { return t.id === f.prevActiveTabId; })) return api.activateTab(f.prevActiveTabId);
         });
       }
       chain.then(function (r) {
@@ -4500,6 +4521,12 @@
       if (next && typeof next === "object") {
         var s = next.state && typeof next.state === "object" ? next.state : next;
         if (Array.isArray(s.tabs)) {
+          // Native snapshots may arrive both as an IPC response and as a
+          // broadcast. Never let a stale open snapshot undo a newer hide.
+          if (Number.isInteger(s.revision)) {
+            if (s.revision < lastStateRevision) return;
+            lastStateRevision = s.revision;
+          }
           var prevActive = state.activeTabId;
           state = {
             tabs: s.tabs,
@@ -4512,7 +4539,7 @@
             savedLayouts: Array.isArray(s.savedLayouts) ? s.savedLayouts : state.savedLayouts
           };
           if (state.ratios) liveRatios = { col: state.ratios.col, leftRow: state.ratios.leftRow, rightRow: state.ratios.rightRow };
-          if (state.workspaceVisible && (state.activeTabId !== prevActive || !tradeOpen)) setTradeOpen(true);
+          if (!leavingTrade && state.workspaceVisible && (state.activeTabId !== prevActive || !tradeOpen)) setTradeOpen(true);
         }
       }
 
@@ -4539,12 +4566,25 @@
       setTradeOpen(true);
       Promise.resolve(api.showWorkspace()).then(paint, function () { paint(); });
     }
-    function leave() {
-      setExportGuide(null);
-      if (!tradeOpen && !state.workspaceVisible) return;
+    async function leave() {
+      // Always ask the native host to hide. The local snapshot may still
+      // describe the state before the workspace finished opening.
+      leavingTrade = true;
       setTradeOpen(false);
       closeDrawer();
-      return Promise.resolve(api.hideTabs()).then(paint, function () { paint(); });
+      paint();
+      try {
+        var result = await api.hideTabs();
+        if (!result || result.ok === false) throw new Error("Could not hide trading workspace.");
+        setTradeOpen(false);
+        paint(result);
+        setExportGuide(null);
+      } catch (err) {
+        // A failed IPC must not pretend the broker web contents were hidden.
+        setTradeOpen(true);
+        paint();
+        throw err;
+      } finally { leavingTrade = false; }
     }
     tradeWorkspace = { enter: enter, leave: leave, isOpen: function () { return tradeOpen; } };
 

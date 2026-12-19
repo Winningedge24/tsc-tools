@@ -155,9 +155,15 @@ async function run({app,workspace,openReplay,service,init}){
   await wait(workspace,"!document.getElementById('jw-export-open').hidden && document.getElementById('jw-export-steps').textContent.includes('Trades')");
   await capture(workspace,'09-journal-platform-picker');
   await workspace.webContents.executeJavaScript("document.getElementById('jw-export-open').click()");
-  await wait(workspace,"window.tscTradePortal.browser.getState().then(x=>x.workspaceVisible && x.tabs.some(t=>t.platformKey==='topstepx' && x.maximizedTabId===t.id) && !document.getElementById('tp-ws-export-guide').hidden && !document.getElementById('smart-import-dialog').open)");
+  await wait(workspace,"window.tscTradePortal.browser.getState().then(x=>x.workspaceVisible && x.tabs.some(t=>t.platformKey==='topstepx' && x.maximizedTabId===t.id) && !document.getElementById('tp-browser-host').hidden && !document.getElementById('tp-ws-export-guide').hidden && !document.querySelector('#tp-ws-export-guide button').disabled && !document.getElementById('smart-import-dialog').open)");
   await workspace.webContents.executeJavaScript("document.querySelector('#tp-ws-export-guide button').click()");
-  await wait(workspace,"document.getElementById('smart-import-dialog').open && document.getElementById('tp-browser-host').hidden && window.tscTradePortal.browser.getState().then(x=>!x.workspaceVisible)");
+  try {
+    await wait(workspace,"document.getElementById('smart-import-dialog').open && document.getElementById('tp-browser-host').hidden && window.tscTradePortal.browser.getState().then(x=>!x.workspaceVisible)");
+  } catch (err) {
+    console.error("Journal export return diagnostic",await workspace.webContents.executeJavaScript("window.tscTradePortal.browser.getState().then(state=>({state,dialogOpen:document.getElementById('smart-import-dialog').open,hostHidden:document.getElementById('tp-browser-host').hidden,guideHidden:document.getElementById('tp-ws-export-guide').hidden,returnDisabled:document.querySelector('#tp-ws-export-guide button').disabled}))"));
+    await capture(workspace,'09b-journal-export-return-failure');
+    throw err;
+  }
   assert.equal(await workspace.webContents.executeJavaScript("document.getElementById('account-bar').textContent"),accountBeforeExport,'Export navigation must preserve the journal selection');
   assert.equal(await workspace.webContents.executeJavaScript("document.getElementById('jw-export-platform').value"),'topstepx','Return should preserve the export provider');
   await workspace.webContents.executeJavaScript("window.tscTradePortal.browser.getState().then(x=>Promise.all(x.tabs.filter(t=>t.platformKey==='topstepx').map(t=>window.tscTradePortal.browser.closeTab(t.id))))");
