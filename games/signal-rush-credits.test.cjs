@@ -22,27 +22,30 @@ function loadWallet(storage) {
 }
 const fresh = () => loadWallet(makeStorage());
 
-test('wrong read deducts 5 and returns exactly 5 to the bank', () => {
+test('wrong read deducts 2 and returns exactly 2 to the bank', () => {
   const w = fresh();
   w.earn(12);
   const r = w.settle({ stamp: 1, reward: 0, wrong: true });
-  assert.equal(r.penalty, 5); assert.equal(r.returned, 5); assert.equal(w.get(), 7);
-  assert.equal(w.state().bankReturned, 5);
+  assert.equal(r.penalty, 2); assert.equal(r.returned, 2); assert.equal(w.get(), 10);
+  assert.equal(w.state().bankReturned, 2);
 });
 
 test('penalty clamps at the balance and never goes below 0', () => {
   const w = fresh();
   w.earn(3);
   let r = w.settle({ stamp: 1, reward: 0, wrong: true });
-  assert.equal(r.penalty, 3); assert.equal(w.get(), 0); assert.equal(w.state().bankReturned, 3);
+  assert.equal(r.penalty, 2); assert.equal(w.get(), 1);
+  r = w.settle({ stamp: 3, reward: 0, wrong: true });
+  assert.equal(r.penalty, 1); assert.equal(w.get(), 0); assert.equal(w.state().bankReturned, 3);
   r = w.settle({ stamp: 2, reward: 0, wrong: true });
   assert.equal(r.penalty, 0); assert.equal(w.get(), 0); assert.equal(w.state().bankReturned, 3);
 });
 
-test('reward is credited before the penalty on a wrong read with a winning trade', () => {
+test('a wrong read earns no trade-win reward and loses 2', () => {
   const w = fresh();
+  w.earn(5);
   const r = w.settle({ stamp: 1, reward: 1, wrong: true });
-  assert.equal(r.penalty, 1); assert.equal(w.get(), 0);
+  assert.equal(r.reward, 0); assert.equal(r.penalty, 2); assert.equal(w.get(), 3);
 });
 
 test('correct read keeps its reward and takes no penalty', () => {
@@ -56,7 +59,7 @@ test('replaying a scored chart cannot double-deduct or double-credit', () => {
   w.earn(10);
   w.settle({ stamp: 42, reward: 0, wrong: true });
   const again = w.settle({ stamp: 42, reward: 2, wrong: false });
-  assert.equal(again.repeat, true); assert.equal(w.get(), 5); assert.equal(w.state().bankReturned, 5);
+  assert.equal(again.repeat, true); assert.equal(w.get(), 8); assert.equal(w.state().bankReturned, 2);
   assert.equal(w.isScored(42), true);
 });
 
@@ -65,9 +68,9 @@ test('balance, bank and scored charts persist across reloads', () => {
   const a = loadWallet(storage);
   a.earn(9); a.settle({ stamp: 7, reward: 0, wrong: true });
   const b = loadWallet(storage);
-  assert.equal(b.get(), 4); assert.equal(b.state().bankReturned, 5);
+  assert.equal(b.get(), 7); assert.equal(b.state().bankReturned, 2);
   assert.equal(b.settle({ stamp: 7, reward: 0, wrong: true }).repeat, true);
-  assert.equal(b.get(), 4);
+  assert.equal(b.get(), 7);
 });
 
 test('legacy Signal Rush practice credits seed the shared wallet once', () => {
