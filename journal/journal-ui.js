@@ -2592,9 +2592,16 @@
     csvNativeId="";
     if(nativeId)autoSeen.add(nativeId);
     doc.getElementById("csv-dialog").close();
-    if(nativeId && downloads)downloads.dismiss(nativeId).then(receiveDownloadStatus).catch(function(){showSaveError("Trades saved. Dismiss the completed report from the inbox.");});
-    showSaved(importMessage(plan));
-    announce(importMessage(plan));
+    if(nativeId && downloads){
+      // The user confirmed this pending download and the trades are saved: safely remove the downloaded CSV.
+      var finish=typeof downloads.complete==="function"?downloads.complete:downloads.dismiss;
+      Promise.resolve(finish.call(downloads,nativeId)).then(function(done){
+        receiveDownloadStatus(done && done.status ? done.status : done);
+        if(done && done.deleted){var cleaned=importMessage(plan)+" · CSV cleaned up";showSaved(cleaned);announce(cleaned);}
+        else {showSaved(importMessage(plan));announce(importMessage(plan));}
+      }).catch(function(){showSaved(importMessage(plan));announce(importMessage(plan));showSaveError("Trades saved. Dismiss the completed report from the inbox.");});
+    }
+    if(!(nativeId && downloads)){showSaved(importMessage(plan));announce(importMessage(plan));}
     var active=plan.batches.find(function(batch){return batch.id===activeAccount && batch.added;});
     if(active){var trade=active.journal.trades[active.journal.trades.length-1];if(trade){focusMonth(trade.tradedAt);render();}}
     processDownloadInbox();
@@ -2682,14 +2689,22 @@
         var plan=smartImport.plan(window.localStorage,parsed,ids,registry(),accounts,api);
         var result=commitCsv(plan);
         if(!result.ok){showSaveError(result.error);continue;}
-        await downloads.dismiss(ref.id).then(receiveDownloadStatus);
+        // Trades are persisted: safely delete the downloaded CSV (dismiss kept the file).
+        var cleanedUp=false;
+        if(typeof downloads.complete==="function"){
+          var done=await downloads.complete(ref.id);
+          cleanedUp=!!(done && done.deleted);
+          receiveDownloadStatus(done && done.status ? done.status : done);
+        }else{
+          await downloads.dismiss(ref.id).then(receiveDownloadStatus);
+        }
         if(target){
-          var message=autoImportMessage(plan,target);
+          var message=autoImportMessage(plan,target)+(cleanedUp?" · CSV cleaned up":"");
           if(target.journalId!==activeAccount && plan.batches.some(function(b){return b.id===target.journalId;}))switchAccount(target.journalId);
           showSaved(message);announce(message);
           doc.dispatchEvent(new CustomEvent("tsc-journal-auto-imported",{detail:{message:message,journalId:target.journalId,journalName:target.journalName||"",added:plan.added,skipped:plan.skipped}}));
         }else{
-          showSaved(importMessage(plan));announce(importMessage(plan));
+          showSaved(importMessage(plan)+(cleanedUp?" · CSV cleaned up":""));announce(importMessage(plan)+(cleanedUp?" · CSV cleaned up":""));
         }
       }
     }catch(err){showSaveError("A downloaded report needs review. Open Import trades.");}

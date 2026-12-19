@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
     setEnabled: enabled => ipcRenderer.invoke('tsc:journal-downloads-enable', enabled === true),
     read: id => ipcRenderer.invoke('tsc:journal-downloads-read', typeof id === 'string' ? id.slice(0,32) : ''),
     dismiss: id => ipcRenderer.invoke('tsc:journal-downloads-dismiss', typeof id === 'string' ? id.slice(0,32) : ''),
+    complete: id => ipcRenderer.invoke('tsc:journal-downloads-complete', typeof id === 'string' ? id.slice(0,32) : ''),
     exportStart: intent => ipcRenderer.invoke('tsc:journal-export-start', intent && typeof intent === 'object' ? {
       platformKey: typeof intent.platformKey === 'string' ? intent.platformKey.slice(0, 40) : '',
       tabId: typeof intent.tabId === 'string' ? intent.tabId.slice(0, 64) : '',

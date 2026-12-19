@@ -198,17 +198,24 @@ async function run({app,workspace,openReplay,service,init}){
   await workspace.webContents.executeJavaScript("document.getElementById('csv-save').click()");
   await wait(workspace,"window.tscTradePortal.journalDownloads.status().then(x=>x.pending.length===0 && JSON.parse(localStorage.getItem('tsc-journal-account-v1:topstep')).trades.length===1)");
   await wait(workspace,"JSON.parse(localStorage.getItem('tsc-journal-account-v1:apex')).trades.length===1");
+  const userData=app.getPath('userData');
+  // A pending download confirmed manually is imported, then its unchanged CSV is safely removed from disk.
+  assert.equal(require('node:fs').existsSync(path.join(userData,'smart-first.csv')),false,'Manually imported download CSV must be cleaned up');
   await exportReport('smart-repeat.csv',firstReport);
   await wait(workspace,"document.getElementById('save-confirm').textContent.includes('2 duplicates skipped')");
   await wait(workspace,"window.tscTradePortal.journalDownloads.status().then(x=>x.pending.length===0)");
+  assert.equal(require('node:fs').existsSync(path.join(userData,'smart-repeat.csv')),false,'Auto-imported duplicate download CSV must be cleaned up');
   await exportReport('smart-new.csv',[csvHeader,csvRow('smoke-3','TSC-123')].join('\n'));
   await wait(workspace,"JSON.parse(localStorage.getItem('tsc-journal-account-v1:topstep')).trades.length===2");
   await wait(workspace,"window.tscTradePortal.journalDownloads.status().then(x=>x.pending.length===0)");
+  assert.equal(require('node:fs').existsSync(path.join(userData,'smart-new.csv')),false,'Auto-imported download CSV must be cleaned up');
   // Without an active export started from a journal, an unlabelled TopstepX report stays queued.
   await workspace.webContents.executeJavaScript("localStorage.removeItem('tsc-journal-export-target-v1')");
   const unlabelled=[csvHeader.replace('AccountName,',''),csvRow('smoke-4','').replace('smoke-4,,','smoke-4,')].join('\n');
   await exportReport('smart-unlabelled.csv',unlabelled);
   await wait(workspace,"window.tscTradePortal.journalDownloads.status().then(x=>x.pending.length===1)");
+  // Unimported (still queued) downloads stay untouched on disk.
+  assert.equal(require('node:fs').existsSync(path.join(userData,'smart-unlabelled.csv')),true,'Unimported download CSV must stay on disk');
   const smartImport=await workspace.webContents.executeJavaScript(`(async()=>{
     const x=await window.tscTradePortal.journalDownloads.status();
     const read=id=>JSON.parse(localStorage.getItem('tsc-journal-account-v1:'+id)).trades.length;
