@@ -59,19 +59,10 @@
 @keyframes rushTitle{from{transform:translateY(18px) scale(.93);opacity:0}}
 @media(prefers-reduced-motion:reduce){#rush *{animation:none!important}}
 
-/* TradePortal dark theme for desktop TP/SL settings and leaderboard */
-html.tp-desktop #rush #rush-settings{background:#13172d;color:#e3e5f7;border-color:rgba(139,92,246,.38)}
-html.tp-desktop #rush #rush-settings:hover:enabled{border-color:#a78bfa}
-html.tp-desktop #rush-settings-dialog{background:#101325;color:#e8eaf6;border-color:rgba(139,92,246,.38);box-shadow:0 24px 70px #000c,0 0 0 1px rgba(34,211,238,.12)}
-html.tp-desktop #rush-settings-dialog h2{color:#f1f2fb}
-html.tp-desktop #rush-settings-dialog p{color:#a5a9d6}
-html.tp-desktop #rush-settings-dialog label{color:#dfe2f7}
-html.tp-desktop #rush-settings-dialog label span{color:#9ea3cf}
-html.tp-desktop #rush-settings-dialog input{background:#0b0d1a;color:#f1f2fb;border-color:rgba(139,92,246,.35)}
-html.tp-desktop #rush-settings-dialog input:focus{outline-color:#8b5cf6}
-html.tp-desktop #rush-settings-dialog button{background:#171a36;color:#e3e5f7;border-color:rgba(139,92,246,.35)}
-html.tp-desktop #rush-settings-dialog button:hover{border-color:#a78bfa}
-html.tp-desktop #rush-settings-dialog #rush-settings-save{background:linear-gradient(90deg,#4f46e5,#9333ea);border-color:rgba(167,139,250,.6);color:#fff}
+/* TradePortal dark theme for the desktop fixed TP/SL pill and leaderboard */
+#rush .rush-tpsl-pill{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;background:#13172d;color:#c9cdee;border:1px solid rgba(139,92,246,.4);font:700 13px system-ui;letter-spacing:.01em;white-space:nowrap;cursor:default}
+#rush .rush-tpsl-pill b{color:#22d3ee;font-weight:800}
+html:not(.tsc-desktop) #rush .rush-tpsl-pill{display:none}
 #rush .lb{margin:6px 0 18px;border:1px solid rgba(139,92,246,.28);border-radius:16px;background:#0e1124;overflow:hidden}
 #rush .lb-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid rgba(139,92,246,.2);background:linear-gradient(90deg,rgba(79,70,229,.18),rgba(147,51,234,.10))}
 #rush .lb-head h2{margin:0;font-size:17px;color:#f1f2fb;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
@@ -95,23 +86,6 @@ html.tp-desktop #rush-settings-dialog #rush-settings-save{background:linear-grad
 #rush .lb-empty{padding:18px 16px;color:#a5a9d6;font-size:13.5px;background:#0e1124}
 #rush .lb-foot{padding:9px 16px;color:#8d92bb;font-size:12px;border-top:1px solid rgba(139,92,246,.16);background:#0e1124}
 html:not(.tsc-desktop) #rush-leaderboard{display:none}
-#rush #rush-settings{padding:8px 12px;border-radius:10px;background:#18263c;color:#d6caff;border:1px solid #40516b;font-size:14px}
-#rush .rush-tpsl-note{color:#a4afc7;font-size:13px}
-#rush-settings-dialog{margin:auto;border:1px solid #354b46;border-radius:16px;padding:0;background:#10191b;color:#e3eeeb;max-width:380px;width:calc(100% - 32px);box-shadow:0 24px 70px #000a}
-#rush-settings-dialog::backdrop{background:#000a}
-#rush-settings-dialog form{padding:20px;display:grid;gap:14px;font:14px system-ui}
-#rush-settings-dialog h2{margin:0;font-size:19px;color:#e3eeeb}
-#rush-settings-dialog p{margin:0;color:#a9bcb7;line-height:1.45}
-#rush-settings-dialog label{display:grid;gap:6px;font-weight:600;color:#d6e4e0}
-#rush-settings-dialog label span{font-weight:500;color:#92a7a3;font-size:12.5px}
-#rush-settings-dialog input{background:#0b1315;color:#e3eeeb;border:1px solid #354b46;border-radius:9px;padding:10px 12px;font:600 15px system-ui;width:100%;box-sizing:border-box}
-#rush-settings-dialog input:focus{outline:2px solid #2bb98c;outline-offset:1px}
-#rush-settings-dialog .rush-settings-error{color:#ff9a9a;min-height:18px}
-#rush-settings-dialog .rush-settings-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-#rush-settings-dialog button{cursor:pointer;border-radius:10px;font:700 14px system-ui;padding:10px 14px;border:1px solid #354b46;background:#1a2826;color:#dcebe6}
-#rush-settings-dialog #rush-settings-save{background:#0f5c46;border-color:#1f8a68;color:#d9fff1}
-#rush-settings-dialog #rush-settings-reset{margin-right:auto}
-html:not(.tsc-desktop) #rush-settings{display:none}
 </style><script defer src="history.js?v=11"></script></head>
 <body data-page="games">
   <a class="skip" href="#content">Skip to content</a>
@@ -155,7 +129,7 @@ html:not(.tsc-desktop) #rush-settings{display:none}
   </header>
   <div class="nav-backdrop" id="nav-backdrop" hidden></div>
   <main class="wrap" id="content"><div id="rush"><div class="arena">
-<div class="row"><a href="./">← All games</a><small id="rush-mode">Connecting…</small><button type="button" id="rush-settings" aria-haspopup="dialog" aria-controls="rush-settings-dialog" title="Take profit and stop loss settings">⚙ Settings · TP <span id="rush-tp-label">8</span> / SL <span id="rush-sl-label">8</span></button></div>
+<div class="row"><a href="./">← All games</a><small id="rush-mode">Connecting…</small><span class="rush-tpsl-pill" id="rush-tpsl-pill" title="Fixed take profit and stop loss for every trade">🔒 <b>25 pt TP / 25 pt SL</b> · 1:1</span></div>
 <div class="row"><h1>TSC <em>Arcade</em></h1><div class="numbers">
 <b>Score <span id="rush-score">0</span></b><b>Credits ✦ <span id="rush-credits">0</span></b><b>🔥 <span id="rush-streak">0</span></b></div></div>
 <section id="rush-intro">
@@ -181,17 +155,10 @@ html:not(.tsc-desktop) #rush-settings{display:none}
 <div class="lb-empty" id="rush-lb-empty" hidden></div><div class="lb-foot" id="rush-lb-foot"></div></section>
 <details><summary>Scoring &amp; trade rules · Best streak <span id="rush-best">0</span></summary>
 <p>Read 36 candles, then reveal 12. A correct read scores 100 points and one credit. A winning trade earns another 50 points and one credit. Practice credits stay on this device and are shared across the desktop app. In the desktop app, a wrong read loses 5 credits (or whatever is left, down to 0), and those credits return to the coin bank. Account credits share a global supply of 121,626.</p>
-<p>Gold dots mark local highs and lows. Uptrend looks for a long at the previous EMA from above. Downtrend looks for a short from below. Noise skips the trade. The target and stop are each 8 points (1R) away unless you change them in ⚙ Settings. If both are touched in one bar the stop takes priority. On the entry candle a target requires a confirming close.</p>
+<p>Gold dots mark local highs and lows. Uptrend looks for a long at the previous EMA from above. Downtrend looks for a short from below. Noise skips the trade. In the desktop app, the target and stop are fixed at 25 points each (1:1), so every trade risks 25 points to make 25. If both are touched in one bar the stop takes priority. On the entry candle a target requires a confirming close.</p>
 <p>Trade win rate uses wins divided by wins plus losses. Open trades and missed entries are excluded. Accuracy measures all chart reads. Historical replay excludes fees and slippage. Each account scores a start time once.</p></details>
 </div></div></main>
-<dialog id="rush-settings-dialog" aria-labelledby="rush-settings-title"><form method="dialog" id="rush-settings-form" novalidate>
-<h2 id="rush-settings-title">Trade settings</h2>
-<p>Set the take profit and stop loss used for every simulated trade. Values are in index points from the entry (MNQ moves in 0.25 steps). Changes apply from the next chart.</p>
-<label>Take profit (points)<input id="rush-tp-input" type="number" inputmode="decimal" min="0.25" max="500" step="0.25" required><span>Default 8 points</span></label>
-<label>Stop loss (points)<input id="rush-sl-input" type="number" inputmode="decimal" min="0.25" max="500" step="0.25" required><span>Default 8 points</span></label>
-<p class="rush-settings-error" id="rush-settings-error" role="alert"></p>
-<div class="rush-settings-actions"><button type="button" id="rush-settings-reset">Reset to 8 / 8</button><button type="button" id="rush-settings-cancel">Cancel</button><button type="submit" id="rush-settings-save">Save</button></div>
-</form></dialog><script>
+<script>
 
 (()=>{
 'use strict';
@@ -205,12 +172,11 @@ let stats=initial(), chart, cloud, key, ready=false, epoch=0, authId, frame, rev
 let data=[],pool=[],source='';
 const desktop=document.documentElement.classList.contains('tsc-desktop');
 const wallet=()=>desktop?window.TscCredits:null;
-const TPSL_KEY='tsc-rush-tpsl-v1',TP_DEFAULT=8,TP_MIN=0.25,TP_MAX=500;
-function validPoints(v){v=Number(v);if(!isFinite(v)||v<TP_MIN||v>TP_MAX)return null;return Math.round(v*4)/4}
-function loadTpSl(){try{const s=JSON.parse(localStorage.getItem(TPSL_KEY)||'null');const tp=validPoints(s?.tp),sl=validPoints(s?.sl);if(tp&&sl)return {tp,sl}}catch{}return {tp:TP_DEFAULT,sl:TP_DEFAULT}}
-let tpsl=desktop?loadTpSl():{tp:TP_DEFAULT,sl:TP_DEFAULT};
-function paintTpSl(){const a=el('tp-label'),b=el('sl-label');if(a)a.textContent=tpsl.tp;if(b)b.textContent=tpsl.sl}
-paintTpSl();
+// Fixed beginner rules in the desktop app: 25 pt TP / 25 pt SL (1:1). No custom TP/SL settings.
+// Any stale custom TP/SL saved under the old key is removed and ignored.
+const RUSH_FIXED_TP=25,RUSH_FIXED_SL=25,WEB_TP_SL=8,LEGACY_TPSL_KEY='tsc-rush-tpsl-v1';
+if(desktop)try{localStorage.removeItem(LEGACY_TPSL_KEY)}catch{}
+const tpsl=Object.freeze(desktop?{tp:RUSH_FIXED_TP,sl:RUSH_FIXED_SL}:{tp:WEB_TP_SL,sl:WEB_TP_SL});
 function nextChart(){
  if(!pool.length){
    let run=0;
@@ -364,23 +330,24 @@ function finish(){
  const rr=result.tp&&result.sl?(result.tp/result.sl):1,rrText=(Math.round(rr*100)/100)+'R';
  const outcomeText={win:'Target hit · +'+rrText,loss:'Stop hit · −1R',open:'Unresolved after 12 bars',none:'No entry'}[outcome];
  el('coach').textContent=explanation+' '+(result.entry!=null?(pick>0?'Long':'Short')+' at '+fmt(result.entry)+'. ':'')+outcomeText+'.';
- el('status').textContent=result.repeat?'Replay · already scored':outcomeText;el('next').hidden=false;refreshStats().catch(()=>{});el('hint').hidden=true;if(el('settings'))el('settings').disabled=false;window.rushLeaderboard?.();
+ el('status').textContent=result.repeat?'Replay · already scored':outcomeText;el('next').hidden=false;refreshStats().catch(()=>{});el('hint').hidden=true;window.rushLeaderboard?.();
 }
 async function answer(pick){
  if(!ready)return;
- lock(true);el('menu').disabled=true;const token=epoch;if(el('settings'))el('settings').disabled=true;
+ lock(true);el('menu').disabled=true;const token=epoch;
  el('status').textContent='REPLAY';
  try{
    const windowData={time:chart.bars[0].time,marks:chart.marks.map(m=>m.bar+1),
      bars:chart.bars.map(b=>[b.open,b.high,b.low,b.close])};
    const rules={...tpsl},stamp=chart.bars[0].time;
    chart.rules=rules;
-   let response;
+   let response,legacyFallback=false;
    if(cloud&&desktop){
      response=await cloud.rpc('signal_rush_csv_v2',{p_window:windowData,p_pick:pick,p_tp:rules.tp,p_sl:rules.sl});
      if(response.error&&/signal_rush_csv_v2|PGRST202|schema cache/i.test(String(response.error.message||'')+String(response.error.code||''))){
        // Migration not applied yet: fall back to the original 8/8 server rules.
        response=await cloud.rpc('signal_rush_csv',{p_window:windowData,p_pick:pick});
+       legacyFallback=true;
        if(!response.error&&response.data)response.data={...response.data,tp:8,sl:8};
      }
    }else response=cloud?await cloud.rpc('signal_rush_csv',{p_window:windowData,p_pick:pick}):{data:simulate(chart,pick,rules)};
@@ -388,6 +355,8 @@ async function answer(pick){
    if(token!==epoch)return;
    if(response.error)throw response.error;
    result={tp:rules.tp,sl:rules.sl,...response.data};
+   // Desktop rules are locked at 25/25: ignore any TP/SL echoed back from an older receipt.
+   if(desktop&&!legacyFallback)result={...result,tp:RUSH_FIXED_TP,sl:RUSH_FIXED_SL};
    if(result.repeat)result={...simulate(chart,pick),repeat:true,reward:0};
    const time=performance.now();
    function reveal(now){
@@ -397,7 +366,7 @@ async function answer(pick){
    }
    frame=requestAnimationFrame(reveal);
  }catch{
-   el('status').textContent='Retry';el('coach').textContent='Could not confirm this read. Retry to recover the result.';lock(false);el("menu").disabled=false;if(el('settings'))el('settings').disabled=false;
+   el('status').textContent='Retry';el('coach').textContent='Could not confirm this read. Retry to recover the result.';lock(false);el("menu").disabled=false;
  }
 }
 async function connect(user,client){
@@ -548,23 +517,6 @@ if(wallet()){wallet().onChange(()=>{if(authId!==undefined)renderStats()});window
  window.addEventListener('online',refresh);window.addEventListener('offline',refresh);
  document.addEventListener('tsc-auth',()=>setTimeout(refresh,1800));
  setTimeout(refresh,1700);
-})();
-(function settingsPanel(){
- const dialog=document.getElementById('rush-settings-dialog'),button=el('settings');
- if(!dialog||!button||!desktop)return;
- const tp=el('tp-input'),sl=el('sl-input'),err=el('settings-error');
- button.onclick=()=>{tp.value=tpsl.tp;sl.value=tpsl.sl;err.textContent='';dialog.showModal();tp.focus()};
- el('settings-cancel').onclick=()=>dialog.close();
- el('settings-reset').onclick=()=>{tp.value=TP_DEFAULT;sl.value=TP_DEFAULT;err.textContent=''};
- document.getElementById('rush-settings-form').onsubmit=event=>{
-   event.preventDefault();
-   const a=validPoints(tp.value),b=validPoints(sl.value);
-   if(a===null||b===null){err.textContent='Enter 0.25 to 500 points for both take profit and stop loss.';return}
-   tpsl={tp:a,sl:b};
-   try{localStorage.setItem(TPSL_KEY,JSON.stringify(tpsl))}catch{}
-   paintTpSl();dialog.close();
-   if(chart&&!result)draw();
- };
 })();
 document.addEventListener('tsc-auth',e=>connect(e.detail.user,e.detail.client));
 setTimeout(()=>{if(authId===undefined)connect(null,null)},1500);
