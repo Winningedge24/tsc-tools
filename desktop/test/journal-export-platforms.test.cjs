@@ -5,7 +5,7 @@ const E=require('../../journal/export-platforms.js');
 
 test('only verified workspace links are offered; native exports never open a website',()=>{
  const links=E.platforms.filter(p=>p.url).map(p=>p.url);
- assert.deepEqual(links,['https://www.topstepx.com/login','https://trader.tradovate.com/','https://web.ninjatrader.com/']);
+ assert.deepEqual(links,['https://www.topstepx.com/','https://trader.tradovate.com/','https://web.ninjatrader.com/']);
  assert.match(E.get('topstepx').steps,/Trades.*Export/);
  assert.match(E.get('tradovate').steps,/Performance.*Download Report/);
  assert.match(E.get('rithmic').steps,/Qty Filled.*Avg Fill Price/);

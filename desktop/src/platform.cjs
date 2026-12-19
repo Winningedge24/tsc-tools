@@ -465,7 +465,18 @@ function createPlatform({ openData, openReplay, root }) {
     'tsc:journal-downloads-status': () => journalDownloads.status(),
     'tsc:journal-downloads-enable': enabled => journalDownloads.setEnabled(enabled === true),
     'tsc:journal-downloads-read': id => journalDownloads.read(id),
-    'tsc:journal-downloads-dismiss': id => journalDownloads.dismiss(id)
+    'tsc:journal-downloads-dismiss': id => journalDownloads.dismiss(id),
+    // Journal export flow: turn on download auto-catch and arm the TopstepX Export finder.
+    'tsc:journal-export-start': intent => {
+      const i = intent && typeof intent === 'object' ? intent : {};
+      if (i.platformKey !== 'topstepx') return { ok: false, error: 'Only TopstepX export is automated.' };
+      const tabId = typeof i.tabId === 'string' ? i.tabId.slice(0, 64) : '';
+      if (!journalDownloads.status().enabled) journalDownloads.setEnabled(true);
+      return platformBrowser.exportHelper.arm(tabId, { journalName: typeof i.journalName === 'string' ? i.journalName.slice(0, 60) : '' });
+    },
+    'tsc:journal-export-retry': tabId => platformBrowser.exportHelper.retry(typeof tabId === 'string' ? tabId.slice(0, 64) : ''),
+    'tsc:journal-export-cancel': tabId => platformBrowser.exportHelper.cancel(typeof tabId === 'string' ? tabId.slice(0, 64) : ''),
+    'tsc:journal-export-status': () => ({ sessions: platformBrowser.exportHelper.status() })
   };
   for (const [channel,fn] of Object.entries(journalChannels)) {
     ipcMain.removeHandler(channel);
@@ -503,9 +514,18 @@ function createPlatform({ openData, openReplay, root }) {
       } catch {}
     }
   });
+  const notifyJournal = (channel, payload) => {
+    if (!win || win.isDestroyed() || !win.webContents || win.webContents.isDestroyed()) return;
+    try { win.webContents.send(channel, payload); } catch {}
+  };
   const platformBrowser = createPlatformBrowser({
     getWindow: () => win,
     autoFill: loginAutoFill,
+    onExportHelperStatus: info => notifyJournal('tsc:journal-export-helper-status', {
+      tabId: String(info.tabId || ''),
+      state: String(info.state || ''),
+      journalName: String(info.journalName || '').slice(0, 60)
+    }),
     stateFile: path.join(app.getPath('userData'), 'platform-tabs.json'),
     onSessionInit: (partition, ses) => { if (partition === tv.TV_PARTITION) tvSession(); journalDownloads.observe(ses); }
   });

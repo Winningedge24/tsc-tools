@@ -2491,11 +2491,12 @@
     var exportGuideId = null;
     function setExportGuide(platform) {
       exportGuideId = platform ? platform.id : null;
+      if (!platform) { helperInfo = null; helperTabId = null; }
       exportReturn.disabled = !!platform;
       exportGuide.hidden = !platform;
       exportLabel.textContent = platform ? platform.tabName + " · Export trades" : "";
       exportSteps.textContent = platform ? platform.steps : "";
-      scheduleBoundsSync(true);
+      paintHelper();
     }
     document.addEventListener("tsc-journal-export-guide", function (event) {
       var catalog = window.TscJournalExports;
@@ -2515,6 +2516,94 @@
         if (exportGuideId === id) exportReturn.disabled = false;
       });
     });
+    // TopstepX export helper banner controls + auto-import toast (trusted chrome, dark mode).
+    var exportRetry = el("button", "tp-ws-act-btn tp-ws-export-retry", "Try again");
+    exportRetry.type = "button";
+    exportRetry.hidden = true;
+    var exportDismiss = el("button", "tp-ws-act-btn tp-ws-export-dismiss", "Dismiss");
+    exportDismiss.type = "button";
+    exportDismiss.hidden = true;
+    exportGuide.appendChild(exportRetry);
+    exportGuide.appendChild(exportDismiss);
+    var importToast = el("div", "tp-ws-import-toast");
+    importToast.id = "tp-ws-import-toast";
+    importToast.hidden = true;
+    importToast.setAttribute("role", "status");
+    var importToastText = el("span", "tp-ws-import-toast-text", "");
+    var importToastView = el("button", "tp-ws-act-btn is-primary", "View Journal");
+    importToastView.type = "button";
+    var importToastClose = el("button", "tp-ws-act-btn", "Dismiss");
+    importToastClose.type = "button";
+    importToast.appendChild(importToastText);
+    importToast.appendChild(importToastView);
+    importToast.appendChild(importToastClose);
+    host.appendChild(importToast);
+    var helperInfo = null;
+    var helperTabId = null;
+    var downloadsApi = window.tscTradePortal && window.tscTradePortal.journalDownloads;
+    function helperMessage(info) {
+      var name = info.journalName || "your journal";
+      if (info.state === "waiting-login") return "Sign in to TopstepX — we'll open the Trades Export dialog right after";
+      if (info.state === "searching") return "Finding the Trades Export button on TopstepX…";
+      if (info.state === "opened-export") return "Export dialog opened — pick your dates and click Export. Your CSV will auto-import into " + name + ".";
+      if (info.state === "not-found") return "Couldn't find the Trades Export button — open the Trades tab at the bottom and click Export. We'll still auto-import the CSV.";
+      return "";
+    }
+    function paintHelper() {
+      var show = exportGuideId === "topstepx" && helperInfo && helperInfo.state !== "cancelled" && (!helperTabId || helperInfo.tabId === helperTabId);
+      var msg = show ? helperMessage(helperInfo) : "";
+      if (msg) {
+        exportLabel.textContent = "TopstepX · Export trades";
+        exportSteps.textContent = msg;
+      } else if (exportGuideId) {
+        var catalog = window.TscJournalExports;
+        var platform = catalog && catalog.get(exportGuideId);
+        exportSteps.textContent = platform ? platform.steps : "";
+      }
+      exportGuide.setAttribute("data-helper-state", show ? helperInfo.state : "");
+      exportRetry.hidden = !(show && helperInfo.state === "not-found");
+      exportDismiss.hidden = !(show && helperInfo.state === "not-found");
+      scheduleBoundsSync(true);
+    }
+    if (downloadsApi && typeof downloadsApi.onExportHelperStatus === "function") {
+      downloadsApi.onExportHelperStatus(function (info) {
+        helperInfo = info;
+        if (!helperTabId) helperTabId = info.tabId;
+        paintHelper();
+      });
+    }
+    exportRetry.addEventListener("click", function () {
+      if (!downloadsApi || typeof downloadsApi.exportRetry !== "function" || !helperInfo) return;
+      exportRetry.disabled = true;
+      Promise.resolve(downloadsApi.exportRetry(helperInfo.tabId)).catch(function () {}).finally(function () { exportRetry.disabled = false; });
+    });
+    exportDismiss.addEventListener("click", function () {
+      if (helperInfo) helperInfo = { tabId: helperInfo.tabId, state: "cancelled", journalName: helperInfo.journalName };
+      paintHelper();
+    });
+    var importToastTimer = null;
+    function hideImportToast() {
+      importToast.hidden = true;
+      if (importToastTimer) clearTimeout(importToastTimer);
+      importToastTimer = null;
+      scheduleBoundsSync(true);
+    }
+    document.addEventListener("tsc-journal-auto-imported", function (event) {
+      var d = event.detail || {};
+      if (!d.message) return;
+      importToastText.textContent = "✓ " + String(d.message).slice(0, 200);
+      importToast.hidden = false;
+      if (importToastTimer) clearTimeout(importToastTimer);
+      importToastTimer = setTimeout(hideImportToast, 15000);
+      scheduleBoundsSync(true);
+    });
+    importToastClose.addEventListener("click", hideImportToast);
+    importToastView.addEventListener("click", function () {
+      hideImportToast();
+      if (!exportGuideId) { Promise.resolve(leave()).catch(function () {}); return; }
+      exportReturn.click();
+    });
+
     exportReturn.addEventListener("click", function () {
       if (exportReturn.disabled || !exportGuideId) return;
       exportReturn.disabled = true;
@@ -2971,8 +3060,8 @@
       b.setAttribute("role", "switch");
       b.setAttribute("aria-checked", on ? "true" : "false");
       b.title = on
-        ? "Auto-fill is on: this login is typed into " + ctx.name + "'s login page automatically. You still click Sign In."
-        : "Turn on to type this login into " + ctx.name + "'s login page automatically. You still click Sign In.";
+        ? "Auto-fill is on: this login is typed into " + ctx.name + "'s login page and signed in automatically."
+        : "Turn on to type this login into " + ctx.name + "'s login page and sign in automatically.";
       var track = el("span", "tp-sl-autofill-track");
       track.appendChild(el("span", "tp-sl-autofill-knob"));
       b.appendChild(track);
@@ -2988,7 +3077,7 @@
           if (err) { b.disabled = false; setLoginStatus(err, "warn"); return; }
           refreshSavedLogins().then(function () {
             renderLoginsDrawer();
-            setLoginStatus(!on ? "Auto-fill on — login pages fill automatically; you click Sign In" : "Auto-fill off", "ok");
+            setLoginStatus(!on ? "Auto-fill on — login pages fill and sign in automatically" : "Auto-fill off", "ok");
           });
         }, function () { b.disabled = false; setLoginStatus("Could not update auto-fill.", "warn"); });
       });
@@ -3166,7 +3255,7 @@
         autoWrap.appendChild(autoIn);
         autoWrap.appendChild(el("span", "tp-sl-autofill-box"));
         autoWrap.appendChild(el("span", "tp-sl-autofill-check-lbl", "Auto-fill on login page"));
-        autoWrap.title = "Type this login into " + ctx.name + "'s login page automatically. You still click Sign In.";
+        autoWrap.title = "Type this login into " + ctx.name + "'s login page and sign in automatically.";
         var saveB = el("button", "tp-ws-drawer-cta tp-sl-save", "Save Encrypted");
         saveB.type = "submit";
         var cancelB = el("button", "tp-ws-drawer-pill tp-sl-btn", "Cancel");
@@ -3214,7 +3303,7 @@
         drawer.appendChild(el("div", "tp-sl-note", "Stored only on this computer, encrypted with Windows Credential Manager / macOS Keychain. Never synced to the cloud. Re-enter the email and password when updating a login."));
       } else if (saved && loginsApi && loginsAvailable) {
         drawer.appendChild(el("div", "tp-sl-note", (saved.autoFill
-          ? "Auto-fill on: when this panel shows its login page, the email and password are typed in automatically — you click Sign In. "
+          ? "Auto-fill on: when this panel shows its login page, the email and password are typed in and the login is submitted automatically. "
           : "") + "Click inside the site's email box first, then click Type Both (or use Type Email / Type Password separately for 2-screen logins)."));
       }
     }
