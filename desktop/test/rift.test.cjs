@@ -52,10 +52,10 @@ test('exclusive claim SQL is transactional, server-priced, idempotent, ownership
 });
 test('every approved art layer is present and the complete cloud asset budget is below 5 MiB',()=>{
  const manifest=require('../../rift-art/manifest.json');
- assert.equal(manifest.ids.length,7);
+ assert.equal(manifest.ids.length,13);
  const total=manifest.files.reduce((n,f)=>n+fs.statSync(path.join(root,'rift-art',f.path)).size,0);
  assert.ok(total<5*1024*1024);
- assert.equal(manifest.files.length,53);
+ assert.equal(manifest.files.length,95);
  for(const id of manifest.ids)for(const layer of ['frame','ornament','avatar','preview'])assert.ok(fs.existsSync(path.join(root,'rift-art',id,'v1',layer+'.webp')));
 });
 
@@ -99,4 +99,33 @@ test('Rift retrieval costs 30 credits: 29 is blocked, 30 is allowed',()=>{
  assert.match(js,/\(state\?s\.price:30\)/);
  const sqlTest=fs.readFileSync(path.join(root2,'supabase/tests/rift.sql'),'utf8');
  assert.match(sqlTest,/values\(a,60\),\(b,30\),\(c,29\)/);
+});
+
+test('all 6 meme 1-of-1 skins are registered with assets, CSS palettes, animations, reduced-motion, and migration 0018',()=>{
+ const founders=['cosmic-huss','67-glitch','black-diamond','liquidated','sakura','starlight-muse','dink-dynasty'];
+ const memes=['fries-in-the-bag','diamond-hands','exit-liquidity','printer-brrr','clown-market','buy-high-sell-low'];
+ const manifest=require('../../rift-art/manifest.json');
+ for(const id of [...founders,...memes]){
+   assert.ok(manifest.ids.includes(id),'manifest missing '+id);
+   const skin={...item,id};
+   assert.equal(dashboardSkin(skin),true,'dashboardSkin false for '+id);
+   for(const k of ['frame','ornament','avatar','preview','wallpaper-hq','widget-frame','preview-hq']){
+     const p=path.join(root,'rift-art',id,'v1',k+'.webp');
+     assert.ok(fs.existsSync(p),'missing asset '+p);
+     assert.ok(fs.statSync(p).size>0,'empty asset '+p);
+   }
+ }
+ const css=fs.readFileSync(path.join(root,'assets/rift.css'),'utf8');
+ for(const id of memes){
+   assert.ok(css.includes('html[data-rift-skin="'+id+'"]'),'missing CSS palette for '+id);
+   assert.ok(css.includes('html[data-rift-skin="'+id+'"] .rift-skin-title-text'),'missing CSS typography for '+id);
+   assert.ok(css.includes('html[data-rift-skin="'+id+'"] .rift-embers'),'missing CSS animation for '+id);
+ }
+ assert.ok(css.includes('html.rift-motion-paused .rift-skin-motion * { animation-play-state:paused!important; }'));
+ assert.ok(css.includes('@media(prefers-reduced-motion:reduce){html.tp-rift-skin .rift-skin-motion *{animation:none!important}}'));
+ const mig=fs.readFileSync(path.join(root,'supabase/migrations/0018_rift_meme_1of1_skins.sql'),'utf8');
+ for(const id of [...founders,...memes]) assert.ok(mig.includes("'"+id+"'"),'migration 0018 missing '+id);
+ assert.ok(mig.includes('on conflict (id) do update'));
+ assert.ok(mig.includes('revoke all on function public.rift_set_appearance'));
+ assert.doesNotMatch(mig,/rift_drop.*prices*=s*100/i);
 });
