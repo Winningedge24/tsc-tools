@@ -3,7 +3,7 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const ORIGIN = 'https://winningedge24.github.io';
 const PREFIX = '/tsc-tools/';
-const DIRS = new Set(["assets","backtest","calculator","dashboard","earnings","games","help","journal","meme-coins","meme-screener","news","settings","studies","trading-class"]);
+const DIRS = new Set(["assets","backtest","calculator","dashboard","dojo","earnings","games","help","journal","meme-coins","meme-screener","news","settings","studies","trading-class"]);
 const MIME = {
   '.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
   '.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8',
