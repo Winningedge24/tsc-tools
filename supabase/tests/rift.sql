@@ -13,15 +13,17 @@ declare
  failed boolean;
 begin
  if exists(select 1 from public.rift_ownership) then raise exception 'Use an empty test database'; end if;
- update public.rift_drop set price=100,enabled=true where id='founders';
+ -- 0016 lowers the Founders retrieval cost to 30 earned credits.
+ if (select price from public.rift_drop where id='founders')<>30 then raise exception 'rift cost is not 30'; end if;
+ update public.rift_drop set enabled=true where id='founders';
  update public.rift_catalog set published=(id='cosmic-huss');
- insert into public.rush_player(player,credits) values(a,200),(b,100),(c,99) on conflict(player) do update set credits=excluded.credits;
+ insert into public.rush_player(player,credits) values(a,60),(b,30),(c,29) on conflict(player) do update set credits=excluded.credits;
  perform set_config('request.jwt.claim.sub',a::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
  first_receipt:=public.rift_draw(request);
- if first_receipt->'item'->>'id'<>'cosmic-huss' or (first_receipt->>'credits')::int<>100 then raise exception 'wrong claim'; end if;
+ if first_receipt->'item'->>'id'<>'cosmic-huss' or (first_receipt->>'credits')::int<>30 then raise exception 'wrong claim'; end if;
  retry_receipt:=public.rift_draw(request);
- if retry_receipt->'item'->>'ownership_id'<>first_receipt->'item'->>'ownership_id' or (retry_receipt->>'credits')::int<>100 then raise exception 'retry charged twice'; end if;
+ if retry_receipt->'item'->>'ownership_id'<>first_receipt->'item'->>'ownership_id' or (retry_receipt->>'credits')::int<>30 then raise exception 'retry charged twice'; end if;
  state:=public.rift_equip('cosmic-huss');
  if state->'equipped'->>'id' is distinct from 'cosmic-huss' then raise exception 'equip sync failed'; end if;
  perform set_config('request.jwt.claim.sub',b::text,true);
@@ -29,7 +31,7 @@ begin
  failed:=false;
  begin perform public.rift_draw(gen_random_uuid()); exception when raise_exception then failed:=true; end;
  if not failed then raise exception 'duplicate award'; end if;
- if (select credits from public.rush_player where player=b)<>100 then raise exception 'sold-out draw charged'; end if;
+ if (select credits from public.rush_player where player=b)<>30 then raise exception 'sold-out draw charged'; end if;
  failed:=false;
  begin perform public.rift_equip('cosmic-huss'); exception when raise_exception then failed:=true; end;
  if not failed then raise exception 'unowned item equipped'; end if;

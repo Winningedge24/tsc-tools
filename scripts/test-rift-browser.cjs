@@ -12,7 +12,7 @@ const root=path.resolve(__dirname,'..');
  const catalog=['cosmic-huss','67-glitch','black-diamond','sakura','liquidated','starlight-muse','dink-dynasty'].map((id,i)=>({...fixtureItem,id,name:['Cosmic Huss','67','Black Diamond','Sakura','Liquidated','Waifu','Dink Dynasty'][i]}));
  const server={credits:300,owned:[],equipped:null,receipts:new Map(),unknownOnce:true,drawCalls:0,enabled:false,appearance:{premium:true,animated:true}};
  const initialUid='11111111-aaaa-4000-8000-111111111111';
- const snapshot=uid=>({credits:uid===initialUid?server.credits:0,bank_returned:0,price:100,enabled:server.enabled,remaining:7-server.owned.length,
+ const snapshot=uid=>({credits:uid===initialUid?server.credits:0,bank_returned:0,price:30,enabled:server.enabled,remaining:7-server.owned.length,
   appearance:uid===initialUid?server.appearance:{premium:true,animated:true},equipped:uid===initialUid?server.equipped:null,inventory:uid===initialUid?server.owned:[],
   catalog:catalog.map(x=>({...x,owned:uid===initialUid&&server.owned.some(y=>y.id===x.id),claimed:server.owned.some(y=>y.id===x.id)}))});
  await page.exposeBinding('fixtureRpc',(_source,uid,name,args)=>{
@@ -21,8 +21,8 @@ const root=path.resolve(__dirname,'..');
      server.drawCalls++;const key=args.p_request_id;
      if(server.receipts.has(key))return {data:server.receipts.get(key)};
      const item={...fixtureItem,ownership_id:'test-ownership',acquired_at:'2026-12-18T00:00:00Z'};
-     server.owned.push(item);server.credits-=100;
-     const data={item,credits:server.credits,bank_returned:100,charged:100};server.receipts.set(key,data);
+     server.owned.push(item);server.credits-=30;
+     const data={item,credits:server.credits,bank_returned:30,charged:30};server.receipts.set(key,data);
      if(server.unknownOnce){server.unknownOnce=false;return {error:{message:'network lost after commit'}};}
      return {data};
    }
@@ -96,7 +96,7 @@ const root=path.resolve(__dirname,'..');
  await page.getByRole('button',{name:'Recover retrieval'}).waitFor();
  await page.click('#rift-retrieve');
  await page.locator('#rift-result[open]').waitFor();
- assert.equal(server.drawCalls,2);assert.equal(server.credits,200);assert.equal(server.owned.length,1);
+ assert.equal(server.drawCalls,2);assert.equal(server.credits,270);assert.equal(server.owned.length,1);
  await page.click('#rift-equip-result');await page.waitForFunction(()=>document.documentElement.classList.contains('tp-rift-equipped'));
  await page.evaluate(()=>window.testSetAccount(null));
  await page.waitForFunction(()=>!document.documentElement.classList.contains('tp-rift-equipped'));
