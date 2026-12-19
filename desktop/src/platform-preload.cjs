@@ -15,6 +15,18 @@ const { ipcRenderer, contextBridge } = require('electron');
 })();
 contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
   openTopstepX: () => ipcRenderer.invoke('tsc:platform-open-topstepx'),
+  journalDownloads: Object.freeze({
+    status: () => ipcRenderer.invoke('tsc:journal-downloads-status'),
+    setEnabled: enabled => ipcRenderer.invoke('tsc:journal-downloads-enable', enabled === true),
+    read: id => ipcRenderer.invoke('tsc:journal-downloads-read', typeof id === 'string' ? id.slice(0,32) : ''),
+    dismiss: id => ipcRenderer.invoke('tsc:journal-downloads-dismiss', typeof id === 'string' ? id.slice(0,32) : ''),
+    onChange: callback => {
+      if (typeof callback !== 'function') return () => {};
+      const handler = (_event, status) => { try { callback(status); } catch {} };
+      ipcRenderer.on('tsc:journal-downloads-changed', handler);
+      return () => ipcRenderer.removeListener('tsc:journal-downloads-changed', handler);
+    }
+  }),
   symbolSearch: query => ipcRenderer.invoke('tsc:platform-symbol-search', typeof query === 'string' ? query.slice(0, 60) : ''),
   symbolResolve: query => ipcRenderer.invoke('tsc:platform-symbol-resolve', typeof query === 'string' ? query.slice(0, 60) : ''),
   quotes: symbols => ipcRenderer.invoke('tsc:platform-quotes', Array.isArray(symbols) ? symbols.slice(0, 40).map(String) : []),
@@ -182,3 +194,4 @@ if (window.top === window && location.origin === 'https://winningedge24.github.i
 
 }
 window.addEventListener('DOMContentLoaded', () => { mount(); if (location.origin === 'https://winningedge24.github.io' && location.pathname.startsWith('/tsc-tools/')) loadTradePortal(); }, { once: true });
+

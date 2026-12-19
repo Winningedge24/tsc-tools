@@ -126,7 +126,68 @@ async function run({app,workspace,openReplay,service,init}){
   await capture(workspace,'06-journal-lucid-account');
   await workspace.webContents.reloadIgnoringCache();
   await wait(workspace,"document.readyState === 'complete' && document.getElementById('journal-account').value === 'lucid' && document.querySelectorAll('#jw-overview-trade-body tr[data-jw-trade-id]').length === 5");
-  await fs.writeFile(path.join(out,'journal-check.json'),JSON.stringify({status:'passed',localInsights:true,aiDisabled:true,frame,overview,interactions,accountIsolation},null,2));
+  // Test the real desktop download IPC + renderer integration using completed
+  // synthetic exports, not live trading credentials or a broker API.
+  const {session}=require('electron');
+  const {EventEmitter}=require('node:events');
+  const ses=session.fromPartition('persist:tsc-topstepx');
+  const csvHeader='Id,AccountName,ContractName,EnteredAt,ExitedAt,EntryPrice,ExitPrice,Fees,PnL,Size,Type';
+  const csvRow=(id,account)=>[id,account,'MNQZ6','12/01/2026 09:35:00 -05:00','12/01/2026 09:50:00 -05:00',21000,21010,0,20,1,'Long'].join(',');
+  async function exportReport(name,text){
+    const file=path.join(app.getPath('userData'),name);
+    await fs.writeFile(file,text);
+    const item=new EventEmitter();
+    item.getFilename=()=>name;item.getSavePath=()=>file;item.getTotalBytes=()=>Buffer.byteLength(text);
+    ses.emit('will-download',{},item,{getURL:()=> 'https://www.topstepx.com/trades'});
+    item.emit('done',{},'completed');
+  }
+  const firstReport=[csvHeader,csvRow('smoke-1','TSC-123'),csvRow('smoke-2','TSC-456')].join('\n');
+  await workspace.webContents.executeJavaScript("document.getElementById('jw-import').click();");
+  await wait(workspace,"document.getElementById('smart-import-dialog').open && !document.getElementById('smart-import-native').hidden");
+  const optedOut=await workspace.webContents.executeJavaScript("window.tscTradePortal.journalDownloads.status().then(x=>!x.enabled)");
+  assert(optedOut,'Download capture must be off by default');
+  await workspace.webContents.executeJavaScript("document.getElementById('smart-import-enabled').click()");
+  await wait(workspace,"window.tscTradePortal.journalDownloads.status().then(x=>x.enabled)");
+  await exportReport('smart-first.csv',firstReport);
+  await wait(workspace,"document.querySelectorAll('#smart-import-pending .jw-import-inbox-row').length===1");
+  await capture(workspace,'07-journal-download-inbox');
+  await workspace.webContents.executeJavaScript("document.querySelector('#smart-import-pending button').click()");
+  await wait(workspace,"document.getElementById('csv-dialog').open && document.querySelectorAll('#csv-account-routes select').length===2");
+  const requiresMapping=await workspace.webContents.executeJavaScript("document.getElementById('csv-save').disabled && [...document.querySelectorAll('#csv-account-routes select')].every(x=>!x.value)");
+  assert(requiresMapping,'Unmapped accounts must never be assigned silently');
+  await workspace.webContents.executeJavaScript(`(()=>{
+    [['csv-route-0','topstep'],['csv-route-1','apex']].forEach(([id,value])=>{let s=document.getElementById(id);s.value=value;s.dispatchEvent(new Event('change',{bubbles:true}));});
+  })()`);
+  await wait(workspace,"!document.getElementById('csv-save').disabled && document.getElementById('csv-preview-summary').textContent.includes('2 new trades')");
+  const importLayout=await workspace.webContents.executeJavaScript(`(()=>{
+    const dialog=document.getElementById('csv-dialog').getBoundingClientRect();
+    const select=getComputedStyle(document.getElementById('csv-route-0'));
+    const checkbox=getComputedStyle(document.getElementById('csv-remember'));
+    return {centered:Math.abs(dialog.left+dialog.width/2-innerWidth/2)<20 && Math.abs(dialog.top+dialog.height/2-innerHeight/2)<20,arrow:select.backgroundRepeat,checkbox:checkbox.appearance};
+  })()`);
+  assert(importLayout.centered,'Account routing dialog must be centered');
+  assert.equal(importLayout.arrow,'no-repeat','Select arrow must not tile');
+  assert.equal(importLayout.checkbox,'auto','Checkbox must show its checked state');
+  await capture(workspace,'08-journal-account-routing');
+  await workspace.webContents.executeJavaScript("document.getElementById('csv-save').click()");
+  await wait(workspace,"window.tscTradePortal.journalDownloads.status().then(x=>x.pending.length===0 && JSON.parse(localStorage.getItem('tsc-journal-account-v1:topstep')).trades.length===1)");
+  await wait(workspace,"JSON.parse(localStorage.getItem('tsc-journal-account-v1:apex')).trades.length===1");
+  await exportReport('smart-repeat.csv',firstReport);
+  await wait(workspace,"document.getElementById('save-confirm').textContent.includes('2 duplicates skipped')");
+  await wait(workspace,"window.tscTradePortal.journalDownloads.status().then(x=>x.pending.length===0)");
+  await exportReport('smart-new.csv',[csvHeader,csvRow('smoke-3','TSC-123')].join('\n'));
+  await wait(workspace,"JSON.parse(localStorage.getItem('tsc-journal-account-v1:topstep')).trades.length===2");
+  await wait(workspace,"window.tscTradePortal.journalDownloads.status().then(x=>x.pending.length===0)");
+  const unlabelled=[csvHeader.replace('AccountName,',''),csvRow('smoke-4','').replace('smoke-4,,','smoke-4,')].join('\n');
+  await exportReport('smart-unlabelled.csv',unlabelled);
+  await wait(workspace,"window.tscTradePortal.journalDownloads.status().then(x=>x.pending.length===1)");
+  const smartImport=await workspace.webContents.executeJavaScript(`(async()=>{
+    const x=await window.tscTradePortal.journalDownloads.status();
+    const read=id=>JSON.parse(localStorage.getItem('tsc-journal-account-v1:'+id)).trades.length;
+    return {optedOut:true,mappingRequired:true,topstep:read('topstep'),apex:read('apex'),lucid:read('lucid'),unlabelledPending:x.pending.length,enabled:x.enabled};
+  })()`);
+  assert.deepEqual(smartImport,{optedOut:true,mappingRequired:true,topstep:2,apex:1,lucid:5,unlabelledPending:1,enabled:true});
+  await fs.writeFile(path.join(out,'journal-check.json'),JSON.stringify({status:'passed',localInsights:true,aiDisabled:true,frame,overview,interactions,accountIsolation,smartImport,importLayout},null,2));
   const replay=openReplay();
   await wait(replay,"document.readyState === 'complete' && !!window.tscNativeReplay && !!document.getElementById('create-open')");
   await replay.webContents.executeJavaScript("document.getElementById('create-open').click()");

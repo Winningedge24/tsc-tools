@@ -11,6 +11,7 @@ const { createSymbolService } = require('./symbols.cjs');
 const tv = require('./tradingview.cjs');
 const { createPlatformBrowser } = require('./platform-browser.cjs');
 const { createSavedLogins } = require('./saved-logins.cjs');
+const { createJournalDownloads } = require('./journal-downloads.cjs');
 
 const ROOT = 'https://winningedge24.github.io/tsc-tools/';
 const PARTITION = 'persist:tsc-platform';
@@ -449,10 +450,36 @@ function createPlatform({ openData, openReplay, root }) {
   });
   // Integrated WebContentsView tabbed browser for third-party trading platforms
   // (TopstepX, Tradovate, NinjaTrader, TradingView, and custom platforms).
+  const journalDownloads = createJournalDownloads({
+    settingsFile: path.join(app.getPath('userData'), 'journal-downloads.json'),
+    parse: text => require(path.join(root, 'journal', 'csv-import.js')).parseBrokerCsv(text),
+    onChange: status => {
+      if (win && !win.isDestroyed()) win.webContents.send('tsc:journal-downloads-changed', status);
+    }
+  });
+  // The dedicated TopstepX login and all embedded browser sessions use the same
+  // guarded download observer. No hooks in the external page itself.
+  journalDownloads.observe(session.fromPartition('persist:tsc-topstepx'));
+  const journalChannels = {
+    'tsc:journal-downloads-status': () => journalDownloads.status(),
+    'tsc:journal-downloads-enable': enabled => journalDownloads.setEnabled(enabled === true),
+    'tsc:journal-downloads-read': id => journalDownloads.read(id),
+    'tsc:journal-downloads-dismiss': id => journalDownloads.dismiss(id)
+  };
+  for (const [channel,fn] of Object.entries(journalChannels)) {
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel,(event,arg)=>{
+      if (!fromTradePortal(event) || !['/tsc-tools/journal/','/tsc-tools/journal/index.html'].includes(new URL(event.senderFrame.url).pathname)) throw new Error('Only the journal may access trade exports.');
+      if (channel.endsWith('-read') || channel.endsWith('-dismiss')) {
+        if (typeof arg !== 'string' || !/^[a-f0-9]{32}$/.test(arg)) throw new Error('Invalid export reference.');
+      }
+      return fn(arg);
+    });
+  }
   const platformBrowser = createPlatformBrowser({
     getWindow: () => win,
     stateFile: path.join(app.getPath('userData'), 'platform-tabs.json'),
-    onSessionInit: partition => { if (partition === tv.TV_PARTITION) tvSession(); }
+    onSessionInit: (partition, ses) => { if (partition === tv.TV_PARTITION) tvSession(); journalDownloads.observe(ses); }
   });
   const browserHandlers = {
     'tsc:browser-state': () => platformBrowser.getState(),
@@ -523,3 +550,4 @@ function createPlatform({ openData, openReplay, root }) {
   return { show, navigate, window: () => win, openTopstepX, platformBrowser };
 }
 module.exports = { createPlatform, siteURL, backtestURL, allowedNavigation, topstepxURL, TOPSTEPX_LOGIN };
+
