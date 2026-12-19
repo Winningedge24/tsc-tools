@@ -128,6 +128,7 @@
   }
 
   function revealTrade(id) {
+    if (window.TradePortalJournal) window.TradePortalJournal.show("trades", id);
     var tab = doc.getElementById("phone-tab-trades");
     if (tab && doc.body.classList.contains("phone-panels") && tab.getAttribute("aria-pressed") !== "true") tab.click();
     window.requestAnimationFrame(function () {
@@ -377,6 +378,7 @@
       }).join("");
     }
     renderEquity(filtered, stats);
+    if (window.TradePortalJournal) window.TradePortalJournal.paint(filtered, state.notes, readFilters());
   }
 
   function shortDay(value) {
@@ -679,7 +681,7 @@
   function tradeActions(trade) {
     var label = trade.symbol + " " + formatWhen(trade.tradedAt);
     var journalBtn = api.isJournaled(trade) ? "" : '<button type="button" class="btn" data-action="journal" data-id="' + api.escapeHtml(trade.id) + '">Journal this</button>';
-    return journalBtn + '<button type="button" class="btn" data-action="edit" data-id="' + api.escapeHtml(trade.id) + '">Edit <span class="sr-only">' + api.escapeHtml(label) + "</span></button>" +
+    return '<button type="button" class="btn" data-action="inspect" data-id="' + api.escapeHtml(trade.id) + '">View</button>' + journalBtn + '<button type="button" class="btn" data-action="edit" data-id="' + api.escapeHtml(trade.id) + '">Edit <span class="sr-only">' + api.escapeHtml(label) + "</span></button>" +
       '<button type="button" class="btn danger" data-action="delete" data-id="' + api.escapeHtml(trade.id) + '">Delete <span class="sr-only">' + api.escapeHtml(label) + "</span></button>";
   }
 
@@ -1137,6 +1139,10 @@
     if (!button) return;
     var trade = findTrade(button.getAttribute("data-id"));
     if (!trade) return;
+    if (button.getAttribute("data-action") === "inspect") {
+      if (window.TradePortalJournal) window.TradePortalJournal.show("trades", trade.id);
+      return;
+    }
     if (button.getAttribute("data-action") === "journal") {
       doc.dispatchEvent(new CustomEvent("tsc-journal-reflect", { detail: { id: trade.id } }));
       return;
@@ -1150,6 +1156,7 @@
       else openTradeDialog(trade);
       return;
     }
+    if (button.getAttribute("data-action") !== "delete") return;
     askConfirm(
       "Delete this trade?",
       trade.symbol + " · " + formatWhen(trade.tradedAt) + " · " + formatMoney(trade.pnl) + ". This removes it from this browser. Import can bring it back only if a backup still has a newer copy.",
@@ -1203,8 +1210,8 @@
 
   doc.getElementById("filters").addEventListener("submit", function (event) { event.preventDefault(); });
   ["filter-from", "filter-to", "filter-symbol", "filter-setup", "filter-side"].forEach(function (id) {
-    doc.getElementById(id).addEventListener("input", function () { renderStats(); renderList(); });
-    doc.getElementById(id).addEventListener("change", function () { renderStats(); renderList(); });
+    doc.getElementById(id).addEventListener("input", function () { renderStats(); renderList(); renderInsights(); });
+    doc.getElementById(id).addEventListener("change", function () { renderStats(); renderList(); renderInsights(); });
   });
   doc.getElementById("filter-clear").addEventListener("click", function () {
     doc.getElementById("filter-from").value = "";
@@ -1214,6 +1221,7 @@
     doc.getElementById("filter-side").value = "";
     renderStats();
     renderList();
+    renderInsights();
     announce("Filters cleared.");
   });
   doc.getElementById("trade-search").addEventListener("input", renderList);
@@ -1929,16 +1937,18 @@
     var box = doc.getElementById("insights-body");
     var weekBox = doc.getElementById("insights-weekly");
     if (!box || !weekBox) return;
-    var journaled = dashboardTrades().filter(function (trade) { return api.isJournaled(trade); });
+    var scoped = dashboardTrades();
+    var real = scoped.filter(function (trade) { return !trade.sample; });
+    var journaled = (real.length ? real : scoped).filter(function (trade) { return api.isJournaled(trade); });
     var week = api.weeklyInsights(journaled, localDay(new Date()) + "T12:00:00.000Z");
     var patterns = api.patternInsights(journaled);
-    var basis = "Based on " + journaled.length + " journaled trade" + (journaled.length === 1 ? "" : "s") + ".";
+    var basis = "Based on " + journaled.length + " journaled trade" + (journaled.length === 1 ? "" : "s") + (real.length ? " (sample trades excluded)." : scoped.length ? " (sample data)." : ".");
     weekBox.innerHTML = '<article class="recap-card"><h3>This week</h3><p>' + api.escapeHtml(week.paragraph) + '</p><p class="note">' + api.escapeHtml(basis) + "</p></article>";
     if (!patterns.bySetup.length && !patterns.headlines.length) {
       box.innerHTML = '<p class="note">Journal a few trades and the patterns show up here: setup, emotion, rules, and whether the setup was backtested. ' + api.escapeHtml(basis) + "</p>";
       return;
     }
-    var lines = patterns.headlines.map(function (line) { return '<p class="insight-line">' + api.escapeHtml(line) + "</p>"; }).join("");
+    var lines = ""; // The workspace surfaces only sample-qualified findings.
     function buckets(title, list) {
       if (!list.length) return "";
       var rows = list.slice(0, 6).map(function (item) {
@@ -2542,6 +2552,7 @@
   }
 
   function revealNote(date) {
+    if (window.TradePortalJournal) window.TradePortalJournal.show("daily");
     var tab = doc.getElementById("phone-tab-more");
     if (tab && doc.body.classList.contains("phone-panels") && tab.getAttribute("aria-pressed") !== "true") tab.click();
     window.requestAnimationFrame(function () {
@@ -2626,6 +2637,7 @@
   render();
   if (!holdWrites && !coachStore().tour) openCoach();
   if (location.hash === "#review") {
+    if (window.TradePortalJournal) window.TradePortalJournal.show("trades");
     var reviewNode = doc.getElementById("review-banner");
     if (reviewNode) reviewNode.scrollIntoView();
   }

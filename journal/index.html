@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
   <link rel="stylesheet" href="journal.css?v=17">
+  <link rel="stylesheet" href="workspace.css?v=1">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
 </head>
@@ -59,15 +60,26 @@
   <div class="nav-backdrop" id="nav-backdrop" hidden></div>
   <div class="wrap tool" id="content">
     <div class="page-intro">
-      <p class="level">Journal</p>
+      <p class="level jw-legacy">Journal</p>
       <h1>Trading journal</h1>
-      <p class="lede">Log the trade when you flatten. Journal it when you want the lesson. Educational only, not financial advice.</p>
+      <p class="lede jw-legacy">Log the trade when you flatten. Journal it when you want the lesson. Educational only, not financial advice.</p>
       <div class="hero-actions">
+        <button class="btn" type="button" id="jw-import">Import trades</button>
         <button type="button" class="btn primary" id="hero-log">Log a trade</button>
         <button type="button" class="btn primary" id="hero-journal">Journal</button>
       </div>
     </div>
 
+    <nav class="jw-nav" aria-label="Journal workspace" hidden>
+      <button type="button" data-jw-view="overview" aria-pressed="true">Overview</button>
+      <button type="button" data-jw-view="trades" aria-pressed="false">Trade log</button>
+      <button type="button" data-jw-view="daily" aria-pressed="false">Daily journal</button>
+      <button type="button" data-jw-view="analytics" aria-pressed="false">Analytics</button>
+      <button type="button" data-jw-view="playbook" aria-pressed="false">Playbook</button>
+      <button type="button" data-jw-view="coach" aria-pressed="false">Coach</button>
+      <button type="button" data-jw-view="settings" aria-pressed="false">Journal settings</button>
+      <button type="button" id="jw-mode" aria-pressed="false" title="Toggle advanced analytics">Beginner view</button>
+    </nav>
     <div class="account-bar" id="account-bar" hidden>
       <button type="button" class="btn discord" id="sign-in-discord" hidden>Sign in with Discord</button>
       <div class="account-signed" id="account-signed" hidden>
@@ -119,6 +131,13 @@
       <button type="button" role="tab" id="phone-tab-more" data-phone-tab="more" aria-pressed="false" aria-selected="false" aria-controls="notes-panel">More</button>
     </div>
 
+    <div class="jw-topfilters" hidden>
+      <span id="jw-filter-scope" role="status">All journal trades</span>
+      <div class="jw-periods" aria-label="Date range">
+        <button type="button" data-jw-period="7">7D</button><button type="button" data-jw-period="30">30D</button>
+        <button type="button" data-jw-period="90">90D</button><button type="button" data-jw-period="all">All</button>
+      </div>
+    </div>
     <details class="fold dash-filters" data-fold="closed" open>
       <summary>Filters</summary>
       <form id="filters" class="filter-bar" aria-label="Filter the dashboard">
@@ -155,6 +174,7 @@
     </details>
 
     <div class="dash-board" id="journal-dash">
+    <div id="jw-kpis" class="jw-kpis" aria-label="Performance summary" hidden></div>
     <section id="stats-panel" aria-labelledby="stats-heading" data-phone-panel="curve">
       <h2 id="stats-heading" class="sr-only">Stats</h2>
       <div class="dash-stats" id="stats"></div>
@@ -245,6 +265,11 @@
         <div id="drawdown-chart"></div>
       </article>
     </div>
+    <article id="jw-insight-preview" class="dash-card jw-frame" hidden>
+      <div class="dash-card-h"><h2>Insights</h2><button type="button" class="btn" data-jw-go="coach">Review insights</button></div>
+      <div id="jw-insight-items"></div>
+      <p class="note">Calculated from your journal, not AI.</p>
+    </article>
     </div>
 
     <section id="equity-panel" class="dash-card" aria-labelledby="equity-heading" data-phone-panel="curve">
@@ -254,9 +279,37 @@
     </section>
 
     <section aria-labelledby="insights-heading" id="insights" class="dash-card" data-phone-panel="insights">
-      <h2 id="insights-heading">Patterns</h2>
+      <h2 id="insights-heading">Performance insights</h2>
+      <p class="note">Automatically calculated from your filtered journal. Observed patterns do not establish causation.</p>
+      <div id="jw-insight-full"></div>
       <div id="insights-weekly"></div>
       <div id="insights-body"></div>
+    </section>
+
+    <section id="jw-playbook" class="jw-frame" data-phone-panel="insights" aria-labelledby="jw-playbook-title" hidden>
+      <div class="section-head"><h2 id="jw-playbook-title">Setup playbook</h2><button type="button" class="btn" data-jw-coach-mode="strategy">Draft strategy rules with AI</button></div>
+      <p class="note">Compare recorded setups by sample size, average result, profitability and adherence. Tag trades with a setup to build your playbook.</p>
+      <div id="jw-setup-table"></div>
+    </section>
+    <section id="jw-coach" class="jw-frame" data-phone-panel="insights" aria-labelledby="jw-coach-title" hidden>
+      <div class="section-head"><h2 id="jw-coach-title">AI trading coach</h2><span class="jw-status">On demand</span></div>
+      <p class="note">Get help interpreting your stats, reflecting on decisions, and developing a practice plan. AI does not calculate your metrics or place trades.</p>
+      <form id="jw-ai-form">
+        <div class="field"><label for="jw-ai-task">Review type</label><select id="jw-ai-task">
+          <option value="performance">Performance review</option><option value="weekly">Weekly review</option>
+          <option value="trade">Trade review</option><option value="psychology">Trading psychology</option>
+          <option value="journal">Organize journal notes</option><option value="strategy">Draft playbook rules</option>
+          <option value="practice">Personalized practice plan</option><option value="backtest">Backtest vs. execution review</option><option value="question">Ask about my trades</option>
+        </select></div>
+        <div class="field"><label for="jw-ai-trade">Trade (optional)</label><select id="jw-ai-trade"><option value="">Filtered performance</option></select></div>
+        <div class="field"><label for="jw-ai-question">Question or reflection</label><textarea id="jw-ai-question" maxlength="1500" rows="3" placeholder="What should I review from my last session?"></textarea></div>
+        <label class="jw-check"><input type="checkbox" id="jw-ai-notes"> Include recent written trade and daily notes</label>
+        <p class="note">Only a bounded snapshot of real filtered trades is sent to the AI service when you request a review. Sample trades, account identifiers and chart URLs are excluded. No notes are sent unless selected.</p>
+        <button type="submit" class="btn primary" id="jw-ai-submit">Preview AI request</button>
+      </form>
+      <div id="jw-ai-preview" hidden><h3>Review data before sending</h3><pre id="jw-ai-payload"></pre><div class="journal-actions"><button type="button" class="btn primary" id="jw-ai-send">Send to AI</button><button type="button" class="btn" id="jw-ai-cancel">Cancel</button></div></div>
+      <p id="jw-ai-status" class="note" role="status"></p>
+      <div id="jw-ai-result" hidden><h3>Coach response</h3><p id="jw-ai-copy-text"></p><button class="btn" type="button" id="jw-ai-copy">Copy response</button></div>
     </section>
 
     <section id="trades-panel" aria-labelledby="trades-heading" data-phone-panel="trades">
@@ -322,6 +375,7 @@
         </table>
       </div>
       <div class="trade-cards" id="trade-cards"></div>
+      <aside id="jw-inspector" class="jw-frame" aria-label="Trade details" hidden></aside>
     </section>
 
     <section id="notes-panel" aria-labelledby="notes-heading" data-phone-panel="more">
@@ -768,7 +822,8 @@
   <script defer src="capture.js?v=9"></script>
   <script defer src="sync.js?v=10"></script>
   <script defer src="dashboard.js?v=2"></script>
-  <script defer src="journal-ui.js?v=14"></script>
+  <script defer src="workspace.js?v=1"></script>
+  <script defer src="journal-ui.js?v=15"></script>
   <script defer src="capture-ui.js?v=10"></script>
   <script defer src="sync-ui.js?v=10"></script>
 </body>
