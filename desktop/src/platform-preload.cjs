@@ -20,6 +20,27 @@ contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
     setEnabled: enabled => ipcRenderer.invoke('tsc:journal-downloads-enable', enabled === true),
     read: id => ipcRenderer.invoke('tsc:journal-downloads-read', typeof id === 'string' ? id.slice(0,32) : ''),
     dismiss: id => ipcRenderer.invoke('tsc:journal-downloads-dismiss', typeof id === 'string' ? id.slice(0,32) : ''),
+    exportStart: intent => ipcRenderer.invoke('tsc:journal-export-start', intent && typeof intent === 'object' ? {
+      platformKey: typeof intent.platformKey === 'string' ? intent.platformKey.slice(0, 40) : '',
+      tabId: typeof intent.tabId === 'string' ? intent.tabId.slice(0, 64) : '',
+      journalName: typeof intent.journalName === 'string' ? intent.journalName.slice(0, 60) : ''
+    } : {}),
+    exportRetry: tabId => ipcRenderer.invoke('tsc:journal-export-retry', typeof tabId === 'string' ? tabId.slice(0, 64) : ''),
+    exportCancel: tabId => ipcRenderer.invoke('tsc:journal-export-cancel', typeof tabId === 'string' ? tabId.slice(0, 64) : ''),
+    exportStatus: () => ipcRenderer.invoke('tsc:journal-export-status'),
+    onExportHelperStatus: callback => {
+      if (typeof callback !== 'function') return () => {};
+      const allowed = ['waiting-login', 'searching', 'opened-export', 'not-found', 'cancelled'];
+      const handler = (_event, info) => {
+        try {
+          const i = info && typeof info === 'object' ? info : {};
+          if (!allowed.includes(i.state)) return;
+          callback({ tabId: typeof i.tabId === 'string' ? i.tabId : '', state: i.state, journalName: typeof i.journalName === 'string' ? i.journalName.slice(0, 60) : '' });
+        } catch {}
+      };
+      ipcRenderer.on('tsc:journal-export-helper-status', handler);
+      return () => ipcRenderer.removeListener('tsc:journal-export-helper-status', handler);
+    },
     onChange: callback => {
       if (typeof callback !== 'function') return () => {};
       const handler = (_event, status) => { try { callback(status); } catch {} };

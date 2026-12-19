@@ -2299,6 +2299,7 @@
       try {
         var result = await exportCatalog.open(p.id, browser, function (url) { window.open(url, "_blank", "noopener,noreferrer"); });
         if (!result.ok) throw new Error(result.error);
+        if (embedded && p.id === "topstepx") startTopstepExport(result, browser);
         if (embedded) doc.dispatchEvent(new CustomEvent("tsc-journal-export-ready", { detail: { id: p.id } }));
         else exportMessage("Platform opened in a new tab. Download the CSV and return here to choose it.");
       } catch (err) {
@@ -2313,7 +2314,38 @@
       }
     });
   }
-  doc.addEventListener("tsc-journal-export-return", openImportDialog);
+  // Pending TopstepX export target: which journal started the export (15 minute TTL).
+  var exportTargetKey = "tsc-journal-export-target-v1";
+  var exportTargetTtl = 15 * 60 * 1000;
+  function writeExportTarget(target) {
+    try {
+      if (target) window.localStorage.setItem(exportTargetKey, JSON.stringify(target));
+      else window.localStorage.removeItem(exportTargetKey);
+    } catch (err) {}
+  }
+  function readExportTarget() {
+    try {
+      var t = JSON.parse(window.localStorage.getItem(exportTargetKey) || "null");
+      if (!t || t.platformKey !== "topstepx" || typeof t.journalId !== "string" || !t.journalId) return null;
+      var age = Date.now() - Number(t.startedAt);
+      if (!Number.isFinite(age) || age < 0 || age > exportTargetTtl) { writeExportTarget(null); return null; }
+      if (!registry().some(function (r) { return r.id === t.journalId; })) return null;
+      return t;
+    } catch (err) { return null; }
+  }
+  function startTopstepExport(result, browser) {
+    writeExportTarget({ platformKey: "topstepx", journalId: activeAccount, journalName: String(accountName() || "").slice(0, 60), startedAt: Date.now() });
+    var tabId = result && result.tab && result.tab.id;
+    if (!downloads || typeof downloads.exportStart !== "function" || !tabId) return;
+    // Main process enables download auto-catch and arms the Trades -> Export finder for this panel.
+    Promise.resolve(downloads.exportStart({ platformKey: "topstepx", tabId: tabId, journalName: accountName() })).then(function () {
+      return downloads.status();
+    }).then(receiveDownloadStatus).catch(function () {});
+  }
+  doc.addEventListener("tsc-journal-export-return", function () {
+    if (downloads && typeof downloads.exportCancel === "function") Promise.resolve(downloads.exportCancel("")).catch(function () {});
+    openImportDialog();
+  });
   doc.getElementById("import-csv").addEventListener("click", openImportDialog);
   doc.getElementById("smart-import-close").addEventListener("click", function(){doc.getElementById("smart-import-dialog").close();});
   doc.getElementById("smart-import-pick").addEventListener("click",pickBrokerFile);
@@ -2603,6 +2635,25 @@
     paintDownloadInbox();
     processDownloadInbox();
   }
+  // A TopstepX CSV downloaded while an export Sean started from a journal is still active
+  // (15 min) goes into that journal, even when the file has no AccountName column.
+  // Anything ambiguous (warnings, skipped/open rows, several accounts, other sources,
+  // expired target) stays queued for manual review.
+  function exportTargetFor(ref,parsed){
+    if(!ref || ref.source!=="topstepx.com")return null;
+    var target=readExportTarget();
+    if(!target)return null;
+    if(!parsed || !parsed.preset || parsed.kind!=="round" || !(parsed.trades||[]).length)return null;
+    if((parsed.warnings||[]).length || (parsed.skipped||[]).length || (parsed.open||[]).length)return null;
+    if(smartImport.groups(parsed).length!==1)return null;
+    return target;
+  }
+  function autoImportMessage(plan,target){
+    var name=target.journalName || "your journal";
+    var dup=plan.skipped+" duplicate"+(plan.skipped===1?"":"s")+" skipped";
+    if(!plan.added && plan.skipped)return "All "+plan.skipped+" trade"+(plan.skipped===1?" was":"s were")+" already in "+name;
+    return "Imported "+plan.added+" trade"+(plan.added===1?"":"s")+" into "+name+(plan.skipped?" ("+dup+")":"");
+  }
   async function processDownloadInbox(){
     if(!downloads || autoBusy || !downloadStatus.enabled || doc.querySelector("dialog[open]"))return;
     autoBusy=true;
@@ -2618,14 +2669,28 @@
         if(doc.querySelector("dialog[open]") || !downloadStatus.enabled){autoSeen.delete(ref.id);break;}
         var parsed=api.parseBrokerCsv(file.text);
         // Only recognized, complete closed-trade reports with explicit, confirmed
-        // account links can be imported unattended. Everything else stays queued.
-        if(!smartImport.canAuto(window.localStorage,parsed,registry()))continue;
-        var ids=smartImport.destinations(window.localStorage,parsed,registry(),"");
+        // account links can be imported unattended. Everything else stays queued,
+        // unless it is the TopstepX export Sean just started from a journal (below).
+        var ids=null, target=null;
+        if(smartImport.canAuto(window.localStorage,parsed,registry())){
+          ids=smartImport.destinations(window.localStorage,parsed,registry(),"");
+        }else{
+          target=exportTargetFor(ref,parsed);
+          if(target)ids=[target.journalId];
+        }
+        if(!ids)continue;
         var plan=smartImport.plan(window.localStorage,parsed,ids,registry(),accounts,api);
         var result=commitCsv(plan);
         if(!result.ok){showSaveError(result.error);continue;}
         await downloads.dismiss(ref.id).then(receiveDownloadStatus);
-        showSaved(importMessage(plan));announce(importMessage(plan));
+        if(target){
+          var message=autoImportMessage(plan,target);
+          if(target.journalId!==activeAccount && plan.batches.some(function(b){return b.id===target.journalId;}))switchAccount(target.journalId);
+          showSaved(message);announce(message);
+          doc.dispatchEvent(new CustomEvent("tsc-journal-auto-imported",{detail:{message:message,journalId:target.journalId,journalName:target.journalName||"",added:plan.added,skipped:plan.skipped}}));
+        }else{
+          showSaved(importMessage(plan));announce(importMessage(plan));
+        }
       }
     }catch(err){showSaveError("A downloaded report needs review. Open Import trades.");}
     finally{autoBusy=false;

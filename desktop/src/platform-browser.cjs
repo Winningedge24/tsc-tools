@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const tv = require('./tradingview.cjs');
+const { createTopstepExportHelper } = require('./topstep-export-helper.cjs');
 
 const TOPSTEPX_PARTITION = 'persist:tsc-topstepx';
 const MAX_TABS = 16;
@@ -270,6 +271,11 @@ function createPlatformBrowser(options = {}) {
   const onSessionInit = typeof options.onSessionInit === 'function' ? options.onSessionInit : null;
   // Optional login-page auto-fill controller (login-autofill.cjs). Main-process only.
   const autoFill = options.autoFill && typeof options.autoFill === 'object' ? options.autoFill : null;
+  // TopstepX Trades -> Export auto-finder, armed only by the Journal's Open TopstepX export action.
+  const exportHelper = createTopstepExportHelper({
+    getTab: tabId => { if (!restored) restoreTabs(); return tabs.find(t => t.id === tabId) || null; },
+    notify: info => { if (typeof options.onExportHelperStatus === 'function') options.onExportHelperStatus(info); }
+  });
   // Delay between focusing the target panel and dispatching hotkey events (0 in unit tests).
   const focusDelayMs = Number.isFinite(Number(options.focusDelayMs)) && options.focusDelayMs !== undefined
     ? Math.max(0, Math.min(500, Number(options.focusDelayMs)))
@@ -1024,6 +1030,7 @@ function createPlatformBrowser(options = {}) {
     if (idx === -1) return { ok: false, error: 'Tab not found.' };
     const [tab] = tabs.splice(idx, 1);
     if (autoFill) autoFill.detach(tab.id);
+    exportHelper.onTabClosed(tab.id);
     delete panelBounds[tab.id];
     destroyTabView(tab);
 
@@ -1453,6 +1460,7 @@ function createPlatformBrowser(options = {}) {
     saveTabsNow();
     flushSessions();
     if (autoFill) autoFill.dispose();
+    exportHelper.dispose();
     while (tabs.length) {
       const tab = tabs.pop();
       destroyTabView(tab);
@@ -1464,6 +1472,7 @@ function createPlatformBrowser(options = {}) {
   }
 
   return {
+    exportHelper,
     getState,
     restoreTabs,
     openTab,

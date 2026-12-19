@@ -169,8 +169,9 @@ async function run({app,workspace,openReplay,service,init}){
   await workspace.webContents.executeJavaScript("window.tscTradePortal.browser.getState().then(x=>Promise.all(x.tabs.filter(t=>t.platformKey==='topstepx').map(t=>window.tscTradePortal.browser.closeTab(t.id))))");
   ses.webRequest.onBeforeRequest(null);
   const optedOut=await workspace.webContents.executeJavaScript("window.tscTradePortal.journalDownloads.status().then(x=>!x.enabled)");
-  assert(optedOut,'Download capture must be off by default');
-  await workspace.webContents.executeJavaScript("document.getElementById('smart-import-enabled').click()");
+  // Opening TopstepX from the Journal export flow turns download auto-catch on automatically.
+  assert.equal(optedOut,false,'Journal Open TopstepX must enable download auto-catch');
+  if (optedOut) await workspace.webContents.executeJavaScript("document.getElementById('smart-import-enabled').click()");
   await wait(workspace,"window.tscTradePortal.journalDownloads.status().then(x=>x.enabled)");
   await pickPlatform('');
   await exportReport('smart-first.csv',firstReport);
@@ -203,6 +204,8 @@ async function run({app,workspace,openReplay,service,init}){
   await exportReport('smart-new.csv',[csvHeader,csvRow('smoke-3','TSC-123')].join('\n'));
   await wait(workspace,"JSON.parse(localStorage.getItem('tsc-journal-account-v1:topstep')).trades.length===2");
   await wait(workspace,"window.tscTradePortal.journalDownloads.status().then(x=>x.pending.length===0)");
+  // Without an active export started from a journal, an unlabelled TopstepX report stays queued.
+  await workspace.webContents.executeJavaScript("localStorage.removeItem('tsc-journal-export-target-v1')");
   const unlabelled=[csvHeader.replace('AccountName,',''),csvRow('smoke-4','').replace('smoke-4,,','smoke-4,')].join('\n');
   await exportReport('smart-unlabelled.csv',unlabelled);
   await wait(workspace,"window.tscTradePortal.journalDownloads.status().then(x=>x.pending.length===1)");

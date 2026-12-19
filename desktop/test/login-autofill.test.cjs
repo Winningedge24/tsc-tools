@@ -146,7 +146,11 @@ function fakePage(url, fields) {
     keys: [],
     focused: null,
     destroyed: false,
-    submits: 0
+    submits: 0,
+    buttons: [], // [{ text, type, visible, disabled }]
+    alerts: [],  // [{ text, visible }]
+    clicks: [],
+    bodyText: ''
   };
   const cache = new Map();
   const els = () => page.fields.map((f, i) => { if (!cache.has(f)) cache.set(f, makeEl(f, i)); return cache.get(f); });
@@ -161,6 +165,8 @@ function fakePage(url, fields) {
       disabled: !!f.disabled,
       readOnly: !!f.readOnly,
       form: null,
+      tagName: 'INPUT',
+      closest: () => null,
       get value() { return f.value || ''; },
       getAttribute: k => (k in attrs ? attrs[k] : (k === 'data-tsc-autofill-target' ? (f.mark || null) : null)),
       setAttribute: (k, v) => { if (k === 'data-tsc-autofill-target') f.mark = v; },
@@ -173,17 +179,40 @@ function fakePage(url, fields) {
     el.el = el;
     return el;
   }
+  const buttonCache = new Map();
+  const buttons = () => page.buttons.map(b => {
+    if (!buttonCache.has(b)) buttonCache.set(b, {
+      b, tagName: 'BUTTON', id: '', className: '', disabled: !!b.disabled,
+      textContent: b.text, value: b.text,
+      getAttribute: k => (k === 'type' ? (b.type || 'button') : null),
+      getBoundingClientRect: () => (b.visible === false ? { width: 0, height: 0 } : { width: 160, height: 36 }),
+      click() { page.clicks.push(b.text); }
+    });
+    return buttonCache.get(b);
+  });
+  const alerts = () => page.alerts.map(a => ({
+    tagName: 'DIV', textContent: a.text,
+    getAttribute: () => null,
+    getBoundingClientRect: () => (a.visible === false ? { width: 0, height: 0 } : { width: 200, height: 20 })
+  }));
   const document = {
     contains: () => true,
+    body: { get innerText() { return page.bodyText; } },
     querySelectorAll: sel => {
       const all = els();
+      if (sel.startsWith('button, input[type=submit]')) return buttons();
+      if (sel.startsWith('[role=alert]')) return alerts();
+      if (sel === 'iframe' || sel.startsWith('.g-recaptcha')) return [];
       if (sel === 'input') return all;
       if (sel === '[data-tsc-autofill-target]') return all.filter(e => e.f.mark);
       return [];
     },
     querySelector: sel => {
       const m = /data-tsc-autofill-target="(\w+)"/.exec(sel);
-      return m ? els().find(e => e.f.mark === m[1]) || null : null;
+      if (m) return els().find(e => e.f.mark === m[1]) || null;
+      if (sel === 'input[type=password]') return els().find(e => e.type === 'password') || null;
+      if (sel.startsWith('input[type=email]')) return els().find(e => e.f.kind === 'username') || null;
+      return null;
     },
     get activeElement() { const f = page.focused; return f ? els().find(e => e.f === f) : null; }
   };
@@ -212,6 +241,7 @@ function engine(creds, timers, notes = []) {
     clearTimeout: timers.clearTimeout,
     fieldDelayMs: 0,
     focusSettleMs: 0,
+    submitDelayMs: 0,
     hasAutoFill: () => !!creds,
     getCredentials: () => creds,
     notify: n => notes.push(n)
@@ -225,7 +255,7 @@ const singleScreen = () => [
   { kind: 'password', type: 'password', name: 'password', value: '' }
 ];
 
-test('single-screen login: types username then password with insertText, never Enter/submit', async () => {
+test('single-screen login: types username then password with insertText, clicks Sign In once, never Enter', async () => {
   const timers = fakeTimers();
   const notes = [];
   const e = engine(CREDS, timers, notes);
@@ -235,11 +265,12 @@ test('single-screen login: types username then password with insertText, never E
   assert.deepEqual(page.typed, [{ field: 'username', text: CREDS.username }, { field: 'password', text: CREDS.password }]);
   assert.equal(page.keys.length, 0, 'no key events (no Enter / Tab)');
   assert.equal(notes.length, 1);
-  assert.equal(notes[0].message, 'Auto-filled saved login — click Sign In');
+  assert.equal(notes[0].message, 'Auto-filled saved login — click Sign In'); // fake page has no submit button
   assert.ok(!JSON.stringify(notes).includes(CREDS.password) && !JSON.stringify(notes).includes(CREDS.username), 'status carries no credentials');
   for (const code of page.scripts) {
     assert.ok(!code.includes(CREDS.password) && !code.includes(CREDS.username), 'credentials never interpolated into executeJavaScript');
-    assert.doesNotMatch(code, /\.submit\(|requestSubmit|\.click\(/, 'probe/focus scripts never submit');
+    if (code !== af.submitScript('username') && code !== af.submitScript('password')) assert.doesNotMatch(code, /\.submit\(|requestSubmit|\.click\(/, 'probe/focus scripts never submit');
+    assert.doesNotMatch(code, /\.submit\(|requestSubmit/, 'no form.submit / requestSubmit');
   }
   assert.ok(page.fields.every(f => !f.mark), 'temporary markers cleaned up');
 });
@@ -252,7 +283,7 @@ test('two-step login: email step fills username only, password step fills passwo
   e.schedule('tab-1', step1.wc, PANEL);
   await timers.advance(1200);
   assert.deepEqual(step1.typed, [{ field: 'username', text: CREDS.username }]);
-  assert.match(notes[0].message, /Next \/ Continue/);
+  assert.match(notes[0].message, /Next \/ Continue/); // no Continue button in fake page
   // User clicks Next -> password step (same or different URL).
   e.onNavigate('tab-1', 'https://www.topstepx.com/login/password');
   step1.url = 'https://www.topstepx.com/login/password';
@@ -374,4 +405,83 @@ test('strict dark mode: auto-fill toggle, checkbox and toast never use light bac
   assert.match(ui, /"Auto-fill on login page"/);
   assert.match(ui, /autoFillToggle\(ctx, saved\)/);
   assert.match(ui, /autoFill: !!autoIn\.checked/);
+});
+
+// ---------- auto-submit after fill ----------
+
+test('auto-submit: single-screen types both and clicks Sign In once, excluding Google/SSO/Forgot buttons', async () => {
+  const timers = fakeTimers();
+  const notes = [];
+  const e = engine(CREDS, timers, notes);
+  const page = fakePage('https://www.topstepx.com/login', singleScreen());
+  page.buttons = [
+    { text: 'Continue with Google' },
+    { text: 'Sign in with Apple' },
+    { text: 'Forgot password?' },
+    { text: 'Sign Up' },
+    { text: 'Log In', type: 'submit' }
+  ];
+  e.schedule('tab-1', page.wc, PANEL);
+  await timers.advance(1200);
+  assert.deepEqual(page.typed.map(t => t.field), ['username', 'password']);
+  assert.deepEqual(page.clicks, ['Log In']);
+  assert.equal(page.keys.length, 0);
+  assert.equal(notes[0].message, 'Auto-filled & signing in…');
+  for (const code of page.scripts) assert.ok(!code.includes(CREDS.password) && !code.includes(CREDS.username), 'no credentials in scripts');
+  // Later retries never click again.
+  e.schedule('tab-1', page.wc, PANEL);
+  await timers.advance(5000);
+  assert.deepEqual(page.clicks, ['Log In']);
+});
+
+test('auto-submit: two-step email -> Continue once, password step -> Sign In once', async () => {
+  const timers = fakeTimers();
+  const notes = [];
+  const e = engine(CREDS, timers, notes);
+  const page = fakePage('https://login.topstep.com/login', [{ kind: 'username', type: 'text', autocomplete: 'username', value: '' }]);
+  page.buttons = [{ text: 'Continue with Google' }, { text: 'Continue to TopstepX', type: 'submit' }];
+  e.schedule('tab-1', page.wc, PANEL);
+  await timers.advance(1200);
+  assert.deepEqual(page.typed, [{ field: 'username', text: CREDS.username }]);
+  assert.deepEqual(page.clicks, ['Continue to TopstepX']);
+  assert.match(notes[0].message, /continuing/);
+  e.onNavigate('tab-1', 'https://login.topstep.com/login/password');
+  page.url = 'https://login.topstep.com/login/password';
+  page.fields = [{ kind: 'password', type: 'password', name: 'password', value: '' }];
+  page.buttons = [{ text: 'Back' }, { text: 'Sign In', type: 'submit' }];
+  e.schedule('tab-1', page.wc, PANEL);
+  await timers.advance(1200);
+  assert.deepEqual(page.typed.map(t => t.field), ['username', 'password']);
+  assert.deepEqual(page.clicks, ['Continue to TopstepX', 'Sign In']);
+  assert.equal(notes[1].message, 'Auto-filled & signing in…');
+});
+
+test('auto-submit anti-loop: same-URL wrong-password reload neither refills nor re-clicks; error / 2FA / captcha stop submit', async () => {
+  const timers = fakeTimers();
+  const e = engine(CREDS, timers);
+  const page = fakePage('https://www.topstepx.com/login', singleScreen());
+  page.buttons = [{ text: 'Sign In', type: 'submit' }];
+  e.schedule('tab-1', page.wc, PANEL);
+  await timers.advance(1200);
+  assert.deepEqual(page.clicks, ['Sign In']);
+  page.fields.forEach(f => { f.value = ''; });
+  e.onNavigate('tab-1', 'https://www.topstepx.com/login');
+  e.schedule('tab-1', page.wc, PANEL);
+  await timers.advance(5000);
+  assert.equal(page.typed.length, 2);
+  assert.deepEqual(page.clicks, ['Sign In'], 'no second submit on the same URL');
+
+  const err = fakePage('https://www.topstepx.com/login', singleScreen());
+  err.buttons = [{ text: 'Sign In', type: 'submit' }];
+  err.alerts = [{ text: 'Invalid email or password' }];
+  e.schedule('tab-err', err.wc, PANEL);
+  await timers.advance(1200);
+  assert.equal(err.typed.length, 2, 'still fills');
+  assert.deepEqual(err.clicks, [], 'visible error blocks submit');
+
+  const otp = fakePage('https://www.topstepx.com/login', singleScreen().concat([{ kind: 'other', type: 'text', name: 'otp', autocomplete: 'one-time-code', value: '' }]));
+  otp.buttons = [{ text: 'Sign In', type: 'submit' }];
+  e.schedule('tab-otp', otp.wc, PANEL);
+  await timers.advance(1200);
+  assert.deepEqual(otp.clicks, [], '2FA field blocks submit');
 });

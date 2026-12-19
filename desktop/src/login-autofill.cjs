@@ -8,14 +8,18 @@
 // - The page probe is a CONSTANT read-only script: it never receives credentials and only
 //   reports which empty login fields exist. Focusing uses a constant script too, so no
 //   decrypted value is ever interpolated into executeJavaScript().
-// - Nothing is ever submitted: no click on Sign In / Next, no Enter key.
+// - After typing, the primary Continue / Next / Sign In / Log In button of the same form is
+//   clicked at most once per login step per URL (constant script, no credentials). It is never
+//   clicked when a visible login error, 2FA/OTP, captcha or verification step is present, and
+//   social / SSO / forgot / sign-up buttons are excluded. No Enter key is ever sent.
 
 const { isAuthPopupUrl, sanitizePlatformKey } = require('./platform-browser.cjs');
 
 const RETRY_DELAYS_MS = [250, 1100];
 const FIELD_DELAY_MS = 40;
 const FOCUS_SETTLE_MS = 30;
-const STATUS_MESSAGE = 'Auto-filled saved login — click Sign In';
+const STATUS_MESSAGE = 'Auto-filled & signing in…';
+const SUBMIT_DELAY_MS = 80;
 
 // Extra registrable domains that belong to a known platform (beyond the panel's start URL).
 const PLATFORM_DOMAINS = {
@@ -165,6 +169,56 @@ function planFill(probe, currentUrl, alreadyFilled) {
   return plan;
 }
 
+
+// Constant submit script (no credentials). Clicks the primary visible, enabled submit control
+// of the login form/container that holds the marked field. Refuses when an error, 2FA/OTP,
+// captcha or verification challenge is visible.
+function submitScript(kind) {
+  const k = kind === 'password' ? 'password' : 'username';
+  return String.raw`(() => {
+  const KIND = '${k}';
+  const visible = el => {
+    if (!el || !el.getBoundingClientRect) return false;
+    if (el.getAttribute('aria-hidden') === 'true') return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) return false;
+    const cs = getComputedStyle(el);
+    return cs.visibility !== 'hidden' && cs.display !== 'none' && Number(cs.opacity) !== 0;
+  };
+  // Never submit past a visible error message.
+  const errors = Array.from(document.querySelectorAll('[role=alert], [aria-live=assertive], [class*="error" i], [class*="invalid" i], [id*="error" i], .Mui-error, [aria-invalid="true"]')).filter(visible);
+  if (errors.some(el => el.tagName === 'INPUT' || String(el.textContent || '').trim().length > 0)) return { clicked: false, reason: 'error' };
+  const bodyText = String((document.body && document.body.innerText) || '');
+  if (/incorrect (e-?mail|username|password|credentials)|invalid (e-?mail|username|password|credentials|login)|wrong password|login failed|too many (attempts|failed)/i.test(bodyText)) return { clicked: false, reason: 'error' };
+  // Never submit when a 2FA / OTP / captcha / verification step is present.
+  const inputs = Array.from(document.querySelectorAll('input')).filter(visible);
+  const challengeField = inputs.some(el => {
+    if (el.getAttribute('autocomplete') === 'one-time-code') return true;
+    const hint = [el.name, el.id, el.placeholder, el.getAttribute('aria-label')].map(v => String(v || '')).join(' ');
+    return /\b(otp|2fa|mfa|totp)\b|one[- ]?time|verification|authenticator|security code|passcode|two[- ]factor|captcha/i.test(hint);
+  });
+  const challengeFrame = Array.from(document.querySelectorAll('iframe')).some(f => visible(f) && /recaptcha|hcaptcha|captcha|challenge|turnstile|arkoselabs/i.test(String(f.src || '') + ' ' + String(f.title || '')));
+  const challengeBox = Array.from(document.querySelectorAll('.g-recaptcha, .h-captcha, .cf-turnstile, [class*="captcha" i]')).some(visible);
+  if (challengeField || challengeFrame || challengeBox) return { clicked: false, reason: 'challenge' };
+  const anchor = document.querySelector('[data-tsc-autofill-target="' + KIND + '"]') ||
+    (KIND === 'password' ? document.querySelector('input[type=password]') : document.querySelector('input[type=email], input[autocomplete=username], input[autocomplete=email]'));
+  const scope = (anchor && (anchor.form || anchor.closest('form, [role=form], section, main'))) || document;
+  const EXCLUDE = /google|apple|microsoft|facebook|github|forgot|reset|sign\s?up|register|create|sso|single sign|passkey|help|support|cancel|back/i;
+  const WANT = KIND === 'password' ? /sign\s?in|log\s?in|login|submit|continue/i : /continue|next|sign\s?in|log\s?in|login|submit/i;
+  const buttons = Array.from(scope.querySelectorAll('button, input[type=submit], input[type=button], [role=button]'))
+    .filter(b => visible(b) && !b.disabled && b.getAttribute('aria-disabled') !== 'true');
+  const textOf = b => [b.tagName === 'INPUT' ? b.value : b.textContent, b.getAttribute('aria-label'), b.getAttribute('title'), b.id, b.getAttribute('name'), b.className]
+    .map(v => String(v || '').replace(/\s+/g, ' ').trim()).join(' ');
+  const labelOf = b => String((b.tagName === 'INPUT' ? b.value : b.textContent) || b.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
+  const safe = buttons.filter(b => !EXCLUDE.test(textOf(b)));
+  let pick = safe.find(b => WANT.test(labelOf(b)));
+  if (!pick) pick = safe.find(b => String(b.getAttribute('type') || '').toLowerCase() === 'submit' && (!labelOf(b) || WANT.test(labelOf(b))));
+  if (!pick) return { clicked: false, reason: 'no-button' };
+  pick.click();
+  return { clicked: true };
+})()`;
+}
+
 function createLoginAutoFill(options = {}) {
   const getCredentials = typeof options.getCredentials === 'function' ? options.getCredentials : () => null;
   const hasAutoFill = typeof options.hasAutoFill === 'function' ? options.hasAutoFill : () => true;
@@ -174,6 +228,7 @@ function createLoginAutoFill(options = {}) {
   const retryDelays = Array.isArray(options.retryDelays) ? options.retryDelays : RETRY_DELAYS_MS;
   const fieldDelayMs = options.fieldDelayMs !== undefined ? options.fieldDelayMs : FIELD_DELAY_MS;
   const focusSettleMs = options.focusSettleMs !== undefined ? options.focusSettleMs : FOCUS_SETTLE_MS;
+  const submitDelayMs = options.submitDelayMs !== undefined ? options.submitDelayMs : SUBMIT_DELAY_MS;
   const states = new Map(); // key -> state
 
   const wait = ms => ms > 0 ? new Promise(resolve => setTimer(resolve, ms)) : Promise.resolve();
@@ -181,7 +236,7 @@ function createLoginAutoFill(options = {}) {
   function stateFor(key) {
     let s = states.get(key);
     if (!s) {
-      s = { timers: [], gen: 0, filledUrl: null, filled: new Set(), busy: false };
+      s = { timers: [], gen: 0, filledUrl: null, filled: new Set(), submitted: new Set(), busy: false };
       states.set(key, s);
     }
     return s;
@@ -214,14 +269,17 @@ function createLoginAutoFill(options = {}) {
     if (!hasAutoFill(platformKey)) return { filled: [], skipped: 'no-autofill-login' };
     if (s.busy) return { filled: [], skipped: 'busy' };
     const uk = urlKey(url);
-    if (s.filledUrl !== uk) { s.filledUrl = uk; s.filled = new Set(); }
+    if (s.filledUrl !== uk) { s.filledUrl = uk; s.filled = new Set(); s.submitted = new Set(); }
     if (s.filled.has('username') && s.filled.has('password')) return { filled: [], skipped: 'already-filled' };
     s.busy = true;
     const filledNow = [];
+    let probe0 = null;
     const stale = () => gen !== s.gen || !alive(wc) || urlKey(currentUrl(wc)) !== uk;
+    s.stale = stale;
     try {
       let probe;
       try { probe = await wc.executeJavaScript(PROBE_SCRIPT, false); } catch { return { filled: [] }; }
+      probe0 = probe;
       if (stale()) return { filled: [] };
       const plan = planFill(probe, url, s.filled);
       if (!plan.length) return { filled: [] };
@@ -248,9 +306,26 @@ function createLoginAutoFill(options = {}) {
     } finally {
       s.busy = false;
     }
+    let submitted = false;
+    if (filledNow.length) {
+      // Auto-submit this login step once: password step -> Sign In / Log In; email-only step -> Continue / Next.
+      const step = filledNow.includes('password') ? 'password' : 'username';
+      const emailOnlyStep = step === 'username' && probe0 && !probe0.passwordPresent;
+      if ((step === 'password' || emailOnlyStep) && !s.submitted.has(step)) {
+        s.submitted.add(step); // mark first: never re-click this step on this URL
+        await wait(submitDelayMs);
+        if (!s.stale || !s.stale()) {
+          try {
+            const res = alive(wc) && isAllowedLoginHost(currentUrl(wc), panel) ? await wc.executeJavaScript(submitScript(step), true) : null;
+            submitted = !!(res && res.clicked);
+          } catch { submitted = false; }
+        }
+      }
+    }
     if (filledNow.length) {
       const twoStepPending = filledNow.includes('username') && !s.filled.has('password');
-      const message = twoStepPending ? 'Auto-filled saved email — click Next / Continue' : STATUS_MESSAGE;
+      const message = submitted ? (twoStepPending ? 'Auto-filled saved email — continuing…' : STATUS_MESSAGE)
+        : (twoStepPending ? 'Auto-filled saved email — click Next / Continue' : 'Auto-filled saved login — click Sign In');
       try { notify({ tabId: panel.tabId || key, platformKey, fields: filledNow.slice(), message }); } catch {}
       // Once something was typed on this page, cancel pending retries.
       cancelTimers(s);
@@ -275,13 +350,13 @@ function createLoginAutoFill(options = {}) {
     cancelTimers(s);
     s.gen += 1;
     const uk = urlKey(url);
-    if (s.filledUrl && s.filledUrl !== uk) { s.filledUrl = null; s.filled = new Set(); }
+    if (s.filledUrl && s.filledUrl !== uk) { s.filledUrl = null; s.filled = new Set(); s.submitted = new Set(); }
   }
 
   // User explicitly reloaded / re-opened the panel: allow one fresh auto-fill.
   function resetFilled(key) {
     const s = states.get(key);
-    if (s) { s.filledUrl = null; s.filled = new Set(); }
+    if (s) { s.filledUrl = null; s.filled = new Set(); s.submitted = new Set(); }
   }
 
   function detach(key) {
@@ -306,6 +381,8 @@ module.exports = {
   PROBE_SCRIPT,
   focusScript,
   CLEANUP_SCRIPT,
+  submitScript,
+  SUBMIT_DELAY_MS,
   RETRY_DELAYS_MS,
   STATUS_MESSAGE
 };

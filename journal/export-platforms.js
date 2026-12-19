@@ -6,8 +6,8 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
   var platforms = [
-    { id: "topstepx", name: "TopstepX / Topstep", platformKey: "topstepx", tabName: "TopstepX", url: "https://www.topstepx.com/login",
-      steps: "Select your trading account → Trades (bottom panel) → Export → choose your trading dates → Export.",
+    { id: "topstepx", name: "TopstepX / Topstep", platformKey: "topstepx", tabName: "TopstepX", url: "https://www.topstepx.com/",
+      steps: "TradePortal opens the Trades Export dialog for you → choose your trading dates → Export. The CSV is imported automatically.",
       note: "Use Trades rather than Orders for a closed-trade report." },
     { id: "tradovate", name: "Tradovate", platformKey: "tradovate", tabName: "Tradovate", url: "https://trader.tradovate.com/",
       steps: "Account dropdown → account gear / Account Reports → Performance → date range → Go → Download Report.",
@@ -38,7 +38,7 @@
       if (result.tab && !result.tab.detached && typeof bridge.toggleMaximize === "function" && (!result.state || result.state.maximizedTabId !== result.tab.id)) {
         try { await bridge.toggleMaximize(result.tab.id); } catch (err) { /* workspace is still open */ }
       }
-      return { ok: true, desktop: true, platform: p };
+      return { ok: true, desktop: true, platform: p, tab: result.tab || null };
     }
     if (typeof external !== "function") return { ok: false, error: "Could not open the platform." };
     external(p.url);
