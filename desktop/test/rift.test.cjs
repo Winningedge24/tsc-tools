@@ -251,7 +251,7 @@ test('Portal v2 full-body summoning assets, manifest, and URL resolver are valid
  const crypto=require('node:crypto');
  const {portalAsset,PORTAL_VERSION,PORTAL_CLIMAX_SEC}=require('../../assets/rift.js');
  assert.equal(PORTAL_VERSION,2);
- assert.equal(PORTAL_CLIMAX_SEC,4.2,'Reveal fires on the 4.2s clenched-fist shockwave burst');
+ assert.equal(PORTAL_CLIMAX_SEC,6.5,'Reveal fires at 6.5s when the grab-and-throw clip reaches pure white');
  assert.match(portalAsset('backdrop'),/^https:\/\/uerrtweedpjnputjvjub\.supabase\.co\/storage\/v1\/object\/public\/rift-art\/portal\/v2\/backdrop\.webp$/);
  assert.match(portalAsset('mp4'),/^https:\/\/uerrtweedpjnputjvjub\.supabase\.co\/storage\/v1\/object\/public\/rift-art\/portal\/v2\/pull\.mp4$/);
  assert.match(portalAsset('webm'),/^https:\/\/uerrtweedpjnputjvjub\.supabase\.co\/storage\/v1\/object\/public\/rift-art\/portal\/v2\/pull\.webm$/);
@@ -259,7 +259,7 @@ test('Portal v2 full-body summoning assets, manifest, and URL resolver are valid
  assert.equal(portalAsset('../secret'),'');
  const manifest=require('../../rift-art/portal/manifest.json');
  assert.equal(manifest.version,2);
- assert.equal(manifest.files.length,3);
+ assert.equal(manifest.files.length,4);
  let total=0;
  for(const f of manifest.files){
    const full=path.join(root,'rift-art',f.path);
@@ -270,6 +270,7 @@ test('Portal v2 full-body summoning assets, manifest, and URL resolver are valid
    if(f.path.endsWith('.webp')) assert.equal(raw.toString('ascii',8,12),'WEBP',f.path);
    if(f.path.endsWith('.mp4')) assert.equal(raw.toString('ascii',4,8),'ftyp',f.path);
    if(f.path.endsWith('.webm')) assert.deepEqual([...raw.subarray(0,4)],[0x1a,0x45,0xdf,0xa3],f.path);
+   if(f.path.endsWith('.mp3')) assert.ok(raw.toString('ascii',0,3)==='ID3'||(raw[0]===0xff&&(raw[1]&0xe0)===0xe0),f.path);
    total+=raw.length;
  }
  assert.ok(total<5*1024*1024,'Portal v2 assets exceed 5 MiB budget');
@@ -313,18 +314,19 @@ test('Rift removes static cutout hand.webp and wires full-body video + holograph
 
 const riftApi=require('../../assets/rift.js');
 
-test('Portal v2 grab clip keeps its audio streams and manifest records the 4.2s climax with audio',()=>{
+test('Portal v2 grab-and-throw clip keeps its audio streams and manifest records the 6.5s white-flash climax with audio',()=>{
  const manifest=require('../../rift-art/portal/manifest.json');
- assert.equal(manifest.climaxMs,4200);
- assert.equal(manifest.climaxSeconds,4.2);
+ assert.equal(manifest.climaxMs,6500);
+ assert.equal(manifest.climaxSeconds,6.5);
+ assert.equal(manifest.whiteFlash,true);
  assert.equal(manifest.hasAudio,true);
- assert.equal(riftApi.PORTAL_CLIMAX_MS,4200);
+ assert.equal(riftApi.PORTAL_CLIMAX_MS,6500);
  const mp4=fs.readFileSync(path.join(root,'rift-art/portal/v2/pull.mp4'));
  const webm=fs.readFileSync(path.join(root,'rift-art/portal/v2/pull.webm'));
  assert.ok(mp4.includes(Buffer.from('mp4a')),'pull.mp4 must contain an AAC audio track');
  assert.ok(mp4.includes(Buffer.from('soun')),'pull.mp4 must contain an audio handler');
  assert.ok(webm.includes(Buffer.from('A_OPUS')),'pull.webm must contain an Opus audio track');
- for(const f of manifest.files) if(!f.path.endsWith('.webp')) assert.equal(f.hasAudio,true,f.path);
+ for(const f of manifest.files) if(/pull\.(mp4|webm)$/.test(f.path)) assert.equal(f.hasAudio,true,f.path);
  // Backdrop is frame 0 of the clip: a 1280x720 WebP in the 120-160 KiB budget.
  const backdrop=fs.readFileSync(path.join(root,'rift-art/portal/v2/backdrop.webp'));
  assert.ok(backdrop.length>=110*1024 && backdrop.length<=170*1024);
@@ -405,6 +407,113 @@ test('reveal, equip and fallback chimes synthesize safely and honor mute + headl
  assert.equal(playRiftSummonFallback(a.win,true),true);
  const js=fs.readFileSync(path.join(root,'assets/rift.js'),'utf8').replace(/\r\n/g,'\n');
  // Reveal chime fires exactly when the holographic card appears (preview + real retrieval).
- assert.equal((js.match(/portal\.classList\.add\("is-revealing"\);\s*\n\s*playRiftRevealChime\(win,soundOn\);/g)||[]).length,2);
+ assert.equal((js.match(/portal\.classList\.add\("is-revealing"\);\s*\n\s*buildCelestialSparkles\(\);\s*\n\s*playRiftRevealChime\(win,soundOn\);/g)||[]).length,2);
  assert.match(js,/if\(id&&shop\)playRiftEquipChime\(win,soundOn\);/);
+});
+
+test('Rift grab-and-throw reveal uses the 6.5s climax, ended fallback, and a pure white-flash overlay that dissolves',()=>{
+ const html=fs.readFileSync(path.join(root,'games/rift.html'),'utf8');
+ const css=fs.readFileSync(path.join(root,'assets/rift.css'),'utf8');
+ const js=fs.readFileSync(path.join(root,'assets/rift.js'),'utf8');
+ assert.match(js,/var PORTAL_CLIMAX_SEC = 6\.5;/);
+ assert.match(js,/var PORTAL_CLIMAX_MS = 6500;/);
+ assert.match(js,/function onTime\(\)\{if\(v\.currentTime>=PORTAL_CLIMAX_SEC\)fire\(\);\}/);
+ assert.match(js,/function onEnded\(\)\{fire\(\);\}/);
+ assert.match(js,/v\.addEventListener\("ended",onEnded\)/);
+ // Safety fallback must not pre-empt the 6.5s white-flash climax.
+ assert.match(js,/videoSafetyTimer=win\.setTimeout\(fire,PORTAL_CLIMAX_MS\+5500\)/);
+ // Dedicated full-stage white-flash overlay inside the Rift stage.
+ assert.match(html,/<div class="rift-whiteflash" id="rift-whiteflash" aria-hidden="true"><\/div>/);
+ const wf=css.slice(css.indexOf('.rift-whiteflash {'));
+ assert.ok(css.indexOf('.rift-whiteflash {')>=0,'white-flash styles missing');
+ assert.match(wf,/background:#ffffff/);
+ assert.match(wf,/pointer-events:none/);
+ assert.match(css,/\.rift-portal\.is-revealing \.rift-whiteflash \{\s*visibility:visible;\s*animation:rift-whiteflash-dissolve \.75s linear both;/);
+ const kf=css.slice(css.indexOf('@keyframes rift-whiteflash-dissolve'));
+ assert.match(kf,/0%\{opacity:1/);
+ assert.match(kf,/33\.34%\{opacity:1/);
+ assert.match(kf,/100%\{opacity:0/);
+ // Holo card pops forward out of the white: scale 0.72 -> 1.04 -> 1.00.
+ const pop=css.slice(css.indexOf('@keyframes rift-holo-pop-forward'));
+ assert.match(css,/\.rift-portal\.is-revealing \.rift-holo-card \{\s*animation:rift-holo-pop-forward/);
+ assert.match(pop,/0%\{transform:scale\(\.72\)/);
+ assert.match(pop,/62%\{transform:scale\(1\.04\)/);
+ assert.match(pop,/100%\{transform:scale\(1\)/);
+ // Reveal chime still fires with the reveal.
+ assert.equal((js.match(/portal\.classList\.add\("is-revealing"\);\s*\n\s*buildCelestialSparkles\(\);\s*\n\s*playRiftRevealChime\(win,soundOn\);/g)||[]).length,2);
+ // Reduced motion never shows the white flash.
+ assert.match(css,/@media \(prefers-reduced-motion:reduce\) \{\s*\.rift-portal\.is-revealing \.rift-whiteflash \{[^}]*opacity:0!important/);
+ assert.match(css,/\.rift-portal\.is-revealing \.rift-pull-video \{ opacity:0;/);
+ // Strict dark mode: the white flash is the only #ffffff surface; controls stay obsidian.
+ const card=css.slice(css.indexOf('.rift-holo-card {'),css.indexOf('.rift-holo-shimmer {'));
+ assert.doesNotMatch(card,/background:[^;]*(#fff\b|#ffffff|white)/i);
+ const toggle=css.slice(css.indexOf('.rift-sound-toggle {'),css.indexOf('.rift-sound-toggle {')+900);
+ assert.doesNotMatch(toggle,/background:\s*(#fff\b|#ffffff|white)/i);
+});
+
+test('Celestial Gacha reveal.mp3 is registered, played through the sound toggle, and falls back to the synth only on failure',()=>{
+ const crypto=require('node:crypto');
+ const manifest=require('../../rift-art/portal/manifest.json');
+ const entry=manifest.files.find(f=>f.path==='portal/v2/reveal.mp3');
+ assert.ok(entry,'reveal.mp3 listed in portal manifest');
+ assert.equal(entry.contentType,'audio/mpeg');
+ assert.equal(manifest.revealAudio,'portal/v2/reveal.mp3');
+ const raw=fs.readFileSync(path.join(root,'rift-art/portal/v2/reveal.mp3'));
+ assert.equal(raw.length,entry.bytes);
+ assert.equal(crypto.createHash('sha256').update(raw).digest('hex'),entry.sha256);
+ assert.match(riftApi.portalAsset('reveal'),/\/rift-art\/portal\/v2\/reveal\.mp3$/);
+ const js=fs.readFileSync(path.join(root,'assets/rift.js'),'utf8').replace(/\r\n/g,'\n');
+ assert.match(js,/reveal: "reveal\.mp3"/);
+ assert.match(js,/revealSampleEl\(win\);/,'reveal sample is preloaded on mount');
+ assert.match(js,/function playRiftRevealChime\(win, enabled\) \{\s*\n\s*if \(enabled === false\) \{ stopRiftRevealSample\(\); return false; \}/,'muted toggle never starts the reveal sample');
+ assert.match(js,/if \(playRiftRevealSample\(win\)\) return true;\s*\n\s*return synthRiftRevealChime\(win, enabled\);/);
+ assert.match(js,/revealSampleFailed = true;\s*\n\s*synthRiftRevealChime\(win\);/,'synth fallback only after the sample fails');
+ assert.match(js,/if\(!soundOn\)stopRiftRevealSample\(\);/,'muting stops a playing reveal');
+ const publish=fs.readFileSync(path.join(root,'scripts/publish-rift-portal.mjs'),'utf8');
+ assert.match(publish,/reveal\\.mp3/);
+ assert.match(publish,/\.mp3': 'audio\/mpeg'/);
+ // Runtime: a working Audio element plays the sample and the synth stays silent.
+ const api=require('../../assets/rift.js');
+ const plays=[];
+ function FakeAudio(){ this.listeners={}; }
+ FakeAudio.prototype.addEventListener=function(t,f){this.listeners[t]=f;};
+ FakeAudio.prototype.load=function(){};
+ FakeAudio.prototype.play=function(){plays.push(this.src);return Promise.resolve();};
+ FakeAudio.prototype.pause=function(){};
+ const a=fakeAudioWindow();
+ a.win.Audio=FakeAudio;
+ assert.equal(api.playRiftRevealChime(a.win,true),true);
+ assert.equal(plays.length,1);
+ assert.match(plays[0],/portal\/v2\/reveal\.mp3$/);
+ assert.equal(a.log.started,0,'synth does not layer over the studio sample');
+ assert.equal(api.playRiftRevealChime(a.win,false),false);
+ assert.equal(plays.length,1,'muted toggle does not play the sample');
+});
+
+test('Celestial Gacha reveal VFX are choreographed, click-through, reduced-motion safe, and strictly dark',()=>{
+ const html=fs.readFileSync(path.join(root,'games/rift.html'),'utf8');
+ const css=fs.readFileSync(path.join(root,'assets/rift.css'),'utf8').replace(/\r\n/g,'\n');
+ const js=fs.readFileSync(path.join(root,'assets/rift.js'),'utf8');
+ assert.match(html,/class="rift-celestial-vfx" id="rift-celestial-vfx" aria-hidden="true"/);
+ assert.match(html,/class="rift-celestial-rays"/);
+ assert.match(html,/rift-celestial-ring rift-celestial-ring-cyan/);
+ assert.match(html,/rift-celestial-ring rift-celestial-ring-violet/);
+ assert.match(html,/id="rift-celestial-sparkles"/);
+ assert.match(html,/class="rift-celestial-foil" aria-hidden="true"/);
+ assert.match(html,/class="rift-celestial-aura" aria-hidden="true"/);
+ assert.equal((js.match(/buildCelestialSparkles\(\);/g)||[]).length,2,'sparkles built for preview + retrieval reveals');
+ assert.match(js,/rift-celestial-star/);
+ assert.match(js,/rift-celestial-mote/);
+ const vfx=css.slice(css.indexOf('/* Celestial Gacha reveal VFX'));
+ assert.ok(vfx.length>500,'VFX styles missing');
+ assert.match(vfx,/\.rift-celestial-vfx \{[^}]*pointer-events:none/);
+ assert.match(vfx,/\.rift-portal\.is-revealing \.rift-celestial-ring-cyan \{ animation:rift-celestial-ring \.9s \.05s/);
+ assert.match(vfx,/\.rift-portal\.is-revealing \.rift-celestial-rays \{ animation:rift-celestial-rays-in/);
+ assert.match(vfx,/rift-celestial-rays-spin/);
+ assert.match(vfx,/animation:rift-celestial-foil-sweep \.95s \.2s/);
+ assert.match(vfx,/rift-celestial-aura-pulse/);
+ assert.match(vfx,/@media \(prefers-reduced-motion:reduce\) \{\s*\.rift-celestial-vfx, \.rift-celestial-foil \{ display:none!important; \}/);
+ // Strict dark mode: no white or light surfaces in the VFX layers.
+ assert.doesNotMatch(vfx,/background[^;]*(#fff\b|#ffffff|\bwhite\b)/i);
+ assert.doesNotMatch(vfx,/rgba\(255,\s*255,\s*255/);
 });
