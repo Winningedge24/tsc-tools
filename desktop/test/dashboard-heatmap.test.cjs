@@ -19,25 +19,28 @@ test('Market Heatmap uses the dark TradingView Stock Heatmap and a dark Open Fin
   const js = read('assets/dashboard-heatmap.js');
   const css = read('assets/dashboard-heatmap.css');
   assert.match(js, /Market Heatmap/);
-  assert.match(js, /Live sector performance \\u00b7 TradingView/);
+  assert.doesNotMatch(js, /tsc-heatmap-sub/, 'subtitle line removed for a compact single-row header');
   assert.match(js, /https:\/\/s3\.tradingview\.com\/external-embedding\/embed-widget-stock-heatmap\.js/);
   assert.match(js, /colorTheme: "dark"/);
   assert.match(js, /dataSource: "SPX500"/);
   assert.match(js, /grouping: "sector"/);
   assert.match(js, /blockSize: "market_cap_basic"/);
   assert.match(js, /blockColor: "change"/);
-  assert.match(js, /isDataSetEnabled: true/);
-  assert.match(js, /hasTopBar: true/);
+  assert.match(js, /isDataSetEnabled: false/);
+  assert.match(js, /hasTopBar: false/);
   assert.match(js, /https:\/\/finviz\.com\/map\?t=sec_all/);
   assert.match(js, /link\.target = "_blank"/);
   assert.match(js, /link\.rel = "noopener noreferrer"/);
   assert.match(js, /Open Finviz \\u2197/);
   // Dark obsidian container + frame, and no white / light backgrounds anywhere in the card styles.
   assert.match(css, /\.tsc-heatmap-frame \{[^}]*background: #0d0f1e;/);
-  assert.match(css, /\.tsc-heatmap \{[^}]*linear-gradient\(180deg, #101325, #0d0f1e\)/);
+  assert.match(css, /\.tsc-heatmap \{[^}]*background: #0d0f1e;/);
   assert.match(css, /\.tsc-heatmap a\.tsc-heatmap-finviz \{[^}]*background: #13172d;/);
+  // No inner box: the frame has no border or padding, so the heatmap is edge to edge.
+  assert.match(css, /\.tsc-heatmap-frame \{[^}]*border: 0;/);
+  assert.match(css, /\.tsc-heatmap \{[^}]*padding: 0;/);
   assert.doesNotMatch(css, /background[^;]*:\s*(#fff\b|#ffffff\b|white\b|#f[0-9a-f]{5}\b|#f[0-9a-f]{2}\b)/i);
-  assert.match(css, /height: 560px/);
+  assert.match(css, /height: 470px/);
 });
 
 // Minimal DOM stand-in that is enough to run the heatmap script end to end.
@@ -93,9 +96,10 @@ function fakeDom(desktop) {
   const body = mk('body');
   body.getAttribute = k => (k === 'data-page' ? 'home' : null);
   const dash = mk('div'); dash.id = 'dashboard';
+  const intro = mk('div'); intro.className = 'page-intro';
   const hub = mk('div'); hub.className = 'hub-grid';
   const foot = mk('footer'); foot.className = 'page-foot';
-  dash.appendChild(hub); dash.appendChild(foot);
+  dash.appendChild(intro); dash.appendChild(hub); dash.appendChild(foot);
   body.appendChild(dash); rootEl.appendChild(body);
   const document = {
     documentElement: rootEl, body, readyState: 'complete',
@@ -103,7 +107,7 @@ function fakeDom(desktop) {
     getElementById: id => all.find(n => n.id === id) || null,
     addEventListener() {}
   };
-  return { document, dash, foot };
+  return { document, dash, foot, intro };
 }
 
 function run(desktop) {
@@ -113,21 +117,23 @@ function run(desktop) {
   return dom;
 }
 
-test('web dashboard: heatmap card sits at the bottom, just before the footer, with the widget iframe', () => {
-  const { dash, foot } = run(false);
+test('web dashboard: heatmap card sits directly under the page intro, with the widget iframe', () => {
+  const { dash, intro } = run(false);
   const sec = dash.children.find(c => c.id === 'tsc-market-heatmap');
   assert.ok(sec, 'heatmap section added to #dashboard');
-  assert.equal(sec.nextSibling, foot);
+  assert.equal(intro.nextSibling, sec);
   const frame = sec.querySelector('iframe');
   assert.ok(frame);
   assert.match(frame.srcdoc, /embed-widget-stock-heatmap\.js/);
   assert.match(frame.srcdoc, /"colorTheme":"dark"/);
+  assert.match(frame.srcdoc, /"hasTopBar":false/);
   assert.match(frame.srcdoc, /background:#0d0f1e/);
   const link = sec.querySelector('a');
   assert.equal(link.href, 'https://finviz.com/map?t=sec_all');
+  assert.equal(sec.querySelector('.tsc-heatmap-head').children.length, 2, 'header is title + Open Finviz only');
 });
 
-test('desktop dashboard: heatmap card waits for, then lands at the end of, the Command-Center dashboard', () => {
+test('desktop dashboard: heatmap card waits for, then sits directly under, the price chart card', () => {
   const dom = fakeDom(true);
   let cb = null;
   const MO = class { constructor(fn) { cb = fn; } observe() {} disconnect() { cb = null; } };
@@ -135,18 +141,30 @@ test('desktop dashboard: heatmap card waits for, then lands at the end of, the C
   vm.runInNewContext(read('assets/dashboard-heatmap.js'), ctx);
   assert.equal(dom.document.getElementById('tsc-market-heatmap'), null);
   assert.equal(typeof cb, 'function', 'waits for the desktop dashboard');
-  // tradeportal-desktop.js builds .tp-cc-dash and inserts it first in #dashboard.
-  const cc = dom.document.createElement('div'); cc.className = 'tp-cc-dash';
-  const grid = dom.document.createElement('div'); grid.className = 'tp-cc-grid';
-  cc.appendChild(grid);
+  // tradeportal-desktop.js: .tp-cc-dash > .tp-cc-grid > .tp-cc-left > [platforms, chartcard, bottom]
+  const mk = (cls) => { const n = dom.document.createElement(cls.split(' ').pop()); n.className = cls; return n; };
+  const cc = mk('tp-cc-dash');
+  const grid = mk('tp-cc-grid');
+  const left = mk('tp-cc-left');
+  const platforms = mk('tp-cc-card tp-cc-platforms');
+  const chart = mk('tp-cc-card tp-cc-chartcard');
+  const bottom = mk('tp-cc-bottom');
+  left.appendChild(platforms); left.appendChild(chart); left.appendChild(bottom);
+  grid.appendChild(left); cc.appendChild(grid);
   dom.dash.insertBefore(cc, dom.dash.firstChild);
   cb();
   const sec = dom.document.getElementById('tsc-market-heatmap');
   assert.ok(sec);
-  assert.equal(sec.parentNode, cc);
-  assert.equal(cc.lastElementChild, sec);
-  assert.equal(cb, null, 'observer disconnected once placed');
+  assert.equal(sec.parentNode, left);
+  assert.equal(chart.nextSibling, sec);
+  assert.equal(sec.nextSibling, bottom);
   const frame = sec.querySelector('iframe');
   assert.match(frame.srcdoc, /embed-widget-stock-heatmap\.js/);
   assert.match(frame.srcdoc, /"colorTheme":"dark"/);
+  // Later dashboard mutations keep it pinned under the chart without duplicating it.
+  left.insertBefore(bottom, sec);
+  cb();
+  assert.equal(chart.nextSibling, sec);
+  assert.equal(left.children.filter(c => c.id === 'tsc-market-heatmap').length, 1);
+  assert.equal(sec.querySelector('iframe'), frame, 'iframe is not recreated');
 });

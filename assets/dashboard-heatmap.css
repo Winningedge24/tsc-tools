@@ -1,69 +1,71 @@
-/* Dashboard Market Heatmap card. Always dark obsidian (even in light view) so nothing flashes white. */
+/* Dashboard Market Heatmap card. Always dark obsidian (even in light view) so nothing flashes white.
+   Single border on the card; the heatmap runs edge to edge beneath a compact one-row header. */
 .tsc-heatmap {
   display: block;
   width: 100%;
   box-sizing: border-box;
-  margin: 22px 0 0;
-  padding: 14px 14px 14px;
-  background: linear-gradient(180deg, #101325, #0d0f1e);
-  border: 1px solid rgba(139, 92, 246, .28);
-  border-radius: 14px;
-  box-shadow: 0 8px 24px rgba(5, 6, 18, .4);
+  margin: 18px 0 4px;
+  padding: 0;
+  background: #0d0f1e;
+  border: 1px solid rgba(139, 92, 246, .24);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(5, 6, 18, .35);
   color: #e8eaf6;
   color-scheme: dark;
+  overflow: hidden;
 }
 .tsc-heatmap-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
-  margin: 0 2px 12px;
+  min-height: 38px;
+  padding: 0 14px;
+  background: #0d0f1e;
+  border-bottom: 1px solid rgba(139, 92, 246, .14);
 }
-.tsc-heatmap-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tsc-heatmap .tsc-heatmap-title {
   margin: 0;
-  font-size: 17px;
+  font-size: 13.5px;
   line-height: 1.2;
-  font-weight: 750;
-  letter-spacing: -.01em;
-  color: #f5f6ff;
+  font-weight: 700;
+  letter-spacing: -.005em;
+  color: #f1f2fb;
   background: none;
   border: 0;
   padding: 0;
   text-transform: none;
 }
-.tsc-heatmap-sub { margin: 0; font-size: 12.5px; color: #9aa0c3; }
 .tsc-heatmap a.tsc-heatmap-finviz {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 13px;
-  border-radius: 9px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 7px;
   background: #13172d;
-  border: 1px solid rgba(34, 211, 238, .38);
-  color: #67e8f9;
-  font: 600 12.5px/1 inherit;
+  border: 1px solid rgba(34, 211, 238, .22);
+  color: #8fd8ea;
+  font: 600 11.5px/1 inherit;
   text-decoration: none;
   white-space: nowrap;
-  transition: border-color .15s, background .15s, box-shadow .15s;
+  transition: border-color .15s, background .15s, color .15s;
 }
 .tsc-heatmap a.tsc-heatmap-finviz:hover,
 .tsc-heatmap a.tsc-heatmap-finviz:focus-visible {
   background: #181d38;
-  border-color: rgba(167, 139, 250, .75);
+  border-color: rgba(167, 139, 250, .7);
   color: #fff;
-  box-shadow: 0 0 0 1px rgba(124, 58, 237, .35), 0 0 16px rgba(124, 58, 237, .28);
   outline: none;
 }
 .tsc-heatmap-frame {
   position: relative;
   width: 100%;
-  height: 560px;
+  height: 470px;
+  margin: 0;
+  padding: 0;
   background: #0d0f1e;
-  border: 1px solid rgba(139, 92, 246, .18);
-  border-radius: 10px;
+  border: 0;
+  border-radius: 0;
   overflow: hidden;
 }
 .tsc-heatmap-widget {
@@ -74,4 +76,4 @@
   background: #0d0f1e;
   color-scheme: dark;
 }
-html.tsc-desktop.tp-desktop .tp-cc-dash > .tsc-heatmap { margin: 0; border-radius: 12px; }
+html.tsc-desktop.tp-desktop .tp-cc-left > .tsc-heatmap { margin: 0; }

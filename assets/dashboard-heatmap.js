@@ -1,8 +1,10 @@
 /* Dashboard Market Heatmap: TradingView's free public Stock Heatmap (dark) + Open Finviz link.
    Loaded by index.html, so it runs on the web dashboard and inside TradePortal Desktop.
-   On desktop the Command-Center dashboard (.tp-cc-dash) replaces the old hub sections, so the
-   card is moved to the end of .tp-cc-dash there. The widget iframe is created only after the
-   card sits in its final parent, because moving an iframe reloads it. */
+   Desktop: the Command-Center dashboard replaces the old hub sections, so the card goes in the
+   left column directly under the price chart card (.tp-cc-chartcard), above Market Sessions / Risk.
+   Web: there is no price chart, so the card goes directly under the page intro at the top.
+   The widget iframe is created only after the card sits in its final parent, because moving an
+   iframe reloads it. */
 (function () {
   "use strict";
   var SECTION_ID = "tsc-market-heatmap";
@@ -17,8 +19,8 @@
     symbolUrl: "",
     colorTheme: "dark",
     exchanges: [],
-    hasTopBar: true,
-    isDataSetEnabled: true,
+    hasTopBar: false,
+    isDataSetEnabled: false,
     isZoomEnabled: true,
     hasSymbolTooltip: true,
     isMonoSize: false,
@@ -49,17 +51,10 @@
 
     var head = document.createElement("div");
     head.className = "tsc-heatmap-head";
-    var copy = document.createElement("div");
-    copy.className = "tsc-heatmap-copy";
     var title = document.createElement("h2");
     title.id = "tsc-heatmap-title";
     title.className = "tsc-heatmap-title";
     title.textContent = "Market Heatmap";
-    var sub = document.createElement("p");
-    sub.className = "tsc-heatmap-sub";
-    sub.textContent = "Live sector performance \u00b7 TradingView";
-    copy.appendChild(title);
-    copy.appendChild(sub);
 
     var link = document.createElement("a");
     link.className = "tsc-heatmap-finviz";
@@ -68,7 +63,7 @@
     link.rel = "noopener noreferrer";
     link.textContent = "Open Finviz \u2197";
 
-    head.appendChild(copy);
+    head.appendChild(title);
     head.appendChild(link);
 
     var frameWrap = document.createElement("div");
@@ -91,38 +86,47 @@
     frameWrap.appendChild(frame);
   }
 
-  // Returns the element the card should live in, or null while the desktop dashboard is still building.
-  function target() {
+  function dashboardEl() {
     var dash = document.getElementById("dashboard");
     if (!dash || !document.body || document.body.getAttribute("data-page") !== "home") return null;
-    if (isDesktop()) return dash.querySelector(".tp-cc-dash");
     return dash;
   }
 
+  // Puts sec directly after anchor. Does nothing when it is already there, so the iframe never reloads.
+  function placeAfter(sec, anchor) {
+    if (anchor.nextSibling === sec && sec.parentNode === anchor.parentNode) return;
+    anchor.parentNode.insertBefore(sec, anchor.nextSibling);
+  }
+
   function place() {
-    var host = target();
-    if (!host) return false;
+    var dash = dashboardEl();
+    if (!dash) return false;
+    var anchor = null;
+    if (isDesktop()) {
+      var cc = dash.querySelector(".tp-cc-dash");
+      anchor = cc && cc.querySelector(".tp-cc-chartcard");
+      if (!anchor || !anchor.parentNode) return false; // desktop dashboard still building
+    } else {
+      anchor = dash.querySelector(":scope > .page-intro");
+    }
     var sec = document.getElementById(SECTION_ID) || buildSection();
-    if (host === document.getElementById("dashboard")) {
-      var foot = host.querySelector(":scope > .page-foot");
-      if (sec.parentNode !== host || (foot && sec.nextSibling !== foot)) {
-        if (foot) host.insertBefore(sec, foot);
-        else host.appendChild(sec);
-      }
-    } else if (sec.parentNode !== host || host.lastElementChild !== sec) {
-      host.appendChild(sec);
+    if (anchor) {
+      placeAfter(sec, anchor);
+    } else if (sec.parentNode !== dash) {
+      var foot = dash.querySelector(":scope > .page-foot");
+      if (foot) dash.insertBefore(sec, foot);
+      else dash.appendChild(sec);
     }
     mountWidget(sec);
     return true;
   }
 
   function boot() {
-    if (place()) return;
+    var placed = place();
+    if (placed && !isDesktop()) return;
     if (!window.MutationObserver) return;
-    var tries = 0;
-    var obs = new MutationObserver(function () {
-      if (place() || ++tries > 400) obs.disconnect();
-    });
+    // Desktop can rebuild parts of the dashboard, so keep the card pinned under the chart.
+    var obs = new MutationObserver(function () { place(); });
     obs.observe(document.documentElement, { childList: true, subtree: true });
   }
 
