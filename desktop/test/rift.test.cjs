@@ -14,9 +14,9 @@ test('only versioned cloud artwork URLs are accepted',()=>{
  assert.equal(asset(item,'../x'),'');assert.equal(validItem({...item,accent:'url(evil)'}),false);
 });
 test('retrieval requires a server-open drop, supply, price and balance',()=>{
- const s={enabled:true,remaining:7,price:100,credits:100};
+ const s={enabled:true,remaining:7,price:30,credits:30};
  assert.equal(canDraw(s,false),true);
- for(const patch of [{enabled:false},{remaining:0},{credits:99},{price:-1},{price:NaN}])assert.equal(canDraw({...s,...patch},false),false);
+ for(const patch of [{enabled:false},{remaining:0},{credits:29},{price:-1},{price:NaN}])assert.equal(canDraw({...s,...patch},false),false);
  assert.equal(canDraw(s,true),false);assert.equal(canDraw(null,false),false);
 });
 test('keyset pages merge without duplicates or malformed entries',()=>{
@@ -82,4 +82,21 @@ test('appearance defaults on and updates are gated by current equipped ownership
  assert.match(sql,/values\(uid,equipped_id,p_premium,p_animated\)/);
  assert.match(sql,/name='Waifu'.*id='starlight-muse'/);
  assert.match(sql,/revoke all on function public.rift_set_appearance/);
+});
+
+test('Rift retrieval costs 30 credits: 29 is blocked, 30 is allowed',()=>{
+ const s={enabled:true,remaining:7,price:30,credits:29};
+ assert.equal(canDraw(s,false),false);
+ assert.equal(canDraw({...s,credits:30},false),true);
+ assert.equal(canDraw({...s,credits:31},false),true);
+ const root2=root;
+ const mig=fs.readFileSync(path.join(root2,'supabase/migrations/0016_rift_cost_30.sql'),'utf8');
+ assert.match(mig,/update public\.rift_drop set price = 30 where id = 'founders';/);
+ const html=fs.readFileSync(path.join(root2,'games/rift.html'),'utf8');
+ assert.match(html,/Retrieve cosmetic · 30 credits/);
+ assert.doesNotMatch(html,/Retrieve cosmetic · 100 credits/);
+ const js=fs.readFileSync(path.join(root2,'assets/rift.js'),'utf8');
+ assert.match(js,/\(state\?s\.price:30\)/);
+ const sqlTest=fs.readFileSync(path.join(root2,'supabase/tests/rift.sql'),'utf8');
+ assert.match(sqlTest,/values\(a,60\),\(b,30\),\(c,29\)/);
 });

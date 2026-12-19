@@ -22,7 +22,7 @@ and **Dink Dynasty** (revised smiling champion).
    multiple third-party trading panes, reconnect, insufficient credits, a dropped
    network response, reduced motion and the exhausted collection.
 4. Apply the migration to the current Supabase project only when ready. The
-   migration initializes a **closed** drop costing 100 earned credits. It does
+   migration initializes a **closed** drop costing 100 earned credits (lowered to 30 by `0016_rift_cost_30.sql`). It does
    not modify existing credits or issue ownership.
 5. Check the art files using `node scripts/publish-rift-art.mjs`. The default
    command is a dry run. From a trusted developer shell supply the existing

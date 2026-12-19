@@ -170,7 +170,7 @@
       var s=state||{};
       $("rift-balance").textContent=state?String(s.credits):"—";
       $("rift-remaining").textContent=state?String(s.remaining):"—";
-      $("rift-retrieve").textContent=pendingId?"Recover retrieval":("Retrieve cosmetic · "+(state?s.price:100)+" credits");
+      $("rift-retrieve").textContent=pendingId?"Recover retrieval":("Retrieve cosmetic · "+(state?s.price:30)+" credits");
       $("rift-retrieve").disabled=busy||appearanceSaving||revealing||previewing||!auth||!(pendingId||canDraw(state,false));
       $("rift-preview").disabled=busy||revealing||previewing;
       $("rift-skip").hidden=!revealing&&!previewing;
