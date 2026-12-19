@@ -120,6 +120,8 @@
     var slots = {"jw-kpis":"jw-overview-kpis","cum-card":"jw-equity-slot","drawdown-card":"jw-equity-slot","tsc-card":"jw-radar-slot","calendar":"jw-calendar-slot","jw-insight-preview":"jw-insights-slot","daily-card":"jw-daily-slot","jw-inspector":"jw-review-slot"};
     var anchors = {};
     Object.keys(slots).forEach(function(id){var node=$(id), anchor=doc.createComment("original "+id);node.parentNode.insertBefore(anchor,node);anchors[id]=anchor;});
+    var chartRefreshFrame=0;
+    function refreshCharts(){if(chartRefreshFrame)win.cancelAnimationFrame(chartRefreshFrame);chartRefreshFrame=win.requestAnimationFrame(function(){chartRefreshFrame=0;if(win.TscJournalDash&&win.TscJournalDash.refreshCharts)win.TscJournalDash.refreshCharts();});}
     function layout() {
       desktopActive = desktop && wide.matches && view==="overview";
       body.classList.toggle("jw-desktop-grid",desktopActive);
@@ -138,6 +140,7 @@
       $("jw-inspector").classList.toggle("jw-frame",!desktopActive);
       $("cum-card").hidden=desktopActive&&chartMode!=="equity";
       $("drawdown-card").hidden=desktopActive&&chartMode!=="drawdown";
+      refreshCharts();
       if(desktopActive) {
         $("cum-card").querySelector("h2").textContent="Equity curve";
         $("tsc-card").querySelector("h2").textContent="Performance";
@@ -164,6 +167,7 @@
     function verifyMode() { body.dataset.jwMode = advanced ? "advanced" : "beginner"; $("jw-mode").textContent = advanced ? "Expert view" : "Beginner view"; $("jw-mode").setAttribute("aria-pressed", String(advanced)); doc.querySelectorAll("[data-jw-mode-target]").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.jwModeTarget===body.dataset.jwMode));}); }
     function setMode(value) { advanced=value;verifyMode();try {win.localStorage.setItem("tp-journal-view-mode",body.dataset.jwMode);}catch(_){} }
     wide.addEventListener("change",layout);
+    win.addEventListener("resize",function(){if(desktopActive)refreshCharts();});
     try { var savedMode=win.localStorage.getItem("tp-journal-view-mode");advanced=savedMode? savedMode==="advanced":desktop; } catch (_) {}
     verifyMode();
     $("jw-mode").addEventListener("click", function () { setMode(!advanced); });
@@ -352,7 +356,7 @@
     function toggleFilters(show){body.classList.toggle("jw-filters-open",show);var panel=doc.querySelector(".dash-filters");panel.hidden=desktopActive&&!show;if(show)panel.open=true;$("jw-desktop-filter").setAttribute("aria-expanded",String(show));}
     $("jw-desktop-filter").addEventListener("click",function(){toggleFilters(!body.classList.contains("jw-filters-open"));});
     $("jw-desktop-range").addEventListener("change",function(){if(this.value==="custom"){toggleFilters(true);}else{setPeriod(this.value);}});
-    doc.querySelectorAll("[data-jw-chart]").forEach(function(b){b.addEventListener("click",function(){chartMode=b.dataset.jwChart;doc.querySelectorAll("[data-jw-chart]").forEach(function(n){n.setAttribute("aria-pressed",String(n.dataset.jwChart===chartMode));});$("cum-card").hidden=chartMode!=="equity";$("drawdown-card").hidden=chartMode!=="drawdown";});});
+    doc.querySelectorAll("[data-jw-chart]").forEach(function(b){b.addEventListener("click",function(){chartMode=b.dataset.jwChart;doc.querySelectorAll("[data-jw-chart]").forEach(function(n){n.setAttribute("aria-pressed",String(n.dataset.jwChart===chartMode));});$("cum-card").hidden=chartMode!=="equity";$("drawdown-card").hidden=chartMode!=="drawdown";refreshCharts();});});
     $("jw-import").addEventListener("click",function(){$("import-csv").click();});
     doc.addEventListener("click",function(event){
       var nav=event.target.closest("[data-jw-view],[data-jw-go],[data-jw-period],[data-jw-coach-mode]");

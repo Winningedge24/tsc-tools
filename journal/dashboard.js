@@ -8,6 +8,7 @@
   var bound = false;
   var selectTrade = null;
   var plotData = {};
+  var lastChartModel = null, lastMoneyFormatter = null;
   var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   function journalApi() {
@@ -396,7 +397,11 @@
     if (!points.length) return emptyPlot("No trades in this view.");
     var box = chartBox();
     // Match the wide desktop equity panel without distorting text or axes.
-    if(typeof document!=="undefined" && document.body.classList.contains("jw-desktop-grid") && (id==="cum" || id==="drawdown")) box.w=480;
+    if(typeof document!=="undefined" && document.body.classList.contains("jw-desktop-grid") && (id==="cum" || id==="drawdown")) {
+      var slot=document.getElementById("jw-equity-slot");
+      var chartHeight=document.getElementById("cum-chart").clientHeight||document.getElementById("drawdown-chart").clientHeight||178;
+      box.w=Math.max(320,Math.min(760,Math.round((slot.clientWidth-26)*box.h/chartHeight)));
+    }
     var values = points.map(function (point) { return point.v; });
     var scale = scaler(values, box, mode !== "line");
     var count = points.length;
@@ -617,10 +622,14 @@
     paintStats(model, opts.formatMoney, opts.formatWhen);
     paintScore(model);
     paintProgress(model, opts.formatMoney);
+    lastChartModel=model;lastMoneyFormatter=opts.formatMoney;
     paintCharts(model, opts.formatMoney);
     paintTrades(model, opts.formatMoney, opts.formatWhen);
-    bind(document.getElementById("journal-dash"));
+    // The desktop overview moves cards outside their original grid. Delegate
+    // on the stable journal content ancestor so chart tips/popovers still work.
+    bind(document.getElementById("content"));
   }
 
-  return { paint: paint };
+  function refreshCharts(){if(lastChartModel)paintCharts(lastChartModel,lastMoneyFormatter);}
+  return { paint: paint, refreshCharts: refreshCharts };
 });
