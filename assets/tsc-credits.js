@@ -70,7 +70,7 @@
 
   var api = {
     CAP: CAP,
-    PENALTY: 5,
+    PENALTY: 2,
     keyFor: keyFor,
     currentUser: function () { return currentUser || null; },
     setUser: function (user) {
@@ -84,8 +84,9 @@
     state: function (user) { var l = load(user); return { balance: l.balance, bankReturned: l.bankReturned, synced: !!l.synced }; },
     isScored: function (stamp, user) { return Object.prototype.hasOwnProperty.call(load(user).scored, String(stamp)); },
     /* Settle one Signal Rush chart exactly once per stamp (local guest practice).
-       reward: credits earned (0..2). wrong: the read was incorrect -> lose up to 5 credits,
-       and the deducted amount goes back to the coin bank. */
+       reward: credits earned (0..2: +1 correct read, +1 more when the trade wins).
+       wrong: the read was incorrect -> no reward, lose up to 2 credits (balance floors at 0),
+       and the deducted amount goes back to the coin bank. Every round stays within [-2, +2]. */
     settle: function (opts) {
       opts = opts || {};
       var user = userOf(opts.user);
@@ -95,7 +96,7 @@
         var prior = ledger.scored[stamp] || {};
         return { repeat: true, reward: 0, penalty: 0, returned: 0, balance: ledger.balance, prior: prior };
       }
-      var reward = Math.min(2, int(opts.reward));
+      var reward = opts.wrong ? 0 : Math.min(2, int(opts.reward));
       ledger.balance += reward;
       var penalty = 0;
       if (opts.wrong) {

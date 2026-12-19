@@ -175,7 +175,7 @@ html:not(.tsc-desktop) #rush-leaderboard{display:none}
 <table class="lb-table"><thead><tr><th scope="col">Rank</th><th scope="col">Trader</th><th scope="col" class="num">Credits</th><th scope="col" class="num">Wins</th><th scope="col" class="num">Win rate</th></tr></thead><tbody id="rush-lb-body"></tbody></table>
 <div class="lb-empty" id="rush-lb-empty" hidden></div><div class="lb-foot" id="rush-lb-foot"></div></section>
 <details><summary>Scoring &amp; trade rules · Best streak <span id="rush-best">0</span></summary>
-<p>Read 36 candles, then reveal what happens next. In the desktop app, Long and Short trades keep playing until the 25 pt TP or 50 pt SL is hit, and Noise reveals the next 12 bars. A correct read scores 100 points and one credit. A winning trade earns another 50 points and one credit. Practice credits stay on this device and are shared across the desktop app. In the desktop app, a wrong read loses 5 credits (or whatever is left, down to 0), and those credits return to the coin bank. Account credits share a global supply of 121,626.</p>
+<p>Read 36 candles, then reveal what happens next. In the desktop app, Long and Short trades keep playing until the 25 pt TP or 50 pt SL is hit, and Noise reveals the next 12 bars. A correct read scores 100 points and one credit. A winning trade earns another 50 points and one credit. Practice credits stay on this device and are shared across the desktop app. In the desktop app, a wrong read loses 2 credits (or whatever is left, down to 0), and those credits return to the coin bank. Account credits share a global supply of 121,626.</p>
 <p>Gold dots mark local highs and lows. Uptrend looks for a long at the previous EMA from above. Downtrend looks for a short from below. Noise skips the trade. In the desktop app, the target and stop are fixed at 25 pt TP / 50 pt SL (1:2), so every trade risks 50 points to make 25. If both are touched in one bar the stop takes priority. On the entry candle a target requires a confirming close.</p>
 <p>Trade win rate uses wins divided by wins plus losses. Open trades and missed entries are excluded. Accuracy measures all chart reads. Historical replay excludes fees and slippage. Each account scores a start time once.</p></details>
 </div></div></main>
@@ -302,7 +302,7 @@ function simulate({prices,trend,bars},pick,rules=tpsl){
    if((pick===1?entry-low:high-entry)>=slQ){outcome='loss';exitbar=i+1;break}
    if((pick===1?high-entry:entry-low)>=tpQ && (i+1>atbar || (close-entry)*pick>=tpQ)){outcome='win';exitbar=i+1;break}
  }
- return {prices,trend,pick,entry,atbar,outcome,exitbar,tp:rules.tp,sl:rules.sl,reward:Number(pick===trend)+Number(outcome==='win')};
+ return {prices,trend,pick,entry,atbar,outcome,exitbar,tp:rules.tp,sl:rules.sl,reward:desktop&&pick!==trend?0:Number(pick===trend)+Number(outcome==='win')};
 }
 function renderStats(){
  for(const name of ['score','credits','wins','losses','streak','best','reads'])el(name).textContent=stats[name].toLocaleString();
