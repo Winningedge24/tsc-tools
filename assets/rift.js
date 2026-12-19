@@ -16,7 +16,9 @@
     return BASE + item.id + "/v" + item.asset_version + "/" + kind + ".webp";
   }
   var PORTAL_VERSION = 2;
-  var PORTAL_CLIMAX_SEC = 4.75;
+  // Clenched-fist cyan shockwave burst in the full-body grab summoning clip.
+  var PORTAL_CLIMAX_SEC = 4.2;
+  var PORTAL_CLIMAX_MS = 4200;
   var PORTAL_FILES = { backdrop: "backdrop.webp", mp4: "pull.mp4", webm: "pull.webm" };
   function portalAsset(kind) {
     var file = PORTAL_FILES[kind];
@@ -119,12 +121,105 @@
       });
     }
   }
+
+  // ---- Rift sound: persisted Sound On / Muted preference + zero-dependency Web Audio synths ----
+  var RIFT_SOUND_KEY = "tsc-rift-sound";
+  // Sound is ON unless the user explicitly chose "off".
+  function readSoundPref(storage) {
+    try { return !storage || storage.getItem(RIFT_SOUND_KEY) !== "off"; } catch (_) { return true; }
+  }
+  function writeSoundPref(storage, on) {
+    try { if (storage) storage.setItem(RIFT_SOUND_KEY, on ? "on" : "off"); return true; } catch (_) { return false; }
+  }
+  var riftAudioCtx = null;
+  function riftAudio(win) {
+    try {
+      if (!win) return null;
+      var AC = win.AudioContext || win.webkitAudioContext;
+      if (typeof AC !== "function") return null;
+      if (!riftAudioCtx || riftAudioCtx.state === "closed") riftAudioCtx = new AC();
+      if (riftAudioCtx.state === "suspended" && typeof riftAudioCtx.resume === "function") {
+        var rp = riftAudioCtx.resume(); if (rp && typeof rp.catch === "function") rp.catch(function () {});
+      }
+      return riftAudioCtx;
+    } catch (_) { return null; }
+  }
+  function riftTone(ctx, o) {
+    var t0 = ctx.currentTime + (o.at || 0), dur = o.dur || 0.6;
+    var osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = o.type || "sine";
+    osc.frequency.setValueAtTime(o.freq, t0);
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(o.gain || 0.12, t0 + (o.attack || 0.008));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    var tail = g;
+    if (o.lp && typeof ctx.createBiquadFilter === "function") {
+      var f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.setValueAtTime(o.lp, t0); g.connect(f); tail = f;
+    }
+    osc.connect(g);
+    tail.connect(o.out || ctx.destination);
+    osc.start(t0); osc.stop(t0 + dur + 0.05);
+  }
+  function riftOut(ctx) {
+    // Gentle master limiter keeps stacked partials from clipping.
+    if (typeof ctx.createDynamicsCompressor !== "function") return ctx.destination;
+    var c = ctx.createDynamicsCompressor();
+    c.threshold.value = -10; c.knee.value = 6; c.ratio.value = 8; c.attack.value = 0.002; c.release.value = 0.2;
+    c.connect(ctx.destination);
+    return c;
+  }
+  // Crisp, shimmering crystalline dark-sci-fi chime for the holographic 1/1 reveal.
+  function playRiftRevealChime(win, enabled) {
+    if (enabled === false) return false;
+    var ctx = riftAudio(win); if (!ctx) return false;
+    try {
+      var out = riftOut(ctx);
+      // Rising glass arpeggio (E5 B5 E6 G#6 B6) with bell-like inharmonic shimmer.
+      [659.25, 987.77, 1318.51, 1661.22, 1975.53].forEach(function (f, i) {
+        riftTone(ctx, { freq: f, at: i * 0.065, dur: 1.1 - i * 0.08, gain: 0.11, type: "sine", out: out });
+        riftTone(ctx, { freq: f * 2.76, at: i * 0.065, dur: 0.35, gain: 0.025, type: "sine", out: out });
+      });
+      // Low crystal body + airy octave sparkle.
+      riftTone(ctx, { freq: 164.81, at: 0, dur: 1.3, gain: 0.09, type: "triangle", lp: 900, out: out });
+      riftTone(ctx, { freq: 2637.02, at: 0.3, dur: 0.9, gain: 0.03, type: "sine", out: out });
+      riftTone(ctx, { freq: 3951.07, at: 0.36, dur: 0.7, gain: 0.018, type: "sine", out: out });
+      return true;
+    } catch (_) { return false; }
+  }
+  // Short tactile confirmation for Equip as Profile Pic / Equip Skin.
+  function playRiftEquipChime(win, enabled) {
+    if (enabled === false) return false;
+    var ctx = riftAudio(win); if (!ctx) return false;
+    try {
+      var out = riftOut(ctx);
+      riftTone(ctx, { freq: 880, at: 0, dur: 0.16, gain: 0.12, type: "triangle", lp: 4000, out: out });
+      riftTone(ctx, { freq: 1318.51, at: 0.07, dur: 0.42, gain: 0.11, type: "sine", out: out });
+      riftTone(ctx, { freq: 2637.02, at: 0.07, dur: 0.25, gain: 0.025, type: "sine", out: out });
+      return true;
+    } catch (_) { return false; }
+  }
+  // Offline fallback when the summoning video cannot play: rising rift hum + shockwave burst.
+  function playRiftSummonFallback(win, enabled) {
+    if (enabled === false) return false;
+    var ctx = riftAudio(win); if (!ctx) return false;
+    try {
+      var out = riftOut(ctx);
+      riftTone(ctx, { freq: 55, to: 110, at: 0, dur: 0.6, gain: 0.16, type: "sawtooth", lp: 420, attack: 0.2, out: out });
+      riftTone(ctx, { freq: 220, to: 660, at: 0.05, dur: 0.55, gain: 0.05, type: "sine", out: out });
+      riftTone(ctx, { freq: 140, to: 40, at: 0.62, dur: 0.7, gain: 0.22, type: "sine", out: out });
+      return true;
+    } catch (_) { return false; }
+  }
   function mount(win) {
     var doc=win.document, html=doc.documentElement, $=function(id){return doc.getElementById(id)};
     if(win.__tpRift) return; win.__tpRift=true;
     var shop=!!$("rift-collection"), state=null, auth=null, epoch=0, busy=false, syncing=false, activeSync=0, syncSerial=0;
     var pageMode="collection", activeDrop="founders", result=null, revealing=false, revealTimer=null;
     var pendingId=null, pendingPfpId=null, pendingUid=null;
+    var riftStorage=null;
+    try{riftStorage=win.localStorage;}catch(_){}
+    var soundOn=readSoundPref(riftStorage), fallbackSoundTimer=null;
     var previewing=false, previewTimer=null, videoSafetyTimer=null, videoCleanup=null, summonClimaxReached=false, pendingDrawItem=null;
     var equippedId=null, equippedVersion=null, frame=null, ornament=null, avatarObserver=null, activeAvatar=null;
     var channel=null, lastSync=0, catalogMore=false, ownedMore=false;
@@ -398,9 +493,10 @@
     function resetPortalVideo(){
       if(videoSafetyTimer){win.clearTimeout(videoSafetyTimer);videoSafetyTimer=null;}
       if(videoCleanup){videoCleanup();videoCleanup=null;}
+      if(fallbackSoundTimer){win.clearTimeout(fallbackSoundTimer);fallbackSoundTimer=null;}
       var v=$("rift-pull-video");
       if(v){
-        try{v.pause();v.currentTime=0;}catch(_){}
+        try{v.pause();v.currentTime=0;v.muted=!soundOn;}catch(_){}
       }
       var portal=$("rift-portal");
       if(portal) portal.classList.remove("is-playing-video");
@@ -455,12 +551,34 @@
         v.removeEventListener("error",onError);
       };
       try{v.currentTime=0;}catch(_){}
+      // Play with the clip's own summoning audio unless the user muted Rift sound.
+      try{v.muted=!soundOn;}catch(_){}
       if(portal)portal.classList.add("is-playing-video");
       videoSafetyTimer=win.setTimeout(fire,6500);
+      function fallback(){
+        // Video unavailable: synthesized hum + burst stands in for the summoning audio.
+        if(soundOn){
+          playRiftSummonFallback(win,soundOn);
+          fallbackSoundTimer=win.setTimeout(function(){fallbackSoundTimer=null;},650);
+        }
+        onError();
+      }
+      function retryMuted(err){
+        // Autoplay policy blocked unmuted playback: keep the animation moving, silently.
+        if(err&&err.name==="NotAllowedError"&&!v.muted){
+          try{
+            v.muted=true;
+            var p2=v.play();
+            if(p2&&typeof p2.catch==="function")p2.catch(fallback);
+            return;
+          }catch(_){}
+        }
+        fallback();
+      }
       try{
         var p=v.play();
-        if(p&&typeof p.catch==="function")p.catch(onError);
-      }catch(_){onError();}
+        if(p&&typeof p.catch==="function")p.catch(retryMuted);
+      }catch(_){retryMuted();}
     }
     function clearStageReveal(){
       if(revealTimer){win.clearTimeout(revealTimer);revealTimer=null;}
@@ -493,6 +611,7 @@
         populateHoloCard(item,true);
         portal.classList.remove("is-drawing");
         portal.classList.add("is-revealing");
+        playRiftRevealChime(win,soundOn);
         previewTimer=win.setTimeout(stopPreview,4200);
       }
       playSummonVideo(showPreviewReward);
@@ -515,6 +634,7 @@
       populateHoloCard(item,false);
       portal.classList.remove("is-drawing");
       portal.classList.add("is-revealing");
+      playRiftRevealChime(win,soundOn);
       render();
       if(motionReduced()||doc.hidden) finishReveal();
     }
@@ -594,6 +714,7 @@
         if(!same(s))return;
         if(state){state.equipped=data.equipped;state.appearance=data.appearance;}else state=data;
         decorate(data.equipped);broadcast();
+        if(id&&shop)playRiftEquipChime(win,soundOn);
         if(shop){if($("rift-result").open)$("rift-result").close();if(revealing)clearStageReveal();}
         message(id?"Cosmetic equipped across your desktop sessions.":"Default interface restored.");
         activeSync=++syncSerial;syncing=false;refresh(true);
@@ -608,6 +729,7 @@
         if(!same(s))return;
         if(state){state.pfp=Object.assign({},state.pfp||{},data.pfp||{},{equipped:data.pfp&&data.pfp.equipped||null});}else state=data;
         applyPfp(doc,data.pfp&&data.pfp.equipped);broadcast();
+        if(id&&shop)playRiftEquipChime(win,soundOn);
         if(shop){if($("rift-result").open)$("rift-result").close();if(revealing)clearStageReveal();}
         message(id?"1-of-1 profile pic equipped across your desktop sessions.":"Default profile picture restored.");
         activeSync=++syncSerial;syncing=false;refresh(true);
@@ -633,7 +755,7 @@
       var pullVideo=$("rift-pull-video");
       if(pullVideo){
         pullVideo.poster=portalAsset("backdrop");
-        pullVideo.muted=true;
+        pullVideo.muted=!soundOn;
         pullVideo.playsInline=true;
         pullVideo.preload="metadata";
         var srcWebm=doc.createElement("source");srcWebm.src=portalAsset("webm");srcWebm.type="video/webm";
@@ -644,6 +766,23 @@
       $("rift-retrieve").addEventListener("click",confirmDraw);
       $("rift-confirm-draw").addEventListener("click",draw);
       $("rift-cancel").addEventListener("click",function(){$("rift-confirm").close();});
+      var soundBtn=$("rift-sound-toggle");
+      function renderSound(){
+        if(soundBtn){
+          soundBtn.setAttribute("aria-pressed",soundOn?"true":"false");
+          soundBtn.textContent=soundOn?"\u266a Sound on":"\u266a Muted";
+          soundBtn.title=soundOn?"Mute Rift sound":"Turn Rift sound on";
+        }
+        var pv=$("rift-pull-video");
+        if(pv)pv.muted=!soundOn;
+      }
+      renderSound();
+      if(soundBtn)soundBtn.addEventListener("click",function(){
+        soundOn=!soundOn;
+        writeSoundPref(riftStorage,soundOn);
+        renderSound();
+        if(soundOn)riftAudio(win);
+      });
       $("rift-preview").addEventListener("click",startPreview);
       $("rift-skip").addEventListener("click",function(){if(previewing)stopPreview();else if(pendingDrawItem&&!revealing){resetPortalVideo();reveal(pendingDrawItem);}else finishReveal();});
       var holoEquip=$("rift-holo-equip");
@@ -676,5 +815,5 @@
       win.clearInterval(interval);if(revealTimer)win.clearTimeout(revealTimer);if(previewTimer)win.clearTimeout(previewTimer);resetPortalVideo();if(channel)channel.close();if(avatarObserver)avatarObserver.disconnect();
     });
   }
-  return {asset:asset,portalAsset:portalAsset,PORTAL_VERSION:PORTAL_VERSION,PORTAL_CLIMAX_SEC:PORTAL_CLIMAX_SEC,validItem:validItem,canDraw:canDraw,mergePage:mergePage,dashboardSkin:dashboardSkin,wallpaper:wallpaper,skinArt:skinArt,appearance:appearance,previewAsset:previewAsset,PFP_IDS:PFP_IDS,isPfp:isPfp,pfpAsset:pfpAsset,applyPfp:applyPfp,mount:mount};
+  return {asset:asset,portalAsset:portalAsset,PORTAL_VERSION:PORTAL_VERSION,PORTAL_CLIMAX_SEC:PORTAL_CLIMAX_SEC,validItem:validItem,canDraw:canDraw,mergePage:mergePage,dashboardSkin:dashboardSkin,wallpaper:wallpaper,skinArt:skinArt,appearance:appearance,previewAsset:previewAsset,PFP_IDS:PFP_IDS,isPfp:isPfp,pfpAsset:pfpAsset,applyPfp:applyPfp,mount:mount,PORTAL_CLIMAX_MS:PORTAL_CLIMAX_MS,RIFT_SOUND_KEY:RIFT_SOUND_KEY,readSoundPref:readSoundPref,writeSoundPref:writeSoundPref,playRiftRevealChime:playRiftRevealChime,playRiftEquipChime:playRiftEquipChime,playRiftSummonFallback:playRiftSummonFallback};
 });

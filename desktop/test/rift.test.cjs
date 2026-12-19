@@ -251,7 +251,7 @@ test('Portal v2 full-body summoning assets, manifest, and URL resolver are valid
  const crypto=require('node:crypto');
  const {portalAsset,PORTAL_VERSION,PORTAL_CLIMAX_SEC}=require('../../assets/rift.js');
  assert.equal(PORTAL_VERSION,2);
- assert.ok(PORTAL_CLIMAX_SEC>=4.3 && PORTAL_CLIMAX_SEC<=5.2);
+ assert.equal(PORTAL_CLIMAX_SEC,4.2,'Reveal fires on the 4.2s clenched-fist shockwave burst');
  assert.match(portalAsset('backdrop'),/^https:\/\/uerrtweedpjnputjvjub\.supabase\.co\/storage\/v1\/object\/public\/rift-art\/portal\/v2\/backdrop\.webp$/);
  assert.match(portalAsset('mp4'),/^https:\/\/uerrtweedpjnputjvjub\.supabase\.co\/storage\/v1\/object\/public\/rift-art\/portal\/v2\/pull\.mp4$/);
  assert.match(portalAsset('webm'),/^https:\/\/uerrtweedpjnputjvjub\.supabase\.co\/storage\/v1\/object\/public\/rift-art\/portal\/v2\/pull\.webm$/);
@@ -285,7 +285,8 @@ test('Rift removes static cutout hand.webp and wires full-body video + holograph
  assert.doesNotMatch(css,/\.rift-hand|rift-hand-(ready|enter|pull)/);
  assert.doesNotMatch(js,/rift-hand|portal\/v1\/hand\.webp|portal\/v1\/backdrop\.webp/);
  // Seamless <video> summoning element + holographic reveal card markup
- assert.match(html,/<video[^>]+id="rift-pull-video"[^>]*playsinline[^>]*muted[^>]*preload="metadata"/);
+ assert.match(html,/<video[^>]+id="rift-pull-video"[^>]*playsinline[^>]*preload="metadata"/);
+ assert.doesNotMatch(html,/<video[^>]+id="rift-pull-video"[^>]*\smuted/,'Summoning video plays with sound by default');
  assert.match(html,/id="rift-holo-card"/);
  assert.match(html,/id="rift-holo-badge"/);
  assert.match(html,/id="rift-holo-img"/);
@@ -308,4 +309,102 @@ test('Rift removes static cutout hand.webp and wires full-body video + holograph
  assert.match(css,/\.rift-holo-card/);
  assert.match(css,/\.rift-portal\.is-pfp-reveal \.rift-holo-halo/);
  assert.match(css,/@media \(prefers-reduced-motion:reduce\)/);
+});
+
+const riftApi=require('../../assets/rift.js');
+
+test('Portal v2 grab clip keeps its audio streams and manifest records the 4.2s climax with audio',()=>{
+ const manifest=require('../../rift-art/portal/manifest.json');
+ assert.equal(manifest.climaxMs,4200);
+ assert.equal(manifest.climaxSeconds,4.2);
+ assert.equal(manifest.hasAudio,true);
+ assert.equal(riftApi.PORTAL_CLIMAX_MS,4200);
+ const mp4=fs.readFileSync(path.join(root,'rift-art/portal/v2/pull.mp4'));
+ const webm=fs.readFileSync(path.join(root,'rift-art/portal/v2/pull.webm'));
+ assert.ok(mp4.includes(Buffer.from('mp4a')),'pull.mp4 must contain an AAC audio track');
+ assert.ok(mp4.includes(Buffer.from('soun')),'pull.mp4 must contain an audio handler');
+ assert.ok(webm.includes(Buffer.from('A_OPUS')),'pull.webm must contain an Opus audio track');
+ for(const f of manifest.files) if(!f.path.endsWith('.webp')) assert.equal(f.hasAudio,true,f.path);
+ // Backdrop is frame 0 of the clip: a 1280x720 WebP in the 120-160 KiB budget.
+ const backdrop=fs.readFileSync(path.join(root,'rift-art/portal/v2/backdrop.webp'));
+ assert.ok(backdrop.length>=110*1024 && backdrop.length<=170*1024);
+});
+
+test('Rift sound preference defaults to on and persists Sound On / Muted',()=>{
+ const {readSoundPref,writeSoundPref,RIFT_SOUND_KEY}=riftApi;
+ const store=new Map();
+ const storage={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v))};
+ assert.equal(RIFT_SOUND_KEY,'tsc-rift-sound');
+ assert.equal(readSoundPref(storage),true,'default is Sound On');
+ assert.equal(readSoundPref(null),true);
+ writeSoundPref(storage,false);
+ assert.equal(store.get(RIFT_SOUND_KEY),'off');
+ assert.equal(readSoundPref(storage),false);
+ writeSoundPref(storage,true);
+ assert.equal(readSoundPref(storage),true);
+ const broken={getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}};
+ assert.equal(readSoundPref(broken),true);
+ assert.equal(writeSoundPref(broken,false),false);
+ const js=fs.readFileSync(path.join(root,'assets/rift.js'),'utf8').replace(/\r\n/g,'\n');
+ const html=fs.readFileSync(path.join(root,'games/rift.html'),'utf8');
+ assert.match(html,/id="rift-sound-toggle"[^>]*aria-pressed="true"/);
+ assert.match(js,/soundBtn\.addEventListener\("click"/);
+ assert.match(js,/writeSoundPref\(riftStorage,soundOn\)/);
+ assert.match(js,/v\.muted=!soundOn/);
+});
+
+test('Rift sound toggle pill stays obsidian dark with cyan/purple accents',()=>{
+ const css=fs.readFileSync(path.join(root,'assets/rift.css'),'utf8').replace(/\r\n/g,'\n');
+ const start=css.indexOf('.rift-sound-toggle {');
+ assert.ok(start>=0,'sound toggle styles missing');
+ const rules=css.slice(start);
+ assert.match(rules,/background:rgba\(13,15,30,\.85\)/);
+ assert.match(rules,/rgba\(34,211,238/);
+ assert.doesNotMatch(rules,/background:\s*(#fff\b|#ffffff|white|#f[0-9a-f]{5}|rgba\(255)/i);
+});
+
+test('unmuted playback falls back to muted playback when autoplay policy rejects',()=>{
+ const js=fs.readFileSync(path.join(root,'assets/rift.js'),'utf8').replace(/\r\n/g,'\n');
+ assert.match(js,/p\.catch\(retryMuted\)/);
+ assert.match(js,/err\.name==="NotAllowedError"&&!v\.muted/);
+ assert.match(js,/v\.muted=true;\s*\n\s*var p2=v\.play\(\);/);
+ assert.match(js,/p2\.catch\(fallback\)/);
+ assert.match(js,/playRiftSummonFallback\(win,soundOn\)/);
+});
+
+function fakeAudioWindow(){
+ const log={osc:0,started:0};
+ const param=()=>({value:0,setValueAtTime(){},exponentialRampToValueAtTime(){}});
+ const node=extra=>Object.assign({connect(){}},extra||{});
+ class FakeCtx{
+  constructor(){this.currentTime=0;this.state='running';this.destination={};}
+  resume(){return Promise.resolve();}
+  createOscillator(){log.osc++;return node({type:'sine',frequency:param(),start(){log.started++;},stop(){}});}
+  createGain(){return node({gain:param()});}
+  createBiquadFilter(){return node({type:'',frequency:param()});}
+  createDynamicsCompressor(){return node({threshold:param(),knee:param(),ratio:param(),attack:param(),release:param()});}
+ }
+ return {win:{AudioContext:FakeCtx},log};
+}
+
+test('reveal, equip and fallback chimes synthesize safely and honor mute + headless environments',()=>{
+ const {playRiftRevealChime,playRiftEquipChime,playRiftSummonFallback}=riftApi;
+ // Headless / no AudioContext: never throws.
+ assert.equal(playRiftRevealChime({},true),false);
+ assert.equal(playRiftEquipChime(undefined,true),false);
+ assert.equal(playRiftSummonFallback({AudioContext:function(){throw Error('no audio');}},true),false);
+ const a=fakeAudioWindow();
+ assert.equal(playRiftRevealChime(a.win,false),false,'muted toggle silences the reveal chime');
+ assert.equal(a.log.osc,0);
+ assert.equal(playRiftRevealChime(a.win,true),true);
+ assert.ok(a.log.started>=8,'crystalline reveal chime layers multiple partials');
+ const before=a.log.started;
+ assert.equal(playRiftEquipChime(a.win,true),true);
+ assert.ok(a.log.started>before);
+ assert.equal(playRiftEquipChime(a.win,false),false);
+ assert.equal(playRiftSummonFallback(a.win,true),true);
+ const js=fs.readFileSync(path.join(root,'assets/rift.js'),'utf8').replace(/\r\n/g,'\n');
+ // Reveal chime fires exactly when the holographic card appears (preview + real retrieval).
+ assert.equal((js.match(/portal\.classList\.add\("is-revealing"\);\s*\n\s*playRiftRevealChime\(win,soundOn\);/g)||[]).length,2);
+ assert.match(js,/if\(id&&shop\)playRiftEquipChime\(win,soundOn\);/);
 });

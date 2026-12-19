@@ -1,26 +1,30 @@
 {
   "version": 2,
-  "title": "The Rift Portal v2 (Full-Body Summoning)",
-  "climaxSeconds": 4.75,
+  "title": "The Rift Portal v2 (Full-Body Grab Summoning + Audio)",
+  "climaxSeconds": 4.2,
   "durationSeconds": 6.04,
   "files": [
     {
       "path": "portal/v2/backdrop.webp",
       "contentType": "image/webp",
-      "bytes": 140510,
-      "sha256": "fe9b83c36effa3d8c1b2506b7ddbb04c28dda44e4bdd3f4579e33f50759258e5"
+      "bytes": 153624,
+      "sha256": "2aa7c603016531c55530bc407c8f742f6e237a8760eeaaa5919d511b02d00dd9"
     },
     {
       "path": "portal/v2/pull.mp4",
       "contentType": "video/mp4",
-      "bytes": 1861606,
-      "sha256": "f428b9fbd59f1421caa56811f041ecd834fbe3d1fbcd9915dcd2cbac33cd2f4b"
+      "bytes": 2166255,
+      "sha256": "95581ba62fd92f9681b2ba6ad8876e1aa5f91fb8103f7367867f18ea73b61a4c",
+      "hasAudio": true
     },
     {
       "path": "portal/v2/pull.webm",
       "contentType": "video/webm",
-      "bytes": 1597015,
-      "sha256": "85940ffccfdc2f5f7ea6b75b1334a1936d5afb6a92598821aef2e25ad67afaea"
+      "bytes": 2014081,
+      "sha256": "00338a24a0b175468065a529d7a68a28ccbdc82b4754ac8d42ead751bbda658c",
+      "hasAudio": true
     }
-  ]
+  ],
+  "climaxMs": 4200,
+  "hasAudio": true
 }
