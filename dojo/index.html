@@ -9,13 +9,13 @@
   <link rel="stylesheet" href="../assets/site.css?v=19">
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
-  <link rel="stylesheet" href="dojo.css?v=1">
+  <link rel="stylesheet" href="dojo.css?v=2">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=39"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
   <script defer src="../assets/supabase-config.js?v=1"></script>
   <script defer src="../journal/sync.js?v=1"></script>
-  <script defer src="dojo.js?v=1"></script>
+  <script defer src="dojo.js?v=2"></script>
 </head>
 <body data-page="dojo">
   <a class="skip" href="#content">Skip to content</a>
@@ -141,6 +141,15 @@
         </button>
       </div>
       <form id="dojo-editor-form" class="dojo-form" novalidate>
+        <div class="dojo-field dojo-field-url">
+          <label for="dojo-f-url">Video URL <span class="dojo-req">*</span></label>
+          <input id="dojo-f-url" name="video_url" type="url" required placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..." autocomplete="off" spellcheck="false">
+          <div class="dojo-url-meta-row">
+            <p class="dojo-hint" id="dojo-url-hint">Paste a YouTube link — title, thumbnail, duration, and description fill automatically.</p>
+            <span class="dojo-meta-status" id="dojo-meta-status" role="status" aria-live="polite" hidden></span>
+          </div>
+        </div>
+
         <div class="dojo-preview-box">
           <div class="dojo-preview-frame" id="dojo-preview-frame">
             <img id="dojo-preview-img" alt="Video thumbnail preview" hidden>
@@ -153,14 +162,8 @@
         </div>
 
         <div class="dojo-field">
-          <label for="dojo-f-url">Video URL <span class="dojo-req">*</span></label>
-          <input id="dojo-f-url" name="video_url" type="url" required placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..." autocomplete="off">
-          <p class="dojo-hint" id="dojo-url-hint">Supports YouTube (unlisted, watch, youtu.be, shorts, embed) or direct HTTPS .mp4/.webm.</p>
-        </div>
-
-        <div class="dojo-field">
           <label for="dojo-f-title">Title <span class="dojo-req">*</span></label>
-          <input id="dojo-f-title" name="title" type="text" required maxlength="140" placeholder="e.g. MNQ NY Open Trend Continuation Breakdown">
+          <input id="dojo-f-title" name="title" type="text" required maxlength="140" placeholder="Auto-filled from the YouTube link">
         </div>
 
         <div class="dojo-field-row">
@@ -175,7 +178,7 @@
             </select>
           </div>
           <div class="dojo-field">
-            <label for="dojo-f-duration">Duration <span class="dojo-opt">(optional)</span></label>
+            <label for="dojo-f-duration">Duration <span class="dojo-opt">(auto-filled)</span></label>
             <input id="dojo-f-duration" name="duration" type="text" maxlength="24" placeholder="12:40">
           </div>
         </div>
@@ -186,7 +189,7 @@
         </div>
 
         <div class="dojo-field">
-          <label for="dojo-f-notes">Analysis Notes <span class="dojo-opt">(optional)</span></label>
+          <label for="dojo-f-notes">Description / Notes <span class="dojo-opt">(auto-filled from YouTube)</span></label>
           <textarea id="dojo-f-notes" name="notes" rows="4" maxlength="4000" placeholder="Key takeaways, timestamps, levels, or execution notes..."></textarea>
         </div>
 
@@ -194,7 +197,7 @@
 
         <div class="dojo-form-actions">
           <button type="button" class="dojo-btn dojo-btn-ghost" id="dojo-editor-cancel">Cancel</button>
-          <button type="submit" class="dojo-btn dojo-btn-primary" id="dojo-editor-submit">Publish Video</button>
+          <button type="submit" class="dojo-btn dojo-btn-primary" id="dojo-editor-submit">Post Video</button>
         </div>
       </form>
     </div>

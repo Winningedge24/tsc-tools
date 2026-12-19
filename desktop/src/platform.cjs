@@ -13,6 +13,7 @@ const { createPlatformBrowser } = require('./platform-browser.cjs');
 const { createSavedLogins } = require('./saved-logins.cjs');
 const { createLoginAutoFill } = require('./login-autofill.cjs');
 const { createJournalDownloads } = require('./journal-downloads.cjs');
+const { fetchDojoMeta } = require('./dojo-meta.cjs');
 
 const ROOT = 'https://winningedge24.github.io/tsc-tools/';
 const PARTITION = 'persist:tsc-platform';
@@ -595,6 +596,11 @@ function createPlatform({ openData, openReplay, root }) {
       return fn(arg);
     });
   }
+  ipcMain.removeHandler('tsc:dojo-fetch-meta');
+  ipcMain.handle('tsc:dojo-fetch-meta', (event, url) => {
+    if (!fromTradePortal(event)) throw new Error('Not available from this page.');
+    return fetchDojoMeta(typeof url === 'string' ? url.slice(0, 2048) : '');
+  });
   return { show, navigate, window: () => win, openTopstepX, platformBrowser };
 }
 module.exports = { createPlatform, siteURL, backtestURL, allowedNavigation, topstepxURL, TOPSTEPX_LOGIN };

@@ -176,6 +176,217 @@
     }
   }
 
+
+  // ---- YouTube metadata auto-fill (zero-typing Post Video) ----
+  var AUTO_FIELDS = ["title", "duration", "notes"];
+
+  // Merge fetched YouTube metadata into the current form values.
+  // Only fills fields the user has not edited by hand, unless the URL now points
+  // at a different video ID (then every auto field is refreshed).
+  function mergeAutoMeta(current, meta, manual, switchedVideo) {
+    current = current || {};
+    meta = meta || {};
+    manual = manual || {};
+    var out = {};
+    AUTO_FIELDS.forEach(function (key) {
+      var cur = current[key] == null ? "" : String(current[key]);
+      var next = meta[key] == null ? "" : String(meta[key]);
+      if (switchedVideo) {
+        out[key] = next;
+      } else if (!manual[key]) {
+        out[key] = next || cur;
+      } else {
+        out[key] = cur;
+      }
+    });
+    return out;
+  }
+
+  function trimAutoNotes(text, max) {
+    max = max || 1200;
+    var s = String(text || "").replace(/\r\n?/g, "\n").trim();
+    if (s.length <= max) return s;
+    var cut = s.slice(0, max - 1);
+    var br = Math.max(cut.lastIndexOf(" "), cut.lastIndexOf("\n"));
+    if (br > max * 0.6) cut = cut.slice(0, br);
+    return cut.replace(/[\s.,;:!-]+$/, "") + "\u2026";
+  }
+
+  // Web fallback (no desktop bridge): YouTube oEmbed gives title + thumbnail
+  // (duration/description are only available through the desktop fetcher).
+  function fetchOEmbedMeta(win, url) {
+    var id = extractYouTubeId(url);
+    if (!id) return Promise.resolve({ ok: false, error: "Enter a valid HTTPS YouTube video link." });
+    if (typeof win.fetch !== "function") return Promise.resolve({ ok: false, youtubeId: id, error: "Fetch unavailable." });
+    var endpoint = "https://www.youtube.com/oembed?format=json&url=" +
+      encodeURIComponent("https://www.youtube.com/watch?v=" + id);
+    return win.fetch(endpoint, { credentials: "omit" }).then(function (res) {
+      if (!res || !res.ok) throw new Error("oEmbed failed");
+      return res.json();
+    }).then(function (data) {
+      var title = data && typeof data.title === "string" ? data.title.trim() : "";
+      if (title.length > 140) title = title.slice(0, 139).trim() + "\u2026";
+      return {
+        ok: !!title,
+        youtubeId: id,
+        title: title,
+        notes: "",
+        duration: "",
+        thumbnailUrl: "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg",
+        source: "oembed"
+      };
+    }).catch(function () {
+      return { ok: false, youtubeId: id, error: "Could not load video details from YouTube." };
+    });
+  }
+
+  function fetchVideoMeta(win, url) {
+    var bridge = win && win.tscTradePortal && win.tscTradePortal.dojo;
+    if (bridge && typeof bridge.fetchMeta === "function") {
+      return Promise.resolve().then(function () { return bridge.fetchMeta(url); }).then(function (res) {
+        if (res && res.ok) {
+          return {
+            ok: true,
+            youtubeId: res.youtubeId || extractYouTubeId(url),
+            title: String(res.title || ""),
+            notes: trimAutoNotes(res.notes || ""),
+            duration: String(res.duration || ""),
+            thumbnailUrl: String(res.thumbnailUrl || ""),
+            source: res.source || "desktop"
+          };
+        }
+        // Desktop could not load details: still try oEmbed for the title.
+        return fetchOEmbedMeta(win, url).then(function (web) { return web && web.ok ? web : (res || web); });
+      }).catch(function () {
+        return fetchOEmbedMeta(win, url);
+      });
+    }
+    return fetchOEmbedMeta(win, url);
+  }
+
+  // Tracks the editor's auto-fill lifecycle so submit can wait for an in-flight fetch.
+  // deps: { fetchMeta(url) -> Promise<meta>, setTimer, clearTimer, debounceMs,
+  //         getFields() -> {title,duration,notes}, applyFields(values, meta),
+  //         setStatus(kind, text), isActive() -> bool }
+  function createAutoFill(deps) {
+    var setTimer = deps.setTimer || function (fn, ms) { return setTimeout(fn, ms); };
+    var clearTimer = deps.clearTimer || function (id) { clearTimeout(id); };
+    var debounceMs = deps.debounceMs == null ? 250 : deps.debounceMs;
+    var st = {
+      timer: null,
+      seq: 0,
+      pendingId: null,   // video ID scheduled but not yet fetched
+      inFlight: null,    // Promise of the current fetch
+      inFlightId: null,
+      appliedId: null,   // video ID whose metadata was last applied
+      manual: { title: false, duration: false, notes: false }
+    };
+
+    function setStatus(kind, text) {
+      if (typeof deps.setStatus === "function") deps.setStatus(kind, text);
+    }
+
+    function reset(existingVideoId) {
+      if (st.timer) clearTimer(st.timer);
+      st.timer = null;
+      st.seq++;
+      st.pendingId = null;
+      st.inFlight = null;
+      st.inFlightId = null;
+      st.appliedId = existingVideoId || null;
+      st.manual = { title: false, duration: false, notes: false };
+      setStatus("idle", "");
+    }
+
+    function markManual(field) {
+      if (st.manual.hasOwnProperty(field)) st.manual[field] = true;
+    }
+
+    function runFetch(url, id) {
+      var mySeq = ++st.seq;
+      st.pendingId = null;
+      st.inFlightId = id;
+      setStatus("loading", "Fetching video details\u2026");
+      var p = Promise.resolve().then(function () { return deps.fetchMeta(url); }).catch(function () {
+        return { ok: false, error: "Could not load video details from YouTube." };
+      }).then(function (meta) {
+        if (mySeq !== st.seq) return meta; // superseded by a newer URL
+        if (deps.isActive && !deps.isActive()) return meta;
+        st.inFlight = null;
+        st.inFlightId = null;
+        if (!meta || !meta.ok || !meta.title) {
+          setStatus("error", "Couldn't load details \u2014 add a title to post");
+          return meta;
+        }
+        var switched = !!st.appliedId && st.appliedId !== id;
+        var merged = mergeAutoMeta(deps.getFields(), meta, st.manual, switched);
+        if (switched) st.manual = { title: false, duration: false, notes: false };
+        st.appliedId = id;
+        deps.applyFields(merged, meta);
+        var partial = !meta.duration && !meta.notes && meta.source === "oembed";
+        setStatus("loaded", partial ? "\u2713 Loaded title from YouTube" : "\u2713 Loaded from YouTube");
+        return meta;
+      });
+      st.inFlight = p;
+      return p;
+    }
+
+    // Call on URL input/paste. immediate=true skips the debounce (paste).
+    function onUrlChange(rawUrl, immediate) {
+      var id = extractYouTubeId(rawUrl || "");
+      if (st.timer) { clearTimer(st.timer); st.timer = null; }
+      if (!id) {
+        st.seq++;
+        st.pendingId = null;
+        st.inFlight = null;
+        st.inFlightId = null;
+        setStatus("idle", "");
+        return;
+      }
+      if (id === st.appliedId && !st.inFlight) {
+        st.pendingId = null;
+        return;
+      }
+      if (st.inFlight && st.inFlightId === id) {
+        st.pendingId = null;
+        return;
+      }
+      var url = String(rawUrl).trim();
+      if (immediate) {
+        runFetch(url, id);
+        return;
+      }
+      st.pendingId = id;
+      st.timer = setTimer(function () {
+        st.timer = null;
+        runFetch(url, id);
+      }, debounceMs);
+    }
+
+    // Resolves once metadata for the current URL has been applied (or failed).
+    function settle(rawUrl) {
+      var id = extractYouTubeId(rawUrl || "");
+      if (!id) return Promise.resolve(null);
+      if (st.pendingId === id) {
+        if (st.timer) { clearTimer(st.timer); st.timer = null; }
+        return runFetch(String(rawUrl).trim(), id);
+      }
+      if (st.inFlight && st.inFlightId === id) return st.inFlight;
+      if (st.appliedId !== id) {
+        return runFetch(String(rawUrl).trim(), id);
+      }
+      return Promise.resolve(null);
+    }
+
+    return {
+      reset: reset,
+      markManual: markManual,
+      onUrlChange: onUrlChange,
+      settle: settle,
+      state: st
+    };
+  }
+
   function mount(win) {
     var doc = win.document;
     var gridEl = doc.getElementById("dojo-grid");
@@ -219,6 +430,7 @@
     var previewImg = doc.getElementById("dojo-preview-img");
     var previewPlaceholder = doc.getElementById("dojo-preview-placeholder");
     var previewBadge = doc.getElementById("dojo-preview-badge");
+    var metaStatusEl = doc.getElementById("dojo-meta-status");
 
     var deleteModal = doc.getElementById("dojo-delete-modal");
     var deleteCopy = doc.getElementById("dojo-delete-copy");
@@ -550,7 +762,7 @@
       if (!state.isOwner) return;
       state.editingId = video ? video.id : null;
       editorHeading.textContent = video ? "Edit Analysis Video" : "Post Analysis Video";
-      editorSubmit.textContent = video ? "Save Changes" : "Publish Video";
+      editorSubmit.textContent = video ? "Save Changes" : "Post Video";
       fUrl.value = video ? (video.video_url || "") : "";
       fTitle.value = video ? (video.title || "") : "";
       fCategory.value = video && CATEGORIES.indexOf(video.category) !== -1 ? video.category : CATEGORIES[0];
@@ -560,6 +772,7 @@
       formErrorEl.hidden = true;
       formErrorEl.textContent = "";
       updateEditorPreview();
+      autoFill.reset(video ? (video.youtube_id || extractYouTubeId(video.video_url || "") || null) : null);
       editorModal.hidden = false;
       fUrl.focus();
     }
@@ -671,12 +884,59 @@
       else if (!playerModal.hidden) closePlayer();
     });
 
-    fUrl.addEventListener("input", updateEditorPreview);
+    var autoFill = createAutoFill({
+      fetchMeta: function (url) { return fetchVideoMeta(win, url); },
+      setTimer: function (fn, ms) { return win.setTimeout(fn, ms); },
+      clearTimer: function (id) { win.clearTimeout(id); },
+      debounceMs: 250,
+      isActive: function () { return !editorModal.hidden; },
+      getFields: function () {
+        return { title: fTitle.value, duration: fDuration.value, notes: fNotes.value };
+      },
+      applyFields: function (values) {
+        fTitle.value = values.title;
+        fDuration.value = values.duration;
+        fNotes.value = values.notes;
+      },
+      setStatus: function (kind, text) {
+        if (!metaStatusEl) return;
+        metaStatusEl.className = "dojo-meta-status" + (kind && kind !== "idle" ? " is-" + kind : "");
+        metaStatusEl.textContent = text || "";
+        metaStatusEl.hidden = !text;
+      }
+    });
+
+    fUrl.addEventListener("input", function (ev) {
+      updateEditorPreview();
+      autoFill.onUrlChange(fUrl.value, !!(ev && ev.inputType === "insertFromPaste"));
+    });
+    fUrl.addEventListener("paste", function () {
+      win.setTimeout(function () {
+        updateEditorPreview();
+        autoFill.onUrlChange(fUrl.value, true);
+      }, 0);
+    });
+    fUrl.addEventListener("change", function () {
+      autoFill.onUrlChange(fUrl.value, true);
+    });
+    fTitle.addEventListener("input", function () { autoFill.markManual("title"); });
+    fDuration.addEventListener("input", function () { autoFill.markManual("duration"); });
+    fNotes.addEventListener("input", function () { autoFill.markManual("notes"); });
     fThumb.addEventListener("input", updateEditorPreview);
 
     editorForm.addEventListener("submit", async function (ev) {
       ev.preventDefault();
-      if (!state.isOwner || !state.client) return;
+      if (!state.isOwner || !state.client || editorSubmit.disabled) return;
+      var needsMeta = !!extractYouTubeId(fUrl.value) && !fTitle.value.trim();
+      if (needsMeta || extractYouTubeId(fUrl.value)) {
+        editorSubmit.disabled = true;
+        try {
+          await autoFill.settle(fUrl.value);
+        } catch (err) {
+          // fall through to validation
+        }
+        editorSubmit.disabled = false;
+      }
       var check = validateVideoPayload({
         title: fTitle.value,
         video_url: fUrl.value,
@@ -692,7 +952,7 @@
       }
       formErrorEl.hidden = true;
       editorSubmit.disabled = true;
-      editorSubmit.textContent = state.editingId ? "Saving…" : "Publishing…";
+      editorSubmit.textContent = state.editingId ? "Saving…" : "Posting…";
 
       try {
         var res;
@@ -717,7 +977,7 @@
         showToast(wasEdit ? "Video updated" : "Video posted to Bandit's Dojo");
       } finally {
         editorSubmit.disabled = false;
-        editorSubmit.textContent = state.editingId ? "Save Changes" : "Publish Video";
+        editorSubmit.textContent = state.editingId ? "Save Changes" : "Post Video";
       }
     });
 
@@ -798,6 +1058,11 @@
     validateVideoPayload: validateVideoPayload,
     filterVideos: filterVideos,
     formatDate: formatDate,
+    mergeAutoMeta: mergeAutoMeta,
+    trimAutoNotes: trimAutoNotes,
+    fetchOEmbedMeta: fetchOEmbedMeta,
+    fetchVideoMeta: fetchVideoMeta,
+    createAutoFill: createAutoFill,
     mount: mount
   };
 });
