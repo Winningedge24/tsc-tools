@@ -100,3 +100,122 @@ test('Rift retrieval costs 30 credits: 29 is blocked, 30 is allowed',()=>{
  const sqlTest=fs.readFileSync(path.join(root2,'supabase/tests/rift.sql'),'utf8');
  assert.match(sqlTest,/values\(a,60\),\(b,30\),\(c,29\)/);
 });
+
+test('1-of-1 Meme PFP collection: all 10 IDs, WebP assets, manifest, and migration are valid',()=>{
+ const {PFP_IDS,isPfp,pfpAsset}=require('../../assets/rift.js');
+ const expected=[
+   'pfp-3am-chart-stare',
+   'pfp-drive-thru-legend',
+   'pfp-diamond-ape',
+   'pfp-this-is-fine-shiba',
+   'pfp-fed-printer-owl',
+   'pfp-galaxy-brain-cat',
+   'pfp-margin-call-reaper',
+   'pfp-ramen-bull',
+   'pfp-clown-bear',
+   'pfp-leverage-samurai',
+ ];
+ assert.deepEqual(PFP_IDS,expected);
+ const manifest=require('../../rift-art/pfps/manifest.json');
+ assert.equal(manifest.drop,'meme-pfps');
+ assert.equal(manifest.version,1);
+ assert.deepEqual(manifest.ids,expected);
+ assert.equal(manifest.files.length,20);
+ let total=0;
+ for(const f of manifest.files){
+   const full=path.join(root,'rift-art',f.path);
+   assert.ok(fs.existsSync(full),f.path);
+   const raw=fs.readFileSync(full);
+   assert.equal(raw.length,f.bytes,f.path);
+   assert.equal(raw.toString('ascii',8,12),'WEBP',f.path);
+   total+=raw.length;
+ }
+ assert.ok(total<5*1024*1024);
+ for(const id of expected){
+   const pfp={id,drop_id:'meme-pfps',name:'Test',asset_version:1,accent:'#22d3ee'};
+   assert.equal(isPfp(pfp),true);
+   assert.equal(dashboardSkin(pfp),false);
+   assert.equal(wallpaper(pfp),'');
+   assert.match(pfpAsset(pfp,'512'),new RegExp('/rift-art/pfps/'+id+'/v1/avatar-512\.webp$'));
+   assert.match(pfpAsset(pfp,'160'),new RegExp('/rift-art/pfps/'+id+'/v1/avatar-160\.webp$'));
+   assert.equal(previewAsset(pfp),pfpAsset(pfp,'512'));
+ }
+ assert.equal(isPfp(item),false);
+ assert.equal(pfpAsset(item,'512'),'');
+ assert.equal(pfpAsset({id:'pfp-diamond-ape',asset_version:1},'999'),'');
+ const sql=fs.readFileSync(path.join(root,'supabase/migrations/0018_rift_meme_pfp_collection.sql'),'utf8');
+ assert.match(sql,/values \('meme-pfps', 30, false\)/i);
+ assert.match(sql,/create table if not exists public\.rift_equipped_pfp/i);
+ assert.match(sql,/create or replace function public\.rift_draw_pfp/i);
+ assert.match(sql,/create or replace function public\.rift_equip_pfp/i);
+ assert.match(sql,/c\.drop_id <> 'meme-pfps'/i);
+ assert.match(sql,/c\.drop_id = 'meme-pfps'/i);
+ for(const id of expected) assert.ok(sql.includes("'"+id+"'"),'migration missing '+id);
+});
+
+test('equipping and unequipping a 1-of-1 PFP updates avatars independently of dashboard skin',()=>{
+ const {applyPfp,pfpAsset}=require('../../assets/rift.js');
+ function makeClassList(initial){
+   const set=new Set(initial||[]);
+   return {
+     add(...cs){cs.forEach(c=>set.add(c));},
+     remove(...cs){cs.forEach(c=>set.delete(c));},
+     contains(c){return set.has(c);},
+   };
+ }
+ function makeEl(classes,src,hidden){
+   const attrs=new Map();
+   if(src) attrs.set('src',src);
+   return {
+     classList:makeClassList(classes),
+     dataset:{},
+     hidden:!!hidden,
+     getAttribute(k){return attrs.has(k)?attrs.get(k):null;},
+     setAttribute(k,v){attrs.set(k,String(v));},
+     removeAttribute(k){attrs.delete(k);},
+   };
+ }
+ const sidebarImg=makeEl(['site-auth-avatar'],'https://cdn.example/discord.png',false);
+ const popoverImg=makeEl(['site-profile-avatar'],'https://cdn.example/discord.png',false);
+ const visionImg=makeEl(['vision-avatar-img'],'',true);
+ const visionMark=makeEl(['vision-avatar-mark'],'',false);
+ const allEls=[sidebarImg,popoverImg,visionImg,visionMark];
+ const doc={
+   documentElement:{
+     classList:makeClassList(['tsc-desktop','tp-rift-equipped','tp-rift-skin']),
+     dataset:{riftSkin:'cosmic-huss'},
+   },
+   querySelectorAll(sel){
+     if(sel.includes('.site-auth-avatar')) return [sidebarImg,popoverImg,visionImg];
+     if(sel.includes('.vision-avatar-mark')) return [visionMark];
+     if(sel.includes('data-rift-pfp-applied')) return allEls.filter(e=>e.dataset.riftPfpApplied==='1');
+     if(sel.includes('data-rift-pfp-mark')) return allEls.filter(e=>e.dataset.riftPfpMark==='1');
+     return [];
+   },
+ };
+ const pfp={id:'pfp-diamond-ape',drop_id:'meme-pfps',name:'Diamond Ape',asset_version:1,accent:'#38bdf8'};
+ applyPfp(doc,pfp);
+ // Dashboard skin state is completely untouched
+ assert.equal(doc.documentElement.classList.contains('tp-rift-equipped'),true);
+ assert.equal(doc.documentElement.classList.contains('tp-rift-skin'),true);
+ assert.equal(doc.documentElement.dataset.riftSkin,'cosmic-huss');
+ // PFP is applied to all avatar surfaces
+ assert.equal(doc.documentElement.classList.contains('tp-rift-pfp-equipped'),true);
+ assert.equal(doc.documentElement.dataset.riftPfp,'pfp-diamond-ape');
+ assert.equal(sidebarImg.getAttribute('src'),pfpAsset(pfp,'160'));
+ assert.equal(popoverImg.getAttribute('src'),pfpAsset(pfp,'160'));
+ assert.equal(visionImg.getAttribute('src'),pfpAsset(pfp,'512'));
+ assert.equal(visionImg.hidden,false);
+ assert.equal(visionMark.hidden,true);
+ // Unequipping restores original avatars while keeping dashboard skin intact
+ applyPfp(doc,null);
+ assert.equal(doc.documentElement.classList.contains('tp-rift-pfp-equipped'),false);
+ assert.equal(doc.documentElement.dataset.riftPfp,undefined);
+ assert.equal(doc.documentElement.classList.contains('tp-rift-skin'),true);
+ assert.equal(doc.documentElement.dataset.riftSkin,'cosmic-huss');
+ assert.equal(sidebarImg.getAttribute('src'),'https://cdn.example/discord.png');
+ assert.equal(sidebarImg.hidden,false);
+ assert.equal(visionImg.getAttribute('src'),null);
+ assert.equal(visionImg.hidden,true);
+ assert.equal(visionMark.hidden,false);
+});

@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "drop": "meme-pfps",
+  "ids": [
+    "pfp-3am-chart-stare",
+    "pfp-drive-thru-legend",
+    "pfp-diamond-ape",
+    "pfp-this-is-fine-shiba",
+    "pfp-fed-printer-owl",
+    "pfp-galaxy-brain-cat",
+    "pfp-margin-call-reaper",
+    "pfp-ramen-bull",
+    "pfp-clown-bear",
+    "pfp-leverage-samurai"
+  ],
+  "files": [
+    {
+      "path": "pfps/pfp-3am-chart-stare/v1/avatar-512.webp",
+      "bytes": 22152,
+      "sha256": "bae0a4cf4c80596ac7fdb7a54d77737e8908f6d5ad0d49c1c496dc0a0cb98146"
+    },
+    {
+      "path": "pfps/pfp-3am-chart-stare/v1/avatar-160.webp",
+      "bytes": 2446,
+      "sha256": "5e145ce419c8f3239640392f93a9111f3ccbc1a2d2f8db68e15b06d0d1543ba9"
+    },
+    {
+      "path": "pfps/pfp-drive-thru-legend/v1/avatar-512.webp",
+      "bytes": 32230,
+      "sha256": "72f4a120810d09718d377ef8ba68da225956738694e94f263afe515d5b8faaca"
+    },
+    {
+      "path": "pfps/pfp-drive-thru-legend/v1/avatar-160.webp",
+      "bytes": 4302,
+      "sha256": "3d05fe5cb8bac0e4b8321178bc93db1abce63f53854eb43064aa469e6715d4d5"
+    },
+    {
+      "path": "pfps/pfp-diamond-ape/v1/avatar-512.webp",
+      "bytes": 70440,
+      "sha256": "9bbe22e329664a2d29e1fd381bef564e5cf514d6a6481e0bc4f235e59fb44af8"
+    },
+    {
+      "path": "pfps/pfp-diamond-ape/v1/avatar-160.webp",
+      "bytes": 7522,
+      "sha256": "78a3f232bbf25f92fe9cdf0dcf3d317181628d7ca1d42362dd2f3d4e53f0d2c4"
+    },
+    {
+      "path": "pfps/pfp-this-is-fine-shiba/v1/avatar-512.webp",
+      "bytes": 31504,
+      "sha256": "275481a43b12f44e7f3d157dd4c1a142b86484d6119661787ca11f1e1b1b3317"
+    },
+    {
+      "path": "pfps/pfp-this-is-fine-shiba/v1/avatar-160.webp",
+      "bytes": 4564,
+      "sha256": "4657af677be811e05a0b2d3e5e2cf115cd13beb9da726550166486ad3b2a3f3d"
+    },
+    {
+      "path": "pfps/pfp-fed-printer-owl/v1/avatar-512.webp",
+      "bytes": 54684,
+      "sha256": "b5f5ce72c107da71bab23aca6aa530f33a7ca244f031329df83c02acbdcac707"
+    },
+    {
+      "path": "pfps/pfp-fed-printer-owl/v1/avatar-160.webp",
+      "bytes": 7126,
+      "sha256": "bef0dc69d120c39c56d28bc5d88f83b491cca1de8612e5740883800b2c801d55"
+    },
+    {
+      "path": "pfps/pfp-galaxy-brain-cat/v1/avatar-512.webp",
+      "bytes": 55530,
+      "sha256": "795ee6e0aab6e31d6817fe561bdd09cd844943ba739f8752d609817de6ed1d9d"
+    },
+    {
+      "path": "pfps/pfp-galaxy-brain-cat/v1/avatar-160.webp",
+      "bytes": 6384,
+      "sha256": "323b46bfacb80657e412c81ded0825f6930e07ddfd28b52b1d4ae73ff8aec087"
+    },
+    {
+      "path": "pfps/pfp-margin-call-reaper/v1/avatar-512.webp",
+      "bytes": 66656,
+      "sha256": "713663148bb7f9fbd26af85d6a44f5b2a32ed2c9045546d6af10ee064a3d8b4d"
+    },
+    {
+      "path": "pfps/pfp-margin-call-reaper/v1/avatar-160.webp",
+      "bytes": 6868,
+      "sha256": "81d90ba5eaa851fb2a034d6a12f232243616ac895ba448b75eaeeb931b3db279"
+    },
+    {
+      "path": "pfps/pfp-ramen-bull/v1/avatar-512.webp",
+      "bytes": 59658,
+      "sha256": "f05e5fac7859822fee75d8589a5d865e82304a89ddbc17a0ddb87e573b1a6c60"
+    },
+    {
+      "path": "pfps/pfp-ramen-bull/v1/avatar-160.webp",
+      "bytes": 7194,
+      "sha256": "321b5fa6f21a9566d5c7079cd7f3178f40ff4076aabd5e6268124ae64f5c308b"
+    },
+    {
+      "path": "pfps/pfp-clown-bear/v1/avatar-512.webp",
+      "bytes": 34746,
+      "sha256": "7020beb5abaad5ef0bc34701ae323cb71bdf1b709518a2830feaffc98d6ab226"
+    },
+    {
+      "path": "pfps/pfp-clown-bear/v1/avatar-160.webp",
+      "bytes": 3748,
+      "sha256": "ede7db6f26e4afa6d0a95d5a16eb6401bad75635e7ac6a9804036121d0928cca"
+    },
+    {
+      "path": "pfps/pfp-leverage-samurai/v1/avatar-512.webp",
+      "bytes": 82336,
+      "sha256": "5ee5c3fabe293dcd5a66dff2de70decac5691e6f2b5b6d5d32e7a7448a2d6f13"
+    },
+    {
+      "path": "pfps/pfp-leverage-samurai/v1/avatar-160.webp",
+      "bytes": 8802,
+      "sha256": "1fc87488a95bd352d449c42a6f184f93df1ece92e0df267faa7866e81b41f2ec"
+    }
+  ]
+}

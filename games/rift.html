@@ -64,6 +64,16 @@
       <button type="button" data-rift-tab="inventory" aria-pressed="false">Inventory</button>
     </div>
   </div>
+  <div class="rift-drop-bar" id="rift-drop-bar" role="group" aria-label="1-of-1 Collections">
+    <button type="button" class="rift-drop-pill" data-rift-drop="founders" aria-pressed="true">
+      <span class="rift-drop-title">Dashboard Skins</span>
+      <span class="rift-drop-badge">1/1</span>
+    </button>
+    <button type="button" class="rift-drop-pill" data-rift-drop="meme-pfps" aria-pressed="false">
+      <span class="rift-drop-title">Meme Profile Pics</span>
+      <span class="rift-drop-badge rift-drop-badge-cyan">1/1 PFP</span>
+    </button>
+  </div>
   <p id="rift-status" class="rift-status" role="status" aria-live="polite">Connecting to your account…</p>
   <section id="rift-collection" class="rift-columns" aria-label="Collectible retrieval">
     <div class="rift-stage">
@@ -85,7 +95,8 @@
       </div>
     </div>
     <aside class="rift-collection-panel">
-      <h2>1-of-1 Collection</h2>
+      <h2 id="rift-collection-heading">1-of-1 Collection</h2>
+      <p id="rift-collection-note" class="rift-collection-note" hidden>Profile pictures only — equips as your TradePortal avatar without changing your dashboard skin.</p>
       <div id="rift-catalog" class="rift-list"></div>
       <button type="button" class="rift-secondary" id="rift-more-catalog" hidden>Show more</button>
     </aside>
@@ -99,6 +110,15 @@
     </fieldset>
     <div id="rift-owned" class="rift-owned-grid"></div>
     <button type="button" class="rift-secondary" id="rift-more-owned" hidden>Show more</button>
+    <div class="rift-inventory-divider"></div>
+    <div class="rift-inventory-heading">
+      <div>
+        <h2>Owned 1-of-1 Profile Pics</h2>
+        <p class="rift-inventory-sub">Equips as your TradePortal avatar independently of your dashboard skin.</p>
+      </div>
+      <button type="button" id="rift-unequip-pfp" class="rift-secondary" disabled>Restore default PFP</button>
+    </div>
+    <div id="rift-owned-pfps" class="rift-owned-grid rift-pfp-grid"></div>
   </section>
   <dialog id="rift-confirm" class="rift-dialog">
     <h2>Retrieve from The Rift?</h2>

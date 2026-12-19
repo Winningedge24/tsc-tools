@@ -309,6 +309,74 @@ html.tsc-desktop.tp-desktop.tp-rift-skin[data-theme] { background:var(--bg)!impo
 html.tsc-desktop.tp-desktop.tp-rift-skin #site-menu [aria-current="page"] .nav-ico {color:white!important}
 html.tsc-desktop.tp-desktop.tp-rift-skin[data-rift-skin="sakura"].tp-rift-premium .tp-cc-dash :is(.tp-cc-card,.tp-cc-earn-strip)::after {border-image-slice:34}
 
+
+/* 1-of-1 Meme Profile Picture (PFP) Collection — strict dark obsidian UI */
+.rift-drop-bar { display:flex; align-items:center; gap:8px; margin:4px 0 10px; flex-wrap:wrap; }
+.rift-drop-pill {
+  appearance:none; display:inline-flex; align-items:center; gap:8px; cursor:pointer;
+  padding:8px 14px; border-radius:10px; border:1px solid #30284c;
+  background:#0d0f1e; color:#c8c2e4; font:600 13px/1.2 system-ui; transition:border-color .15s,background .15s,color .15s;
+}
+.rift-drop-pill:hover { border-color:#7c3aed; color:#f4f1ff; background:#14122b; }
+.rift-drop-pill[aria-pressed="true"] {
+  color:#fff; border-color:#a855f7;
+  background:linear-gradient(120deg,#25144a,#4c1d95 58%,#1d2846);
+  box-shadow:0 0 16px rgba(124,58,237,.32);
+}
+.rift-drop-pill:focus-visible { outline:2px solid #22d3ee; outline-offset:2px; }
+.rift-drop-badge {
+  display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px;
+  font:700 10.5px/1.2 system-ui; letter-spacing:.03em; text-transform:uppercase;
+  color:#e9d5ff; background:#231644; border:1px solid #6d28d9;
+}
+.rift-drop-badge-cyan { color:#a5f3fc; background:#0b2333; border-color:#22d3ee80; }
+.rift-collection-note { margin:-6px 0 11px; font-size:11.5px; line-height:1.4; color:#9db0cc; }
+.rift-pfp-list { display:grid; gap:8px; }
+.rift-item-pfp {
+  display:grid; grid-template-columns:52px minmax(0,1fr); align-items:center; gap:2px 10px;
+  padding:8px 10px; border:1px solid #2f284b; border-radius:11px; background:#0d0f1e;
+}
+.rift-item-pfp .rift-pfp-ring { grid-row:1 / 3; }
+.rift-item-pfp .rift-item-status { grid-column:2; }
+.rift-item-pfp .rift-pfp-ring {
+  width:52px; height:52px; border-radius:50%; padding:2px; flex-shrink:0;
+  background:linear-gradient(135deg,var(--item-accent,#a855f7),#22d3ee);
+  box-shadow:0 0 12px color-mix(in srgb,var(--item-accent,#a855f7) 35%,transparent);
+}
+.rift-item-pfp .rift-preview {
+  width:100%; height:100%; aspect-ratio:1; border-radius:50%; object-fit:cover; display:block; background:#070812;
+}
+.rift-item-pfp .rift-item-details { display:grid; gap:2px; padding:0; min-width:0; }
+.rift-item-pfp .rift-item-name { font-size:13px; color:#f4f1ff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rift-item-pfp .rift-edition {
+  display:inline-block; width:fit-content; font-size:10px; font-weight:700; letter-spacing:.04em;
+  color:#a5f3fc; background:#0b2333; border:1px solid #22d3ee66; border-radius:999px; padding:1px 6px;
+}
+.rift-pfp-subtitle { font-size:11px; color:#9fa4c4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rift-item-pfp .rift-item-status { padding:0; font-size:11px; color:#94a3b8; white-space:nowrap; }
+.rift-item-pfp button.rift-secondary { margin:0; padding:6px 11px; font-size:12px; }
+.rift-inventory-divider { height:1px; background:#2b2345; margin:20px 0 16px; }
+.rift-inventory-sub { margin:3px 0 0; font-size:12px; color:#9fa4c4; }
+.rift-pfp-grid .rift-item-pfp {
+  grid-template-columns:64px minmax(0,1fr); grid-template-rows:auto auto; padding:12px;
+}
+.rift-pfp-grid .rift-item-pfp .rift-pfp-ring { width:64px; height:64px; grid-row:1 / 3; }
+.rift-pfp-grid .rift-item-pfp button.rift-secondary { justify-self:start; margin-top:4px; }
+.rift-portal.is-pfp-reveal .rift-reward {
+  border-radius:50%; width:176px; height:176px; aspect-ratio:1;
+  border:3px solid var(--reveal-accent,#22d3ee);
+  box-shadow:0 0 34px color-mix(in srgb,var(--reveal-accent,#a855f7) 60%,transparent);
+}
+.rift-result.is-pfp #rift-result-image {
+  width:184px; height:184px; border-radius:50%; object-fit:cover; margin:8px auto 12px; display:block;
+  border:3px solid var(--reveal-accent,#22d3ee);
+  box-shadow:0 0 28px color-mix(in srgb,var(--reveal-accent,#a855f7) 55%,transparent);
+}
+.rift-pfp-img { border-radius:50%!important; object-fit:cover!important; }
+html.tp-rift-pfp-equipped .site-auth-avatar.rift-pfp-img {
+  box-shadow:0 0 0 1.5px #a855f7,0 0 8px rgba(34,211,238,.35);
+}
+
 /* Journal workspace shares the equipped founder skin, including both border modes.
    Decorative frames sit above the panel edge only; controls and charts stay clickable. */
 html.tsc-desktop.tp-desktop.tp-rift-skin body[data-page="journal"].jw-ready #content.wrap {
