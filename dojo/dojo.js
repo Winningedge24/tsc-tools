@@ -177,6 +177,22 @@
   }
 
 
+  // Adds origin=<https origin> to a YouTube embed URL when the page itself is on
+  // https:. Never passes a file://, custom-scheme, or opaque ("null") origin.
+  function withEmbedOrigin(embedUrl, loc) {
+    try {
+      if (!loc || loc.protocol !== "https:") return embedUrl;
+      var origin = String(loc.origin || "");
+      if (!/^https:\/\/[^/]+$/.test(origin)) return embedUrl;
+      var u = new URL(embedUrl);
+      if (!/(^|\.)youtube(-nocookie)?\.com$/.test(u.hostname) || u.pathname.indexOf("/embed/") !== 0) return embedUrl;
+      if (!u.searchParams.has("origin")) u.searchParams.set("origin", origin);
+      return u.href;
+    } catch (err) {
+      return embedUrl;
+    }
+  }
+
   // ---- YouTube metadata auto-fill (zero-typing Post Video) ----
   var AUTO_FIELDS = ["title", "duration", "notes"];
 
@@ -694,7 +710,7 @@
       playerStage.innerHTML = "";
       if (parsed.ok && parsed.kind === "youtube") {
         var iframe = doc.createElement("iframe");
-        iframe.src = parsed.embedUrl;
+        iframe.src = withEmbedOrigin(parsed.embedUrl, win.location);
         iframe.title = video.title || "Bandit's Dojo video";
         iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
         iframe.allowFullscreen = true;
@@ -1059,6 +1075,7 @@
     filterVideos: filterVideos,
     formatDate: formatDate,
     mergeAutoMeta: mergeAutoMeta,
+    withEmbedOrigin: withEmbedOrigin,
     trimAutoNotes: trimAutoNotes,
     fetchOEmbedMeta: fetchOEmbedMeta,
     fetchVideoMeta: fetchVideoMeta,

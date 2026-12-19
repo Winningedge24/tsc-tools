@@ -14,6 +14,7 @@ const { createSavedLogins } = require('./saved-logins.cjs');
 const { createLoginAutoFill } = require('./login-autofill.cjs');
 const { createJournalDownloads } = require('./journal-downloads.cjs');
 const { fetchDojoMeta } = require('./dojo-meta.cjs');
+const { installYouTubeEmbedReferer } = require('./youtube-embed-referer.cjs');
 
 const ROOT = 'https://winningedge24.github.io/tsc-tools/';
 const PARTITION = 'persist:tsc-platform';
@@ -73,6 +74,8 @@ function createPlatform({ openData, openReplay, root }) {
     const state = readState();
     const ses = session.fromPartition(PARTITION);
     installBundle(ses, root, desktopCSS);
+    // Bandit's Dojo: YouTube embeds need an HTTPS Referer (fixes Error 153).
+    installYouTubeEmbedReferer(ses);
     ses.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
     ses.setPermissionCheckHandler(() => false);
     win = new BrowserWindow({
