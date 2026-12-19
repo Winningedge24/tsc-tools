@@ -48,7 +48,7 @@ async function run({app,workspace,openReplay,service,init}){
     root.dataset.riftSkin='liquidated';
     root.style.setProperty('--rift-widget-frame','linear-gradient(#ffad4a,#d44726)');
     const premium=getComputedStyle(card,'::after');
-    const result={image:premium.borderImageSource,pointer:premium.pointerEvents,frameWidth:premium.borderTopWidth};
+    const result={image:premium.borderImageSource,pointer:premium.pointerEvents,frameWidth:premium.borderTopWidth,slice:premium.borderImageSlice};
     root.classList.remove('tp-rift-premium');
     result.thin=getComputedStyle(card,'::after').borderImageSource;
     root.classList.remove('tp-rift-skin','tp-rift-liquidated');
@@ -58,7 +58,10 @@ async function run({app,workspace,openReplay,service,init}){
   })()`);
   assert.match(frame.image,/linear-gradient/,'Premium widget frame missing');
   assert.equal(frame.pointer,'none','Premium frame must not intercept clicks');
-  assert.equal(frame.frameWidth,'17px','Liquidated frame must use its premium slice');
+  assert.equal(frame.slice,'105','Liquidated frame must use its premium artwork slice');
+  // Chromium snaps border thickness to physical pixels; fractional zoom/DPI
+  // can report a slightly smaller computed CSS width than the declared 17px.
+  assert(parseFloat(frame.frameWidth)>=15 && parseFloat(frame.frameWidth)<=18,'Liquidated frame must retain its premium thickness: '+frame.frameWidth);
   assert.equal(frame.thin,'none','Thin border setting must remove premium artwork');
   await fs.writeFile(path.join(out,'journal-check.json'),JSON.stringify({status:'passed',localInsights:true,aiDisabled:true,frame},null,2));
   const replay=openReplay();
