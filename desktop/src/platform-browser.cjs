@@ -279,6 +279,7 @@ function createPlatformBrowser(options = {}) {
   let activeTabId = null;
   let maximizedTabId = null;
   let workspaceVisible = false;
+  let stateRevision = 0;
   let layout = 'three';
   let ratios = { col: 0.56, leftRow: 0.5, rightRow: 0.5 };
   let legacyBounds = { x: 224, y: 136, width: 1000, height: 700 };
@@ -336,6 +337,7 @@ function createPlatformBrowser(options = {}) {
     if (!restored) restoreTabs();
     return {
       tabs: tabs.map(serializeTab),
+      revision: stateRevision,
       activeTabId,
       maximized: !!maximizedTabId,
       maximizedTabId,
@@ -353,6 +355,7 @@ function createPlatformBrowser(options = {}) {
   }
 
   function broadcast() {
+    stateRevision += 1;
     const snap = getState();
     if (onStateChange) {
       try { onStateChange(snap); } catch {}
@@ -645,7 +648,7 @@ function createPlatformBrowser(options = {}) {
   }
 
   function markTabActiveFromContents(tab) {
-    if (!tabs.includes(tab)) return;
+    if (!tabs.includes(tab) || (!workspaceVisible && !tab.detached)) return;
     if (activeTabId === tab.id) return; // already active: no redundant broadcast
     activeTabId = tab.id;
     broadcast();
@@ -1487,3 +1490,4 @@ module.exports = {
   parseAccelerator,
   createPlatformBrowser
 };
+

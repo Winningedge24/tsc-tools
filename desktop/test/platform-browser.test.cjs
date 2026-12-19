@@ -250,8 +250,14 @@ test('Tab manager supports multiple simultaneous tabs, state preservation, nav c
   manager.reload();
   assert.equal(tvView.webContents.reloaded, 1);
 
-  // hideTabs hides all views without destroying them
-  manager.hideTabs();
+  // hideTabs hides all views without destroying them. A late open snapshot or
+  // delayed focus from the hidden native view cannot undo a newer hide.
+  const visibleSnapshot = manager.getState();
+  const hiddenSnapshot = manager.hideTabs().state;
+  assert.ok(hiddenSnapshot.revision > visibleSnapshot.revision);
+  assert.equal(hiddenSnapshot.workspaceVisible, false);
+  tvView.webContents.emit('focus');
+  assert.equal(manager.getState().revision, hiddenSnapshot.revision);
   assert.equal(manager.getState().activeTabId, null);
   assert.ok(mock.createdViews.every(v => v.visible === false && !v.webContents.isDestroyed()));
 
@@ -1061,3 +1067,4 @@ test('Browser-style + Add flow & multi-account Saved Logins wiring (preload, IPC
   assert.match(css, /\.tp-sl-acct-pill/);
   assert.match(css, /\.is-both/);
 });
+
