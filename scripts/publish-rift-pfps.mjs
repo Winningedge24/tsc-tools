@@ -84,7 +84,7 @@ if (open) {
     body: JSON.stringify({ enabled: true }),
   });
   if ((await r.json()).length !== 1) throw Error('Drop not found: ' + manifest.drop);
-  console.log('The Meme PFP 1-of-1 collection is open.');
+  console.log('The Husbando / Waifu 1-of-1 PFP collection is open.');
 } else {
   console.log('PFP artwork published. Drop availability was not changed.');
 }

@@ -17,18 +17,28 @@
   }
   // Founders retain stable ownership IDs; the displayed name may change.
   var FOUNDERS=["cosmic-huss","67-glitch","black-diamond","liquidated","sakura","starlight-muse","dink-dynasty"];
-  // 1-of-1 Meme Profile Picture collection (avatar-only; independent from dashboard skins).
+  // 1-of-1 Husbando / Waifu Profile Picture collection (avatar-only; independent from dashboard skins).
   var PFP_IDS=[
-    "pfp-3am-chart-stare",
-    "pfp-drive-thru-legend",
-    "pfp-diamond-ape",
-    "pfp-this-is-fine-shiba",
-    "pfp-fed-printer-owl",
-    "pfp-galaxy-brain-cat",
-    "pfp-margin-call-reaper",
-    "pfp-ramen-bull",
-    "pfp-clown-bear",
-    "pfp-leverage-samurai"
+    "pfp-sakura-scalper",
+    "pfp-neko-bull-girl",
+    "pfp-drive-thru-waifu",
+    "pfp-matcha-maid-trader",
+    "pfp-kitsune-market-spirit",
+    "pfp-sleepy-3am-kawaii",
+    "pfp-boba-arcade-girl",
+    "pfp-diamond-princess",
+    "pfp-shiba-hoodie-cutie",
+    "pfp-moon-witch-trader",
+    "pfp-fries-in-the-bag",
+    "pfp-this-is-fine-trader",
+    "pfp-3am-chart-zombie",
+    "pfp-bought-the-exact-top",
+    "pfp-praying-at-support",
+    "pfp-100x-leverage-panic",
+    "pfp-unbreakable-diamond-hands",
+    "pfp-cup-ramen-whale",
+    "pfp-money-printer-go-brrr",
+    "pfp-exit-liquidity-salute"
   ];
   function isPfp(item) { return !!(item && ID.test(item.id) && (PFP_IDS.includes(item.id) || item.drop_id === "meme-pfps")); }
   function pfpAsset(item, size) {
@@ -301,9 +311,9 @@
       $("rift-premium").disabled=$("rift-animated").disabled=busy||appearanceSaving;
       $("rift-hint").textContent=pend?"An earlier retrieval may have completed. Recover it before starting another.":
         (!ds.enabled&&state?"The collection will open when artwork is published.":
-          (isPfpDrop?"One random 1-of-1 meme profile pic. Equips as your avatar — does not change your dashboard skin.":"One random eligible collectible. Equal odds; no duplicates. Earned credits only."));
+          (isPfpDrop?"One random 1-of-1 Husbando / Waifu profile pic. Equips as your avatar — does not change your dashboard skin.":"One random eligible collectible. Equal odds; no duplicates. Earned credits only."));
       var heading=$("rift-collection-heading");
-      if(heading) heading.textContent=isPfpDrop?"Meme Profile Pics (1/1)":"1-of-1 Collection";
+      if(heading) heading.textContent=isPfpDrop?"Husbando / Waifu Collection (1/1)":"1-of-1 Collection";
       var note=$("rift-collection-note");
       if(note) note.hidden=!isPfpDrop;
       var catalog=$("rift-catalog"),inv=$("rift-owned"),invPfps=$("rift-owned-pfps");
@@ -372,7 +382,7 @@
       if(currentPending()) { draw(); return; }
       var ds=currentDropState();
       if(!canDraw(ds,false)) return;
-      var noun=activeDrop==="meme-pfps"?"1-of-1 meme profile pic":"available cosmetic";
+      var noun=activeDrop==="meme-pfps"?"1-of-1 Husbando / Waifu profile pic":"available cosmetic";
       $("rift-confirm-copy").textContent="Spend "+ds.price+" earned credits for one random "+noun+". "+ds.remaining+" eligible item"+(ds.remaining===1?"":"s")+". Each has equal odds; an owned collectible cannot be drawn again.";
       $("rift-confirm").showModal();
     }
@@ -385,7 +395,7 @@
       var ds=currentDropState();
       var item=(ds&&ds.catalog||[]).find(function(x){return validItem(x)&&x.published;})||
         (isPfpDrop
-          ? {id:"pfp-diamond-ape",drop_id:"meme-pfps",name:"Diamond Ape",edition:"Unbreakable Grip",accent:"#38bdf8",asset_version:1}
+          ? {id:"pfp-diamond-princess",drop_id:"meme-pfps",name:"Diamond Princess",edition:"Waifu \u00b7 Unbreakable Grip",accent:"#7dd3fc",asset_version:1}
           : {id:"cosmic-huss",name:"Cosmic Huss",edition:"The Celestial King",accent:"#b66afa",asset_version:1});
       var portal=$("rift-portal"),rewardEl=$("rift-reward");
       previewing=true;

@@ -101,26 +101,43 @@ test('Rift retrieval costs 30 credits: 29 is blocked, 30 is allowed',()=>{
  assert.match(sqlTest,/values\(a,60\),\(b,30\),\(c,29\)/);
 });
 
-test('1-of-1 Meme PFP collection: all 10 IDs, WebP assets, manifest, and migration are valid',()=>{
+test('1-of-1 Husbando / Waifu PFP collection: all 20 IDs, WebP assets, manifest, and migration are valid',()=>{
  const {PFP_IDS,isPfp,pfpAsset}=require('../../assets/rift.js');
  const expected=[
-   'pfp-3am-chart-stare',
-   'pfp-drive-thru-legend',
-   'pfp-diamond-ape',
-   'pfp-this-is-fine-shiba',
-   'pfp-fed-printer-owl',
-   'pfp-galaxy-brain-cat',
-   'pfp-margin-call-reaper',
-   'pfp-ramen-bull',
-   'pfp-clown-bear',
-   'pfp-leverage-samurai',
+   'pfp-sakura-scalper',
+   'pfp-neko-bull-girl',
+   'pfp-drive-thru-waifu',
+   'pfp-matcha-maid-trader',
+   'pfp-kitsune-market-spirit',
+   'pfp-sleepy-3am-kawaii',
+   'pfp-boba-arcade-girl',
+   'pfp-diamond-princess',
+   'pfp-shiba-hoodie-cutie',
+   'pfp-moon-witch-trader',
+   'pfp-fries-in-the-bag',
+   'pfp-this-is-fine-trader',
+   'pfp-3am-chart-zombie',
+   'pfp-bought-the-exact-top',
+   'pfp-praying-at-support',
+   'pfp-100x-leverage-panic',
+   'pfp-unbreakable-diamond-hands',
+   'pfp-cup-ramen-whale',
+   'pfp-money-printer-go-brrr',
+   'pfp-exit-liquidity-salute',
  ];
  assert.deepEqual(PFP_IDS,expected);
  const manifest=require('../../rift-art/pfps/manifest.json');
  assert.equal(manifest.drop,'meme-pfps');
  assert.equal(manifest.version,1);
  assert.deepEqual(manifest.ids,expected);
- assert.equal(manifest.files.length,20);
+ assert.equal(manifest.files.length,40);
+ assert.equal(manifest.title,'Husbando / Waifu Collection');
+ assert.equal(expected.length,20);
+ assert.equal(expected.filter(id=>id.startsWith('pfp-')).length,20);
+ // The retired 10 animal/meme PFPs are gone from art, code, and the migration seed.
+ const oldIds=["pfp-3am-chart-stare", "pfp-drive-thru-legend", "pfp-diamond-ape", "pfp-this-is-fine-shiba", "pfp-fed-printer-owl", "pfp-galaxy-brain-cat", "pfp-margin-call-reaper", "pfp-ramen-bull", "pfp-clown-bear", "pfp-leverage-samurai"];
+ const artDirs=fs.readdirSync(path.join(root,'rift-art','pfps')).filter(n=>n!=='manifest.json').sort();
+ assert.deepEqual(artDirs,[...expected].sort());
  let total=0;
  for(const f of manifest.files){
    const full=path.join(root,'rift-art',f.path);
@@ -142,7 +159,7 @@ test('1-of-1 Meme PFP collection: all 10 IDs, WebP assets, manifest, and migrati
  }
  assert.equal(isPfp(item),false);
  assert.equal(pfpAsset(item,'512'),'');
- assert.equal(pfpAsset({id:'pfp-diamond-ape',asset_version:1},'999'),'');
+ assert.equal(pfpAsset({id:'pfp-diamond-princess',asset_version:1},'999'),'');
  const sql=fs.readFileSync(path.join(root,'supabase/migrations/0018_rift_meme_pfp_collection.sql'),'utf8');
  assert.match(sql,/values \('meme-pfps', 30, false\)/i);
  assert.match(sql,/create table if not exists public\.rift_equipped_pfp/i);
@@ -151,6 +168,16 @@ test('1-of-1 Meme PFP collection: all 10 IDs, WebP assets, manifest, and migrati
  assert.match(sql,/c\.drop_id <> 'meme-pfps'/i);
  assert.match(sql,/c\.drop_id = 'meme-pfps'/i);
  for(const id of expected) assert.ok(sql.includes("'"+id+"'"),'migration missing '+id);
+ const seeded=[...sql.matchAll(/\('([a-z0-9-]+)',\s*'meme-pfps',\s*'([^']+)',\s*'([^']+)'/g)];
+ assert.deepEqual(seeded.map(m=>m[1]).sort(),[...expected].sort());
+ assert.equal(seeded.filter(m=>m[3].startsWith('Waifu')).length,10);
+ assert.equal(seeded.filter(m=>m[3].startsWith('Husbando')).length,10);
+ const js=fs.readFileSync(path.join(root,'assets/rift.js'),'utf8');
+ const html=fs.readFileSync(path.join(root,'games/rift.html'),'utf8');
+ for(const id of oldIds){assert.ok(!expected.includes(id));assert.equal(isPfp({id,asset_version:1}),false,id);assert.ok(!js.includes('"'+id+'"'),'rift.js still references '+id);}
+ assert.match(html,/Husbando \/ Waifu Collection/);
+ assert.match(js,/Husbando \/ Waifu Collection \(1\/1\)/);
+ assert.doesNotMatch(html,/Meme Profile Pics/);
 });
 
 test('equipping and unequipping a 1-of-1 PFP updates avatars independently of dashboard skin',()=>{
@@ -193,7 +220,7 @@ test('equipping and unequipping a 1-of-1 PFP updates avatars independently of da
      return [];
    },
  };
- const pfp={id:'pfp-diamond-ape',drop_id:'meme-pfps',name:'Diamond Ape',asset_version:1,accent:'#38bdf8'};
+ const pfp={id:'pfp-unbreakable-diamond-hands',drop_id:'meme-pfps',name:'Unbreakable Diamond Hands',asset_version:1,accent:'#38bdf8'};
  applyPfp(doc,pfp);
  // Dashboard skin state is completely untouched
  assert.equal(doc.documentElement.classList.contains('tp-rift-equipped'),true);
@@ -201,7 +228,7 @@ test('equipping and unequipping a 1-of-1 PFP updates avatars independently of da
  assert.equal(doc.documentElement.dataset.riftSkin,'cosmic-huss');
  // PFP is applied to all avatar surfaces
  assert.equal(doc.documentElement.classList.contains('tp-rift-pfp-equipped'),true);
- assert.equal(doc.documentElement.dataset.riftPfp,'pfp-diamond-ape');
+ assert.equal(doc.documentElement.dataset.riftPfp,'pfp-unbreakable-diamond-hands');
  assert.equal(sidebarImg.getAttribute('src'),pfpAsset(pfp,'160'));
  assert.equal(popoverImg.getAttribute('src'),pfpAsset(pfp,'160'));
  assert.equal(visionImg.getAttribute('src'),pfpAsset(pfp,'512'));

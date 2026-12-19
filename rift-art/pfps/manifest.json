@@ -1,118 +1,229 @@
 {
   "version": 1,
   "drop": "meme-pfps",
+  "title": "Husbando / Waifu Collection",
   "ids": [
-    "pfp-3am-chart-stare",
-    "pfp-drive-thru-legend",
-    "pfp-diamond-ape",
-    "pfp-this-is-fine-shiba",
-    "pfp-fed-printer-owl",
-    "pfp-galaxy-brain-cat",
-    "pfp-margin-call-reaper",
-    "pfp-ramen-bull",
-    "pfp-clown-bear",
-    "pfp-leverage-samurai"
+    "pfp-sakura-scalper",
+    "pfp-neko-bull-girl",
+    "pfp-drive-thru-waifu",
+    "pfp-matcha-maid-trader",
+    "pfp-kitsune-market-spirit",
+    "pfp-sleepy-3am-kawaii",
+    "pfp-boba-arcade-girl",
+    "pfp-diamond-princess",
+    "pfp-shiba-hoodie-cutie",
+    "pfp-moon-witch-trader",
+    "pfp-fries-in-the-bag",
+    "pfp-this-is-fine-trader",
+    "pfp-3am-chart-zombie",
+    "pfp-bought-the-exact-top",
+    "pfp-praying-at-support",
+    "pfp-100x-leverage-panic",
+    "pfp-unbreakable-diamond-hands",
+    "pfp-cup-ramen-whale",
+    "pfp-money-printer-go-brrr",
+    "pfp-exit-liquidity-salute"
   ],
   "files": [
     {
-      "path": "pfps/pfp-3am-chart-stare/v1/avatar-512.webp",
-      "bytes": 22152,
-      "sha256": "bae0a4cf4c80596ac7fdb7a54d77737e8908f6d5ad0d49c1c496dc0a0cb98146"
+      "path": "pfps/pfp-sakura-scalper/v1/avatar-512.webp",
+      "bytes": 75900,
+      "sha256": "3a4df849da1f7ea16623f5538e4a21453b0a3335b5797bb8a4b87c01be471036"
     },
     {
-      "path": "pfps/pfp-3am-chart-stare/v1/avatar-160.webp",
-      "bytes": 2446,
-      "sha256": "5e145ce419c8f3239640392f93a9111f3ccbc1a2d2f8db68e15b06d0d1543ba9"
+      "path": "pfps/pfp-sakura-scalper/v1/avatar-160.webp",
+      "bytes": 10582,
+      "sha256": "39b2f1016009a7095485cd03e1cdcb05f70f40a64c4d72c5e66d488517e45cd2"
     },
     {
-      "path": "pfps/pfp-drive-thru-legend/v1/avatar-512.webp",
-      "bytes": 32230,
-      "sha256": "72f4a120810d09718d377ef8ba68da225956738694e94f263afe515d5b8faaca"
+      "path": "pfps/pfp-neko-bull-girl/v1/avatar-512.webp",
+      "bytes": 48494,
+      "sha256": "7bd80e63c8d86dd7ea5346ee604429eb84f013273609d5b358117059efe35f02"
     },
     {
-      "path": "pfps/pfp-drive-thru-legend/v1/avatar-160.webp",
-      "bytes": 4302,
-      "sha256": "3d05fe5cb8bac0e4b8321178bc93db1abce63f53854eb43064aa469e6715d4d5"
+      "path": "pfps/pfp-neko-bull-girl/v1/avatar-160.webp",
+      "bytes": 7616,
+      "sha256": "db6b27c0af8fe5c317b4c64f903db92f322a5a6e91b2b76e439c801ec9db0970"
     },
     {
-      "path": "pfps/pfp-diamond-ape/v1/avatar-512.webp",
-      "bytes": 70440,
-      "sha256": "9bbe22e329664a2d29e1fd381bef564e5cf514d6a6481e0bc4f235e59fb44af8"
+      "path": "pfps/pfp-drive-thru-waifu/v1/avatar-512.webp",
+      "bytes": 51834,
+      "sha256": "4de9e8c4666f853d5fefb863ad61c8ce8be8aa3d4e6606bdf41925e5a7a3ee1b"
     },
     {
-      "path": "pfps/pfp-diamond-ape/v1/avatar-160.webp",
-      "bytes": 7522,
-      "sha256": "78a3f232bbf25f92fe9cdf0dcf3d317181628d7ca1d42362dd2f3d4e53f0d2c4"
+      "path": "pfps/pfp-drive-thru-waifu/v1/avatar-160.webp",
+      "bytes": 7392,
+      "sha256": "d9988376b93d8a621ce53434da1d43d23557b3d322e4335a88695880849545a3"
     },
     {
-      "path": "pfps/pfp-this-is-fine-shiba/v1/avatar-512.webp",
-      "bytes": 31504,
-      "sha256": "275481a43b12f44e7f3d157dd4c1a142b86484d6119661787ca11f1e1b1b3317"
+      "path": "pfps/pfp-matcha-maid-trader/v1/avatar-512.webp",
+      "bytes": 56046,
+      "sha256": "3823144667297c1ea99f59ecf6019142a6ee04223fcd97ec98faeabcef673232"
     },
     {
-      "path": "pfps/pfp-this-is-fine-shiba/v1/avatar-160.webp",
-      "bytes": 4564,
-      "sha256": "4657af677be811e05a0b2d3e5e2cf115cd13beb9da726550166486ad3b2a3f3d"
+      "path": "pfps/pfp-matcha-maid-trader/v1/avatar-160.webp",
+      "bytes": 6484,
+      "sha256": "17a634c6012d7bddd08ae31d7ac66138807064d209b8c37f1205605742c10290"
     },
     {
-      "path": "pfps/pfp-fed-printer-owl/v1/avatar-512.webp",
-      "bytes": 54684,
-      "sha256": "b5f5ce72c107da71bab23aca6aa530f33a7ca244f031329df83c02acbdcac707"
+      "path": "pfps/pfp-kitsune-market-spirit/v1/avatar-512.webp",
+      "bytes": 77076,
+      "sha256": "b81385c482cf596c63c37447247e755c3efce015b1fa3db4d88609c663a8473d"
     },
     {
-      "path": "pfps/pfp-fed-printer-owl/v1/avatar-160.webp",
-      "bytes": 7126,
-      "sha256": "bef0dc69d120c39c56d28bc5d88f83b491cca1de8612e5740883800b2c801d55"
+      "path": "pfps/pfp-kitsune-market-spirit/v1/avatar-160.webp",
+      "bytes": 9932,
+      "sha256": "47eab0d0314829d10da071ce42991c7d7a4ca1e034e918cd99361420d5139832"
     },
     {
-      "path": "pfps/pfp-galaxy-brain-cat/v1/avatar-512.webp",
-      "bytes": 55530,
-      "sha256": "795ee6e0aab6e31d6817fe561bdd09cd844943ba739f8752d609817de6ed1d9d"
+      "path": "pfps/pfp-sleepy-3am-kawaii/v1/avatar-512.webp",
+      "bytes": 44588,
+      "sha256": "e91f5a9c6866c25786b9b0f8247ed49967a9866ec0bda8b4cab99a54d7064eb4"
     },
     {
-      "path": "pfps/pfp-galaxy-brain-cat/v1/avatar-160.webp",
-      "bytes": 6384,
-      "sha256": "323b46bfacb80657e412c81ded0825f6930e07ddfd28b52b1d4ae73ff8aec087"
+      "path": "pfps/pfp-sleepy-3am-kawaii/v1/avatar-160.webp",
+      "bytes": 6316,
+      "sha256": "ee6c44e8daf455ca0ffcde6130935796c636be4770484e4e9a27c5f37fc1de3d"
     },
     {
-      "path": "pfps/pfp-margin-call-reaper/v1/avatar-512.webp",
-      "bytes": 66656,
-      "sha256": "713663148bb7f9fbd26af85d6a44f5b2a32ed2c9045546d6af10ee064a3d8b4d"
+      "path": "pfps/pfp-boba-arcade-girl/v1/avatar-512.webp",
+      "bytes": 75806,
+      "sha256": "010e606659ba9ad515f5547be30f4a0bddd55b37e6e123101f428ef6e5e25c83"
     },
     {
-      "path": "pfps/pfp-margin-call-reaper/v1/avatar-160.webp",
-      "bytes": 6868,
-      "sha256": "81d90ba5eaa851fb2a034d6a12f232243616ac895ba448b75eaeeb931b3db279"
+      "path": "pfps/pfp-boba-arcade-girl/v1/avatar-160.webp",
+      "bytes": 9918,
+      "sha256": "f25587439045f4af3cb5cf5da2d2b6b41b67a3fb502063fc3ed5fb3d4c6bd69f"
     },
     {
-      "path": "pfps/pfp-ramen-bull/v1/avatar-512.webp",
-      "bytes": 59658,
-      "sha256": "f05e5fac7859822fee75d8589a5d865e82304a89ddbc17a0ddb87e573b1a6c60"
+      "path": "pfps/pfp-diamond-princess/v1/avatar-512.webp",
+      "bytes": 60390,
+      "sha256": "6a23b94a4d868ecaaf4eea502e672f9a9aa204b04ba65c122fa554bc32055fe4"
     },
     {
-      "path": "pfps/pfp-ramen-bull/v1/avatar-160.webp",
-      "bytes": 7194,
-      "sha256": "321b5fa6f21a9566d5c7079cd7f3178f40ff4076aabd5e6268124ae64f5c308b"
+      "path": "pfps/pfp-diamond-princess/v1/avatar-160.webp",
+      "bytes": 7526,
+      "sha256": "b009a724980196881b52cf9b1afeb16b8c29c17d4fac8e44ab195b7264771799"
     },
     {
-      "path": "pfps/pfp-clown-bear/v1/avatar-512.webp",
-      "bytes": 34746,
-      "sha256": "7020beb5abaad5ef0bc34701ae323cb71bdf1b709518a2830feaffc98d6ab226"
+      "path": "pfps/pfp-shiba-hoodie-cutie/v1/avatar-512.webp",
+      "bytes": 46830,
+      "sha256": "8d9e2bf5fd3282b32a6ec88edc90bf68c055c42db53546f5664b87b42448ff90"
     },
     {
-      "path": "pfps/pfp-clown-bear/v1/avatar-160.webp",
-      "bytes": 3748,
-      "sha256": "ede7db6f26e4afa6d0a95d5a16eb6401bad75635e7ac6a9804036121d0928cca"
+      "path": "pfps/pfp-shiba-hoodie-cutie/v1/avatar-160.webp",
+      "bytes": 7108,
+      "sha256": "f01044c2131ca0052e70c8e1e888d230cb39e86d7eff24ad582f43abccfd9ef9"
     },
     {
-      "path": "pfps/pfp-leverage-samurai/v1/avatar-512.webp",
-      "bytes": 82336,
-      "sha256": "5ee5c3fabe293dcd5a66dff2de70decac5691e6f2b5b6d5d32e7a7448a2d6f13"
+      "path": "pfps/pfp-moon-witch-trader/v1/avatar-512.webp",
+      "bytes": 101006,
+      "sha256": "55d4fdb13d93dc40f91db1790cd5ec1e7a50e2d9e5e9fef776efbea586fae1c7"
     },
     {
-      "path": "pfps/pfp-leverage-samurai/v1/avatar-160.webp",
-      "bytes": 8802,
-      "sha256": "1fc87488a95bd352d449c42a6f184f93df1ece92e0df267faa7866e81b41f2ec"
+      "path": "pfps/pfp-moon-witch-trader/v1/avatar-160.webp",
+      "bytes": 11340,
+      "sha256": "d9522cd9a9777203a2fc0688dde29c2d5bb5609dcf0c7d36651e5733ebb4bfaf"
+    },
+    {
+      "path": "pfps/pfp-fries-in-the-bag/v1/avatar-512.webp",
+      "bytes": 49104,
+      "sha256": "952f91c1462e0a06c35ad19e31a966c53c7d4c15ece12713444b4a89c4ee9673"
+    },
+    {
+      "path": "pfps/pfp-fries-in-the-bag/v1/avatar-160.webp",
+      "bytes": 6766,
+      "sha256": "8f6a29233ebb7c6f217ec506a4025e7a0f7f98b090a5a90f32cce9b8dd046cf0"
+    },
+    {
+      "path": "pfps/pfp-this-is-fine-trader/v1/avatar-512.webp",
+      "bytes": 97252,
+      "sha256": "43cd12c3ee61161c0d5c6ffebafb873eec6026861c96075fa0e939c1c02aad58"
+    },
+    {
+      "path": "pfps/pfp-this-is-fine-trader/v1/avatar-160.webp",
+      "bytes": 11684,
+      "sha256": "f3807a46c792e21ea67656cb376d09fcc0f44eda202ffdd51e645e6262152b1b"
+    },
+    {
+      "path": "pfps/pfp-3am-chart-zombie/v1/avatar-512.webp",
+      "bytes": 41030,
+      "sha256": "d2ac22d2106de4261a3022b0889e0a0efbcb33049b76699231a0aab79f487f84"
+    },
+    {
+      "path": "pfps/pfp-3am-chart-zombie/v1/avatar-160.webp",
+      "bytes": 5658,
+      "sha256": "3aea8d07748966ce40717713e9a65e9e3eb27f998519a34f77e4a284e2b46875"
+    },
+    {
+      "path": "pfps/pfp-bought-the-exact-top/v1/avatar-512.webp",
+      "bytes": 61842,
+      "sha256": "9de140d9ee751be60e99324cd41c95b81df74ecbef5c31b5988f3d0541e0b5dc"
+    },
+    {
+      "path": "pfps/pfp-bought-the-exact-top/v1/avatar-160.webp",
+      "bytes": 8332,
+      "sha256": "6ee40115c81901af05768647bb436aa555e9f1abca7c7991e8e69ea650a5cf95"
+    },
+    {
+      "path": "pfps/pfp-praying-at-support/v1/avatar-512.webp",
+      "bytes": 64508,
+      "sha256": "e087def207cf72e9f178f21d046e84ff91c794fbd14dffe8ce88bed64b740e41"
+    },
+    {
+      "path": "pfps/pfp-praying-at-support/v1/avatar-160.webp",
+      "bytes": 8206,
+      "sha256": "0ce41c62de5f4828b04da15b8690f3c23f58ff9def02f035ffcecb743996aed1"
+    },
+    {
+      "path": "pfps/pfp-100x-leverage-panic/v1/avatar-512.webp",
+      "bytes": 77196,
+      "sha256": "ec41fa9b54a1455d1d2f080ed338137710f664870f34f0147c31300a7027b948"
+    },
+    {
+      "path": "pfps/pfp-100x-leverage-panic/v1/avatar-160.webp",
+      "bytes": 10006,
+      "sha256": "90836e39dae143bceb03526d6244edda6d6a60558479c27d8f97ec5b92e66cfb"
+    },
+    {
+      "path": "pfps/pfp-unbreakable-diamond-hands/v1/avatar-512.webp",
+      "bytes": 67134,
+      "sha256": "bd6f15d2099f7ff2881e35536c24923365264f2ccc51b93d2ce1e232d735b7c1"
+    },
+    {
+      "path": "pfps/pfp-unbreakable-diamond-hands/v1/avatar-160.webp",
+      "bytes": 8876,
+      "sha256": "c5f10f517fdcf26d5718f63eb50f2eff727e8226c7674ffd12c6b067ec815e6d"
+    },
+    {
+      "path": "pfps/pfp-cup-ramen-whale/v1/avatar-512.webp",
+      "bytes": 65668,
+      "sha256": "521b97cd452da1bf50be9fb8f2c6ddaa522bad664b9723307d9eb86ec913c611"
+    },
+    {
+      "path": "pfps/pfp-cup-ramen-whale/v1/avatar-160.webp",
+      "bytes": 9164,
+      "sha256": "36a0a4433960651ab0b0f32d3c3c0099699e1dbec45e04c74f6cf555aca9c653"
+    },
+    {
+      "path": "pfps/pfp-money-printer-go-brrr/v1/avatar-512.webp",
+      "bytes": 96234,
+      "sha256": "9f89fc44f064e290164281477ffe22f9bbd40f5febfa2a16dcff0b44bf89d1d6"
+    },
+    {
+      "path": "pfps/pfp-money-printer-go-brrr/v1/avatar-160.webp",
+      "bytes": 11706,
+      "sha256": "bb0c5b369e4f17fdf03c478f63f86c9768c82a9754744b45725ab39cc3e31192"
+    },
+    {
+      "path": "pfps/pfp-exit-liquidity-salute/v1/avatar-512.webp",
+      "bytes": 96700,
+      "sha256": "89a44246480c96cb47d64e8bf275d5c4a6232927afffb9a3381e011c73ec6e95"
+    },
+    {
+      "path": "pfps/pfp-exit-liquidity-salute/v1/avatar-160.webp",
+      "bytes": 10328,
+      "sha256": "415f3427bffdca3fd7df6e8a7f65a61bc8fad949a8a10ac4b6dca6a831daf2a7"
     }
   ]
 }

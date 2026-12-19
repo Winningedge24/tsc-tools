@@ -1,4 +1,5 @@
--- The Rift: 1-of-1 Meme Profile Picture (PFP) Collection.
+-- The Rift: 1-of-1 Husbando / Waifu Profile Picture (PFP) Collection (20 anime PFPs).
+-- Never applied to the live database; replaces the unpublished 10-piece meme PFP seed.
 -- Strictly profile pictures (independent from dashboard skins/wallpapers/frames).
 -- Idempotent; preserves all existing Founders drops, ownership, pricing, and preferences.
 begin;
@@ -8,17 +9,34 @@ values ('meme-pfps', 30, false)
 on conflict (id) do nothing;
 
 insert into public.rift_catalog(id, drop_id, name, edition, exclusive, accent) values
-  ('pfp-3am-chart-stare',    'meme-pfps', '3AM Chart Stare',      'Night Owl',        true, '#22d3ee'),
-  ('pfp-drive-thru-legend',  'meme-pfps', 'Drive-Thru Legend',    'Fry Cook Pro',     true, '#f59e0b'),
-  ('pfp-diamond-ape',        'meme-pfps', 'Diamond Ape',          'Unbreakable Grip', true, '#38bdf8'),
-  ('pfp-this-is-fine-shiba', 'meme-pfps', 'This Is Fine Shiba',   'Calm in Red',      true, '#f97316'),
-  ('pfp-fed-printer-owl',    'meme-pfps', 'Fed Printer Owl',      'Liquidity Baron',  true, '#10b981'),
-  ('pfp-galaxy-brain-cat',   'meme-pfps', 'Galaxy Brain Cat',     '5D Chess',         true, '#a855f7'),
-  ('pfp-margin-call-reaper', 'meme-pfps', 'Margin Call Reaper',   'Zero Equity',      true, '#ef4444'),
-  ('pfp-ramen-bull',         'meme-pfps', 'Ramen Bull',           'Late Night Fill',  true, '#ec4899'),
-  ('pfp-clown-bear',         'meme-pfps', 'Clown Bear',           'Top Caller',       true, '#fb7185'),
-  ('pfp-leverage-samurai',   'meme-pfps', 'Max Leverage Samurai', '100x Ronin',       true, '#34d399')
+  ('pfp-sakura-scalper',            'meme-pfps', 'Sakura Scalper',            'Waifu · Tape Sniper',            true, '#f9a8d4'),
+  ('pfp-neko-bull-girl',            'meme-pfps', 'Neko Bull Girl',            'Waifu · Green Candle Charm',     true, '#34d399'),
+  ('pfp-drive-thru-waifu',          'meme-pfps', 'Drive-Thru Waifu',          'Waifu · Shift Lead',             true, '#f59e0b'),
+  ('pfp-matcha-maid-trader',        'meme-pfps', 'Matcha Maid Trader',        'Waifu · Calm Execution',         true, '#86efac'),
+  ('pfp-kitsune-market-spirit',     'meme-pfps', 'Kitsune Market Spirit',     'Waifu · Shrine Whale',           true, '#67e8f9'),
+  ('pfp-sleepy-3am-kawaii',         'meme-pfps', 'Sleepy 3AM Kawaii',         'Waifu · Midnight Glow',          true, '#c4b5fd'),
+  ('pfp-boba-arcade-girl',          'meme-pfps', 'Boba Arcade Girl',          'Waifu · Arcade Scalper',         true, '#e879f9'),
+  ('pfp-diamond-princess',          'meme-pfps', 'Diamond Princess',          'Waifu · Unbreakable Grip',       true, '#7dd3fc'),
+  ('pfp-shiba-hoodie-cutie',        'meme-pfps', 'Shiba Hoodie Cutie',        'Waifu · Cozy Holder',            true, '#fb923c'),
+  ('pfp-moon-witch-trader',         'meme-pfps', 'Moon Witch Trader',         'Waifu · Starlight Call',         true, '#a78bfa'),
+  ('pfp-fries-in-the-bag',          'meme-pfps', 'Put the Fries in the Bag',  'Husbando · Drive-Thru Doom',     true, '#a855f7'),
+  ('pfp-this-is-fine-trader',       'meme-pfps', 'This Is Fine Trader',       'Husbando · Calm in Flames',      true, '#f97316'),
+  ('pfp-3am-chart-zombie',          'meme-pfps', '3AM Chart Zombie',          'Husbando · Zero Sleep',          true, '#ef4444'),
+  ('pfp-bought-the-exact-top',      'meme-pfps', 'Bought the Exact Top',      'Husbando · Peak Entry',          true, '#facc15'),
+  ('pfp-praying-at-support',        'meme-pfps', 'Praying at Support',        'Husbando · Bounce Believer',     true, '#22c55e'),
+  ('pfp-100x-leverage-panic',       'meme-pfps', '100x Leverage Panic',       'Husbando · Full Port',           true, '#94a3b8'),
+  ('pfp-unbreakable-diamond-hands', 'meme-pfps', 'Unbreakable Diamond Hands', 'Husbando · Smug Holder',         true, '#38bdf8'),
+  ('pfp-cup-ramen-whale',           'meme-pfps', 'Cup Ramen Whale',           'Husbando · Budget Royalty',      true, '#10b981'),
+  ('pfp-money-printer-go-brrr',     'meme-pfps', 'Money Printer Go Brrr',     'Husbando · Liquidity Lab',       true, '#84cc16'),
+  ('pfp-exit-liquidity-salute',     'meme-pfps', 'Exit Liquidity Salute',     'Husbando · Going Down',          true, '#f43f5e')
 on conflict (id) do nothing;
+
+-- Remove the retired 10-piece animal/meme PFP seed if an earlier draft was applied.
+-- Only unpublished, unowned rows are touched, so no ownership or inventory can be lost.
+delete from public.rift_catalog c
+ where c.drop_id = 'meme-pfps' and c.published = false
+   and c.id in ('pfp-3am-chart-stare','pfp-drive-thru-legend','pfp-diamond-ape','pfp-this-is-fine-shiba','pfp-fed-printer-owl','pfp-galaxy-brain-cat','pfp-margin-call-reaper','pfp-ramen-bull','pfp-clown-bear','pfp-leverage-samurai')
+   and not exists (select 1 from public.rift_ownership o where o.cosmetic_id = c.id);
 
 -- Dedicated equipped PFP slot so equipping a 1-of-1 PFP never overwrites
 -- the user's equipped Rift dashboard skin, borders, or avatar frame.
