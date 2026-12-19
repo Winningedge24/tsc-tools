@@ -314,3 +314,14 @@ body.jw-desktop-grid #jw-setup-summary { margin:0; box-shadow:none; }
   body.jw-desktop-grid #content > .page-intro { flex-wrap:wrap; }
   body.jw-desktop-grid #jw-calendar-slot #calendar { padding:8px; }
 }
+
+/* Account selector lives in the shared top bar, including on mobile.
+   Use theme variables so the selector follows Rift without changing widget frames. */
+.jw-account-control { display:flex; align-items:center; gap:7px; flex:0 1 auto; min-width:0; }
+.jw-account-control label { color:var(--muted); font-size:12px; white-space:nowrap; margin:0; }
+.tool .jw-account-control select { width:clamp(116px,12vw,190px); min-height:34px; padding:6px 27px 6px 10px; font-size:12px; background-color:var(--surface); border:1px solid var(--line); color:var(--ink); border-radius:7px; text-overflow:ellipsis; background-repeat:no-repeat!important; background-position:right 9px center!important; }
+.jw-account-scope { color:var(--muted); font-size:10px; white-space:nowrap; }
+body.jw-desktop-grid .jw-account-control { flex:0 1 auto; }
+body.jw-desktop-grid .jw-account-control label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+@media (max-width:1350px) { body.jw-desktop-grid .jw-account-scope { font-size:9px; } }
+@media (max-width:768px) { .tool .jw-account-control select { width:min(100%,190px); min-height:40px; } .jw-account-control { width:100%; } }

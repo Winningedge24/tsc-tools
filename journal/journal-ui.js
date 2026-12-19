@@ -7,6 +7,15 @@
   var doc = document;
   if (!doc.getElementById("trade-form")) return;
 
+  var accounts = window.TscJournalAccounts;
+  var activeAccount = accounts.active(window.localStorage);
+  function accountKey() { return accounts.storageKey(activeAccount); }
+  function balanceKey() { return accounts.balanceKey(activeAccount); }
+  function accountName() {
+    var row = accounts.registry(window.localStorage).find(function (row) { return row.id === activeAccount; });
+    return row ? row.name : "General";
+  }
+  function backupName() { return accountName().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || activeAccount; }
   var state = api.emptyJournal();
   var holdWrites = false;
   var editingId = null;
@@ -221,8 +230,8 @@
   function writeState() {
     if (holdWrites) return false;
     try {
-      window.localStorage.setItem(api.STORAGE_KEY, api.serializeJournal(state));
-      if (!applyingRemote) {
+      window.localStorage.setItem(accountKey(), api.serializeJournal(state));
+      if (!applyingRemote && activeAccount === accounts.GENERAL) {
         try { doc.dispatchEvent(new CustomEvent("tsc-journal-saved")); }
         catch (err) { /* ignore */ }
       }
@@ -241,6 +250,13 @@
     if (!detail.journal) return;
     var parsed = api.validateImport(detail.journal);
     if (!parsed.ok) return;
+    // The legacy Discord sync only applies to General, even while another journal is open.
+    if (activeAccount !== accounts.GENERAL) {
+      try { window.localStorage.setItem(api.STORAGE_KEY, api.serializeJournal(parsed.journal)); }
+      catch (err) { announce("Couldn't save the synced General journal."); }
+      if (window.TscJournalBadge) window.TscJournalBadge.paint(doc);
+      return;
+    }
     state = parsed.journal;
     holdWrites = false;
     applyingRemote = true;
@@ -255,10 +271,10 @@
   });
 
   function loadState() {
-    var data = api.readCached ? api.readCached() : null;
+    var data = api.readCached ? api.readCached(accountKey()) : null;
     if (!api.readCached) {
       var raw = null;
-      try { raw = window.localStorage.getItem(api.STORAGE_KEY); }
+      try { raw = window.localStorage.getItem(accountKey()); }
       catch (err) { raw = null; }
       if (!raw) {
         state = api.emptyJournal();
@@ -394,7 +410,7 @@
       return Number.isFinite(typed) ? typed : 0;
     }
     try {
-      var saved = Number(window.localStorage.getItem("tsc-journal-balance-v1"));
+      var saved = Number(window.localStorage.getItem(balanceKey()));
       return Number.isFinite(saved) ? saved : 0;
     } catch (err) { return 0; }
   }
@@ -1402,13 +1418,13 @@
     var now = new Date().toISOString();
     state = api.rememberBackup(state, now);
     if (!writeState()) return;
-    download("tsc-journal-" + localDay(new Date()) + ".json", api.serializeJournal(state, { exportedAt: now }), "application/json");
+    download("tsc-journal-" + backupName() + "-" + localDay(new Date()) + ".json", api.serializeJournal(state, { exportedAt: now }), "application/json");
     renderBanner();
     announce("JSON backup downloaded.");
   });
   doc.getElementById("export-csv").addEventListener("click", function () {
     var csv = "\uFEFF" + api.tradesToCsv(state.trades);
-    download("tsc-journal-trades-" + localDay(new Date()) + ".csv", csv, "text/csv");
+    download("tsc-journal-" + backupName() + "-trades-" + localDay(new Date()) + ".csv", csv, "text/csv");
     announce("Trade CSV downloaded. The JSON backup is the full copy.");
   });
   doc.getElementById("import-open").addEventListener("click", function () {
@@ -1423,8 +1439,13 @@
     if (!file) return;
     var csvFile = importMode === "csv" || /\.csv$/i.test(file.name);
     importMode = "json";
+    var importedInto = activeAccount;
     var reader = new FileReader();
     reader.onload = function () {
+      if (importedInto !== activeAccount) {
+        announce("Journal changed before the file was read. Please import again in the intended journal.");
+        return;
+      }
       var text = String(reader.result || "");
       if (csvFile) { openCsv(text); return; }
       if (text.length > 5000000) {
@@ -1445,7 +1466,7 @@
       pendingImport = result.journal;
       showImportPreview(api.importPlan(holdWrites ? api.emptyJournal() : state, result.journal));
     };
-    reader.onerror = function () { showImportErrors(["That file could not be read."]); };
+    reader.onerror = function () { if (importedInto === activeAccount) showImportErrors(["That file could not be read."]); };
     reader.readAsText(file);
   });
   doc.getElementById("import-merge").addEventListener("click", function () { finishImport("merge"); });
@@ -1456,7 +1477,7 @@
     doc.getElementById("import-confirm-text").textContent =
       "Replace will remove " + state.trades.length + " trade" + (state.trades.length === 1 ? "" : "s") +
       " and " + state.notes.length + " daily note" + (state.notes.length === 1 ? "" : "s") +
-      " from this browser and load the file instead. Export a JSON backup first if you still need this copy.";
+      " from " + accountName() + " and load the file instead. Export a JSON backup first if you still need this copy.";
   });
   doc.getElementById("import-confirm-back").addEventListener("click", function () {
     doc.getElementById("import-confirm").hidden = true;
@@ -1474,7 +1495,7 @@
       "Reset journal"
     ).then(function (yes) {
       if (!yes) return;
-      try { window.localStorage.removeItem(api.STORAGE_KEY); } catch (err) { /* ignore */ }
+      try { window.localStorage.removeItem(accountKey()); } catch (err) { /* ignore */ }
       state = api.emptyJournal();
       holdWrites = false;
       el.storageError.hidden = true;
@@ -2610,14 +2631,14 @@
   var balanceInput = doc.getElementById("start-balance");
   if (balanceInput) {
     try {
-      var savedBalance = window.localStorage.getItem("tsc-journal-balance-v1");
+      var savedBalance = window.localStorage.getItem(balanceKey());
       if (savedBalance != null && savedBalance !== "") balanceInput.value = savedBalance;
     } catch (err) { /* ignore */ }
     balanceInput.addEventListener("change", function () {
       var value = balanceInput.value || "0";
-      try { window.localStorage.setItem("tsc-journal-balance-v1", value); }
+      try { window.localStorage.setItem(balanceKey(), value); }
       catch (err) { /* ignore */ }
-      try {
+      if (activeAccount === accounts.GENERAL) try {
         var settings = JSON.parse(window.localStorage.getItem("tsc-journal-settings-v1") || "{}");
         if (!settings || typeof settings !== "object") settings = {};
         settings.startingBalance = Number(value);
@@ -2628,6 +2649,104 @@
       renderStats();
     });
   }
+  var journalSelect = doc.getElementById("journal-account");
+  var accountDialog = doc.getElementById("journal-account-dialog");
+  var accountForm = doc.getElementById("journal-account-form");
+  var accountNameInput = doc.getElementById("journal-account-name");
+  var accountError = doc.getElementById("journal-account-error");
+  var renameAccount = false;
+
+  function paintAccounts() {
+    journalSelect.textContent = "";
+    accounts.registry(window.localStorage).forEach(function (row) {
+      var option = doc.createElement("option");
+      option.value = row.id;
+      option.textContent = row.name;
+      journalSelect.appendChild(option);
+    });
+    if (activeAccount !== accounts.GENERAL) {
+      var rename = doc.createElement("option");
+      rename.value = "__rename__";
+      rename.textContent = "Rename this journal…";
+      journalSelect.appendChild(rename);
+    }
+    var add = doc.createElement("option");
+    add.value = "__new__";
+    add.textContent = "+ New journal…";
+    journalSelect.appendChild(add);
+    journalSelect.value = activeAccount;
+    journalSelect.title = activeAccount === accounts.GENERAL ? "General journal" : accountName() + " — stored on this device";
+    doc.documentElement.dataset.journalAccount = activeAccount;
+    doc.getElementById("journal-account-scope").hidden = activeAccount === accounts.GENERAL;
+    doc.dispatchEvent(new CustomEvent("tsc-journal-account-changed", {detail:{id:activeAccount}}));
+  }
+
+  function switchAccount(id) {
+    if (id === activeAccount) { paintAccounts(); return; }
+    function switchNow() {
+      try { accounts.select(window.localStorage, id); }
+      catch (err) { paintAccounts(); showSaveError("Couldn't switch journals. Local storage is unavailable."); return; }
+      activeAccount = id;
+      editingId = null;
+      pendingImport = null;
+      csvParsed = null;
+      csvMapping = null;
+      guide = null;
+      guideExisting = null;
+      noteDirty = false;
+      dayOpen = "";
+      calCursor = null;
+      ["filter-from","filter-to","filter-symbol","filter-setup","filter-side","trade-search","jw-overview-search"].forEach(function (key) {
+        var input = doc.getElementById(key);
+        if (input) input.value = "";
+      });
+      if (balanceInput) {
+        try { balanceInput.value = window.localStorage.getItem(balanceKey()) || "0"; }
+        catch (err) { balanceInput.value = "0"; }
+      }
+      loadState();
+      setLocked(holdWrites);
+      if (!holdWrites) el.storageError.hidden = true;
+      var date = localDay(new Date());
+      var noteDate = doc.getElementById("note-date");
+      noteDate.value = date;
+      noteDate.setAttribute("data-current",date);
+      loadNoteIntoForm(date);
+      paintAccounts();
+      render();
+      announce(accountName() + " journal selected.");
+    }
+    if (noteDirty) {
+      askConfirm("Discard unsaved note?", "Save the note before switching journals, or discard the changes.", "Discard changes").then(function (yes) {
+        if (yes) switchNow(); else paintAccounts();
+      });
+    } else switchNow();
+  }
+
+  journalSelect.addEventListener("change", function () {
+    var next = journalSelect.value;
+    if (next === "__new__" || next === "__rename__") {
+      renameAccount = next === "__rename__";
+      journalSelect.value = activeAccount;
+      doc.getElementById("journal-account-title").textContent = renameAccount ? "Rename journal" : "New journal";
+      doc.getElementById("journal-account-save").textContent = renameAccount ? "Save name" : "Create journal";
+      accountNameInput.value = renameAccount ? accountName() : "";
+      accountError.hidden = true;
+      accountDialog.showModal();
+      accountNameInput.focus();
+    } else switchAccount(next);
+  });
+  accountForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var id = renameAccount ? activeAccount : "account-" + api.createId().toLowerCase().replace(/[^a-z0-9-]/g, "");
+    try { accounts.saveName(window.localStorage, id, accountNameInput.value); }
+    catch (err) { accountError.textContent = err.message || "Couldn't save the journal."; accountError.hidden = false; return; }
+    accountDialog.close();
+    if (renameAccount) paintAccounts();
+    else switchAccount(id);
+  });
+  doc.getElementById("journal-account-cancel").addEventListener("click", function () { accountDialog.close(); });
+  paintAccounts();
   loadState();
   var today = localDay(new Date());
   doc.getElementById("note-date").value = today;

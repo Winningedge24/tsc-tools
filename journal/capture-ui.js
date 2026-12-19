@@ -47,7 +47,7 @@
 
   function readJournal() {
     try {
-      var raw = window.localStorage.getItem(api.STORAGE_KEY);
+      var raw = window.localStorage.getItem(window.TscJournalAccounts ? window.TscJournalAccounts.storageKey(doc.documentElement.dataset.journalAccount || window.TscJournalAccounts.GENERAL) : api.STORAGE_KEY);
       if (!raw) return api.emptyJournal();
       var parsed = api.validateImport(JSON.parse(raw));
       return parsed.ok ? parsed.journal : api.emptyJournal();
