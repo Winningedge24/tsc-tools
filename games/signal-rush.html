@@ -393,8 +393,10 @@ async function answer(pick){
    if(cloud&&desktop){
      if(windowData.forward&&rushV3!==false){
        response=await cloud.rpc('signal_rush_csv_v3',{p_window:windowData,p_pick:pick,p_tp:rules.tp,p_sl:rules.sl});
-       if(response.error&&/signal_rush_csv_v3|PGRST202|schema cache/i.test(String(response.error.message||'')+String(response.error.code||''))){rushV3=false;response=null}
-       else if(!response.error)rushV3=true;
+       // Any v3 failure (function missing, or a server error such as 0015's "column reference n is ambiguous")
+       // falls back to v2 so the click still replays instead of stopping at Retry.
+       if(response.error){rushV3=false;response=null}
+       else rushV3=true;
      }
      // v3 not applied yet: the v2 server only checks the first 12 future bars, so replay only those 12 to match its score.
      if(!response||rushV3===false)serverTwelve=!!windowData.forward;

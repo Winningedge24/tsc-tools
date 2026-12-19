@@ -182,3 +182,24 @@ test('HH/HL pullback to the EMA that recovered before bar 36 is Uptrend, not Noi
   const sql = read('supabase', 'migrations', '0015_signal_rush_play_to_exit.sql');
   assert.match(sql, /trend = 1 and closes\[36\] < lows\[pivot\]/);
 });
+
+test('signed-in v3 scoring: no plpgsql variable named n may clash with the ordinality column n', () => {
+  // 0015 declared "n int"; Postgres then failed every signal_rush_csv_v3 call with
+  // 'column reference "n" is ambiguous' (HTTP 400), so signed-in clicks never replayed.
+  const files = fs.readdirSync(path.join(root, 'supabase', 'migrations')).filter(f => f.endsWith('.sql')).sort();
+  const defining = files.filter(f => /create or replace function public\.signal_rush_csv_v3\(/.test(read('supabase', 'migrations', f)));
+  assert.ok(defining.length >= 1);
+  const latest = read('supabase', 'migrations', defining[defining.length - 1]);
+  assert.match(latest, /with ordinality a\(v, n\)/);
+  const decl = latest.slice(latest.indexOf('declare'), latest.indexOf('\nbegin'));
+  assert.doesNotMatch(decl, /(^|[\s;])n\s+(int|integer|bigint)\b/i, 'plpgsql variable n clashes with ordinality column n');
+  assert.match(latest, /n_bars := jsonb_array_length\(bars\);/);
+});
+
+test('signed-in click falls back to v2 when v3 errors, and no removed settings element is referenced', () => {
+  assert.match(html, /if\(response\.error\)\{rushV3=false;response=null\}/);
+  assert.doesNotMatch(html, /rush-settings|settingsPanel|tp-input|sl-input/);
+  for (const id of new Set([...html.matchAll(/el\('([a-z-]+)'\)/g)].map(m => m[1]))) {
+    assert.ok(html.includes('id="rush-' + id + '"'), 'el(' + id + ') has no matching element');
+  }
+});
