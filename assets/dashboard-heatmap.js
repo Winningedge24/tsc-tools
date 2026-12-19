@@ -96,7 +96,9 @@
     var dash = dashboardEl();
     if (!dash) return false;
     var anchor = null;
+    var cc0 = null;
     if (isDesktop()) {
+      cc0 = dash.querySelector(".tp-cc-dash");
       var cc = dash.querySelector(".tp-cc-dash");
       anchor = cc && cc.querySelector(".tp-cc-chartcard");
       if (!anchor || !anchor.parentNode) return false; // desktop dashboard still building
@@ -104,6 +106,12 @@
       anchor = dash.querySelector(":scope > .page-intro");
     }
     var sec = document.getElementById(SECTION_ID) || buildSection();
+    // Once the dashboard layout manager owns placement (customizable panels), never re-pin the
+    // card: the user may have moved or hidden it. Just make sure the widget exists.
+    if (isDesktop() && cc0 && cc0.getAttribute && cc0.getAttribute("data-tp-layout") === "1" && sec.parentNode && cc0.contains(sec)) {
+      mountWidget(sec);
+      return true;
+    }
     if (anchor) {
       placeAfter(sec, anchor);
     } else if (sec.parentNode !== dash) {

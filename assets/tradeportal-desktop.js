@@ -2206,6 +2206,24 @@
     dash.classList.add("tp-has-dash");
   }
 
+  // Customizable dashboard layout (close / add / drag panels). Loads its own script + stylesheet.
+  function dashboardLayout() {
+    if (!document.body || document.body.getAttribute("data-page") !== "home") return;
+    if (!document.querySelector("#dashboard .tp-cc-dash") || document.getElementById("tp-dashboard-layout-script")) return;
+    var brand = document.querySelector("a.brand");
+    var base;
+    try { base = new URL((brand && brand.getAttribute("href")) || "./", location.href); } catch (e) { return; }
+    if (/index\.html$/.test(base.pathname)) base.pathname = base.pathname.slice(0, -"index.html".length);
+    var link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = new URL("assets/dashboard-layout.css?v=1", base).href;
+    document.head.appendChild(link);
+    var s = document.createElement("script");
+    s.id = "tp-dashboard-layout-script";
+    s.src = new URL("assets/dashboard-layout.js?v=1", base).href;
+    document.head.appendChild(s);
+  }
+
   /* ---------- Journal CSV import area ---------- */
   function journalImport() {
     if (!document.body || document.body.getAttribute("data-page") !== "journal") return;
@@ -4801,6 +4819,7 @@
     try { topbar(); } catch (e) {}
     try { sidebarUtils(); } catch (e) {}
     try { dashboard(); } catch (e) {}
+    try { dashboardLayout(); } catch (e) {}
     try {
       if (sessionStorage.getItem("tp-open-econ-cal") === "1") {
         sessionStorage.removeItem("tp-open-econ-cal");
