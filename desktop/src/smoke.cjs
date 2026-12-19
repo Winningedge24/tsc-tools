@@ -30,7 +30,7 @@ async function run({app,workspace,openReplay,service,init}){
   await capture(workspace,'01-workspace-signed-out');
   // Test the actual bundled journal (isolated account and synthetic local sample data).
   await workspace.loadURL('https://winningedge24.github.io/tsc-tools/journal/');
-  await wait(workspace,"document.readyState === 'complete' && document.body.classList.contains('jw-ready') && document.querySelectorAll('.jw-kpi').length === 5");
+  await wait(workspace,"document.readyState === 'complete' && document.body.classList.contains('jw-ready') && document.querySelectorAll('.jw-kpi').length === 6");
   await workspace.webContents.executeJavaScript("if(document.getElementById('coach-dialog').open)document.getElementById('coach-skip').click(); document.querySelector('[data-jw-view=trades]').click(); document.getElementById('load-sample').click();");
   await wait(workspace,"document.getElementById('jw-filter-scope').textContent.includes('Sample data') && !!document.querySelector('#trade-body [data-action=inspect]')");
   await workspace.webContents.executeJavaScript("document.querySelector('#trade-body [data-action=inspect]').click()");
@@ -38,8 +38,41 @@ async function run({app,workspace,openReplay,service,init}){
   await workspace.webContents.executeJavaScript("document.querySelector('[data-jw-view=coach]').click()");
   const noAi=await workspace.webContents.executeJavaScript("document.getElementById('jw-coach').hidden && getComputedStyle(document.getElementById('insights')).display !== 'none' && [...document.querySelectorAll('[data-jw-coach-mode]')].every(e=>e.hidden)");
   assert.equal(noAi,true,'Public journal must show calculated insights but hide AI');
+  // Resize for the actual desktop workstation. Preserve the app's own zoom
+  // and verify the selected chart/table/inspector share the same overview.
+  workspace.setContentSize(1672,941);
   await workspace.webContents.executeJavaScript("document.querySelector('[data-jw-view=overview]').click()");
+  await wait(workspace,"document.body.classList.contains('jw-desktop-grid') && !document.getElementById('jw-desktop-overview').hidden && document.querySelectorAll('#jw-overview-trade-body tr[data-jw-trade-id]').length === 5");
+  const overview=await workspace.webContents.executeJavaScript(`(()=>{
+    const ids=['jw-kpis','cum-card','tsc-card','calendar','jw-overview-trades','jw-review','jw-insight-preview','jw-setup-summary','daily-card'];
+    const rects=Object.fromEntries(ids.map(id=>[id,document.getElementById(id).getBoundingClientRect().toJSON()]));
+    return {rects,viewport:{width:innerWidth,height:innerHeight},columns:getComputedStyle(document.getElementById('jw-desktop-overview')).gridTemplateColumns,kpis:document.querySelectorAll('#jw-overview-kpis .jw-kpi').length};
+  })()`);
+  assert.equal(overview.kpis,6,'The compact overview contains six actual KPI cards');
+  assert(Object.values(overview.rects).every(r=>r.width>20&&r.height>20),'Every overview panel must be visible');
+  assert(overview.rects['jw-overview-trades'].top>overview.rects['cum-card'].top,'Trade table must be beneath analysis charts');
+  if(overview.viewport.width>1130)assert(overview.rects['jw-review'].left>=overview.rects['jw-overview-trades'].right-1,'Review panel must be on the right of the table');
+  const interactions=await workspace.webContents.executeJavaScript(`(()=>{
+    const q=id=>document.getElementById(id);
+    const filters=document.querySelector('.dash-filters');const collapsed=filters.hidden;q('jw-desktop-filter').click();const open=!filters.hidden;q('jw-desktop-filter').click();
+    const info=q('tsc-card').querySelector('.dash-info');info.click();const chartInfo=!info.nextElementSibling.hidden;info.click();
+    q('jw-overview-trade-body').querySelectorAll('tr')[1].click();
+    const row=q('jw-overview-trade-body').querySelectorAll('tr')[1];const selected=row.classList.contains('jw-selected');
+    document.querySelector('[data-jw-chart=drawdown]').click();const drawdown=!q('drawdown-card').hidden&&q('cum-card').hidden;
+    document.querySelector('[data-jw-chart=equity]').click();
+    q('jw-overview-search').value='NOT-A-SYMBOL';q('jw-overview-search').dispatchEvent(new Event('input',{bubbles:true}));
+    const search=q('jw-overview-trade-body').textContent.includes('No trades match');
+    q('jw-overview-search').value='';q('jw-overview-search').dispatchEvent(new Event('input',{bubbles:true}));
+    document.querySelector('[data-jw-mode-target=beginner]').click();const beginner=document.body.dataset.jwMode==='beginner';document.querySelector('[data-jw-mode-target=advanced]').click();
+    document.scrollingElement.scrollTop=0;
+    return {selected,drawdown,search,beginner,collapsed,open,chartInfo};
+  })()`);
+  assert.deepEqual(interactions,{selected:true,drawdown:true,search:true,beginner:true,collapsed:true,open:true,chartInfo:true});
   await capture(workspace,'04-journal-overview-sample');
+  // Also capture the lower half so a short CI display never hides those panels.
+  await workspace.webContents.executeJavaScript("document.getElementById('jw-insights-slot').scrollIntoView({block:'end',behavior:'instant'})");
+  await capture(workspace,'05-journal-overview-lower');
+  await workspace.webContents.executeJavaScript("document.scrollingElement.scrollTop=0");
   // Apply a synthetic frame source through the real Rift CSS state. No owned
   // cosmetic or cloud mutation is needed to verify the widget overlay.
   const frame=await workspace.webContents.executeJavaScript(`(()=>{
@@ -63,7 +96,7 @@ async function run({app,workspace,openReplay,service,init}){
   // can report a slightly smaller computed CSS width than the declared 17px.
   assert(parseFloat(frame.frameWidth)>=15 && parseFloat(frame.frameWidth)<=18,'Liquidated frame must retain its premium thickness: '+frame.frameWidth);
   assert.equal(frame.thin,'none','Thin border setting must remove premium artwork');
-  await fs.writeFile(path.join(out,'journal-check.json'),JSON.stringify({status:'passed',localInsights:true,aiDisabled:true,frame},null,2));
+  await fs.writeFile(path.join(out,'journal-check.json'),JSON.stringify({status:'passed',localInsights:true,aiDisabled:true,frame,overview,interactions},null,2));
   const replay=openReplay();
   await wait(replay,"document.readyState === 'complete' && !!window.tscNativeReplay && !!document.getElementById('create-open')");
   await replay.webContents.executeJavaScript("document.getElementById('create-open').click()");

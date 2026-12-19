@@ -232,9 +232,17 @@ test('falls back to api.github.com only when latest.json is 404, sending If-None
   assert.equal(u.getState().status, 'available');
   assert.equal(u.getState().latestVersion, '0.1.37', '304 keeps the cached release list');
   // ETag survives an app restart through the disk cache.
-  await new Promise(r => setTimeout(r, 20));
-  const saved = JSON.parse(await fsp.readFile(path.join(dir, 'cache.json'), 'utf8'));
-  assert.equal(saved.etag, 'W/"abc"');
+  // Cache writes happen asynchronously. Windows CI occasionally needs more
+  // than 20ms to materialize the file; wait for the same persisted assertion.
+  const deadline = Date.now() + 2000;
+  let saved;
+  while (Date.now() < deadline) {
+    try { saved = JSON.parse(await fsp.readFile(path.join(dir, 'cache.json'), 'utf8')); }
+    catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
+    if (saved && saved.etag === 'W/"abc"') break;
+    await new Promise(r => setTimeout(r, 20));
+  }
+  assert.equal(saved?.etag, 'W/"abc"');
 });
 
 test('an old-format disk cache (API releases + etag) is reused for conditional fallback requests', async () => {

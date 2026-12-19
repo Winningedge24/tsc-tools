@@ -8,6 +8,7 @@
   var bound = false;
   var selectTrade = null;
   var plotData = {};
+  var lastChartModel = null, lastMoneyFormatter = null;
   var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   function journalApi() {
@@ -101,7 +102,7 @@
   function radar(axes) {
     var cx = 160;
     var cy = 112;
-    var radius = 58;
+    var radius = 72;
     function point(index, frac) {
       var angle = -Math.PI / 2 + index * (Math.PI / 3);
       return [cx + Math.cos(angle) * radius * frac, cy + Math.sin(angle) * radius * frac];
@@ -124,14 +125,14 @@
     for (i = 0; i < 6; i++) {
       var end = point(i, 1);
       spokes += '<line class="dash-radar-grid" x1="' + cx + '" y1="' + cy + '" x2="' + end[0].toFixed(1) + '" y2="' + end[1].toFixed(1) + '"></line>';
-      var labelAt = point(i, 1.34);
+      var labelAt = point(i, 1.22);
       var anchor = "middle";
       if (labelAt[0] < cx - 8) anchor = "end";
       else if (labelAt[0] > cx + 8) anchor = "start";
       var axis = axes[i] || { label: "", score: null };
       var scoreText = axis.score == null ? "—" : String(axis.score);
       labels += '<text class="dash-radar-label" x="' + labelAt[0].toFixed(1) + '" y="' + labelAt[1].toFixed(1) + '" text-anchor="' + anchor + '" dominant-baseline="middle"><title>' +
-        esc(axis.label + " " + scoreText) + "</title>" + esc(axis.label) + "</text>";
+        esc(axis.label + " " + scoreText) + "</title>" + esc(axis.label) + '<tspan x="' + labelAt[0].toFixed(1) + '" dy="12" class="dash-radar-score">' + esc(scoreText) + "</tspan></text>";
     }
     var scores = axes.map(function (axis) { return axis.score; });
     var hasScore = scores.some(function (score) { return score != null; });
@@ -256,6 +257,9 @@
     var box = scale.box;
     var zero = scale.yAt(0);
     var grid = '<line class="dash-zero" x1="' + box.l + '" y1="' + zero.toFixed(1) + '" x2="' + (box.w - box.r) + '" y2="' + zero.toFixed(1) + '"></line>';
+    if(typeof document!=="undefined" && document.body.classList.contains("jw-desktop-grid")) {
+      for(var i=1;i<4;i++){var y=box.t+(box.h-box.t-box.b)*i/4;grid+='<line class="dash-grid" x1="'+box.l+'" y1="'+y.toFixed(1)+'" x2="'+(box.w-box.r)+'" y2="'+y.toFixed(1)+'"></line>';}
+    }
     return '<svg class="dash-svg" viewBox="0 0 ' + box.w + " " + box.h + '" role="img" aria-label="' + esc(label) + '">' +
       grid + body + "</svg>";
   }
@@ -392,6 +396,12 @@
   function seriesSvg(id, points, mode, label, formatMoney) {
     if (!points.length) return emptyPlot("No trades in this view.");
     var box = chartBox();
+    // Match the wide desktop equity panel without distorting text or axes.
+    if(typeof document!=="undefined" && document.body.classList.contains("jw-desktop-grid") && (id==="cum" || id==="drawdown")) {
+      var slot=document.getElementById("jw-equity-slot");
+      var chartHeight=document.getElementById("cum-chart").clientHeight||document.getElementById("drawdown-chart").clientHeight||178;
+      box.w=Math.max(320,Math.min(760,Math.round((slot.clientWidth-26)*box.h/chartHeight)));
+    }
     var values = points.map(function (point) { return point.v; });
     var scale = scaler(values, box, mode !== "line");
     var count = points.length;
@@ -612,10 +622,14 @@
     paintStats(model, opts.formatMoney, opts.formatWhen);
     paintScore(model);
     paintProgress(model, opts.formatMoney);
+    lastChartModel=model;lastMoneyFormatter=opts.formatMoney;
     paintCharts(model, opts.formatMoney);
     paintTrades(model, opts.formatMoney, opts.formatWhen);
-    bind(document.getElementById("journal-dash"));
+    // The desktop overview moves cards outside their original grid. Delegate
+    // on the stable journal content ancestor so chart tips/popovers still work.
+    bind(document.getElementById("content"));
   }
 
-  return { paint: paint };
+  function refreshCharts(){if(lastChartModel)paintCharts(lastChartModel,lastMoneyFormatter);}
+  return { paint: paint, refreshCharts: refreshCharts };
 });
