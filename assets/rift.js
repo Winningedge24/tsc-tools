@@ -15,6 +15,13 @@
     if (!item || !ID.test(item.id) || !FILES.includes(kind) || !Number.isInteger(item.asset_version) || item.asset_version < 1) return "";
     return BASE + item.id + "/v" + item.asset_version + "/" + kind + ".webp";
   }
+  var PORTAL_VERSION = 2;
+  var PORTAL_CLIMAX_SEC = 4.75;
+  var PORTAL_FILES = { backdrop: "backdrop.webp", mp4: "pull.mp4", webm: "pull.webm" };
+  function portalAsset(kind) {
+    var file = PORTAL_FILES[kind];
+    return file ? BASE + "portal/v" + PORTAL_VERSION + "/" + file : "";
+  }
   // Founders retain stable ownership IDs; the displayed name may change.
   var FOUNDERS=["cosmic-huss","67-glitch","black-diamond","liquidated","sakura","starlight-muse","dink-dynasty"];
   // 1-of-1 Husbando / Waifu Profile Picture collection (avatar-only; independent from dashboard skins).
@@ -118,7 +125,7 @@
     var shop=!!$("rift-collection"), state=null, auth=null, epoch=0, busy=false, syncing=false, activeSync=0, syncSerial=0;
     var pageMode="collection", activeDrop="founders", result=null, revealing=false, revealTimer=null;
     var pendingId=null, pendingPfpId=null, pendingUid=null;
-    var previewing=false, previewTimer=null;
+    var previewing=false, previewTimer=null, videoSafetyTimer=null, videoCleanup=null, summonClimaxReached=false, pendingDrawItem=null;
     var equippedId=null, equippedVersion=null, frame=null, ornament=null, avatarObserver=null, activeAvatar=null;
     var channel=null, lastSync=0, catalogMore=false, ownedMore=false;
     var skinMotion=null,skinTitle=null,appearanceSaving=false;
@@ -301,7 +308,7 @@
       );
       $("rift-retrieve").disabled=busy||appearanceSaving||revealing||previewing||!auth||!(pend||canDraw(isPfpDrop?ds:state,false));
       $("rift-preview").disabled=busy||revealing||previewing;
-      $("rift-skip").hidden=!revealing&&!previewing;
+      $("rift-skip").hidden=!revealing&&!previewing&&!pendingDrawItem;
       $("rift-unequip").disabled=busy||appearanceSaving||!s.equipped;
       var unequipPfpBtn=$("rift-unequip-pfp");
       if(unequipPfpBtn) unequipPfpBtn.disabled=busy||appearanceSaving||!(s.pfp&&s.pfp.equipped);
@@ -363,8 +370,9 @@
       clearVisuals();
       applyPfp(doc,null);
       if(shop) {
-        $("rift-portal").classList.remove("is-drawing","is-revealing","is-pfp-reveal");
-        $("rift-reward").style.removeProperty("background-image");
+        resetPortalVideo();
+        pendingDrawItem=null;summonClimaxReached=false;
+        $("rift-portal").classList.remove("is-drawing","is-revealing","is-pfp-reveal","is-playing-video");
         ["rift-result","rift-confirm"].forEach(function(id){if($(id).open)$(id).close();});
         if(auth){
           pendingId=readPending(auth.user.id,"founders");
@@ -387,6 +395,81 @@
       $("rift-confirm").showModal();
     }
     function motionReduced(){try{return win.matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(_){return false;}}
+    function resetPortalVideo(){
+      if(videoSafetyTimer){win.clearTimeout(videoSafetyTimer);videoSafetyTimer=null;}
+      if(videoCleanup){videoCleanup();videoCleanup=null;}
+      var v=$("rift-pull-video");
+      if(v){
+        try{v.pause();v.currentTime=0;}catch(_){}
+      }
+      var portal=$("rift-portal");
+      if(portal) portal.classList.remove("is-playing-video");
+    }
+    function populateHoloCard(item,isPreview){
+      var isP=isPfp(item);
+      var badge=$("rift-holo-badge");
+      if(badge) badge.textContent=(isP?"1/1 PFP":"1/1 SKIN")+(isPreview?" · PREVIEW":"");
+      var img=$("rift-holo-img");
+      if(img){img.src=previewAsset(item);img.alt=displayName(item);}
+      var title=$("rift-holo-title");
+      if(title) title.textContent=displayName(item);
+      var sub=$("rift-holo-subtitle");
+      if(sub) sub.textContent=item.edition||(isP?"Husbando / Waifu Collection":"1-of-1 Dashboard Skin");
+      var eqBtn=$("rift-holo-equip");
+      if(eqBtn){
+        eqBtn.hidden=!!isPreview;
+        eqBtn.disabled=busy||appearanceSaving;
+        eqBtn.textContent=isP?"Equip as Profile Pic":"Equip";
+      }
+      var closeBtn=$("rift-holo-close");
+      if(closeBtn) closeBtn.textContent=isPreview?"Close preview":"Keep in inventory";
+    }
+    function playSummonVideo(onClimax){
+      resetPortalVideo();
+      var portal=$("rift-portal"),v=$("rift-pull-video");
+      var fired=false;
+      function fire(){
+        if(fired)return;
+        fired=true;
+        if(videoSafetyTimer){win.clearTimeout(videoSafetyTimer);videoSafetyTimer=null;}
+        if(videoCleanup){videoCleanup();videoCleanup=null;}
+        onClimax();
+      }
+      if(motionReduced()||doc.hidden||!v||typeof v.play!=="function"){
+        fire();
+        return;
+      }
+      function onTime(){if(v.currentTime>=PORTAL_CLIMAX_SEC)fire();}
+      function onEnded(){fire();}
+      function onError(){
+        if(portal)portal.classList.remove("is-playing-video");
+        if(videoSafetyTimer)win.clearTimeout(videoSafetyTimer);
+        videoSafetyTimer=win.setTimeout(fire,650);
+      }
+      v.addEventListener("timeupdate",onTime);
+      v.addEventListener("ended",onEnded);
+      v.addEventListener("error",onError);
+      videoCleanup=function(){
+        v.removeEventListener("timeupdate",onTime);
+        v.removeEventListener("ended",onEnded);
+        v.removeEventListener("error",onError);
+      };
+      try{v.currentTime=0;}catch(_){}
+      if(portal)portal.classList.add("is-playing-video");
+      videoSafetyTimer=win.setTimeout(fire,6500);
+      try{
+        var p=v.play();
+        if(p&&typeof p.catch==="function")p.catch(onError);
+      }catch(_){onError();}
+    }
+    function clearStageReveal(){
+      if(revealTimer){win.clearTimeout(revealTimer);revealTimer=null;}
+      revealing=false;pendingDrawItem=null;summonClimaxReached=false;
+      resetPortalVideo();
+      var portal=$("rift-portal");
+      if(portal)portal.classList.remove("is-drawing","is-revealing","is-pfp-reveal","is-playing-video");
+      render();
+    }
     // An entirely local, clearly labelled preview never invokes any credit,
     // draw, inventory, or equip RPC, even when the drop is closed or signed out.
     function startPreview(){
@@ -395,9 +478,9 @@
       var ds=currentDropState();
       var item=(ds&&ds.catalog||[]).find(function(x){return validItem(x)&&x.published;})||
         (isPfpDrop
-          ? {id:"pfp-diamond-princess",drop_id:"meme-pfps",name:"Diamond Princess",edition:"Waifu \u00b7 Unbreakable Grip",accent:"#7dd3fc",asset_version:1}
+          ? {id:"pfp-diamond-princess",drop_id:"meme-pfps",name:"Diamond Princess",edition:"Waifu · Unbreakable Grip",accent:"#7dd3fc",asset_version:1}
           : {id:"cosmic-huss",name:"Cosmic Huss",edition:"The Celestial King",accent:"#b66afa",asset_version:1});
-      var portal=$("rift-portal"),rewardEl=$("rift-reward");
+      var portal=$("rift-portal");
       previewing=true;
       portal.style.setProperty("--reveal-accent",item.accent);
       portal.dataset.theme=item.id;
@@ -407,40 +490,40 @@
       render();
       function showPreviewReward(){
         if(!previewing)return;
+        populateHoloCard(item,true);
         portal.classList.remove("is-drawing");
         portal.classList.add("is-revealing");
-        rewardEl.style.backgroundImage='url("'+previewAsset(item)+'")';
-        previewTimer=win.setTimeout(stopPreview,3000);
+        previewTimer=win.setTimeout(stopPreview,4200);
       }
-      if(motionReduced()||doc.hidden)showPreviewReward();
-      else previewTimer=win.setTimeout(showPreviewReward,1200);
+      playSummonVideo(showPreviewReward);
     }
     function stopPreview(){
       if(!previewing)return;
-      if(previewTimer)win.clearTimeout(previewTimer);previewTimer=null;previewing=false;
-      $("rift-portal").classList.remove("is-drawing","is-revealing","is-pfp-reveal");
-      $("rift-reward").style.removeProperty("background-image");
+      if(previewTimer){win.clearTimeout(previewTimer);previewTimer=null;}
+      previewing=false;
+      resetPortalVideo();
+      $("rift-portal").classList.remove("is-drawing","is-revealing","is-pfp-reveal","is-playing-video");
       message("Preview complete · no credits spent or collectible awarded.");
       render();
     }
     function reveal(item) {
-      result=item;revealing=true;
+      result=item;revealing=true;pendingDrawItem=null;
       var portal=$("rift-portal");
       portal.style.setProperty("--reveal-accent",item.accent);
       portal.dataset.theme=item.id;
       portal.classList.toggle("is-pfp-reveal",isPfp(item));
+      populateHoloCard(item,false);
       portal.classList.remove("is-drawing");
       portal.classList.add("is-revealing");
-      var rewardEl=$("rift-reward");rewardEl.style.backgroundImage='url("'+previewAsset(item)+'")';
       render();
       if(motionReduced()||doc.hidden) finishReveal();
-      else revealTimer=win.setTimeout(finishReveal,2600);
     }
     function finishReveal(){
       if(!revealing||!result) return;
-      if(revealTimer)win.clearTimeout(revealTimer);revealTimer=null;revealing=false;
-      $("rift-portal").classList.remove("is-drawing","is-revealing","is-pfp-reveal");
-      $("rift-reward").style.removeProperty("background-image");
+      if(revealTimer){win.clearTimeout(revealTimer);revealTimer=null;}
+      revealing=false;pendingDrawItem=null;summonClimaxReached=false;
+      resetPortalVideo();
+      $("rift-portal").classList.remove("is-drawing","is-revealing","is-pfp-reveal","is-playing-video");
       var isP=isPfp(result);
       $("rift-result").classList.toggle("is-pfp",isP);
       $("rift-result-name").textContent=displayName(result);$("rift-result-edition").textContent=result.edition;
@@ -459,10 +542,14 @@
       var pend=currentPending();
       if(!s||busy||revealing||previewing||(!pend&&!canDraw(ds,false)))return;
       var request=pendingUid===s.uid&&pend?pend:win.crypto.randomUUID();
-      setPending(s.uid,request,drop);busy=true;var started=Date.now();
+      setPending(s.uid,request,drop);busy=true;summonClimaxReached=false;pendingDrawItem=null;
       if($("rift-confirm").open)$("rift-confirm").close();
       $("rift-portal").classList.toggle("is-pfp-reveal",drop==="meme-pfps");
       $("rift-portal").classList.add("is-drawing");message("Retrieving from the cloud…");render();
+      playSummonVideo(function(){
+        summonClimaxReached=true;
+        if(pendingDrawItem&&!revealing&&same(s)) reveal(pendingDrawItem);
+      });
       try {
         var data=drop==="meme-pfps"
           ? await rpc(s,"rift_draw_pfp",{p_request_id:request})
@@ -470,8 +557,6 @@
         if(!same(s))return;
         if(!validItem(data.item)||!data.item.ownership_id)throw new Error("Invalid receipt; recover retrieval.");
         setPending(s.uid,null,drop);syncBalance(data,s);
-        if(!motionReduced()&&!doc.hidden&&Date.now()-started<1200)await new Promise(function(resolve){win.setTimeout(resolve,1200-(Date.now()-started));});
-        if(!same(s))return;
         if(state){
           state.credits=data.credits;
           if(isPfp(data.item)){
@@ -481,14 +566,22 @@
             state.inventory=mergePage(state.inventory,[data.item]);
           }
         }
-        busy=false;message(isPfp(data.item)?"1-of-1 profile pic registered to your account.":"Collectible registered to your account.");broadcast();reveal(data.item);
+        busy=false;message(isPfp(data.item)?"1-of-1 profile pic registered to your account.":"Collectible registered to your account.");broadcast();
         activeSync=++syncSerial;syncing=false;refresh(true);
+        if(summonClimaxReached||motionReduced()||doc.hidden){
+          reveal(data.item);
+        }else{
+          pendingDrawItem=data.item;
+          render();
+        }
       }catch(e){
         if(!same(s))return;
         // Explicit business rejection is safe to discard; uncertain transport
         // failures retain the exact UUID and never start a second paid draw.
         if(e.code==="P0001") setPending(s.uid,null,drop);
-        $("rift-portal").classList.remove("is-drawing","is-pfp-reveal");
+        resetPortalVideo();
+        pendingDrawItem=null;summonClimaxReached=false;
+        $("rift-portal").classList.remove("is-drawing","is-pfp-reveal","is-playing-video");
         message(e.code==="P0001"?e.message:"Connection interrupted. Use Recover retrieval to safely retry.");
         busy=false;render();if(e.code==="P0001") refresh(true);
       }
@@ -501,7 +594,7 @@
         if(!same(s))return;
         if(state){state.equipped=data.equipped;state.appearance=data.appearance;}else state=data;
         decorate(data.equipped);broadcast();
-        if(shop&&$("rift-result").open)$("rift-result").close();
+        if(shop){if($("rift-result").open)$("rift-result").close();if(revealing)clearStageReveal();}
         message(id?"Cosmetic equipped across your desktop sessions.":"Default interface restored.");
         activeSync=++syncSerial;syncing=false;refresh(true);
       }catch(e){if(same(s))message(e.message||"Could not equip cosmetic.");}
@@ -515,7 +608,7 @@
         if(!same(s))return;
         if(state){state.pfp=Object.assign({},state.pfp||{},data.pfp||{},{equipped:data.pfp&&data.pfp.equipped||null});}else state=data;
         applyPfp(doc,data.pfp&&data.pfp.equipped);broadcast();
-        if(shop&&$("rift-result").open)$("rift-result").close();
+        if(shop){if($("rift-result").open)$("rift-result").close();if(revealing)clearStageReveal();}
         message(id?"1-of-1 profile pic equipped across your desktop sessions.":"Default profile picture restored.");
         activeSync=++syncSerial;syncing=false;refresh(true);
       }catch(e){if(same(s))message(e.message||"Could not equip profile pic.");}
@@ -536,14 +629,27 @@
     if(shop) {
       $("rift-premium").addEventListener("change",saveAppearance);
       $("rift-animated").addEventListener("change",saveAppearance);
-      $("rift-portal").style.setProperty("--portal-art",'url("'+BASE+'portal/v1/backdrop.webp")');
-      $("rift-hand").src=BASE+"portal/v1/hand.webp";
-      for(var i=0;i<18;i++){var p=node("i");p.style.setProperty("--angle",(i*137.5%360)+"deg");p.style.setProperty("--delay",(i%6)*70+"ms");p.style.setProperty("--travel",(70+i%5*25)+"px");$("rift-particles").appendChild(p);}
+      $("rift-portal").style.setProperty("--portal-art",'url("'+portalAsset("backdrop")+'")');
+      var pullVideo=$("rift-pull-video");
+      if(pullVideo){
+        pullVideo.poster=portalAsset("backdrop");
+        pullVideo.muted=true;
+        pullVideo.playsInline=true;
+        pullVideo.preload="metadata";
+        var srcWebm=doc.createElement("source");srcWebm.src=portalAsset("webm");srcWebm.type="video/webm";
+        var srcMp4=doc.createElement("source");srcMp4.src=portalAsset("mp4");srcMp4.type="video/mp4";
+        pullVideo.append(srcWebm,srcMp4);
+      }
+      for(var i=0;i<24;i++){var p=node("i");p.style.setProperty("--angle",(i*137.5%360)+"deg");p.style.setProperty("--delay",(i%8)*55+"ms");p.style.setProperty("--travel",(75+i%6*26)+"px");$("rift-particles").appendChild(p);}
       $("rift-retrieve").addEventListener("click",confirmDraw);
       $("rift-confirm-draw").addEventListener("click",draw);
       $("rift-cancel").addEventListener("click",function(){$("rift-confirm").close();});
       $("rift-preview").addEventListener("click",startPreview);
-      $("rift-skip").addEventListener("click",function(){if(previewing)stopPreview();else finishReveal();});
+      $("rift-skip").addEventListener("click",function(){if(previewing)stopPreview();else if(pendingDrawItem&&!revealing){resetPortalVideo();reveal(pendingDrawItem);}else finishReveal();});
+      var holoEquip=$("rift-holo-equip");
+      if(holoEquip) holoEquip.addEventListener("click",function(){if(result&&!previewing){if(isPfp(result))equipPfp(result.id);else equip(result.id);}});
+      var holoClose=$("rift-holo-close");
+      if(holoClose) holoClose.addEventListener("click",function(){if(previewing)stopPreview();else if(revealing){clearStageReveal();showTab("inventory");}});
       $("rift-save").addEventListener("click",function(){$("rift-result").close();showTab("inventory");});
       $("rift-equip-result").addEventListener("click",function(){if(result){ if(isPfp(result)) equipPfp(result.id); else equip(result.id); }});
       $("rift-unequip").addEventListener("click",function(){equip(null);});
@@ -567,8 +673,8 @@
     var interval=win.setInterval(function(){if(!doc.hidden)refresh(false);},30000);
     win.addEventListener("pagehide",function(e){
       if(e.persisted)return;
-      win.clearInterval(interval);if(revealTimer)win.clearTimeout(revealTimer);if(previewTimer)win.clearTimeout(previewTimer);if(channel)channel.close();if(avatarObserver)avatarObserver.disconnect();
+      win.clearInterval(interval);if(revealTimer)win.clearTimeout(revealTimer);if(previewTimer)win.clearTimeout(previewTimer);resetPortalVideo();if(channel)channel.close();if(avatarObserver)avatarObserver.disconnect();
     });
   }
-  return {asset:asset,validItem:validItem,canDraw:canDraw,mergePage:mergePage,dashboardSkin:dashboardSkin,wallpaper:wallpaper,skinArt:skinArt,appearance:appearance,previewAsset:previewAsset,PFP_IDS:PFP_IDS,isPfp:isPfp,pfpAsset:pfpAsset,applyPfp:applyPfp,mount:mount};
+  return {asset:asset,portalAsset:portalAsset,PORTAL_VERSION:PORTAL_VERSION,PORTAL_CLIMAX_SEC:PORTAL_CLIMAX_SEC,validItem:validItem,canDraw:canDraw,mergePage:mergePage,dashboardSkin:dashboardSkin,wallpaper:wallpaper,skinArt:skinArt,appearance:appearance,previewAsset:previewAsset,PFP_IDS:PFP_IDS,isPfp:isPfp,pfpAsset:pfpAsset,applyPfp:applyPfp,mount:mount};
 });

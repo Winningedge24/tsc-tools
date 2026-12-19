@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "title": "The Rift Portal v2 (Full-Body Summoning)",
+  "climaxSeconds": 4.75,
+  "durationSeconds": 6.04,
+  "files": [
+    {
+      "path": "portal/v2/backdrop.webp",
+      "contentType": "image/webp",
+      "bytes": 140510,
+      "sha256": "fe9b83c36effa3d8c1b2506b7ddbb04c28dda44e4bdd3f4579e33f50759258e5"
+    },
+    {
+      "path": "portal/v2/pull.mp4",
+      "contentType": "video/mp4",
+      "bytes": 1861606,
+      "sha256": "f428b9fbd59f1421caa56811f041ecd834fbe3d1fbcd9915dcd2cbac33cd2f4b"
+    },
+    {
+      "path": "portal/v2/pull.webm",
+      "contentType": "video/webm",
+      "bytes": 1597015,
+      "sha256": "85940ffccfdc2f5f7ea6b75b1334a1936d5afb6a92598821aef2e25ad67afaea"
+    }
+  ]
+}

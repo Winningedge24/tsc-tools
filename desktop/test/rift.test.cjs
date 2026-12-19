@@ -246,3 +246,66 @@ test('equipping and unequipping a 1-of-1 PFP updates avatars independently of da
  assert.equal(visionImg.hidden,true);
  assert.equal(visionMark.hidden,false);
 });
+
+test('Portal v2 full-body summoning assets, manifest, and URL resolver are valid and zero-bloat',()=>{
+ const crypto=require('node:crypto');
+ const {portalAsset,PORTAL_VERSION,PORTAL_CLIMAX_SEC}=require('../../assets/rift.js');
+ assert.equal(PORTAL_VERSION,2);
+ assert.ok(PORTAL_CLIMAX_SEC>=4.3 && PORTAL_CLIMAX_SEC<=5.2);
+ assert.match(portalAsset('backdrop'),/^https:\/\/uerrtweedpjnputjvjub\.supabase\.co\/storage\/v1\/object\/public\/rift-art\/portal\/v2\/backdrop\.webp$/);
+ assert.match(portalAsset('mp4'),/^https:\/\/uerrtweedpjnputjvjub\.supabase\.co\/storage\/v1\/object\/public\/rift-art\/portal\/v2\/pull\.mp4$/);
+ assert.match(portalAsset('webm'),/^https:\/\/uerrtweedpjnputjvjub\.supabase\.co\/storage\/v1\/object\/public\/rift-art\/portal\/v2\/pull\.webm$/);
+ assert.equal(portalAsset('hand'),'');
+ assert.equal(portalAsset('../secret'),'');
+ const manifest=require('../../rift-art/portal/manifest.json');
+ assert.equal(manifest.version,2);
+ assert.equal(manifest.files.length,3);
+ let total=0;
+ for(const f of manifest.files){
+   const full=path.join(root,'rift-art',f.path);
+   assert.ok(fs.existsSync(full),f.path);
+   const raw=fs.readFileSync(full);
+   assert.equal(raw.length,f.bytes,f.path);
+   assert.equal(crypto.createHash('sha256').update(raw).digest('hex'),f.sha256,f.path);
+   if(f.path.endsWith('.webp')) assert.equal(raw.toString('ascii',8,12),'WEBP',f.path);
+   if(f.path.endsWith('.mp4')) assert.equal(raw.toString('ascii',4,8),'ftyp',f.path);
+   if(f.path.endsWith('.webm')) assert.deepEqual([...raw.subarray(0,4)],[0x1a,0x45,0xdf,0xa3],f.path);
+   total+=raw.length;
+ }
+ assert.ok(total<5*1024*1024,'Portal v2 assets exceed 5 MiB budget');
+ assert.equal(resolveAsset(root,'https://winningedge24.github.io/tsc-tools/rift-art/portal/v2/pull.mp4').denied,true);
+});
+
+test('Rift removes static cutout hand.webp and wires full-body video + holographic reveal contracts',()=>{
+ const html=fs.readFileSync(path.join(root,'games/rift.html'),'utf8');
+ const css=fs.readFileSync(path.join(root,'assets/rift.css'),'utf8');
+ const js=fs.readFileSync(path.join(root,'assets/rift.js'),'utf8');
+ // Static cutout hand is completely removed from HTML, CSS, and JS
+ assert.doesNotMatch(html,/rift-hand|hand\.webp/);
+ assert.doesNotMatch(css,/\.rift-hand|rift-hand-(ready|enter|pull)/);
+ assert.doesNotMatch(js,/rift-hand|portal\/v1\/hand\.webp|portal\/v1\/backdrop\.webp/);
+ // Seamless <video> summoning element + holographic reveal card markup
+ assert.match(html,/<video[^>]+id="rift-pull-video"[^>]*playsinline[^>]*muted[^>]*preload="metadata"/);
+ assert.match(html,/id="rift-holo-card"/);
+ assert.match(html,/id="rift-holo-badge"/);
+ assert.match(html,/id="rift-holo-img"/);
+ assert.match(html,/id="rift-holo-title"/);
+ assert.match(html,/id="rift-holo-subtitle"/);
+ assert.match(html,/id="rift-holo-equip"/);
+ assert.match(html,/id="rift-holo-close"/);
+ // Preview animation and Skip animation contracts
+ assert.match(html,/id="rift-preview"[^>]*>Preview animation</);
+ assert.match(html,/id="rift-skip"[^>]*hidden>Skip animation</);
+ assert.match(js,/portalAsset\("backdrop"\)/);
+ assert.match(js,/portalAsset\("webm"\)/);
+ assert.match(js,/portalAsset\("mp4"\)/);
+ assert.match(js,/1\/1 PFP/);
+ assert.match(js,/1\/1 SKIN/);
+ assert.match(js,/prefers-reduced-motion: reduce/);
+ // Holographic reveal CSS covers both PFP circular halo and Skin 16:9 card + shockwave + reduced motion
+ assert.match(css,/\.rift-pull-video/);
+ assert.match(css,/\.rift-shockwave/);
+ assert.match(css,/\.rift-holo-card/);
+ assert.match(css,/\.rift-portal\.is-pfp-reveal \.rift-holo-halo/);
+ assert.match(css,/@media \(prefers-reduced-motion:reduce\)/);
+});
