@@ -2243,10 +2243,77 @@
     input.accept = ".csv,text/csv,text/plain";
     input.click();
   }
-  doc.getElementById("import-csv").addEventListener("click", function () {
-    doc.getElementById("smart-import-dialog").showModal();
+  function openImportDialog() {
+    var dialog = doc.getElementById("smart-import-dialog");
+    if (!dialog.open) dialog.showModal();
     paintDownloadInbox();
-  });
+  }
+
+  var exportCatalog = window.TscJournalExports;
+  var exportSelect = doc.getElementById("jw-export-platform");
+  var exportButton = doc.getElementById("jw-export-open");
+  var exportStatus = doc.getElementById("jw-export-status");
+  var exportRememberKey = "tsc-journal-export-platform-v1";
+  function exportMessage(message) {
+    exportStatus.textContent = message;
+    exportStatus.hidden = !message;
+  }
+  function paintExportGuide() {
+    var platform = exportCatalog && exportCatalog.get(exportSelect.value);
+    doc.getElementById("jw-export-hint").hidden = !!platform;
+    doc.getElementById("jw-export-guide").hidden = !platform;
+    doc.getElementById("jw-export-steps").textContent = platform ? platform.steps : "";
+    doc.getElementById("jw-export-note").textContent = platform ? platform.note : "";
+    exportButton.hidden = !platform || !platform.url;
+    exportButton.textContent = platform && platform.url ? "Open " + platform.tabName : "Open platform";
+    exportMessage("");
+  }
+  if (exportCatalog) {
+    exportCatalog.platforms.forEach(function (p) {
+      var option = doc.createElement("option");
+      option.value = p.id; option.textContent = p.name; exportSelect.append(option);
+    });
+    try {
+      var last = window.localStorage.getItem(exportRememberKey);
+      if (exportCatalog.get(last)) exportSelect.value = last;
+    } catch (err) {}
+    exportSelect.addEventListener("change", function () {
+      try { window.localStorage.setItem(exportRememberKey, exportSelect.value); } catch (err) {}
+      paintExportGuide();
+    });
+    paintExportGuide();
+    exportButton.addEventListener("click", async function () {
+      var p = exportCatalog.get(exportSelect.value);
+      if (!p || !p.url || exportButton.disabled) return;
+      var browser = window.tscTradePortal && window.tscTradePortal.browser;
+      var embedded = browser && typeof browser.openTab === "function";
+      exportButton.disabled = true;
+      exportSelect.disabled = true;
+      if (embedded) {
+        // A native browser view cannot be controlled through a modal dialog.
+        doc.getElementById("smart-import-dialog").close();
+        var logDialog = doc.getElementById("log-dialog");
+        if (logDialog && logDialog.open) logDialog.close();
+        doc.dispatchEvent(new CustomEvent("tsc-journal-export-guide", { detail: { id: p.id } }));
+      }
+      try {
+        var result = await exportCatalog.open(p.id, browser, function (url) { window.open(url, "_blank", "noopener,noreferrer"); });
+        if (!result.ok) throw new Error(result.error);
+        if (!embedded) exportMessage("Platform opened in a new tab. Download the CSV and return here to choose it.");
+      } catch (err) {
+        if (embedded) {
+          doc.dispatchEvent(new CustomEvent("tsc-journal-export-guide", { detail: null }));
+          openImportDialog();
+        }
+        exportMessage("Couldn't open the platform. " + (err.message || "Try again or import a file directly."));
+      } finally {
+        exportButton.disabled = false;
+        exportSelect.disabled = false;
+      }
+    });
+  }
+  doc.addEventListener("tsc-journal-export-return", openImportDialog);
+  doc.getElementById("import-csv").addEventListener("click", openImportDialog);
   doc.getElementById("smart-import-close").addEventListener("click", function(){doc.getElementById("smart-import-dialog").close();});
   doc.getElementById("smart-import-pick").addEventListener("click",pickBrokerFile);
   var dropZone=doc.getElementById("smart-import-drop");

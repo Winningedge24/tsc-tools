@@ -2209,6 +2209,7 @@
   /* ---------- Journal CSV import area ---------- */
   function journalImport() {
     if (!document.body || document.body.getAttribute("data-page") !== "journal") return;
+    if (document.getElementById("jw-export-platform")) return;
     function add(after, cls) {
       if (!after || !after.parentNode || after.parentNode.querySelector(".tp-topstepx")) return;
       after.insertAdjacentElement("afterend", topstepButton(cls));
@@ -2472,6 +2473,38 @@
     actions.appendChild(addBtn);
     header.appendChild(actions);
     host.appendChild(header);
+
+    // Journal export guide stays in trusted app chrome, outside the broker view.
+    var exportGuide = el("section", "tp-ws-export-guide");
+    exportGuide.id = "tp-ws-export-guide";
+    exportGuide.hidden = true;
+    var exportCopy = el("div", "tp-ws-export-copy");
+    var exportLabel = el("strong", "", "");
+    var exportSteps = el("span", "", "");
+    exportCopy.appendChild(exportLabel);
+    exportCopy.appendChild(exportSteps);
+    var exportReturn = el("button", "tp-ws-act-btn is-primary", "Back to Journal");
+    exportReturn.type = "button";
+    exportGuide.appendChild(exportCopy);
+    exportGuide.appendChild(exportReturn);
+    host.appendChild(exportGuide);
+    function setExportGuide(platform) {
+      exportGuide.hidden = !platform;
+      exportLabel.textContent = platform ? platform.tabName + " · Export trades" : "";
+      exportSteps.textContent = platform ? platform.steps : "";
+      scheduleBoundsSync(true);
+    }
+    document.addEventListener("tsc-journal-export-guide", function (event) {
+      var catalog = window.TscJournalExports;
+      var platform = catalog && event.detail && catalog.get(event.detail.id);
+      setExportGuide(platform && platform.url ? platform : null);
+    });
+    exportReturn.addEventListener("click", function () {
+      exportReturn.disabled = true;
+      Promise.resolve(leave()).then(function () {
+        document.dispatchEvent(new CustomEvent("tsc-journal-export-return"));
+      }).finally(function () { exportReturn.disabled = false; });
+    });
 
     // 2. Inline Drawer (positioned ABOVE WebContentsViews so it is never covered!)
     var drawer = el("div", "tp-ws-drawer");
@@ -4507,10 +4540,11 @@
       Promise.resolve(api.showWorkspace()).then(paint, function () { paint(); });
     }
     function leave() {
+      setExportGuide(null);
       if (!tradeOpen && !state.workspaceVisible) return;
       setTradeOpen(false);
       closeDrawer();
-      Promise.resolve(api.hideTabs()).then(paint, function () { paint(); });
+      return Promise.resolve(api.hideTabs()).then(paint, function () { paint(); });
     }
     tradeWorkspace = { enter: enter, leave: leave, isOpen: function () { return tradeOpen; } };
 
@@ -4531,6 +4565,7 @@
       var link = t.closest("#site-menu a[href], #site-menu button.menu-btn, .topbar a[href], .tp-search-item, .tp-side-util[href]");
       if (!link) return;
       if (tradeOpen) setTradeOpen(false);
+      setExportGuide(null);
       closeDrawer();
       if (state.workspaceVisible || state.activeTabId) Promise.resolve(api.hideTabs()).catch(function () {});
     }, true);

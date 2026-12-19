@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
   <link rel="stylesheet" href="journal.css?v=17">
-  <link rel="stylesheet" href="workspace.css?v=6">
+  <link rel="stylesheet" href="workspace.css?v=7">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
 </head>
@@ -684,9 +684,22 @@
         <h2 id="smart-import-title">Import trades</h2>
         <button type="button" class="btn" id="smart-import-close">Close</button>
       </div>
+      <section class="jw-export-panel" aria-labelledby="jw-export-label">
+        <label for="jw-export-platform" id="jw-export-label">Trading platform</label>
+        <div class="jw-export-controls">
+          <select id="jw-export-platform"><option value="">Select a platform</option></select>
+          <button type="button" class="btn primary" id="jw-export-open" hidden>Open platform</button>
+        </div>
+        <p class="note" id="jw-export-hint">Lucid or Apex? Select the platform you traded on.</p>
+        <div id="jw-export-guide" hidden>
+          <p id="jw-export-steps"></p>
+          <p class="note" id="jw-export-note"></p>
+        </div>
+        <p class="note" id="jw-export-status" role="status" hidden></p>
+      </section>
       <div class="jw-import-drop" id="smart-import-drop">
         <button type="button" class="btn primary" id="smart-import-pick">Choose CSV file</button>
-        <p class="note">Or drop your broker's trade report here.</p>
+        <p class="note">Already downloaded? Choose or drop your broker's CSV.</p>
       </div>
       <section id="smart-import-native" hidden>
         <label class="jw-import-toggle"><input type="checkbox" id="smart-import-enabled"> Auto-import downloaded trades</label>
@@ -898,11 +911,12 @@
   <script defer src="journal.js?v=12"></script>
   <script defer src="accounts.js?v=1"></script>
   <script defer src="smart-import.js?v=1"></script>
+  <script defer src="export-platforms.js?v=1"></script>
   <script defer src="capture.js?v=9"></script>
   <script defer src="sync.js?v=10"></script>
   <script defer src="dashboard.js?v=3"></script>
   <script defer src="workspace.js?v=4"></script>
-  <script defer src="journal-ui.js?v=17"></script>
+  <script defer src="journal-ui.js?v=18"></script>
   <script defer src="capture-ui.js?v=11"></script>
   <script defer src="sync-ui.js?v=11"></script>
 </body>
