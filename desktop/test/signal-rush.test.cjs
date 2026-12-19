@@ -22,16 +22,16 @@ test('Signal Rush has no custom TP/SL controls', () => {
   assert.doesNotMatch(html, /rush-settings-dialog|rush-tp-input|rush-sl-input|rush-settings-form/);
   assert.doesNotMatch(html, /settingsPanel|validPoints|loadTpSl/);
   assert.doesNotMatch(html, /<input[^>]*(tp|sl|take|stop)/i);
-  assert.match(html, /id="rush-tpsl-pill"[^>]*>🔒 <b>25 pt TP \/ 25 pt SL<\/b> · 1:1<\/span>/);
+  assert.match(html, /id="rush-tpsl-pill"[^>]*>🔒 <b>25 pt TP \/ 50 pt SL<\/b> · 1:2<\/span>/);
   assert.match(html, /#rush \.rush-tpsl-pill\{[^}]*background:#13172d/);
 });
 
-test('desktop Signal Rush is locked to 25 pt TP / 25 pt SL (1:1) and ignores stale localStorage', () => {
+test('desktop Signal Rush is locked to 25 pt TP / 50 pt SL (1:2) and ignores stale localStorage', () => {
   const fresh = rulesFor(true, null).tpsl;
-  assert.equal(fresh.tp, 25); assert.equal(fresh.sl, 25); assert.equal(fresh.tp / fresh.sl, 1);
+  assert.equal(fresh.tp, 25); assert.equal(fresh.sl, 50); assert.equal(fresh.tp / fresh.sl, 0.5);
   for (const saved of ['{"tp":8,"sl":8}', '{"tp":50,"sl":10}', '{"tp":3,"sl":37.5}', 'garbage']) {
     const { tpsl, store } = rulesFor(true, saved);
-    assert.equal(tpsl.tp, 25, 'stale ' + saved); assert.equal(tpsl.sl, 25, 'stale ' + saved);
+    assert.equal(tpsl.tp, 25, 'stale ' + saved); assert.equal(tpsl.sl, 50, 'stale ' + saved);
     assert.equal(store.has('tsc-rush-tpsl-v1'), false, 'stale saved TP/SL removed');
   }
   assert.ok(Object.isFrozen(fresh), 'rules cannot be mutated');
@@ -46,10 +46,10 @@ test('engine, chart lines and server call use the locked rules', () => {
   assert.match(html, /p_tp:rules\.tp,p_sl:rules\.sl/);
   assert.match(html, /if\(desktop&&!legacyFallback\)result=\{\.\.\.result,tp:RUSH_FIXED_TP,sl:RUSH_FIXED_SL\};/);
   assert.doesNotMatch(html, /localStorage\.setItem\(TPSL_KEY/);
-  assert.match(html, /fixed at 25 points each \(1:1\)/);
+  assert.match(html, /fixed at 25 pt TP \/ 50 pt SL \(1:2\)/);
 });
 
-test('simulation with 25/25 resolves at 25 points and returns the locked distances', () => {
+test('simulation with 25/50 resolves at the 25 pt target / 50 pt stop and returns the locked distances', () => {
   const simSrc = html.slice(html.indexOf('function averages('), html.indexOf('function renderStats('));
   const fixed = rulesFor(true, '{"tp":4,"sl":4}').tpsl;
   const simulate = (chart, pick) => new Function('chart', 'pick', 'rules', 'desktop', simSrc + '\nreturn simulate(chart,pick,rules);')(chart, pick, fixed, true);
@@ -64,10 +64,11 @@ test('simulation with 25/25 resolves at 25 points and returns the locked distanc
     return { bars, trend: 1, prices: bars.map(b => b.close * 4) };
   };
   const win = simulate(mk({ open: 100, high: 130, low: 99, close: 128 }), 1);
-  assert.equal(win.entry, 404); assert.equal(win.tp, 25); assert.equal(win.sl, 25);
+  assert.equal(win.entry, 404); assert.equal(win.tp, 25); assert.equal(win.sl, 50);
   assert.equal(win.outcome, 'win', '+29 pt push reaches the 25 pt target');
   assert.equal(simulate(mk({ open: 100, high: 111, low: 99, close: 110 }), 1).outcome, 'open', '+10 pt push (past the old 8 pt target) stays open at 25 pt');
-  assert.equal(simulate(mk({ open: 100, high: 101, low: 70, close: 72 }), 1).outcome, 'loss', '-31 pt drop hits the 25 pt stop');
+  assert.equal(simulate(mk({ open: 100, high: 101, low: 70, close: 72 }), 1).outcome, 'open', '-31 pt drop (past the old 25 pt stop) stays open at 50 pt');
+  assert.equal(simulate(mk({ open: 100, high: 101, low: 50, close: 52 }), 1).outcome, 'loss', '-51 pt drop hits the 50 pt stop');
   assert.equal(simulate(mk({ open: 100, high: 101, low: 89, close: 90 }), 1).outcome, 'open', '-12 pt dip (past the old 8 pt stop) stays open at 25 pt');
 });
 
@@ -89,6 +90,7 @@ function longSetup(total, resolveAt, resolveBar) {
 }
 const TP_BAR = { open: 101, high: 127, low: 99, close: 126 };
 const SL_BAR = { open: 101, high: 102, low: 75, close: 76 };
+const SL50_BAR = { open: 101, high: 102, low: 50, close: 51 };
 
 test('desktop trades keep playing past 12 bars and resolve on the exact bar where the 25 pt TP is hit', () => {
   const sim = simFor(true);
@@ -101,8 +103,8 @@ test('desktop trades keep playing past 12 bars and resolve on the exact bar wher
   assert.equal(simFor(false)({ ...c, bars: c.bars.slice(0, 48), prices: c.prices.slice(0, 48) }, 1).outcome, 'open');
 });
 
-test('desktop trades keep playing past 12 bars and resolve on the exact bar where the 25 pt SL is hit', () => {
-  const r = simFor(true)(longSetup(80, 61, SL_BAR), 1);
+test('desktop trades keep playing past 12 bars and resolve on the exact bar where the 50 pt SL is hit', () => {
+  const r = simFor(true)(longSetup(80, 61, SL50_BAR), 1);
   assert.equal(r.outcome, 'loss');
   assert.equal(r.exitbar, 62);
 });
@@ -275,4 +277,145 @@ test('Downtrend keeps its original rose styling after Skip became the last butto
   assert.match(html, /#rush \.rush-choice\[value="-1"\]\{background:#361e2b;color:#ff8899\}/);
   assert.match(html, /#rush \.rush-choice:first-child\{background:#0e332d;color:#50efba\}/);
   assert.match(html, /value="-1">↘ Downtrend/);
+});
+
+
+// Trend-agreement filter (EMA 9 slope, recent side of EMA 9, active structure).
+const TREND_FIXTURES = {"seanDown":[[16000,16002,15998,16000],[16000,16021.5,15998,16019.5],[16019.5,16036.5,16017.5,16034.5],[16034.5,16056,16032.5,16054],[16054,16075.5,16052,16073.5],[16073.5,16090.5,16071.5,16088.5],[16088.5,16090.5,16073,16075],[16075,16077,16059.5,16061.5],[16061.5,16063.5,16041.5,16043.5],[16043.5,16045.5,16028,16030],[16030,16039.5,16028,16037.5],[16037.5,16042.5,16035.5,16040.5],[16040.5,16050,16038.5,16048],[16048,16057.5,16046,16055.5],[16055.5,16060.5,16053.5,16058.5],[16058.5,16060.5,16038,16040],[16040,16042,16019.5,16021.5],[16021.5,16023.5,15996.5,15998.5],[15998.5,16000.5,15978,15980],[15980,15982,15959.5,15961.5],[15961.5,15970.5,15959.5,15968.5],[15968.5,15982,15966.5,15980],[15980,15993.5,15978,15991.5],[15991.5,16000.5,15989.5,15998.5],[15998.5,16012,15996.5,16010],[16010,16012,15986.17,15988.17],[15988.17,15990.17,15959.83,15961.83],[15961.83,15963.83,15938,15940],[15940,15951.88,15938,15949.88],[15949.88,15957.25,15947.88,15955.25],[15955.25,15967.13,15953.25,15965.13],[15965.13,15977,15963.13,15975],[15975,15982.38,15973,15980.38],[15980.38,15992.25,15978.38,15990.25],[15990.25,16002.13,15988.25,16000.13],[16000.13,16007.5,15998.13,16005.5]],"cleanDown":[[16000,16002,15998,16000],[16000,16019.5,15998,16017.5],[16017.5,16032.5,16015.5,16030.5],[16030.5,16050,16028.5,16048],[16048,16067.5,16046,16065.5],[16065.5,16080.5,16063.5,16078.5],[16078.5,16080.5,16062,16064],[16064,16066,16047.5,16049.5],[16049.5,16051.5,16028.5,16030.5],[16030.5,16032.5,16014,16016],[16016,16018,15999.5,16001.5],[16001.5,16010.5,15999.5,16008.5],[16008.5,16022,16006.5,16020],[16020,16033.5,16018,16031.5],[16031.5,16040.5,16029.5,16038.5],[16038.5,16052,16036.5,16050],[16050,16052,16029.5,16031.5],[16031.5,16033.5,16006.5,16008.5],[16008.5,16010.5,15988,15990],[15990,15992,15969.5,15971.5],[15971.5,15973.5,15946.5,15948.5],[15948.5,15962,15946.5,15960],[15960,15973.5,15958,15971.5],[15971.5,15980.5,15969.5,15978.5],[15978.5,15992,15976.5,15990],[15990,16003.5,15988,16001.5],[16001.5,16003.5,15980.5,15982.5],[15982.5,15984.5,15966,15968],[15968,15970,15951.5,15953.5],[15953.5,15955.5,15932.5,15934.5],[15934.5,15936.5,15918,15920],[15920,15926.5,15918,15924.5],[15924.5,15926.5,15922.5,15924.5],[15924.5,15931,15922.5,15929],[15929,15935.5,15927,15933.5],[15933.5,15935.5,15931.5,15933.5]],"cleanUp":[[16000,16002,15998,16000],[16000,16002,15983.5,15985.5],[15985.5,15987.5,15964.5,15966.5],[15966.5,15968.5,15950,15952],[15952,15954,15935.5,15937.5],[15937.5,15939.5,15916.5,15918.5],[15918.5,15938,15916.5,15936],[15936,15955.5,15934,15953.5],[15953.5,15968.5,15951.5,15966.5],[15966.5,15986,15964.5,15984],[15984,16003.5,15982,16001.5],[16001.5,16003.5,15986.5,15988.5],[15988.5,15990.5,15978,15980],[15980,15982,15969.5,15971.5],[15971.5,15973.5,15956.5,15958.5],[15958.5,15960.5,15948,15950],[15950,15973.5,15948,15971.5],[15971.5,15990.5,15969.5,15988.5],[15988.5,16012,15986.5,16010],[16010,16033.5,16008,16031.5],[16031.5,16050.5,16029.5,16048.5],[16048.5,16050.5,16038,16040],[16040,16042,16029.5,16031.5],[16031.5,16033.5,16016.5,16018.5],[16018.5,16020.5,16008,16010],[16010,16012,15999.5,16001.5],[16001.5,16020.5,15999.5,16018.5],[16018.5,16042,16016.5,16040],[16040,16063.5,16038,16061.5],[16061.5,16080.5,16059.5,16078.5],[16078.5,16102,16076.5,16100],[16100,16102,16096.5,16098.5],[16098.5,16100.5,16090.5,16092.5],[16092.5,16094.5,16089,16091],[16091,16093,16087.5,16089.5],[16089.5,16091.5,16081.5,16083.5]]};
+function trendTools() {
+  const history = fs.readFileSync(path.join(root, 'games', 'history.js'), 'utf8');
+  const hctx = {}; vm.createContext(hctx); vm.runInContext(history, hctx);
+  const P = hctx.PriceActionHistory || vm.runInContext('PriceActionHistory', hctx);
+  const ctx = {}; vm.createContext(ctx);
+  vm.runInContext(html.slice(html.indexOf('const RUSH_MIN_RANGE='), html.indexOf('let relaxedQuality=false;')) + '\nthis.__t = trendAgreement; this.__q = chartQuality;', ctx);
+  const bars = name => TREND_FIXTURES[name].map(([open, high, low, close], i) => ({ time: Date.parse('2022-01-10T01:10:00Z') + i * 300000, open, high, low, close }));
+  return { P, t: ctx.__t, q: ctx.__q, bars };
+}
+function desktopLabel(bars, marks) {
+  const h = marks[1].price - marks[0].price, l = marks[3].price - marks[2].price;
+  let trend = h > 0 && l > 0 ? 1 : h < 0 && l < 0 ? -1 : 0;
+  const pivot = marks[trend > 0 ? 3 : 1];
+  if (trend && trend * (bars[35].close - pivot.price) < 0) trend = 0;
+  return trend;
+}
+
+test('trend-agreement filter rejects a stale Lower High / Lower Low that reversed above a rising EMA 9 (like MNQ 2022-01-10 04:05 UTC)', () => {
+  const { P, t, q, bars } = trendTools();
+  const b = bars('seanDown'), marks = P.structure(b, true).marks;
+  assert.equal(desktopLabel(b, marks), -1, 'old rule labels it Downtrend');
+  assert.ok(b[35].close < marks[1].price, 'bar 36 still closes just below Peak 2, so the broken-swing check does not flip it');
+  assert.equal(q(b, marks), 'ok', 'the existing quality checks let it through');
+  const ema = [b[0].close]; for (let i = 1; i < 36; i++) ema.push(.8 * ema[i - 1] + .2 * b[i].close);
+  assert.ok(ema[35] > ema[30], 'EMA 9 is rising into bar 36');
+  assert.ok(b[35].close > ema[35], 'bar 36 closes above EMA 9');
+  assert.equal(t(b, marks), 'ema-slope');
+  // Mirror image: stale Higher High / Higher Low that sold off below a falling EMA 9.
+  const mid = 32000;
+  const m = b.map(x => ({ ...x, open: mid - x.open, close: mid - x.close, high: mid - x.low, low: mid - x.high }));
+  const mm = P.structure(m, true).marks;
+  assert.equal(desktopLabel(m, mm), 1);
+  assert.notEqual(t(m, mm), 'ok', 'mirrored stale Uptrend is rejected');
+});
+
+test('trend-agreement filter keeps clean Uptrends and clean Downtrends, and ignores Noise charts', () => {
+  const { P, t, q, bars } = trendTools();
+  for (const [name, want] of [['cleanUp', 1], ['cleanDown', -1]]) {
+    const b = bars(name), marks = P.structure(b, true).marks;
+    assert.equal(desktopLabel(b, marks), want, name + ' label');
+    assert.equal(q(b, marks), 'ok');
+    assert.equal(t(b, marks), 'ok', name + ' passes the trend-agreement filter');
+  }
+  const noise = qualityFixture('ok0'), nm = P.structure(noise, true).marks;
+  if (desktopLabel(noise, nm) === 0) assert.equal(t(noise, nm), 'ok', 'Noise charts are never rejected by trend agreement');
+  assert.match(html, /if\(desktop&&!relaxedQuality&&trendAgreement\(bars\.slice\(0,36\),marks\)!=='ok'\)continue;/);
+  assert.match(html, /if\(desktop&&!relaxedQuality\)\{relaxedQuality=true;pool=\[\];return nextChart\(\)\}/, 'small CSV fallback preserved');
+  // Scoring of accepted charts is unchanged: the desktop trend rule itself is untouched.
+  assert.match(html, /if\(trend&&trend\*\(bars\[35\]\.close-pivot\.price\)<0\)\{trend=0;broken=true\}/);
+});
+
+test('Signal Rush sound toggle is a dark pill, persists its choice, and guards mute / missing AudioContext', () => {
+  assert.match(html, /<button type="button" class="rush-sound-toggle" id="rush-sound" aria-pressed="true"[^>]*>♪ Sound on<\/button>/);
+  assert.match(html, /const RUSH_SOUND_KEY='tsc-rush-sound-v1';/);
+  assert.match(html, /localStorage\.getItem\(RUSH_SOUND_KEY\)!=='off'/, 'defaults to sound on');
+  assert.match(html, /localStorage\.setItem\(RUSH_SOUND_KEY,rushSoundOn\?'on':'off'\)/);
+  assert.match(html, /function rushCtx\(\)\{\s*if\(!rushSoundOn\)return null;/);
+  assert.match(html, /const AC=window\.AudioContext\|\|window\.webkitAudioContext;if\(!AC\)return null;/);
+  const rule = html.match(/#rush \.rush-sound-toggle\{[^}]*\}/)[0];
+  assert.match(rule, /background:#0d0f1e/);
+  assert.doesNotMatch(rule, /background:\s*(#fff|#ffffff|white|#f[0-9a-f]{2}\b)/i);
+  assert.match(html, /rushSoundOn\?'♪ Sound on':'🔇 Muted'/);
+  // Triggers: pick tick, skip = neutral, result = loss / neutral (Noise or no entry) / streak-scaled win.
+  assert.match(html, /choices\.forEach\(b=>b\.onclick=\(\)=>\{if\(ready\)rushSfx\('pick'\);answer/);
+  assert.match(html, /rushSfx\('neutral'\);/);
+  assert.match(html, /rushSfx\(!correct\?'loss':trend===0\|\|outcome==='none'\?'neutral':'win',stats\.streak\)/);
+});
+
+test('theoretical P&L tracker accumulates resolved trade wins/losses, ignores Noise / Skip / No entry, does 1 MNQ dollars, resets, and stays dark', () => {
+  assert.match(html, /<div class="rush-pnl" id="rush-pnl"/);
+  assert.match(html, /id="rush-pnl-reset"[^>]*>Reset<\/button>/);
+  assert.match(html, /const RUSH_PNL_KEY='tsc-rush-pnl-v1'/);
+  assert.match(html, /if\(!result\.repeat\)pnlRecord\(result\);/);
+  for (const sel of ['#rush \\.rush-pnl\\{', '#rush \\.rush-pnl-reset\\{']) {
+    const rule = html.match(new RegExp(sel + '[^}]*\\}'))[0];
+    assert.doesNotMatch(rule, /background:\s*(#fff\b|#ffffff|white|#f[0-9a-f]{2})/i, sel + ' stays dark');
+  }
+  assert.match(html.match(/#rush \.rush-pnl\{[^}]*\}/)[0], /background:#0d0f1e/);
+  assert.match(html.match(/#rush \.rush-pnl-reset\{[^}]*\}/)[0], /background:#13172d/);
+  const store = {};
+  const nodes = {};
+  const node = id => nodes[id] || (nodes[id] = { textContent: '', className: '', onclick: null });
+  const ctx = { tpsl: { tp: 25, sl: 25 }, chart: null, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
+    el: id => (id === 'pnl' || id.startsWith('pnl-') ? node(id) : null), document: { getElementById: () => null } };
+  vm.createContext(ctx);
+  const src = html.slice(html.indexOf('const RUSH_PNL_KEY='), html.indexOf('function lock(value){'));
+  vm.runInContext(src + '\nthis.__pnl = () => pnl; this.__rec = pnlRecord; this.__reset = () => el("pnl-reset").onclick();', ctx);
+  const rules = { tp: 25, sl: 25 };
+  assert.equal(ctx.__rec({ outcome: 'win', tp: 25, sl: 25 }, rules), true);
+  assert.equal(ctx.__rec({ outcome: 'win' }, rules), true);
+  assert.equal(ctx.__rec({ outcome: 'loss', tp: 25, sl: 25 }, rules), true);
+  assert.equal(ctx.__rec({ outcome: 'win', tp: 25, sl: 25 }, rules), true);
+  // Not trades: Noise / no entry, unresolved, and replays.
+  assert.equal(ctx.__rec({ outcome: 'none' }, rules), false);
+  assert.equal(ctx.__rec({ outcome: 'open' }, rules), false);
+  assert.equal(ctx.__rec({ outcome: 'win', repeat: true }, rules), false);
+  const p = ctx.__pnl();
+  assert.equal(p.wonPts, 75); assert.equal(p.lostPts, 25); assert.equal(p.wins, 3); assert.equal(p.losses, 1);
+  assert.equal(node('pnl-won').textContent, '+75 pts');
+  assert.equal(node('pnl-lost').textContent, '−25 pts');
+  assert.equal(node('pnl-net').textContent, '+50 pts (+$100 · 1 MNQ)');
+  assert.equal(node('pnl-net').className, 'pnl-net pos');
+  assert.equal(node('pnl-wl').textContent, '3W–1L');
+  assert.deepEqual(JSON.parse(store['tsc-rush-pnl-v1']), { wonPts: 75, lostPts: 25, wins: 3, losses: 1 });
+  // Web rules 8/8 -> $16 per win.
+  ctx.__rec({ outcome: 'loss', tp: 8, sl: 8 }, { tp: 8, sl: 8 });
+  assert.equal(ctx.__pnl().lostPts, 33);
+  // Negative net is rose.
+  for (let i = 0; i < 4; i++) ctx.__rec({ outcome: 'loss', tp: 25, sl: 25 }, rules);
+  assert.match(node('pnl-net').className, /neg$/);
+  assert.match(node('pnl-net').textContent, /^−\d/);
+  ctx.__reset();
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.__pnl())), { wonPts: 0, lostPts: 0, wins: 0, losses: 0 });
+  assert.equal(node('pnl-net').className, 'pnl-net flat');
+  assert.equal(node('pnl-net').textContent, '+0 pts (+$0 · 1 MNQ)');
+  assert.deepEqual(JSON.parse(store['tsc-rush-pnl-v1']), { wonPts: 0, lostPts: 0, wins: 0, losses: 0 });
+});
+
+test('theoretical P&L uses the desktop 25 pt TP / 50 pt SL rules: +25 pts per win, -50 pts per loss', () => {
+  const store = {}, nodes = {};
+  const node = id => nodes[id] || (nodes[id] = { textContent: '', className: '', onclick: null });
+  const fixed = rulesFor(true, null).tpsl;
+  assert.equal(fixed.tp, 25); assert.equal(fixed.sl, 50);
+  const ctx = { tpsl: fixed, chart: null, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } }, el: id => (id === 'pnl' || id.startsWith('pnl-') ? node(id) : null) };
+  vm.createContext(ctx);
+  vm.runInContext(html.slice(html.indexOf('const RUSH_PNL_KEY='), html.indexOf('function lock(value){')) + '\nthis.__rec = pnlRecord; this.__pnl = () => pnl;', ctx);
+  ctx.__rec({ outcome: 'win', tp: fixed.tp, sl: fixed.sl });
+  ctx.__rec({ outcome: 'win' });
+  ctx.__rec({ outcome: 'loss', tp: fixed.tp, sl: fixed.sl });
+  ctx.__rec({ outcome: 'none' });
+  const p = ctx.__pnl();
+  assert.equal(p.wonPts, 50); assert.equal(p.lostPts, 50);
+  assert.equal(node('pnl-won').textContent, '+50 pts');
+  assert.equal(node('pnl-lost').textContent, '−50 pts');
+  assert.equal(node('pnl-net').textContent, '+0 pts (+$0 · 1 MNQ)');
+  assert.equal(node('pnl-wl').textContent, '2W–1L');
 });
