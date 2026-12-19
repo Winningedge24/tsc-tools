@@ -1,4 +1,5 @@
-/* Dashboard Market Heatmap: TradingView's free public Stock Heatmap (dark) + Open Finviz link.
+/* Dashboard Market Heatmap: TradingView's free public Stock Heatmap (dark), view-only:
+   zoom, pan and hover tooltips work, but clicks never open links or popups.
    Loaded by index.html, so it runs on the web dashboard and inside TradePortal Desktop.
    Desktop: the Command-Center dashboard replaces the old hub sections, so the card goes in the
    left column directly under the price chart card (.tp-cc-chartcard), above Market Sessions / Risk.
@@ -8,7 +9,6 @@
 (function () {
   "use strict";
   var SECTION_ID = "tsc-market-heatmap";
-  var FINVIZ_MAP = "https://finviz.com/map?t=sec_all";
   var HEATMAP_SCRIPT = "https://s3.tradingview.com/external-embedding/embed-widget-stock-heatmap.js";
   var CONFIG = {
     dataSource: "SPX500",
@@ -55,16 +55,7 @@
     title.id = "tsc-heatmap-title";
     title.className = "tsc-heatmap-title";
     title.textContent = "Market Heatmap";
-
-    var link = document.createElement("a");
-    link.className = "tsc-heatmap-finviz";
-    link.href = FINVIZ_MAP;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = "Open Finviz \u2197";
-
     head.appendChild(title);
-    head.appendChild(link);
 
     var frameWrap = document.createElement("div");
     frameWrap.className = "tsc-heatmap-frame";
@@ -82,6 +73,9 @@
     frame.setAttribute("loading", "lazy");
     frame.setAttribute("frameborder", "0");
     frame.setAttribute("scrolling", "no");
+    // Sandbox omits popup and top-navigation permissions: link clicks and
+    // window.open inside the widget (and TradingView's nested iframe) are blocked by the browser.
+    frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
     frame.srcdoc = widgetDoc();
     frameWrap.appendChild(frame);
   }

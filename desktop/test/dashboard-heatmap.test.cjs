@@ -15,7 +15,7 @@ test('Dashboard page loads the Market Heatmap assets', () => {
   assert.match(html, /id="dashboard"/);
 });
 
-test('Market Heatmap uses the dark TradingView Stock Heatmap and a dark Open Finviz link', () => {
+test('Market Heatmap uses the dark TradingView Stock Heatmap with no Finviz link', () => {
   const js = read('assets/dashboard-heatmap.js');
   const css = read('assets/dashboard-heatmap.css');
   assert.match(js, /Market Heatmap/);
@@ -28,14 +28,16 @@ test('Market Heatmap uses the dark TradingView Stock Heatmap and a dark Open Fin
   assert.match(js, /blockColor: "change"/);
   assert.match(js, /isDataSetEnabled: false/);
   assert.match(js, /hasTopBar: false/);
-  assert.match(js, /https:\/\/finviz\.com\/map\?t=sec_all/);
-  assert.match(js, /link\.target = "_blank"/);
-  assert.match(js, /link\.rel = "noopener noreferrer"/);
-  assert.match(js, /Open Finviz \\u2197/);
+  // The Open Finviz link is removed completely (JS + CSS).
+  assert.doesNotMatch(js, /finviz/i);
+  assert.doesNotMatch(css, /finviz/i);
+  assert.match(js, /isZoomEnabled: true/);
+  // View-only iframe: scripts run (render, hover, zoom, pan) but no popups or top navigation.
+  assert.match(js, /frame\.setAttribute\("sandbox", "allow-scripts allow-same-origin"\)/);
+  assert.doesNotMatch(js, /allow-popups|allow-top-navigation/);
   // Dark obsidian container + frame, and no white / light backgrounds anywhere in the card styles.
   assert.match(css, /\.tsc-heatmap-frame \{[^}]*background: #0d0f1e;/);
   assert.match(css, /\.tsc-heatmap \{[^}]*background: #0d0f1e;/);
-  assert.match(css, /\.tsc-heatmap a\.tsc-heatmap-finviz \{[^}]*background: #13172d;/);
   // No inner box: the frame has no border or padding, so the heatmap is edge to edge.
   assert.match(css, /\.tsc-heatmap-frame \{[^}]*border: 0;/);
   assert.match(css, /\.tsc-heatmap \{[^}]*padding: 0;/);
@@ -128,9 +130,9 @@ test('web dashboard: heatmap card sits directly under the page intro, with the w
   assert.match(frame.srcdoc, /"colorTheme":"dark"/);
   assert.match(frame.srcdoc, /"hasTopBar":false/);
   assert.match(frame.srcdoc, /background:#0d0f1e/);
-  const link = sec.querySelector('a');
-  assert.equal(link.href, 'https://finviz.com/map?t=sec_all');
-  assert.equal(sec.querySelector('.tsc-heatmap-head').children.length, 2, 'header is title + Open Finviz only');
+  assert.equal(sec.querySelector('a'), null, 'no Finviz link rendered');
+  assert.equal(sec.querySelector('.tsc-heatmap-head').children.length, 1, 'header is the Market Heatmap title only');
+  assert.equal(frame.attrs.sandbox, 'allow-scripts allow-same-origin');
 });
 
 test('desktop dashboard: heatmap card waits for, then sits directly under, the price chart card', () => {
