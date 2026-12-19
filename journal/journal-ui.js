@@ -2289,19 +2289,23 @@
       var embedded = browser && typeof browser.openTab === "function";
       exportButton.disabled = true;
       exportSelect.disabled = true;
-      if (embedded) {
-        // A native browser view cannot be controlled through a modal dialog.
-        doc.getElementById("smart-import-dialog").close();
-        var logDialog = doc.getElementById("log-dialog");
-        if (logDialog && logDialog.open) logDialog.close();
-        doc.dispatchEvent(new CustomEvent("tsc-journal-export-guide", { detail: { id: p.id } }));
-      }
       try {
-        var result = await exportCatalog.open(p.id, browser, function (url) { window.open(url, "_blank", "noopener,noreferrer"); });
-        if (!result.ok) throw new Error(result.error);
-        if (embedded && p.id === "topstepx") startTopstepExport(result, browser);
-        if (embedded) doc.dispatchEvent(new CustomEvent("tsc-journal-export-ready", { detail: { id: p.id } }));
-        else exportMessage("Platform opened in a new tab. Download the CSV and return here to choose it.");
+        var result;
+        if (embedded && p.id === "topstepx") {
+          result = await exportCatalog.launchTopstepExport({ doc: doc, browser: browser, onStarted: startTopstepExport });
+        } else {
+          if (embedded) {
+            // A native browser view cannot be controlled through a modal dialog.
+            doc.getElementById("smart-import-dialog").close();
+            var logDialog = doc.getElementById("log-dialog");
+            if (logDialog && logDialog.open) logDialog.close();
+            doc.dispatchEvent(new CustomEvent("tsc-journal-export-guide", { detail: { id: p.id } }));
+          }
+          result = await exportCatalog.open(p.id, browser, function (url) { window.open(url, "_blank", "noopener,noreferrer"); });
+          if (!result.ok) throw new Error(result.error);
+          if (embedded) doc.dispatchEvent(new CustomEvent("tsc-journal-export-ready", { detail: { id: p.id } }));
+        }
+        if (!embedded) exportMessage("Platform opened in a new tab. Download the CSV and return here to choose it.");
       } catch (err) {
         if (embedded) {
           doc.dispatchEvent(new CustomEvent("tsc-journal-export-guide", { detail: null }));
@@ -2342,6 +2346,47 @@
       return downloads.status();
     }).then(receiveDownloadStatus).catch(function () {});
   }
+  // Desktop + Topstep journal: "Import trades" goes straight to TopstepX + auto-export.
+  // Every other journal, and the web version, keeps the import dialog.
+  var directImportBusy = false;
+  function embeddedBrowser() {
+    var browser = window.tscTradePortal && window.tscTradePortal.browser;
+    return browser && typeof browser.openTab === "function" ? browser : null;
+  }
+  function directTopstepImport() {
+    return !!(exportCatalog && typeof exportCatalog.launchTopstepExport === "function" && typeof exportCatalog.isTopstepJournal === "function"
+      && embeddedBrowser() && exportCatalog.isTopstepJournal(activeAccount, accountName()));
+  }
+  async function startDirectTopstepImport() {
+    if (directImportBusy) return;
+    var browser = embeddedBrowser();
+    if (!browser) { openImportDialog(); return; }
+    directImportBusy = true;
+    var importButton = doc.getElementById("jw-import");
+    if (importButton) importButton.setAttribute("aria-busy", "true");
+    try {
+      try { window.localStorage.setItem(exportRememberKey, "topstepx"); } catch (err) {}
+      if (exportSelect) { exportSelect.value = "topstepx"; paintExportGuide(); }
+      await exportCatalog.launchTopstepExport({ doc: doc, browser: browser, onStarted: startTopstepExport });
+    } catch (err) {
+      doc.dispatchEvent(new CustomEvent("tsc-journal-export-guide", { detail: null }));
+      openImportDialog();
+      exportMessage("Couldn't open TopstepX. " + ((err && err.message) || "Try again or import a file directly."));
+    } finally {
+      directImportBusy = false;
+      if (importButton) importButton.removeAttribute("aria-busy");
+    }
+  }
+  // Capture phase on the document runs before the workspace header forwards
+  // #jw-import clicks to #import-csv, so the dialog never flashes open.
+  doc.addEventListener("click", function (event) {
+    var target = event.target;
+    var button = target && target.closest ? target.closest("#jw-import") : null;
+    if (!button || !directTopstepImport()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    startDirectTopstepImport();
+  }, true);
   doc.addEventListener("tsc-journal-export-return", function () {
     if (downloads && typeof downloads.exportCancel === "function") Promise.resolve(downloads.exportCancel("")).catch(function () {});
     openImportDialog();
