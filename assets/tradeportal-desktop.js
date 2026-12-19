@@ -2487,12 +2487,19 @@
     exportReturn.type = "button";
     exportGuide.appendChild(exportCopy);
     exportGuide.appendChild(exportReturn);
+    // TopstepX only: keep manual CSV upload / download inbox reachable.
+    var exportManual = el("button", "tp-ws-act-btn tp-ws-export-manual", "Import CSV instead");
+    exportManual.type = "button";
+    exportManual.hidden = true;
+    exportGuide.appendChild(exportManual);
     host.appendChild(exportGuide);
     var exportGuideId = null;
     function setExportGuide(platform) {
       exportGuideId = platform ? platform.id : null;
       if (!platform) { helperInfo = null; helperTabId = null; }
       exportReturn.disabled = !!platform;
+      exportManual.hidden = !(platform && platform.id === "topstepx");
+      exportManual.disabled = !!platform;
       exportGuide.hidden = !platform;
       exportLabel.textContent = platform ? platform.tabName + " · Export trades" : "";
       exportSteps.textContent = platform ? platform.steps : "";
@@ -2512,8 +2519,9 @@
         if (exportGuideId !== id) return;
         paint(s);
         exportReturn.disabled = false;
+        exportManual.disabled = false;
       }, function () {
-        if (exportGuideId === id) exportReturn.disabled = false;
+        if (exportGuideId === id) { exportReturn.disabled = false; exportManual.disabled = false; }
       });
     });
     // TopstepX export helper banner controls + auto-import toast (trusted chrome, dark mode).
@@ -2604,15 +2612,20 @@
       exportReturn.click();
     });
 
-    exportReturn.addEventListener("click", function () {
-      if (exportReturn.disabled || !exportGuideId) return;
+    function returnToJournal(trigger) {
+      if (trigger.disabled || !exportGuideId) return;
       exportReturn.disabled = true;
+      exportManual.disabled = true;
       Promise.resolve(leave()).then(function () {
         document.dispatchEvent(new CustomEvent("tsc-journal-export-return"));
       }, function () {
         exportSteps.textContent = "Couldn't return to the Journal. Please try again.";
-      }).finally(function () { exportReturn.disabled = false; });
-    });
+      }).finally(function () { exportReturn.disabled = false; exportManual.disabled = false; });
+    }
+    exportReturn.addEventListener("click", function () { returnToJournal(exportReturn); });
+    // Same return path as "Back to Journal": hide TopstepX, then the Journal opens
+    // the import dialog (manual CSV + download inbox).
+    exportManual.addEventListener("click", function () { returnToJournal(exportManual); });
 
     // 2. Inline Drawer (positioned ABOVE WebContentsViews so it is never covered!)
     var drawer = el("div", "tp-ws-drawer");

@@ -1185,6 +1185,9 @@ html.tsc-desktop.tp-desktop .tp-ws-export-guide[hidden] {display:none;}
 html.tsc-desktop.tp-desktop .tp-ws-export-copy {display:grid;gap:4px;min-width:0;line-height:1.35;}
 html.tsc-desktop.tp-desktop .tp-ws-export-copy strong {font-size:13px;color:#f5f6ff;}
 html.tsc-desktop.tp-desktop .tp-ws-export-guide .tp-ws-act-btn {flex-shrink:0;}
+html.tsc-desktop.tp-desktop .tp-ws-export-guide .tp-ws-export-manual { background: #0d0f1e; border-color: rgba(34, 211, 238, .38); color: #c9f3fb; }
+html.tsc-desktop.tp-desktop .tp-ws-export-guide .tp-ws-export-manual:hover:not(:disabled) { background: #141a33; border-color: rgba(34, 211, 238, .7); color: #fff; }
+html.tsc-desktop.tp-desktop .tp-ws-export-guide .tp-ws-export-manual[hidden] { display: none; }
 
 /* Saved Logins: "Auto-fill on login page" toggle, form checkbox and status toast (strict dark mode) */
 html.tsc-desktop.tp-desktop .tp-sl-autofill-toggle {

@@ -44,5 +44,35 @@
     external(p.url);
     return { ok: true, desktop: false, platform: p };
   }
-  return { platforms: platforms, get: get, open: open };
+  // A journal is "Topstep" when its id is topstep / topstepx, or its id or name has
+  // Topstep / TopstepX as a whole word (e.g. a custom "Topstep 50K #2" journal).
+  function isTopstepJournal(id, name) {
+    var key = String(id || "").trim().toLowerCase();
+    if (key === "topstep" || key === "topstepx") return true;
+    var words = function (v) { return String(v || "").toLowerCase().split(/[^a-z0-9]+/); };
+    return words(key).concat(words(name)).some(function (w) { return w === "topstep" || w === "topstepx"; });
+  }
+  // Embedded (desktop) TopstepX export launch shared by "Open TopstepX" and the
+  // direct "Import trades" shortcut on a Topstep journal. Shows the export guide,
+  // opens + maximizes the TopstepX panel, then hands the opened tab to onStarted
+  // (records the export target journal and arms the Trades -> Export finder).
+  // Throws if the panel could not be opened; the caller falls back to the import dialog.
+  async function launchTopstepExport(hooks) {
+    var h = hooks || {};
+    var doc = h.doc;
+    if (doc) {
+      var dialog = doc.getElementById("smart-import-dialog");
+      // A native browser view cannot be controlled through a modal dialog.
+      if (dialog && dialog.open) dialog.close();
+      var logDialog = doc.getElementById("log-dialog");
+      if (logDialog && logDialog.open) logDialog.close();
+      doc.dispatchEvent(new CustomEvent("tsc-journal-export-guide", { detail: { id: "topstepx" } }));
+    }
+    var result = await open("topstepx", h.browser, null);
+    if (!result || !result.ok) throw new Error(result && result.error || "Could not open the trading workspace.");
+    if (typeof h.onStarted === "function") h.onStarted(result, h.browser);
+    if (doc) doc.dispatchEvent(new CustomEvent("tsc-journal-export-ready", { detail: { id: "topstepx" } }));
+    return result;
+  }
+  return { platforms: platforms, get: get, open: open, isTopstepJournal: isTopstepJournal, launchTopstepExport: launchTopstepExport };
 });
