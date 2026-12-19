@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
   <link rel="stylesheet" href="journal.css?v=17">
-  <link rel="stylesheet" href="workspace.css?v=1">
+  <link rel="stylesheet" href="workspace.css?v=2">
   <script defer blocking="render" src="../assets/app-chrome.js?v=16"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=37"></script>
 </head>
@@ -76,7 +76,7 @@
       <button type="button" data-jw-view="daily" aria-pressed="false">Daily journal</button>
       <button type="button" data-jw-view="analytics" aria-pressed="false">Analytics</button>
       <button type="button" data-jw-view="playbook" aria-pressed="false">Playbook</button>
-      <button type="button" data-jw-view="coach" aria-pressed="false">Coach</button>
+      <button type="button" data-jw-view="coach" aria-pressed="false">Insights</button>
       <button type="button" data-jw-view="settings" aria-pressed="false">Journal settings</button>
       <button type="button" id="jw-mode" aria-pressed="false" title="Toggle advanced analytics">Beginner view</button>
     </nav>
@@ -287,7 +287,7 @@
     </section>
 
     <section id="jw-playbook" class="jw-frame" data-phone-panel="insights" aria-labelledby="jw-playbook-title" hidden>
-      <div class="section-head"><h2 id="jw-playbook-title">Setup playbook</h2><button type="button" class="btn" data-jw-coach-mode="strategy">Draft strategy rules with AI</button></div>
+      <div class="section-head"><h2 id="jw-playbook-title">Setup playbook</h2><button type="button" class="btn" data-jw-coach-mode="strategy" hidden>Draft strategy rules with AI</button></div>
       <p class="note">Compare recorded setups by sample size, average result, profitability and adherence. Tag trades with a setup to build your playbook.</p>
       <div id="jw-setup-table"></div>
     </section>
@@ -822,7 +822,7 @@
   <script defer src="capture.js?v=9"></script>
   <script defer src="sync.js?v=10"></script>
   <script defer src="dashboard.js?v=2"></script>
-  <script defer src="workspace.js?v=1"></script>
+  <script defer src="workspace.js?v=2"></script>
   <script defer src="journal-ui.js?v=15"></script>
   <script defer src="capture-ui.js?v=10"></script>
   <script defer src="sync-ui.js?v=10"></script>

@@ -8,6 +8,8 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (journal, isJournaled) {
   "use strict";
   var MIN_GROUP = 10;
+  // Release gate: deterministic insights ship first; enable only after owner setup.
+  var AI_COACH_ENABLED = false;
   var VIEWS = ["overview", "trades", "daily", "analytics", "playbook", "coach", "settings"];
   var TASKS = ["performance", "weekly", "trade", "psychology", "journal", "strategy", "practice", "backtest", "question"];
   function closed(trades) {
@@ -142,8 +144,8 @@
       if (t.chartUrl && /^https?:\/\//i.test(t.chartUrl)) { var link = el("a","Open saved chart screenshot","btn"); link.href=t.chartUrl; link.target="_blank"; link.rel="noopener noreferrer"; host.append(link); }
       var actions=el("div",null,"journal-actions");
       actions.append(button("Edit trade",function(){ var b=Array.from(doc.querySelectorAll("[data-action=edit]")).find(function(b){return b.dataset.id===id;}); if(b)b.click(); }),
-        button("Journal trade",function(){ doc.dispatchEvent(new CustomEvent("tsc-journal-reflect",{detail:{id:id}})); }),
-        button("AI review",function(){ show("coach"); $("jw-ai-task").value="trade"; $("jw-ai-trade").value=id; }));
+        button("Journal trade",function(){ doc.dispatchEvent(new CustomEvent("tsc-journal-reflect",{detail:{id:id}})); }));
+      if (AI_COACH_ENABLED) actions.append(button("AI review",function(){ show("coach"); $("jw-ai-task").value="trade"; $("jw-ai-trade").value=id; }));
       host.append(actions);
     }
     function paint(trades, allNotes, currentFilters) {
@@ -182,7 +184,7 @@
     function status(t) { $("jw-ai-status").textContent = t; }
     $("jw-ai-form").addEventListener("submit", function (event) {
       event.preventDefault();
-      if (busy) return;
+      if (!AI_COACH_ENABLED || busy) return;
       pending = snapshot(rows, notes, { task:$("jw-ai-task").value, question:$("jw-ai-question").value, selectedId:$("jw-ai-trade").value,
         includeNotes:$("jw-ai-notes").checked, from:filters.from, to:filters.to });
       if (!pending.statistics.count && !pending.question && !pending.dailyNotes.length) { cancelPreview(); status("Add real trades or write a question first."); return; }
@@ -192,7 +194,7 @@
     $("jw-ai-cancel").addEventListener("click",cancelPreview);
     $("jw-ai-form").addEventListener("input",function(){ if(pending){cancelPreview();status("Inputs changed. Preview a new request.");} });
     $("jw-ai-send").addEventListener("click",async function () {
-      if (!pending || busy) return;
+      if (!AI_COACH_ENABLED || !pending || busy) return;
       var request = pending; cancelPreview(); busy = true; $("jw-ai-submit").disabled = true; $("jw-ai-result").hidden = true; $("jw-ai-copy-text").textContent = "";
       status("Connecting to the coach…");
       try {
@@ -219,13 +221,15 @@
     $("jw-import").addEventListener("click",function(){$("import-csv").click();});
     doc.addEventListener("click",function(event){
       var nav=event.target.closest("[data-jw-view],[data-jw-go],[data-jw-period],[data-jw-coach-mode]");
-      if(nav){if(nav.dataset.jwView||nav.dataset.jwGo)show(nav.dataset.jwView||nav.dataset.jwGo);else if(nav.dataset.jwPeriod)setPeriod(nav.dataset.jwPeriod);else{show("coach");$("jw-ai-task").value=nav.dataset.jwCoachMode;}return;}
+      if(nav){if(nav.dataset.jwView||nav.dataset.jwGo)show(nav.dataset.jwView||nav.dataset.jwGo);else if(nav.dataset.jwPeriod)setPeriod(nav.dataset.jwPeriod);else if(AI_COACH_ENABLED){show("coach");$("jw-ai-task").value=nav.dataset.jwCoachMode;}return;}
       var row=event.target.closest("#trade-body tr[data-trade-id], #trade-cards [data-trade-id]");
       if(row&&!event.target.closest("button,a,input"))inspect(row.dataset.tradeId);
     });
-    doc.querySelectorAll(".jw-nav,.jw-topfilters,#jw-kpis,#jw-insight-preview,#jw-playbook,#jw-coach").forEach(function(n){n.hidden=false;});
+    doc.querySelectorAll(".jw-nav,.jw-topfilters,#jw-kpis,#jw-insight-preview,#jw-playbook").forEach(function(n){n.hidden=false;});
+    $("jw-coach").hidden = !AI_COACH_ENABLED;
+    doc.querySelectorAll("[data-jw-coach-mode]").forEach(function(n){n.hidden=!AI_COACH_ENABLED;});
     body.classList.add("jw-ready"); show(({ "#trades":"trades","#notes":"daily","#stats":"analytics","#equity":"analytics","#insights":"coach","#backup":"settings" })[win.location.hash] || "overview");
     return { paint:paint, show:show };
   }
-  return { metrics:metrics, analyze:analyze, snapshot:snapshot, mount:mount, MIN_GROUP:MIN_GROUP };
+  return { metrics:metrics, analyze:analyze, snapshot:snapshot, mount:mount, MIN_GROUP:MIN_GROUP, AI_COACH_ENABLED:AI_COACH_ENABLED };
 });

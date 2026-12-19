@@ -7,7 +7,7 @@ summarizes tagged setups rather than storing a new account or strategy database.
 
 ## Enable AI in production
 
-An owner must deploy the optional backend before users can request AI reviews.
+The initial release explicitly disables AI requests and hides all AI controls. An owner must deploy and test the optional backend before a future code release can change the `AI_COACH_ENABLED` flag in `journal/workspace.js` to true.
 
 1. Apply `supabase/migrations/0017_journal_coach_quota.sql` to the existing project.
 2. Set the Supabase Edge Function secrets `OPENAI_API_KEY` (server only) and

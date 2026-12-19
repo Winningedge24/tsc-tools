@@ -96,9 +96,10 @@ class BacktestScriptTests(unittest.TestCase):
         self.assertIn('page === "backtest"', nav)
         self.assertIn('data-nav", "backtest"', nav)
         chrome = (ROOT / "assets" / "app-chrome.js").read_text(encoding="utf-8")
-        self.assertIn('addSheetLink("Replay backtest", root + "backtest/")', chrome)
+        self.assertIn('backtestLink.href = siteRoot() + "backtest/"', nav)
         self.assertIn('backtest: "Backtest"', chrome)
-        self.assertEqual(chrome.count('addLink("'), 5)
+        self.assertIn('backtest.textContent = "Backtesting"', nav)
+        self.assertIn('[home, journal, backtest, studies, news, earnings]', nav)
 
 
 if __name__ == "__main__":

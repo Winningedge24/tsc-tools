@@ -48,3 +48,13 @@ test('Rift frames reuse the existing premium preference and image without blocki
   const html=fs.readFileSync(path.join(root,'journal/index.html'),'utf8');
   for(const id of ['jw-kpis','jw-insight-preview','jw-inspector','jw-coach','jw-playbook','trade-form','day-dialog','calendar','import-csv','note-form'])assert.ok(html.includes('id="'+id+'"'),id);
 });
+
+test('public journal ships without enabled AI coach',()=>{
+  assert.equal(w.AI_COACH_ENABLED,false);
+  const html=fs.readFileSync(path.join(root,'journal/index.html'),'utf8');
+  assert.match(html,/data-jw-view="coach"[^>]*>Insights<\/button>/);
+  assert.match(html,/id="jw-coach"[^>]* hidden>/);
+  assert.match(html,/data-jw-coach-mode="strategy" hidden/);
+  const js=fs.readFileSync(path.join(root,'journal/workspace.js'),'utf8');
+  assert.match(js,/if \(!AI_COACH_ENABLED \|\| !pending \|\| busy\) return/);
+});

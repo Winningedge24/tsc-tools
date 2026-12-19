@@ -1205,13 +1205,19 @@ class JournalSyncTests(unittest.TestCase):
                     return Promise.resolve({ data: rows, error: null });
                   },
                   delete() {
-                    return {
+                    const filters = [];
+                    const query = {
                       eq(column, value) {
                         calls.push({ op: "delete", table: name, column, value });
-                        tables[name] = tables[name].filter(row => row[column] !== value);
-                        return Promise.resolve({ data: [], error: null });
+                        filters.push([column, value]);
+                        return query;
+                      },
+                      then(resolve, reject) {
+                        tables[name] = tables[name].filter(row => !filters.every(([column, value]) => row[column] === value));
+                        return Promise.resolve({ data: [], error: null }).then(resolve, reject);
                       }
                     };
+                    return query;
                   }
                 };
               }
