@@ -269,3 +269,10 @@ test('Skip button is dark, desktop-only, costs 0 credits, makes no scoring call,
   ctx.ready = false; ctx.__skip();
   assert.equal(dealt, 1, 'skip does nothing once an answer is submitted');
 });
+
+test('Downtrend keeps its original rose styling after Skip became the last button in the row', () => {
+  assert.doesNotMatch(html, /\.rush-choice:last-child/);
+  assert.match(html, /#rush \.rush-choice\[value="-1"\]\{background:#361e2b;color:#ff8899\}/);
+  assert.match(html, /#rush \.rush-choice:first-child\{background:#0e332d;color:#50efba\}/);
+  assert.match(html, /value="-1">↘ Downtrend/);
+});
