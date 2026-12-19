@@ -7,10 +7,29 @@
   "use strict";
 
   var FAST = 12, SLOW = 26, SIGNAL = 9, EMA_PRICE = 9;
-  var WARMUP = 60;     // hidden warm-up bars before the visible chart
-  var VISIBLE = 72;    // bars shown at decision time
-  var FORWARD = 10;    // bars revealed after the answer
-  var PIVOT = 3;       // swing pivot half-width
+  var WARMUP = 60;      // hidden warm-up bars before the visible chart
+  var VISIBLE = 54;     // real 5m candles shown at decision time
+  var FORWARD = 12;     // PLAYS TO EXIT bars revealed after the call
+  var QUALITY_BARS = 36; // 36-bar window matching Signal Rush real-chart quality filter
+  var MIN_RANGE = 45;
+  var WICK_SHARE = 0.45;
+  var WICK_MEDIAN_MULT = 4.5;
+  var PIVOT = 3;
+
+  var WAGERS = [1, 2, 3, 5];
+  var STREAK_TIERS = [
+    { minStreak: 0, mult: 1,   label: "1×",         sub: "START" },
+    { minStreak: 2, mult: 1.5, label: "1.5×",       sub: "STREAK 2" },
+    { minStreak: 3, mult: 2,   label: "2×",         sub: "STREAK 3" },
+    { minStreak: 4, mult: 3,   label: "3× 🔥", sub: "HOT STREAK" }
+  ];
+
+  var ACTIONS = [
+    { id: "long",    label: "BUY / LONG",      key: "1", desc: "MACD confirms upside continuation" },
+    { id: "notrade", label: "NO TRADE / CHOP", key: "2", desc: "Zero-line chop or late-chase trap" },
+    { id: "short",   label: "SELL / SHORT",    key: "3", desc: "MACD confirms downside continuation" },
+    { id: "fold",    label: "FOLD · 0 CR", key: "X", desc: "Skip hand · no credits" }
+  ];
 
   /* ---------- indicator math (standard MACD 12, 26, 9) ---------- */
   // EMA seeded with the SMA of the first period values (TradingView ta.ema convention).
@@ -21,7 +40,10 @@
     for (var i = 0; i < period; i++) sum += values[i];
     var prev = sum / period;
     out[period - 1] = prev;
-    for (var j = period; j < values.length; j++) { prev = values[j] * k + prev * (1 - k); out[j] = prev; }
+    for (var j = period; j < values.length; j++) {
+      prev = values[j] * k + prev * (1 - k);
+      out[j] = prev;
+    }
     return out;
   }
 
@@ -45,8 +67,18 @@
     if (h >= 0) return h >= prev ? "green-up" : "green-fade";
     return h <= prev ? "red-down" : "red-fade";
   }
+
   function histStates(hist) {
     return hist.map(function (h, i) { return i ? histState(h, hist[i - 1]) : null; });
+  }
+
+  function histStateLabel(st) {
+    return {
+      "green-up": "Bright green · expanding",
+      "green-fade": "Muted green · fading",
+      "red-down": "Bright red · expanding",
+      "red-fade": "Muted red · fading"
+    }[st] || "—";
   }
 
   function atr(bars, end, n) {
@@ -54,7 +86,8 @@
     var sum = 0, c = 0;
     for (var i = Math.max(1, end - n + 1); i <= end; i++) {
       var b = bars[i], p = bars[i - 1];
-      sum += Math.max(b.high - b.low, Math.abs(b.high - p.close), Math.abs(b.low - p.close)); c++;
+      sum += Math.max(b.high - b.low, Math.abs(b.high - p.close), Math.abs(b.low - p.close));
+      c++;
     }
     return c ? sum / c : 0;
   }
@@ -77,13 +110,36 @@
     for (var i = Math.max(0, from); i <= to; i++) if (arr[i] != null) m = Math.max(m, Math.abs(arr[i]));
     return m;
   }
+
   function pct(x) { return Math.round(x * 100) + "%"; }
-  function f2(x) { return (x >= 0 ? "+" : "\u2212") + Math.abs(x).toFixed(2); }
+  function f2(x) { return (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(2); }
 
-  /* ---------- detectors (use bars/indicators up to the decision bar d only) ---------- */
-  function indicatorsFor(bars) { return macd(bars.map(function (b) { return b.close; })); }
+  function indicatorsFor(bars) {
+    return macd(bars.map(function (b) { return b.close; }));
+  }
 
-  // Drill 1: regime from zero-line position of the MACD line.
+  /* ---------- real-chart quality filter (Signal Rush standard) ---------- */
+  // Rejects flat/choppy junk (<45pt 36-bar range) and freak single-candle spikes.
+  function chartQuality(setup) {
+    if (!setup || setup.length < QUALITY_BARS) return "short";
+    var hi = -Infinity, lo = Infinity;
+    var barRanges = new Array(setup.length);
+    for (var i = 0; i < setup.length; i++) {
+      var b = setup[i];
+      if (b.high > hi) hi = b.high;
+      if (b.low < lo) lo = b.low;
+      barRanges[i] = b.high - b.low;
+    }
+    var range = hi - lo;
+    if (!(range >= MIN_RANGE)) return "low-range";
+    barRanges.sort(function (a, b) { return a - b; });
+    var median = barRanges[Math.floor(barRanges.length / 2)];
+    var maxBar = barRanges[barRanges.length - 1];
+    if (maxBar > WICK_SHARE * range || (median > 0 && maxBar > WICK_MEDIAN_MULT * median)) return "freak-wick";
+    return "ok";
+  }
+
+  /* ---------- MACD setup detectors (decision bar d only) ---------- */
   function detectRegime(bars, ind, d) {
     var m = ind.macd, ref = maxAbs(m, d - 59, d) || 1e-9;
     var sum = 0, flips = 0;
@@ -112,8 +168,6 @@
     return out;
   }
 
-  // Trend context for Drills 2 & 3: which side of zero MACD lived on over the last 40 bars.
-  // A pullback or a fading (diverging) push can sit near zero, so the recent regime alone is too strict.
   function trendContext(ind, d) {
     var m = ind.macd, pos = 0, neg = 0, hi = 0, lo = 0, flips = 0;
     for (var i = d - 39; i <= d; i++) {
@@ -129,7 +183,6 @@
     return "chop";
   }
 
-  // Drill 2: pullback re-expansion vs late chase vs chop / wrong side.
   function detectPullback(bars, ind, d) {
     var reg = { label: trendContext(ind, d) }, m = ind.macd, h = ind.hist, ref = maxAbs(m, d - 59, d) || 1e-9;
     var info = { regime: reg.label, ref: ref };
@@ -138,8 +191,7 @@
     var cs = crosses(m, ind.signal, d - 40, d), last = null;
     for (var k = cs.length - 1; k >= 0; k--) if (cs[k].dir === dir) { last = cs[k]; break; }
     info.cross = last ? last.i : null;
-    var crossDist = last ? Math.abs(m[last.i]) / ref : null;
-    info.crossDist = crossDist;
+    info.crossDist = last ? Math.abs(m[last.i]) / ref : null;
     var reexp = -1;
     for (var i = d - 2; i <= d; i++) {
       var turned = dir > 0 ? (h[i] > h[i - 1] && h[i - 1] <= h[i - 2]) : (h[i] < h[i - 1] && h[i - 1] >= h[i - 2]);
@@ -158,17 +210,19 @@
     info.dir = dir;
     if (info.nowRatio > 0.8 && info.emaDist > 1.2 && info.pullbackDepth < 0.3) return { label: "late", info: info };
     var expandingNow = h[d] * dir > h[d - 1] * dir && h[d] * dir > 0;
-    var resetAgo = d - (function () { var bi = extI, bv = Infinity; for (var z = extI; z <= d; z++) if (m[z] * dir < bv) { bv = m[z] * dir; bi = z; } return bi; })();
+    var resetAgo = d - (function () {
+      var bi = extI, bv = Infinity;
+      for (var z = extI; z <= d; z++) if (m[z] * dir < bv) { bv = m[z] * dir; bi = z; }
+      return bi;
+    })();
     info.resetAgo = resetAgo;
     info.expandingNow = expandingNow;
-    if (expandingNow && resetAgo <= 14 && info.pullbackDepth >= 0.45 && info.nearRatio < 0.5 && info.nowRatio < 0.75 && info.nowRatio > 0.1) return { label: "green", info: info };
-    if (crossDist != null && crossDist > 0.7 && d - last.i <= 8) return { label: "late", info: info };
+    if (info.pullbackDepth >= 0.45 && (reexp >= 0 || (expandingNow && resetAgo <= 10)) && info.emaDist > -0.8 && info.emaDist < 1.3) {
+      return { label: "green", info: info };
+    }
     return { label: "unclear", info: info };
   }
 
-  // Drill 3: price-vs-MACD divergence at the decision bar.
-  // Compare the latest confirmed swing with the previous swing of the same kind.
-  // Momentum at a swing = strongest MACD-line / histogram reading within 2 bars of it (in trend direction).
   function detectDivergence(bars, ind, d) {
     var ctx = trendContext(ind, d), m = ind.macd, h = ind.hist;
     var out = { label: "chop", marks: [], info: { regime: ctx } };
@@ -176,34 +230,51 @@
     var dir = ctx === "bull" ? 1 : -1, kind = dir > 0 ? "high" : "low";
     var from = d - 50;
     var ps = pivots(bars, from, d, kind);
-    // include a just-printed extreme (not yet pivot-confirmed) if it is the highest/lowest of the last 3 bars
     var lastExt = d, vLast = dir > 0 ? bars[d].high : bars[d].low;
-    for (var q = d - 2; q <= d; q++) { var vq = dir > 0 ? bars[q].high : bars[q].low; if ((vq - vLast) * dir >= 0) { vLast = vq; lastExt = q; } }
+    for (var q = d - 2; q <= d; q++) {
+      var vq = dir > 0 ? bars[q].high : bars[q].low;
+      if ((vq - vLast) * dir >= 0) { vLast = vq; lastExt = q; }
+    }
     if (lastExt >= d - 2 && (!ps.length || lastExt - ps[ps.length - 1] >= 6)) {
       var isExt = true;
-      for (var w = lastExt - 3; w < lastExt; w++) { var vw = dir > 0 ? bars[w].high : bars[w].low; if ((vw - vLast) * dir > 0) isExt = false; }
+      for (var w = lastExt - 3; w < lastExt; w++) {
+        var vw = dir > 0 ? bars[w].high : bars[w].low;
+        if ((vw - vLast) * dir > 0) isExt = false;
+      }
       if (isExt) ps.push(lastExt);
     }
     if (ps.length < 2) { out.label = "unclear"; return out; }
     var p2 = ps[ps.length - 1];
     if (d - p2 > 8) { out.label = "unclear"; return out; }
     function val(i) { return dir > 0 ? bars[i].high : bars[i].low; }
-    function peak(arr, i) { var best = -Infinity; for (var k = Math.max(0, i - 2); k <= Math.min(arr.length - 1, i + 2); k++) if (arr[k] != null && arr[k] * dir > best) best = arr[k] * dir; return best; }
-    // previous swing: the strongest momentum swing before p2 that is separated by a pullback
+    function peak(arr, i) {
+      var best = -Infinity;
+      for (var k = Math.max(0, i - 2); k <= Math.min(arr.length - 1, i + 2); k++) {
+        if (arr[k] != null && arr[k] * dir > best) best = arr[k] * dir;
+      }
+      return best;
+    }
     var p1 = -1;
     for (var j = ps.length - 2; j >= 0; j--) { if (p2 - ps[j] >= 8) { p1 = ps[j]; break; } }
     if (p1 < 0) { out.label = "unclear"; return out; }
     var v1 = val(p1), v2 = val(p2);
     var m1 = peak(m, p1), m2 = peak(m, p2);
-    // histogram momentum of each push = strongest trend-direction histogram bar during the push into the swing
-    function pushPeak(a, b) { var best = -Infinity; for (var k = Math.max(0, a); k <= Math.min(h.length - 1, b + 2); k++) if (h[k] != null && h[k] * dir > best) best = h[k] * dir; return best; }
+    function pushPeak(a, b) {
+      var best = -Infinity;
+      for (var k = Math.max(0, a); k <= Math.min(h.length - 1, b + 2); k++) {
+        if (h[k] != null && h[k] * dir > best) best = h[k] * dir;
+      }
+      return best;
+    }
     var opp = pivots(bars, from - 10, p1, dir > 0 ? "low" : "high").filter(function (i) { return i < p1; });
     var hh1 = pushPeak(opp.length ? opp[opp.length - 1] : p1 - 15, p1);
     var hh2 = pushPeak(p1 + 1, p2);
     var newExtreme = (v2 - v1) * dir > 0;
-    // price must have pulled back between the swings
     var pull = 0;
-    for (var t = p1 + 1; t < p2; t++) { var vt = dir > 0 ? bars[t].low : bars[t].high; pull = Math.max(pull, (v1 - vt) * dir); }
+    for (var t = p1 + 1; t < p2; t++) {
+      var vt = dir > 0 ? bars[t].low : bars[t].high;
+      pull = Math.max(pull, (v1 - vt) * dir);
+    }
     out.marks = [{ i: p1, price: v1 }, { i: p2, price: v2 }];
     out.info = { regime: ctx, dir: dir, p1: p1, p2: p2, price1: v1, price2: v2, macd1: m1 * dir, macd2: m2 * dir, hist1: hh1 * dir, hist2: hh2 * dir, newExtreme: newExtreme, pull: pull };
     if (!newExtreme || pull <= 0) { out.label = "unclear"; return out; }
@@ -215,184 +286,245 @@
     return out;
   }
 
-  var DRILLS = {
-    d1: { id: "d1", name: "Drill 1 \u00b7 Regime & Chop Filter", short: "Regime & Chop",
-      lesson: "Above zero = long bias, below zero = short bias, hugging zero = chop. Stand down in chop.",
-      choices: [
-        { id: "bull", label: "Bullish Regime (Look Long)", key: "1", tone: "long" },
-        { id: "bear", label: "Bearish Regime (Look Short)", key: "2", tone: "short" },
-        { id: "chop", label: "Zero-Line Chop (Stand Down)", key: "3", tone: "standdown" }] },
-    d2: { id: "d2", name: "Drill 2 \u00b7 Pullback vs. Late Chase", short: "Pullback vs Chase",
-      lesson: "Best entries happen when MACD resets toward zero and re-expands. Skip late crossovers at extremes.",
-      choices: [
-        { id: "green", label: "Green Light \u00b7 Pullback", key: "1", tone: "long" },
-        { id: "late", label: "Late Chase \u00b7 Skip", key: "2", tone: "standdown" },
-        { id: "chop", label: "Chop / Wrong Side \u00b7 Skip", key: "3", tone: "standdown" }] },
-    d3: { id: "d3", name: "Drill 3 \u00b7 Divergence Warning", short: "Divergence",
-      lesson: "Divergence means momentum is fading \u2014 stop chasing and tighten up, don't blindly guess a top.",
-      choices: [
-        { id: "fuel", label: "Fuel Still Strong (Trend Intact)", key: "1", tone: "long" },
-        { id: "div", label: "Divergence Warning (Stand Down / Protect)", key: "2", tone: "standdown" },
-        { id: "chop", label: "Chop / No Edge (Skip)", key: "3", tone: "standdown" }] }
-  };
-  DRILLS.mix = { id: "mix", name: "Pro Mix \u00b7 All 3 Drills", short: "Pro Mix", lesson: "Mixed setups: decide which MACD question applies first, then read the zero line, histogram slope and swings.", choices: [] };
+  /* ---------- unified VIP table hand classification ---------- */
+  // Maps real MNQ 5m tape bar d to: "long" | "short" | "notrade" | "unclear".
+  function classifyHand(bars, ind, d) {
+    var reg = detectRegime(bars, ind, d);
+    var pb = detectPullback(bars, ind, d);
+    var dv = detectDivergence(bars, ind, d);
+    var st = histState(ind.hist[d], ind.hist[d - 1]);
+    var close = bars[d].close, e9 = ind.ema9[d];
 
-  function detect(drill, bars, ind, d) {
-    if (drill === "d1") return detectRegime(bars, ind, d);
-    if (drill === "d2") return detectPullback(bars, ind, d);
-    return detectDivergence(bars, ind, d);
-  }
-
-  /* ---------- deterministic synthetic scenarios ---------- */
-  function rng(seed) { var s = seed >>> 0 || 1; return function () { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
-
-  function r2(x) { return Math.round(x * 100) / 100; }
-  function barsFromDrifts(drifts, seed, start, t0) {
-    var r = rng(seed), bars = [], prev = start;
-    for (var i = 0; i < drifts.length; i++) {
-      var open = prev, close = open + drifts[i] + (r() - 0.5) * 3.0;
-      var high = Math.max(open, close) + 0.8 + r() * 3.2, low = Math.min(open, close) - 0.8 - r() * 3.2;
-      bars.push({ time: t0 + i * 300000, open: r2(open), high: r2(high), low: r2(low), close: r2(close) });
-      prev = close;
+    if (reg.label === "chop") {
+      return { action: "notrade", tag: "Zero-Line Chop", subtype: "chop", marks: [], info: reg.info };
     }
-    return bars;
+    if (pb.label === "late") {
+      return { action: "notrade", tag: "Late-Chase Trap", subtype: "late", marks: [], info: pb.info };
+    }
+    if (dv.label === "div") {
+      return { action: "notrade", tag: "Momentum Divergence Trap", subtype: "div", marks: dv.marks, info: dv.info };
+    }
+    if (pb.label === "green") {
+      var pdir = pb.info.dir > 0 ? "long" : "short";
+      return {
+        action: pdir,
+        tag: pdir === "long" ? "Bullish Pullback Re-Expansion" : "Bearish Pullback Re-Expansion",
+        subtype: "pullback",
+        marks: [],
+        info: pb.info
+      };
+    }
+    if (reg.label === "bull" && st === "green-up" && close >= e9 && pb.info.emaDist != null && pb.info.emaDist <= 1.2) {
+      return {
+        action: "long",
+        tag: "Bullish Momentum Continuation",
+        subtype: "continuation",
+        marks: dv.label === "fuel" ? dv.marks : [],
+        info: Object.assign({}, reg.info, { emaDist: pb.info.emaDist, dir: 1 })
+      };
+    }
+    if (reg.label === "bear" && st === "red-down" && close <= e9 && pb.info.emaDist != null && pb.info.emaDist <= 1.2) {
+      return {
+        action: "short",
+        tag: "Bearish Momentum Continuation",
+        subtype: "continuation",
+        marks: dv.label === "fuel" ? dv.marks : [],
+        info: Object.assign({}, reg.info, { emaDist: pb.info.emaDist, dir: -1 })
+      };
+    }
+    return { action: "unclear", tag: "", subtype: "unclear", marks: [], info: reg.info };
   }
-  function seg(list, n, drift) { for (var i = 0; i < n; i++) list.push(typeof drift === "function" ? drift(i, n) : drift); return list; }
 
-  var T0 = Date.UTC(2026, 10, 2, 14, 30);
-  var RECIPES = [
-    { id: "d1-bull-1", drill: "d1", want: "bull", seed: 11, title: "Steady uptrend above zero", build: function (L) { seg(L, 70, 0.2); seg(L, 62, 3.2); seg(L, 10, 2.6); } },
-    { id: "d1-bull-2", drill: "d1", want: "bull", seed: 12, title: "Uptrend with shallow dips", build: function (L) { seg(L, 66, 0); seg(L, 30, 3.6); seg(L, 8, -2.2); seg(L, 28, 3.4); seg(L, 10, 2.2); } },
-    { id: "d1-bear-1", drill: "d1", want: "bear", seed: 13, title: "Steady downtrend below zero", build: function (L) { seg(L, 70, -0.2); seg(L, 62, -3.1); seg(L, 10, -2.5); } },
-    { id: "d1-bear-2", drill: "d1", want: "bear", seed: 14, title: "Downtrend with weak bounces", build: function (L) { seg(L, 66, 0); seg(L, 30, -3.5); seg(L, 8, 2.1); seg(L, 28, -3.3); seg(L, 10, -2.2); } },
-    { id: "d1-chop-1", drill: "d1", want: "chop", seed: 15, title: "Sideways range around zero", build: function (L) { seg(L, 60, 0); seg(L, 82, function (i) { return Math.sin(i / 3.2) * 4.2; }); } },
-    { id: "d1-chop-2", drill: "d1", want: "chop", seed: 16, title: "Tight chop, MACD hugging zero", build: function (L) { seg(L, 60, 0); seg(L, 82, function (i) { return Math.sin(i / 2.1) * 3.0 + Math.cos(i / 5.3) * 1.5; }); } },
-    { id: "d1-chop-3", drill: "d1", want: "chop", seed: 17, title: "Trend faded into zero-line chop", build: function (L) { seg(L, 50, 0); seg(L, 30, 3.0); seg(L, 62, function (i) { return Math.sin(i / 2.8) * 3.8; }); } },
-    { id: "d2-green-1", drill: "d2", want: "green", seed: 21, title: "Uptrend pullback resets MACD", build: function (L) { seg(L, 60, 0); seg(L, 40, 3.4); seg(L, 16, -2.6); seg(L, 4, 3.6); seg(L, 12, 3.4); seg(L, 10, 3.0); } },
-    { id: "d2-green-2", drill: "d2", want: "green", seed: 22, offset: -2, title: "Downtrend pullback resets MACD", build: function (L) { seg(L, 60, 0); seg(L, 40, -3.4); seg(L, 16, 2.6); seg(L, 4, -3.6); seg(L, 12, -3.4); seg(L, 10, -3.0); } },
-    { id: "d2-green-3", drill: "d2", want: "green", seed: 23, offset: 4, title: "Second pullback in an uptrend", build: function (L) { seg(L, 56, 0); seg(L, 30, 3.2); seg(L, 12, -2.4); seg(L, 16, 3.2); seg(L, 13, -2.6); seg(L, 5, 3.8); seg(L, 10, 3.0); } },
-    { id: "d2-late-1", drill: "d2", want: "late", seed: 24, title: "Extended uptrend, MACD stretched", build: function (L) { seg(L, 60, 0); seg(L, 72, 3.6); seg(L, 10, 3.8); } },
-    { id: "d2-late-2", drill: "d2", want: "late", seed: 25, title: "Extended selloff, MACD at lows", build: function (L) { seg(L, 60, 0); seg(L, 72, -3.6); seg(L, 10, -3.8); } },
-    { id: "d2-late-3", drill: "d2", want: "late", seed: 26, title: "Accelerating late leg up", build: function (L) { seg(L, 62, 0); seg(L, 40, 2.2); seg(L, 30, function (i) { return 2.5 + i * 0.18; }); seg(L, 10, 6.0); } },
-    { id: "d2-chop-1", drill: "d2", want: "chop", seed: 27, title: "Crossover inside sideways chop", build: function (L) { seg(L, 60, 0); seg(L, 82, function (i) { return Math.sin(i / 3.0) * 4.0; }); } },
-    { id: "d2-chop-2", drill: "d2", want: "chop", seed: 28, title: "Whipsaw range, no trend side", build: function (L) { seg(L, 58, 0); seg(L, 84, function (i) { return Math.sin(i / 2.4) * 3.4 + Math.sin(i / 6.1) * 2.0; }); } },
-    { id: "d3-div-1", drill: "d3", want: "div", seed: 31, title: "Higher high on weaker MACD", build: function (L) { seg(L, 58, 0); seg(L, 36, 4.2); seg(L, 12, -3.2); seg(L, 22, 2.3); seg(L, 4, -1.2); seg(L, 10, -2.6); } },
-    { id: "d3-div-2", drill: "d3", want: "div", seed: 32, title: "Lower low on weaker MACD", build: function (L) { seg(L, 58, 0); seg(L, 36, -4.2); seg(L, 12, 3.2); seg(L, 22, -2.3); seg(L, 4, 1.2); seg(L, 10, 2.6); } },
-    { id: "d3-fuel-1", drill: "d3", want: "fuel", seed: 33, title: "Higher high confirmed by MACD", build: function (L) { seg(L, 58, 0); seg(L, 30, 3.0); seg(L, 10, -2.4); seg(L, 30, 3.8); seg(L, 4, 1.0); seg(L, 10, 3.2); } },
-    { id: "d3-fuel-2", drill: "d3", want: "fuel", seed: 34, title: "Lower low confirmed by MACD", build: function (L) { seg(L, 58, 0); seg(L, 30, -3.0); seg(L, 10, 2.4); seg(L, 30, -3.8); seg(L, 4, -1.0); seg(L, 10, -3.2); } },
-    { id: "d3-chop-1", drill: "d3", want: "chop", seed: 35, title: "Range swings with no momentum edge", build: function (L) { seg(L, 60, 0); seg(L, 82, function (i) { return Math.sin(i / 3.4) * 4.4; }); } },
-    { id: "d3-chop-2", drill: "d3", want: "chop", seed: 36, title: "Flat chop, swings mean little", build: function (L) { seg(L, 60, 0); seg(L, 82, function (i) { return Math.sin(i / 2.6) * 3.2 + Math.cos(i / 7.0) * 1.8; }); } }
-  ];
-
-  function buildScenario(recipe) {
-    var L = [];
-    recipe.build(L);
-    if (recipe.offset > 0) L = L.slice(recipe.offset);
-    if (recipe.offset < 0) L = Array(-recipe.offset).fill(L[0]).concat(L);
-    var need = WARMUP + VISIBLE + FORWARD;
-    while (L.length < need) L.push(0);
-    L = L.slice(0, need);
-    var bars = barsFromDrifts(L, recipe.seed, 18500, T0);
-    var ind = indicatorsFor(bars);
-    var d = WARMUP + VISIBLE - 1;
-    var det = detect(recipe.drill, bars, ind, d);
-    return { id: recipe.id, drill: recipe.drill, answer: recipe.want, detected: det.label, title: recipe.title,
-      source: "scenario", bars: bars, ind: ind, cut: d, start: WARMUP, end: need - 1, marks: det.marks || [], info: det.info,
-      timeframe: "5m" };
-  }
-  var cache = null;
-  function scenarios() { if (!cache) cache = RECIPES.map(buildScenario); return cache; }
-
-  /* ---------- live tape ---------- */
+  /* ---------- real synced CSV tape scanning (no synthetic mode) ---------- */
   function inferStep(bars) {
-    var counts = {}, best = 0, step = 0;
-    for (var i = 1; i < bars.length; i++) { var dd = bars[i].time - bars[i - 1].time; if (!(dd > 0)) continue; counts[dd] = (counts[dd] || 0) + 1; if (counts[dd] > best) { best = counts[dd]; step = dd; } }
+    if (bars.length < 2) return 300000;
+    var counts = {}, best = 0, step = 300000;
+    for (var i = 1; i < Math.min(bars.length, 400); i++) {
+      var dt = bars[i].time - bars[i - 1].time;
+      if (dt <= 0) continue;
+      counts[dt] = (counts[dt] || 0) + 1;
+      if (counts[dt] > best) { best = counts[dt]; step = dt; }
+    }
     return step;
   }
+
   function tfLabel(step) {
     var m = Math.round(step / 60000);
-    if (!m) return "tape";
+    if (!m) return "5m";
     return m % 60 === 0 ? (m / 60) + "h" : m + "m";
   }
-  function tapeScenarios(bars, drill) {
-    var step = inferStep(bars), out = [], drills = drill === "mix" ? ["d1", "d2", "d3"] : [drill];
-    if (bars.length < WARMUP + VISIBLE + FORWARD + 5) return out;
+
+  function tapeScenarios(bars, opts) {
+    opts = opts || {};
+    var relaxed = !!opts.relaxedQuality;
+    var stride = opts.stride || 6;
+    var out = [];
+    if (!bars || bars.length < WARMUP + VISIBLE + FORWARD + 2) return out;
+    var step = inferStep(bars);
     var ind = indicatorsFor(bars);
     var breaks = [0];
-    for (var b = 1; b < bars.length; b++) if (step && bars[b].time - bars[b - 1].time !== step) breaks.push(b);
+    for (var b = 1; b < bars.length; b++) {
+      if (step && bars[b].time - bars[b - 1].time !== step) breaks.push(b);
+    }
     breaks.push(bars.length);
+
     for (var s = 0; s < breaks.length - 1; s++) {
       var from = breaks[s], to = breaks[s + 1];
-      for (var d = from + WARMUP + VISIBLE - 1; d + FORWARD < to; d += 6) {
-        for (var k = 0; k < drills.length; k++) {
-          var det = detect(drills[k], bars, ind, d);
-          if (det.label === "unclear") continue;
-          out.push({ id: "tape-" + drills[k] + "-" + d, drill: drills[k], answer: det.label, detected: det.label, title: "Live tape setup",
-            source: "tape", bars: bars, ind: ind, cut: d, start: d - VISIBLE + 1, end: d + FORWARD, marks: det.marks || [], info: det.info, timeframe: tfLabel(step) });
+      for (var d = from + WARMUP + VISIBLE - 1; d + FORWARD < to; d += stride) {
+        if (!relaxed) {
+          var q = chartQuality(bars.slice(d - QUALITY_BARS + 1, d + 1));
+          if (q !== "ok") continue;
         }
+        var cls = classifyHand(bars, ind, d);
+        if (cls.action === "unclear") continue;
+        out.push({
+          id: "macd-" + bars[d].time + "-" + d,
+          action: cls.action,
+          answer: cls.action,
+          tag: cls.tag,
+          subtype: cls.subtype,
+          source: "tape",
+          bars: bars,
+          ind: ind,
+          cut: d,
+          start: d - VISIBLE + 1,
+          end: d + FORWARD,
+          marks: cls.marks || [],
+          info: cls.info,
+          timeframe: tfLabel(step)
+        });
       }
+    }
+    if (!out.length && !relaxed && !opts.strictQuality) {
+      return tapeScenarios(bars, Object.assign({}, opts, { relaxedQuality: true }));
     }
     return out;
   }
 
-  /* ---------- debrief ---------- */
+  /* ---------- casino wager, streak multiplier & credit settlement ---------- */
+  function roundHalf(x) { return Math.round(x * 2) / 2; }
+
+  function streakTierIndex(streak) {
+    var s = Math.max(0, Math.floor(Number(streak) || 0));
+    var idx = 0;
+    for (var i = 0; i < STREAK_TIERS.length; i++) {
+      if (s >= STREAK_TIERS[i].minStreak) idx = i;
+    }
+    return idx;
+  }
+
+  function multiplierForStreak(streak) {
+    return STREAK_TIERS[streakTierIndex(streak)].mult;
+  }
+
+  function potentialPayout(wager, streak) {
+    var w = WAGERS.indexOf(Number(wager)) >= 0 ? Number(wager) : WAGERS[0];
+    return roundHalf(w * multiplierForStreak(streak));
+  }
+
+  function resolveCall(hand, pick, wager, streak) {
+    var s = Math.max(0, Math.floor(Number(streak) || 0));
+    var mult = multiplierForStreak(s);
+    if (pick === "fold") {
+      return {
+        outcome: "fold",
+        correct: null,
+        pick: "fold",
+        answer: hand ? hand.action : null,
+        wager: 0,
+        multiplier: mult,
+        delta: 0,
+        nextStreak: s
+      };
+    }
+    var w = WAGERS.indexOf(Number(wager)) >= 0 ? Number(wager) : WAGERS[0];
+    var correct = !!(hand && pick === hand.action);
+    return {
+      outcome: correct ? "win" : "loss",
+      correct: correct,
+      pick: pick,
+      answer: hand ? hand.action : null,
+      wager: w,
+      multiplier: mult,
+      delta: correct ? roundHalf(w * mult) : -w,
+      nextStreak: correct ? s + 1 : 0
+    };
+  }
+
+  // Splits a credit delta (possibly .5 from 1.5x streak payouts) into whole credits for the
+  // integer rush_player ledger plus 0 or 1 saved half-credit chips on this device.
+  function splitHalves(amount, savedHalves) {
+    var prev = savedHalves === 1 ? 1 : 0;
+    var totalHalves = prev + Math.round(amount * 2);
+    var whole = Math.floor(totalHalves / 2);
+    var halves = totalHalves - whole * 2;
+    return { whole: whole, halves: halves };
+  }
+
+  function fmtCredits(n) {
+    var v = roundHalf(Number(n) || 0);
+    var sign = v > 0 ? "+" : v < 0 ? "−" : "";
+    return sign + (Math.abs(v) % 1 === 0 ? String(Math.abs(v)) : Math.abs(v).toFixed(1));
+  }
+
+  /* ---------- readout & debrief ---------- */
+  function readout(sc) {
+    var d = sc.cut, ind = sc.ind, b = sc.bars[d];
+    var m = ind.macd[d], s = ind.signal[d], h = ind.hist[d], hp = ind.hist[d - 1], e9 = ind.ema9[d];
+    var st = histState(h, hp);
+    return {
+      macd: m,
+      signal: s,
+      hist: h,
+      histState: st,
+      histLabel: histStateLabel(st),
+      zeroLine: m > 0 ? "MACD above 0" : m < 0 ? "MACD below 0" : "MACD at 0.00",
+      vsEma9: b.close > e9 ? "Above" : b.close < e9 ? "Below" : "At 9 EMA",
+      ema9: e9,
+      close: b.close
+    };
+  }
+
   function forwardMove(sc) {
-    var a = sc.bars[sc.cut].close, b = sc.bars[Math.min(sc.end, sc.bars.length - 1)].close;
+    var a = sc.bars[sc.cut].close;
+    var b = sc.bars[Math.min(sc.end, sc.bars.length - 1)].close;
     return b - a;
   }
+
   function debrief(sc) {
     var ind = sc.ind, d = sc.cut, m = ind.macd, h = ind.hist, info = sc.info || {}, mv = forwardMove(sc);
-    var fwd = "Next " + (sc.end - d) + " bars: price moved " + (mv >= 0 ? "+" : "\u2212") + Math.abs(mv).toFixed(2) + " pts.";
-    var lines = [], st = histState(h[d], h[d - 1]);
-    var stateName = { "green-up": "bright green (expanding up)", "green-fade": "muted green (fading)", "red-down": "bright red (expanding down)", "red-fade": "muted red (fading)" }[st];
-    if (sc.drill === "d1") {
-      if (sc.answer === "bull") lines.push("MACD line sat at " + f2(m[d]) + ", above the 0.00 zero line, and stayed positive for most of the last 10 bars \u2014 bullish regime, look for longs on pullbacks.");
-      else if (sc.answer === "bear") lines.push("MACD line sat at " + f2(m[d]) + ", below the 0.00 zero line, and stayed negative for most of the last 10 bars \u2014 bearish regime, look for shorts on pullbacks.");
-      else lines.push("MACD line is at " + f2(m[d]) + ", only " + pct(Math.abs(info.now || 0)) + " of its recent peak distance from zero" + (info.flips ? ", and it flipped sides " + info.flips + "\u00d7 in the last 12 bars" : "") + " \u2014 hugging zero means chop, so stand down.");
-      lines.push("Histogram at the decision bar was " + stateName + " (" + f2(h[d]) + ").");
-    } else if (sc.drill === "d2") {
-      if (sc.answer === "green") lines.push("MACD reset " + (info.pullbackDepth >= 0.97 ? "all the way back to the zero line" : pct(info.pullbackDepth || 0) + " of the way toward zero") + " inside the " + (info.dir > 0 ? "uptrend" : "downtrend") + ", then the histogram turned back to expanding \u2014 a trend-pullback re-expansion.");
-      else if (sc.answer === "late") lines.push("MACD was stretched to " + pct(info.nowRatio || 0) + " of its recent extreme" + (info.emaDist != null ? " with price " + info.emaDist.toFixed(1) + " ATR from the 9 EMA" : "") + " \u2014 a late chase after the move already ran.");
-      else lines.push("MACD kept crossing back and forth around zero \u2014 no trend side to pull back within, so any crossover here is noise.");
-      lines.push("Histogram at the decision bar was " + stateName + "; MACD line " + f2(m[d]) + ".");
+    var fwd = "Next " + (sc.end - d) + " bars: price moved " + (mv >= 0 ? "+" : "−") + Math.abs(mv).toFixed(2) + " pts.";
+    var st = histState(h[d], h[d - 1]);
+    var lines = [];
+    if (sc.subtype === "chop") {
+      lines.push("MACD sat at " + f2(m[d]) + ", hugging the 0.00 zero line" + (info.flips ? " (" + info.flips + "× flips in 12 bars)" : "") + " — classic zero-line chop. Calling NO TRADE preserves bankroll and builds your streak.");
+    } else if (sc.subtype === "late") {
+      lines.push("MACD was stretched to " + pct(info.nowRatio || 0) + " of its recent extreme" + (info.emaDist != null ? " with price " + info.emaDist.toFixed(1) + " ATR from EMA 9" : "") + " — late-chase trap, so NO TRADE is the disciplined call.");
+    } else if (sc.subtype === "div") {
+      lines.push("Price printed a new swing extreme while MACD momentum faded (" + f2(info.macd1 || 0) + " → " + f2(info.macd2 || 0) + ") — divergence trap, stand down with NO TRADE.");
+    } else if (sc.subtype === "pullback") {
+      lines.push("MACD pulled back " + pct(info.pullbackDepth || 0) + " toward zero inside a " + (sc.action === "long" ? "bullish" : "bearish") + " regime and histogram re-expanded (" + histStateLabel(st) + ") — high-probability " + (sc.action === "long" ? "BUY / LONG" : "SELL / SHORT") + ".");
     } else {
-      if ((sc.answer === "div" || sc.answer === "fuel") && info.p1 != null) {
-        var up = info.dir > 0, dp = Math.abs(info.price2 - info.price1);
-        var hm = info.hist1 ? 1 - Math.abs(info.hist2) / Math.abs(info.hist1) : 0;
-        var mm = info.macd1 ? 1 - Math.abs(info.macd2) / Math.abs(info.macd1) : 0;
-        if (sc.answer === "div") lines.push("Price made a " + (up ? "higher high" : "lower low") + " (" + (up ? "+" : "\u2212") + dp.toFixed(2) + " pts) while the MACD line made a " + pct(mm) + " weaker " + (up ? "peak" : "trough") + " and the histogram " + pct(hm) + " weaker \u2014 classic " + (up ? "bearish" : "bullish") + " divergence: stop chasing and protect, don't blindly fade.");
-        else lines.push("Price made a " + (up ? "higher high" : "lower low") + " (" + (up ? "+" : "\u2212") + dp.toFixed(2) + " pts) and MACD confirmed with an equal or stronger " + (up ? "peak" : "trough") + " \u2014 momentum still supports the trend.");
-      } else lines.push("MACD stayed near zero with overlapping swings \u2014 no trend and no meaningful divergence to act on.");
-      lines.push("Histogram at the decision bar was " + stateName + "; MACD line " + f2(m[d]) + ".");
+      lines.push("MACD held firmly " + (sc.action === "long" ? "above" : "below") + " 0.00 (" + f2(m[d]) + ") with expanding histogram (" + f2(h[d]) + ") and price aligned with EMA 9 — clean " + (sc.action === "long" ? "BUY / LONG" : "SELL / SHORT") + " continuation.");
     }
     lines.push(fwd);
     return lines;
   }
 
-  /* ---------- scoring / stats ---------- */
-  function emptyStats() {
-    return { answered: 0, correct: 0, streak: 0, best: 0, trapsAvoided: 0,
-      drills: { d1: { answered: 0, correct: 0 }, d2: { answered: 0, correct: 0 }, d3: { answered: 0, correct: 0 } } };
-  }
-  var TRAPS = { d1: ["chop"], d2: ["late", "chop"], d3: ["div", "chop"] };
-  var MASTER_MIN = 6, MASTER_ACC = 0.8;
-  function isMastered(ds) { return !!ds && ds.answered >= MASTER_MIN && ds.correct / ds.answered >= MASTER_ACC; }
-  function record(stats, sc, choice) {
-    var s = JSON.parse(JSON.stringify(stats || emptyStats()));
-    var ok = choice === sc.answer;
-    s.answered++; s.drills[sc.drill].answered++;
-    if (ok) {
-      s.correct++; s.drills[sc.drill].correct++; s.streak++; s.best = Math.max(s.best, s.streak);
-      if (TRAPS[sc.drill].indexOf(sc.answer) >= 0) s.trapsAvoided++;
-    } else s.streak = 0;
-    return { stats: s, correct: ok };
-  }
-  function accuracy(s) { return s.answered ? s.correct / s.answered : 0; }
-  function mastered(s) { return ["d1", "d2", "d3"].filter(function (k) { return isMastered(s.drills[k]); }); }
-
-  return { FAST: FAST, SLOW: SLOW, SIGNAL: SIGNAL, WARMUP: WARMUP, VISIBLE: VISIBLE, FORWARD: FORWARD,
-    ema: ema, macd: macd, histState: histState, histStates: histStates, atr: atr, pivots: pivots,
-    detectRegime: detectRegime, detectPullback: detectPullback, detectDivergence: detectDivergence, detect: detect, trendContext: trendContext,
-    DRILLS: DRILLS, RECIPES: RECIPES, scenarios: scenarios, buildScenario: buildScenario, tapeScenarios: tapeScenarios, inferStep: inferStep, tfLabel: tfLabel,
-    debrief: debrief, emptyStats: emptyStats, record: record, accuracy: accuracy, mastered: mastered, isMastered: isMastered };
+  return {
+    FAST: FAST, SLOW: SLOW, SIGNAL: SIGNAL, EMA_PRICE: EMA_PRICE,
+    WARMUP: WARMUP, VISIBLE: VISIBLE, FORWARD: FORWARD,
+    QUALITY_BARS: QUALITY_BARS, MIN_RANGE: MIN_RANGE, WICK_SHARE: WICK_SHARE, WICK_MEDIAN_MULT: WICK_MEDIAN_MULT,
+    WAGERS: WAGERS, STREAK_TIERS: STREAK_TIERS, ACTIONS: ACTIONS,
+    ema: ema, macd: macd, histState: histState, histStates: histStates, histStateLabel: histStateLabel,
+    atr: atr, indicatorsFor: indicatorsFor,
+    chartQuality: chartQuality,
+    detectRegime: detectRegime, detectPullback: detectPullback, detectDivergence: detectDivergence,
+    classifyHand: classifyHand,
+    inferStep: inferStep, tfLabel: tfLabel,
+    tapeScenarios: tapeScenarios,
+    roundHalf: roundHalf, streakTierIndex: streakTierIndex, multiplierForStreak: multiplierForStreak,
+    potentialPayout: potentialPayout, resolveCall: resolveCall, splitHalves: splitHalves, fmtCredits: fmtCredits,
+    readout: readout, forwardMove: forwardMove, debrief: debrief
+  };
 });

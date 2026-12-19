@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="MACD Pro Trainer: learn how pros use standard MACD (12, 26, 9) as a regime and momentum filter.">
-  <script>try{var root=document.documentElement;root.dataset.theme=localStorage.getItem("tsc-bt-theme")==="dark"?"dark":"light";if(localStorage.getItem("tsc-sidebar")!=="open")root.classList.add("tsc-sidebar-collapsed");if(sessionStorage.getItem("tsc-nav-transition")==="1")root.classList.add("tsc-nav-on")}catch(error){}</script>
+  <meta name="description" content="MACD Pro Trainer VIP Table: real synced MNQ 5m candles, EMA 9, MACD (12, 26, 9), poker-chip wagers, and streak multipliers.">
+  <script>try{var root=document.documentElement;root.dataset.theme="dark";if(localStorage.getItem("tsc-sidebar")!=="open")root.classList.add("tsc-sidebar-collapsed");if(sessionStorage.getItem("tsc-nav-transition")==="1")root.classList.add("tsc-nav-on")}catch(error){}</script>
   <link rel="stylesheet" href="../assets/site.css?v=19">
   <link rel="stylesheet" href="../assets/site-nav.css?v=8">
   <link rel="stylesheet" href="../assets/app-chrome.css?v=7">
@@ -13,87 +13,177 @@
   <script defer src="../backtest/store.js?v=25"></script>
   <script defer blocking="render" src="../assets/site-nav.js?v=38"></script>
   <script defer src="../assets/journal-badge.js?v=3"></script>
-<title>MACD Pro Trainer · TSC Tools</title>
-<link rel="stylesheet" href="swings.css?v=1">
-<style>
-#macd{max-width:1280px;margin:auto;padding:2px 18px 14px;color:#e8e6ff;font:15px system-ui}
-#macd *{box-sizing:border-box}
-#macd [hidden]{display:none!important}
-#macd a{color:#a5b4fc;font-size:13px;text-decoration:none}
-#macd .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-#macd h1{margin:0;font-size:22px;letter-spacing:.5px;color:#f4f1ff;font-weight:800}
-#macd h1 span{background:linear-gradient(90deg,#a855f7,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
-#macd .muted{color:#a7a9cf;font-size:13px}
-#macd .badge{display:inline-block;padding:4px 11px;border-radius:999px;background:#120f26;border:1px solid #a855f766;color:#d8b4fe;font:700 11.5px system-ui;letter-spacing:1.2px}
-#macd button{cursor:pointer;border-radius:12px;font:700 14px system-ui;padding:10px 14px;border:1px solid #3b3470;background:#131327;color:#ddd6fe;transition:transform .15s,border-color .15s,box-shadow .15s}
-#macd button:hover:enabled{transform:translateY(-2px)}
-#macd button:disabled{cursor:default;opacity:.55}
-#macd button:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}
-#macd .primary{background:linear-gradient(120deg,#5b21b6,#7c3aed);border-color:#a78bfa;color:#f8f5ff}
-#macd .seg{display:inline-flex;gap:4px;padding:3px;border-radius:12px;background:#0b0c16;border:1px solid #3a3358;flex-wrap:wrap}
-#macd .seg button{border-radius:9px;border:1px solid transparent;background:#0b0c16;color:#a7a9cf;padding:7px 13px;font-size:13px}
-#macd .seg button[aria-selected="true"],#macd .seg button[aria-pressed="true"]{background:#241a45;border-color:#a855f7;color:#f4f1ff;box-shadow:0 0 14px #a855f744}
-#macd .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 6px}
-#macd .upload{display:inline-block;background:#0d0f1e;color:#c4b5fd;border:1px dashed #5b4aa0;border-radius:10px;padding:7px 12px;cursor:pointer;font:600 13px system-ui}
-#macd .upload input{display:none}
-#macd .lesson{margin:2px 0 8px;padding:7px 14px;border-radius:12px;background:#0f1024;border:1px solid #22d3ee44;border-left:4px solid #22d3ee;color:#d9f6ff;font-size:14px}
-#macd .lesson b{color:#a5f3fc;margin-right:6px}
-#macd .stage{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px;align-items:start}
-#macd .chartcard{position:relative;border-radius:16px;background:#070812;border:1px solid #2a2742;padding:10px 10px 6px;box-shadow:0 18px 40px #0008}
-#macd .charthead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:0 4px 6px}
-#macd .tf{display:inline-block;padding:3px 10px;border-radius:8px;background:#0d0f1e;border:1px solid #3b3470;color:#c4b5fd;font:700 12px ui-monospace,monospace}
-#macd .scn{color:#a7a9cf;font-size:12.5px}
-#macd canvas{display:block;width:100%;height:clamp(360px,calc(100vh - 372px),540px)}
-#macd .legend{display:flex;gap:12px;flex-wrap:wrap;padding:6px 4px 2px;font-size:11.5px;color:#a7a9cf}
-#macd .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-#macd .legend .ln{display:inline-block;width:16px;height:0;border-top:2px solid;margin-right:5px;vertical-align:3px}
-#macd .side{display:grid;gap:10px}
-#macd .card{border-radius:14px;background:#0b0c16;border:1px solid #2a2742;padding:11px 13px}
-#macd .card h3{margin:0 0 8px;font-size:12px;letter-spacing:1.2px;color:#c4b5fd;text-transform:uppercase}
-#macd .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-#macd .statgrid div{padding:6px 9px;border-radius:10px;background:#0d0f1e;border:1px solid #2a2742;color:#a7a9cf;font-size:11.5px}
-#macd .statgrid strong{display:block;color:#f4f1ff;font-size:17px;margin-top:1px}
-#macd .pills{display:grid;gap:6px}
-#macd .pill{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:#0d0f1e;border:1px solid #2a2742;color:#c9c7ea;font-size:12.5px}
-#macd .pill.done{border-color:#10b98188;color:#a7f3d0}
-#macd .pill small{color:#8f92bd}
-#macd .readout{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font:12.5px ui-monospace,monospace;color:#c9c7ea}
-#macd .readout span:nth-child(odd){color:#8f92bd}
-#macd .readout span:nth-child(even){text-align:right}
-#macd .actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
-#macd .actions button{padding:11px 12px;font-size:15px;text-align:center;background:#101127;border-color:#3b3470}
-#macd .actions button.long{border-color:#10b98188;color:#a7f3d0;background:#0b1d19}
-#macd .actions button.short{border-color:#f43f5e88;color:#fecdd3;background:#1f0d15}
-#macd .actions button.standdown{border-color:#f59e0b77;color:#fde68a;background:#1c160a}
-#macd .actions button kbd{display:inline-block;margin-right:8px;padding:1px 7px;border-radius:6px;background:#070812;border:1px solid #3b3470;color:#a7a9cf;font:700 12px ui-monospace,monospace}
-#macd .actions button.picked-right{box-shadow:0 0 0 2px #10b981,0 0 18px #10b98155;opacity:1}
-#macd .actions button.picked-wrong{box-shadow:0 0 0 2px #f43f5e,0 0 18px #f43f5e55;opacity:1}
-#macd .actions button.answer{box-shadow:0 0 0 2px #22d3ee;opacity:1}
-#macd .nextrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
-#macd .debrief{margin-top:12px;padding:12px 14px;border-radius:14px;background:#100f22;border:1px solid #7c3aed55}
-#macd .debrief h2{margin:0 0 8px;font-size:17px}
-#macd .debrief h2.ok{color:#6ee7b7}
-#macd .debrief h2.no{color:#fda4af}
-#macd .debrief h3{margin:8px 0 6px;font-size:12px;letter-spacing:1.2px;color:#c4b5fd;text-transform:uppercase}
-#macd .debrief ul{margin:0;padding:0;list-style:none;display:grid;gap:7px}
-#macd .debrief li{padding:8px 10px;border-radius:10px;background:#0a0b16;border-left:3px solid #7c3aed;color:#dcd9f7;font-size:13.5px;line-height:1.45}
-#macd .debrief li.info{border-left-color:#22d3ee}
-#macd .debrief li.warn{border-left-color:#fbbf24}
-#macd details.rules{margin-top:12px;padding:10px 14px;border-radius:14px;background:#0b0c16;border:1px solid #2a2742;color:#c9c7ea;font-size:13.5px}
-#macd details.rules summary{cursor:pointer;font-weight:700;color:#ddd6fe}
-#macd .rulesgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
-#macd .rule{padding:10px 12px;border-radius:12px;background:#0d0f1e;border:1px solid #2a2742}
-#macd .rule b{display:block;color:#f4f1ff;margin-bottom:4px}
-#macd .rule svg{display:block;width:100%;height:64px;margin-bottom:6px;background:#070812;border-radius:8px}
-#macd .rule p{margin:0;color:#b9b7e0;line-height:1.45}
-#macd .msg{color:#fbbf24;font-size:13px}
-@media (max-width:1000px){#macd .stage{grid-template-columns:1fr}#macd .rulesgrid{grid-template-columns:1fr}#macd .actions{grid-template-columns:1fr}}
-@media (prefers-reduced-motion:reduce){#macd *{animation:none!important;transition:none!important}}
-</style>
-<script src="history.js?v=11"></script>
-<script src="macd-trainer-engine.js?v=1"></script>
-</head>
-<body data-page="games">
+  <title>MACD Pro Trainer · TSC Tools</title>
+  <link rel="stylesheet" href="swings.css?v=1">
+  <style>
+    body[data-page="games"]{background:#070812!important;color:#e8eaf6}
+    #macd{max-width:1380px;margin:0 auto;padding:2px 18px 12px;color:#e8eaf6;font:14px/1.4 system-ui,-apple-system,sans-serif}
+    #macd *{box-sizing:border-box}
+    #macd [hidden]{display:none!important}
+    #macd a{color:#9ca3af;font-size:12.5px;text-decoration:none}
+    #macd a:hover{color:#e2e8f0}
+
+    /* Header */
+    #macd .top-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+    #macd .hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+    #macd .hdr-left{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+    #macd h1{margin:0;font:700 26px/1.1 Georgia,'Times New Roman',serif;letter-spacing:1.2px;color:#f3d999;text-shadow:0 1px 12px rgba(243,217,153,.18)}
+    #macd .sub{color:#8f9bb3;font-size:13px;letter-spacing:.2px}
+    #macd .hdr-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:relative}
+    #macd .pill-btn{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:#0b1318;border:1px solid rgba(52,211,153,.35);color:#cbd5e1;font:600 12.5px system-ui;cursor:pointer;transition:border-color .15s,background .15s}
+    #macd .pill-btn:hover{border-color:rgba(52,211,153,.7);background:#0f1d22}
+    #macd .pill-btn .dot{width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 8px #10b981}
+    #macd .pill-btn.empty .dot{background:#f59e0b;box-shadow:0 0 8px #f59e0b}
+    #macd .credits-pill{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:linear-gradient(180deg,#1a1710,#0f0d09);border:1px solid rgba(245,196,81,.48);color:#f5d57a;font:700 13px system-ui;box-shadow:0 0 14px rgba(245,196,81,.12)}
+    #macd .credits-pill small{color:#9ca3af;font-weight:600;margin-left:2px}
+
+    /* Dataset switcher popover (strict dark mode) */
+    #macd .data-pop{position:absolute;top:calc(100% + 8px);right:0;z-index:30;width:330px;padding:14px;border-radius:14px;background:#0b0f19;border:1px solid rgba(212,175,55,.35);box-shadow:0 18px 42px rgba(0,0,0,.72)}
+    #macd .data-pop h3{margin:0 0 8px;font:700 12px system-ui;letter-spacing:1px;text-transform:uppercase;color:#f3d999}
+    #macd .data-pop select,#macd .data-pop .csv-btn,#macd .data-pop .load-btn{width:100%;display:block;text-align:center;margin-top:8px;padding:9px 12px;border-radius:10px;background:#0d1322;border:1px solid #2b3550;color:#e2e8f0;font:600 13px system-ui;cursor:pointer}
+    #macd .data-pop select:focus,#macd .data-pop button:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}
+    #macd .data-pop .load-btn{background:linear-gradient(180deg,#12352c,#0b231d);border-color:#2dd4bf66;color:#d1fae5}
+    #macd .data-pop .csv-btn input{display:none}
+    #macd .data-pop .pop-msg{margin:8px 0 0;font-size:12px;color:#fbbf24;min-height:16px}
+
+    /* VIP Obsidian-Emerald Casino Felt Frame */
+    #macd .felt{position:relative;border-radius:20px;padding:10px 14px 12px;background:radial-gradient(ellipse at 50% 0%,#0f2722 0%,#091417 48%,#070a11 100%);border:1.5px solid rgba(212,175,55,.46);box-shadow:0 20px 56px rgba(0,0,0,.65),inset 0 0 0 1px rgba(212,175,55,.16),inset 0 1px 40px rgba(16,185,129,.08)}
+    #macd .felt::before{content:"";position:absolute;inset:5px;border-radius:16px;border:1px solid rgba(212,175,55,.16);pointer-events:none}
+
+    /* Top Center HUD Strip */
+    #macd .hud{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:9px;position:relative;z-index:2}
+    #macd .hud-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 15px;border-radius:999px;background:#0a1117;border:1px solid rgba(148,163,184,.24);font:700 12.5px system-ui;letter-spacing:.7px;color:#94a3b8}
+    #macd .hud-pill.pot{border-color:rgba(16,185,129,.42);background:#081714}
+    #macd .hud-pill.pot strong{color:#34d399;font-size:13.5px}
+    #macd .hud-pill.streak{border-color:rgba(245,196,81,.44);background:#14120c}
+    #macd .hud-pill.streak strong{color:#fbbf24;font-size:13.5px}
+    #macd .hud-pill.streak span{color:#cbd5e1;font-weight:600;letter-spacing:.2px}
+    #macd .hud-pill.mode{border-color:rgba(212,175,55,.32);background:#0c1118}
+    #macd .hud-pill.mode strong{color:#f3d999}
+
+    /* Main 2-column stage */
+    #macd .stage{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:14px;align-items:stretch;position:relative;z-index:2}
+
+    /* Chart card */
+    #macd .chart-card{position:relative;border-radius:14px;background:#06090f;border:1px solid #1b2838;overflow:hidden;display:flex;flex-direction:column;min-height:405px}
+    #macd canvas{display:block;width:100%;height:405px;flex:1 1 auto}
+    #macd .empty-overlay{position:absolute;inset:0;display:grid;place-items:center;padding:24px;background:rgba(6,9,15,.92);z-index:5}
+    #macd .empty-box{max-width:420px;width:100%;padding:22px;border-radius:16px;background:#0b111c;border:1px solid rgba(212,175,55,.35);text-align:center}
+    #macd .empty-box h2{margin:0 0 6px;font:700 18px Georgia,serif;color:#f3d999}
+    #macd .empty-box p{margin:0 0 14px;color:#94a3b8;font-size:13px;line-height:1.5}
+    #macd .empty-box select,#macd .empty-box .csv-btn,#macd .empty-box .load-btn{width:100%;display:block;padding:10px 14px;border-radius:10px;margin-top:8px;background:#0d1424;border:1px solid #2b3a55;color:#e2e8f0;font:600 13.5px system-ui;cursor:pointer}
+    #macd .empty-box .load-btn{background:linear-gradient(180deg,#134e4a,#0c3330);border-color:#2dd4bf88;color:#ecfdf5}
+    #macd .empty-box .csv-btn input{display:none}
+    #macd .empty-box .msg{margin-top:10px;font-size:12.5px;color:#fbbf24;min-height:18px}
+
+    /* Post-call Debrief strip inside chart card */
+    #macd .debrief{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 16px;background:#09101a;border-top:1px solid #1e2d40}
+    #macd .debrief.win{border-top-color:rgba(16,185,129,.55);background:linear-gradient(90deg,rgba(16,185,129,.12),#09101a 55%)}
+    #macd .debrief.loss{border-top-color:rgba(244,63,94,.55);background:linear-gradient(90deg,rgba(244,63,94,.12),#09101a 55%)}
+    #macd .debrief-copy{min-width:0;flex:1}
+    #macd .debrief-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px}
+    #macd .res-badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font:800 12px system-ui;letter-spacing:.5px}
+    #macd .res-badge.win{background:#092b22;border:1px solid #10b98188;color:#34d399}
+    #macd .res-badge.loss{background:#2d0e17;border:1px solid #f43f5e88;color:#fda4af}
+    #macd .debrief-tag{font:700 13px system-ui;color:#f3d999}
+    #macd .debrief-text{margin:0;color:#cbd5e1;font-size:12.5px;line-height:1.45}
+    #macd .next-btn{flex:0 0 auto;padding:10px 16px;border-radius:11px;background:linear-gradient(180deg,#2b2313,#19140b);border:1px solid rgba(245,196,81,.6);color:#f9e3a3;font:800 13px system-ui;letter-spacing:.4px;cursor:pointer;white-space:nowrap}
+    #macd .next-btn:hover{border-color:#fbbf24;box-shadow:0 0 16px rgba(245,196,81,.22)}
+
+    /* Right Sidebar */
+    #macd .rail{display:flex;flex-direction:column;gap:8px}
+    #macd .rcard{border-radius:13px;padding:9px 11px;background:#090e16;border:1px solid #1b2838}
+    #macd .rcard h3{margin:0 0 6px;font:700 11px system-ui;letter-spacing:1.1px;text-transform:uppercase;color:#8f9bb3}
+    #macd .kv{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:2.5px 0;font-size:12px}
+    #macd .kv span{color:#8f9bb3}
+    #macd .kv strong{font:700 12.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:#e2e8f0;text-align:right}
+    #macd .kv strong.cyan{color:#22d3ee}
+    #macd .kv strong.amber{color:#f59e0b}
+    #macd .kv strong.green{color:#34d399}
+    #macd .kv strong.red{color:#fb7185}
+    #macd .kv strong.purple{color:#c084fc}
+    #macd .kv strong.text{font-family:system-ui,-apple-system,sans-serif;font-weight:700}
+
+    #macd .key-row{display:flex;align-items:center;gap:9px;padding:2px 0;font-size:11.5px;color:#cbd5e1}
+    #macd .key-line{width:12px;height:2.5px;border-radius:2px;flex:0 0 auto}
+    #macd .key-box{width:10px;height:8px;border-radius:2px;flex:0 0 auto}
+
+    /* Bottom Controls: Wager + Streak Ladder */
+    #macd .mid-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:12px;margin-top:9px;position:relative;z-index:2}
+    #macd .panel-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 13px;border-radius:14px;background:#080e14;border:1px solid #1b2a36}
+    #macd .strip-label{font:700 10.5px/1.25 system-ui;letter-spacing:1.1px;text-transform:uppercase;color:#8f9bb3;flex:0 0 auto}
+
+    /* Casino Poker Chips (strictly dark styled!) */
+    #macd .chips{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    #macd .chip{position:relative;width:44px;height:44px;border-radius:50%;padding:0;cursor:pointer;display:grid;place-items:center;font:800 15px system-ui;color:#f8fafc;border:2.5px dashed rgba(226,232,240,.35);box-shadow:inset 0 0 0 4px rgba(5,8,15,.7),0 4px 12px rgba(0,0,0,.55);transition:transform .14s,box-shadow .14s,border-color .14s}
+    #macd .chip:hover:enabled{transform:translateY(-2px)}
+    #macd .chip:disabled{opacity:.45;cursor:default}
+    #macd .chip:focus-visible{outline:2px solid #22d3ee;outline-offset:3px}
+    #macd .chip[data-v="1"]{background:radial-gradient(circle at 35% 30%,#334155,#111827 72%)}
+    #macd .chip[data-v="2"]{background:radial-gradient(circle at 35% 30%,#15803d,#064e3b 72%)}
+    #macd .chip[data-v="3"]{background:radial-gradient(circle at 35% 30%,#991b1b,#450a0a 72%)}
+    #macd .chip[data-v="5"]{background:radial-gradient(circle at 35% 30%,#5b21b6,#2e1065 72%)}
+    #macd .chip[aria-pressed="true"]{border-style:solid;border-color:#f5c451;box-shadow:inset 0 0 0 3px rgba(245,196,81,.35),0 0 18px rgba(245,196,81,.48);transform:scale(1.06)}
+    #macd .wager-readout{font:600 12.5px system-ui;color:#94a3b8;white-space:nowrap}
+    #macd .wager-readout strong{color:#f3d999}
+
+    /* Streak Multiplier Ladder */
+    #macd .ladder{display:flex;align-items:center;gap:6px;flex:1;justify-content:flex-end}
+    #macd .step{flex:1 1 0;min-width:74px;padding:6px 8px;border-radius:10px;background:#0b131d;border:1px solid #1f2e40;text-align:center;transition:border-color .15s,background .15s,box-shadow .15s}
+    #macd .step b{display:block;font:800 14px/1.15 system-ui;color:#cbd5e1}
+    #macd .step small{display:block;font:700 9.5px/1.25 system-ui;letter-spacing:.7px;color:#64748b;margin-top:2px;white-space:nowrap}
+    #macd .step.active{background:linear-gradient(180deg,#251d0e,#151109);border-color:rgba(245,196,81,.78);box-shadow:0 0 14px rgba(245,196,81,.2)}
+    #macd .step.active b{color:#f9e3a3}
+    #macd .step.active small{color:#f5c451}
+    #macd .step.hot{border-color:rgba(251,146,60,.45)}
+    #macd .step.hot b{color:#fdba74}
+    #macd .chev{color:#475569;font:700 14px system-ui;flex:0 0 auto}
+
+    /* Action Buttons Row (strictly dark jewel tones) */
+    #macd .actions{display:grid;grid-template-columns:1fr 1fr 1fr 0.72fr;gap:10px;margin-top:9px;position:relative;z-index:2}
+    #macd .act{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 12px;border-radius:13px;cursor:pointer;text-align:center;border:1px solid #263244;background:#0c111b;color:#f1f5f9;transition:transform .14s,border-color .14s,box-shadow .14s}
+    #macd .act:hover:enabled{transform:translateY(-2px)}
+    #macd .act:disabled{opacity:.48;cursor:default;transform:none}
+    #macd .act:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}
+    #macd .act .kbd{position:absolute;top:9px;left:10px;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;background:rgba(5,8,15,.65);border:1px solid rgba(255,255,255,.16);font:800 11px ui-monospace,monospace;color:#cbd5e1}
+    #macd .act strong{font:800 16px/1.15 Georgia,'Times New Roman',serif;letter-spacing:.9px}
+    #macd .act small{font:500 11.5px system-ui;color:#94a3b8}
+
+    #macd .act.long{background:linear-gradient(180deg,#0f4232,#092820);border-color:rgba(52,211,153,.52)}
+    #macd .act.long strong{color:#6ee7b7}
+    #macd .act.long small{color:#a7f3d0b8}
+    #macd .act.long:hover:enabled{border-color:#34d399;box-shadow:0 0 22px rgba(16,185,129,.26)}
+
+    #macd .act.notrade{background:linear-gradient(180deg,#261c52,#161133);border-color:rgba(167,139,250,.5)}
+    #macd .act.notrade strong{color:#ddd6fe}
+    #macd .act.notrade small{color:#c4b5fdb3}
+    #macd .act.notrade:hover:enabled{border-color:#a78bfa;box-shadow:0 0 22px rgba(139,92,246,.28)}
+
+    #macd .act.short{background:linear-gradient(180deg,#4c1622,#2b0d14);border-color:rgba(251,113,133,.52)}
+    #macd .act.short strong{color:#fda4af}
+    #macd .act.short small{color:#fecdd3b3}
+    #macd .act.short:hover:enabled{border-color:#fb7185;box-shadow:0 0 22px rgba(244,63,94,.26)}
+
+    #macd .act.fold{background:linear-gradient(180deg,#121723,#0a0d15);border-color:rgba(148,163,184,.32)}
+    #macd .act.fold strong{color:#cbd5e1}
+    #macd .act.fold small{color:#94a3b8}
+    #macd .act.fold:hover:enabled{border-color:#94a3b8;box-shadow:0 0 16px rgba(148,163,184,.16)}
+
+    #macd .act.picked{box-shadow:0 0 0 2px #f5c451}
+    #macd .act.correct{border-color:#34d399;box-shadow:0 0 20px rgba(16,185,129,.35)}
+    #macd .act.wrong{border-color:#fb7185;box-shadow:0 0 20px rgba(244,63,94,.32)}
+
+    #macd .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:40;padding:9px 16px;border-radius:999px;background:#0b1220;border:1px solid rgba(245,196,81,.48);color:#f3d999;font:700 13px system-ui;box-shadow:0 12px 32px rgba(0,0,0,.7)}
+
+    @media (max-width:1080px){
+      #macd .stage{grid-template-columns:1fr}
+      #macd .mid-row{grid-template-columns:1fr}
+      #macd .actions{grid-template-columns:1fr 1fr}
+    }
+    @media (prefers-reduced-motion:reduce){#macd *{animation:none!important;transition:none!important}}
+  </style>
+  <script src="history.js?v=11"></script>
+  <script src="macd-trainer-engine.js?v=2"></script>
 </head>
 <body data-page="games">
   <header class="topbar">
@@ -107,276 +197,849 @@
         </svg>
         <span>TSC Tools</span>
       </a>
-      <nav id="site-menu" class="site-menu" aria-label="Primary">
-        <a class="menu-link journal-drawer" href="../journal/?nav=36" data-nav="journal">Journal</a>
-        <a class="menu-link" href="../" data-nav="hub">Dashboard</a>
-        <a class="menu-link" href="../news/" data-nav="news">News</a>
-        <a class="menu-link" id="courses-btn" href="../trading-class/">Trading Academy</a>
-        <a class="menu-link" href="../studies/" data-nav="studies">Strategy Studies</a>
-        <a class="menu-link" href="../trading-class/#/glossary">Dictionary</a>
-        <a class="menu-link" href="../trading-class/#/progress">My Progress</a>
-        <div class="menu-item menu-more">
-          <button type="button" class="menu-btn" id="more-btn" aria-expanded="false" aria-controls="more-panel">
-            Tools
-          </button>
-          <div id="more-panel" class="submenu" hidden>
-            <a href="../calculator/" data-nav="calculator">Position calculator</a>
-            <a href="../backtest/" data-nav="backtest">Replay backtest</a>
-            <a href="../meme-screener/" data-nav="tape">Hype Tape</a>
-            <a href="../meme-coins/" data-nav="pit">Meme Pit</a>
-          </div>
-        </div>
-      </nav>
-      <a class="journal-nav" href="../journal/?nav=36" data-nav="journal">Journal<span class="journal-nav-count" id="journal-nav-count" hidden></span></a>
-      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-menu">
-        <span class="nav-toggle-box" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span class="sr-only" id="nav-toggle-label">Open menu</span>
-      </button>
+      <nav class="nav" aria-label="Primary"></nav>
     </div>
   </header>
-  <div class="nav-backdrop" id="nav-backdrop" hidden></div>
 
-
-  <main class="wrap" id="content"><div id="macd">
-    <div class="row"><a href="./">← All games</a><span class="badge">INDICATOR LAB · MACD</span></div>
-    <div class="row"><h1>MACD <span>Pro Trainer</span></h1><small class="muted">Standard MACD (12, 26, 9) as a regime &amp; momentum filter · progress saved locally</small></div>
-
-    <div class="toolbar">
-      <div class="seg" role="tablist" aria-label="Drill" id="mt-drills">
-        <button type="button" role="tab" data-drill="d1" aria-selected="true">Drill 1 · Regime &amp; Chop</button>
-        <button type="button" role="tab" data-drill="d2" aria-selected="false">Drill 2 · Pullback vs Chase</button>
-        <button type="button" role="tab" data-drill="d3" aria-selected="false">Drill 3 · Divergence</button>
-        <button type="button" role="tab" data-drill="mix" aria-selected="false">Pro Mix · All 3</button>
+  <main class="games-main"><div class="games-shell"><div id="macd">
+    <div class="top-nav"><a href="./">← All games</a></div>
+    <div class="hdr">
+      <div class="hdr-left">
+        <h1>MACD PRO TRAINER</h1>
+        <span class="sub">VIP Table · Read the MACD, place your wager</span>
       </div>
-      <div class="seg" role="group" aria-label="Chart source" id="mt-source">
-        <button type="button" data-source="scenario" aria-pressed="true">🎓 Textbook Scenarios</button>
-        <button type="button" data-source="tape" aria-pressed="false">📈 Live Tape (CSV)</button>
+      <div class="hdr-right">
+        <button type="button" class="pill-btn" id="mt-source-btn" aria-expanded="false" aria-controls="mt-data-pop">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="mt-source-label">Syncing MNQ 5m Tape…</span>
+        </button>
+        <div class="credits-pill" id="mt-credits-pill" title="Shared TradePortal credits">
+          ★ <span id="mt-credits">0</span> Credits<small id="mt-half"></small>
+        </div>
+        <div class="data-pop" id="mt-data-pop" hidden>
+          <h3>Synced MNQ 5m Tape</h3>
+          <select id="mt-saved" aria-label="Saved 5-minute datasets"><option value="">Choose saved 5m dataset</option></select>
+          <button type="button" class="load-btn" id="mt-load-saved">Load Synced Dataset</button>
+          <label class="csv-btn">Open Local MNQ 5m CSV…<input type="file" id="mt-file" accept=".csv,text/csv"></label>
+          <p class="pop-msg" id="mt-pop-msg"></p>
+        </div>
       </div>
-      <label class="upload" id="mt-upload" hidden>Load MNQ CSV<input type="file" id="mt-file" accept=".csv,text/csv"></label>
-      <span class="msg" id="mt-msg" role="status"></span>
     </div>
-    <div class="lesson" id="mt-lesson"></div>
 
-    <div class="stage">
-      <div>
-        <div class="chartcard">
-          <div class="charthead"><span class="tf" id="mt-tf">5m · Standard MACD (12, 26, 9)</span><span class="scn" id="mt-scn"></span></div>
-          <canvas id="mt-chart" aria-label="Price chart with 9 EMA above a time-aligned MACD (12, 26, 9) pane"></canvas>
-          <div class="legend">
-            <span><i style="background:#a78bfa"></i>9 EMA</span>
-            <span><span class="ln" style="border-color:#22d3ee"></span>MACD line</span>
-            <span><span class="ln" style="border-color:#f59e0b"></span>Signal (EMA 9)</span>
-            <span><i style="background:#10b981"></i>Hist expanding up</span>
-            <span><i style="background:#10b98166"></i>Hist fading (green)</span>
-            <span><i style="background:#f43f5e"></i>Hist expanding down</span>
-            <span><i style="background:#f43f5e66"></i>Hist fading (red)</span>
+    <section class="felt" aria-label="MACD Pro Trainer VIP Casino Table">
+      <div class="hud">
+        <div class="hud-pill pot">POT: <strong id="mt-pot">+2 CR</strong></div>
+        <div class="hud-pill streak">STREAK: 🔥 <strong id="mt-streak">0</strong> <span>· <em id="mt-mult" style="font-style:normal">1×</em> payout</span></div>
+        <div class="hud-pill mode">MODE: <strong>PRO MIX · SYNCED TAPE</strong></div>
+      </div>
+
+      <div class="stage">
+        <div class="chart-card">
+          <canvas id="mt-canvas" aria-label="Real MNQ 5m candlestick chart with EMA 9 and synchronized MACD (12, 26, 9)"></canvas>
+
+          <div class="empty-overlay" id="mt-empty">
+            <div class="empty-box">
+              <h2>Synced Live Tape Required</h2>
+              <p>MACD Pro Trainer deals real synced MNQ 5-minute candles only — no synthetic charts. Choose your synced dataset or open a 5m CSV to take your seat.</p>
+              <select id="mt-empty-saved" aria-label="Choose synced dataset"><option value="">Checking synced datasets…</option></select>
+              <button type="button" class="load-btn" id="mt-empty-load">Deal From Synced Tape</button>
+              <label class="csv-btn">Open Local MNQ 5m CSV…<input type="file" id="mt-empty-file" accept=".csv,text/csv"></label>
+              <div class="msg" id="mt-empty-msg"></div>
+            </div>
+          </div>
+
+          <div class="debrief" id="mt-debrief" hidden aria-live="polite">
+            <div class="debrief-copy">
+              <div class="debrief-head">
+                <span class="res-badge" id="mt-res-badge"></span>
+                <span class="debrief-tag" id="mt-res-tag"></span>
+              </div>
+              <p class="debrief-text" id="mt-res-text"></p>
+            </div>
+            <button type="button" class="next-btn" id="mt-next">DEAL NEXT HAND · Enter</button>
           </div>
         </div>
-        <div class="actions" id="mt-actions"></div>
-        <div class="debrief" id="mt-debrief" hidden aria-live="polite">
-          <h2 id="mt-debrief-title"></h2>
-          <h3>Pro Debrief</h3>
-          <ul id="mt-debrief-list"></ul>
+
+        <aside class="rail" aria-label="MACD readout and table rules">
+          <div class="rcard">
+            <h3>MACD READOUT · LAST BAR</h3>
+            <div class="kv"><span>MACD line</span><strong id="mt-r-macd" class="cyan">—</strong></div>
+            <div class="kv"><span>Signal</span><strong id="mt-r-sig" class="amber">—</strong></div>
+            <div class="kv"><span>Histogram</span><strong id="mt-r-hist" class="green">—</strong></div>
+            <div class="kv"><span>Hist state</span><strong id="mt-r-state" class="green text">—</strong></div>
+            <div class="kv"><span>Zero line</span><strong id="mt-r-zero" class="text">—</strong></div>
+            <div class="kv"><span>Close vs 9 EMA</span><strong id="mt-r-ema" class="purple text">—</strong></div>
+          </div>
+
+          <div class="rcard">
+            <h3>HISTOGRAM KEY</h3>
+            <div class="key-row"><span class="key-line" style="background:#a855f7"></span>EMA 9</div>
+            <div class="key-row"><span class="key-line" style="background:#22d3ee"></span>MACD line</div>
+            <div class="key-row"><span class="key-line" style="background:#f59e0b"></span>Signal (EMA 9)</div>
+            <div class="key-row"><span class="key-box" style="background:#22c55e"></span>Hist expanding green</div>
+            <div class="key-row"><span class="key-box" style="background:#15803d"></span>Hist fading green</div>
+            <div class="key-row"><span class="key-box" style="background:#ef4444"></span>Hist expanding red</div>
+            <div class="key-row"><span class="key-box" style="background:#991b1b"></span>Hist fading red</div>
+          </div>
+
+          <div class="rcard">
+            <h3>TABLE RULES</h3>
+            <div class="kv"><span>Correct call</span><strong class="green text">Pays wager × multiplier</strong></div>
+            <div class="kv"><span>Wrong call</span><strong class="red text">− wager</strong></div>
+            <div class="kv"><span>No Trade on chop</span><strong class="green text">Counts as correct</strong></div>
+            <div class="kv"><span>Fold</span><strong class="text">0 CR · skip hand</strong></div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="mid-row">
+        <div class="panel-strip">
+          <span class="strip-label">PLACE YOUR<br>WAGER</span>
+          <div class="chips" id="mt-chips" role="group" aria-label="Select poker chip wager">
+            <button type="button" class="chip" data-v="1" aria-pressed="false">1</button>
+            <button type="button" class="chip" data-v="2" aria-pressed="true">2</button>
+            <button type="button" class="chip" data-v="3" aria-pressed="false">3</button>
+            <button type="button" class="chip" data-v="5" aria-pressed="false">5</button>
+          </div>
+          <span class="wager-readout">Wager <strong id="mt-wager-val">2 CR</strong></span>
         </div>
-        <div class="nextrow"><small class="muted">Keys: 1 / 2 / 3 to answer · Enter for the next setup</small><button type="button" class="primary" id="mt-next" hidden>Next setup →</button></div>
+
+        <div class="panel-strip">
+          <span class="strip-label">STREAK<br>LADDER</span>
+          <div class="ladder" id="mt-ladder" aria-label="Streak multiplier ladder">
+            <div class="step active" data-tier="0"><b>1×</b><small>START</small></div>
+            <span class="chev" aria-hidden="true">›</span>
+            <div class="step" data-tier="1"><b>1.5×</b><small>STREAK 2</small></div>
+            <span class="chev" aria-hidden="true">›</span>
+            <div class="step" data-tier="2"><b>2×</b><small>STREAK 3</small></div>
+            <span class="chev" aria-hidden="true">›</span>
+            <div class="step hot" data-tier="3"><b>3× 🔥</b><small>HOT STREAK</small></div>
+          </div>
+        </div>
       </div>
-      <aside class="side">
-        <div class="card"><h3>Session stats</h3><div class="statgrid">
-          <div>Accuracy<strong id="mt-acc">—</strong></div>
-          <div>Answered<strong id="mt-answered">0</strong></div>
-          <div>Streak<strong id="mt-streak">0</strong></div>
-          <div>Best streak<strong id="mt-best">0</strong></div>
-          <div>Traps avoided<strong id="mt-traps">0</strong></div>
-          <div>Drills mastered<strong id="mt-mastered">0 / 3</strong></div>
-        </div></div>
-        <div class="card"><h3>Drills mastered</h3><div class="pills" id="mt-pills"></div><small class="muted">Mastered = 6+ answers at 80%+ accuracy.</small></div>
-        <div class="card"><h3>MACD readout · decision bar</h3><div class="readout" id="mt-readout"></div></div>
-        <div class="card"><button type="button" id="mt-reset" style="width:100%">Reset progress</button></div>
-      </aside>
-    </div>
 
-    <details class="rules" id="mt-rules">
-      <summary>How Pros Read MACD</summary>
-      <div class="rulesgrid">
-        <div class="rule"><b>1 · Zero line = regime</b>
-          <svg viewBox="0 0 200 64" aria-hidden="true"><path d="M0 32H200" stroke="#94a3b8" stroke-dasharray="5 4"/><path d="M4 50C40 44 60 20 100 16S160 20 196 12" stroke="#22d3ee" stroke-width="2.5" fill="none"/><text x="6" y="12" fill="#6ee7b7" font-size="10" font-family="system-ui">above 0 → long bias</text></svg>
-          <p>Above zero = long bias, below zero = short bias, hugging zero = chop. Stand down in chop.</p></div>
-        <div class="rule"><b>2 · Pullback, don't chase</b>
-          <svg viewBox="0 0 200 64" aria-hidden="true"><path d="M0 44H200" stroke="#94a3b8" stroke-dasharray="5 4"/><path d="M4 40C30 10 50 8 70 22S92 40 104 40 120 22 140 18" stroke="#22d3ee" stroke-width="2.5" fill="none"/><path d="M150 16C165 6 180 4 196 4" stroke="#f43f5e" stroke-width="2.5" fill="none"/><circle cx="104" cy="40" r="4" fill="#10b981"/><text x="80" y="58" fill="#6ee7b7" font-size="10" font-family="system-ui">reset → re-expand</text></svg>
-          <p>Best entries come when MACD resets toward zero inside a trend and re-expands. Skip late crossovers at extremes.</p></div>
-        <div class="rule"><b>3 · Divergence = yellow light</b>
-          <svg viewBox="0 0 200 64" aria-hidden="true"><path d="M6 26L60 10L100 24L150 4" stroke="#e8e6ff" stroke-width="2" fill="none"/><path d="M6 56L60 40L100 52L150 48" stroke="#22d3ee" stroke-width="2.5" fill="none"/><path d="M60 10L150 4" stroke="#fbbf24" stroke-dasharray="4 3"/><path d="M60 40L150 48" stroke="#fbbf24" stroke-dasharray="4 3"/><text x="156" y="30" fill="#fde68a" font-size="10" font-family="system-ui">HH</text><text x="156" y="60" fill="#fde68a" font-size="10" font-family="system-ui">LH</text></svg>
-          <p>Price makes a new high/low while MACD makes a weaker one: momentum is fading. Stop chasing and tighten up — don't blindly guess a top.</p></div>
+      <div class="actions" id="mt-actions">
+        <button type="button" class="act long" id="mt-btn-long" data-action="long">
+          <span class="kbd">1</span>
+          <strong>▲ BUY / LONG</strong>
+          <small>MACD confirms upside continuation</small>
+        </button>
+        <button type="button" class="act notrade" id="mt-btn-notrade" data-action="notrade">
+          <span class="kbd">2</span>
+          <strong>◆ NO TRADE / CHOP</strong>
+          <small>Zero-line chop or late-chase trap</small>
+        </button>
+        <button type="button" class="act short" id="mt-btn-short" data-action="short">
+          <span class="kbd">3</span>
+          <strong>▼ SELL / SHORT</strong>
+          <small>MACD confirms downside continuation</small>
+        </button>
+        <button type="button" class="act fold" id="mt-btn-fold" data-action="fold">
+          <span class="kbd">X</span>
+          <strong>⊘ FOLD · 0 CR</strong>
+          <small>Skip hand · no credits</small>
+        </button>
       </div>
-    </details>
-  </div></main>
-<script>
-(()=>{
-"use strict";
-const E=window.MacdTrainerEngine, el=id=>document.getElementById(id.startsWith('mt-')?id:'mt-'+id);
-const KEY='tsc-macd-trainer-stats-v1';
-const LABEL={bull:"Bullish Regime (Look Long)",bear:"Bearish Regime (Look Short)",chop:null,green:"Green Light · Pullback",late:"Late Chase · Skip",fuel:"Fuel Still Strong (Trend Intact)",div:"Divergence Warning (Stand Down / Protect)"};
-function answerLabel(sc){const c=E.DRILLS[sc.drill].choices.find(x=>x.id===sc.answer);return c?c.label:sc.answer}
-let stats=loadStats(), drill='d1', source='scenario', tapeBars=null, tapeName='', deck=[], cur=null, phase='ask', shown=0, anim=null, lastId=null, mixDrill='d1';
-function loadStats(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.drills&&s.drills.d1&&s.drills.d2&&s.drills.d3)return Object.assign(E.emptyStats(),s)}catch{}return E.emptyStats()}
-function saveStats(){try{localStorage.setItem(KEY,JSON.stringify(stats))}catch{}}
+    </section>
 
-function pool(){
-  if(source==='tape'){ if(!tapeBars) return []; return E.tapeScenarios(tapeBars,drill); }
-  const all=E.scenarios(); return drill==='mix'?all.slice():all.filter(s=>s.drill===drill);
-}
-function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function deal(){
-  cancelAnimationFrame(anim);
-  let p=pool();
-  if(!p.length){cur=null;el('msg').textContent=source==='tape'?(tapeBars?'No clear '+E.DRILLS[drill].short+' setups found in this CSV.':'Load an MNQ CSV to practice on real tape.'):'';draw();renderActions();return}
-  if(!deck.length||deckDrill!==drill+source){deck=shuffle(p);deckDrill=drill+source;if(deck.length>1&&deck[0].id===lastId)deck.push(deck.shift())}
-  cur=deck.shift();lastId=cur.id;phase='ask';shown=cur.cut;
-  el('msg').textContent='';
-  el('debrief').hidden=true;el('next').hidden=true;
-  const d=E.DRILLS[cur.drill];
-  el('lesson').innerHTML='<b>'+d.name+'</b>'+d.lesson;
-  el('tf').textContent=cur.timeframe+' · Standard MACD (12, 26, 9)';
-  el('scn').textContent=(cur.source==='tape'?'Live tape · '+tapeName:cur.title)+' · decide on the last printed bar';
-  renderActions();renderReadout();draw();
-}
-let deckDrill='';
+    <div class="toast" id="mt-toast" role="status" hidden></div>
+  </div></div></main>
 
-function renderActions(){
-  const box=el('actions');box.innerHTML='';
-  const d=E.DRILLS[cur?cur.drill:(drill==='mix'?mixDrill:drill)];
-  d.choices.forEach(c=>{const b=document.createElement('button');b.type='button';b.className=c.tone;b.dataset.choice=c.id;b.innerHTML='<kbd>'+c.key+'</kbd>'+c.label;b.disabled=!cur||phase!=='ask';b.onclick=()=>answer(c.id);box.appendChild(b)});
-}
-function answer(choice){
-  if(!cur||phase!=='ask')return;
-  const res=E.record(stats,cur,choice);stats=res.stats;saveStats();
-  phase='reveal';
-  [...el('actions').children].forEach(b=>{b.disabled=true;if(b.dataset.choice===choice)b.classList.add(res.correct?'picked-right':'picked-wrong');else if(b.dataset.choice===cur.answer&&!res.correct)b.classList.add('answer')});
-  const trap=cur.answer!=='fuel'&&cur.answer!=='green'&&cur.answer!=='bull'&&cur.answer!=='bear';
-  el('debrief-title').textContent=res.correct?(trap?'✓ Correct · trap avoided':'✓ Correct · pro read'):'✗ Not quite · the pro call was: '+answerLabel(cur);
-  el('debrief-title').className=res.correct?'ok':'no';
-  const ul=el('debrief-list');ul.innerHTML='';
-  E.debrief(cur).forEach((t,i)=>{const li=document.createElement('li');li.className=i===2?'info':'';li.textContent=t;ul.appendChild(li)});
-  el('debrief').hidden=false;
-  renderStats();
-  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const target=cur.end;
-  if(reduce){shown=target;finishReveal();return}
-  const t0=performance.now(),from=cur.cut,dur=1600;
-  const step=now=>{const k=Math.min(1,(now-t0)/dur);shown=from+Math.floor(k*(target-from)+1e-6);draw();if(k<1)anim=requestAnimationFrame(step);else finishReveal()};
-  anim=requestAnimationFrame(step);
-}
-function finishReveal(){shown=cur.end;phase='done';draw();el('next').hidden=false;el('next').focus({preventScroll:true})}
+  <script>
+  (() => {
+    "use strict";
+    const E = window.MacdTrainerEngine;
+    const el = (id) => document.getElementById("mt-" + id);
+    const savedKey = "tsc-games-historical-dataset";
+    const wallet = () => window.TscCredits || window.tscCredits || null;
+    const reduceMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function renderStats(){
-  el('acc').textContent=stats.answered?Math.round(E.accuracy(stats)*100)+'%':'—';
-  el('answered').textContent=stats.answered;el('streak').textContent=stats.streak;el('best').textContent=stats.best;el('traps').textContent=stats.trapsAvoided;
-  const m=E.mastered(stats);el('mastered').textContent=m.length+' / 3';
-  const p=el('pills');p.innerHTML='';
-  ['d1','d2','d3'].forEach((k,i)=>{const ds=stats.drills[k],done=E.isMastered(ds),div=document.createElement('div');div.className='pill'+(done?' done':'');
-    div.innerHTML='<span>'+(done?'✓ ':'')+'Drill '+(i+1)+' · '+E.DRILLS[k].short+'</span><small>'+ds.correct+'/'+ds.answered+(done?' · mastered':'')+'</small>';p.appendChild(div)});
-}
-function fmt(v){return v==null?'—':(v>=0?'+':'−')+Math.abs(v).toFixed(2)}
-function renderReadout(){
-  const box=el('readout');if(!cur){box.innerHTML='';return}
-  const d=cur.cut,ind=cur.ind,st=E.histState(ind.hist[d],ind.hist[d-1]);
-  const names={'green-up':'Bright green · expanding up','green-fade':'Muted green · fading','red-down':'Bright red · expanding down','red-fade':'Muted red · fading'};
-  const rows=[['MACD line',fmt(ind.macd[d])],['Signal',fmt(ind.signal[d])],['Histogram',fmt(ind.hist[d])],['Hist state',names[st]||'—'],['Zero line',ind.macd[d]>=0?'MACD above 0.00':'MACD below 0.00'],['Close vs 9 EMA',cur.bars[d].close>=ind.ema9[d]?'Above':'Below']];
-  box.innerHTML=rows.map(r=>'<span>'+r[0]+'</span><span>'+r[1]+'</span>').join('');
-}
+    let authId = null, cloud = null, epoch = 0;
+    let sourceName = "", barsData = [], deck = [], cur = null;
+    let wager = 2, streak = 0, bestStreak = 0, handsPlayed = 0, wins = 0, folds = 0;
+    let phase = "idle"; // idle | ask | reveal | done
+    let shown = 0, animFrame = 0, skipAnim = false, handSeq = 0;
 
-/* ---------- drawing ---------- */
-const HISTCOL={'green-up':'#10b981','green-fade':'rgba(16,185,129,.38)','red-down':'#f43f5e','red-fade':'rgba(244,63,94,.38)'};
-function draw(){
-  const cv=el('chart'),w=cv.clientWidth,h=cv.clientHeight,dpr=window.devicePixelRatio||1;if(!w||!h)return;
-  cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
-  c.fillStyle='#070812';c.fillRect(0,0,w,h);
-  if(!cur){c.fillStyle='#8f92bd';c.font='14px system-ui';c.textAlign='center';c.fillText(source==='tape'?'Load an MNQ CSV to deal live-tape setups.':'No setup loaded.',w/2,h/2);return}
-  const left=70,right=66,top=20,gap=26,bottom=24;
-  const priceH=Math.round((h-top-gap-bottom)*0.62),macdTop=top+priceH+gap,macdH=h-bottom-macdTop;
-  const s0=cur.start,sN=cur.end,n=sN-s0+1,plotW=w-left-right,step=plotW/n,bw=Math.max(2,Math.min(11,step*0.62));
-  const x=i=>left+(i-s0+0.5)*step;
-  const revealed=phase!=='ask';
-  // price scale over the visible (revealed) bars
-  let lo=Infinity,hi=-Infinity;
-  for(let i=s0;i<=shown;i++){const b=cur.bars[i];lo=Math.min(lo,b.low,cur.ind.ema9[i]??b.low);hi=Math.max(hi,b.high,cur.ind.ema9[i]??b.high)}
-  const pad=(hi-lo)*0.08||1;lo-=pad;hi+=pad;
-  const y=v=>top+(hi-v)/(hi-lo)*priceH;
-  // future zone
-  const fx=left+(cur.cut-s0+1)*step;
-  c.fillStyle=revealed?'rgba(124,58,237,.06)':'rgba(148,163,184,.05)';c.fillRect(fx,top,left+plotW-fx,macdTop+macdH-top);
-  c.strokeStyle='#7c3aed88';c.setLineDash([4,4]);c.beginPath();c.moveTo(fx,top);c.lineTo(fx,macdTop+macdH);c.stroke();c.setLineDash([]);
-  c.font='11px system-ui';c.textAlign='center';c.fillStyle='#a78bfa';
-  if(!revealed)c.fillText('Next 10 bars reveal after your answer',(fx+left+plotW)/2,top+14);
-  else {c.textAlign='left';c.fillText('Decision bar ▸',fx+6,top+12);c.textAlign='center'}
-  // price grid + labels
-  c.font='11px ui-monospace,monospace';c.textBaseline='middle';
-  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,yy=y(v);c.strokeStyle='#1c1d3a';c.beginPath();c.moveTo(left,yy);c.lineTo(left+plotW,yy);c.stroke();c.fillStyle='#9a9cc8';c.textAlign='right';c.fillText(v.toFixed(2),left-7,yy)}
-  c.fillStyle='#8f92bd';c.font='700 11px system-ui';c.textAlign='left';c.fillText('PRICE · 9 EMA',left+6,top+12);
-  // candles
-  for(let i=s0;i<=shown;i++){const b=cur.bars[i],up=b.close>=b.open,col=up?'#34d399':'#fb7185';c.strokeStyle=col;c.lineWidth=1.2;c.beginPath();c.moveTo(x(i),y(b.high));c.lineTo(x(i),y(b.low));c.stroke();c.fillStyle=col;const yo=y(Math.max(b.open,b.close)),yc=y(Math.min(b.open,b.close));c.fillRect(x(i)-bw/2,yo,bw,Math.max(1.2,yc-yo))}
-  // 9 EMA
-  c.strokeStyle='#a78bfa';c.lineWidth=2;c.beginPath();let started=false;
-  for(let i=s0;i<=shown;i++){const v=cur.ind.ema9[i];if(v==null)continue;if(started)c.lineTo(x(i),y(v));else{c.moveTo(x(i),y(v));started=true}}
-  c.stroke();
-  // divergence swing annotations (revealed only)
-  if(revealed&&phase==='done'&&cur.drill==='d3'&&cur.marks.length===2){
-    const up=cur.info.dir>0,[a,b]=cur.marks;
-    c.strokeStyle='#fbbf24';c.lineWidth=1.6;c.setLineDash([5,4]);c.beginPath();c.moveTo(x(a.i),y(a.price)+(up?-12:12));c.lineTo(x(b.i),y(b.price)+(up?-12:12));c.stroke();c.setLineDash([]);
-    c.fillStyle='#fde68a';c.font='700 11px system-ui';c.textAlign='center';
-    const lab=(m,t)=>{let ly=y(m.price)+(up?-22:24);if(ly<top+8)ly=y(m.price)+18;if(ly>top+priceH-6)ly=y(m.price)-16;const lx=Math.min(Math.max(x(m.i),left+c.measureText(t).width/2+2),fx-c.measureText(t).width/2-4);c.fillText(t,lx,ly)};
-    lab(a,up?'Swing high 1':'Swing low 1');
-    lab(b,(up?'Swing high 2':'Swing low 2')+(cur.answer==='div'?' · divergence':''));
-    // MACD connectors drawn later
-    cur._swingUp=up;
-  }
-  // ---- MACD pane ----
-  const ind=cur.ind;let mlo=0,mhi=0;
-  for(let i=s0;i<=shown;i++){[ind.macd[i],ind.signal[i],ind.hist[i]].forEach(v=>{if(v!=null){mlo=Math.min(mlo,v);mhi=Math.max(mhi,v)}})}
-  const mp=(mhi-mlo)*0.12||1;mlo-=mp;mhi+=mp;
-  const my=v=>macdTop+(mhi-v)/(mhi-mlo)*macdH;
-  c.font='700 11px system-ui';c.textAlign='left';c.fillStyle='#8f92bd';c.fillText('MACD (12, 26, 9)',left+6,macdTop-gap/2+2);
-  c.font='11px ui-monospace,monospace';
-  const ticks=[mhi-mp*0.5,(mhi+mlo)/2,mlo+mp*0.5].filter(v=>Math.abs(v)>(mhi-mlo)*0.12);
-  ticks.forEach(v=>{const yy=my(v);c.strokeStyle='#161733';c.beginPath();c.moveTo(left,yy);c.lineTo(left+plotW,yy);c.stroke();c.fillStyle='#9a9cc8';c.textAlign='right';c.fillText(v.toFixed(2),left-7,yy)});
-  // histogram
-  for(let i=s0;i<=shown;i++){const hv=ind.hist[i];if(hv==null)continue;const st=E.histState(hv,ind.hist[i-1]);c.fillStyle=HISTCOL[st]||'#64748b';const y0=my(0),y1=my(hv);c.fillRect(x(i)-bw/2,Math.min(y0,y1),bw,Math.max(1,Math.abs(y1-y0)))}
-  // lines
-  const line=(arr,col)=>{c.strokeStyle=col;c.lineWidth=1.8;c.beginPath();let st=false;for(let i=s0;i<=shown;i++){const v=arr[i];if(v==null)continue;if(st)c.lineTo(x(i),my(v));else{c.moveTo(x(i),my(v));st=true}}c.stroke()};
-  line(ind.signal,'#f59e0b');line(ind.macd,'#22d3ee');
-  // zero line
-  const zy=my(0);c.strokeStyle='#e2e8f0';c.lineWidth=1.4;c.setLineDash([7,5]);c.beginPath();c.moveTo(left,zy);c.lineTo(left+plotW,zy);c.stroke();c.setLineDash([]);
-  c.fillStyle='#0d0f1e';c.fillRect(left+plotW+4,zy-9,58,18);c.strokeStyle='#e2e8f0aa';c.strokeRect(left+plotW+4.5,zy-8.5,57,17);
-  c.fillStyle='#f1f5f9';c.font='700 11px ui-monospace,monospace';c.textAlign='left';c.fillText('0.00',left+plotW+10,zy);
-  c.fillStyle='#9a9cc8';c.font='10px system-ui';c.fillText('ZERO LINE',left+plotW+8,zy+(zy>macdTop+macdH-24?-14:20));
-  if(revealed&&phase==='done'&&cur.drill==='d3'&&cur.marks.length===2){
-    const [a,b]=cur.marks,up=cur._swingUp;c.strokeStyle='#fbbf24';c.lineWidth=1.6;c.setLineDash([5,4]);
-    const va=ind.macd[a.i],vb=ind.macd[b.i];c.beginPath();c.moveTo(x(a.i),my(va)+(up?-8:8));c.lineTo(x(b.i),my(vb)+(up?-8:8));c.stroke();c.setLineDash([]);
-    [a,b].forEach(m=>{c.strokeStyle='#fbbf2466';c.beginPath();c.moveTo(x(m.i),top);c.lineTo(x(m.i),macdTop+macdH);c.stroke()});
-  }
-  // time axis
-  c.fillStyle='#8f92bd';c.font='10.5px ui-monospace,monospace';c.textAlign='center';
-  const stride=Math.max(1,Math.ceil(n/(plotW/90)));
-  for(let i=s0;i<=Math.min(shown,sN);i+=stride){const t=new Date(cur.bars[i].time);c.fillText(t.toISOString().slice(11,16),x(i),h-bottom+14)}
-  c.textAlign='right';c.fillText('UTC',w-4,h-bottom+14);
-}
+    const uid = () => (authId && authId !== "guest" ? authId : null);
+    const halfKey = () => "tsc-macd-trainer-halves-v2:" + (uid() || "guest");
+    const statsKey = () => "tsc-macd-trainer-stats-v2:" + (uid() || "guest");
 
-/* ---------- controls ---------- */
-el('drills').addEventListener('click',e=>{const b=e.target.closest('button[data-drill]');if(!b)return;drill=b.dataset.drill;[...el('drills').children].forEach(x=>x.setAttribute('aria-selected',x===b));deck=[];
-  if(drill!=='mix')mixDrill=drill; if(drill==='mix')el('lesson').innerHTML='<b>'+E.DRILLS.mix.name+'</b>'+E.DRILLS.mix.lesson; deal()});
-el('source').addEventListener('click',e=>{const b=e.target.closest('button[data-source]');if(!b)return;source=b.dataset.source;[...el('source').children].forEach(x=>x.setAttribute('aria-pressed',x===b));el('upload').hidden=source!=='tape';deck=[];deal()});
-el('file').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;el('msg').textContent='Reading '+f.name+'…';
-  try{const bars=await PriceActionHistory.readCandles(f);tapeBars=bars;tapeName=f.name;deck=[];deal();if(cur)el('msg').textContent='Loaded '+bars.length.toLocaleString()+' bars (5m) from '+f.name;}catch(err){tapeBars=null;el('msg').textContent=err.message||'Could not read that CSV.';deal()}});
-el('next').onclick=()=>deal();
-el('reset').onclick=()=>{stats=E.emptyStats();saveStats();renderStats()};
-document.addEventListener('keydown',ev=>{
-  if(ev.repeat||ev.ctrlKey||ev.metaKey||ev.altKey)return;const t=ev.target;if(t&&t.matches&&t.matches('input,textarea,select,[contenteditable]'))return;
-  if(phase==='ask'&&/^[1-3]$/.test(ev.key)){const b=el('actions').children[+ev.key-1];if(b&&!b.disabled){ev.preventDefault();b.click()}}
-  else if(ev.key==='Enter'&&phase==='done'){ev.preventDefault();deal()}
-  else if(ev.key==='Enter'&&phase==='reveal'){shown=cur.end;cancelAnimationFrame(anim);finishReveal()}
-});
-window.addEventListener('resize',()=>draw());
-renderStats();deal();
-window.MacdTrainerUI={deal,answer,loadTape:(bars,name)=>{tapeBars=bars;tapeName=name||'tape';source='tape';deck=[];deal()},get cur(){return cur},get phase(){return phase},get stats(){return stats},setDrill:(d)=>{drill=d;deck=[];deal()}};
-})();
-</script></body></html>
+    function getHalf() {
+      try { return Number(localStorage.getItem(halfKey())) === 1 ? 1 : 0; } catch { return 0; }
+    }
+    function setHalf(v) {
+      try { localStorage.setItem(halfKey(), v === 1 ? "1" : "0"); } catch {}
+    }
+    function loadStats() {
+      streak = 0; bestStreak = 0; handsPlayed = 0; wins = 0; folds = 0;
+      try {
+        const s = JSON.parse(localStorage.getItem(statsKey()) || "{}");
+        if (Number.isInteger(s.streak) && s.streak >= 0) streak = s.streak;
+        if (Number.isInteger(s.bestStreak) && s.bestStreak >= 0) bestStreak = s.bestStreak;
+        if (Number.isInteger(s.handsPlayed) && s.handsPlayed >= 0) handsPlayed = s.handsPlayed;
+        if (Number.isInteger(s.wins) && s.wins >= 0) wins = s.wins;
+        if (Number.isInteger(s.folds) && s.folds >= 0) folds = s.folds;
+        if (E.WAGERS.includes(Number(s.wager))) wager = Number(s.wager);
+      } catch {}
+    }
+    function saveStats() {
+      try { localStorage.setItem(statsKey(), JSON.stringify({ streak, bestStreak, handsPlayed, wins, folds, wager })); } catch {}
+    }
+
+    function wholeCredits() {
+      return wallet() ? wallet().get(uid()) : 0;
+    }
+    function renderCredits() {
+      el("credits").textContent = wholeCredits().toLocaleString("en-US");
+      el("half").textContent = getHalf() ? "+.5" : "";
+    }
+
+    async function applyCredits(delta, roundId, reason) {
+      const amount = E.roundHalf(delta);
+      if (!amount) return;
+      const split = E.splitHalves(amount, getHalf());
+      const whole = split.whole;
+      if (whole) {
+        const user = uid();
+        let synced = false;
+        if (cloud && user && wallet()) {
+          try {
+            const res = await cloud.rpc("macd_trainer_credit_delta", {
+              p_delta: whole,
+              p_round_id: roundId,
+              p_reason: reason
+            });
+            if (res && !res.error && res.data && res.data.credits != null) {
+              wallet().syncFromServer(res.data.credits, res.data.bank_returned, user);
+              synced = true;
+            }
+          } catch {}
+        }
+        if (!synced && wallet()) {
+          wallet().applyDelta({ id: "macd:" + roundId, delta: whole, reason, user });
+        }
+      }
+      setHalf(split.halves);
+      renderCredits();
+    }
+
+    let toastTimer = 0;
+    function showToast(msg) {
+      const t = el("toast");
+      t.textContent = msg;
+      t.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
+    }
+
+    /* ---------- HUD, Wager Chips, Streak Ladder ---------- */
+    function renderHud() {
+      const mult = E.multiplierForStreak(streak);
+      const pot = E.potentialPayout(wager, streak);
+      const tier = E.streakTierIndex(streak);
+
+      el("pot").textContent = E.fmtCredits(pot) + " CR";
+      el("streak").textContent = String(streak);
+      el("mult").textContent = mult + "×";
+      el("wager-val").textContent = wager + " CR";
+
+      for (const btn of el("chips").querySelectorAll(".chip")) {
+        const v = Number(btn.dataset.v);
+        btn.setAttribute("aria-pressed", String(v === wager));
+        btn.disabled = phase !== "ask" && phase !== "idle";
+      }
+
+      const steps = el("ladder").querySelectorAll(".step");
+      steps.forEach((node, idx) => {
+        const active = idx === tier;
+        node.classList.toggle("active", active);
+        const sub = E.STREAK_TIERS[idx].sub;
+        node.querySelector("small").textContent = active && idx > 0 ? sub + " · NOW" : sub;
+      });
+    }
+
+    function selectWager(v) {
+      if (!E.WAGERS.includes(Number(v))) return;
+      if (phase === "reveal" || phase === "done") return;
+      wager = Number(v);
+      saveStats();
+      renderHud();
+    }
+
+    /* ---------- Sidebar Readout ---------- */
+    function renderReadout() {
+      if (!cur) {
+        for (const id of ["r-macd", "r-sig", "r-hist", "r-state", "r-zero", "r-ema"]) el(id).textContent = "—";
+        return;
+      }
+      const r = E.readout(cur);
+      el("r-macd").textContent = r.macd.toFixed(2);
+      el("r-sig").textContent = r.signal.toFixed(2);
+      el("r-hist").textContent = (r.hist >= 0 ? "+" : "") + r.hist.toFixed(2);
+      el("r-hist").className = r.hist >= 0 ? "green" : "red";
+      el("r-state").textContent = r.histLabel;
+      el("r-state").className = (r.hist >= 0 ? "green" : "red") + " text";
+      el("r-zero").textContent = r.zeroLine;
+      el("r-ema").textContent = r.vsEma9;
+    }
+
+    /* ---------- Balanced Real-Tape Deck ---------- */
+    function buildBalancedDeck(scenarios) {
+      const buckets = { long: [], short: [], notrade: [] };
+      for (const sc of scenarios) {
+        if (buckets[sc.action]) buckets[sc.action].push(sc);
+      }
+      for (const k of Object.keys(buckets)) {
+        const arr = buckets[k];
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+        }
+      }
+      const mixed = [];
+      const order = ["long", "short", "notrade"];
+      let added = true;
+      while (added) {
+        added = false;
+        for (const k of order) {
+          if (buckets[k].length) { mixed.push(buckets[k].pop()); added = true; }
+        }
+      }
+      return mixed;
+    }
+
+    function setButtonsState(enabled) {
+      for (const btn of el("actions").querySelectorAll(".act")) {
+        btn.disabled = !enabled;
+        if (enabled) btn.classList.remove("picked", "correct", "wrong");
+      }
+    }
+
+    function deal() {
+      cancelAnimationFrame(animFrame);
+      if (!barsData.length) {
+        phase = "idle";
+        el("empty").hidden = false;
+        el("debrief").hidden = true;
+        setButtonsState(false);
+        draw();
+        return;
+      }
+      if (!deck.length) {
+        const found = E.tapeScenarios(barsData);
+        if (!found.length) {
+          el("empty").hidden = false;
+          el("empty-msg").textContent = "This CSV does not have enough contiguous 5-minute bars (need ~130+ bars).";
+          phase = "idle";
+          setButtonsState(false);
+          return;
+        }
+        deck = buildBalancedDeck(found);
+      }
+      cur = deck.shift();
+      phase = "ask";
+      shown = cur.cut;
+      skipAnim = false;
+      el("empty").hidden = true;
+      el("debrief").hidden = true;
+      setButtonsState(true);
+      renderReadout();
+      renderHud();
+      draw();
+    }
+
+    /* ---------- Call / Fold / Reveal ---------- */
+    function fold() {
+      if (phase !== "ask" || !cur) return;
+      const res = E.resolveCall(cur, "fold", wager, streak);
+      folds++;
+      streak = res.nextStreak;
+      saveStats();
+      showToast("Folded · 0 CR · streak preserved (" + streak + ")");
+      deal();
+    }
+
+    function call(pick) {
+      if (phase !== "ask" || !cur) return;
+      if (pick === "fold") return fold();
+      phase = "reveal";
+      setButtonsState(false);
+
+      const res = E.resolveCall(cur, pick, wager, streak);
+      const pickedBtn = el("actions").querySelector('[data-action="' + pick + '"]');
+      const rightBtn = el("actions").querySelector('[data-action="' + cur.action + '"]');
+      if (pickedBtn) pickedBtn.classList.add("picked", res.correct ? "correct" : "wrong");
+      if (!res.correct && rightBtn) rightBtn.classList.add("correct");
+
+      handsPlayed++;
+      if (res.correct) wins++;
+      streak = res.nextStreak;
+      if (streak > bestStreak) bestStreak = streak;
+      saveStats();
+      renderHud();
+
+      const rid = cur.id + ":" + (++handSeq) + ":" + Date.now();
+      applyCredits(res.delta, rid, "macd-" + (res.correct ? "win" : "loss") + "-" + cur.subtype);
+
+      const total = cur.end - cur.cut;
+      const startTime = performance.now();
+      const finishReveal = () => {
+        shown = cur.end;
+        phase = "done";
+        draw();
+        const deb = el("debrief");
+        deb.hidden = false;
+        deb.className = "debrief " + (res.correct ? "win" : "loss");
+        const badge = el("res-badge");
+        badge.className = "res-badge " + (res.correct ? "win" : "loss");
+        badge.textContent = (res.correct ? "CORRECT · " : "WRONG CALL · ") + E.fmtCredits(res.delta) + " CR";
+        el("res-tag").textContent = cur.tag + (res.correct && res.multiplier > 1 ? " (" + res.multiplier + "× streak)" : "");
+        el("res-text").textContent = E.debrief(cur).join(" ");
+        el("next").focus({ preventScroll: true });
+      };
+
+      if (reduceMotion() || total <= 0) {
+        finishReveal();
+        return;
+      }
+      function tick(now) {
+        const k = skipAnim ? total : Math.min(total, Math.floor((now - startTime) / 85));
+        shown = cur.cut + k;
+        draw();
+        if (k >= total) { finishReveal(); return; }
+        animFrame = requestAnimationFrame(tick);
+      }
+      animFrame = requestAnimationFrame(tick);
+    }
+
+    /* ---------- HiDPI Canvas Chart (MNQ 5m + EMA 9 + MACD 12,26,9 + PLAYS TO EXIT) ---------- */
+    function fmtTime(ms) {
+      const d = new Date(ms);
+      if (Number.isNaN(d.getTime())) return "";
+      const hh = String(d.getUTCHours()).padStart(2, "0");
+      const mm = String(d.getUTCMinutes()).padStart(2, "0");
+      return hh + ":" + mm;
+    }
+
+    function draw() {
+      const cv = el("canvas");
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = cv.getBoundingClientRect();
+      const w = Math.max(320, Math.round(rect.width || 960));
+      const h = Math.max(380, Math.round(rect.height || 460));
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+        cv.width = Math.round(w * dpr);
+        cv.height = Math.round(h * dpr);
+      }
+      const c = cv.getContext("2d");
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Dark obsidian chart background
+      c.fillStyle = "#06090f";
+      c.fillRect(0, 0, w, h);
+
+      if (!cur) return;
+
+      const left = 18, right = 82, top = 26, gap = 22, bottom = 26;
+      const plotW = w - left - right;
+      const priceH = Math.round((h - top - gap - bottom) * 0.67);
+      const macdTop = top + priceH + gap;
+      const macdH = h - bottom - macdTop;
+
+      const s0 = cur.start, sN = cur.end, totalBars = sN - s0 + 1;
+      const step = plotW / totalBars;
+      const bw = Math.max(3, Math.min(10, step * 0.58));
+      const xOf = (i) => left + (i - s0 + 0.5) * step;
+
+      // Price scale over visible bars
+      let lo = Infinity, hi = -Infinity;
+      for (let i = s0; i <= shown; i++) {
+        const b = cur.bars[i];
+        const e9 = cur.ind.ema9[i];
+        lo = Math.min(lo, b.low, e9 != null ? e9 : b.low);
+        hi = Math.max(hi, b.high, e9 != null ? e9 : b.high);
+      }
+      const pad = (hi - lo) * 0.1 || 1;
+      lo -= pad; hi += pad;
+      const yP = (v) => top + ((hi - v) / (hi - lo)) * priceH;
+
+      // PLAYS TO EXIT future zone
+      const fx = left + (cur.cut - s0 + 1) * step;
+      const zoneW = left + plotW - fx;
+      c.fillStyle = phase === "ask" ? "rgba(18, 28, 36, 0.42)" : "rgba(16, 185, 129, 0.05)";
+      c.fillRect(fx, top - 8, zoneW, macdTop + macdH - (top - 8));
+
+      // Subtle vertical grid + horizontal price grid
+      c.lineWidth = 1;
+      c.strokeStyle = "#111a26";
+      for (let k = 0; k <= 4; k++) {
+        const v = lo + ((hi - lo) * k) / 4;
+        const yy = Math.round(yP(v)) + 0.5;
+        c.beginPath(); c.moveTo(left, yy); c.lineTo(left + plotW, yy); c.stroke();
+        c.fillStyle = "#6e7f96";
+        c.font = "11px ui-monospace,SFMono-Regular,Menlo,monospace";
+        c.textAlign = "left";
+        c.textBaseline = "middle";
+        c.fillText(v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), left + plotW + 8, yy);
+      }
+
+      // Vertical time grid + bottom X labels
+      const labelEvery = Math.max(6, Math.round(totalBars / 8));
+      for (let i = s0; i <= cur.cut; i += labelEvery) {
+        const xx = Math.round(xOf(i)) + 0.5;
+        c.strokeStyle = "#0e1622";
+        c.beginPath(); c.moveTo(xx, top); c.lineTo(xx, macdTop + macdH); c.stroke();
+        c.fillStyle = "#64748b";
+        c.font = "10.5px ui-monospace,SFMono-Regular,Menlo,monospace";
+        c.textAlign = "center";
+        c.textBaseline = "top";
+        c.fillText(fmtTime(cur.bars[i].time), xx, macdTop + macdH + 6);
+      }
+      c.fillStyle = "#64748b";
+      c.font = "10.5px ui-monospace,SFMono-Regular,Menlo,monospace";
+      c.textAlign = "center";
+      c.textBaseline = "top";
+      c.fillText("UTC", fx + zoneW * 0.5, macdTop + macdH + 6);
+
+      // Dashed gold vertical divider for PLAYS TO EXIT
+      c.save();
+      c.strokeStyle = "rgba(212, 175, 55, 0.45)";
+      c.setLineDash([4, 4]);
+      c.beginPath(); c.moveTo(fx, top - 8); c.lineTo(fx, macdTop + macdH); c.stroke();
+      c.restore();
+
+      // Top captions
+      c.fillStyle = "#6e7f96";
+      c.font = "600 11px system-ui";
+      c.textAlign = "left";
+      c.textBaseline = "top";
+      c.fillText("MNQ · " + (cur.timeframe || "5m") + " · decide on the last printed bar", left + 4, 8);
+
+      c.fillStyle = "#a3b1c2";
+      c.font = "700 10.5px system-ui";
+      c.textAlign = "center";
+      c.fillText("PLAYS TO EXIT", fx + zoneW * 0.5, 8);
+
+      // Candlesticks
+      for (let i = s0; i <= shown; i++) {
+        const b = cur.bars[i];
+        const cx = xOf(i);
+        const up = b.close >= b.open;
+        const col = up ? "#10b981" : "#f43f5e";
+        c.strokeStyle = col;
+        c.lineWidth = 1.4;
+        c.beginPath(); c.moveTo(cx, yP(b.high)); c.lineTo(cx, yP(b.low)); c.stroke();
+        const y1 = yP(Math.max(b.open, b.close));
+        const y2 = yP(Math.min(b.open, b.close));
+        c.fillStyle = col;
+        c.fillRect(cx - bw / 2, y1, bw, Math.max(1.8, y2 - y1));
+      }
+
+      // EMA 9 smooth purple line
+      c.strokeStyle = "#a855f7";
+      c.lineWidth = 1.9;
+      c.beginPath();
+      let started = false;
+      for (let i = s0; i <= shown; i++) {
+        const v = cur.ind.ema9[i];
+        if (v == null) continue;
+        const xx = xOf(i), yy = yP(v);
+        if (!started) { c.moveTo(xx, yy); started = true; } else c.lineTo(xx, yy);
+      }
+      c.stroke();
+
+      // EMA 9 tag near last visible bar
+      const lastE9 = cur.ind.ema9[shown];
+      if (lastE9 != null) {
+        c.fillStyle = "#c084fc";
+        c.font = "700 10.5px system-ui";
+        c.textAlign = "left";
+        c.textBaseline = "middle";
+        c.fillText("EMA 9", xOf(shown) + 7, yP(lastE9));
+      }
+
+      // Active decision-bar price dotted line + right-axis pill
+      const lastBar = cur.bars[shown];
+      const lastY = yP(lastBar.close);
+      c.save();
+      c.strokeStyle = "rgba(16, 185, 129, 0.55)";
+      c.setLineDash([2, 3]);
+      c.beginPath(); c.moveTo(xOf(shown), lastY); c.lineTo(left + plotW, lastY); c.stroke();
+      c.restore();
+
+      const pillX = left + plotW + 4, pillW = right - 8, pillH = 20;
+      c.fillStyle = "#0b3b2c";
+      c.strokeStyle = "#10b981";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.roundRect(pillX, lastY - pillH / 2, pillW, pillH, 4);
+      c.fill(); c.stroke();
+      c.fillStyle = "#ecfdf5";
+      c.font = "700 10.5px ui-monospace,SFMono-Regular,Menlo,monospace";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(lastBar.close.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), pillX + pillW / 2, lastY + 0.5);
+
+      // Separator between Price and MACD panes
+      c.strokeStyle = "#152030";
+      c.lineWidth = 1;
+      c.beginPath(); c.moveTo(left, macdTop - 8); c.lineTo(left + plotW, macdTop - 8); c.stroke();
+
+      // MACD (12, 26, 9) pane scale
+      let mMax = 0.001;
+      for (let i = s0; i <= shown; i++) {
+        const mv = cur.ind.macd[i], sv = cur.ind.signal[i], hv = cur.ind.hist[i];
+        if (mv != null) mMax = Math.max(mMax, Math.abs(mv));
+        if (sv != null) mMax = Math.max(mMax, Math.abs(sv));
+        if (hv != null) mMax = Math.max(mMax, Math.abs(hv));
+      }
+      mMax *= 1.18;
+      const yM = (v) => macdTop + ((mMax - v) / (2 * mMax)) * macdH;
+      const zeroY = yM(0);
+
+      // Dashed gold Zero Line + right-axis 0.00 ZERO pill
+      c.save();
+      c.strokeStyle = "rgba(245, 196, 81, 0.58)";
+      c.setLineDash([4, 4]);
+      c.beginPath(); c.moveTo(left, zeroY); c.lineTo(left + plotW, zeroY); c.stroke();
+      c.restore();
+
+      c.fillStyle = "#1b160b";
+      c.strokeStyle = "rgba(245, 196, 81, 0.65)";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.roundRect(pillX, zeroY - 9, pillW, 18, 4);
+      c.fill(); c.stroke();
+      c.fillStyle = "#f9e3a3";
+      c.font = "700 10px ui-monospace,SFMono-Regular,Menlo,monospace";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText("0.00 ZERO", pillX + pillW / 2, zeroY + 0.5);
+
+      // 4-state Histogram
+      const histColors = {
+        "green-up": "#22c55e",
+        "green-fade": "#15803d",
+        "red-down": "#ef4444",
+        "red-fade": "#991b1b"
+      };
+      for (let i = s0; i <= shown; i++) {
+        const hv = cur.ind.hist[i];
+        if (hv == null) continue;
+        const st = E.histState(hv, cur.ind.hist[i - 1]);
+        c.fillStyle = histColors[st] || "#64748b";
+        const yy = yM(hv);
+        const topY = Math.min(yy, zeroY);
+        const barH = Math.max(1.5, Math.abs(yy - zeroY));
+        c.fillRect(xOf(i) - bw * 0.42, topY, Math.max(2, bw * 0.84), barH);
+      }
+
+      // MACD line (cyan) & Signal line (orange)
+      const drawLine = (arr, color) => {
+        c.strokeStyle = color;
+        c.lineWidth = 1.8;
+        c.beginPath();
+        let on = false;
+        for (let i = s0; i <= shown; i++) {
+          const v = arr[i];
+          if (v == null) continue;
+          const xx = xOf(i), yy = yM(v);
+          if (!on) { c.moveTo(xx, yy); on = true; } else c.lineTo(xx, yy);
+        }
+        c.stroke();
+      };
+      drawLine(cur.ind.macd, "#22d3ee");
+      drawLine(cur.ind.signal, "#f59e0b");
+
+      // MACD pane live header
+      const dm = cur.ind.macd[shown], ds = cur.ind.signal[shown], dh = cur.ind.hist[shown];
+      c.font = "700 11px ui-monospace,SFMono-Regular,Menlo,monospace";
+      c.textAlign = "left";
+      c.textBaseline = "top";
+      let hx = left + 4;
+      const hy = macdTop - 2;
+      c.fillStyle = "#f3d999";
+      c.fillText("MACD (12, 26, 9)", hx, hy); hx += 116;
+      if (dm != null) { c.fillStyle = "#22d3ee"; c.fillText(dm.toFixed(2), hx, hy); hx += 48; }
+      if (ds != null) { c.fillStyle = "#f59e0b"; c.fillText(ds.toFixed(2), hx, hy); hx += 48; }
+      if (dh != null) { c.fillStyle = dh >= 0 ? "#22c55e" : "#f43f5e"; c.fillText((dh >= 0 ? "+" : "") + dh.toFixed(2), hx, hy); }
+    }
+
+    /* ---------- Synced CSV Library & Local File Loading ---------- */
+    function loadBars(bars, name) {
+      barsData = bars || [];
+      deck = [];
+      sourceName = name || "MNQ_5m.csv";
+      el("source-label").textContent = sourceName + " · Synced Live Tape";
+      el("source-btn").classList.remove("empty");
+      el("data-pop").hidden = true;
+      el("source-btn").setAttribute("aria-expanded", "false");
+      el("pop-msg").textContent = "";
+      el("empty-msg").textContent = "";
+      deal();
+    }
+
+    async function loadDatasetById(id) {
+      if (!id || !window.TscBacktestStore) return;
+      el("pop-msg").textContent = "Loading synced tape…";
+      el("empty-msg").textContent = "Loading synced tape…";
+      try {
+        const dataset = await window.TscBacktestStore.ensureDataset(id);
+        const candles = window.PriceActionHistory.fromDataset(dataset, true).candles;
+        localStorage.setItem(savedKey, id);
+        loadBars(candles, dataset.filename || dataset.symbol || "MNQ_5m.csv");
+      } catch (e) {
+        const msg = (e && e.message) || "Could not load synced dataset.";
+        el("pop-msg").textContent = msg;
+        el("empty-msg").textContent = msg;
+      }
+    }
+
+    async function loadLocalCsv(file) {
+      if (!file) return;
+      el("pop-msg").textContent = "Reading CSV…";
+      el("empty-msg").textContent = "Reading CSV…";
+      try {
+        const candles = await window.PriceActionHistory.readCandles(file);
+        loadBars(candles, file.name || "Local_5m.csv");
+      } catch (e) {
+        const msg = (e && e.message) || "Could not read CSV file.";
+        el("pop-msg").textContent = msg;
+        el("empty-msg").textContent = msg;
+      }
+    }
+
+    async function refreshLibrary(autoLoad) {
+      const token = epoch;
+      const selects = [el("saved"), el("empty-saved")];
+      try {
+        const store = window.TscBacktestStore;
+        if (!store) throw new Error("No synced store");
+        const rows = await store.libraryDatasets();
+        if (token !== epoch) return;
+        const previous = localStorage.getItem(savedKey);
+        let bestId = "";
+        for (const sel of selects) {
+          sel.replaceChildren(new Option("Choose synced 5m dataset", ""));
+          for (const row of rows) {
+            if (Number(row.barMs) > 300000) continue;
+            const opt = new Option(row.filename || row.symbol || row.id, row.id);
+            opt.disabled = !row.onDevice && (store.datasetAvailability(row) !== "cloud" || !store.isSignedIn());
+            sel.add(opt);
+            if (!opt.disabled && !bestId) bestId = row.id;
+            if (!opt.disabled && row.id === previous) bestId = row.id;
+          }
+          if (bestId) sel.value = bestId;
+        }
+        if (autoLoad && bestId && !barsData.length) {
+          await loadDatasetById(bestId);
+        } else if (!barsData.length) {
+          el("source-label").textContent = "No Synced CSV Loaded";
+          el("source-btn").classList.add("empty");
+        }
+      } catch {
+        for (const sel of selects) sel.replaceChildren(new Option("No synced datasets yet", ""));
+        if (!barsData.length) {
+          el("source-label").textContent = "Load MNQ 5m CSV";
+          el("source-btn").classList.add("empty");
+        }
+      }
+    }
+
+    /* ---------- Wiring ---------- */
+    el("chips").addEventListener("click", (ev) => {
+      const btn = ev.target.closest(".chip");
+      if (btn && !btn.disabled) selectWager(Number(btn.dataset.v));
+    });
+    el("btn-long").onclick = () => call("long");
+    el("btn-notrade").onclick = () => call("notrade");
+    el("btn-short").onclick = () => call("short");
+    el("btn-fold").onclick = () => fold();
+    el("next").onclick = () => deal();
+    el("canvas").onclick = () => { if (phase === "reveal") skipAnim = true; };
+
+    el("source-btn").onclick = () => {
+      const pop = el("data-pop");
+      pop.hidden = !pop.hidden;
+      el("source-btn").setAttribute("aria-expanded", String(!pop.hidden));
+    };
+    document.addEventListener("click", (ev) => {
+      const pop = el("data-pop");
+      if (!pop.hidden && !pop.contains(ev.target) && !el("source-btn").contains(ev.target)) {
+        pop.hidden = true;
+        el("source-btn").setAttribute("aria-expanded", "false");
+      }
+    });
+
+    el("load-saved").onclick = () => loadDatasetById(el("saved").value);
+    el("empty-load").onclick = () => loadDatasetById(el("empty-saved").value);
+    el("file").onchange = (ev) => loadLocalCsv(ev.target.files[0]);
+    el("empty-file").onchange = (ev) => loadLocalCsv(ev.target.files[0]);
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.repeat || ev.target.matches("input,textarea,select,[contenteditable]")) return;
+      const k = ev.key.toLowerCase();
+      if (phase === "ask") {
+        if (k === "1") call("long");
+        else if (k === "2") call("notrade");
+        else if (k === "3") call("short");
+        else if (k === "x" || k === "4") fold();
+      } else if (phase === "reveal" && k === " ") {
+        ev.preventDefault();
+        skipAnim = true;
+      } else if (phase === "done" && (ev.key === "Enter" || k === " ")) {
+        ev.preventDefault();
+        deal();
+      }
+    });
+
+    window.addEventListener("resize", draw);
+
+    async function connect(user, client) {
+      authId = user && user.id ? user.id : "guest";
+      cloud = user && client ? client : null;
+      epoch++;
+      if (wallet()) wallet().setUser(user && user.id ? user.id : null);
+      loadStats();
+      renderCredits();
+      renderHud();
+      await refreshLibrary(true);
+    }
+
+    document.addEventListener("tsc-auth", (ev) => connect(ev.detail.user, ev.detail.client));
+    window.addEventListener("tsc-credits", renderCredits);
+    if (wallet()) wallet().onChange(renderCredits);
+    window.addEventListener("DOMContentLoaded", () => {
+      loadStats();
+      renderCredits();
+      renderHud();
+      refreshLibrary(true);
+      if (window.TscBacktestStore && window.TscBacktestStore.onChange) {
+        window.TscBacktestStore.onChange(() => refreshLibrary(!barsData.length));
+      }
+    });
+    setTimeout(() => { if (authId === null) connect(null, null); }, 1400);
+
+    // Deterministic test & screenshot verification hook
+    window.MacdTrainerUI = {
+      load: loadBars,
+      deal,
+      call,
+      fold,
+      selectWager,
+      setDemoState(opts) {
+        if (!opts) return;
+        if (Number.isInteger(opts.streak)) streak = opts.streak;
+        if (E.WAGERS.includes(Number(opts.wager))) wager = Number(opts.wager);
+        renderHud();
+        renderCredits();
+        draw();
+      },
+      getState() {
+        return { phase, wager, streak, bestStreak, handsPlayed, wins, folds, sourceName, hand: cur, credits: wholeCredits(), half: getHalf() };
+      }
+    };
+  })();
+  </script>
+</body>
+</html>
