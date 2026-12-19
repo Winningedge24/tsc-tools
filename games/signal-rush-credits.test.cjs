@@ -162,7 +162,7 @@ test('spend (future store) refuses to overspend', () => {
 const html = fs.readFileSync(path.join(__dirname, 'signal-rush.html'), 'utf8');
 const simSrc = html.slice(html.indexOf('function averages('), html.indexOf('function renderStats('));
 function simulate(chart, pick, rules) {
-  return new Function('chart', 'pick', 'rules', simSrc + '\nreturn simulate(chart,pick,rules);')(chart, pick, rules);
+  return new Function('chart', 'pick', 'rules', 'desktop', simSrc + '\nreturn simulate(chart,pick,rules);')(chart, pick, rules, false);
 }
 function longChart() {
   // Prices in quarter points internally (x4). Flat history, then long entry at EMA, then rise.
