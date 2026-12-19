@@ -340,3 +340,25 @@ body.jw-desktop-grid .jw-account-control label { position:absolute; width:1px; h
 .jw-import-route label {flex:1;min-width:0;overflow-wrap:anywhere;}
 .tool .jw-import-route select {width:47%;max-width:230px;min-height:36px;}
 @media(max-width:540px){.jw-import-route{flex-wrap:wrap}.tool .jw-import-route select{width:100%;max-width:none}.jw-import-inbox-row{flex-wrap:wrap}.jw-import-inbox-row>div{flex-basis:100%;}}
+
+/* Native dialogs need explicit centering because the shared CSS reset removes
+   the user-agent dialog margins. Avoid repeated SVG arrows from theme rules. */
+@media (min-width:769px) {
+  body[data-page="journal"] :is(#smart-import-dialog,#csv-dialog) {
+    position:fixed;inset:0;margin:auto!important;height:fit-content;
+    width:min(760px,calc(100vw - 40px));max-width:calc(100vw - 40px);
+    max-height:calc(100dvh - 40px);border-radius:12px;
+  }
+}
+body[data-page="journal"] .jw-import-route select {
+  background-repeat:no-repeat!important;
+  background-position:right 10px center!important;
+  background-size:12px 8px!important;
+  padding:8px 28px 8px 10px;font-size:13px;
+}
+body[data-page="journal"] .jw-import-toggle input[type="checkbox"] {
+  appearance:auto!important;-webkit-appearance:auto!important;
+  background:revert!important;padding:0!important;
+  width:16px!important;height:16px!important;min-width:16px;accent-color:var(--accent)!important;
+}
+body[data-page="journal"] #csv-dialog #tp-csv-topstepx {display:none!important;}

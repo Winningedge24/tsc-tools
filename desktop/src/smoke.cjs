@@ -159,6 +159,15 @@ async function run({app,workspace,openReplay,service,init}){
     [['csv-route-0','topstep'],['csv-route-1','apex']].forEach(([id,value])=>{let s=document.getElementById(id);s.value=value;s.dispatchEvent(new Event('change',{bubbles:true}));});
   })()`);
   await wait(workspace,"!document.getElementById('csv-save').disabled && document.getElementById('csv-preview-summary').textContent.includes('2 new trades')");
+  const importLayout=await workspace.webContents.executeJavaScript(`(()=>{
+    const dialog=document.getElementById('csv-dialog').getBoundingClientRect();
+    const select=getComputedStyle(document.getElementById('csv-route-0'));
+    const checkbox=getComputedStyle(document.getElementById('csv-remember'));
+    return {centered:Math.abs(dialog.left+dialog.width/2-innerWidth/2)<20 && Math.abs(dialog.top+dialog.height/2-innerHeight/2)<20,arrow:select.backgroundRepeat,checkbox:checkbox.appearance};
+  })()`);
+  assert(importLayout.centered,'Account routing dialog must be centered');
+  assert.equal(importLayout.arrow,'no-repeat','Select arrow must not tile');
+  assert.equal(importLayout.checkbox,'auto','Checkbox must show its checked state');
   await capture(workspace,'08-journal-account-routing');
   await workspace.webContents.executeJavaScript("document.getElementById('csv-save').click()");
   await wait(workspace,"window.tscTradePortal.journalDownloads.status().then(x=>x.pending.length===0 && JSON.parse(localStorage.getItem('tsc-journal-account-v1:topstep')).trades.length===1)");
@@ -178,7 +187,7 @@ async function run({app,workspace,openReplay,service,init}){
     return {optedOut:true,mappingRequired:true,topstep:read('topstep'),apex:read('apex'),lucid:read('lucid'),unlabelledPending:x.pending.length,enabled:x.enabled};
   })()`);
   assert.deepEqual(smartImport,{optedOut:true,mappingRequired:true,topstep:2,apex:1,lucid:5,unlabelledPending:1,enabled:true});
-  await fs.writeFile(path.join(out,'journal-check.json'),JSON.stringify({status:'passed',localInsights:true,aiDisabled:true,frame,overview,interactions,accountIsolation,smartImport},null,2));
+  await fs.writeFile(path.join(out,'journal-check.json'),JSON.stringify({status:'passed',localInsights:true,aiDisabled:true,frame,overview,interactions,accountIsolation,smartImport,importLayout},null,2));
   const replay=openReplay();
   await wait(replay,"document.readyState === 'complete' && !!window.tscNativeReplay && !!document.getElementById('create-open')");
   await replay.webContents.executeJavaScript("document.getElementById('create-open').click()");
