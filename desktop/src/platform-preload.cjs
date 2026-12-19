@@ -15,6 +15,9 @@ const { ipcRenderer, contextBridge } = require('electron');
 })();
 contextBridge.exposeInMainWorld('tscTradePortal', Object.freeze({
   openTopstepX: () => ipcRenderer.invoke('tsc:platform-open-topstepx'),
+  dojo: Object.freeze({
+    fetchMeta: url => ipcRenderer.invoke('tsc:dojo-fetch-meta', typeof url === 'string' ? url.slice(0, 2048) : '')
+  }),
   journalDownloads: Object.freeze({
     status: () => ipcRenderer.invoke('tsc:journal-downloads-status'),
     setEnabled: enabled => ipcRenderer.invoke('tsc:journal-downloads-enable', enabled === true),
