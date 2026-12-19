@@ -92,6 +92,21 @@ html:not(.tsc-desktop) #rush .rush-tpsl-pill{display:none}
 #rush .lb-empty{padding:18px 16px;color:#a5a9d6;font-size:13.5px;background:#0e1124}
 #rush .lb-foot{padding:9px 16px;color:#8d92bb;font-size:12px;border-top:1px solid rgba(139,92,246,.16);background:#0e1124}
 html:not(.tsc-desktop) #rush-leaderboard{display:none}
+#rush .rush-sound-toggle{margin-left:auto;padding:6px 13px;border-radius:999px;font:700 12.5px system-ui;background:#0d0f1e;color:#cfd6ff;border:1px solid rgba(94,234,212,.38);box-shadow:inset 0 0 0 1px rgba(139,92,246,.18);cursor:pointer}
+#rush .rush-sound-toggle:hover:enabled{transform:none;border-color:#5eead4;color:#eef2ff;background:#12152a}
+#rush .rush-sound-toggle[aria-pressed="false"]{color:#9ea3cf;border-color:rgba(139,92,246,.4)}
+#rush .rush-pnl{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:14px;background:#0d0f1e;border:1px solid rgba(139,92,246,.28);color:#c9cdee;font:600 13.5px system-ui}
+#rush .rush-pnl .rush-pnl-title{font-weight:800;color:#e3e5f7;letter-spacing:.2px}
+#rush .rush-pnl b{font-weight:800}
+#rush .rush-pnl .pnl-won{color:#50efba}
+#rush .rush-pnl .pnl-lost{color:#ff8899}
+#rush .rush-pnl .pnl-net.pos{color:#50efba}
+#rush .rush-pnl .pnl-net.neg{color:#ff8899}
+#rush .rush-pnl .pnl-net.flat{color:#c9cdee}
+#rush .rush-pnl .pnl-sep{color:#4b4f78}
+#rush .rush-pnl .pnl-wl{color:#a5a9d6}
+#rush .rush-pnl-reset{margin-left:auto;padding:5px 12px;border-radius:999px;font:700 12px system-ui;background:#13172d;color:#c9cdee;border:1px solid rgba(139,92,246,.45)}
+#rush .rush-pnl-reset:hover:enabled{transform:none;background:#181c36;border-color:#a78bfa;color:#e3e5f7}
 </style><script defer src="history.js?v=11"></script></head>
 <body data-page="games">
   <a class="skip" href="#content">Skip to content</a>
@@ -135,7 +150,7 @@ html:not(.tsc-desktop) #rush-leaderboard{display:none}
   </header>
   <div class="nav-backdrop" id="nav-backdrop" hidden></div>
   <main class="wrap" id="content"><div id="rush"><div class="arena">
-<div class="row"><a href="./">← All games</a><small id="rush-mode">Connecting…</small><span class="rush-tpsl-pill" id="rush-tpsl-pill" title="Fixed take profit and stop loss for every trade">🔒 <b>25 pt TP / 25 pt SL</b> · 1:1</span></div>
+<div class="row"><a href="./">← All games</a><small id="rush-mode">Connecting…</small><span class="rush-tpsl-pill" id="rush-tpsl-pill" title="Fixed take profit and stop loss for every trade">🔒 <b>25 pt TP / 50 pt SL</b> · 1:2</span></div>
 <div class="row"><h1>TSC <em>Arcade</em></h1><div class="numbers">
 <b>Score <span id="rush-score">0</span></b><b>Credits ✦ <span id="rush-credits">0</span></b><b>🔥 <span id="rush-streak">0</span></b></div></div>
 <section id="rush-intro">
@@ -149,8 +164,8 @@ html:not(.tsc-desktop) #rush-leaderboard{display:none}
 <button id="rush-play" disabled>▶　Play</button>
 <small>Account scoring sends each played 48-bar window to TSC.</small>
 </section><section id="rush-panel" hidden>
-<div class="row"><button id="rush-menu">‹ Menu</button><strong>Noise or Trend? · EMA 9</strong><em id="rush-award"></em></div>
-<div class="screen"><div class="row"><small><span id="rush-time"></span>　 <span style="color:#bf9dff">━ EMA 9</span></small><em id="rush-status">Loading</em></div>
+<div class="row"><button id="rush-menu">‹ Menu</button><strong>Noise or Trend? · EMA 9</strong><em id="rush-award"></em><button type="button" class="rush-sound-toggle" id="rush-sound" aria-pressed="true" title="Mute Signal Rush sounds">♪ Sound on</button></div>
+<div class="rush-pnl" id="rush-pnl" aria-live="polite" title="Theoretical points from trades that hit TP or SL, using each round's TP / SL"><span class="rush-pnl-title">Theoretical P&amp;L</span><span>Won <b class="pnl-won" id="rush-pnl-won">+0 pts</b></span><span class="pnl-sep">·</span><span>Lost <b class="pnl-lost" id="rush-pnl-lost">−0 pts</b></span><span class="pnl-sep">·</span><span>Net <b class="pnl-net flat" id="rush-pnl-net">+0 pts (+$0 · 1 MNQ)</b></span><span class="pnl-sep">·</span><span class="pnl-wl" id="rush-pnl-wl">0W–0L</span><button type="button" class="rush-pnl-reset" id="rush-pnl-reset" title="Reset theoretical P&amp;L">Reset</button></div><div class="screen"><div class="row"><small><span id="rush-time"></span>　 <span style="color:#bf9dff">━ EMA 9</span></small><em id="rush-status">Loading</em></div>
 <canvas id="rush-chart" aria-label="Candlesticks with the nine-period EMA"></canvas></div>
 <div class="pick"><button disabled class="rush-choice" value="1">↗ Uptrend<small>1 · Long</small></button><button disabled class="rush-choice" value="0">≈ Noise<small>2 · Stay out</small></button><button disabled class="rush-choice" value="-1">↘ Downtrend<small>3 · Short</small></button><button disabled type="button" class="rush-skip" id="rush-skip" title="Skip this chart for 0 credits (4 or X)">⊘ Skip<small>4 · 0 credits</small></button></div>
 <div class="coach row" aria-live="polite"><span style="font-size:30px">🦝</span><div><strong id="rush-title">Bandit · Your coach</strong><p id="rush-coach">Preparing the chart…</p></div><button disabled id="rush-hint">✧ Hint</button><button hidden id="rush-next">Next chart →</button></div>
@@ -160,8 +175,8 @@ html:not(.tsc-desktop) #rush-leaderboard{display:none}
 <table class="lb-table"><thead><tr><th scope="col">Rank</th><th scope="col">Trader</th><th scope="col" class="num">Credits</th><th scope="col" class="num">Wins</th><th scope="col" class="num">Win rate</th></tr></thead><tbody id="rush-lb-body"></tbody></table>
 <div class="lb-empty" id="rush-lb-empty" hidden></div><div class="lb-foot" id="rush-lb-foot"></div></section>
 <details><summary>Scoring &amp; trade rules · Best streak <span id="rush-best">0</span></summary>
-<p>Read 36 candles, then reveal what happens next. In the desktop app, Long and Short trades keep playing until the 25 pt TP or 25 pt SL is hit, and Noise reveals the next 12 bars. A correct read scores 100 points and one credit. A winning trade earns another 50 points and one credit. Practice credits stay on this device and are shared across the desktop app. In the desktop app, a wrong read loses 5 credits (or whatever is left, down to 0), and those credits return to the coin bank. Account credits share a global supply of 121,626.</p>
-<p>Gold dots mark local highs and lows. Uptrend looks for a long at the previous EMA from above. Downtrend looks for a short from below. Noise skips the trade. In the desktop app, the target and stop are fixed at 25 points each (1:1), so every trade risks 25 points to make 25. If both are touched in one bar the stop takes priority. On the entry candle a target requires a confirming close.</p>
+<p>Read 36 candles, then reveal what happens next. In the desktop app, Long and Short trades keep playing until the 25 pt TP or 50 pt SL is hit, and Noise reveals the next 12 bars. A correct read scores 100 points and one credit. A winning trade earns another 50 points and one credit. Practice credits stay on this device and are shared across the desktop app. In the desktop app, a wrong read loses 5 credits (or whatever is left, down to 0), and those credits return to the coin bank. Account credits share a global supply of 121,626.</p>
+<p>Gold dots mark local highs and lows. Uptrend looks for a long at the previous EMA from above. Downtrend looks for a short from below. Noise skips the trade. In the desktop app, the target and stop are fixed at 25 pt TP / 50 pt SL (1:2), so every trade risks 50 points to make 25. If both are touched in one bar the stop takes priority. On the entry candle a target requires a confirming close.</p>
 <p>Trade win rate uses wins divided by wins plus losses. Open trades and missed entries are excluded. Accuracy measures all chart reads. Historical replay excludes fees and slippage. Each account scores a start time once.</p></details>
 </div></div></main>
 <script>
@@ -178,11 +193,11 @@ let stats=initial(), chart, cloud, key, ready=false, epoch=0, authId, frame, rev
 let data=[],pool=[],source='';
 const desktop=document.documentElement.classList.contains('tsc-desktop');window.__desk=desktop;
 const wallet=()=>desktop?window.TscCredits:null;
-// Fixed beginner rules in the desktop app: 25 pt TP / 25 pt SL (1:1). No custom TP/SL settings.
+// Fixed beginner rules in the desktop app: 25 pt TP / 50 pt SL (1:2). No custom TP/SL settings.
 // Any stale custom TP/SL saved under the old key is removed and ignored.
-const RUSH_FIXED_TP=25,RUSH_FIXED_SL=25,WEB_TP_SL=8,LEGACY_TPSL_KEY='tsc-rush-tpsl-v1';
+const RUSH_FIXED_TP=25,RUSH_FIXED_SL=50,WEB_TP_SL=8,LEGACY_TPSL_KEY='tsc-rush-tpsl-v1';
 if(desktop)try{localStorage.removeItem(LEGACY_TPSL_KEY)}catch{}
-// Desktop trades play forward until +25 TP or -25 SL is hit (safety cap: 240 future bars or a session gap).
+// Desktop trades play forward until +25 TP or -50 SL is hit (safety cap: 240 future bars or a session gap).
 const RUSH_FORWARD=240;
 const tpsl=Object.freeze(desktop?{tp:RUSH_FIXED_TP,sl:RUSH_FIXED_SL}:{tp:WEB_TP_SL,sl:WEB_TP_SL});
 // Desktop chart-quality filter: only deal readable 36-bar setups.
@@ -194,6 +209,33 @@ function chartQuality(setup,marks){
  if(maxBar>RUSH_WICK_SHARE*range||maxBar>RUSH_WICK_MEDIAN_MULT*median)return 'freak-wick';
  const need=Math.max(RUSH_TIE_MIN,RUSH_TIE_SHARE*range);
  if(marks&&marks.length===4&&(Math.abs(marks[1].price-marks[0].price)<need||Math.abs(marks[3].price-marks[2].price)<need))return 'thin-tie';
+ return 'ok';
+}
+// Desktop trend-agreement filter: an older Lower High + Lower Low (or Higher High + Higher Low) can be stale by bar 36.
+// A labeled trend is only dealt while EMA 9, the recent closes, and the swing structure still agree with it.
+// Scoring of accepted charts is unchanged; contradictory charts are simply not dealt (relaxedQuality still falls back for tiny CSVs).
+const RUSH_EMA_SLOPE_BARS=5,RUSH_TAIL_BARS=5,RUSH_TAIL_WRONG=3,RUSH_MAX_RETRACE=0.7,RUSH_STALE_DOT_BAR=20,RUSH_STALE_MOVE=0.2,RUSH_REVERSAL_BARS=8;
+function trendAgreement(setup,marks){
+ if(!marks||marks.length!==4||setup.length<36)return 'ok';
+ const h=marks[1].price-marks[0].price,l=marks[3].price-marks[2].price;
+ let trend=h>0&&l>0?1:h<0&&l<0?-1:0;
+ if(!trend)return 'ok';
+ const pivot=marks[trend>0?3:1];
+ if(trend*(setup[35].close-pivot.price)<0)return 'ok'; // already scored as Noise (broken swing)
+ const closes=setup.map(b=>b.close),ema=[closes[0]];
+ for(let i=1;i<closes.length;i++)ema.push(.8*ema[i-1]+.2*closes[i]);
+ // 1. EMA 9 slope into bar 36 must agree with the labeled trend.
+ if(trend*(ema[35]-ema[35-RUSH_EMA_SLOPE_BARS])<=0)return 'ema-slope';
+ // 2. The recent tail must not be living on the wrong side of EMA 9 (a brief pullback to the EMA is fine).
+ let wrong=0;for(let i=36-RUSH_TAIL_BARS;i<36;i++)if(trend*(setup[i].close-ema[i])<0)wrong++;
+ if(wrong>=RUSH_TAIL_WRONG&&trend*(setup[35].close-ema[35])<0)return 'ema-side';
+ // 3a. Active structure: bar 36 must not have retraced most of the way back from the latest trend extreme to the invalidation pivot.
+ const extreme=trend>0?marks[1].price:marks[3].price,leg=Math.abs(extreme-pivot.price);
+ if(leg>0&&trend*(extreme-setup[35].close)/leg>RUSH_MAX_RETRACE)return 'deep-retrace';
+ // 3b. Stale swing dots (latest dot left of bar 20) plus a strong move against the trend over the last 8 bars.
+ const range=Math.max(...setup.map(b=>b.high))-Math.min(...setup.map(b=>b.low));
+ const latestDot=Math.max(...marks.map(m=>m.bar));
+ if(latestDot<RUSH_STALE_DOT_BAR&&trend*(setup[35].close-setup[35-RUSH_REVERSAL_BARS].close)<-RUSH_STALE_MOVE*range)return 'stale-reversal';
  return 'ok';
 }
 let relaxedQuality=false;
@@ -213,6 +255,8 @@ function nextChart(){
    if(marks.length!==4||answer==='impulse')continue;
    // Quality filter (desktop). If a small CSV has no setup that passes, relax it rather than run out of charts.
    if(desktop&&!relaxedQuality&&chartQuality(bars.slice(0,36),marks)!=='ok')continue;
+   // Trend-agreement filter (desktop): drop labeled trends that the recent EMA 9 / price action contradicts (see trendAgreement).
+   if(desktop&&!relaxedQuality&&trendAgreement(bars.slice(0,36),marks)!=='ok')continue;
    const h=marks[1].price-marks[0].price,l=marks[3].price-marks[2].price;
    let trend=h>0&&l>0?1:h<0&&l<0?-1:0,broken=false;
    const swingTrend=trend;
@@ -228,7 +272,7 @@ function nextChart(){
      while(end<data.length&&end<start+36+RUSH_FORWARD&&data[end].time-data[end-1].time===300000)end++;
      bars=data.slice(start,end);
      const prices=bars.map(b=>b.close*4);
-     // Only deal setups where a Long and a Short entry (if either triggers) both reach +25 TP or -25 SL on the tape.
+     // Only deal setups where a Long and a Short entry (if either triggers) both reach +25 TP or -50 SL on the tape.
      if(trend&&[1,-1].some(side=>simulate({prices,trend,bars},side).outcome==='open'))continue;
      return {bars,marks,trend,swingTrend,broken,prices,setupStart:start};
    }
@@ -326,6 +370,88 @@ function draw(){
    }
  }
 }
+// Signal Rush sounds: synthesized Web Audio micro-SFX, no audio files. Mute choice persists in localStorage.
+const RUSH_SOUND_KEY='tsc-rush-sound-v1';
+let rushSoundOn=true;try{rushSoundOn=localStorage.getItem(RUSH_SOUND_KEY)!=='off'}catch{}
+let rushAudio=null;
+function rushCtx(){
+ if(!rushSoundOn)return null;
+ try{
+   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+   if(!rushAudio)rushAudio=new AC();
+   if(rushAudio.state==='suspended')rushAudio.resume().catch(()=>{});
+   return rushAudio;
+ }catch{return null}
+}
+function rushTone(ac,dest,{freq,to=freq,type='sine',at=0,dur=.18,gain=.12,attack=.006}){
+ const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();
+ o.type=type;o.frequency.setValueAtTime(freq,t);if(to!==freq)o.frequency.exponentialRampToValueAtTime(to,t+dur);
+ g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(gain,t+attack);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+ o.connect(g);g.connect(dest);o.start(t);o.stop(t+dur+.05);
+}
+function rushBus(ac,{cutoff=6000,delay=0}={}){
+ const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=cutoff;f.connect(ac.destination);
+ if(delay){const d=ac.createDelay(),fb=ac.createGain(),wet=ac.createGain();d.delayTime.value=delay;fb.gain.value=.28;wet.gain.value=.22;f.connect(d);d.connect(fb);fb.connect(d);d.connect(wet);wet.connect(ac.destination)}
+ return f;
+}
+function rushSfx(kind,streak=0){
+ const ac=rushCtx();if(!ac)return;
+ try{
+   if(kind==='pick'){const b=rushBus(ac,{cutoff:3200});rushTone(ac,b,{freq:1250,to:820,type:'triangle',dur:.055,gain:.07,attack:.002});return}
+   if(kind==='neutral'){const b=rushBus(ac,{cutoff:7000,delay:.14});rushTone(ac,b,{freq:1568,type:'sine',dur:.16,gain:.08});rushTone(ac,b,{freq:2349,type:'sine',at:.045,dur:.2,gain:.045});return}
+   if(kind==='loss'){const b=rushBus(ac,{cutoff:900});rushTone(ac,b,{freq:150,to:62,type:'sine',dur:.32,gain:.22,attack:.004});rushTone(ac,b,{freq:300,to:140,type:'triangle',dur:.12,gain:.05,attack:.003});return}
+   if(kind==='win'){
+     const b=rushBus(ac,{cutoff:8000,delay:.17}),lift=Math.min(Math.max(streak-1,0),6);
+     const chord=[523.25,659.25,783.99,1046.5].slice(0,3+Math.min(lift,1)+(lift>=4?0:0));
+     if(lift>=2)chord.push(1318.5);if(lift>=5)chord.push(1567.98);
+     const ratio=Math.pow(2,lift/24);
+     chord.forEach((f,i)=>rushTone(ac,b,{freq:f*ratio,type:i<2?'triangle':'sine',at:i*.055,dur:.34+i*.05,gain:.085-i*.008}));
+     rushTone(ac,b,{freq:261.63*ratio,type:'sine',dur:.3,gain:.06});
+   }
+ }catch{}
+}
+function renderSoundToggle(){
+ const b=el('sound');if(!b)return;
+ b.setAttribute('aria-pressed',String(rushSoundOn));
+ b.textContent=rushSoundOn?'♪ Sound on':'🔇 Muted';
+ b.title=rushSoundOn?'Mute Signal Rush sounds':'Unmute Signal Rush sounds';
+}
+if(el('sound')){renderSoundToggle();el('sound').onclick=()=>{rushSoundOn=!rushSoundOn;try{localStorage.setItem(RUSH_SOUND_KEY,rushSoundOn?'on':'off')}catch{}renderSoundToggle();if(rushSoundOn)rushSfx('pick')}}
+// Theoretical P&L (win vs loss): sums the TP points won and SL points lost by trades that actually resolved.
+// Noise, Skip, No entry and unresolved trades are not trades and never count. Persisted locally; Reset clears it.
+const RUSH_PNL_KEY='tsc-rush-pnl-v1',RUSH_MNQ_USD_PER_POINT=2;
+const pnlZero=()=>({wonPts:0,lostPts:0,wins:0,losses:0});
+function pnlLoad(){
+ try{const v=JSON.parse(localStorage.getItem(RUSH_PNL_KEY)||'null');if(v&&['wonPts','lostPts','wins','losses'].every(k=>Number.isFinite(v[k])&&v[k]>=0))return {wonPts:v.wonPts,lostPts:v.lostPts,wins:v.wins,losses:v.losses}}catch{}
+ return pnlZero();
+}
+let pnl=pnlLoad();
+function pnlSave(){try{localStorage.setItem(RUSH_PNL_KEY,JSON.stringify(pnl))}catch{}}
+// Returns the signed points (+TP / -SL) a finished round adds, or 0 when it is not a resolved trade.
+function pnlTradePoints(res,rules){
+ if(!res||res.repeat||(res.outcome!=='win'&&res.outcome!=='loss'))return 0;
+ const r=(res.tp&&res.sl)?res:{tp:rules.tp,sl:rules.sl};
+ return res.outcome==='win'?Math.abs(Number(r.tp)):Math.abs(Number(r.sl));
+}
+function pnlRecord(res,rules=chart&&chart.rules||tpsl){
+ const pts=pnlTradePoints(res,rules);
+ if(!pts)return false;
+ if(res.outcome==='win'){pnl.wonPts+=pts;pnl.wins++}else{pnl.lostPts+=pts;pnl.losses++}
+ pnlSave();renderPnl();return true;
+}
+const pnlSign=n=>n<0?'−':'+';const pnlNum=n=>Number.isInteger(n)?String(n):n.toFixed(2).replace(/\.?0+$/,'');
+function renderPnl(){
+ if(!el('pnl'))return;
+ const net=pnl.wonPts-pnl.lostPts,usd=net*RUSH_MNQ_USD_PER_POINT,sign=n=>n>0?'+':n<0?'−':'';
+ el('pnl-won').textContent='+'+pnlNum(pnl.wonPts)+' pts';
+ el('pnl-lost').textContent='−'+pnlNum(pnl.lostPts)+' pts';
+ const n=el('pnl-net');
+ n.textContent=(net>0?'+':net<0?'−':'+')+pnlNum(Math.abs(net))+' pts ('+pnlSign(usd)+'$'+pnlNum(Math.abs(usd))+' · 1 MNQ)';
+ n.className='pnl-net '+(net>0?'pos':net<0?'neg':'flat');
+ el('pnl-wl').textContent=pnl.wins+'W–'+pnl.losses+'L';
+}
+if(el('pnl-reset'))el('pnl-reset').onclick=()=>{pnl=pnlZero();pnlSave();renderPnl()};
+renderPnl();
 function lock(value){
  ready=!value;
  choices.forEach(b=>b.disabled=value);
@@ -385,7 +511,9 @@ function finish(){
  const rr=result.tp&&result.sl?(result.tp/result.sl):1,rrText=(Math.round(rr*100)/100)+'R';
  const outcomeText={win:'Target hit · +'+rrText,loss:'Stop hit · −1R',open:desktop?'Unresolved · tape ended before TP / SL':'Unresolved after 12 bars',none:'No entry'}[outcome];
  el('coach').textContent=explanation+' '+(result.entry!=null?(pick>0?'Long':'Short')+' at '+fmt(result.entry)+'. ':'')+outcomeText+'.';
- el('status').textContent=result.repeat?'Replay · already scored':outcomeText;el('next').hidden=false;refreshStats().catch(()=>{});el('hint').hidden=true;window.rushLeaderboard?.();
+ el('status').textContent=result.repeat?'Replay · already scored':outcomeText;
+ if(!result.repeat)rushSfx(!correct?'loss':trend===0||outcome==='none'?'neutral':'win',stats.streak);
+ if(!result.repeat)pnlRecord(result);el('next').hidden=false;refreshStats().catch(()=>{});el('hint').hidden=true;window.rushLeaderboard?.();
 }
 let rushV3=null;
 // Chart used for local replays: v2-scored desktop rounds only saw the first 12 future bars.
@@ -553,11 +681,12 @@ el('menu').onclick=()=>{lock(true);el('panel').hidden=true;el('intro').hidden=fa
 el('next').onclick=()=>{try{start()}catch{pool=[];start()}};
 window.addEventListener('DOMContentLoaded',()=>{library();window.TscBacktestStore?.onChange(()=>library())});
 el('hint').onclick=()=>{hint=true;draw();el('coach').textContent='Gold dots mark turning points. Compare the last two peaks and the last two dips. Look for agreement.'};
-choices.forEach(b=>b.onclick=()=>answer(Number(b.value)));
+choices.forEach(b=>b.onclick=()=>{if(ready)rushSfx('pick');answer(Number(b.value))});
 if(desktop)document.querySelector('#rush .pick').classList.add('rush-has-skip');
 // Skip: neutral pass before answering. 0 credits, no reward or penalty, no stats/streak change, no server scoring call.
 function skipChart(){
  if(!ready||!desktop||!chart)return;
+ if(typeof rushSfx==='function')rushSfx('neutral');
  lock(true);
  try{start()}catch{pool=[];try{start()}catch(e){el('coach').textContent=e.message||'Could not deal another chart.';lock(false)}}
 }
