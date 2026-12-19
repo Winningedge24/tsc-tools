@@ -18,18 +18,21 @@ const CONTENT_TYPES = {
   '.webp': 'image/webp',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
+  '.mp3': 'audio/mpeg',
 };
 
 function validMagic(path, bytes) {
   if (path.endsWith('.webp')) return bytes.toString('ascii', 8, 12) === 'WEBP';
   if (path.endsWith('.mp4')) return bytes.toString('ascii', 4, 8) === 'ftyp';
   if (path.endsWith('.webm')) return bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
+  // MP3: an ID3v2 tag or a raw MPEG audio frame sync.
+  if (path.endsWith('.mp3')) return bytes.toString('ascii', 0, 3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
   return false;
 }
 
 const entries = [];
 for (const f of manifest.files) {
-  if (!/^portal\/v[1-9][0-9]*\/(backdrop\.webp|pull\.mp4|pull\.webm)$/.test(f.path)) {
+  if (!/^portal\/v[1-9][0-9]*\/(backdrop\.webp|pull\.mp4|pull\.webm|reveal\.mp3)$/.test(f.path)) {
     throw Error('Invalid portal asset path: ' + f.path);
   }
   const ext = f.path.slice(f.path.lastIndexOf('.'));

@@ -1,30 +1,40 @@
 {
   "version": 2,
-  "title": "The Rift Portal v2 (Full-Body Grab Summoning + Audio)",
-  "climaxSeconds": 4.2,
-  "durationSeconds": 6.04,
+  "title": "The Rift Portal v2 (Full-Body Grab-and-Throw Summoning + White-Flash Reveal + Audio)",
+  "climaxSeconds": 6.5,
+  "durationSeconds": 6.625,
   "files": [
     {
       "path": "portal/v2/backdrop.webp",
       "contentType": "image/webp",
-      "bytes": 153624,
-      "sha256": "2aa7c603016531c55530bc407c8f742f6e237a8760eeaaa5919d511b02d00dd9"
+      "bytes": 135278,
+      "sha256": "d215b6b8fa162087021e493ec5864f60571d52c2fd8cc30433bdc03b3c71b0fb"
     },
     {
       "path": "portal/v2/pull.mp4",
       "contentType": "video/mp4",
-      "bytes": 2166255,
-      "sha256": "95581ba62fd92f9681b2ba6ad8876e1aa5f91fb8103f7367867f18ea73b61a4c",
+      "bytes": 2818094,
+      "sha256": "92997646d3fd33cf963863cdbb378db37a70fb8d9324686935324388b4c8827c",
       "hasAudio": true
     },
     {
       "path": "portal/v2/pull.webm",
       "contentType": "video/webm",
-      "bytes": 2014081,
-      "sha256": "00338a24a0b175468065a529d7a68a28ccbdc82b4754ac8d42ead751bbda658c",
+      "bytes": 2191935,
+      "sha256": "4b25cf9e8ab22710e3752b22b27630cd5b32936b5eea660d2c5eea12db951bcf",
       "hasAudio": true
+    },
+    {
+      "path": "portal/v2/reveal.mp3",
+      "contentType": "audio/mpeg",
+      "bytes": 92780,
+      "sha256": "5c710b011148ea88512d65e2fde326eadea6b5e6b23a0138cb58912c077ec397",
+      "role": "reveal"
     }
   ],
-  "climaxMs": 4200,
-  "hasAudio": true
+  "climaxMs": 6500,
+  "hasAudio": true,
+  "whiteFlash": true,
+  "revealAudio": "portal/v2/reveal.mp3",
+  "revealSound": "Celestial Gacha"
 }

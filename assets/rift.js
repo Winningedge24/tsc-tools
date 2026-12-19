@@ -16,10 +16,10 @@
     return BASE + item.id + "/v" + item.asset_version + "/" + kind + ".webp";
   }
   var PORTAL_VERSION = 2;
-  // Clenched-fist cyan shockwave burst in the full-body grab summoning clip.
-  var PORTAL_CLIMAX_SEC = 4.2;
-  var PORTAL_CLIMAX_MS = 4200;
-  var PORTAL_FILES = { backdrop: "backdrop.webp", mp4: "pull.mp4", webm: "pull.webm" };
+  // Grab-and-throw clip: the thrown orb detonates and the screen reaches pure white at 6.5s.
+  var PORTAL_CLIMAX_SEC = 6.5;
+  var PORTAL_CLIMAX_MS = 6500;
+  var PORTAL_FILES = { backdrop: "backdrop.webp", mp4: "pull.mp4", webm: "pull.webm", reveal: "reveal.mp3" };
   function portalAsset(kind) {
     var file = PORTAL_FILES[kind];
     return file ? BASE + "portal/v" + PORTAL_VERSION + "/" + file : "";
@@ -169,8 +169,62 @@
     c.connect(ctx.destination);
     return c;
   }
-  // Crisp, shimmering crystalline dark-sci-fi chime for the holographic 1/1 reveal.
+  // Studio Celestial Gacha reveal master (portal/v2/reveal.mp3), preloaded from the portal base URL.
+  // The synthesized chime below only plays if that file cannot load or play.
+  var revealSample = null, revealSampleFailed = false, revealSampleLocal = false, revealSamplePlaying = false, revealSampleGen = 0;
+  function revealSampleEl(win) {
+    try {
+      if (revealSample || !win || typeof win.Audio !== "function") return revealSample;
+      var el = new win.Audio();
+      el.preload = "auto";
+      el.src = portalAsset("reveal");
+      el.addEventListener("error", function () {
+        // Cloud copy unavailable (offline / not yet published): try the bundled local copy once.
+        if (!revealSampleLocal) {
+          revealSampleLocal = true;
+          try { el.src = "../rift-art/" + "portal/v" + PORTAL_VERSION + "/reveal.mp3"; if (typeof el.load === "function") el.load(); return; } catch (_) {}
+        }
+        revealSampleFailed = true;
+      });
+      if (typeof el.load === "function") el.load();
+      revealSample = el;
+    } catch (_) { revealSampleFailed = true; }
+    return revealSample;
+  }
+  function stopRiftRevealSample() {
+    revealSampleGen++;
+    if (!revealSample || !revealSamplePlaying) return;
+    revealSamplePlaying = false;
+    try { revealSample.pause(); revealSample.currentTime = 0; } catch (_) {}
+  }
+  function playRiftRevealSample(win) {
+    var el = revealSampleEl(win);
+    if (!el || revealSampleFailed) return false;
+    try {
+      var gen = ++revealSampleGen;
+      try { el.currentTime = 0; } catch (_) {}
+      el.muted = false; el.volume = 1;
+      revealSamplePlaying = true;
+      var p = el.play();
+      if (p && typeof p.catch === "function") p.catch(function (err) {
+        if (gen !== revealSampleGen) return;
+        revealSamplePlaying = false;
+        // Autoplay blocked: stay silent rather than substituting a different sound.
+        if (err && err.name === "NotAllowedError") return;
+        revealSampleFailed = true;
+        synthRiftRevealChime(win);
+      });
+      return true;
+    } catch (_) { revealSamplePlaying = false; return false; }
+  }
+  // Celestial Gacha reveal sound; falls back to the crystalline synth chime only if the studio file fails.
   function playRiftRevealChime(win, enabled) {
+    if (enabled === false) { stopRiftRevealSample(); return false; }
+    if (playRiftRevealSample(win)) return true;
+    return synthRiftRevealChime(win, enabled);
+  }
+  // Crisp, shimmering crystalline dark-sci-fi chime for the holographic 1/1 reveal.
+  function synthRiftRevealChime(win, enabled) {
     if (enabled === false) return false;
     var ctx = riftAudio(win); if (!ctx) return false;
     try {
@@ -501,6 +555,33 @@
       var portal=$("rift-portal");
       if(portal) portal.classList.remove("is-playing-video");
     }
+    // Celestial Gacha sparkles: 4-point stars bursting from behind the card + drifting diamond motes.
+    function buildCelestialSparkles(){
+      var host=$("rift-celestial-sparkles");
+      if(!host)return;
+      host.textContent="";
+      if(motionReduced())return;
+      var k;
+      for(k=0;k<18;k++){
+        var s=node("i","rift-celestial-star");
+        s.style.setProperty("--angle",(k*20+(k%3)*7)+"deg");
+        s.style.setProperty("--dist",(150+(k*37)%170)+"px");
+        s.style.setProperty("--delay",(0.04+(k%6)*0.035).toFixed(3)+"s");
+        s.style.setProperty("--size",(10+(k*5)%14)+"px");
+        s.style.setProperty("--tone",k%3===0?"#fde9b0":k%3===1?"#a5f3fc":"#d8b4fe");
+        host.appendChild(s);
+      }
+      for(k=0;k<22;k++){
+        var m=node("i","rift-celestial-mote");
+        m.style.setProperty("--mx",(-46+(k*29)%92)+"%");
+        m.style.setProperty("--my",(-44+(k*17)%88)+"%");
+        m.style.setProperty("--delay",(0.35+(k%7)*0.16).toFixed(2)+"s");
+        m.style.setProperty("--dur",(2.2+(k%5)*0.35).toFixed(2)+"s");
+        m.style.setProperty("--drift",(-18+(k*11)%36)+"px");
+        m.style.setProperty("--tone",k%2?"#a5f3fc":"#e9d5ff");
+        host.appendChild(m);
+      }
+    }
     function populateHoloCard(item,isPreview){
       var isP=isPfp(item);
       var badge=$("rift-holo-badge");
@@ -554,7 +635,7 @@
       // Play with the clip's own summoning audio unless the user muted Rift sound.
       try{v.muted=!soundOn;}catch(_){}
       if(portal)portal.classList.add("is-playing-video");
-      videoSafetyTimer=win.setTimeout(fire,6500);
+      videoSafetyTimer=win.setTimeout(fire,PORTAL_CLIMAX_MS+5500);
       function fallback(){
         // Video unavailable: synthesized hum + burst stands in for the summoning audio.
         if(soundOn){
@@ -581,6 +662,7 @@
       }catch(_){retryMuted();}
     }
     function clearStageReveal(){
+      stopRiftRevealSample();
       if(revealTimer){win.clearTimeout(revealTimer);revealTimer=null;}
       revealing=false;pendingDrawItem=null;summonClimaxReached=false;
       resetPortalVideo();
@@ -611,6 +693,7 @@
         populateHoloCard(item,true);
         portal.classList.remove("is-drawing");
         portal.classList.add("is-revealing");
+        buildCelestialSparkles();
         playRiftRevealChime(win,soundOn);
         previewTimer=win.setTimeout(stopPreview,4200);
       }
@@ -618,6 +701,7 @@
     }
     function stopPreview(){
       if(!previewing)return;
+      stopRiftRevealSample();
       if(previewTimer){win.clearTimeout(previewTimer);previewTimer=null;}
       previewing=false;
       resetPortalVideo();
@@ -634,12 +718,14 @@
       populateHoloCard(item,false);
       portal.classList.remove("is-drawing");
       portal.classList.add("is-revealing");
+      buildCelestialSparkles();
       playRiftRevealChime(win,soundOn);
       render();
       if(motionReduced()||doc.hidden) finishReveal();
     }
     function finishReveal(){
       if(!revealing||!result) return;
+      stopRiftRevealSample();
       if(revealTimer){win.clearTimeout(revealTimer);revealTimer=null;}
       revealing=false;pendingDrawItem=null;summonClimaxReached=false;
       resetPortalVideo();
@@ -760,6 +846,7 @@
         pullVideo.preload="metadata";
         var srcWebm=doc.createElement("source");srcWebm.src=portalAsset("webm");srcWebm.type="video/webm";
         var srcMp4=doc.createElement("source");srcMp4.src=portalAsset("mp4");srcMp4.type="video/mp4";
+        revealSampleEl(win);
         pullVideo.append(srcWebm,srcMp4);
       }
       for(var i=0;i<24;i++){var p=node("i");p.style.setProperty("--angle",(i*137.5%360)+"deg");p.style.setProperty("--delay",(i%8)*55+"ms");p.style.setProperty("--travel",(75+i%6*26)+"px");$("rift-particles").appendChild(p);}
@@ -781,6 +868,7 @@
         soundOn=!soundOn;
         writeSoundPref(riftStorage,soundOn);
         renderSound();
+        if(!soundOn)stopRiftRevealSample();
         if(soundOn)riftAudio(win);
       });
       $("rift-preview").addEventListener("click",startPreview);
@@ -812,8 +900,8 @@
     var interval=win.setInterval(function(){if(!doc.hidden)refresh(false);},30000);
     win.addEventListener("pagehide",function(e){
       if(e.persisted)return;
-      win.clearInterval(interval);if(revealTimer)win.clearTimeout(revealTimer);if(previewTimer)win.clearTimeout(previewTimer);resetPortalVideo();if(channel)channel.close();if(avatarObserver)avatarObserver.disconnect();
+      stopRiftRevealSample();win.clearInterval(interval);if(revealTimer)win.clearTimeout(revealTimer);if(previewTimer)win.clearTimeout(previewTimer);resetPortalVideo();if(channel)channel.close();if(avatarObserver)avatarObserver.disconnect();
     });
   }
-  return {asset:asset,portalAsset:portalAsset,PORTAL_VERSION:PORTAL_VERSION,PORTAL_CLIMAX_SEC:PORTAL_CLIMAX_SEC,validItem:validItem,canDraw:canDraw,mergePage:mergePage,dashboardSkin:dashboardSkin,wallpaper:wallpaper,skinArt:skinArt,appearance:appearance,previewAsset:previewAsset,PFP_IDS:PFP_IDS,isPfp:isPfp,pfpAsset:pfpAsset,applyPfp:applyPfp,mount:mount,PORTAL_CLIMAX_MS:PORTAL_CLIMAX_MS,RIFT_SOUND_KEY:RIFT_SOUND_KEY,readSoundPref:readSoundPref,writeSoundPref:writeSoundPref,playRiftRevealChime:playRiftRevealChime,playRiftEquipChime:playRiftEquipChime,playRiftSummonFallback:playRiftSummonFallback};
+  return {asset:asset,portalAsset:portalAsset,PORTAL_VERSION:PORTAL_VERSION,PORTAL_CLIMAX_SEC:PORTAL_CLIMAX_SEC,validItem:validItem,canDraw:canDraw,mergePage:mergePage,dashboardSkin:dashboardSkin,wallpaper:wallpaper,skinArt:skinArt,appearance:appearance,previewAsset:previewAsset,PFP_IDS:PFP_IDS,isPfp:isPfp,pfpAsset:pfpAsset,applyPfp:applyPfp,mount:mount,PORTAL_CLIMAX_MS:PORTAL_CLIMAX_MS,RIFT_SOUND_KEY:RIFT_SOUND_KEY,readSoundPref:readSoundPref,writeSoundPref:writeSoundPref,playRiftRevealChime:playRiftRevealChime,stopRiftRevealSample:stopRiftRevealSample,playRiftEquipChime:playRiftEquipChime,playRiftSummonFallback:playRiftSummonFallback};
 });
