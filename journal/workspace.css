@@ -287,3 +287,30 @@ body.jw-desktop-grid[data-jw-mode="beginner"] .jw-overview-table :is(th,td):nth-
 .jw-overview-charts .dash-radar-label { font-size:10px; }
 .jw-overview-charts .dash-radar-score { fill:var(--ink); font-weight:700; }
 .jw-overview-charts #cum-chart .dash-line { stroke:var(--ok); stroke-width:2; }
+
+/* Override the legacy generic fold/section/intro rules only in the new grid. */
+html.tsc-desktop body[data-page="journal"].jw-desktop-grid #content.wrap { max-width:none; width:auto; padding:12px 17px 15px; }
+body.jw-desktop-grid #content > .page-intro { max-width:none; width:100%; flex-wrap:nowrap; gap:11px; margin-bottom:6px; }
+body.jw-desktop-grid #content > .page-intro h1 { min-height:0; margin:0; }
+body.jw-desktop-grid #content > .page-intro .hero-actions { flex:0 0 auto; margin:0; gap:6px; flex-wrap:nowrap; }
+body.jw-desktop-grid #content > .page-intro .hero-actions .btn { min-width:0; }
+html.tsc-desktop body.jw-desktop-grid #hero-log { color:white; background:var(--tp-grad,var(--accent)); border-color:var(--line-strong); }
+body.jw-desktop-grid details.dash-filters[hidden] { display:none!important; }
+body.jw-desktop-grid.jw-filters-open details.dash-filters:not([hidden]) { display:block; margin-bottom:8px; }
+body.jw-desktop-grid .jw-header-tools select,body.jw-desktop-grid .dash-filters select { background-repeat:no-repeat!important; background-position:right 9px center!important; }
+body.jw-desktop-grid #jw-overview-trades { padding:0; margin:0; border-radius:9px; box-shadow:none; }
+body.jw-desktop-grid #jw-overview-trades .jw-table-toolbar h2,body.jw-desktop-grid #jw-setup-summary h2 { text-transform:none; font-size:14px; font-weight:680; margin:0; color:var(--ink); letter-spacing:-.01em; }
+body.jw-desktop-grid #jw-overview-trades :is(th,td) { font-size:12px; padding:7px 9px; text-transform:none; letter-spacing:0; text-align:left; }
+body.jw-desktop-grid #jw-overview-trades :is(th,td):nth-child(5),body.jw-desktop-grid #jw-overview-trades :is(th,td):nth-child(6),body.jw-desktop-grid #jw-overview-trades :is(th,td):nth-child(7),body.jw-desktop-grid #jw-overview-trades :is(th,td):nth-child(8),body.jw-desktop-grid #jw-overview-trades :is(th,td):nth-child(9) { text-align:right; }
+body.jw-desktop-grid #jw-calendar-slot #calendar { height:100%; padding:10px 12px; margin:0; }
+body.jw-desktop-grid #jw-calendar-slot #calendar .cal-day { height:24px; min-height:24px; }
+body.jw-desktop-grid #jw-review #jw-inspector .jw-review-checks { padding:8px; margin:8px 0; border-radius:8px; box-shadow:none; }
+body.jw-desktop-grid #jw-setup-summary { margin:0; box-shadow:none; }
+.jw-overview-charts .dash-grid { stroke:var(--line); stroke-width:.65; }
+.jw-saved-chart { width:100%; display:block; max-height:210px; object-fit:contain; margin:6px 0; }
+.jw-price-preview .btn { min-height:25px; margin-right:5px; padding:3px 7px; font-size:11px; }
+@media(max-width:1350px){
+  body.jw-desktop-grid #jw-overview-trades :is(th,td) { font-size:11px; padding:6px 5px; }
+  body.jw-desktop-grid #content > .page-intro { flex-wrap:wrap; }
+  body.jw-desktop-grid #jw-calendar-slot #calendar { padding:8px; }
+}

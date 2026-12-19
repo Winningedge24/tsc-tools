@@ -125,6 +125,9 @@
       body.classList.toggle("jw-desktop-grid",desktopActive);
       $("jw-desktop-overview").hidden=!desktopActive;
       doc.querySelector(".jw-header-tools").hidden=!desktopActive;
+      var filterPanel=doc.querySelector(".dash-filters");
+      filterPanel.hidden=desktopActive&&!body.classList.contains("jw-filters-open");
+      if(desktopActive&&!filterPanel.hidden)filterPanel.open=true;
       doc.querySelector(".jw-mode-switch").hidden=!desktop;
       Object.keys(slots).forEach(function(id){
         var node=$(id), target=$(slots[id]), anchor=anchors[id];
@@ -219,7 +222,11 @@
         // A labelled price ladder, not a synthetic candle chart. Equal spacing prevents overlapping labels.
         levels.forEach(function(l){var line=el("div",null,"jw-price-line "+l[2]);line.append(el("span",l[0]),el("i"),el("strong",price(l[1])));plot.append(line);});chart.append(plot);
       }
-      if(t.chartUrl && /^https?:\/\//i.test(t.chartUrl)){var link=el("a","Open saved chart screenshot","jw-text-button");link.href=t.chartUrl;link.target="_blank";link.rel="noopener noreferrer";chart.append(link);}
+      if(t.chartUrl && /^https?:\/\//i.test(t.chartUrl)){
+        var link=el("a","Open saved chart screenshot","jw-text-button");link.href=t.chartUrl;link.target="_blank";link.rel="noopener noreferrer";
+        var preview=button("Show chart",function(){var img=el("img",null,"jw-saved-chart");img.alt="Saved chart for "+t.symbol;img.referrerPolicy="no-referrer";img.addEventListener("error",function(){img.replaceWith(el("p","This link cannot be displayed as an image. Open it directly below.","note"));});img.src=t.chartUrl;plotArea.replaceChildren(img);preview.remove();},"btn");
+        var plotArea=el("div",null,"jw-saved-chart-area");chart.append(plotArea,preview,link);
+      }
       return chart;
     }
     function renderDesktopReview(t,host) {
@@ -342,8 +349,9 @@
     $("jw-review-add").addEventListener("click",function(){$("hero-log").click();});
     $("jw-overview-sample").addEventListener("click",function(){$("load-sample").click();});
     $("jw-overview-remove-sample").addEventListener("click",function(){$("remove-sample").click();});
-    $("jw-desktop-filter").addEventListener("click",function(){var show=!body.classList.contains("jw-filters-open");body.classList.toggle("jw-filters-open",show);this.setAttribute("aria-expanded",String(show));});
-    $("jw-desktop-range").addEventListener("change",function(){if(this.value==="custom"){body.classList.add("jw-filters-open");$("jw-desktop-filter").setAttribute("aria-expanded","true");}else{setPeriod(this.value);}});
+    function toggleFilters(show){body.classList.toggle("jw-filters-open",show);var panel=doc.querySelector(".dash-filters");panel.hidden=desktopActive&&!show;if(show)panel.open=true;$("jw-desktop-filter").setAttribute("aria-expanded",String(show));}
+    $("jw-desktop-filter").addEventListener("click",function(){toggleFilters(!body.classList.contains("jw-filters-open"));});
+    $("jw-desktop-range").addEventListener("change",function(){if(this.value==="custom"){toggleFilters(true);}else{setPeriod(this.value);}});
     doc.querySelectorAll("[data-jw-chart]").forEach(function(b){b.addEventListener("click",function(){chartMode=b.dataset.jwChart;doc.querySelectorAll("[data-jw-chart]").forEach(function(n){n.setAttribute("aria-pressed",String(n.dataset.jwChart===chartMode));});$("cum-card").hidden=chartMode!=="equity";$("drawdown-card").hidden=chartMode!=="drawdown";});});
     $("jw-import").addEventListener("click",function(){$("import-csv").click();});
     doc.addEventListener("click",function(event){

@@ -101,7 +101,7 @@
   function radar(axes) {
     var cx = 160;
     var cy = 112;
-    var radius = 58;
+    var radius = 72;
     function point(index, frac) {
       var angle = -Math.PI / 2 + index * (Math.PI / 3);
       return [cx + Math.cos(angle) * radius * frac, cy + Math.sin(angle) * radius * frac];
@@ -124,7 +124,7 @@
     for (i = 0; i < 6; i++) {
       var end = point(i, 1);
       spokes += '<line class="dash-radar-grid" x1="' + cx + '" y1="' + cy + '" x2="' + end[0].toFixed(1) + '" y2="' + end[1].toFixed(1) + '"></line>';
-      var labelAt = point(i, 1.34);
+      var labelAt = point(i, 1.22);
       var anchor = "middle";
       if (labelAt[0] < cx - 8) anchor = "end";
       else if (labelAt[0] > cx + 8) anchor = "start";
@@ -256,6 +256,9 @@
     var box = scale.box;
     var zero = scale.yAt(0);
     var grid = '<line class="dash-zero" x1="' + box.l + '" y1="' + zero.toFixed(1) + '" x2="' + (box.w - box.r) + '" y2="' + zero.toFixed(1) + '"></line>';
+    if(typeof document!=="undefined" && document.body.classList.contains("jw-desktop-grid")) {
+      for(var i=1;i<4;i++){var y=box.t+(box.h-box.t-box.b)*i/4;grid+='<line class="dash-grid" x1="'+box.l+'" y1="'+y.toFixed(1)+'" x2="'+(box.w-box.r)+'" y2="'+y.toFixed(1)+'"></line>';}
+    }
     return '<svg class="dash-svg" viewBox="0 0 ' + box.w + " " + box.h + '" role="img" aria-label="' + esc(label) + '">' +
       grid + body + "</svg>";
   }
@@ -392,6 +395,8 @@
   function seriesSvg(id, points, mode, label, formatMoney) {
     if (!points.length) return emptyPlot("No trades in this view.");
     var box = chartBox();
+    // Match the wide desktop equity panel without distorting text or axes.
+    if(typeof document!=="undefined" && document.body.classList.contains("jw-desktop-grid") && (id==="cum" || id==="drawdown")) box.w=480;
     var values = points.map(function (point) { return point.v; });
     var scale = scaler(values, box, mode !== "line");
     var count = points.length;

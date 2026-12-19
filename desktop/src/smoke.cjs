@@ -54,6 +54,7 @@ async function run({app,workspace,openReplay,service,init}){
   if(overview.viewport.width>1130)assert(overview.rects['jw-review'].left>=overview.rects['jw-overview-trades'].right-1,'Review panel must be on the right of the table');
   const interactions=await workspace.webContents.executeJavaScript(`(()=>{
     const q=id=>document.getElementById(id);
+    const filters=document.querySelector('.dash-filters');const collapsed=filters.hidden;q('jw-desktop-filter').click();const open=!filters.hidden;q('jw-desktop-filter').click();
     q('jw-overview-trade-body').querySelectorAll('tr')[1].click();
     const row=q('jw-overview-trade-body').querySelectorAll('tr')[1];const selected=row.classList.contains('jw-selected');
     document.querySelector('[data-jw-chart=drawdown]').click();const drawdown=!q('drawdown-card').hidden&&q('cum-card').hidden;
@@ -63,10 +64,14 @@ async function run({app,workspace,openReplay,service,init}){
     q('jw-overview-search').value='';q('jw-overview-search').dispatchEvent(new Event('input',{bubbles:true}));
     document.querySelector('[data-jw-mode-target=beginner]').click();const beginner=document.body.dataset.jwMode==='beginner';document.querySelector('[data-jw-mode-target=advanced]').click();
     document.scrollingElement.scrollTop=0;
-    return {selected,drawdown,search,beginner};
+    return {selected,drawdown,search,beginner,collapsed,open};
   })()`);
-  assert.deepEqual(interactions,{selected:true,drawdown:true,search:true,beginner:true});
+  assert.deepEqual(interactions,{selected:true,drawdown:true,search:true,beginner:true,collapsed:true,open:true});
   await capture(workspace,'04-journal-overview-sample');
+  // Also capture the lower half so a short CI display never hides those panels.
+  await workspace.webContents.executeJavaScript("document.getElementById('jw-insights-slot').scrollIntoView({block:'end',behavior:'instant'})");
+  await capture(workspace,'05-journal-overview-lower');
+  await workspace.webContents.executeJavaScript("document.scrollingElement.scrollTop=0");
   // Apply a synthetic frame source through the real Rift CSS state. No owned
   // cosmetic or cloud mutation is needed to verify the widget overlay.
   const frame=await workspace.webContents.executeJavaScript(`(()=>{
