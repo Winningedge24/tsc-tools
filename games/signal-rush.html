@@ -28,13 +28,19 @@
 #rush .screen{margin:18px 0;background:#101827;border:1px solid #263247;border-radius:19px;padding:16px 12px}
 #rush canvas{display:block;width:100%;height:clamp(260px,38vh,460px);margin-top:12px}
 #rush .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:15px 0}
+#rush .pick.rush-has-skip{grid-template-columns:repeat(3,1fr) minmax(120px,.7fr)}
+#rush .rush-skip{font-size:clamp(14px,1.3vw,18px);padding:17px 4px;background:#13172d;color:#c9cdee;border:1px solid rgba(139,92,246,.45)}
+#rush .rush-skip small{display:block;font-weight:500;margin-top:5px;color:#9ea3cf;opacity:1}
+#rush .rush-skip:hover:enabled{border-color:#a78bfa;color:#e3e5f7}
+html:not(.tsc-desktop) #rush .rush-skip{display:none}
+@media(max-width:800px){#rush .pick.rush-has-skip{grid-template-columns:repeat(2,1fr)}}
 #rush button{cursor:pointer;border-radius:14px;font:700 15px system-ui;padding:12px 17px;border:1px solid #ffffff22;background:#26223c;color:#d6caff;transition:transform .18s,opacity .18s}
 #rush button:hover:enabled{transform:translateY(-3px);border-color:currentColor}
 #rush button:disabled{cursor:default}
 #rush .rush-choice{font-size:clamp(15px,1.5vw,20px);padding:17px 4px}
 #rush .rush-choice small{display:block;font-weight:500;margin-top:5px;color:inherit;opacity:.8}
 #rush .rush-choice:first-child{background:#0e332d;color:#50efba}
-#rush .rush-choice:last-child{background:#361e2b;color:#ff8899}
+#rush .rush-choice[value="-1"]{background:#361e2b;color:#ff8899}
 #rush .right{border-color:currentColor;box-shadow:0 0 21px #52e8c121}
 #rush .dim{opacity:.42}
 #rush .coach{padding:16px;background:#151e2e;border-radius:15px}
@@ -146,7 +152,7 @@ html:not(.tsc-desktop) #rush-leaderboard{display:none}
 <div class="row"><button id="rush-menu">‹ Menu</button><strong>Noise or Trend? · EMA 9</strong><em id="rush-award"></em></div>
 <div class="screen"><div class="row"><small><span id="rush-time"></span>　 <span style="color:#bf9dff">━ EMA 9</span></small><em id="rush-status">Loading</em></div>
 <canvas id="rush-chart" aria-label="Candlesticks with the nine-period EMA"></canvas></div>
-<div class="pick"><button disabled class="rush-choice" value="1">↗ Uptrend<small>1 · Long</small></button><button disabled class="rush-choice" value="0">≈ Noise<small>2 · Stay out</small></button><button disabled class="rush-choice" value="-1">↘ Downtrend<small>3 · Short</small></button></div>
+<div class="pick"><button disabled class="rush-choice" value="1">↗ Uptrend<small>1 · Long</small></button><button disabled class="rush-choice" value="0">≈ Noise<small>2 · Stay out</small></button><button disabled class="rush-choice" value="-1">↘ Downtrend<small>3 · Short</small></button><button disabled type="button" class="rush-skip" id="rush-skip" title="Skip this chart for 0 credits (4 or X)">⊘ Skip<small>4 · 0 credits</small></button></div>
 <div class="coach row" aria-live="polite"><span style="font-size:30px">🦝</span><div><strong id="rush-title">Bandit · Your coach</strong><p id="rush-coach">Preparing the chart…</p></div><button disabled id="rush-hint">✧ Hint</button><button hidden id="rush-next">Next chart →</button></div>
 </section><div class="metrics"><div><small>Trade win rate</small><strong id="rush-rate">—</strong></div><div><small>Wins</small><strong id="rush-wins">—</strong></div><div><small>Losses</small><strong id="rush-losses">—</strong></div><div><small>Net result</small><strong id="rush-net">—</strong></div><div><small>Accuracy</small><strong id="rush-accuracy">—</strong></div><div><small>Charts</small><strong id="rush-reads">—</strong></div>
 </div>
@@ -179,6 +185,18 @@ if(desktop)try{localStorage.removeItem(LEGACY_TPSL_KEY)}catch{}
 // Desktop trades play forward until +25 TP or -25 SL is hit (safety cap: 240 future bars or a session gap).
 const RUSH_FORWARD=240;
 const tpsl=Object.freeze(desktop?{tp:RUSH_FIXED_TP,sl:RUSH_FIXED_SL}:{tp:WEB_TP_SL,sl:WEB_TP_SL});
+// Desktop chart-quality filter: only deal readable 36-bar setups.
+const RUSH_MIN_RANGE=45,RUSH_WICK_SHARE=0.45,RUSH_WICK_MEDIAN_MULT=4.5,RUSH_TIE_SHARE=0.05,RUSH_TIE_MIN=3;
+function chartQuality(setup,marks){
+ const hi=Math.max(...setup.map(b=>b.high)),lo=Math.min(...setup.map(b=>b.low)),range=hi-lo;
+ if(!(range>=RUSH_MIN_RANGE))return 'low-range';
+ const barRanges=setup.map(b=>b.high-b.low).sort((a,b)=>a-b),median=barRanges[Math.floor(barRanges.length/2)],maxBar=barRanges.at(-1);
+ if(maxBar>RUSH_WICK_SHARE*range||maxBar>RUSH_WICK_MEDIAN_MULT*median)return 'freak-wick';
+ const need=Math.max(RUSH_TIE_MIN,RUSH_TIE_SHARE*range);
+ if(marks&&marks.length===4&&(Math.abs(marks[1].price-marks[0].price)<need||Math.abs(marks[3].price-marks[2].price)<need))return 'thin-tie';
+ return 'ok';
+}
+let relaxedQuality=false;
 function nextChart(){
  if(!pool.length){
    let run=0;
@@ -193,6 +211,8 @@ function nextChart(){
    let bars=data.slice(start,start+48);
    const {marks,answer}=PriceActionHistory.structure(bars.slice(0,36),true);
    if(marks.length!==4||answer==='impulse')continue;
+   // Quality filter (desktop). If a small CSV has no setup that passes, relax it rather than run out of charts.
+   if(desktop&&!relaxedQuality&&chartQuality(bars.slice(0,36),marks)!=='ok')continue;
    const h=marks[1].price-marks[0].price,l=marks[3].price-marks[2].price;
    let trend=h>0&&l>0?1:h<0&&l<0?-1:0,broken=false;
    const swingTrend=trend;
@@ -214,6 +234,7 @@ function nextChart(){
    }
    return {bars,marks,trend,prices:bars.map(b=>b.close*4)};
  }
+ if(desktop&&!relaxedQuality){relaxedQuality=true;pool=[];return nextChart()}
  throw Error('Choose a longer CSV with 48 consecutive five-minute bars and two qualifying peaks and dips.');
 }
 function averages(prices){
@@ -309,6 +330,7 @@ function lock(value){
  ready=!value;
  choices.forEach(b=>b.disabled=value);
  el('hint').disabled=value;
+ if(el('skip'))el('skip').disabled=value;
 }
 function start(){
  chart=nextChart();
@@ -518,7 +540,7 @@ async function play(){
    const dataset=selected?null:await TscBacktestStore.ensureDataset(id);
    const candles=selected?await PriceActionHistory.readCandles(selected):PriceActionHistory.fromDataset(dataset,true).candles;
    if(token!==epoch)return;
-   data=candles;pool=[];source=selected?selected.name:dataset.filename||dataset.symbol||'Historical';
+   data=candles;pool=[];relaxedQuality=false;source=selected?selected.name:dataset.filename||dataset.symbol||'Historical';
    start();el('intro').hidden=true;el('panel').hidden=false;draw();el('message').textContent='';
    if(!selected)localStorage.setItem(savedKey,id);
  }catch(e){if(token===epoch)el('message').textContent=e.message||'Could not open this file.'}
@@ -532,10 +554,19 @@ el('next').onclick=()=>{try{start()}catch{pool=[];start()}};
 window.addEventListener('DOMContentLoaded',()=>{library();window.TscBacktestStore?.onChange(()=>library())});
 el('hint').onclick=()=>{hint=true;draw();el('coach').textContent='Gold dots mark turning points. Compare the last two peaks and the last two dips. Look for agreement.'};
 choices.forEach(b=>b.onclick=()=>answer(Number(b.value)));
+if(desktop)document.querySelector('#rush .pick').classList.add('rush-has-skip');
+// Skip: neutral pass before answering. 0 credits, no reward or penalty, no stats/streak change, no server scoring call.
+function skipChart(){
+ if(!ready||!desktop||!chart)return;
+ lock(true);
+ try{start()}catch{pool=[];try{start()}catch(e){el('coach').textContent=e.message||'Could not deal another chart.';lock(false)}}
+}
+if(el('skip'))el('skip').onclick=skipChart;
 document.addEventListener('keydown',event=>{
  if(el("panel").hidden)return;
  if(event.repeat||event.target.matches('input,textarea,select,[contenteditable]'))return;
  if(['1','2','3'].includes(event.key))choices[Number(event.key)-1].click();
+ if(event.key==='4'||event.key==='x'||event.key==='X'){const skip=el('skip');if(skip&&!skip.disabled)skip.click()}
  if(event.key==='Enter'&&!el('next').hidden){event.preventDefault();el('next').click()}
 });
 new ResizeObserver(draw).observe(canvas);
