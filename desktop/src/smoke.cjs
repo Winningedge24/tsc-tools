@@ -144,10 +144,29 @@ async function run({app,workspace,openReplay,service,init}){
   const firstReport=[csvHeader,csvRow('smoke-1','TSC-123'),csvRow('smoke-2','TSC-456')].join('\n');
   await workspace.webContents.executeJavaScript("document.getElementById('jw-import').click();");
   await wait(workspace,"document.getElementById('smart-import-dialog').open && !document.getElementById('smart-import-native').hidden");
+  // Exercise the real renderer picker and Electron IPC route without accessing
+  // a live trading account. Block the broker request in this isolated smoke session.
+  ses.webRequest.onBeforeRequest({urls:['https://*.topstepx.com/*']},(_details,callback)=>callback({cancel:true}));
+  const pickPlatform=async id=>workspace.webContents.executeJavaScript(`(()=>{const s=document.getElementById('jw-export-platform');s.value=${JSON.stringify(id)};s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  const accountBeforeExport=await workspace.webContents.executeJavaScript("document.getElementById('account-bar').textContent");
+  await pickPlatform('rithmic');
+  await wait(workspace,"document.getElementById('jw-export-open').hidden && document.getElementById('jw-export-steps').textContent.includes('Qty Filled')");
+  await pickPlatform('topstepx');
+  await wait(workspace,"!document.getElementById('jw-export-open').hidden && document.getElementById('jw-export-steps').textContent.includes('Trades')");
+  await capture(workspace,'09-journal-platform-picker');
+  await workspace.webContents.executeJavaScript("document.getElementById('jw-export-open').click()");
+  await wait(workspace,"window.tscTradePortal.browser.getState().then(x=>x.workspaceVisible && x.tabs.some(t=>t.platformKey==='topstepx' && x.maximizedTabId===t.id) && !document.getElementById('tp-ws-export-guide').hidden && !document.getElementById('smart-import-dialog').open)");
+  await workspace.webContents.executeJavaScript("document.querySelector('#tp-ws-export-guide button').click()");
+  await wait(workspace,"document.getElementById('smart-import-dialog').open && document.getElementById('tp-browser-host').hidden && window.tscTradePortal.browser.getState().then(x=>!x.workspaceVisible)");
+  assert.equal(await workspace.webContents.executeJavaScript("document.getElementById('account-bar').textContent"),accountBeforeExport,'Export navigation must preserve the journal selection');
+  assert.equal(await workspace.webContents.executeJavaScript("document.getElementById('jw-export-platform').value"),'topstepx','Return should preserve the export provider');
+  await workspace.webContents.executeJavaScript("window.tscTradePortal.browser.getState().then(x=>Promise.all(x.tabs.filter(t=>t.platformKey==='topstepx').map(t=>window.tscTradePortal.browser.closeTab(t.id))))");
+  ses.webRequest.onBeforeRequest(null);
   const optedOut=await workspace.webContents.executeJavaScript("window.tscTradePortal.journalDownloads.status().then(x=>!x.enabled)");
   assert(optedOut,'Download capture must be off by default');
   await workspace.webContents.executeJavaScript("document.getElementById('smart-import-enabled').click()");
   await wait(workspace,"window.tscTradePortal.journalDownloads.status().then(x=>x.enabled)");
+  await pickPlatform('');
   await exportReport('smart-first.csv',firstReport);
   await wait(workspace,"document.querySelectorAll('#smart-import-pending .jw-import-inbox-row').length===1");
   await capture(workspace,'07-journal-download-inbox');
