@@ -8,7 +8,13 @@
     "liquidated",
     "sakura",
     "starlight-muse",
-    "dink-dynasty"
+    "dink-dynasty",
+    "fries-in-the-bag",
+    "diamond-hands",
+    "exit-liquidity",
+    "printer-brrr",
+    "clown-market",
+    "buy-high-sell-low"
   ],
   "files": [
     {
@@ -275,6 +281,216 @@
       "path": "dink-dynasty/v1/preview-hq.webp",
       "bytes": 140118,
       "sha256": "0f1931abadaf6688489c9ab810b1cb28f3c4b40543bfbecc71b96bc3c4bf3117"
+    },
+    {
+      "path": "fries-in-the-bag/v1/wallpaper-hq.webp",
+      "bytes": 58600,
+      "sha256": "4dc3897c4aa250fd70da1f04869092c36e7214123a4c95d8bb2b0e3578dbec13"
+    },
+    {
+      "path": "fries-in-the-bag/v1/preview-hq.webp",
+      "bytes": 79582,
+      "sha256": "75944850aef93b4c2f07e46c9400359e2471c6a198ca7409c43316ec2554225a"
+    },
+    {
+      "path": "fries-in-the-bag/v1/preview.webp",
+      "bytes": 36476,
+      "sha256": "22b8e9d03376a79f648e8eab1f19494d45617b1738597828f060ab31e3c81a31"
+    },
+    {
+      "path": "fries-in-the-bag/v1/avatar.webp",
+      "bytes": 9480,
+      "sha256": "91fb8984763cae03e6061b57ed333a31cae9a7bda757943018b3c36b3f071070"
+    },
+    {
+      "path": "fries-in-the-bag/v1/ornament.webp",
+      "bytes": 10280,
+      "sha256": "15ee7166968bca3f72822153c7824e73a5eea2c594c93ea714bcbbf604a17055"
+    },
+    {
+      "path": "diamond-hands/v1/wallpaper-hq.webp",
+      "bytes": 78546,
+      "sha256": "0bf2e3065f06a48707145223eeb07320e853ceceade2cee8fcec696421255255"
+    },
+    {
+      "path": "diamond-hands/v1/preview-hq.webp",
+      "bytes": 88996,
+      "sha256": "7905be496507e44f992a005b5a8576128356d1934b9bb5be5b6271259511856e"
+    },
+    {
+      "path": "diamond-hands/v1/preview.webp",
+      "bytes": 40588,
+      "sha256": "cbb4b8f7b8a8ed09fb5ee404fe44585b14555b5061a6bb946f459a48d12f01fd"
+    },
+    {
+      "path": "diamond-hands/v1/avatar.webp",
+      "bytes": 9478,
+      "sha256": "50fe9337a6f32fc302c52d5ba83428d4c70bda6a2c95879ecbdf132e2a7a62eb"
+    },
+    {
+      "path": "diamond-hands/v1/ornament.webp",
+      "bytes": 11682,
+      "sha256": "4c05ced595921e62c77a3fb90c372991e247ca462bb428758963c616706f5e7c"
+    },
+    {
+      "path": "exit-liquidity/v1/wallpaper-hq.webp",
+      "bytes": 54432,
+      "sha256": "f5ae0155f3f16e4a64211bc425329404947b30870329464fd31830d1eeb0de52"
+    },
+    {
+      "path": "exit-liquidity/v1/preview-hq.webp",
+      "bytes": 71376,
+      "sha256": "4dd77ed1f1c0b887008b89676e1bc07c7b24642541821c992a0e28c2a5be92d5"
+    },
+    {
+      "path": "exit-liquidity/v1/preview.webp",
+      "bytes": 31994,
+      "sha256": "a1ff42760db2c3f52180a53035be5d66c95aabc96fc58101659cd5ec1c2654f0"
+    },
+    {
+      "path": "exit-liquidity/v1/avatar.webp",
+      "bytes": 10182,
+      "sha256": "1eac4bdfab9089c056d220551488a1ae771c9aa6a698fb55b19905280194270a"
+    },
+    {
+      "path": "exit-liquidity/v1/ornament.webp",
+      "bytes": 7564,
+      "sha256": "bebb2be4fc9ef4d35fed9430c7b31d1c7c1893ab9fa8c372f9e7090995baa106"
+    },
+    {
+      "path": "printer-brrr/v1/wallpaper-hq.webp",
+      "bytes": 63816,
+      "sha256": "a4d6d6dab07d1dede056a1e0913b7f3311ac973019607ed7bcd52470bbbf0700"
+    },
+    {
+      "path": "printer-brrr/v1/preview-hq.webp",
+      "bytes": 81754,
+      "sha256": "48c6ea29a45e296012858651de6f8f59cccf5e7d418b5155b4fe298c8f112474"
+    },
+    {
+      "path": "printer-brrr/v1/preview.webp",
+      "bytes": 36464,
+      "sha256": "0e34cd602cb259a6cfcf84b2125eacccee553649f15a47f4b9c404fa56901e67"
+    },
+    {
+      "path": "printer-brrr/v1/avatar.webp",
+      "bytes": 11690,
+      "sha256": "c3eb3c19e54d73a0e661beaf8520dd0e915205bb562af6ad4995cd95496a1cd4"
+    },
+    {
+      "path": "printer-brrr/v1/ornament.webp",
+      "bytes": 9536,
+      "sha256": "89dedecd58a2764749c3ffcd581ffdc0d299cb5a3677d7791751bcb4bdc88a0c"
+    },
+    {
+      "path": "clown-market/v1/wallpaper-hq.webp",
+      "bytes": 59976,
+      "sha256": "cb4a3ec99752025a8893b5cea1eba8e101d1d8c057ea85454a0f9f11e92b2fbf"
+    },
+    {
+      "path": "clown-market/v1/preview-hq.webp",
+      "bytes": 79286,
+      "sha256": "ee23d6321e883f95688adcba0c79252d9b5893f470ce3105df7fc91083d60b13"
+    },
+    {
+      "path": "clown-market/v1/preview.webp",
+      "bytes": 36560,
+      "sha256": "2ee572b4f67cf80b086a6163bcedf3a26a438ad54f4d9d6e590b93f36065cbec"
+    },
+    {
+      "path": "clown-market/v1/avatar.webp",
+      "bytes": 10934,
+      "sha256": "ec5a564e4a94e6e4f9109b8e8c300023a116cf3e74a88753fa470a169afb6356"
+    },
+    {
+      "path": "clown-market/v1/ornament.webp",
+      "bytes": 8158,
+      "sha256": "3a4ae8bce7a17194904c7e8dca6e85d99d790772dbe124e0674d1ed20b6a9ab6"
+    },
+    {
+      "path": "buy-high-sell-low/v1/wallpaper-hq.webp",
+      "bytes": 19892,
+      "sha256": "b65786082b04b393c3ca4e5c5a829e2de64beba5c150e48db7688bde84388f5f"
+    },
+    {
+      "path": "buy-high-sell-low/v1/preview-hq.webp",
+      "bytes": 70128,
+      "sha256": "e3d57addf56a454968805fac2dcc8b0f5a475000ca782b8d9ba0c7c49caeb1c8"
+    },
+    {
+      "path": "buy-high-sell-low/v1/preview.webp",
+      "bytes": 31688,
+      "sha256": "9f896cab69fad8f5fc6c1dda5f09fb61b48483292f6e56d3821d03f6507c0d5b"
+    },
+    {
+      "path": "buy-high-sell-low/v1/avatar.webp",
+      "bytes": 10450,
+      "sha256": "4beb32754abff97651714273a5d4d4fa9e120c6de607fc40c1e26a4a29e2ca83"
+    },
+    {
+      "path": "buy-high-sell-low/v1/ornament.webp",
+      "bytes": 2916,
+      "sha256": "b33df547c4fbce40a593192c543700838763fd1ea8ddb45e2e137f0ca221311d"
+    },
+    {
+      "path": "fries-in-the-bag/v1/widget-frame.webp",
+      "bytes": 3588,
+      "sha256": "083e63d17c4465fc9db47a44ec48a49284b1d8c02f77f14ee072c1879b7a94e7"
+    },
+    {
+      "path": "fries-in-the-bag/v1/frame.webp",
+      "bytes": 8424,
+      "sha256": "639fb1c06fe111d8d1b058f7628e0f34215f610fcd0f4fbdec7ac9f04f43e598"
+    },
+    {
+      "path": "printer-brrr/v1/widget-frame.webp",
+      "bytes": 3266,
+      "sha256": "85580a67977c2760ab52d5ce266cafcc3c811168ba464a76a0aa0bfaf2220ebe"
+    },
+    {
+      "path": "printer-brrr/v1/frame.webp",
+      "bytes": 8062,
+      "sha256": "76f6ad08aa1c4ecea5f152b01315aa44be0290b2b8d164920deaf720fcc566eb"
+    },
+    {
+      "path": "clown-market/v1/widget-frame.webp",
+      "bytes": 3902,
+      "sha256": "ba7aebacd96423c4483e966b60d6cbf34a21f7db31f46b5922f66a8c583d5613"
+    },
+    {
+      "path": "clown-market/v1/frame.webp",
+      "bytes": 8730,
+      "sha256": "bdfa248ac340d488755790b62fca9720fbdc587252fdffa426a11fa7f4318737"
+    },
+    {
+      "path": "diamond-hands/v1/widget-frame.webp",
+      "bytes": 4478,
+      "sha256": "56f1158340db0f16f71748a3d225e6ffc6c9bdd7a4106b520d45a0dce2a18040"
+    },
+    {
+      "path": "diamond-hands/v1/frame.webp",
+      "bytes": 10498,
+      "sha256": "7c9c3a17a338d2cbf257fe2a5fa5d0c98abb2ab3cea9057e15b1a374f7382968"
+    },
+    {
+      "path": "exit-liquidity/v1/widget-frame.webp",
+      "bytes": 2810,
+      "sha256": "dcbb8a6e412d8912c96ba6e0db302ff6095dbb614fc952a045c77b06b0a68d4f"
+    },
+    {
+      "path": "exit-liquidity/v1/frame.webp",
+      "bytes": 6634,
+      "sha256": "f1e08fb1c6d0a7d47f5edca0ed13c519ac5d7a572c3619a32c98e4064d884013"
+    },
+    {
+      "path": "buy-high-sell-low/v1/widget-frame.webp",
+      "bytes": 2990,
+      "sha256": "5341a9635a3ff9e099cebd9c5a892140d85aef5e245c3b89c0694fdf045b6e7a"
+    },
+    {
+      "path": "buy-high-sell-low/v1/frame.webp",
+      "bytes": 6990,
+      "sha256": "78501963cc143c3c650b838ed4dfd097ac39040cd06b37dcef0a50dd61701f23"
     }
   ]
 }

@@ -254,6 +254,12 @@ html[data-rift-skin="black-diamond"] { --rift-palette:#cda15e;--rift-metal:#f8e2
 html[data-rift-skin="sakura"] { --rift-palette:#e785aa;--rift-metal:#ffd8d4; }
 html[data-rift-skin="starlight-muse"] { --rift-palette:#a89af4;--rift-metal:#e2ddff; }
 html[data-rift-skin="dink-dynasty"] { --rift-palette:#26c9b7;--rift-metal:#f9d16b; }
+html[data-rift-skin="fries-in-the-bag"] { --rift-palette:#f59e0b;--rift-metal:#fde68a; }
+html[data-rift-skin="diamond-hands"] { --rift-palette:#38bdf8;--rift-metal:#e0f2fe; }
+html[data-rift-skin="exit-liquidity"] { --rift-palette:#ef4444;--rift-metal:#facc15; }
+html[data-rift-skin="printer-brrr"] { --rift-palette:#10b981;--rift-metal:#fbbf24; }
+html[data-rift-skin="clown-market"] { --rift-palette:#ec4899;--rift-metal:#f59e0b; }
+html[data-rift-skin="buy-high-sell-low"] { --rift-palette:#a855f7;--rift-metal:#4ade80; }
 html.tsc-desktop.tp-desktop.tp-rift-skin:not([data-rift-skin="liquidated"]) body { background-color:var(--rift-base)!important; }
 html.tsc-desktop.tp-desktop.tp-rift-skin:not([data-rift-skin="liquidated"]) body :is(.topbar,#site-menu) {
  background:color-mix(in srgb,var(--rift-base) 89%,transparent)!important; border-color:var(--rift-soft)!important;
@@ -285,6 +291,12 @@ html[data-rift-skin="67-glitch"] .rift-skin-title-text {font-family:system-ui;le
 html[data-rift-skin="sakura"] .rift-skin-title-text {font-weight:500;letter-spacing:.12em}
 html[data-rift-skin="starlight-muse"] .rift-skin-title-text {letter-spacing:.12em}
 html[data-rift-skin="dink-dynasty"] .rift-skin-title-text {font-family:system-ui;font-weight:900}
+html[data-rift-skin="fries-in-the-bag"] .rift-skin-title-text {font-family:Georgia,"Times New Roman",serif;font-weight:900;letter-spacing:.05em;text-shadow:0 2px 14px #f59e0b66}
+html[data-rift-skin="diamond-hands"] .rift-skin-title-text {font-family:"Segoe UI",system-ui,sans-serif;font-weight:800;letter-spacing:.11em;text-shadow:0 0 18px #38bdf888}
+html[data-rift-skin="exit-liquidity"] .rift-skin-title-text {font-family:Impact,"Arial Black",system-ui,sans-serif;font-weight:900;letter-spacing:.09em;text-shadow:0 0 16px #ef444499}
+html[data-rift-skin="printer-brrr"] .rift-skin-title-text {font-family:Georgia,"Palatino Linotype",serif;font-weight:800;letter-spacing:.07em;text-shadow:0 0 14px #10b98177}
+html[data-rift-skin="clown-market"] .rift-skin-title-text {font-family:"Trebuchet MS",system-ui,sans-serif;font-weight:900;letter-spacing:.1em;text-shadow:0 0 16px #ec489988,0 0 6px #f59e0b66}
+html[data-rift-skin="buy-high-sell-low"] .rift-skin-title-text {font-family:ui-monospace,"Cascadia Code","Consolas",monospace;font-weight:900;letter-spacing:.06em;text-shadow:0 0 16px #a855f788}
 html.tp-rift-skin:not([data-rift-skin="liquidated"]) .rift-smoke {background:radial-gradient(ellipse at 28% 20%,var(--rift-soft),transparent 38%),radial-gradient(ellipse at 80% 83%,var(--rift-soft),transparent 42%)}
 html.tp-rift-skin:not([data-rift-skin="liquidated"]) .rift-lava-glow {background:radial-gradient(ellipse at 63% 100%,var(--rift-soft),transparent 34%),radial-gradient(ellipse at 70% 2%,var(--rift-soft),transparent 25%)}
 html.tp-rift-skin:not([data-rift-skin="liquidated"]) .rift-embers {background:radial-gradient(circle at 12% 85%,var(--rift-metal) 0 1px,transparent 2px),radial-gradient(circle at 42% 94%,var(--rift-metal) 0 1px,transparent 2px),radial-gradient(circle at 56% 82%,var(--rift-metal) 0 1px,transparent 2px),radial-gradient(circle at 81% 91%,var(--rift-metal) 0 1.5px,transparent 3px),radial-gradient(circle at 92% 81%,var(--rift-metal) 0 1px,transparent 2px),radial-gradient(circle at 20% 23%,var(--rift-metal) 0 1px,transparent 2px),radial-gradient(circle at 67% 14%,var(--rift-metal) 0 1px,transparent 2px),radial-gradient(circle at 82% 24%,var(--rift-metal) 0 1px,transparent 2px)}
@@ -298,10 +310,31 @@ html[data-rift-skin="starlight-muse"] .rift-lava-glow {background:linear-gradien
 html[data-rift-skin="starlight-muse"] .rift-embers {animation:rift-star-drift 16s ease-in-out infinite}
 html[data-rift-skin="dink-dynasty"] .rift-lava-glow {background:linear-gradient(117deg,transparent 35%,#23dfce22 47%,#f3cf5815 52%,transparent 64%);animation:rift-sweep 10s ease-in-out infinite}
 html[data-rift-skin="dink-dynasty"] .rift-embers {animation:rift-star-drift 12s ease-in-out infinite}
+html[data-rift-skin="fries-in-the-bag"] .rift-smoke {background:radial-gradient(ellipse at 82% 16%,#fbbf2426 0,transparent 30%),radial-gradient(ellipse at 48% 92%,#f59e0b1a 0,transparent 34%);animation:rift-steam-rise 14s ease-in-out infinite alternate}
+html[data-rift-skin="fries-in-the-bag"] .rift-lava-glow {background:radial-gradient(ellipse at 72% 8%,#ef444428 0,transparent 24%),radial-gradient(ellipse at 86% 14%,#f59e0b2a 0,transparent 28%);animation:rift-neon-flicker 7s ease-in-out infinite}
+html[data-rift-skin="fries-in-the-bag"] .rift-embers {background:repeating-linear-gradient(102deg,transparent 0 78px,#fde68a14 79px 80px,transparent 81px 160px);animation:rift-rain-fall 9s linear infinite}
+html[data-rift-skin="diamond-hands"] .rift-lava-glow {background:linear-gradient(118deg,transparent 30%,#38bdf824 44%,#e0f2fe1e 50%,transparent 62%);animation:rift-sweep 11s ease-in-out infinite}
+html[data-rift-skin="diamond-hands"] .rift-embers {animation:rift-star-drift 11s ease-in-out infinite}
+html[data-rift-skin="exit-liquidity"] .rift-lava-glow {background:radial-gradient(ellipse at 78% 12%,#ef444438 0,transparent 28%),radial-gradient(ellipse at 50% 98%,#ef444428 0,transparent 32%);animation:rift-crimson-pulse 4.5s ease-in-out infinite alternate}
+html[data-rift-skin="exit-liquidity"] .rift-embers {background:repeating-linear-gradient(90deg,transparent 0 68px,#ef44442a 69px 71px,transparent 72px 148px);animation:rift-candle-rain 10s linear infinite}
+html[data-rift-skin="printer-brrr"] .rift-lava-glow {background:radial-gradient(ellipse at 84% 12%,#10b98130 0,transparent 26%),linear-gradient(112deg,transparent 34%,#fbbf241a 48%,transparent 60%);animation:rift-sweep 13s ease-in-out infinite}
+html[data-rift-skin="printer-brrr"] .rift-embers {background:radial-gradient(ellipse 7px 3px at 18% 14%,#10b981aa 65%,transparent),radial-gradient(ellipse 8px 3px at 54% 8%,#fbbf2499 65%,transparent),radial-gradient(ellipse 7px 3px at 82% 20%,#10b981aa 65%,transparent),radial-gradient(ellipse 6px 3px at 36% 28%,#fbbf2488 65%,transparent);animation:rift-bill-drift 16s linear infinite}
+html[data-rift-skin="clown-market"] .rift-lava-glow {background:radial-gradient(ellipse at 76% 18%,#ec48992a 0,transparent 30%),radial-gradient(ellipse at 24% 88%,#22d3ee20 0,transparent 32%);animation:rift-marquee-shimmer 6s ease-in-out infinite alternate}
+html[data-rift-skin="clown-market"] .rift-embers {background:radial-gradient(circle at 12% 94%,#f59e0bcc 0 2px,transparent 4px),radial-gradient(circle at 30% 94%,#ec4899cc 0 2px,transparent 4px),radial-gradient(circle at 50% 94%,#22d3eecc 0 2px,transparent 4px),radial-gradient(circle at 70% 94%,#f59e0bcc 0 2px,transparent 4px),radial-gradient(circle at 88% 94%,#ec4899cc 0 2px,transparent 4px);animation:rift-star-drift 9s ease-in-out infinite}
+html[data-rift-skin="buy-high-sell-low"] .rift-lava-glow {background:radial-gradient(ellipse at 82% 10%,#4ade8026 0,transparent 24%),radial-gradient(ellipse at 88% 34%,#fb718526 0,transparent 24%),linear-gradient(180deg,transparent 72%,#a855f71c 100%);animation:rift-signal-pulse 6s ease-in-out infinite alternate}
+html[data-rift-skin="buy-high-sell-low"] .rift-embers {background:repeating-linear-gradient(0deg,transparent 0 54px,#a855f71c 55px 56px,transparent 57px 108px);animation:rift-scan 12s linear infinite}
 @keyframes rift-star-drift {0%,100%{transform:translate3d(-1%,1%,0);opacity:.2}50%{transform:translate3d(2%,-2%,0);opacity:.85}}
 @keyframes rift-scan {0%{transform:translate3d(0,-5%,0);opacity:0}25%,75%{opacity:.35}100%{transform:translate3d(0,5%,0);opacity:0}}
 @keyframes rift-sweep {0%,100%{transform:translate3d(-12%,0,0);opacity:.1}50%{transform:translate3d(12%,0,0);opacity:.55}}
 @keyframes rift-petal-fall {0%{transform:translate3d(-3%,-15%,0) rotate(-3deg);opacity:0}10%,80%{opacity:.85}100%{transform:translate3d(6%,75%,0) rotate(7deg);opacity:0}}
+@keyframes rift-steam-rise {0%{transform:translate3d(0,3%,0);opacity:.18}100%{transform:translate3d(-2%,-4%,0);opacity:.44}}
+@keyframes rift-neon-flicker {0%,100%{opacity:.42}48%{opacity:.62}50%{opacity:.28}52%{opacity:.64}76%{opacity:.38}}
+@keyframes rift-rain-fall {0%{transform:translate3d(2%,-8%,0);opacity:0}15%,85%{opacity:.35}100%{transform:translate3d(-2%,10%,0);opacity:0}}
+@keyframes rift-crimson-pulse {0%{opacity:.22}100%{opacity:.68}}
+@keyframes rift-candle-rain {0%{transform:translate3d(0,-10%,0);opacity:0}15%,80%{opacity:.45}100%{transform:translate3d(0,12%,0);opacity:0}}
+@keyframes rift-bill-drift {0%{transform:translate3d(6%,-10%,0) rotate(-4deg);opacity:0}15%,80%{opacity:.78}100%{transform:translate3d(-12%,60%,0) rotate(8deg);opacity:0}}
+@keyframes rift-marquee-shimmer {0%{opacity:.28}100%{opacity:.72}}
+@keyframes rift-signal-pulse {0%{opacity:.25}100%{opacity:.65}}
 /* Explicitly repeat after variant selectors for reduced-motion override. */
 @media(prefers-reduced-motion:reduce){html.tp-rift-skin .rift-skin-motion *{animation:none!important}}
 

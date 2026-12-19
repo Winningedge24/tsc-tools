@@ -16,7 +16,7 @@
     return BASE + item.id + "/v" + item.asset_version + "/" + kind + ".webp";
   }
   // Founders retain stable ownership IDs; the displayed name may change.
-  var FOUNDERS=["cosmic-huss","67-glitch","black-diamond","liquidated","sakura","starlight-muse","dink-dynasty"];
+  var FOUNDERS=["cosmic-huss","67-glitch","black-diamond","liquidated","sakura","starlight-muse","dink-dynasty","fries-in-the-bag","diamond-hands","exit-liquidity","printer-brrr","clown-market","buy-high-sell-low"];
   function dashboardSkin(item) { return !!(item && FOUNDERS.includes(item.id) && item.asset_version===1); }
   function displayName(item) { return item.id==="starlight-muse"?"Waifu":item.name; }
   function skinArt(item,kind) { return dashboardSkin(item)&&(["wallpaper-hq","widget-frame","preview-hq"].includes(kind)||(kind==="title"&&item.id==="liquidated"))?BASE+item.id+"/v1/"+kind+".webp":""; }
